@@ -23,6 +23,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Terrell Library', model: 'models/landmarks/terrell_library.glb', x: 1034.72, z: -42.49, rotationDegrees: 0 },
   { name: 'Beasley Coliseum', model: 'models/landmarks/beasley_coliseum.glb', x: 1450.24, z: -480.31, rotationDegrees: 0 },
   { name: 'Martin Stadium', model: 'models/landmarks/martin_stadium.glb', x: 1272.96, z: -62.44, rotationDegrees: 0 },
+  { name: 'Jordan Schnitzer Museum of Art', model: 'models/landmarks/jordan_schnitzer_museum.glb', x: 1178.47, z: 72.1, rotationDegrees: 0 },
   { name: 'The Spark: Academic Innovation Hub', model: 'models/landmarks/the_spark.glb', x: 863.27, z: 322.68, rotationDegrees: 0 },
   { name: 'Smith Center for Undergraduate Education', model: 'models/landmarks/smith_cue.glb', x: 1168.17, z: 135.27, rotationDegrees: 0 },
   { name: 'College Hall', model: 'models/landmarks/college_hall.glb', x: 971.06, z: 61.21, rotationDegrees: 0 },
