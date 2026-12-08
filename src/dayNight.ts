@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { MapData } from './data';
 import { PALETTE } from './palette';
+import { SNOW_UNIFORM } from './seasons';
 import { sunDirection, sunPosition } from './sun';
 import type { Terrain } from './terrain';
 
@@ -43,6 +44,7 @@ export class DayNight {
     const night = this.nightUniform;
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uNight = night;
+      shader.uniforms.uSnow = SNOW_UNIFORM;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vWorldPos;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -50,8 +52,14 @@ export class DayNight {
         .replace('#include <common>', `#include <common>
 varying vec3 vWorldPos;
 uniform float uNight;
+uniform float uSnow;
 float windowHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+if (uSnow > 0.0) {
+  // Snow settles on roofs.
+  vec3 faceNormal = normalize(cross(dFdx(vWorldPos), dFdy(vWorldPos)));
+  if (abs(faceNormal.y) > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.99), uSnow);
+}
 if (uNight > 0.01) {
   vec3 wallNormal = normalize(cross(dFdx(vWorldPos), dFdy(vWorldPos)));
   if (abs(wallNormal.y) < 0.3) {

@@ -305,3 +305,9 @@ body:has(.card:not([hidden])) .time-control { display: none; }
 @media (min-width: 641px) {
   body:has(.card:not([hidden])) .time-control { display: flex; }
 }
+.season-label { margin: 4px 0 0; font-weight: 650; }
+.season-row { display: flex; flex-wrap: wrap; gap: 5px; }
+.season-row button {
+  border: 1px solid #ddd5c6; background: #fff; border-radius: 999px; padding: 4px 9px; font: inherit; font-size: 12px; cursor: pointer; color: var(--ink);
+}
+.season-row button[aria-pressed='true'] { background: var(--ink); color: #fff; border-color: var(--ink); }

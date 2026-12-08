@@ -12,7 +12,16 @@ interface TreeSpot { x: number; z: number; y: number; height: number; radius: nu
  * houses, and kept off roads, buildings, fields and water.
  * Placement uses a fixed seed, so every visitor sees the same trees.
  */
-export function plantTrees(map: MapData, terrain: Terrain, ground: GroundPainter, maxTrees: number): THREE.Object3D {
+export interface Forest {
+  group: THREE.Group;
+  broadleaf: TreeCrowns;
+  conifers: TreeCrowns;
+}
+
+/** One kind of tree's crowns, with what's needed to recolour and resize them for the seasons. */
+export interface TreeCrowns { crowns: THREE.InstancedMesh; shades: number[]; matrices: Float32Array }
+
+export function plantTrees(map: MapData, terrain: Terrain, ground: GroundPainter, maxTrees: number): Forest {
   const rand = seededRandom(1234);
   const nearHomes = buildingDensity(map, terrain);
   const spots: TreeSpot[] = [];
@@ -36,11 +45,13 @@ export function plantTrees(map: MapData, terrain: Terrain, ground: GroundPainter
 
   const group = new THREE.Group();
   group.name = 'trees';
-  group.add(...makeInstances(kept.filter((t) => !t.conifer), false), ...makeInstances(kept.filter((t) => t.conifer), true));
-  return group;
+  const broadleaf = makeInstances(kept.filter((t) => !t.conifer), false);
+  const conifers = makeInstances(kept.filter((t) => t.conifer), true);
+  group.add(broadleaf.crowns, broadleaf.trunks, conifers.crowns, conifers.trunks);
+  return { group, broadleaf, conifers };
 }
 
-function makeInstances(trees: TreeSpot[], conifer: boolean): THREE.InstancedMesh[] {
+function makeInstances(trees: TreeSpot[], conifer: boolean): TreeCrowns & { trunks: THREE.InstancedMesh } {
   const crownGeometry = conifer ? new THREE.ConeGeometry(1, 1, 7).translate(0, 0.5, 0) : new THREE.IcosahedronGeometry(1, 0);
   const trunkGeometry = new THREE.CylinderGeometry(0.12, 0.18, 1, 5).translate(0, 0.5, 0);
   const crownMaterial = new THREE.MeshLambertMaterial({ flatShading: true });
@@ -70,7 +81,7 @@ function makeInstances(trees: TreeSpot[], conifer: boolean): THREE.InstancedMesh
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();
   }
-  return [crowns, trunks];
+  return { crowns, trunks, shades: trees.map((t) => t.shade), matrices: crowns.instanceMatrix.array.slice() as Float32Array };
 }
 
 /** True near where people live (has buildings within about 50 m). */

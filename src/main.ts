@@ -27,6 +27,7 @@ import { ShareLinks } from './share';
 import { Tour } from './tour';
 import { buildStreetLights, DayNight } from './dayNight';
 import { TimeControl } from './timeControl';
+import { Seasons, seasonFor } from './seasons';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -71,9 +72,13 @@ async function start(): Promise<void> {
 
   say('Planting trees…');
   await nextFrame();
-  scene.add(plantTrees(map, terrain, ground, QUALITY.trees));
-  scene.add(terrain.buildMesh(ground.texture(renderer.capabilities.getMaxAnisotropy())));
-  scene.add(terrain.buildApron(PALETTE.countryside));
+  const forest = plantTrees(map, terrain, ground, QUALITY.trees);
+  scene.add(forest.group);
+  const terrainMesh = terrain.buildMesh(ground.texture(renderer.capabilities.getMaxAnisotropy()));
+  const countryside = terrain.buildApron(PALETTE.countryside);
+  scene.add(terrainMesh, countryside);
+  const seasons = new Seasons(forest.broadleaf, forest.conifers, terrainMesh.material as THREE.MeshLambertMaterial, countryside.material as THREE.MeshLambertMaterial);
+  seasons.apply(seasonFor(new Date()), false);
 
   say('Raising buildings…');
   await nextFrame();
@@ -87,7 +92,7 @@ async function start(): Promise<void> {
   scene.add(streetLights);
   const dayNight = new DayNight(scene, hemisphere, sun, streetLights);
   dayNight.addWindows(buildings.mesh.material as THREE.MeshLambertMaterial);
-  const timeControl = new TimeControl(dayNight);
+  const timeControl = new TimeControl(dayNight, seasons);
   document.body.append(timeControl.root);
   const lightScale = (streetLights.material as THREE.ShaderMaterial).uniforms.uScale;
   lightScale.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y / 2;
@@ -251,7 +256,7 @@ async function start(): Promise<void> {
 
   if (import.meta.env.DEV) {
     // Lets automated screenshots move the camera while developing.
-    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl } });
+    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons } });
   }
   document.getElementById('loading')!.classList.add('done');
   openLink();
