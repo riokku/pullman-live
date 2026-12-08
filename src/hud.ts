@@ -12,7 +12,7 @@ import type { Arrival } from './transit/predictions';
 import { clockTime, pullmanNow } from './transit/schedule';
 import { friendlyHours, openingLine } from './hours';
 import type { Shared, ShareLinks } from './share';
-import { MyStops } from './myStops';
+import { MyStops, savedFirst } from './myStops';
 
 /** Buses due at an open stop within this many seconds get a tag on the map. */
 const TAG_WITHIN = 45 * 60;
@@ -273,7 +273,9 @@ export class Hud {
     this.onLink?.(null);
     const intro = document.createElement('p');
     intro.className = 'note';
-    intro.textContent = 'Every stop with its next buses. Choose a stop for more times and live updates.';
+    intro.textContent = this.myStops.saved.length
+      ? 'Every stop with its next buses, your saved stops (★) first. Choose a stop for more times and live updates.'
+      : 'Every stop with its next buses. Choose a stop for more times and live updates.';
     const label = document.createElement('label');
     label.className = 'list-filter';
     label.textContent = 'Find a stop';
@@ -288,8 +290,18 @@ export class Hud {
     list.className = 'stop-list';
 
     const stops = this.buses.data.stops;
-    const order = stops.map((_, i) => i).sort((a, b) => stops[a].name.localeCompare(stops[b].name));
+    const isSaved = (i: number) => this.myStops.has(stops[i].id);
+    const order = savedFirst(stops.map((_, i) => i).sort((a, b) => stops[a].name.localeCompare(stops[b].name)), isSaved);
     const { rows, fillTimes } = this.stopRows(order, list);
+    for (const row of rows) {
+      if (!isSaved(row.index)) continue;
+      const star = document.createElement('span');
+      star.className = 'saved-star';
+      star.textContent = '★';
+      star.title = 'In My stops';
+      row.li.querySelector('button')!.prepend(star);
+      row.li.querySelector('button')!.setAttribute('aria-label', `${row.name}, in My stops`);
+    }
     const applyFilter = () => {
       const words = filter.value.trim().toLowerCase();
       let shown = 0;

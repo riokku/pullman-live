@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MOST_SAVED, MyStops, readSaved, toggleSaved } from '../src/myStops';
+import { MOST_SAVED, MyStops, readSaved, toggleSaved, savedFirst } from '../src/myStops';
 
 function memory(initial: string | null = null) {
   const store = new Map<string, string>();
@@ -69,5 +69,16 @@ describe('MyStops', () => {
     const stops = new MyStops(blocked);
     stops.toggle('101');
     expect(stops.saved).toEqual(['101']);
+  });
+});
+
+describe('savedFirst', () => {
+  it('lists saved stops first, each group still in its own order', () => {
+    const names = ['Alpha', 'Bravo', 'Charlie', 'Delta'];
+    expect(savedFirst(names, (n) => n === 'Charlie' || n === 'Alpha')).toEqual(['Alpha', 'Charlie', 'Bravo', 'Delta']);
+  });
+
+  it('leaves the list alone when nothing is saved', () => {
+    expect(savedFirst([3, 1, 2], () => false)).toEqual([3, 1, 2]);
   });
 });
