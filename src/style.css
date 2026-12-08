@@ -134,3 +134,15 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3f2; }
   display: block; margin: 8px 0; padding: 0; border: 0; background: none; font: inherit; font-size: 13px;
   color: #8a5a00; text-decoration: underline; cursor: pointer;
 }
+
+/* Following a bus */
+.follow-pill {
+  position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  border: 0; border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 13px; font-weight: 600;
+  background: var(--ink); color: #fff; box-shadow: var(--shadow); cursor: pointer; white-space: nowrap;
+}
+.follow-pill[hidden] { display: none; }
+@media (max-width: 640px) {
+  .follow-pill { top: auto; bottom: calc(80px + env(safe-area-inset-bottom)); }
+}
+.card button.button { border: 0; width: 100%; font-family: inherit; cursor: pointer; margin-top: 10px; }

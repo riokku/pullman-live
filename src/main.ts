@@ -13,6 +13,7 @@ import { BusLayer } from './transit/buses';
 import { plantTrees } from './trees';
 import { Picker } from './picking';
 import { Hud } from './hud';
+import { BusFollower } from './follow';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -93,6 +94,18 @@ async function start(): Promise<void> {
   new Picker(renderer.domElement, camera, { places, buses, buildings, map }, hud);
   buses.start();
 
+  const follower = new BusFollower(controls, camera, (object) => buses.isOnMap(object));
+  const followPill = document.getElementById('follow-pill') as HTMLButtonElement;
+  hud.onFollow = (part) => {
+    const bus = buses.busObjectOf(part);
+    if (bus) follower.start(bus);
+  };
+  follower.onChange = (object) => {
+    followPill.hidden = !object;
+    if (object) followPill.textContent = `Following the ${buses.busFor(object)?.route?.name ?? ''} bus · Stop`.replace('the  bus', 'the bus');
+  };
+  followPill.addEventListener('click', () => follower.stop());
+
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
@@ -105,9 +118,11 @@ async function start(): Promise<void> {
   renderer.setAnimationLoop(() => {
     timer.update();
     const dt = Math.min(timer.getDelta(), 0.1);
-    controls.update();
-    keepCameraInTown(controls, camera, terrain, offset);
     buses.update(dt, camera);
+    follower.beforeControls(dt);
+    controls.update();
+    follower.afterControls();
+    keepCameraInTown(controls, camera, terrain, offset);
     places.update(camera);
     renderer.render(scene, camera);
   });

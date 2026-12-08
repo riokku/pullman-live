@@ -27,6 +27,8 @@ export class Hud {
   private readonly routesNav = document.getElementById('routes')!;
   private readonly alertsPill = document.getElementById('alerts-pill') as HTMLButtonElement;
   private showingAlerts = false;
+  /** Called when someone taps "Follow this bus". */
+  onFollow?: (bus: THREE.Object3D) => void;
   private readonly highlight: THREE.Mesh;
   private focusedRoute: string | null = null;
   private refreshTimer = 0;
@@ -277,15 +279,22 @@ export class Hud {
     const info = this.buses.busFor(object);
     if (!info) return;
     const rows: [string, string | undefined][] = [
-      ['Heading to', info.headsign && info.headsign !== info.route?.name ? info.headsign : undefined],
+      // Every Pullman trip is signed "Loop", which says nothing, so it's left out.
+      ['Heading to', info.headsign && info.headsign !== info.route?.name && info.headsign !== 'Loop' ? info.headsign : undefined],
       ['Bus', info.label],
       ['Speed', info.speed !== undefined ? `${Math.round(info.speed * 2.237)} mph` : undefined],
       ['Position', info.live ? `Live, ${secondsAgo(info.updated)}` : 'Estimated from the timetable'],
     ];
+    const follow = document.createElement('button');
+    follow.type = 'button';
+    follow.className = 'button';
+    follow.textContent = 'Follow this bus';
+    follow.addEventListener('click', () => this.onFollow?.(object));
     this.cardBody.replaceChildren(
       heading(info.route?.name ?? 'Bus'),
       kindLine('Pullman Transit', info.route?.color ?? '#999'),
       details(rows),
+      follow,
     );
   }
 }

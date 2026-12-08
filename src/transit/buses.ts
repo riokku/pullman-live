@@ -8,8 +8,11 @@ import { decodeVehiclePositions, type LiveVehicle } from './gtfsRealtime';
 import { Predictions } from './predictions';
 import { Schedule, pointAlong } from './schedule';
 import { ServiceAlerts } from './alerts';
+import { planGlide, projectOntoShape, type ShapeLine } from './track';
 
 const POLL_SECONDS = 10;
+/** A live bus further than this from its route line is on a detour. */
+const OFF_ROUTE_METRES = 45;
 const VEHICLES_URL: string = import.meta.env.VITE_VEHICLES_URL ?? 'api/vehicles';
 
 export type FeedStatus =
@@ -26,9 +29,19 @@ export interface BusInfo {
   speed?: number;
 }
 
-/** One bus on the map, gliding smoothly toward its latest known position. */
+/** How far back a bus's fading trail reaches, in metres. */
+const TRAIL_LENGTH = 220;
+/** Most points kept along a trail. */
+const TRAIL_POINTS = 64;
+
+/**
+ * One bus on the map. When it's on its route line it glides along the line
+ * (following the streets); otherwise, say on a detour, it glides straight
+ * toward its latest reported position.
+ */
 class Bus {
   readonly object: THREE.Group;
+  readonly trail: Trail;
   info: BusInfo;
   private readonly target = new THREE.Vector3();
   private targetHeading = 0;
@@ -36,12 +49,43 @@ class Bus {
   private placed = false;
   seen = true;
 
-  constructor(model: THREE.Group, info: BusInfo) {
+  // On a route line:
+  private shape: ShapeLine | null = null;
+  private shapeId = '';
+  private distance = 0;
+  private targetDistance = 0;
+  private speed = 0;
+
+  constructor(model: THREE.Group, info: BusInfo, colour: string) {
     this.object = model;
     this.info = info;
+    this.trail = new Trail(colour);
   }
 
+  /** Where the bus is along a route line, if it's on one. */
+  distanceOn(shapeId: string): number | undefined {
+    return this.shape && this.shapeId === shapeId ? this.distance : undefined;
+  }
+
+  /** Glide along a route line to `distance`, arriving in about `seconds`. */
+  moveAlong(shapeId: string, shape: ShapeLine, distance: number, seconds: number): void {
+    const sameLine = this.shape !== null && this.shapeId === shapeId && this.placed;
+    const plan = sameLine ? planGlide(this.distance, distance, seconds) : { jump: true, target: distance, speed: 0 };
+    this.shape = shape;
+    this.shapeId = shapeId;
+    if (plan.jump) {
+      this.distance = distance;
+      this.trail.reset();
+      if (!this.placed) this.heading = this.headingAt(distance);
+      this.placed = true;
+    }
+    this.targetDistance = plan.target;
+    this.speed = plan.speed;
+  }
+
+  /** Glide straight toward a point (used when the bus is off its route line). */
   moveTo(x: number, z: number, heading: number, terrain: Terrain): void {
+    this.shape = null;
     this.target.set(x, terrain.heightAt(x, z), z);
     this.targetHeading = heading;
     if (!this.placed) {
@@ -53,18 +97,120 @@ class Bus {
 
   update(dt: number, terrain: Terrain, camera: THREE.Camera): void {
     const pos = this.object.position;
-    const k = 1 - Math.exp(-dt * 1.2);
-    // If the bus jumped a long way (e.g. a new trip started), don't slide across town.
-    if (pos.distanceTo(this.target) > 400) pos.copy(this.target);
-    else pos.lerp(this.target, k);
+    if (this.shape) {
+      this.distance = Math.min(this.targetDistance, this.distance + this.speed * dt);
+      const at = pointAlong(this.shape, this.distance);
+      pos.set(at.x, 0, at.z);
+      this.targetHeading = this.headingAt(this.distance);
+    } else {
+      const k = 1 - Math.exp(-dt * 1.2);
+      // If the bus jumped a long way (e.g. a new trip started), don't slide across town.
+      if (pos.distanceTo(this.target) > 400) {
+        pos.copy(this.target);
+        this.trail.reset();
+      } else pos.lerp(this.target, k);
+    }
     pos.y = terrain.heightAt(pos.x, pos.z);
     let diff = this.targetHeading - this.heading;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-    this.heading += diff * Math.min(1, dt * 3);
+    this.heading += diff * Math.min(1, dt * 4);
     this.object.rotation.y = -this.heading;
     // Grow when zoomed out so buses stay easy to spot.
-    const distance = camera.position.distanceTo(pos);
-    this.object.scale.setScalar(THREE.MathUtils.clamp(distance / 260, 1, 7));
+    const scale = THREE.MathUtils.clamp(camera.position.distanceTo(pos) / 260, 1, 7);
+    this.object.scale.setScalar(scale);
+    this.trail.update(pos, scale, terrain);
+    this.trail.mesh.visible = this.object.visible;
+  }
+
+  /** Heading along the line (0 = north, clockwise), smoothed over a few metres so corners look natural. */
+  private headingAt(distance: number): number {
+    const a = pointAlong(this.shape!, distance - 6), b = pointAlong(this.shape!, distance + 6);
+    return Math.atan2(b.x - a.x, -(b.z - a.z));
+  }
+}
+
+/** A fading ribbon behind a bus, showing where it has just been. */
+class Trail {
+  readonly mesh: THREE.Mesh;
+  private readonly colour: THREE.Color;
+  private points: THREE.Vector3[] = [];
+  private readonly positions = new THREE.BufferAttribute(new Float32Array(TRAIL_POINTS * 6), 3);
+  private readonly colours = new THREE.BufferAttribute(new Float32Array(TRAIL_POINTS * 8), 4);
+
+  constructor(colour: string) {
+    // Lighter than the route line, so it shows up on top of it.
+    this.colour = new THREE.Color(colour).lerp(new THREE.Color('#ffffff'), 0.55);
+    const geometry = new THREE.BufferGeometry();
+    this.positions.setUsage(THREE.DynamicDrawUsage);
+    this.colours.setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute('position', this.positions);
+    geometry.setAttribute('color', this.colours);
+    const indices: number[] = [];
+    for (let i = 1; i < TRAIL_POINTS; i++) {
+      const v = i * 2;
+      indices.push(v - 2, v - 1, v, v - 1, v + 1, v);
+    }
+    geometry.setIndex(indices);
+    geometry.setDrawRange(0, 0);
+    const material = new THREE.MeshBasicMaterial({
+      vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6,
+    });
+    this.mesh = new THREE.Mesh(geometry, material);
+    this.mesh.renderOrder = 3;
+    this.mesh.frustumCulled = false;
+  }
+
+  reset(): void {
+    this.points = [];
+  }
+
+  update(head: THREE.Vector3, scale: number, terrain: Terrain): void {
+    const last = this.points.at(-1);
+    if (!last || last.distanceTo(head) > TRAIL_LENGTH / (TRAIL_POINTS - 2)) this.points.push(head.clone());
+    else last.copy(head);
+    // Keep only the most recent stretch.
+    let length = 0;
+    for (let i = this.points.length - 1; i > 0; i--) {
+      length += this.points[i].distanceTo(this.points[i - 1]);
+      if (length > TRAIL_LENGTH) {
+        this.points = this.points.slice(i - 1);
+        break;
+      }
+    }
+    if (this.points.length > TRAIL_POINTS) this.points = this.points.slice(-TRAIL_POINTS);
+    this.rebuild(Math.min(scale, 3) * 2, terrain);
+  }
+
+  private rebuild(halfWidth: number, terrain: Terrain): void {
+    const pts = this.points;
+    const n = pts.length;
+    this.mesh.geometry.setDrawRange(0, n < 2 ? 0 : (n - 1) * 6);
+    if (n < 2) return;
+    const pos = this.positions.array as Float32Array, col = this.colours.array as Float32Array;
+    const { r, g, b } = this.colour;
+    for (let i = 0; i < n; i++) {
+      const a = pts[Math.max(0, i - 1)], c = pts[Math.min(n - 1, i + 1)];
+      let dx = c.x - a.x, dz = c.z - a.z;
+      const len = Math.hypot(dx, dz) || 1;
+      dx /= len; dz /= len;
+      // Faint at the tail, strongest just behind the bus.
+      const alpha = 0.8 * (i / (n - 1)) ** 1.4;
+      for (let side = 0; side < 2; side++) {
+        const s = side === 0 ? 1 : -1;
+        const x = pts[i].x - dz * halfWidth * s, z = pts[i].z + dx * halfWidth * s;
+        const v = i * 2 + side;
+        pos[v * 3] = x; pos[v * 3 + 1] = terrain.heightAt(x, z) + 1.0; pos[v * 3 + 2] = z;
+        col[v * 4] = r; col[v * 4 + 1] = g; col[v * 4 + 2] = b; col[v * 4 + 3] = alpha;
+      }
+    }
+    this.positions.needsUpdate = true;
+    this.colours.needsUpdate = true;
+  }
+
+  dispose(): void {
+    this.mesh.geometry.dispose();
+    (this.mesh.material as THREE.Material).dispose();
   }
 }
 
@@ -88,6 +234,7 @@ export class BusLayer {
   private readonly routeMeshes = new Map<string, THREE.Mesh>();
   private readonly buses = new Map<string, Bus>();
   private readonly busRoot = new THREE.Group();
+  private readonly trailRoot = new THREE.Group();
   private liveFailures = 0;
   /** stops named in a service alert: drawn amber and a little bigger */
   private alertStops = new Set<number>();
@@ -105,7 +252,7 @@ export class BusLayer {
     this.buildRouteLines();
     this.stopMesh = this.buildStops();
     this.scaleStops(null);
-    this.group.add(this.stopMesh, this.busRoot);
+    this.group.add(this.stopMesh, this.trailRoot, this.busRoot);
   }
 
   get routes(): TransitRoute[] {
@@ -209,8 +356,16 @@ export class BusLayer {
         updated: v.timestamp ? new Date(v.timestamp * 1000) : new Date(), speed: v.speed,
       };
       const p = toLocal(v.lat, v.lon);
-      const heading = v.bearing !== undefined ? (v.bearing * Math.PI) / 180 : bus.object.rotation.y * -1;
-      bus.moveTo(p.x, p.z, heading, this.terrain);
+      const shape = trip ? this.data.shapes[trip.shape] : undefined;
+      const onLine = shape ? projectOntoShape(shape, p.x, p.z, bus.distanceOn(trip!.shape)) : undefined;
+      if (shape && onLine && onLine.offset < OFF_ROUTE_METRES) {
+        // Arrive just after the next report is due, so the bus keeps moving rather than stopping and starting.
+        bus.moveAlong(trip!.shape, shape, onLine.distance, POLL_SECONDS * 1.15);
+      } else {
+        // No route line, or the bus is off it (a detour): head straight for the reported spot.
+        const heading = v.bearing !== undefined ? (v.bearing * Math.PI) / 180 : bus.object.rotation.y * -1;
+        bus.moveTo(p.x, p.z, heading, this.terrain);
+      }
       bus.seen = true;
     }
     this.removeUnseen();
@@ -226,9 +381,7 @@ export class BusLayer {
       const route = this.routeById.get(trip.route);
       const bus = this.busFor_(`block:${trip.block}`, route);
       bus.info = { route, headsign: trip.headsign, live: false };
-      const at = pointAlong(shape, distance);
-      // Heading: 0 = north (-z), clockwise.
-      bus.moveTo(at.x, at.z, Math.atan2(at.dx, -at.dz), this.terrain);
+      bus.moveAlong(trip.shape, shape, distance, 1.1);
       bus.seen = true;
       count++;
     }
@@ -239,26 +392,41 @@ export class BusLayer {
   private busFor_(key: string, route?: TransitRoute): Bus {
     let bus = this.buses.get(key);
     if (!bus || bus.info.route?.id !== route?.id) {
-      if (bus) this.busRoot.remove(bus.object);
-      bus = new Bus(busModel(route?.color ?? '#8a8f99'), { route, live: false });
+      if (bus) this.removeBus(key, bus);
+      const colour = route?.color ?? '#8a8f99';
+      bus = new Bus(busModel(colour), { route, live: false }, colour);
       this.buses.set(key, bus);
       this.busRoot.add(bus.object);
+      this.trailRoot.add(bus.trail.mesh);
     }
     return bus;
   }
 
   private removeUnseen(): void {
-    for (const [key, bus] of this.buses) {
-      if (!bus.seen) {
-        this.busRoot.remove(bus.object);
-        this.buses.delete(key);
-      }
-    }
+    for (const [key, bus] of this.buses) if (!bus.seen) this.removeBus(key, bus);
   }
 
   private clearBuses(): void {
-    for (const bus of this.buses.values()) this.busRoot.remove(bus.object);
-    this.buses.clear();
+    for (const [key, bus] of this.buses) this.removeBus(key, bus);
+  }
+
+  private removeBus(key: string, bus: Bus): void {
+    this.busRoot.remove(bus.object);
+    this.trailRoot.remove(bus.trail.mesh);
+    bus.trail.dispose();
+    this.buses.delete(key);
+  }
+
+  /** True while a bus is still on the map (buses leave when they finish their run). */
+  isOnMap(object: THREE.Object3D): boolean {
+    return object.parent === this.busRoot;
+  }
+
+  /** The whole bus that a tapped part (its roof, a wheel…) belongs to. */
+  busObjectOf(part: THREE.Object3D): THREE.Object3D | undefined {
+    let o: THREE.Object3D | null = part;
+    while (o && o.parent !== this.busRoot) o = o.parent;
+    return o ?? undefined;
   }
 
   private buildRouteLines(): void {
@@ -332,6 +500,12 @@ function busModel(colour: string): THREE.Group {
   const wheelGeometry = new THREE.CylinderGeometry(0.5, 0.5, 2.7, 10).rotateZ(Math.PI / 2);
   const wheelMaterial = new THREE.MeshLambertMaterial({ color: '#25272b' });
   for (const z of [-3.6, 3.4]) group.add(new THREE.Mesh(wheelGeometry.clone().translate(0, 0.5, z), wheelMaterial));
-  group.add(body, windows, windscreen, roof);
+  // An arrow on the roof shows which way the bus is going, even from far away.
+  const arrow = new THREE.Shape([new THREE.Vector2(0, 4.2), new THREE.Vector2(-1.05, 1.4), new THREE.Vector2(0, 2.2), new THREE.Vector2(1.05, 1.4)]);
+  const chevron = new THREE.Mesh(
+    new THREE.ShapeGeometry(arrow).rotateX(-Math.PI / 2).translate(0, 3.06, 0),
+    new THREE.MeshBasicMaterial({ color: colour }),
+  );
+  group.add(body, windows, windscreen, roof, chevron);
   return group;
 }
