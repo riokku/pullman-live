@@ -240,6 +240,9 @@ export class BusLayer {
   private liveFailures = 0;
   /** stops named in a service alert: drawn amber and a little bigger */
   private alertStops = new Set<number>();
+  /** stops saved in "My stops": a gold star floats over each */
+  private readonly savedStars = new Map<number, THREE.Sprite>();
+  private readonly starRoot = new THREE.Group();
   private scheduleTimer = 0;
 
   constructor(data: TransitData, terrain: Terrain) {
@@ -254,7 +257,8 @@ export class BusLayer {
     this.buildRouteLines();
     this.stopMesh = this.buildStops();
     this.scaleStops(null);
-    this.group.add(this.stopMesh, this.trailRoot, this.busRoot);
+    this.starRoot.name = 'saved-stops';
+    this.group.add(this.stopMesh, this.trailRoot, this.busRoot, this.starRoot);
   }
 
   get routes(): TransitRoute[] {
@@ -511,7 +515,29 @@ export class BusLayer {
     this.stopMesh.instanceColor!.needsUpdate = true;
   }
 
+  /** Puts a gold star over each saved stop (and takes it off unsaved ones). */
+  markSavedStops(stops: Set<number>): void {
+    for (const [index, star] of this.savedStars) {
+      if (stops.has(index)) continue;
+      this.starRoot.remove(star);
+      this.savedStars.delete(index);
+    }
+    for (const index of stops) {
+      if (this.savedStars.has(index)) continue;
+      const star = new THREE.Sprite(starMaterial());
+      star.center.set(0.5, 0);
+      star.scale.setScalar(STAR_SIZE);
+      star.renderOrder = 2;
+      this.savedStars.set(index, star);
+      this.starRoot.add(star);
+    }
+    this.scaleStops(this.lastCamera);
+  }
+
+  private lastCamera: THREE.Camera | null = null;
+
   private scaleStops(camera: THREE.Camera | null): void {
+    this.lastCamera = camera;
     const mesh = this.stopMesh as THREE.InstancedMesh | undefined;
     if (!mesh) return;
     const m = new THREE.Matrix4(), p = new THREE.Vector3(), s = new THREE.Vector3(), q = new THREE.Quaternion();
@@ -520,6 +546,11 @@ export class BusLayer {
       const scale = (camera ? THREE.MathUtils.clamp(camera.position.distanceTo(p) / 220, 1, 4) : 1) * (this.alertStops.has(i) ? 1.6 : 1);
       if (camera) q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(camera.position.x - p.x, camera.position.z - p.z));
       mesh.setMatrixAt(i, m.compose(p, q, s.setScalar(scale)));
+      const star = this.savedStars.get(i);
+      if (star) {
+        // Just above the stop's round sign; the star stays the same size on screen at any zoom.
+        star.position.set(p.x, p.y + 3.8 * scale, p.z);
+      }
     });
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();
@@ -544,4 +575,33 @@ function busModel(colour: string): THREE.Group {
   );
   group.add(body, windows, windscreen, roof, chevron);
   return group;
+}
+
+/** Star size as a share of the view's height (about 30 pixels on a laptop screen). */
+const STAR_SIZE = 0.035;
+let sharedStar: THREE.SpriteMaterial | null = null;
+/** A gold star with a white rim, drawn once and shared by every saved stop. */
+function starMaterial(): THREE.SpriteMaterial {
+  if (sharedStar) return sharedStar;
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext('2d')!;
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? size * 0.46 : size * 0.2;
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    g.lineTo(size / 2 + Math.cos(a) * r, size * 0.52 + Math.sin(a) * r);
+  }
+  g.closePath();
+  g.lineJoin = 'round';
+  g.lineWidth = size * 0.07;
+  g.strokeStyle = '#ffffff';
+  g.stroke();
+  g.fillStyle = '#f5b400';
+  g.fill();
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  sharedStar = new THREE.SpriteMaterial({ map: texture, depthWrite: false, fog: false, sizeAttenuation: false });
+  return sharedStar;
 }
