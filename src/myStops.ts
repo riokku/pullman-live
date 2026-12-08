@@ -26,6 +26,11 @@ export function toggleSaved(ids: readonly string[], id: string): string[] {
   return [...ids, id].slice(-MOST_SAVED);
 }
 
+/** Puts saved items first, keeping the order of each group as it was. */
+export function savedFirst<T>(items: readonly T[], isSaved: (item: T) => boolean): T[] {
+  return [...items.filter(isSaved), ...items.filter((item) => !isSaved(item))];
+}
+
 export class MyStops {
   private ids: string[];
   /** Called whenever a stop is saved or removed. */
