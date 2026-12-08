@@ -254,6 +254,16 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3f2; }
 }
 .stop-list button:hover { text-decoration: underline; }
 .stop-next { display: block; font-size: 13px; color: var(--muted); }
+.stop-list li:has(.stop-remove) { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; align-items: center; }
+.stop-list li:has(.stop-remove) .stop-next { grid-column: 1; }
+.stop-list .stop-remove { grid-column: 2; grid-row: 1 / span 2; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.save-stop {
+  border: 1px solid #e6c766; background: #fffaf0; color: #7a5a00; border-radius: 999px; padding: 4px 12px;
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; margin: 2px 0 8px;
+}
+.save-stop[aria-pressed="true"] { background: #ffe27a; border-color: #e6c766; color: #4d3800; }
+.save-stop:hover { filter: brightness(0.97); }
+#my-stops-button[hidden] { display: none; }
 .key-list { grid-template-columns: auto 1fr; }
 .key-list dt { font-weight: 600; color: var(--ink); }
 
