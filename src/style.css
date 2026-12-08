@@ -60,11 +60,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3f2; }
 .card .button.secondary { background: #e9eef3; color: var(--ink); margin-top: 6px; }
 .card .arrivals { list-style: none; padding: 0; margin: 0 0 6px; font-size: 14px; }
 .card .arrivals li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid #ece6da; }
-.card .arrivals .when { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; }
+.card .arrivals .when { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
 .card .next-stops .stop-link {
   border: 0; background: none; padding: 0; font: inherit; color: var(--ink); text-align: left; cursor: pointer;
 }
 .card .next-stops .stop-link:hover { text-decoration: underline; }
+.card .route-buses { margin-top: 0; }
+.card .route-buses .route-bus-icon { margin-right: 6px; }
 .card .arrivals .last-bus {
   font-size: 11px; font-weight: 650; color: #8a3b00; background: #ffe9d6; border-radius: 999px; padding: 1px 7px;
 }

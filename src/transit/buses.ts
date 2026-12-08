@@ -492,6 +492,11 @@ export class BusLayer {
     return count;
   }
 
+  /** The buses out on a route right now. */
+  busesOn(routeId: string): THREE.Object3D[] {
+    return [...this.buses.values()].filter((bus) => bus.info.route?.id === routeId).map((bus) => bus.object);
+  }
+
   /** The whole bus that a tapped part (its roof, a wheel…) belongs to. */
   busObjectOf(part: THREE.Object3D): THREE.Object3D | undefined {
     let o: THREE.Object3D | null = part;

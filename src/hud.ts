@@ -219,19 +219,20 @@ export class Hud {
       const day = !next ? '' : next.daysAhead === 1 ? 'tomorrow' : WEEKDAYS[next.weekday];
       service.textContent = `${today ? 'No more buses today.' : 'No buses today.'}${next ? ` Next bus ${day} at ${clockTime(next.first)}.` : ''}`;
     }
-    const out = this.buses.busCountOn(routeId);
-    const status = this.buses.status;
     const outLine = document.createElement('p');
     outLine.className = 'note';
-    outLine.textContent = out === 0 ? 'No buses on this route right now.'
-      : `${out} ${out === 1 ? 'bus' : 'buses'} on this route right now${status.mode === 'live' ? '' : ' (from the timetable)'}.`;
+    const busList = document.createElement('ul');
+    busList.className = 'arrivals next-stops route-buses';
+    const routeStops = schedule.routeStops(routeId);
+    const fillBuses = () => this.fillRouteBuses(routeId, routeStops, outLine, busList);
+    fillBuses();
 
     const alerts = this.buses.alerts.active().filter((a) => a.routes.includes(routeId));
     const stops = document.createElement('ol');
     stops.className = 'route-stops';
     stops.style.setProperty('--route', route.color);
     const rows: { index: number; li: HTMLElement; when: HTMLElement }[] = [];
-    for (const index of schedule.routeStops(routeId)) {
+    for (const index of routeStops) {
       const stop = this.buses.data.stops[index];
       const li = document.createElement('li');
       const b = document.createElement('button');
@@ -260,6 +261,7 @@ export class Hud {
       }
     };
     fillTimes();
+    const refresh = () => { fillBuses(); fillTimes(); };
     const stopsHeading = document.createElement('h3');
     stopsHeading.textContent = 'Stops and next bus';
     this.cardBody.replaceChildren(
@@ -267,12 +269,60 @@ export class Hud {
       kindLine('Pullman Transit bus route', route.color),
       service,
       outLine,
+      busList,
       ...alerts.map((a) => alertBlock(a, null, false)),
       this.shareButton(`${route.name} route`),
       stopsHeading,
       stops,
     );
-    this.keepTimesCurrent(stops, fillTimes);
+    this.keepTimesCurrent(stops, refresh);
+  }
+
+  /**
+   * "2 buses on this route right now", then each bus in the order it runs
+   * along the route: its next stop, when it gets there and whether it's late.
+   * Tapping one goes to it and opens its card.
+   */
+  private fillRouteBuses(routeId: string, routeStops: number[], outLine: HTMLElement, list: HTMLElement): void {
+    const buses = this.buses.busesOn(routeId).map((object) => ({
+      object,
+      info: this.buses.busFor(object),
+      next: this.buses.nextStops(object, 1)[0],
+    }));
+    const along = (b: (typeof buses)[number]) => {
+      const i = b.next ? routeStops.indexOf(b.next.stopIndex) : -1;
+      return i < 0 ? Infinity : i;
+    };
+    buses.sort((a, b) => along(a) - along(b));
+    const fromTimetable = this.buses.status.mode === 'live' ? '' : ' (from the timetable)';
+    outLine.textContent = buses.length === 0 ? 'No buses on this route right now.'
+      : `${buses.length} ${buses.length === 1 ? 'bus' : 'buses'} on this route right now${fromTimetable}.`;
+    // Rebuilt each time, so keep keyboard focus on the same bus.
+    const focused = list.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.bus : undefined;
+    list.hidden = buses.length === 0;
+    list.replaceChildren(...buses.map(({ object, info, next }) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'stop-link';
+      b.dataset.bus = String(object.id);
+      const name = info?.label ? `Bus ${info.label}` : '';
+      const where = next ? `next stop ${this.buses.data.stops[next.stopIndex].name}` : 'finishing its run';
+      const icon = document.createElement('span');
+      icon.className = 'route-bus-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = '🚌';
+      b.append(icon, name ? `${name} · ${where}` : where[0].toUpperCase() + where.slice(1));
+      b.addEventListener('click', () => {
+        const at = object.getWorldPosition(new THREE.Vector3());
+        this.onFlyTo?.(at.x, at.z, 200);
+        this.open({ kind: 'bus', object });
+      });
+      if (next) return arrivalRow(next.arrival, b);
+      const li = document.createElement('li');
+      li.append(b);
+      return li;
+    }));
+    if (focused) list.querySelector<HTMLElement>(`[data-bus="${focused}"]`)?.focus();
   }
 
   /**
