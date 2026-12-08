@@ -7,6 +7,8 @@ next buses, or tap a bus to see where it's heading.
 
 Runs in any modern browser, on phones and computers. Built with Three.js.
 
+![Pullman Live, looking over downtown toward the WSU campus](docs/screenshots/overview.jpg)
+
 ## Where the data comes from
 
 | What | Source | Licence |
