@@ -15,6 +15,8 @@ export interface Landmark {
 /** Buildings drawn from a hand-made model instead of a generated block. Sources are in `assets/landmarks/`. */
 export const LANDMARKS: Landmark[] = [
   { name: 'Bryan Hall', model: 'models/landmarks/bryan_hall.glb', x: 905.88, z: -32.56, rotationDegrees: 0 },
+  { name: 'Compton Union Building', model: 'models/landmarks/compton_union_building.glb', x: 1126.26, z: -15.67, rotationDegrees: 0 },
+  { name: 'Webster Hall', model: 'models/landmarks/webster_hall.glb', x: 1035.29, z: 256.08, rotationDegrees: 0 },
   { name: 'Stevens Hall', model: 'models/landmarks/stevens_hall.glb', x: 832.21, z: -78.46, rotationDegrees: 0 },
   { name: 'Thompson Hall', model: 'models/landmarks/thompson_hall.glb', x: 776.7, z: -26.22, rotationDegrees: 0 },
   { name: 'Holland Library', model: 'models/landmarks/holland_library.glb', x: 991.12, z: -21.24, rotationDegrees: 0 },
@@ -22,6 +24,12 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Beasley Coliseum', model: 'models/landmarks/beasley_coliseum.glb', x: 1450.24, z: -480.31, rotationDegrees: 0 },
   { name: 'Martin Stadium', model: 'models/landmarks/martin_stadium.glb', x: 1272.96, z: -62.44, rotationDegrees: 0 },
   { name: 'The Spark: Academic Innovation Hub', model: 'models/landmarks/the_spark.glb', x: 863.27, z: 322.68, rotationDegrees: 0 },
+  { name: 'Smith Center for Undergraduate Education', model: 'models/landmarks/smith_cue.glb', x: 1168.17, z: 135.27, rotationDegrees: 0 },
+  { name: 'College Hall', model: 'models/landmarks/college_hall.glb', x: 971.06, z: 61.21, rotationDegrees: 0 },
+  { name: 'Wilson-Short Hall', model: 'models/landmarks/wilson_short_hall.glb', x: 1103.86, z: 72.66, rotationDegrees: 0 },
+  { name: 'Kimbrough Music Building', model: 'models/landmarks/kimbrough_music_building.glb', x: 930.61, z: -126.16, rotationDegrees: 0 },
+  { name: 'Murrow Hall', model: 'models/landmarks/murrow_hall.glb', x: 858.27, z: 34.11, rotationDegrees: 0 },
+  { name: 'French Administration Building', model: 'models/landmarks/french_administration_building.glb', x: 1426.9, z: 73.55, rotationDegrees: 0 },
 ];
 
 const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));
