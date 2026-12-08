@@ -35,6 +35,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Murrow Hall', model: 'models/landmarks/murrow_hall.glb', x: 858.27, z: 34.11, rotationDegrees: 0 },
   { name: 'French Administration Building', model: 'models/landmarks/french_administration_building.glb', x: 1426.9, z: 73.55, rotationDegrees: 0 },
   { name: 'Owen Science and Engineering Library', model: 'models/landmarks/owen_library.glb', x: 883.61, z: 232.97, rotationDegrees: 0 },
+  { name: 'WSU Water Tower', model: 'models/landmarks/wsu_water_tower.glb', x: 2314.59, z: -1022.44, rotationDegrees: 0 },
 ];
 
 const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));
