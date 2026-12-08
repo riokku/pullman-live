@@ -580,9 +580,14 @@ export class Hud {
     const arrivals = this.buses.predictions.upcomingAt(index, 6);
     const list = document.createElement('ul');
     list.className = 'arrivals';
+    const lastBuses = this.buses.schedule.lastBusesAt(index);
+    // Keyed by trip and time: a loop can pass the same stop twice on one trip.
+    const lastTrips = new Set(lastBuses.map((b) => `${b.tripIndex}:${b.seconds}`));
     for (const a of arrivals) {
       const route = this.buses.routeOfTrip(a.tripIndex);
-      list.append(arrivalRow(a, chip(route?.color ?? '#999'), route?.name ?? 'Bus'));
+      const label: (Node | string)[] = [chip(route?.color ?? '#999'), route?.name ?? 'Bus'];
+      if (lastTrips.has(`${a.tripIndex}:${a.scheduled}`)) label.push(lastBusTag());
+      list.append(arrivalRow(a, ...label));
     }
 
     const note = document.createElement('p');
@@ -611,7 +616,7 @@ export class Hud {
       more.addEventListener('click', () => this.openAlerts());
       body.push(more);
     }
-    if (arrivals.length) body.push(list, note);
+    if (arrivals.length) body.push(list, note, ...this.lastBusLine(lastBuses));
     else body.push(this.noMoreBuses(index));
     body.push(this.directionsButton(`${stop.name} (bus stop)`, stop.x, stop.z, true), this.shareButton(stop.name));
     this.cardBody.replaceChildren(...body);
@@ -635,6 +640,20 @@ export class Hud {
     });
     show();
     return b;
+  }
+
+  /** "Last buses today: Blue at 8:40 pm, Paradise at 6:15 pm." Only routes still running. */
+  private lastBusLine(lastBuses: { routeId: string; seconds: number }[]): HTMLElement[] {
+    const now = pullmanNow().seconds;
+    const still = lastBuses.filter((b) => b.seconds >= now - 60);
+    if (!still.length) return [];
+    const p = document.createElement('p');
+    p.className = 'note last-buses';
+    const name = (id: string) => this.buses.routes.find((r) => r.id === id)?.name ?? 'Bus';
+    p.textContent = still.length === 1
+      ? `Last ${name(still[0].routeId)} bus here today: ${clockTime(still[0].seconds)}.`
+      : `Last buses here today: ${still.map((b) => `${name(b.routeId)} at ${clockTime(b.seconds)}`).join(', ')}.`;
+    return [p];
   }
 
   /** "No more buses today. First bus: tomorrow at 7:05 am (Campus Route)." */
@@ -730,6 +749,14 @@ addEventListener('keydown', (e) => { if (e.key === 'Tab' || e.key === 'Enter' ||
 addEventListener('pointerdown', () => { usingKeyboard = false; }, true);
 
 /** "3 min", "now" or "at 4:15 pm" */
+function lastBusTag(): HTMLElement {
+  const tag = document.createElement('span');
+  tag.className = 'last-bus';
+  tag.textContent = 'Last bus';
+  tag.title = 'The last bus on this route at this stop today';
+  return tag;
+}
+
 function arrivalWords(a: Arrival): string {
   const minutes = Math.round(a.secondsAway / 60);
   if (minutes <= 0) return 'now';
