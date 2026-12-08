@@ -43,8 +43,10 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Smith Gym', model: 'models/landmarks/smith_gym.glb', x: 994.18, z: -193.45, rotationDegrees: 0 },
   { name: 'Bohler Athletic Complex', model: 'models/landmarks/bohler_athletic_complex.glb', x: 1127.16, z: -225.84, rotationDegrees: 0 },
   { name: 'Hollingbery Field House', model: 'models/landmarks/hollingbery_field_house.glb', x: 1204.58, z: -203.68, rotationDegrees: 0 },
+  { name: 'Indoor Practice Facility', model: 'models/landmarks/indoor_practice_facility.glb', x: 1670.05, z: -302.25, rotationDegrees: 0 },
   { name: 'Student Recreation Center', model: 'models/landmarks/student_recreation_center.glb', x: 1723.57, z: -711.44, rotationDegrees: 0 },
   { name: 'Football Operations Building', model: 'models/landmarks/football_operations_building.glb', x: 1176.26, z: -101.6, rotationDegrees: 0 },
+  { name: 'Indoor Batting Facility', model: 'models/landmarks/indoor_batting_facility.glb', x: 1728.43, z: -410.83, rotationDegrees: 0 },
 ];
 
 const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));
