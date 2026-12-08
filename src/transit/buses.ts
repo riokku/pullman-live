@@ -22,6 +22,8 @@ export type FeedStatus =
 
 export interface BusInfo {
   route?: TransitRoute;
+  /** the timetable trip the bus is running, when known */
+  tripIndex?: number;
   headsign?: string;
   live: boolean;
   label?: string;
@@ -303,6 +305,15 @@ export class BusLayer {
     return undefined;
   }
 
+  /** How far along its trip's route line a bus is right now, if it's on the line. */
+  distanceAlong(object: THREE.Object3D): number | undefined {
+    for (const bus of this.buses.values()) {
+      if (bus.object !== object || bus.info.tripIndex === undefined) continue;
+      return bus.distanceOn(this.data.trips[bus.info.tripIndex].shape);
+    }
+    return undefined;
+  }
+
   get busObjects(): THREE.Object3D[] {
     return [...this.buses.values()].filter((b) => b.object.visible).map((b) => b.object);
   }
@@ -352,7 +363,7 @@ export class BusLayer {
       const route = this.routeById.get(v.routeId ?? trip?.route ?? '');
       const bus = this.busFor_(`live:${v.vehicleId}`, route);
       bus.info = {
-        route, headsign: trip?.headsign, live: true, label: v.label,
+        route, tripIndex, headsign: trip?.headsign, live: true, label: v.label,
         updated: v.timestamp ? new Date(v.timestamp * 1000) : new Date(), speed: v.speed,
       };
       const p = toLocal(v.lat, v.lon);
@@ -380,7 +391,7 @@ export class BusLayer {
       if (!shape) continue;
       const route = this.routeById.get(trip.route);
       const bus = this.busFor_(`block:${trip.block}`, route);
-      bus.info = { route, headsign: trip.headsign, live: false };
+      bus.info = { route, tripIndex, headsign: trip.headsign, live: false };
       bus.moveAlong(trip.shape, shape, distance, 1.1);
       bus.seen = true;
       count++;

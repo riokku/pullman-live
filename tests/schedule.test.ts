@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TransitData } from '../src/data';
-import { Schedule, clockTime, pointAlong, pullmanNow } from '../src/transit/schedule';
+import { Schedule, clockTime, pointAlong, pullmanNow, stopsAhead } from '../src/transit/schedule';
 
 const data: TransitData = {
   publisher: 'test', version: '1', fetched: '2026-12-07',
@@ -82,5 +82,27 @@ describe('route service', () => {
 
   it('lists stops in order from the longest trip', () => {
     expect(schedule.routeStops('R')).toEqual([0, 1, 2]);
+  });
+});
+
+describe('stopsAhead', () => {
+  const times: [number, number, number, number][] = [[0, 100, 0, 1], [1, 200, 400, 2], [2, 300, 900, 3], [3, 400, 1500, 4]];
+
+  it('lists the stops past where the bus is', () => {
+    expect(stopsAhead(times, 500, 5)).toEqual([2, 3]);
+    expect(stopsAhead(times, 0, 2)).toEqual([0, 1]);
+  });
+
+  it('still counts a stop the bus is pulling up to', () => {
+    expect(stopsAhead(times, 890, 5)).toEqual([2, 3]);
+    expect(stopsAhead(times, 920, 5)).toEqual([3]);
+  });
+
+  it('is empty at the end of the run', () => {
+    expect(stopsAhead(times, 1600, 5)).toEqual([]);
+  });
+
+  it('gives up when the timetable has no distances', () => {
+    expect(stopsAhead([[0, 100, -1, 1], [1, 200, 400, 2]], 50, 5)).toBeNull();
   });
 });
