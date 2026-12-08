@@ -198,6 +198,7 @@ export class Hud {
     const stops = document.createElement('ol');
     stops.className = 'route-stops';
     stops.style.setProperty('--route', route.color);
+    const rows: { index: number; li: HTMLElement; when: HTMLElement }[] = [];
     for (const index of schedule.routeStops(routeId)) {
       const stop = this.buses.data.stops[index];
       const li = document.createElement('li');
@@ -208,11 +209,27 @@ export class Hud {
         this.onFlyTo?.(stop.x, stop.z);
         this.open({ kind: 'stop', index });
       });
-      li.append(b);
+      const when = document.createElement('span');
+      when.className = 'route-stop-next';
+      li.append(b, when);
       stops.append(li);
+      rows.push({ index, li, when });
     }
+    // When this route's next bus reaches each stop; a stop it's pulling up to is marked.
+    const fillTimes = () => {
+      for (const row of rows) {
+        const next = this.buses.predictions.upcomingAt(row.index, 8)
+          .find((a) => !a.notStopping && this.buses.data.trips[a.tripIndex].route === routeId);
+        const minutes = next ? Math.round(next.secondsAway / 60) : null;
+        row.when.textContent = minutes === null ? '' : minutes <= 0 ? 'Now'
+          : minutes < 60 ? `${minutes} min` : clockTime(pullmanNow().seconds + next!.secondsAway);
+        row.when.title = next ? `Next ${route.name} bus${next.live ? ' (live)' : ' (timetable)'}` : '';
+        row.li.classList.toggle('bus-here', minutes !== null && minutes <= 1);
+      }
+    };
+    fillTimes();
     const stopsHeading = document.createElement('h3');
-    stopsHeading.textContent = 'Stops';
+    stopsHeading.textContent = 'Stops and next bus';
     this.cardBody.replaceChildren(
       heading(route.name),
       kindLine('Pullman Transit bus route', route.color),
@@ -223,6 +240,7 @@ export class Hud {
       stopsHeading,
       stops,
     );
+    this.keepTimesCurrent(stops, fillTimes);
   }
 
   /**
@@ -365,6 +383,7 @@ export class Hud {
 
   /** Refreshes live times now and every 30 seconds while the list is on screen. */
   private keepTimesCurrent(list: HTMLElement, fillTimes: () => void): void {
+    clearInterval(this.refreshTimer);
     void this.buses.predictions.refresh().then(() => { if (list.isConnected) fillTimes(); });
     this.refreshTimer = window.setInterval(() => {
       if (!list.isConnected) return;
@@ -580,9 +599,14 @@ export class Hud {
     const arrivals = this.buses.predictions.upcomingAt(index, 6);
     const list = document.createElement('ul');
     list.className = 'arrivals';
+    const lastBuses = this.buses.schedule.lastBusesAt(index);
+    // Keyed by trip and time: a loop can pass the same stop twice on one trip.
+    const lastTrips = new Set(lastBuses.map((b) => `${b.tripIndex}:${b.seconds}`));
     for (const a of arrivals) {
       const route = this.buses.routeOfTrip(a.tripIndex);
-      list.append(arrivalRow(a, chip(route?.color ?? '#999'), route?.name ?? 'Bus'));
+      const label: (Node | string)[] = [chip(route?.color ?? '#999'), route?.name ?? 'Bus'];
+      if (lastTrips.has(`${a.tripIndex}:${a.scheduled}`)) label.push(lastBusTag());
+      list.append(arrivalRow(a, ...label));
     }
 
     const note = document.createElement('p');
@@ -611,7 +635,7 @@ export class Hud {
       more.addEventListener('click', () => this.openAlerts());
       body.push(more);
     }
-    if (arrivals.length) body.push(list, note);
+    if (arrivals.length) body.push(list, note, ...this.lastBusLine(lastBuses));
     else body.push(this.noMoreBuses(index));
     body.push(this.directionsButton(`${stop.name} (bus stop)`, stop.x, stop.z, true), this.shareButton(stop.name));
     this.cardBody.replaceChildren(...body);
@@ -635,6 +659,20 @@ export class Hud {
     });
     show();
     return b;
+  }
+
+  /** "Last buses today: Blue at 8:40 pm, Paradise at 6:15 pm." Only routes still running. */
+  private lastBusLine(lastBuses: { routeId: string; seconds: number }[]): HTMLElement[] {
+    const now = pullmanNow().seconds;
+    const still = lastBuses.filter((b) => b.seconds >= now - 60);
+    if (!still.length) return [];
+    const p = document.createElement('p');
+    p.className = 'note last-buses';
+    const name = (id: string) => this.buses.routes.find((r) => r.id === id)?.name ?? 'Bus';
+    p.textContent = still.length === 1
+      ? `Last ${name(still[0].routeId)} bus here today: ${clockTime(still[0].seconds)}.`
+      : `Last buses here today: ${still.map((b) => `${name(b.routeId)} at ${clockTime(b.seconds)}`).join(', ')}.`;
+    return [p];
   }
 
   /** "No more buses today. First bus: tomorrow at 7:05 am (Campus Route)." */
@@ -730,6 +768,14 @@ addEventListener('keydown', (e) => { if (e.key === 'Tab' || e.key === 'Enter' ||
 addEventListener('pointerdown', () => { usingKeyboard = false; }, true);
 
 /** "3 min", "now" or "at 4:15 pm" */
+function lastBusTag(): HTMLElement {
+  const tag = document.createElement('span');
+  tag.className = 'last-bus';
+  tag.textContent = 'Last bus';
+  tag.title = 'The last bus on this route at this stop today';
+  return tag;
+}
+
 function arrivalWords(a: Arrival): string {
   const minutes = Math.round(a.secondsAway / 60);
   if (minutes <= 0) return 'now';

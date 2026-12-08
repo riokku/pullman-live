@@ -74,6 +74,12 @@ describe('route service', () => {
     expect(schedule.routeDay('R', day)).toEqual({ trips: 4, first: 25200, last: 25500 + 3 * 1800, everyMinutes: 30 });
   });
 
+  it("finds each route's last bus at a stop", () => {
+    expect(schedule.lastBusesAt(1, { ...day, seconds: 0 })).toEqual([{ routeId: 'R', tripIndex: 3, seconds: 25500 + 3 * 1800 }]);
+    expect(schedule.lastBusesAt(2, { ...day, seconds: 0 })).toEqual([{ routeId: 'R', tripIndex: 0, seconds: 25800 }]);
+    expect(schedule.lastBusesAt(1, { ymd: '20261213', weekday: 0, seconds: 0 })).toEqual([]);
+  });
+
   it("says when a route doesn't run, and when it runs next", () => {
     expect(schedule.routeDay('R', { ymd: '20261213', weekday: 0 })).toBeNull();
     // Saturday 12 Dec, 10 am in Pullman: next is Monday.
