@@ -91,7 +91,6 @@ async function start(): Promise<void> {
   roads.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
   scene.add(roads);
   const buildings = buildBuildings(map.buildings, terrain);
-  buildings.mesh.geometry.computeBoundsTree();
   scene.add(buildings.mesh);
 
   // Real day and night: the sun follows Pullman's clock, and windows and street lights glow after dark.
@@ -113,17 +112,32 @@ async function start(): Promise<void> {
   const lightScale = (streetLights.material as THREE.ShaderMaterial).uniforms.uScale;
   lightScale.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y / 2;
 
-  const streetNames = buildStreetNames(map, terrain);
-  scene.add(streetNames);
-
-  // Cars and people out and about (just for life; not real data, not clickable).
-  const ambient = new AmbientLife(map, terrain, isTouchDevice);
-  scene.add(ambient.group);
-  ambient.lightScale = lightScale.value;
-  // Small touches: sparkling water and birds circling overhead by day.
+  // Sparkling water (cheap, and part of the ground's look from the start).
   addWaterShimmer(terrainMesh.material as THREE.MeshLambertMaterial);
-  const birds = new Birds(terrain);
-  scene.add(birds.mesh);
+
+  // Things that can wait until the map is showing are added one per frame
+  // afterwards, so the first view comes sooner (most of all on phones).
+  const afterFirstView: (() => void)[] = [];
+  let streetNames: THREE.Mesh | null = null;
+  let ambient: AmbientLife | null = null;
+  let birds: Birds | null = null;
+  afterFirstView.push(
+    // Makes tapping buildings quick. The landmark models rebuild it when they arrive.
+    () => { if (!buildings.mesh.geometry.boundsTree) buildings.mesh.geometry.computeBoundsTree(); },
+    () => { streetNames = buildStreetNames(map, terrain); scene.add(streetNames); },
+    () => {
+      // Cars and people out and about (just for life; not real data, not clickable).
+      ambient = new AmbientLife(map, terrain, isTouchDevice);
+      ambient.lightScale = lightScale.value;
+      scene.add(ambient.group);
+    },
+    () => {
+      // Birds circling overhead by day.
+      birds = new Birds(terrain);
+      scene.add(birds.mesh);
+      if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { birds });
+    },
+  );
 
   const places = new PlacePins(map.places, terrain);
   scene.add(places.mesh);
@@ -263,13 +277,14 @@ async function start(): Promise<void> {
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
     lightScale.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y / 2;
-    ambient.lightScale = lightScale.value;
-    (streetNames.material as THREE.ShaderMaterial).uniforms.uPixel.value = 2 / innerHeight;
+    if (ambient) ambient.lightScale = lightScale.value;
+    if (streetNames) (streetNames.material as THREE.ShaderMaterial).uniforms.uPixel.value = 2 / innerHeight;
   });
 
   const timer = new THREE.Timer();
   timer.connect(document);
   const offset = new THREE.Vector3();
+  let frames = 0;
   renderer.setAnimationLoop(() => {
     timer.update();
     const dt = Math.min(timer.getDelta(), 0.1);
@@ -284,15 +299,21 @@ async function start(): Promise<void> {
     sunShadows?.update(dt, controls.target, camera, dayNight);
     DETAIL_TIME.value += dt;
     const viewDistance = camera.position.distanceTo(controls.target);
-    ambient.update(dt, pullmanNow(dayNight.time).seconds / 3600, controls.target, viewDistance, dayNight.night);
-    birds.update(dt, controls.target, viewDistance, 1 - dayNight.night);
+    ambient?.update(dt, pullmanNow(dayNight.time).seconds / 3600, controls.target, viewDistance, dayNight.night);
+    birds?.update(dt, controls.target, viewDistance, 1 - dayNight.night);
     renderer.render(scene, camera);
+    if (++frames > 2) afterFirstView.shift()?.();
   });
 
   if (import.meta.env.DEV) {
     // Lets automated screenshots move the camera while developing.
-    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, birds } });
+    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows } });
   }
+  // Prepare the scene's shaders before lifting the loading screen, so the
+  // first moments on the map don't stutter (on most browsers this happens
+  // off the main thread).
+  say('Almost there…');
+  await renderer.compileAsync(scene, camera).catch(() => undefined);
   document.getElementById('loading')!.classList.add('done');
   openLink();
 

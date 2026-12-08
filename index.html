@@ -7,6 +7,11 @@
     <meta name="theme-color" content="#bfe3f2" />
     <title>Pullman Live</title>
     <link rel="stylesheet" href="/src/style.css" />
+    <!-- Start downloading the map data straight away, alongside the app's code. -->
+    <link rel="preload" href="data/terrain.json" as="fetch" crossorigin />
+    <link rel="preload" href="data/terrain.png" as="fetch" crossorigin />
+    <link rel="preload" href="data/map.json" as="fetch" crossorigin />
+    <link rel="preload" href="data/transit.json" as="fetch" crossorigin />
   </head>
   <body>
     <canvas id="scene"></canvas>
