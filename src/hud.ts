@@ -9,7 +9,7 @@ import type { BusLayer, FeedStatus } from './transit/buses';
 import { effectLabel, type StopAlertReason } from './transit/alerts';
 import type { ServiceAlert } from './transit/gtfsRealtime';
 import type { Arrival } from './transit/predictions';
-import { clockTime, pullmanNow, stopsAhead } from './transit/schedule';
+import { clockTime, pullmanNow } from './transit/schedule';
 import { friendlyHours, openingLine } from './hours';
 import type { Shared, ShareLinks } from './share';
 import { MyStops } from './myStops';
@@ -717,13 +717,7 @@ export class Hud {
   /** "Next stops": where the bus stops next and when, each a button that opens the stop. */
   private nextStopsOf(object: THREE.Object3D, tripIndex: number | undefined): HTMLElement[] {
     if (tripIndex === undefined) return [];
-    const times = this.buses.data.trips[tripIndex].times;
-    const distance = this.buses.distanceAlong(object);
-    const byPlace = distance !== undefined ? stopsAhead(times, distance, NEXT_STOPS) : null;
-    // Off its route line, or no distances in the timetable: go by the clock instead.
-    const ahead = byPlace ?? times.map((_, i) => i)
-      .filter((i) => this.buses.predictions.forTripStop(tripIndex, i).secondsAway > -30)
-      .slice(0, NEXT_STOPS);
+    const ahead = this.buses.nextStops(object, NEXT_STOPS);
     const sub = document.createElement('h3');
     sub.textContent = 'Next stops';
     if (!ahead.length) {
@@ -734,8 +728,7 @@ export class Hud {
     }
     const list = document.createElement('ul');
     list.className = 'arrivals next-stops';
-    for (const timeIndex of ahead) {
-      const stopIndex = times[timeIndex][0];
+    for (const { stopIndex, arrival } of ahead) {
       const stop = this.buses.data.stops[stopIndex];
       const name = document.createElement('button');
       name.type = 'button';
@@ -745,7 +738,7 @@ export class Hud {
         this.onFlyTo?.(stop.x, stop.z);
         this.open({ kind: 'stop', index: stopIndex });
       });
-      list.append(arrivalRow(this.buses.predictions.forTripStop(tripIndex, timeIndex), name));
+      list.append(arrivalRow(arrival, name));
     }
     return [sub, list];
   }
@@ -776,7 +769,7 @@ function lastBusTag(): HTMLElement {
   return tag;
 }
 
-function arrivalWords(a: Arrival): string {
+export function arrivalWords(a: Arrival): string {
   const minutes = Math.round(a.secondsAway / 60);
   if (minutes <= 0) return 'now';
   return minutes < 60 ? `in ${minutes} min` : `at ${clockTime(pullmanNow().seconds + a.secondsAway)}`;
