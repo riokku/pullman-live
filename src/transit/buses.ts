@@ -243,6 +243,9 @@ export class BusLayer {
   /** stops saved in "My stops": a gold star floats over each */
   private readonly savedStars = new Map<number, THREE.Sprite>();
   private readonly starRoot = new THREE.Group();
+  /** "4 min" tags over the buses on their way to the stop whose card is open */
+  private readonly arrivalTags = new Map<Bus, THREE.Sprite>();
+  private readonly tagRoot = new THREE.Group();
   private scheduleTimer = 0;
 
   constructor(data: TransitData, terrain: Terrain) {
@@ -258,7 +261,8 @@ export class BusLayer {
     this.stopMesh = this.buildStops();
     this.scaleStops(null);
     this.starRoot.name = 'saved-stops';
-    this.group.add(this.stopMesh, this.trailRoot, this.busRoot, this.starRoot);
+    this.tagRoot.name = 'arrival-tags';
+    this.group.add(this.stopMesh, this.trailRoot, this.busRoot, this.starRoot, this.tagRoot);
   }
 
   get routes(): TransitRoute[] {
@@ -295,6 +299,12 @@ export class BusLayer {
     }
     for (const bus of this.buses.values()) bus.update(dt, this.terrain, camera);
     this.scaleStops(camera);
+    for (const [bus, tag] of this.arrivalTags) {
+      // Just over the roof, which grows with the bus as the view pulls back.
+      tag.position.copy(bus.object.position);
+      tag.position.y += 3.6 * bus.object.scale.y;
+      tag.visible = bus.object.visible;
+    }
   }
 
   /** The bus a clicked object belongs to, if any. */
@@ -444,6 +454,11 @@ export class BusLayer {
   }
 
   private removeBus(key: string, bus: Bus): void {
+    const tag = this.arrivalTags.get(bus);
+    if (tag) {
+      this.tagRoot.remove(tag);
+      this.arrivalTags.delete(bus);
+    }
     this.busRoot.remove(bus.object);
     this.trailRoot.remove(bus.trail.mesh);
     bus.trail.dispose();
@@ -513,6 +528,29 @@ export class BusLayer {
     this.alertStops = stops;
     for (let i = 0; i < this.data.stops.length; i++) this.stopMesh.setColorAt(i, stops.has(i) ? ALERT_STOP_COLOUR : STOP_COLOUR);
     this.stopMesh.instanceColor!.needsUpdate = true;
+  }
+
+  /**
+   * Tags the buses on their way to a stop with when they get there. Each bus is
+   * matched by its block (its day's run of trips), so a bus still finishing an
+   * earlier trip is tagged too. Pass an empty list to clear the tags.
+   */
+  tagArrivals(arrivals: { tripIndex: number; text: string }[]): void {
+    for (const tag of this.arrivalTags.values()) {
+      this.tagRoot.remove(tag);
+      tag.material.map?.dispose();
+      tag.material.dispose();
+    }
+    this.arrivalTags.clear();
+    for (const { tripIndex, text } of arrivals) {
+      const block = this.data.trips[tripIndex].block;
+      const bus = [...this.buses.values()].find((b) =>
+        b.info.tripIndex !== undefined && this.data.trips[b.info.tripIndex].block === block && !this.arrivalTags.has(b));
+      if (!bus) continue;
+      const tag = arrivalTag(text, bus.info.route?.color ?? '#555');
+      this.arrivalTags.set(bus, tag);
+      this.tagRoot.add(tag);
+    }
   }
 
   /** Puts a gold star over each saved stop (and takes it off unsaved ones). */
@@ -604,4 +642,40 @@ function starMaterial(): THREE.SpriteMaterial {
   texture.colorSpace = THREE.SRGBColorSpace;
   sharedStar = new THREE.SpriteMaterial({ map: texture, depthWrite: false, fog: false, sizeAttenuation: false });
   return sharedStar;
+}
+
+/** Tag height as a share of the view's height (about 26 pixels on a laptop screen). */
+const TAG_HEIGHT = 0.032;
+/** A rounded tag in the route's colour, e.g. "4 min". */
+function arrivalTag(text: string, colour: string): THREE.Sprite {
+  const height = 64;
+  const canvas = document.createElement('canvas');
+  const g = canvas.getContext('2d')!;
+  const font = '700 38px system-ui, -apple-system, "Segoe UI", sans-serif';
+  g.font = font;
+  const width = Math.ceil(g.measureText(text).width) + 36;
+  canvas.width = width;
+  canvas.height = height;
+  g.font = font;
+  g.fillStyle = colour;
+  g.strokeStyle = '#ffffff';
+  g.lineWidth = 5;
+  g.beginPath();
+  g.roundRect(3, 3, width - 6, height - 6, (height - 6) / 2);
+  g.fill();
+  g.stroke();
+  // Dark writing on light route colours (Paradise's bright green, Silver), white on the rest.
+  const c = new THREE.Color(colour);
+  const light = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b > 0.45;
+  g.fillStyle = light ? '#14202b' : '#ffffff';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text, width / 2, height / 2 + 2);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false, depthWrite: false, fog: false, sizeAttenuation: false }));
+  tag.center.set(0.5, 0);
+  tag.scale.set((TAG_HEIGHT * width) / height, TAG_HEIGHT, 1);
+  tag.renderOrder = 3;
+  return tag;
 }

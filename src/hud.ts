@@ -14,6 +14,9 @@ import { friendlyHours, openingLine } from './hours';
 import type { Shared, ShareLinks } from './share';
 import { MyStops } from './myStops';
 
+/** Buses due at an open stop within this many seconds get a tag on the map. */
+const TAG_WITHIN = 45 * 60;
+
 /** How many of a bus's next stops its card lists. */
 const NEXT_STOPS = 5;
 
@@ -429,6 +432,7 @@ export class Hud {
   /** Stops timers and forgets what the card was showing, before it shows something else. */
   private resetCard(): void {
     this.leavePanel();
+    this.buses.tagArrivals([]);
     clearInterval(this.refreshTimer);
     this.openStop = -1;
     this.openBus = null;
@@ -440,6 +444,7 @@ export class Hud {
 
   openAlerts(): void {
     this.leavePanel();
+    this.buses.tagArrivals([]);
     clearInterval(this.refreshTimer);
     this.openRouteId = null;
     this.openStop = -1;
@@ -467,6 +472,7 @@ export class Hud {
 
   open(picked: Picked): void {
     this.leavePanel();
+    this.buses.tagArrivals([]);
     clearInterval(this.refreshTimer);
     this.showingAlerts = false;
     this.openRouteId = null;
@@ -538,6 +544,7 @@ export class Hud {
     this.openBus = null;
     this.openRouteId = null;
     this.showingAlerts = false;
+    this.buses.tagArrivals([]);
     this.card.hidden = true;
     this.places.highlight(-1);
     this.highlight.visible = false;
@@ -599,6 +606,10 @@ export class Hud {
     const arrivals = this.buses.predictions.upcomingAt(index, 6);
     const list = document.createElement('ul');
     list.className = 'arrivals';
+    // Tag the buses on their way here on the map, so you can see which one is yours.
+    this.buses.tagArrivals(arrivals
+      .filter((a) => !a.notStopping && a.secondsAway < TAG_WITHIN)
+      .map((a) => ({ tripIndex: a.tripIndex, text: shortWhen(a) })));
     const lastBuses = this.buses.schedule.lastBusesAt(index);
     // Keyed by trip and time: a loop can pass the same stop twice on one trip.
     const lastTrips = new Set(lastBuses.map((b) => `${b.tripIndex}:${b.seconds}`));
@@ -767,6 +778,13 @@ function lastBusTag(): HTMLElement {
   tag.textContent = 'Last bus';
   tag.title = 'The last bus on this route at this stop today';
   return tag;
+}
+
+/** "Now", "4 min" or "6:20 pm": the short form for tags on the map. */
+function shortWhen(a: Arrival): string {
+  const minutes = Math.round(a.secondsAway / 60);
+  if (minutes <= 0) return 'Now';
+  return minutes < 60 ? `${minutes} min` : clockTime(pullmanNow().seconds + a.secondsAway);
 }
 
 export function arrivalWords(a: Arrival): string {
