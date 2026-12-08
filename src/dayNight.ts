@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { MapData } from './data';
 import { PALETTE } from './palette';
 import { SNOW_UNIFORM } from './seasons';
+import { patchShader } from './shaderPatch';
 import { sunDirection, sunPosition } from './sun';
 import type { Terrain } from './terrain';
 
@@ -23,6 +24,10 @@ export class DayNight {
   override: Date | null = null;
   /** 0 in daylight, 1 at full night. */
   night = 0;
+  /** Points at the sun (or, at night, where the light comes from), for shadows. */
+  readonly sunDirection = new THREE.Vector3(-0.45, 1, 0.55).normalize();
+  /** The sun's height above the horizon, in degrees. */
+  altitude = 45;
   private readonly moon = new THREE.DirectionalLight('#9fb4ff', 0);
   private readonly sky = new THREE.Color();
   private readonly fog = new THREE.Color();
@@ -42,7 +47,7 @@ export class DayNight {
   /** Adds glowing windows to the buildings' material; they light up as night falls. */
   addWindows(material: THREE.MeshLambertMaterial): void {
     const night = this.nightUniform;
-    material.onBeforeCompile = (shader) => {
+    patchShader(material, 'windows', (shader) => {
       shader.uniforms.uNight = night;
       shader.uniforms.uSnow = SNOW_UNIFORM;
       shader.vertexShader = shader.vertexShader
@@ -75,8 +80,7 @@ if (uNight > 0.01) {
     totalEmissiveRadiance += pane * lit * uNight * warm * 0.9;
   }
 }`);
-    };
-    material.needsUpdate = true;
+    });
   }
 
   update(): void {
@@ -93,12 +97,14 @@ if (uNight > 0.01) {
 
     const day = 1 - this.night;
     const dir = sunDirection(Math.max(altitude, 4), azimuth);
-    this.sun.position.set(dir.x, dir.y, dir.z).multiplyScalar(1000);
+    this.altitude = altitude;
+    this.sunDirection.set(dir.x, dir.y, dir.z);
+    this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunDirection, 1500);
     // Low sun is warmer and weaker.
     const low = THREE.MathUtils.smoothstep(altitude, 0, 25);
     this.sun.color.set('#ffb070').lerp(new THREE.Color('#fff4e0'), low);
-    this.sun.intensity = 2.1 * day * (0.45 + 0.55 * low);
-    this.hemisphere.intensity = THREE.MathUtils.lerp(1.7, 0.7, this.night);
+    this.sun.intensity = 2.5 * day * (0.5 + 0.5 * low);
+    this.hemisphere.intensity = THREE.MathUtils.lerp(1.4, 0.7, this.night);
     this.hemisphere.color.set('#f4f9ff').lerp(new THREE.Color('#7d93d6'), this.night);
     this.hemisphere.groundColor.set('#7f8f62').lerp(new THREE.Color('#2a3448'), this.night);
     this.moon.intensity = 0.55 * this.night;

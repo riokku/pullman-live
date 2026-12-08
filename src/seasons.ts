@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { patchShader } from './shaderPatch';
 
 export type Season = 'spring' | 'summer' | 'fall' | 'winter';
 export const SEASONS: Season[] = ['spring', 'summer', 'fall', 'winter'];
@@ -52,7 +53,7 @@ export class Seasons {
     private readonly countryside: THREE.MeshLambertMaterial,
   ) {
     const uniforms = this.groundUniforms;
-    terrainMaterial.onBeforeCompile = (shader) => {
+    patchShader(terrainMaterial, 'seasons', (shader) => {
       Object.assign(shader.uniforms, uniforms);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform vec3 uTint;\nuniform float uGrey;\nuniform float uSnow;')
@@ -69,8 +70,7 @@ export class Seasons {
   vec3 snow = vec3(0.93, 0.95, 0.99) * (0.8 + 0.25 * lum);
   diffuseColor.rgb = mix(c, snow, uSnow * (1.0 - water));
 }`);
-    };
-    terrainMaterial.needsUpdate = true;
+    });
   }
 
   apply(season: Season, snow: boolean): void {

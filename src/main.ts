@@ -28,6 +28,7 @@ import { Tour } from './tour';
 import { buildStreetLights, DayNight } from './dayNight';
 import { TimeControl } from './timeControl';
 import { Seasons, seasonFor } from './seasons';
+import { SunShadows } from './sunShadows';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -35,8 +36,8 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 /** Phones and tablets get a lighter scene so it stays smooth. */
 const isTouchDevice = matchMedia('(pointer: coarse)').matches;
 const QUALITY = isTouchDevice
-  ? { terrainEvery: 3, texture: 2048, trees: 5000, pixelRatio: 1.5 }
-  : { terrainEvery: 2, texture: 4096, trees: 14000, pixelRatio: 2 };
+  ? { terrainEvery: 3, texture: 2048, trees: 5000, pixelRatio: 1.5, sunShadows: false }
+  : { terrainEvery: 2, texture: 4096, trees: 14000, pixelRatio: 2, sunShadows: true };
 
 const loadingText = document.getElementById('loading-text')!;
 const say = (text: string) => { loadingText.textContent = text; };
@@ -67,7 +68,7 @@ async function start(): Promise<void> {
 
   say('Laying out streets and parks…');
   await nextFrame();
-  const ground = new GroundPainter(terrain, Math.min(QUALITY.texture, renderer.capabilities.maxTextureSize));
+  const ground = new GroundPainter(terrain, Math.min(QUALITY.texture, renderer.capabilities.maxTextureSize), QUALITY.sunShadows);
   ground.paint(map);
 
   say('Planting trees…');
@@ -82,7 +83,9 @@ async function start(): Promise<void> {
 
   say('Raising buildings…');
   await nextFrame();
-  scene.add(buildRoads(map, terrain));
+  const roads = buildRoads(map, terrain);
+  roads.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
+  scene.add(roads);
   const buildings = buildBuildings(map.buildings, terrain);
   buildings.mesh.geometry.computeBoundsTree();
   scene.add(buildings.mesh);
@@ -93,6 +96,15 @@ async function start(): Promise<void> {
   const dayNight = new DayNight(scene, hemisphere, sun, streetLights);
   dayNight.addWindows(buildings.mesh.material as THREE.MeshLambertMaterial);
   const timeControl = new TimeControl(dayNight, seasons);
+  // Real sun shadows near the middle of the view (computers only, to keep phones smooth).
+  const sunShadows = ground.shadowCanvas
+    ? new SunShadows(renderer, sun, scene, terrainMesh.material as THREE.MeshLambertMaterial, ground.shadowCanvas)
+    : null;
+  if (sunShadows) {
+    buildings.mesh.castShadow = buildings.mesh.receiveShadow = true;
+    terrainMesh.receiveShadow = true;
+    forest.group.traverse((o) => { o.castShadow = true; });
+  }
   document.body.append(timeControl.root);
   const lightScale = (streetLights.material as THREE.ShaderMaterial).uniforms.uScale;
   lightScale.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y / 2;
@@ -251,12 +263,13 @@ async function start(): Promise<void> {
     places.update(camera);
     planLayer.update(camera);
     locator.update(camera);
+    sunShadows?.update(dt, controls.target, camera, dayNight);
     renderer.render(scene, camera);
   });
 
   if (import.meta.env.DEV) {
     // Lets automated screenshots move the camera while developing.
-    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons } });
+    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows } });
   }
   document.getElementById('loading')!.classList.add('done');
   openLink();
