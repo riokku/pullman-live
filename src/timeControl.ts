@@ -1,5 +1,7 @@
 import type { DayNight } from './dayNight';
 import { SEASONS, type Season, seasonFor, type Seasons } from './seasons';
+import { fahrenheit, weatherLine, weatherSymbol } from './weather';
+import { WEATHER_CHOICES, type WeatherChoice, type WeatherEffects } from './weatherEffects';
 
 const TIME_FORMAT = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' });
 const HOUR_MINUTE = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
@@ -17,8 +19,12 @@ export class TimeControl {
   private readonly seasonButtons = new Map<Season | 'auto', HTMLButtonElement>();
   private readonly snowButton = document.createElement('button');
   private seasonChoice: Season | 'auto' = 'auto';
+  private readonly weatherButtons = new Map<WeatherChoice, HTMLButtonElement>();
+  private readonly weatherNote = document.createElement('small');
+  /** Whether snow was falling last time the weather changed, to notice when it starts or stops. */
+  private wasSnowing = false;
 
-  constructor(private readonly dayNight: DayNight, private readonly seasons: Seasons) {
+  constructor(private readonly dayNight: DayNight, private readonly seasons: Seasons, private readonly weather: WeatherEffects) {
     this.root.className = 'time-control';
     this.pill.type = 'button';
     this.pill.className = 'time-pill';
@@ -59,7 +65,24 @@ export class TimeControl {
     this.snowButton.textContent = '❄ Snow';
     this.snowButton.addEventListener('click', () => { this.seasons.snow = !this.seasons.snow; this.applySeason(); });
     seasonRow.append(this.snowButton);
-    this.panel.append(label, this.slider, note, seasonLabel, seasonRow, this.nowButton);
+    const weatherLabel = document.createElement('p');
+    weatherLabel.className = 'season-label';
+    weatherLabel.textContent = 'Weather';
+    const weatherRow = document.createElement('div');
+    weatherRow.className = 'season-row';
+    weatherRow.setAttribute('role', 'group');
+    weatherRow.setAttribute('aria-label', 'Weather');
+    for (const { choice, label: text } of WEATHER_CHOICES) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = text;
+      b.addEventListener('click', () => { this.weather.choice = choice; this.weatherChanged(); });
+      this.weatherButtons.set(choice, b);
+      weatherRow.append(b);
+    }
+    this.weatherNote.className = 'weather-note';
+    this.panel.append(label, this.slider, note, seasonLabel, seasonRow, weatherLabel, weatherRow, this.weatherNote, this.nowButton);
+    weather.onChange = () => this.weatherChanged();
     this.root.append(this.panel, this.pill);
 
     this.pill.addEventListener('click', () => {
@@ -75,11 +98,14 @@ export class TimeControl {
     });
     this.nowButton.addEventListener('click', () => {
       this.dayNight.override = null;
+      this.weather.choice = 'live';
+      this.weatherChanged();
       this.slider.value = String(minutesOf(new Date()));
       this.refresh();
     });
     this.refresh();
     this.applySeason();
+    this.weatherChanged();
     setInterval(() => this.refresh(), 30_000);
   }
 
@@ -91,14 +117,39 @@ export class TimeControl {
     this.seasonButtons.get('auto')!.title = `The real season: ${seasonFor(new Date())}`;
   }
 
+  /** New real weather arrived, or a weather preview was picked. */
+  private weatherChanged(): void {
+    const { live, choice } = this.weather;
+    for (const [c, b] of this.weatherButtons) b.setAttribute('aria-pressed', String(c === choice));
+    if (live) {
+      const minutes = Math.max(0, Math.round((Date.now() - live.observed.getTime()) / 60_000));
+      this.weatherNote.textContent = `Now at Pullman's airport: ${weatherLine(live)} (${minutes < 2 ? 'just now' : `${minutes} min ago`}).`;
+    } else {
+      this.weatherNote.textContent = 'Live weather isn’t available right now.';
+    }
+    // When snow starts falling it settles on the ground, and when it stops the ground clears.
+    // In between, the ❄ Snow button still turns it on and off by hand.
+    const snowing = this.weather.look.precipitation === 'snow';
+    if (snowing !== this.wasSnowing) {
+      this.wasSnowing = snowing;
+      this.seasons.snow = snowing;
+      this.applySeason();
+    }
+    this.refresh();
+  }
+
   refresh(): void {
     this.dayNight.update();
     const time = this.dayNight.time;
-    const icon = this.dayNight.night > 0.5 ? '☾' : '☀';
-    this.pill.textContent = `${icon} ${TIME_FORMAT.format(time).toLowerCase()}${this.dayNight.override ? ' (preview)' : ''}`;
-    this.pill.classList.toggle('previewing', !!this.dayNight.override);
-    this.pill.title = 'Time of day in Pullman';
-    this.nowButton.hidden = !this.dayNight.override;
+    const night = this.dayNight.night > 0.5;
+    const { live, choice } = this.weather;
+    const icon = weatherSymbol(this.weather.look, night);
+    const temperature = choice === 'live' && live?.temperatureC != null ? `${fahrenheit(live.temperatureC)}° · ` : '';
+    const previewing = !!this.dayNight.override || choice !== 'live';
+    this.pill.textContent = `${icon} ${temperature}${TIME_FORMAT.format(time).toLowerCase()}${previewing ? ' (preview)' : ''}`;
+    this.pill.classList.toggle('previewing', previewing);
+    this.pill.title = live && choice === 'live' ? `Time and weather in Pullman: ${weatherLine(live)}` : 'Time of day in Pullman';
+    this.nowButton.hidden = !previewing;
   }
 }
 
