@@ -39,6 +39,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Grimes Way Steam Plant', model: 'models/landmarks/grimes_way_steam_plant.glb', x: 1935.36, z: 253.09, rotationDegrees: 0 },
   { name: 'College Avenue Steam Plant', model: 'models/landmarks/college_avenue_steam_plant.glb', x: 457.58, z: 144.25, rotationDegrees: 0 },
   { name: 'WSU Water Tower', model: 'models/landmarks/wsu_water_tower.glb', x: 2314.59, z: -1022.44, rotationDegrees: 0 },
+  { name: 'Smith Gym', model: 'models/landmarks/smith_gym.glb', x: 994.18, z: -193.45, rotationDegrees: 0 },
 ];
 
 const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));
