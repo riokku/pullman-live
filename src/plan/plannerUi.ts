@@ -103,7 +103,11 @@ export class PlannerUi {
     clearInterval(this.refreshTimer);
     // Keep live times fresh while the planner is open.
     this.refreshTimer = window.setInterval(() => {
-      void this.predictions.refresh().then(() => { if (this.isOpen) this.renderResults(); });
+      void this.predictions.refresh().then(() => {
+        if (!this.isOpen) return;
+        this.dropMissed();
+        this.renderResults();
+      });
     }, 30_000);
     void this.predictions.refresh().then(() => { if (this.isOpen) this.renderResults(); });
     if (!this.from) this.fromInput.focus();
@@ -168,6 +172,23 @@ export class PlannerUi {
     return input;
   }
 
+  /**
+   * With "Leave now", options you've already missed drop off as time goes
+   * by, and the next ones take their place, without moving the map.
+   */
+  private dropMissed(): void {
+    if (this.whenSelect.value !== 'now' || !this.from || !this.to) return;
+    const now = pullmanNow().seconds;
+    if (!this.journeys.some((j) => j.leave < now - MISSED_AFTER)) return;
+    const kept = this.journeys[this.selected];
+    this.journeys = this.planner.plan(this.from, this.to, { leaveAt: new Date() });
+    const same = kept ? this.journeys.findIndex((j) => j.leave === kept.leave && j.arrive === kept.arrive) : -1;
+    this.selected = Math.max(0, same);
+    const journey = this.journeys[this.selected];
+    if (journey) this.layer.show(journey, this.from, this.to);
+    else this.layer.clear();
+  }
+
   private replan(): void {
     this.selected = 0;
     this.journeys = [];
@@ -220,6 +241,7 @@ export class PlannerUi {
       const top = document.createElement('span');
       top.className = 'journey-times';
       top.textContent = `${this.leaveText(j)} → ${clockTime(j.arrive)}`;
+      top.title = `Leave at ${clockTime(j.leave)}, arrive about ${clockTime(j.arrive)}`;
       const length = document.createElement('span');
       length.className = 'journey-length';
       length.textContent = `${minutes} min`;
@@ -240,10 +262,7 @@ export class PlannerUi {
   }
 
   private leaveText(j: Journey): string {
-    const now = pullmanNow().seconds;
-    const wait = Math.round((j.leave - now) / 60);
-    if (this.whenSelect.value === 'now' && wait <= 0) return 'Leave now';
-    return `Leave by ${clockTime(j.leave)}`;
+    return leaveWords(j.leave, pullmanNow().seconds, this.whenSelect.value === 'now');
   }
 
   private legChip(leg: Leg): HTMLElement {
@@ -310,6 +329,20 @@ export class PlannerUi {
     const id = this.data.trips[tripIndex].route;
     return this.data.routes.find((r) => r.id === id);
   }
+}
+
+/** A minute's grace before an option you'd have to have left for counts as missed. */
+const MISSED_AFTER = 60;
+
+/**
+ * When to set off: "Leave now", "Leave in 4 min" while the planner
+ * is set to leave now, or "Leave by 12:05 pm" for a time chosen ahead.
+ */
+export function leaveWords(leave: number, now: number, leavingNow: boolean): string {
+  const wait = Math.round((leave - now) / 60);
+  if (leavingNow && wait <= 0) return 'Leave now';
+  if (leavingNow && wait < 60) return `Leave in ${wait} min`;
+  return `Leave by ${clockTime(leave)}`;
 }
 
 function clamp(v: number, lo: number, hi: number): number {
