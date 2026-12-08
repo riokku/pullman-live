@@ -33,6 +33,7 @@ import { buildStreetNames } from './streetNames';
 import { AmbientLife } from './ambient';
 import { addWaterShimmer, Birds, DETAIL_TIME } from './details';
 import { pullmanNow } from './transit/schedule';
+import { KeyboardMap, MAP_KEYS } from './keyboardMap';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -212,6 +213,17 @@ async function start(): Promise<void> {
   // Dragging the map during the tour stops the slow circling, so it doesn't fight you.
   controls.addEventListener('start', () => { controls.autoRotate = false; });
   document.getElementById('tour-button')!.addEventListener('click', () => tour.start());
+
+  // Keyboard: move the map with keys, plus a list of every stop's arrivals for screen readers.
+  const openArrivals = () => hud.openArrivalsList();
+  const keyboard = new KeyboardMap(controls, camera, () => tour.running, {
+    l: openArrivals,
+    L: openArrivals,
+    '?': () => hud.openKeyboardHelp(MAP_KEYS),
+  });
+  keyboard.onMove = () => follower.stop();
+  document.getElementById('skip-arrivals')!.addEventListener('click', openArrivals);
+  document.getElementById('list-button')!.addEventListener('click', openArrivals);
   const openLink = () => {
     const shared = links.parse(location.hash);
     if (!shared) return;
@@ -289,6 +301,7 @@ async function start(): Promise<void> {
     timer.update();
     const dt = Math.min(timer.getDelta(), 0.1);
     buses.update(dt, camera);
+    keyboard.update(dt);
     follower.beforeControls(dt);
     controls.update();
     follower.afterControls();

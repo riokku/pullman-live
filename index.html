@@ -14,7 +14,8 @@
     <link rel="preload" href="data/transit.json" as="fetch" crossorigin />
   </head>
   <body>
-    <canvas id="scene"></canvas>
+    <button class="skip-link" id="skip-arrivals" type="button">Skip to the list of bus arrivals</button>
+    <canvas id="scene" aria-label="3D map of Pullman. Use the arrow keys to move around, or press question mark for all keys." role="img"></canvas>
 
     <header class="title">
       <h1>Pullman Live</h1>
@@ -26,13 +27,14 @@
       <button class="action-pill" id="plan-button" type="button">Plan a trip</button>
       <button class="action-pill secondary" id="near-button" type="button">Near me</button>
       <button class="action-pill plain" id="tour-button" type="button">Take a tour</button>
+      <button class="action-pill plain" id="list-button" type="button" title="Every stop and its next buses, as a list (L)">Arrivals list</button>
       <button class="alerts-pill" id="alerts-pill" type="button" hidden></button>
     </div>
     <button class="follow-pill" id="follow-pill" type="button" hidden></button>
 
     <nav class="routes" id="routes" aria-label="Bus routes"></nav>
 
-    <aside class="card" id="card" hidden>
+    <aside class="card" id="card" aria-label="Details" hidden>
       <button class="card-close" id="card-close" aria-label="Close">×</button>
       <div id="card-body"></div>
     </aside>

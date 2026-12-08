@@ -81,7 +81,7 @@ export class Tour {
   private readonly root = document.createElement('div');
   private readonly stops: (TourStop & { x: number; z: number })[];
   private step = 0;
-  private running = false;
+  running = false;
 
   constructor(private readonly host: Host, map: MapData, transit: TransitData) {
     this.root.className = 'tour';
