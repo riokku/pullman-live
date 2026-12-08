@@ -6,7 +6,7 @@ import { RibbonBuilder } from '../ribbons';
 import type { Terrain } from '../terrain';
 import { decodeVehiclePositions, type LiveVehicle } from './gtfsRealtime';
 import { Predictions, type Arrival } from './predictions';
-import { Schedule, pointAlong, stopsAhead } from './schedule';
+import { Schedule, pointAlong, stopsAhead, stopsBetween } from './schedule';
 import { ServiceAlerts } from './alerts';
 import { planGlide, projectOntoShape, type ShapeLine } from './track';
 
@@ -344,6 +344,21 @@ export class BusLayer {
       .filter((i) => this.predictions.forTripStop(tripIndex, i).secondsAway > -30)
       .slice(0, count);
     return ahead.map((timeIndex) => ({ stopIndex: times[timeIndex][0], arrival: this.predictions.forTripStop(tripIndex, timeIndex) }));
+  }
+
+  /**
+   * How many stops the bus on a trip still calls at before reaching a stop
+   * (0: it's the next one), or null when that bus isn't out yet, is already
+   * there, or its place on the line isn't known.
+   */
+  stopsAway(tripIndex: number, stopIndex: number, scheduled: number): number | null {
+    const bus = [...this.buses.values()].find((b) => b.info.tripIndex === tripIndex);
+    if (!bus) return null;
+    const trip = this.data.trips[tripIndex];
+    const timeIndex = trip.times.findIndex(([stop, seconds]) => stop === stopIndex && seconds === scheduled);
+    if (timeIndex < 0) return null;
+    const distance = bus.distanceOn(trip.shape);
+    return distance === undefined ? null : stopsBetween(trip.times, distance, timeIndex);
   }
 
   get busObjects(): THREE.Object3D[] {
