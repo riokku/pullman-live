@@ -31,6 +31,7 @@ import { Seasons, seasonFor } from './seasons';
 import { SunShadows } from './sunShadows';
 import { buildStreetNames } from './streetNames';
 import { AmbientLife } from './ambient';
+import { addWaterShimmer, Birds, DETAIL_TIME } from './details';
 import { pullmanNow } from './transit/schedule';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
@@ -118,6 +119,11 @@ async function start(): Promise<void> {
   // Cars and people out and about (just for life; not real data, not clickable).
   const ambient = new AmbientLife(map, terrain, isTouchDevice);
   scene.add(ambient.group);
+  ambient.lightScale = lightScale.value;
+  // Small touches: sparkling water and birds circling overhead by day.
+  addWaterShimmer(terrainMesh.material as THREE.MeshLambertMaterial);
+  const birds = new Birds(terrain);
+  scene.add(birds.mesh);
 
   const places = new PlacePins(map.places, terrain);
   scene.add(places.mesh);
@@ -257,6 +263,7 @@ async function start(): Promise<void> {
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
     lightScale.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y / 2;
+    ambient.lightScale = lightScale.value;
     (streetNames.material as THREE.ShaderMaterial).uniforms.uPixel.value = 2 / innerHeight;
   });
 
@@ -275,13 +282,16 @@ async function start(): Promise<void> {
     planLayer.update(camera);
     locator.update(camera);
     sunShadows?.update(dt, controls.target, camera, dayNight);
-    ambient.update(dt, pullmanNow(dayNight.time).seconds / 3600, controls.target, camera.position.distanceTo(controls.target));
+    DETAIL_TIME.value += dt;
+    const viewDistance = camera.position.distanceTo(controls.target);
+    ambient.update(dt, pullmanNow(dayNight.time).seconds / 3600, controls.target, viewDistance, dayNight.night);
+    birds.update(dt, controls.target, viewDistance, 1 - dayNight.night);
     renderer.render(scene, camera);
   });
 
   if (import.meta.env.DEV) {
     // Lets automated screenshots move the camera while developing.
-    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows } });
+    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, birds } });
   }
   document.getElementById('loading')!.classList.add('done');
   openLink();

@@ -53,6 +53,8 @@ class Wanderers {
   private readonly up = new THREE.Vector3(0, 1, 0);
   /** how many are out right now (fewer at night) */
   active = 1;
+  /** where each one is: x, y, z, heading and size (0 when hidden), five numbers each */
+  readonly spots: Float32Array;
 
   constructor(
     private readonly net: Network,
@@ -68,6 +70,7 @@ class Wanderers {
     this.mesh = new THREE.InstancedMesh(geometry, new THREE.MeshLambertMaterial({ flatShading: true }), count);
     this.mesh.frustumCulled = false;
     this.mesh.raycast = () => {}; // never picked by taps or clicks
+    this.spots = new Float32Array(count * 5);
     const colour = new THREE.Color();
     // Start everyone on a random line, spread out along it.
     const linked = net.next.map((n, i) => (n.length ? i : -1)).filter((i) => i >= 0);
@@ -139,6 +142,7 @@ class Wanderers {
       this.q.setFromAxisAngle(this.up, w.heading);
       // New arrivals grow in, rather than popping into view.
       this.s.setScalar(i < shown ? Math.min(1, w.age * 1.5) : 0);
+      this.spots.set([this.p.x, this.p.y, this.p.z, w.heading, this.s.x], i * 5);
       this.mesh.setMatrixAt(i, this.m.compose(this.p, this.q, this.s));
     });
     this.mesh.instanceMatrix.needsUpdate = true;
@@ -172,6 +176,68 @@ function personGeometry(): THREE.BufferGeometry {
   return merged;
 }
 
+/**
+ * Headlights and tail lights for the cars, shown after dark: a warm white
+ * glow at the front of each car and a red one at the back.
+ */
+class CarLights {
+  readonly points: THREE.Points;
+  private readonly positions: Float32Array;
+  readonly night = { value: 0 };
+
+  constructor(count: number) {
+    this.positions = new Float32Array(count * 2 * 3);
+    const colours = new Float32Array(count * 2 * 3);
+    for (let i = 0; i < count; i++) {
+      colours.set([1, 0.93, 0.75], i * 6);
+      colours.set([1, 0.12, 0.08], i * 6 + 3);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3).setUsage(THREE.DynamicDrawUsage));
+    geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+    const material = new THREE.ShaderMaterial({
+      uniforms: { uNight: this.night, uScale: { value: innerHeight / 2 } },
+      vertexShader: `
+        uniform float uScale;
+        attribute vec3 color;
+        varying vec3 vColour;
+        void main() {
+          vColour = color;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = max(2.0, 3.2 * projectionMatrix[1][1] * uScale / -mv.z);
+        }`,
+      fragmentShader: `
+        uniform float uNight;
+        varying vec3 vColour;
+        void main() {
+          float d = length(gl_PointCoord - 0.5) * 2.0;
+          float glow = smoothstep(1.0, 0.0, d);
+          float core = smoothstep(0.45, 0.1, d);
+          gl_FragColor = vec4(vColour * (glow * 0.6 + core), (glow * 0.6 + core) * uNight);
+        }`,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.points = new THREE.Points(geometry, material);
+    this.points.name = 'car-lights';
+    this.points.frustumCulled = false;
+  }
+
+  /** Puts the lights on the front and back of each car (hidden cars get none). */
+  update(spots: Float32Array): void {
+    const out = this.positions;
+    for (let i = 0; i * 5 < spots.length; i++) {
+      const x = spots[i * 5], y = spots[i * 5 + 1] + 0.7, z = spots[i * 5 + 2], heading = spots[i * 5 + 3], size = spots[i * 5 + 4];
+      const fx = Math.sin(heading) * 2.3 * size, fz = Math.cos(heading) * 2.3 * size;
+      const away = size > 0.5 ? 0 : -1e4; // tuck the lights of a hidden car out of sight
+      out.set([x + fx, y + away, z + fz, x - fx, y + away, z - fz], i * 6);
+    }
+    this.points.geometry.getAttribute('position').needsUpdate = true;
+  }
+}
+
 const CAR_COLOURS = ['#d9d9d9', '#f4f4f4', '#2f3338', '#7d8590', '#a8323e', '#2d5fa8', '#6d7f56', '#c9a24b', '#4a4f57'];
 const CLOTHES = ['#3c6e9f', '#b84a4a', '#4f8a5b', '#d1a43a', '#6b5b95', '#2f3338', '#9fb3c8', '#c46f3c', '#981e32'];
 
@@ -180,16 +246,20 @@ export class AmbientLife {
   readonly group = new THREE.Group();
   private readonly cars: Wanderers;
   private readonly people: Wanderers;
+  private readonly lights: CarLights;
 
   constructor(map: MapData, terrain: Terrain, light: boolean) {
+    const carCount = light ? 90 : 200;
     const streets = map.roads.filter((r) => r.k === 'major' || r.k === 'minor').map((r) => r.p);
     const paths = map.roads.filter((r) => r.k === 'path').map((r) => r.p);
-    this.cars = new Wanderers(new Network(streets), carGeometry(), CAR_COLOURS, light ? 90 : 200, [7, 13], 2.2, 0.3, terrain);
+    this.cars = new Wanderers(new Network(streets), carGeometry(), CAR_COLOURS, carCount, [7, 13], 2.2, 0.3, terrain);
     this.people = new Wanderers(new Network(paths), personGeometry(), CLOTHES, light ? 90 : 220, [1.0, 1.6], 0.6, 0.05, terrain);
     for (const w of [this.cars, this.people]) {
       (w.mesh.material as THREE.MeshLambertMaterial).vertexColors = true;
       this.group.add(w.mesh);
     }
+    this.lights = new CarLights(carCount);
+    this.group.add(this.lights.points);
     this.cars.mesh.name = 'ambient-cars';
     this.people.mesh.name = 'ambient-people';
   }
@@ -199,15 +269,23 @@ export class AmbientLife {
    * Cars and people gather around `target` (the middle of the view), and are
    * hidden when the camera is too far away to see them.
    */
-  update(dt: number, hour: number, target: THREE.Vector3, cameraDistance: number): void {
+  update(dt: number, hour: number, target: THREE.Vector3, cameraDistance: number, night: number): void {
     this.group.visible = cameraDistance < 1800;
     if (!this.group.visible) return;
+    this.lights.night.value = night;
+    this.lights.points.visible = night > 0.02;
     const busy = trafficAt(hour);
     this.cars.active = busy;
     this.people.active = Math.min(1, busy * 1.1);
     const reach = THREE.MathUtils.clamp(cameraDistance * 1.6, 350, 1400);
     this.cars.update(dt, target.x, target.z, reach);
     this.people.update(dt, target.x, target.z, reach * 0.7);
+    if (this.lights.points.visible) this.lights.update(this.cars.spots);
+  }
+
+  /** Half the drawing height in device pixels, so the car lights stay the right size. */
+  set lightScale(value: number) {
+    (this.lights.points.material as THREE.ShaderMaterial).uniforms.uScale.value = value;
   }
 }
 
