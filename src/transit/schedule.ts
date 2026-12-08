@@ -94,6 +94,27 @@ export class Schedule {
     return [...last.values()].sort((a, b) => a.seconds - b.seconds);
   }
 
+  /**
+   * A stop's whole timetable for one day: every time a bus is due, grouped by
+   * route, routes in order of their first bus, times earliest first.
+   */
+  dayTimetable(stopIndex: number, day: { ymd: string; weekday: number }): { routeId: string; times: number[] }[] {
+    const services = this.activeServices(day.ymd, day.weekday);
+    const byRoute = new Map<string, Set<number>>();
+    for (const trip of this.data.trips) {
+      if (!services.has(trip.service)) continue;
+      for (const [stop, seconds] of trip.times) {
+        if (stop !== stopIndex) continue;
+        let times = byRoute.get(trip.route);
+        if (!times) byRoute.set(trip.route, (times = new Set()));
+        times.add(seconds);
+      }
+    }
+    return [...byRoute]
+      .map(([routeId, times]) => ({ routeId, times: [...times].sort((a, b) => a - b) }))
+      .sort((a, b) => a.times[0] - b.times[0]);
+  }
+
   /** The next scheduled arrivals at a stop today, soonest first. */
   nextArrivals(stopIndex: number, count: number, now = pullmanNow()): { tripIndex: number; seconds: number }[] {
     return this.arrivalsAt(stopIndex, now).slice(0, count).map(({ tripIndex, seconds }) => ({ tripIndex, seconds }));

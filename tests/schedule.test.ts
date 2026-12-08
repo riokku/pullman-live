@@ -86,6 +86,25 @@ describe('route service', () => {
     expect(schedule.nextRouteDay('R', new Date('2026-12-12T18:00:00Z'))).toEqual({ daysAhead: 2, weekday: 1, first: 25200 });
   });
 
+  it("lists a stop's whole day, grouped by route", () => {
+    const twoRoutes = new Schedule({
+      ...routeData,
+      routes: [...routeData.routes, { id: 'Q', name: 'Other', short: 'O', color: '#00f', textColor: '#fff' }],
+      trips: [
+        ...routeData.trips,
+        // An earlier route, plus a second trip at the same minute that shouldn't show twice.
+        { id: 'q1', route: 'Q', service: 'wk', shape: 'S', headsign: 'Loop', block: '2', times: [[1, 21600, 0, 1]] },
+        { id: 'q2', route: 'Q', service: 'wk', shape: 'S', headsign: 'Loop', block: '3', times: [[1, 21600, 0, 1]] },
+      ],
+    });
+    expect(twoRoutes.dayTimetable(1, day)).toEqual([
+      { routeId: 'Q', times: [21600] },
+      { routeId: 'R', times: [25500, 27300, 29100, 30900] },
+    ]);
+    expect(twoRoutes.dayTimetable(2, day)).toEqual([{ routeId: 'R', times: [25800] }]);
+    expect(twoRoutes.dayTimetable(1, { ymd: '20261213', weekday: 0 })).toEqual([]);
+  });
+
   it('lists stops in order from the longest trip', () => {
     expect(schedule.routeStops('R')).toEqual([0, 1, 2]);
   });
