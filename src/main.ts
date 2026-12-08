@@ -222,14 +222,23 @@ async function start(): Promise<void> {
 
   // Keyboard: move the map with keys, plus a list of every stop's arrivals for screen readers.
   const openArrivals = () => hud.openArrivalsList();
+  const openMyStops = () => hud.openMyStops();
   const keyboard = new KeyboardMap(controls, camera, () => tour.running, {
     l: openArrivals,
     L: openArrivals,
+    m: openMyStops,
+    M: openMyStops,
     '?': () => hud.openKeyboardHelp(MAP_KEYS),
   });
   keyboard.onMove = () => follower.stop();
   document.getElementById('skip-arrivals')!.addEventListener('click', openArrivals);
   document.getElementById('list-button')!.addEventListener('click', openArrivals);
+  // "My stops" shows up once a stop has been saved.
+  const myStopsButton = document.getElementById('my-stops-button') as HTMLButtonElement;
+  const showMyStopsButton = () => { myStopsButton.hidden = hud.myStops.saved.length === 0; };
+  hud.myStops.onChange = showMyStopsButton;
+  showMyStopsButton();
+  myStopsButton.addEventListener('click', openMyStops);
   const openLink = () => {
     const shared = links.parse(location.hash);
     if (!shared) return;

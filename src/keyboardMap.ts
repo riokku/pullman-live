@@ -9,6 +9,7 @@ export const MAP_KEYS: [string, string][] = [
   ['R and F', 'Tilt up and down'],
   ['/', 'Search'],
   ['L', 'List of bus arrivals'],
+  ['M', 'My stops'],
   ['Esc', 'Close the card'],
   ['?', 'Show these keys'],
 ];
