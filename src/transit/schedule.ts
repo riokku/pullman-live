@@ -169,6 +169,19 @@ export class Schedule {
     return null;
   }
 
+  /**
+   * Whether a route is running now (counting the 15 minutes before its first
+   * bus), and if not, when its next bus is: later today (daysAhead 0) or on a
+   * later day.
+   */
+  routeStatus(routeId: string, nowDate = new Date(), lead = 15 * 60): { running: boolean; next: { daysAhead: number; weekday: number; first: number } | null } {
+    const now = pullmanNow(nowDate);
+    const today = this.routeDay(routeId, now);
+    if (today && now.seconds >= today.first - lead && now.seconds <= today.last) return { running: true, next: null };
+    if (today && now.seconds < today.first) return { running: false, next: { daysAhead: 0, weekday: now.weekday, first: today.first } };
+    return { running: false, next: this.nextRouteDay(routeId, nowDate) };
+  }
+
   /** A route's stops in the order a bus visits them (from its longest trip). */
   routeStops(routeId: string): number[] {
     let longest: number[] = [];
