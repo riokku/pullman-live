@@ -97,6 +97,7 @@ const trips = table('trips.txt').map((t) => {
       stopIndex.get(st.stop_id),
       toSeconds(st.arrival_time || st.departure_time),
       st.shape_dist_traveled ? round(Number(st.shape_dist_traveled)) : -1,
+      Number(st.stop_sequence),
     ]);
   return {
     id: t.trip_id, route: t.route_id, service: t.service_id, shape: t.shape_id,

@@ -5,13 +5,15 @@ import { defineConfig } from 'vite';
 // directly (it doesn't allow other websites to), so Vite passes it through.
 // If this computer reaches the internet through a proxy, use it too.
 const outboundProxy = process.env.HTTPS_PROXY ?? process.env.https_proxy;
+const feed = (path: string) => ({
+  target: 'https://pullmanbusbeacon.com',
+  changeOrigin: true,
+  rewrite: () => path,
+  ...(outboundProxy && { agent: new HttpsProxyAgent(outboundProxy) }),
+});
 const liveFeedProxy = {
-  '/api/vehicles': {
-    target: 'https://pullmanbusbeacon.com',
-    changeOrigin: true,
-    rewrite: () => '/gtfs-rt/vehiclepositions',
-    ...(outboundProxy && { agent: new HttpsProxyAgent(outboundProxy) }),
-  },
+  '/api/vehicles': feed('/gtfs-rt/vehiclepositions'),
+  '/api/tripupdates': feed('/gtfs-rt/tripupdates'),
 };
 
 export default defineConfig({

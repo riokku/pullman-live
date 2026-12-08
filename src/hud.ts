@@ -6,6 +6,7 @@ import type { Picked } from './picking';
 import { googleMapsLink, type PlacePins } from './places';
 import type { Terrain } from './terrain';
 import type { BusLayer, FeedStatus } from './transit/buses';
+import type { Arrival } from './transit/predictions';
 import { clockTime, pullmanNow } from './transit/schedule';
 import { friendlyHours } from './hours';
 
@@ -25,6 +26,7 @@ export class Hud {
   private readonly highlight: THREE.Mesh;
   private focusedRoute: string | null = null;
   private refreshTimer = 0;
+  private openStop = -1;
 
   private readonly map: MapData;
   private readonly buses: BusLayer;
@@ -104,19 +106,27 @@ export class Hud {
 
   open(picked: Picked): void {
     clearInterval(this.refreshTimer);
+    this.openStop = picked.kind === 'stop' ? picked.index : -1;
     this.places.highlight(-1);
     this.highlight.visible = false;
     if (picked.kind === 'place') this.showPlace(picked.index);
     else if (picked.kind === 'building') this.showBuilding(picked.index);
     else if (picked.kind === 'stop') {
-      this.showStop(picked.index);
-      this.refreshTimer = window.setInterval(() => this.showStop(picked.index), 20_000);
+      const stop = picked.index;
+      this.showStop(stop);
+      // Fetch live predictions now and every 15 seconds while the card is open.
+      const refresh = () => void this.buses.predictions.refresh().then(() => {
+        if (!this.card.hidden && this.openStop === stop) this.showStop(stop);
+      });
+      refresh();
+      this.refreshTimer = window.setInterval(refresh, 15_000);
     } else this.showBus(picked.object);
     this.card.hidden = false;
   }
 
   close(): void {
     clearInterval(this.refreshTimer);
+    this.openStop = -1;
     this.card.hidden = true;
     this.places.highlight(-1);
     this.highlight.visible = false;
@@ -160,35 +170,44 @@ export class Hud {
 
   private showStop(index: number): void {
     const stop = this.buses.data.stops[index];
-    const now = pullmanNow();
     const routes = this.buses.routesAtStop(index);
+    const arrivals = this.buses.predictions.upcomingAt(index, 6);
     const list = document.createElement('ul');
     list.className = 'arrivals';
-    const arrivals = this.buses.schedule.nextArrivals(index, 6, now);
-    for (const a of arrivals) {
-      const route = this.buses.routeOfTrip(a.tripIndex);
-      const li = document.createElement('li');
-      li.append(chip(route?.color ?? '#999'), route?.name ?? 'Bus');
-      const when = document.createElement('span');
-      when.className = 'when';
-      const minutes = Math.round((a.seconds - now.seconds) / 60);
-      when.textContent = `${minutes <= 0 ? 'now' : minutes < 60 ? `in ${minutes} min` : clockTime(a.seconds)}`;
-      when.title = clockTime(a.seconds);
-      li.append(when);
-      list.append(li);
-    }
-    const nothing = document.createElement('p');
-    nothing.className = 'note';
-    nothing.textContent = 'No more buses scheduled at this stop today.';
+    for (const a of arrivals) list.append(arrivalRow(a, this.buses.routeOfTrip(a.tripIndex)?.name ?? 'Bus', this.buses.routeOfTrip(a.tripIndex)?.color ?? '#999'));
+
     const note = document.createElement('p');
     note.className = 'note';
-    note.textContent = 'Times from the Pullman Transit timetable. Buses can run a few minutes early or late.';
-    this.cardBody.replaceChildren(
+    const live = arrivals.filter((a) => a.live).length;
+    const updated = secondsAgo(this.buses.predictions.updated ?? undefined);
+    note.textContent = live === 0
+      ? 'Timetable times. Live times show up here when buses on the way report in.'
+      : live === arrivals.length
+        ? `Live times from Pullman Transit, updated ${updated}.`
+        : `Live times from Pullman Transit, updated ${updated}. The rest are timetable times.`;
+
+    const body: HTMLElement[] = [
       heading(stop.name),
       kindLine(`Bus stop · ${routes.map((r) => r.name).join(', ')}`, '#2f6fd6'),
-      arrivals.length ? list : nothing,
-      note,
-    );
+    ];
+    if (arrivals.length) body.push(list, note);
+    else body.push(this.noMoreBuses(index));
+    this.cardBody.replaceChildren(...body);
+  }
+
+  /** "No more buses today. First bus: tomorrow at 7:05 am (Campus Route)." */
+  private noMoreBuses(stopIndex: number): HTMLElement {
+    const p = document.createElement('p');
+    p.className = 'note';
+    const next = this.buses.schedule.firstArrivalAfterToday(stopIndex);
+    if (!next) {
+      p.textContent = 'No buses are scheduled at this stop this week.';
+      return p;
+    }
+    const day = next.daysAhead === 1 ? 'tomorrow' : ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][next.weekday];
+    const route = this.buses.routeOfTrip(next.tripIndex)?.name;
+    p.textContent = `No more buses here today. First bus ${day} at ${clockTime(next.seconds)}${route ? ` (${route})` : ''}.`;
+    return p;
   }
 
   private showBus(object: THREE.Object3D): void {
@@ -254,6 +273,33 @@ function linkButton(text: string, href: string, secondary = false): HTMLElement 
   a.rel = 'noopener';
   a.textContent = text;
   return a;
+}
+
+/** One line of the stop card: route, then "3 min" with live / late markers. */
+function arrivalRow(a: Arrival, routeName: string, routeColour: string): HTMLElement {
+  const li = document.createElement('li');
+  li.append(chip(routeColour), routeName);
+  const when = document.createElement('span');
+  when.className = 'when';
+  const minutes = Math.round(a.secondsAway / 60);
+  const now = pullmanNow();
+  const at = now.seconds + a.secondsAway;
+  if (a.notStopping) {
+    when.textContent = 'Not stopping';
+    when.classList.add('not-stopping');
+  } else {
+    when.textContent = minutes <= 0 ? 'Now' : minutes < 60 ? `${minutes} min` : clockTime(at);
+    when.title = `Arrives about ${clockTime(at)}${a.live ? '' : ' (timetable)'}`;
+  }
+  const tag = document.createElement('span');
+  tag.className = a.live ? 'tag live' : 'tag';
+  if (a.live && !a.notStopping && a.delay !== undefined && Math.abs(a.delay) >= 120) {
+    tag.textContent = `${Math.round(Math.abs(a.delay) / 60)} min ${a.delay > 0 ? 'late' : 'early'}`;
+  } else {
+    tag.textContent = a.live ? 'live' : 'timetable';
+  }
+  li.append(when, tag);
+  return li;
 }
 
 function secondsAgo(date?: Date): string {

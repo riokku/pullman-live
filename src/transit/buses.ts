@@ -5,6 +5,7 @@ import type { TransitData, TransitRoute } from '../data';
 import { RibbonBuilder } from '../ribbons';
 import type { Terrain } from '../terrain';
 import { decodeVehiclePositions, type LiveVehicle } from './gtfsRealtime';
+import { Predictions } from './predictions';
 import { Schedule, pointAlong } from './schedule';
 
 const POLL_SECONDS = 10;
@@ -75,6 +76,7 @@ export class BusLayer {
 
   readonly data: TransitData;
   readonly schedule: Schedule;
+  readonly predictions: Predictions;
   private readonly terrain: Terrain;
   private readonly routeById = new Map<string, TransitRoute>();
   private readonly tripById = new Map<string, number>();
@@ -88,6 +90,7 @@ export class BusLayer {
     this.data = data;
     this.terrain = terrain;
     this.schedule = new Schedule(data);
+    this.predictions = new Predictions(data, this.schedule);
     for (const r of data.routes) this.routeById.set(r.id, r);
     data.trips.forEach((t, i) => this.tripById.set(t.id, i));
     this.group.name = 'buses';
