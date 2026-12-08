@@ -9,7 +9,7 @@ stops and when it reaches each.
 Runs in any modern browser, on phones and computers. Built with Three.js.
 
 Also: a trip planner, search, "open now" filters, nearby stops, a guided tour,
-share links, "My stops" (save the stops you use, kept on your device, and marked with a gold star on the map), last-bus times on every stop, live next-bus times down each route's stop list, real day and night with the sun in the right place, seasons and
+share links, "My stops" (save the stops you use, kept on your device, and marked with a gold star on the map and listed first in the arrivals list), last-bus times on every stop, live next-bus times down each route's stop list, real day and night with the sun in the right place, seasons and
 snow, street names, made-up traffic and people for atmosphere, keyboard
 controls, a plain arrivals list for screen readers, live weather (rain, snow,
 fog and clouds from Pullman's airport weather station), and it can be installed
