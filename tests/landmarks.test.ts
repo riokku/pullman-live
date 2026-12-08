@@ -57,6 +57,22 @@ describe('landmarks', () => {
     expect(normals.slice(18, 21)).toEqual([0, 0, 1]);
   });
 
+  it('keeps which surfaces have no windows (tanks, smokestacks), so no lit windows are drawn on them at night', () => {
+    const town = smallTown();
+    const tank = [0, 0, 3, 1, 0, 3, 0, 1, 3];
+    const hall = [0, 5, 0, 0, 5, 1, 1, 5, 0];
+    appendTriangles(town, [
+      { index: 1, positions: tank, colours: new Array(9).fill(0.8), windowless: [1, 1, 1] },
+      { index: 2, positions: hall, colours: new Array(9).fill(0.2) },
+    ]);
+    const tankless = Array.from(town.mesh.geometry.getAttribute('windowless').array as Float32Array);
+    expect(tankless).toEqual([0, 0, 0, 1, 1, 1, 0, 0, 0]);
+
+    // A later addition keeps the earlier marks.
+    appendTriangles(town, [{ index: 2, positions: hall, colours: new Array(9).fill(0.2), windowless: [1, 1, 1] }]);
+    expect(Array.from(town.mesh.geometry.getAttribute('windowless').array as Float32Array)).toEqual([0, 0, 0, 1, 1, 1, 0, 0, 0, 1, 1, 1]);
+  });
+
   it('seats a model on the lowest ground under its footprint', () => {
     const slope = { heightAt: (x: number, z: number) => 100 + x * 0.1 - z * 0.05 };
     expect(lowestGround([0, 0, 10, 0, 10, 20, 0, 20], slope)).toBeCloseTo(99);

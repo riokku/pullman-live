@@ -36,10 +36,17 @@ export function lowestGround(footprint: number[], terrain: Pick<Terrain, 'height
   return lowest;
 }
 
+/**
+ * A model's material whose name ends in this has no windows (a tank, a smokestack), so the
+ * map draws no lit windows on it at night.
+ */
+export const WINDOWLESS_SUFFIX = '_windowless';
+
 /** Every triangle of a placed model in map coordinates, coloured by its material. */
-function flattenModel(root: THREE.Object3D): { positions: number[]; colours: number[] } {
+function flattenModel(root: THREE.Object3D): { positions: number[]; colours: number[]; windowless: number[] } {
   const positions: number[] = [];
   const colours: number[] = [];
+  const windowless: number[] = [];
   const v = new THREE.Vector3();
   root.traverse((object) => {
     if (!(object instanceof THREE.Mesh)) return;
@@ -47,15 +54,17 @@ function flattenModel(root: THREE.Object3D): { positions: number[]; colours: num
     const position = geometry.getAttribute('position');
     const material = (Array.isArray(object.material) ? object.material[0] : object.material) as THREE.MeshStandardMaterial;
     const colour = material.color ?? new THREE.Color('#ffffff');
+    const plain = material.name.endsWith(WINDOWLESS_SUFFIX) ? 1 : 0;
     const count = geometry.index ? geometry.index.count : position.count;
     for (let i = 0; i < count; i++) {
       const vertex = geometry.index ? geometry.index.getX(i) : i;
       v.fromBufferAttribute(position, vertex).applyMatrix4(object.matrixWorld);
       positions.push(v.x, v.y, v.z);
       colours.push(colour.r, colour.g, colour.b);
+      windowless.push(plain);
     }
   });
-  return { positions, colours };
+  return { positions, colours, windowless };
 }
 
 /** A placed model's triangles, to become building `index`'s shape. */
@@ -63,6 +72,8 @@ export interface LandmarkPart {
   index: number;
   positions: ArrayLike<number>;
   colours: ArrayLike<number>;
+  /** 1 for each vertex on a surface with no windows, else 0 (left out: all have windows). */
+  windowless?: ArrayLike<number>;
 }
 
 /**
@@ -75,11 +86,14 @@ export function appendTriangles(layer: BuildingLayer, parts: LandmarkPart[]): vo
   const oldPositions = old.getAttribute('position').array as Float32Array;
   const oldColours = old.getAttribute('color').array as Float32Array;
   const oldNormals = old.getAttribute('normal')?.array as Float32Array | undefined;
+  const oldWindowless = old.getAttribute('windowless')?.array as Float32Array | undefined;
   const added = parts.reduce((sum, p) => sum + p.positions.length, 0);
 
   const positions = new Float32Array(oldPositions.length + added);
   const colours = new Float32Array(oldColours.length + added);
   const normals = new Float32Array(oldPositions.length + added);
+  const windowless = new Float32Array((oldPositions.length + added) / 3);
+  if (oldWindowless) windowless.set(oldWindowless);
   positions.set(oldPositions);
   colours.set(oldColours);
   if (oldNormals) normals.set(oldNormals);
@@ -90,6 +104,7 @@ export function appendTriangles(layer: BuildingLayer, parts: LandmarkPart[]): vo
   for (const part of parts) {
     positions.set(part.positions, at);
     colours.set(part.colours, at);
+    if (part.windowless) windowless.set(part.windowless, at / 3);
     const start = at / 9;
     const count = part.positions.length / 9;
     owners.fill(part.index, start, start + count);
@@ -102,6 +117,7 @@ export function appendTriangles(layer: BuildingLayer, parts: LandmarkPart[]): vo
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
   geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  geometry.setAttribute('windowless', new THREE.BufferAttribute(windowless, 1));
   layer.mesh.geometry = geometry;
   old.dispose();
   layer.triangleOwner = owners;
