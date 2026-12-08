@@ -118,6 +118,15 @@ describe('route service', () => {
     expect(schedule.laterService(1, new Date('2026-12-13T20:00:00Z'))).toMatchObject({ ranToday: false, next: { daysAhead: 1, weekday: 1 } });
   });
 
+  it('knows whether a route is running now, and when it runs next', () => {
+    // Monday 7 Dec in Pullman: buses from 7:00 to 8:35 am.
+    expect(schedule.routeStatus('R', new Date('2026-12-07T15:30:00Z'))).toEqual({ running: true, next: null }); // 7:30 am
+    expect(schedule.routeStatus('R', new Date('2026-12-07T14:50:00Z'))).toEqual({ running: true, next: null }); // 6:50, just before the first
+    expect(schedule.routeStatus('R', new Date('2026-12-07T13:00:00Z'))).toEqual({ running: false, next: { daysAhead: 0, weekday: 1, first: 25200 } }); // 5 am
+    expect(schedule.routeStatus('R', new Date('2026-12-07T20:00:00Z'))).toEqual({ running: false, next: { daysAhead: 1, weekday: 2, first: 25200 } }); // noon
+    expect(schedule.routeStatus('R', new Date('2026-12-12T18:00:00Z'))).toEqual({ running: false, next: { daysAhead: 2, weekday: 1, first: 25200 } }); // Saturday
+  });
+
   it('lists stops in order from the longest trip', () => {
     expect(schedule.routeStops('R')).toEqual([0, 1, 2]);
   });

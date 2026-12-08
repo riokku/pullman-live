@@ -38,6 +38,7 @@ export class Hud {
   private readonly alertsPill = document.getElementById('alerts-pill') as HTMLButtonElement;
   private showingAlerts = false;
   private openRouteId: string | null = null;
+  private readonly routeButtons = new Map<string, HTMLButtonElement>();
   /** runs when a custom panel (the trip planner) stops being shown */
   private panelClosed: (() => void) | null = null;
   /** Called when someone taps "Directions" on a card. */
@@ -105,9 +106,11 @@ export class Hud {
     const nav = this.routesNav;
     nav.replaceChildren();
     const withAlerts = this.buses.alerts.affectedRoutes();
+    this.routeButtons.clear();
     const add = (label: string, colour: string | null, routeId: string | null) => {
       const b = document.createElement('button');
       b.type = 'button';
+      if (routeId) this.routeButtons.set(routeId, b);
       if (routeId && withAlerts.has(routeId)) {
         b.classList.add('has-alert');
         b.title = 'This route has a service alert';
@@ -131,6 +134,29 @@ export class Hud {
     };
     add('All routes', null, null);
     for (const r of this.buses.routes) add(r.name, r.color, r.id);
+    this.markRunningRoutes();
+  }
+
+  /**
+   * Dims the chips of routes that aren't running now (at night, or a
+   * weekend-only route on a weekday), with when their next bus is.
+   */
+  markRunningRoutes(): void {
+    for (const [routeId, b] of this.routeButtons) {
+      const { running, next } = this.buses.schedule.routeStatus(routeId);
+      const idle = !running && this.buses.busCountOn(routeId) === 0;
+      b.classList.toggle('not-running', idle);
+      const alert = b.classList.contains('has-alert') ? 'This route has a service alert. ' : '';
+      if (!idle) {
+        b.title = alert.trim();
+        b.removeAttribute('aria-description');
+        continue;
+      }
+      const day = !next ? '' : next.daysAhead === 0 ? 'today' : next.daysAhead === 1 ? 'tomorrow' : WEEKDAYS[next.weekday];
+      const words = `Not running now.${next ? ` Next bus ${day} at ${clockTime(next.first)}.` : ''}`;
+      b.title = alert + words;
+      b.setAttribute('aria-description', words);
+    }
   }
 
   hover(picked: Picked | null, x: number, y: number): void {
