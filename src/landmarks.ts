@@ -61,6 +61,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Trinity Lutheran Church', model: 'models/landmarks/trinity_lutheran_church.glb', x: 1109.17, z: -872.58, rotationDegrees: 0 },
   { name: 'Pullman Presbyterian Church', model: 'models/landmarks/pullman_presbyterian_church.glb', x: 1292.17, z: -596.53, rotationDegrees: 0 },
   { name: 'St. James Episcopal Church', model: 'models/landmarks/st_james_episcopal_church.glb', x: 1098.17, z: -656.19, rotationDegrees: 0 },
+  { name: 'Living Faith Fellowship Church', model: 'models/landmarks/living_faith_fellowship_church.glb', x: -733.17, z: 1047.94, rotationDegrees: 0 },
   { name: 'Emmanuel Baptist Church', model: 'models/landmarks/emmanuel_baptist_church.glb', x: 682.4, z: 1535.53, rotationDegrees: 0 },
 ];
 
