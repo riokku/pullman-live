@@ -1,3 +1,7 @@
 file,source_url,author,license,date_added,modifications,ai_tool,ai_plan
 assets/landmarks/bryan_hall.blend,original,Pullman Live,CC0-1.0,2026-12-07,Modelled in Blender with Claude through the Blender MCP,,
 public/models/landmarks/bryan_hall.glb,original,Pullman Live,CC0-1.0,2026-12-07,Modelled in Blender with Claude through the Blender MCP,,
+public/icons/icon-192.png,original,Pullman Live,CC0-1.0,2026-12-08,App icon drawn with a short Pillow script,,
+public/icons/icon-512.png,original,Pullman Live,CC0-1.0,2026-12-08,App icon drawn with a short Pillow script,,
+public/icons/icon-maskable-512.png,original,Pullman Live,CC0-1.0,2026-12-08,App icon drawn with a short Pillow script,,
+public/icons/apple-touch-icon.png,original,Pullman Live,CC0-1.0,2026-12-08,App icon drawn with a short Pillow script,,
