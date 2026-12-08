@@ -164,6 +164,21 @@ export function pointAlong(shape: { p: number[]; d: number[] }, distance: number
 }
 
 /** "8:05 pm" from seconds after midnight. */
+/**
+ * The stops a bus still has ahead of it on its trip, as positions in
+ * `trip.times`, from how far along its route line it is. A stop the bus is
+ * pulling up to (within `atStop` metres) still counts. Null when the trip's
+ * stops have no known distances along the line, so the caller falls back to times.
+ */
+export function stopsAhead(times: [number, number, number, number][], distance: number, count: number, atStop = 15): number[] | null {
+  if (!times.length || times.some((t) => t[2] < 0)) return null;
+  const ahead: number[] = [];
+  for (let i = 0; i < times.length && ahead.length < count; i++) {
+    if (times[i][2] >= distance - atStop) ahead.push(i);
+  }
+  return ahead;
+}
+
 export function clockTime(seconds: number): string {
   const h = Math.floor(seconds / 3600) % 24, m = Math.floor((seconds % 3600) / 60);
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;

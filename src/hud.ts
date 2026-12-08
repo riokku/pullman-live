@@ -9,10 +9,13 @@ import type { BusLayer, FeedStatus } from './transit/buses';
 import { effectLabel, type StopAlertReason } from './transit/alerts';
 import type { ServiceAlert } from './transit/gtfsRealtime';
 import type { Arrival } from './transit/predictions';
-import { clockTime, pullmanNow } from './transit/schedule';
+import { clockTime, pullmanNow, stopsAhead } from './transit/schedule';
 import { friendlyHours, openingLine } from './hours';
 import type { Shared, ShareLinks } from './share';
 import { MyStops } from './myStops';
+
+/** How many of a bus's next stops its card lists. */
+const NEXT_STOPS = 5;
 
 const BUILDING_KINDS: Record<string, string> = {
   university: 'University building', college: 'College building', school: 'School', dormitory: 'Residence hall',
@@ -49,6 +52,7 @@ export class Hud {
   /** Where keyboard focus was before the card opened, to go back to when it closes. */
   private returnFocus: HTMLElement | null = null;
   private openStop = -1;
+  private openBus: THREE.Object3D | null = null;
 
   private readonly map: MapData;
   private readonly buses: BusLayer;
@@ -408,6 +412,7 @@ export class Hud {
     this.leavePanel();
     clearInterval(this.refreshTimer);
     this.openStop = -1;
+    this.openBus = null;
     this.openRouteId = null;
     this.showingAlerts = false;
     this.places.highlight(-1);
@@ -419,6 +424,7 @@ export class Hud {
     clearInterval(this.refreshTimer);
     this.openRouteId = null;
     this.openStop = -1;
+    this.openBus = null;
     this.showingAlerts = true;
     this.places.highlight(-1);
     this.highlight.visible = false;
@@ -446,6 +452,7 @@ export class Hud {
     this.showingAlerts = false;
     this.openRouteId = null;
     this.openStop = picked.kind === 'stop' ? picked.index : -1;
+    this.openBus = picked.kind === 'bus' ? picked.object : null;
     this.places.highlight(-1);
     this.highlight.visible = false;
     if (picked.kind === 'place') this.showPlace(picked.index);
@@ -459,7 +466,17 @@ export class Hud {
       });
       refresh();
       this.refreshTimer = window.setInterval(refresh, 15_000);
-    } else this.showBus(picked.object);
+    } else {
+      const bus = picked.object;
+      this.showBus(bus);
+      // Keep the next stops current while the card is open; stop when the bus finishes its run.
+      const refresh = () => void this.buses.predictions.refresh().then(() => {
+        if (this.card.hidden || this.openBus !== bus) return;
+        if (this.buses.isOnMap(bus)) this.showBus(bus);
+      });
+      refresh();
+      this.refreshTimer = window.setInterval(refresh, 15_000);
+    }
     this.revealCard();
     this.linkTo(picked.kind === 'bus' ? null : picked);
   }
@@ -499,6 +516,7 @@ export class Hud {
     this.leavePanel();
     clearInterval(this.refreshTimer);
     this.openStop = -1;
+    this.openBus = null;
     this.openRouteId = null;
     this.showingAlerts = false;
     this.card.hidden = true;
@@ -562,7 +580,10 @@ export class Hud {
     const arrivals = this.buses.predictions.upcomingAt(index, 6);
     const list = document.createElement('ul');
     list.className = 'arrivals';
-    for (const a of arrivals) list.append(arrivalRow(a, this.buses.routeOfTrip(a.tripIndex)?.name ?? 'Bus', this.buses.routeOfTrip(a.tripIndex)?.color ?? '#999'));
+    for (const a of arrivals) {
+      const route = this.buses.routeOfTrip(a.tripIndex);
+      list.append(arrivalRow(a, chip(route?.color ?? '#999'), route?.name ?? 'Bus'));
+    }
 
     const note = document.createElement('p');
     note.className = 'note';
@@ -650,8 +671,45 @@ export class Hud {
       heading(info.route?.name ?? 'Bus'),
       kindLine('Pullman Transit', info.route?.color ?? '#999'),
       details(rows),
+      ...this.nextStopsOf(object, info.tripIndex),
       follow,
     );
+  }
+
+  /** "Next stops": where the bus stops next and when, each a button that opens the stop. */
+  private nextStopsOf(object: THREE.Object3D, tripIndex: number | undefined): HTMLElement[] {
+    if (tripIndex === undefined) return [];
+    const times = this.buses.data.trips[tripIndex].times;
+    const distance = this.buses.distanceAlong(object);
+    const byPlace = distance !== undefined ? stopsAhead(times, distance, NEXT_STOPS) : null;
+    // Off its route line, or no distances in the timetable: go by the clock instead.
+    const ahead = byPlace ?? times.map((_, i) => i)
+      .filter((i) => this.buses.predictions.forTripStop(tripIndex, i).secondsAway > -30)
+      .slice(0, NEXT_STOPS);
+    const sub = document.createElement('h3');
+    sub.textContent = 'Next stops';
+    if (!ahead.length) {
+      const p = document.createElement('p');
+      p.className = 'note';
+      p.textContent = 'This bus is finishing its run.';
+      return [sub, p];
+    }
+    const list = document.createElement('ul');
+    list.className = 'arrivals next-stops';
+    for (const timeIndex of ahead) {
+      const stopIndex = times[timeIndex][0];
+      const stop = this.buses.data.stops[stopIndex];
+      const name = document.createElement('button');
+      name.type = 'button';
+      name.className = 'stop-link';
+      name.textContent = stop.name;
+      name.addEventListener('click', () => {
+        this.onFlyTo?.(stop.x, stop.z);
+        this.open({ kind: 'stop', index: stopIndex });
+      });
+      list.append(arrivalRow(this.buses.predictions.forTripStop(tripIndex, timeIndex), name));
+    }
+    return [sub, list];
   }
 }
 
@@ -727,9 +785,10 @@ function linkButton(text: string, href: string, secondary = false): HTMLElement 
 }
 
 /** One line of the stop card: route, then "3 min" with live / late markers. */
-function arrivalRow(a: Arrival, routeName: string, routeColour: string): HTMLElement {
+/** One arrival: what's arriving (a route, or a stop's name) then when, and whether the time is live. */
+function arrivalRow(a: Arrival, ...what: (Node | string)[]): HTMLElement {
   const li = document.createElement('li');
-  li.append(chip(routeColour), routeName);
+  li.append(...what);
   const when = document.createElement('span');
   when.className = 'when';
   const minutes = Math.round(a.secondsAway / 60);
