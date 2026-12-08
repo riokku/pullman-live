@@ -10,7 +10,7 @@ import { effectLabel, type StopAlertReason } from './transit/alerts';
 import type { ServiceAlert } from './transit/gtfsRealtime';
 import type { Arrival } from './transit/predictions';
 import { clockTime, pullmanNow } from './transit/schedule';
-import { friendlyHours } from './hours';
+import { friendlyHours, openingLine } from './hours';
 
 const BUILDING_KINDS: Record<string, string> = {
   university: 'University building', college: 'College building', school: 'School', dormitory: 'Residence hall',
@@ -311,6 +311,7 @@ export class Hud {
     this.cardBody.replaceChildren(
       heading(place.n),
       kindLine(`${prettyKind(place.k)} · ${category.label}`, category.colour),
+      ...openingNow(place.h),
       details([['Hours', place.h ? friendlyHours(place.h) : undefined], ['Address', place.a], ['Phone', place.t]]),
       this.directionsButton(place.n, place.x, place.z),
       linkButton('See it on Google Maps', googleMapsLink(place.n, place.a)),
@@ -410,6 +411,17 @@ export class Hud {
       follow,
     );
   }
+}
+
+/** "Open now · closes 9 pm", in green or grey, using Pullman time. */
+function openingNow(hours: string | undefined): HTMLElement[] {
+  const now = pullmanNow();
+  const line = openingLine(hours, now.weekday, Math.floor(now.seconds / 60));
+  if (!line) return [];
+  const p = document.createElement('p');
+  p.className = `open-now ${line.open ? 'is-open' : 'is-closed'}`;
+  p.textContent = line.text;
+  return [p];
 }
 
 function heading(text: string): HTMLElement {

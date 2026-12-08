@@ -10,6 +10,7 @@ export class PlacePins {
   readonly places: MapPlace[];
   private readonly terrain: Terrain;
   private highlighted = -1;
+  private shown: boolean[] | null = null;
 
   constructor(places: MapPlace[], terrain: Terrain) {
     this.places = places;
@@ -29,6 +30,15 @@ export class PlacePins {
     this.highlighted = index;
   }
 
+  /** Shows only the pins this says yes to (pass null to show them all). The picked pin always stays. */
+  filter(show: ((place: MapPlace, index: number) => boolean) | null): void {
+    this.shown = show ? this.places.map(show) : null;
+  }
+
+  isShown(index: number): boolean {
+    return !this.shown || this.shown[index] || index === this.highlighted;
+  }
+
   /** Keeps pins a readable size at any zoom. */
   update(camera: THREE.Camera | null): void {
     const m = new THREE.Matrix4(), p = new THREE.Vector3(), s = new THREE.Vector3(), q = new THREE.Quaternion();
@@ -36,6 +46,7 @@ export class PlacePins {
       p.set(place.x, this.terrain.heightAt(place.x, place.z), place.z);
       let scale = camera ? THREE.MathUtils.clamp(camera.position.distanceTo(p) / 180, 1, 5) : 1;
       if (i === this.highlighted) scale *= 1.5;
+      else if (!this.isShown(i)) scale = 0;
       this.mesh.setMatrixAt(i, m.compose(p, q, s.setScalar(scale)));
     });
     this.mesh.instanceMatrix.needsUpdate = true;

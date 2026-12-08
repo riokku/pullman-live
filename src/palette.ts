@@ -62,6 +62,15 @@ export function buildingFamily(kind: string): keyof typeof BUILDING_COLOURS {
   }
 }
 
+/** The place categories, in the order the filter chips show them. */
+export const PLACE_CATEGORIES = [
+  { label: 'Food & drink', colour: '#e8833a' },
+  { label: 'Groceries', colour: '#4caf50' },
+  { label: 'Things to do', colour: '#9b59b6' },
+  { label: 'Services', colour: '#3a8fd8' },
+  { label: 'Shop', colour: '#d64f7a' },
+] as const;
+
 /** Store and venue categories, for pin colours and card labels. */
 export function placeCategory(kind: string): { label: string; colour: string } {
   const food = ['restaurant', 'cafe', 'fast_food', 'bar', 'pub', 'ice_cream', 'bakery', 'coffee', 'deli', 'confectionery', 'alcohol', 'beverages'];

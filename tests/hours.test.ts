@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { friendlyHours, isOpenAt } from '../src/hours';
+import { friendlyHours, isOpenAt, openingLine } from '../src/hours';
 
 describe('friendlyHours', () => {
   it.each([
@@ -44,5 +44,24 @@ describe('isOpenAt', () => {
 
   it("says it doesn't know for hours it can't read", () => {
     expect(isOpenAt('sunrise-sunset', MON, at(12))).toBeUndefined();
+  });
+});
+
+describe('openingLine', () => {
+  const at = (h: number, m = 0) => h * 60 + m;
+  it('says when an open place closes', () => {
+    expect(openingLine('Mo-Sa 09:00-21:00; Su 10:00-18:00', 1, at(12))).toEqual({ open: true, text: 'Open now · closes 9 pm' });
+    expect(openingLine('Mo-Sa 16:00-02:00', 5, at(23))?.text).toBe('Open now · closes 2 am');
+    expect(openingLine('Mo-Sa 16:00-02:00', 6, at(1))?.text).toBe('Open now · closes 2 am');
+  });
+  it('says when a closed place opens next', () => {
+    expect(openingLine('Mo-Sa 09:00-21:00; Su 10:00-18:00', 1, at(7, 30))?.text).toBe('Closed · opens 9 am');
+    expect(openingLine('Mo-Sa 09:00-21:00; Su 10:00-18:00', 6, at(22))?.text).toBe('Closed · opens tomorrow 10 am');
+    expect(openingLine('Tu-Fr 07:00-18:00', 5, at(19))?.text).toBe('Closed · opens Tuesday 7 am');
+    expect(openingLine('Mo-Fr 08:00-12:30', 1, at(13))?.text).toBe('Closed · opens tomorrow 8 am');
+  });
+  it('handles all-day places and missing hours', () => {
+    expect(openingLine('24/7', 3, at(3))?.text).toBe('Open now · 24 hours');
+    expect(openingLine(undefined, 3, at(3))).toBeUndefined();
   });
 });

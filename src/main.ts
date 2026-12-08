@@ -20,6 +20,7 @@ import { PlannerUi } from './plan/plannerUi';
 import { StreetGraph } from './plan/streets';
 import { SearchIndex } from './search';
 import { SearchBox } from './searchBox';
+import { PlaceFilter } from './placeFilter';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -120,7 +121,8 @@ async function start(): Promise<void> {
     new TripPlanner(transit, buses.schedule, streets), planLayer, searchIndex, transit, buses.predictions,
   );
   const searchBox = new SearchBox(searchIndex);
-  document.querySelector('.top-actions')!.prepend(searchBox.root);
+  const placeFilter = new PlaceFilter(places);
+  document.querySelector('.top-actions')!.prepend(searchBox.root, placeFilter.root);
   searchBox.onChoose = (result) => {
     // Open the card first, so the glide can aim around it.
     hud.open({ kind: result.kind, index: result.index });
