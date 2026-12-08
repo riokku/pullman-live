@@ -75,6 +75,13 @@ those services being up. To refresh them:
 
 The area the map covers is set in `tools/area.mjs` and `src/area.ts`.
 
+Every Monday a GitHub Action (`.github/workflows/refresh-data.yml`) re-runs
+`fetch-map` and `fetch-transit`. If anything changed, it opens a pull request
+with a plain summary (new places, changed opening hours, a new timetable and so
+on) for someone to check and merge. It can also be started by hand from the
+Actions tab. For this to work, the repository setting "Allow GitHub Actions to
+create and approve pull requests" (Settings → Actions → General) must be on.
+
 ## How it fits together
 
 ```

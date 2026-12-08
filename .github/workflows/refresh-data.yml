@@ -1,0 +1,57 @@
+name: Weekly data refresh
+
+# Every Monday, downloads the latest streets, buildings, shops and opening hours
+# from OpenStreetMap, and the latest bus timetable from Pullman Transit. If
+# anything changed, it opens a pull request with a short summary to check and
+# merge. The hills (USGS lidar) don't change, so they aren't downloaded again.
+on:
+  schedule:
+    - cron: '17 11 * * 1' # Mondays at 11:17 UTC (3:17 or 4:17 am in Pullman)
+  workflow_dispatch: # also lets you run it from the Actions tab
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency: refresh-data
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm fetch-map
+      - run: pnpm fetch-transit
+      - name: Compare with the current data
+        id: report
+        run: node tools/data-report.mjs "$RUNNER_TEMP/summary.md"
+      # Pull requests opened by this workflow don't start the usual checks, so run them here.
+      - name: Check the map still builds with the new data
+        if: steps.report.outputs.changed == 'true'
+        run: |
+          pnpm typecheck
+          pnpm test
+          pnpm build
+      - name: Open a pull request
+        if: steps.report.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          day=$(date -u +%Y-%m-%d)
+          branch="data-refresh/$day"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add public/data
+          git commit -m "Weekly map and timetable refresh ($day)"
+          git push --force origin "$branch"
+          gh pr create --base main --head "$branch" \
+            --title "Weekly map and timetable refresh ($day)" \
+            --body-file "$RUNNER_TEMP/summary.md" \
+            || echo "::notice::A pull request for $branch is already open."
