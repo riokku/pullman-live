@@ -223,6 +223,11 @@ async function start(): Promise<void> {
   const placeFilter = new PlaceFilter(places);
   document.querySelector('.top-actions')!.prepend(searchBox.root, placeFilter.root);
   searchBox.onChoose = (result) => {
+    // A bus route: highlight it, as if its chip at the bottom had been tapped.
+    if (result.kind === 'route') {
+      if (result.routeId) hud.focusRoute(result.routeId);
+      return;
+    }
     // Open the card first, so the glide can aim around it.
     hud.open({ kind: result.kind, index: result.index });
     hud.onFlyTo?.(result.x, result.z, result.kind === 'building' ? 300 : 220);
