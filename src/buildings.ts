@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { MapBuilding } from './data';
+import { isLandmark } from './landmarks';
 import { BUILDING_COLOURS, ROOF_COLOURS, buildingFamily } from './palette';
 import { hashString } from './random';
 import type { Terrain } from './terrain';
@@ -47,7 +48,8 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain): Buil
     owner = index;
     const startTriangle = owners.length;
     const ring = footprint(building.p);
-    if (ring.length < 3) {
+    // Landmarks get their hand-made model later (see landmarkModels.ts) instead of a block.
+    if (ring.length < 3 || isLandmark(building)) {
       ranges.push({ start: startTriangle, count: 0 });
       return;
     }

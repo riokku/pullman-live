@@ -117,6 +117,11 @@ async function start(): Promise<void> {
     Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene } });
   }
   document.getElementById('loading')!.classList.add('done');
+
+  // Hand-made landmark models load once the map is showing, so they never hold it up.
+  import('./landmarkModels')
+    .then(({ addLandmarks }) => addLandmarks(buildings, map.buildings, terrain))
+    .catch((err: unknown) => console.error('Landmarks could not load', err));
 }
 
 /** Keeps the view over the map and the camera above the ground. */

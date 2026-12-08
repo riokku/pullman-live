@@ -1,0 +1,44 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import type { BuildingLayer } from '../src/buildings';
+import { appendTriangles, lowestGround } from '../src/landmarkModels';
+import { isLandmark, LANDMARKS } from '../src/landmarks';
+
+/** A buildings layer with one triangle for building 0 and nothing yet for building 1 (a landmark). */
+function smallTown(): BuildingLayer {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 1, 1, 1], 3));
+  return {
+    mesh: new THREE.Mesh(geometry),
+    triangleOwner: new Uint32Array([0]),
+    ranges: [{ start: 0, count: 1 }, { start: 1, count: 0 }],
+  };
+}
+
+describe('landmarks', () => {
+  it('replaces the generated block for buildings named in the landmark table', () => {
+    expect(isLandmark({ p: [], h: 14.6, k: 'university', n: 'Bryan Hall' })).toBe(true);
+    expect(isLandmark({ p: [], h: 14.6, k: 'university', n: 'Avery Hall' })).toBe(false);
+    expect(isLandmark({ p: [], h: 5, k: 'house' })).toBe(false);
+    expect(LANDMARKS.map((l) => l.name)).toContain('Bryan Hall');
+  });
+
+  it('adds a model to the buildings mesh as that building, so tapping and highlighting find it', () => {
+    const town = smallTown();
+    const model = [5, 0, 5, 6, 0, 5, 5, 1, 5, 7, 0, 7, 8, 0, 7, 7, 1, 7];
+    appendTriangles(town, 1, model, new Array(model.length).fill(0.5));
+
+    expect(Array.from(town.triangleOwner)).toEqual([0, 1, 1]);
+    expect(town.ranges).toEqual([{ start: 0, count: 1 }, { start: 1, count: 2 }]);
+    const positions = town.mesh.geometry.getAttribute('position');
+    expect(positions.count).toBe(9);
+    expect(Array.from(positions.array as Float32Array).slice(9)).toEqual(model);
+    expect(town.mesh.geometry.getAttribute('normal').count).toBe(9);
+  });
+
+  it('seats a model on the lowest ground under its footprint', () => {
+    const slope = { heightAt: (x: number, z: number) => 100 + x * 0.1 - z * 0.05 };
+    expect(lowestGround([0, 0, 10, 0, 10, 20, 0, 20], slope)).toBeCloseTo(99);
+  });
+});
