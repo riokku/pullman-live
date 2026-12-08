@@ -170,6 +170,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3f2; }
   border: 0; background: none; font: inherit; font-size: 14px; color: var(--ink); padding: 5px 0; cursor: pointer; text-align: left;
 }
 .route-stops button:hover { text-decoration: underline; }
+.route-stops li { display: flex; align-items: center; gap: 8px; }
+.route-stop-next { margin-left: auto; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A bus is at (or pulling up to) this stop: a filled, bigger dot and a bold time. */
+.route-stops li.bus-here::after { background: var(--route); width: 14px; height: 14px; margin-top: -7px; left: -2px; box-shadow: 0 0 0 3px #fff; }
+.route-stops li.bus-here .route-stop-next { color: var(--ink); font-weight: 650; }
 
 /* Buttons under the title */
 .top-actions {
