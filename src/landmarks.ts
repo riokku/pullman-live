@@ -47,8 +47,12 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Student Recreation Center', model: 'models/landmarks/student_recreation_center.glb', x: 1723.57, z: -711.44, rotationDegrees: 0 },
   { name: 'Football Operations Building', model: 'models/landmarks/football_operations_building.glb', x: 1176.26, z: -101.6, rotationDegrees: 0 },
   { name: 'Indoor Batting Facility', model: 'models/landmarks/indoor_batting_facility.glb', x: 1728.43, z: -410.83, rotationDegrees: 0 },
+  { name: 'Old City Hall', model: 'models/landmarks/old_city_hall.glb', x: -191.37, z: 257.82, rotationDegrees: 0 },
+  { name: 'Pullman Police Department', model: 'models/landmarks/pullman_police_department.glb', x: -191.98, z: 300.62, rotationDegrees: 0 },
   { name: 'Pullman Depot Heritage Center', model: 'models/landmarks/pullman_depot_heritage_center.glb', x: -180.56, z: -56.48, rotationDegrees: 0 },
   { name: 'Pullman City Hall', model: 'models/landmarks/pullman_city_hall.glb', x: -431.48, z: 1176.98, rotationDegrees: 0 },
+  { name: 'BellTower Event Venue', model: 'models/landmarks/belltower_event_venue.glb', x: 48.83, z: 196.3, rotationDegrees: 0 },
+  { name: 'Neill Public Library', model: 'models/landmarks/neill_public_library.glb', x: -257.32, z: 15.66, rotationDegrees: 0 },
 ];
 
 const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));
