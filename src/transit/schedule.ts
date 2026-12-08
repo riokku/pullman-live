@@ -210,6 +210,19 @@ export function pointAlong(shape: { p: number[]; d: number[] }, distance: number
 
 /** "8:05 pm" from seconds after midnight. */
 /**
+ * How many stops a bus still has to call at before it reaches stop
+ * `timeIndex` of its trip: 0 means that stop is next. Null when the bus is
+ * already there or past it, or the timetable has no distances.
+ */
+export function stopsBetween(times: [number, number, number, number][], distance: number, timeIndex: number, atStop = 15): number | null {
+  if (!times[timeIndex] || times.some((t) => t[2] < 0)) return null;
+  if (times[timeIndex][2] <= distance + atStop) return null;
+  let between = 0;
+  for (let i = 0; i < timeIndex; i++) if (times[i][2] > distance + atStop) between++;
+  return between;
+}
+
+/**
  * The stops a bus still has ahead of it on its trip, as positions in
  * `trip.times`, from how far along its route line it is. A stop the bus is
  * pulling up to (within `atStop` metres) still counts. Null when the trip's

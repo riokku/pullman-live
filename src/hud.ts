@@ -649,6 +649,9 @@ export class Hud {
       const route = this.buses.routeOfTrip(a.tripIndex);
       const label: (Node | string)[] = [chip(route?.color ?? '#999'), route?.name ?? 'Bus'];
       if (lastTrips.has(`${a.tripIndex}:${a.scheduled}`)) label.push(lastBusTag());
+      // "3 stops away": where the bus is, for buses already out on the road.
+      const away = a.notStopping ? null : this.buses.stopsAway(a.tripIndex, index, a.scheduled);
+      if (away !== null && away <= MAX_STOPS_AWAY) label.push(stopsAwayTag(away));
       list.append(arrivalRow(a, ...label));
     }
 
@@ -1019,6 +1022,16 @@ function linkButton(text: string, href: string, secondary = false): HTMLElement 
 
 /** One line of the stop card: route, then "3 min" with live / late markers. */
 /** One arrival: what's arriving (a route, or a stop's name) then when, and whether the time is live. */
+/** Further than this, "12 stops away" says less than the time does. */
+const MAX_STOPS_AWAY = 8;
+
+function stopsAwayTag(away: number): HTMLElement {
+  const span = document.createElement('span');
+  span.className = 'stops-away';
+  span.textContent = away === 0 ? 'next stop' : `${away} ${away === 1 ? 'stop' : 'stops'} away`;
+  return span;
+}
+
 function arrivalRow(a: Arrival, ...what: (Node | string)[]): HTMLElement {
   const li = document.createElement('li');
   li.append(...what);
