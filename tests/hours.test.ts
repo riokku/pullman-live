@@ -52,13 +52,29 @@ describe('openingLine', () => {
   it('says when an open place closes', () => {
     expect(openingLine('Mo-Sa 09:00-21:00; Su 10:00-18:00', 1, at(12))).toEqual({ open: true, text: 'Open now · closes 9 pm' });
     expect(openingLine('Mo-Sa 16:00-02:00', 5, at(23))?.text).toBe('Open now · closes 2 am');
-    expect(openingLine('Mo-Sa 16:00-02:00', 6, at(1))?.text).toBe('Open now · closes 2 am');
+    expect(openingLine('Mo-Sa 16:00-02:00', 6, at(0, 30))?.text).toBe('Open now · closes 2 am');
   });
   it('says when a closed place opens next', () => {
     expect(openingLine('Mo-Sa 09:00-21:00; Su 10:00-18:00', 1, at(7, 30))?.text).toBe('Closed · opens 9 am');
     expect(openingLine('Mo-Sa 09:00-21:00; Su 10:00-18:00', 6, at(22))?.text).toBe('Closed · opens tomorrow 10 am');
     expect(openingLine('Tu-Fr 07:00-18:00', 5, at(19))?.text).toBe('Closed · opens Tuesday 7 am');
     expect(openingLine('Mo-Fr 08:00-12:30', 1, at(13))?.text).toBe('Closed · opens tomorrow 8 am');
+  });
+  it('warns in the last hour before closing', () => {
+    expect(openingLine('Mo-Sa 09:00-21:00', 1, at(20, 35))).toEqual({ open: true, soon: true, text: 'Closing soon · closes 9 pm (in 25 min)' });
+    expect(openingLine('Mo-Sa 09:00-21:00', 1, at(20))?.text).toBe('Closing soon · closes 9 pm (in 60 min)');
+    expect(openingLine('Mo-Sa 09:00-21:00', 1, at(19, 59))?.soon).toBeUndefined();
+    // Past midnight, closing at 2 am.
+    expect(openingLine('Mo-Sa 16:00-02:00', 6, at(1, 30))?.text).toBe('Closing soon · closes 2 am (in 30 min)');
+  });
+  it('says when a closed place opens within the hour', () => {
+    expect(openingLine('Mo-Sa 09:00-21:00', 1, at(8, 40))).toEqual({ open: false, soon: true, text: 'Opening soon · opens 9 am (in 20 min)' });
+    expect(openingLine('Mo-Su 00:30-02:00', 1, at(23, 50))?.text).toBe('Opening soon · opens 12:30 am (in 40 min)');
+    expect(openingLine('Mo-Sa 09:00-21:00', 1, at(7, 59))?.soon).toBeUndefined();
+  });
+  it('never warns about places that are always open', () => {
+    expect(openingLine('24/7', 3, at(23, 50))?.text).toBe('Open now · 24 hours');
+    expect(openingLine('Mo-Su 00:00-24:00', 3, at(23, 50))?.soon).toBeUndefined();
   });
   it('handles all-day places and missing hours', () => {
     expect(openingLine('24/7', 3, at(3))?.text).toBe('Open now · 24 hours');

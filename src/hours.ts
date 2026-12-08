@@ -46,7 +46,10 @@ export function isOpenAt(hours: string, weekday: number, minutes: number): boole
  * "Open now · closes 9 pm" or "Closed · opens 10 am", for a place's card.
  * Undefined when there are no hours or they can't be read.
  */
-export function openingLine(hours: string | undefined, weekday: number, minutes: number): { open: boolean; text: string } | undefined {
+/** Within this many minutes of closing or opening, the card says "soon". */
+export const SOON_MINUTES = 60;
+
+export function openingLine(hours: string | undefined, weekday: number, minutes: number): { open: boolean; soon?: boolean; text: string } | undefined {
   if (!hours) return undefined;
   const week = parseWeek(hours);
   if (!week) return undefined;
@@ -59,14 +62,24 @@ export function openingLine(hours: string | undefined, weekday: number, minutes:
     if (week.every((day) => day.some(([a, b]) => a === 0 && b >= 1440))) return { open, text: 'Open now · 24 hours' };
     // If it opens again right as it closes (like "00:00-24:00" every day), it never really closes.
     const reopens = week[((weekday + Math.floor(end / 1440)) % 7)].some(([a]) => a === end % 1440);
-    return { open, text: reopens ? 'Open now' : `Open now · closes ${clock(end)}` };
+    if (reopens) return { open, text: 'Open now' };
+    const left = end - minutes;
+    if (left <= SOON_MINUTES) return { open, soon: true, text: `Closing soon · closes ${clock(end)} (in ${left} min)` };
+    return { open, text: `Open now · closes ${clock(end)}` };
   }
   const later = week[weekday].filter(([a]) => a > minutes).sort((x, y) => x[0] - y[0])[0];
-  if (later) return { open, text: `Closed · opens ${clock(later[0])}` };
+  if (later) {
+    const wait = later[0] - minutes;
+    if (wait <= SOON_MINUTES) return { open, soon: true, text: `Opening soon · opens ${clock(later[0])} (in ${wait} min)` };
+    return { open, text: `Closed · opens ${clock(later[0])}` };
+  }
   for (let ahead = 1; ahead <= 7; ahead++) {
     const day = (weekday + ahead) % 7;
     const first = [...week[day]].sort((x, y) => x[0] - y[0])[0];
-    if (first) return { open, text: `Closed · opens ${ahead === 1 ? 'tomorrow' : FULL_DAY_NAMES[day]} ${clock(first[0])}` };
+    if (!first) continue;
+    const wait = ahead * 1440 + first[0] - minutes;
+    if (wait <= SOON_MINUTES) return { open, soon: true, text: `Opening soon · opens ${clock(first[0])} (in ${wait} min)` };
+    return { open, text: `Closed · opens ${ahead === 1 ? 'tomorrow' : FULL_DAY_NAMES[day]} ${clock(first[0])}` };
   }
   return { open, text: 'Closed' };
 }
