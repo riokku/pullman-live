@@ -48,6 +48,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Football Operations Building', model: 'models/landmarks/football_operations_building.glb', x: 1176.26, z: -101.6, rotationDegrees: 0 },
   { name: 'Indoor Batting Facility', model: 'models/landmarks/indoor_batting_facility.glb', x: 1728.43, z: -410.83, rotationDegrees: 0 },
   { name: 'Pullman Depot Heritage Center', model: 'models/landmarks/pullman_depot_heritage_center.glb', x: -180.56, z: -56.48, rotationDegrees: 0 },
+  { name: 'Simpson United Methodist Church', model: 'models/landmarks/simpson_united_methodist_church.glb', x: -66.17, z: 7.72, rotationDegrees: 0 },
 ];
 
 const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));
