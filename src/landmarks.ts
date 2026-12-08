@@ -23,6 +23,9 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Terrell Library', model: 'models/landmarks/terrell_library.glb', x: 1034.72, z: -42.49, rotationDegrees: 0 },
   { name: 'Beasley Coliseum', model: 'models/landmarks/beasley_coliseum.glb', x: 1450.24, z: -480.31, rotationDegrees: 0 },
   { name: 'Martin Stadium', model: 'models/landmarks/martin_stadium.glb', x: 1272.96, z: -62.44, rotationDegrees: 0 },
+  { name: 'Stephenson North', model: 'models/landmarks/stephenson_north.glb', x: 832.94, z: 490.64, rotationDegrees: 0 },
+  { name: 'Stephenson East', model: 'models/landmarks/stephenson_east.glb', x: 863.64, z: 577.36, rotationDegrees: 0 },
+  { name: 'Stephenson South', model: 'models/landmarks/stephenson_south.glb', x: 840.4, z: 596.56, rotationDegrees: 0 },
 ];
 
 const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));
