@@ -34,6 +34,7 @@ import { AmbientLife } from './ambient';
 import { addWaterShimmer, Birds, DETAIL_TIME } from './details';
 import { pullmanNow } from './transit/schedule';
 import { KeyboardMap, MAP_KEYS } from './keyboardMap';
+import { WeatherEffects } from './weatherEffects';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -99,7 +100,11 @@ async function start(): Promise<void> {
   scene.add(streetLights);
   const dayNight = new DayNight(scene, hemisphere, sun, streetLights);
   dayNight.addWindows(buildings.mesh.material as THREE.MeshLambertMaterial);
-  const timeControl = new TimeControl(dayNight, seasons);
+  // Pullman's real weather: grey skies, fog, and rain or snow falling where you're looking.
+  const weather = new WeatherEffects(dayNight, isTouchDevice ? 3500 : 9000);
+  scene.add(weather.points);
+  const timeControl = new TimeControl(dayNight, seasons, weather);
+  weather.start();
   // Real sun shadows near the middle of the view (computers only, to keep phones smooth).
   const sunShadows = ground.shadowCanvas
     ? new SunShadows(renderer, sun, scene, terrainMesh.material as THREE.MeshLambertMaterial, ground.shadowCanvas)
@@ -112,6 +117,7 @@ async function start(): Promise<void> {
   document.body.append(timeControl.root);
   const lightScale = (streetLights.material as THREE.ShaderMaterial).uniforms.uScale;
   lightScale.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y / 2;
+  weather.pixelScale = lightScale.value;
 
   // Sparkling water (cheap, and part of the ground's look from the start).
   addWaterShimmer(terrainMesh.material as THREE.MeshLambertMaterial);
@@ -289,6 +295,7 @@ async function start(): Promise<void> {
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
     lightScale.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y / 2;
+    weather.pixelScale = lightScale.value;
     if (ambient) ambient.lightScale = lightScale.value;
     if (streetNames) (streetNames.material as THREE.ShaderMaterial).uniforms.uPixel.value = 2 / innerHeight;
   });
@@ -309,6 +316,7 @@ async function start(): Promise<void> {
     places.update(camera);
     planLayer.update(camera);
     locator.update(camera);
+    weather.update(dt, controls.target, camera.position.distanceTo(controls.target));
     sunShadows?.update(dt, controls.target, camera, dayNight);
     DETAIL_TIME.value += dt;
     const viewDistance = camera.position.distanceTo(controls.target);
@@ -320,7 +328,7 @@ async function start(): Promise<void> {
 
   if (import.meta.env.DEV) {
     // Lets automated screenshots move the camera while developing.
-    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows } });
+    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather } });
   }
   // Prepare the scene's shaders before lifting the loading screen, so the
   // first moments on the map don't stutter (on most browsers this happens

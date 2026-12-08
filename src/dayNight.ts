@@ -28,6 +28,10 @@ export class DayNight {
   readonly sunDirection = new THREE.Vector3(-0.45, 1, 0.55).normalize();
   /** The sun's height above the horizon, in degrees. */
   altitude = 45;
+  /** Cloud cover from the weather: 0 clear to 1 overcast (greys the sky, softens the sun). */
+  cloudiness = 0;
+  /** Fog or mist from the weather: 0 clear to 1 thick (brings the haze in close). */
+  haze = 0;
   private readonly moon = new THREE.DirectionalLight('#9fb4ff', 0);
   private readonly sky = new THREE.Color();
   private readonly fog = new THREE.Color();
@@ -92,8 +96,15 @@ if (uNight > 0.01) {
     this.streetLights.visible = this.night > 0.02;
 
     skyAt(altitude, this.sky, this.fog);
-    (this.scene.background as THREE.Color).copy(this.sky);
-    (this.scene.fog as THREE.Fog).color.copy(this.fog);
+    // Clouds and fog turn the sky a soft grey of about the same brightness.
+    const grey = Math.max(this.cloudiness * 0.75, this.haze * 0.9);
+    greyed(this.sky, grey, 0.9);
+    greyed(this.fog, Math.max(grey, this.haze), 0.95);
+    (this.scene.background as THREE.Color).copy(this.haze > 0.3 ? this.fog : this.sky);
+    const fog = this.scene.fog as THREE.Fog;
+    fog.color.copy(this.fog);
+    fog.near = THREE.MathUtils.lerp(2500, 80, this.haze);
+    fog.far = THREE.MathUtils.lerp(9000, 750, this.haze);
 
     const day = 1 - this.night;
     const dir = sunDirection(Math.max(altitude, 4), azimuth);
@@ -103,10 +114,14 @@ if (uNight > 0.01) {
     // Low sun is warmer and weaker.
     const low = THREE.MathUtils.smoothstep(altitude, 0, 25);
     this.sun.color.set('#ffb070').lerp(new THREE.Color('#fff4e0'), low);
-    this.sun.intensity = 2.5 * day * (0.5 + 0.5 * low);
-    this.hemisphere.intensity = THREE.MathUtils.lerp(1.4, 0.7, this.night);
+    // Under cloud the sun is mostly hidden and the light comes evenly from the whole sky.
+    const clouded = Math.max(this.cloudiness, this.haze);
+    this.sun.intensity = 2.5 * day * (0.5 + 0.5 * low) * (1 - 0.8 * clouded);
+    // Overall a little dimmer and cooler than a sunny day.
+    this.hemisphere.intensity = THREE.MathUtils.lerp(1.4, 0.7, this.night) * (1 + 0.08 * clouded * day);
     this.hemisphere.color.set('#f4f9ff').lerp(new THREE.Color('#7d93d6'), this.night);
     this.hemisphere.groundColor.set('#7f8f62').lerp(new THREE.Color('#2a3448'), this.night);
+    this.hemisphere.color.lerp(new THREE.Color('#dfe6ee'), clouded * day * 0.6);
     this.moon.intensity = 0.55 * this.night;
   }
 
@@ -114,6 +129,13 @@ if (uNight > 0.01) {
   get time(): Date {
     return this.override ?? new Date();
   }
+}
+
+/** Moves a colour toward grey of the same brightness, a little darker. */
+function greyed(colour: THREE.Color, amount: number, darken: number): void {
+  if (amount <= 0) return;
+  const lum = colour.r * 0.299 + colour.g * 0.587 + colour.b * 0.114;
+  colour.lerp(new THREE.Color(lum * darken * 0.97, lum * darken, lum * darken * 1.04), amount);
 }
 
 function skyAt(altitude: number, sky: THREE.Color, fog: THREE.Color): void {
