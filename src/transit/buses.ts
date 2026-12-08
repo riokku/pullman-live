@@ -422,6 +422,13 @@ export class BusLayer {
     return object.parent === this.busRoot;
   }
 
+  /** How many buses are on the map for a route right now. */
+  busCountOn(routeId: string): number {
+    let count = 0;
+    for (const bus of this.buses.values()) if (bus.info.route?.id === routeId) count++;
+    return count;
+  }
+
   /** The whole bus that a tapped part (its roof, a wheel…) belongs to. */
   busObjectOf(part: THREE.Object3D): THREE.Object3D | undefined {
     let o: THREE.Object3D | null = part;

@@ -146,3 +146,20 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3f2; }
   .follow-pill { top: auto; bottom: calc(80px + env(safe-area-inset-bottom)); }
 }
 .card button.button { border: 0; width: 100%; font-family: inherit; cursor: pointer; margin-top: 10px; }
+
+/* Route card */
+.route-service { margin: 10px 0 2px; font-weight: 600; }
+.card h3 { margin: 14px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); }
+.route-stops { list-style: none; margin: 0; padding: 0 0 0 4px; position: relative; }
+.route-stops li { position: relative; padding-left: 18px; }
+.route-stops li::before {
+  content: ''; position: absolute; left: 3px; top: 0; bottom: 0; width: 4px; background: var(--route);
+}
+.route-stops li::after {
+  content: ''; position: absolute; left: 0; top: 50%; width: 10px; height: 10px; margin-top: -5px;
+  border-radius: 50%; background: #fff; border: 2px solid var(--route); box-sizing: border-box;
+}
+.route-stops button {
+  border: 0; background: none; font: inherit; font-size: 14px; color: var(--ink); padding: 5px 0; cursor: pointer; text-align: left;
+}
+.route-stops button:hover { text-decoration: underline; }

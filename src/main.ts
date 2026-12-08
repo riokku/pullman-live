@@ -105,6 +105,17 @@ async function start(): Promise<void> {
     if (object) followPill.textContent = `Following the ${buses.busFor(object)?.route?.name ?? ''} bus · Stop`.replace('the  bus', 'the bus');
   };
   followPill.addEventListener('click', () => follower.stop());
+  hud.onFlyTo = (x, z) => {
+    // On phones the card covers the bottom half, so aim a little past the spot (toward the camera) to show it up top.
+    if (matchMedia('(max-width: 640px)').matches) {
+      const dx = camera.position.x - controls.target.x, dz = camera.position.z - controls.target.z;
+      const length = Math.hypot(dx, dz) || 1;
+      const shift = Math.min(camera.position.distanceTo(controls.target), 220) * 0.4;
+      x += (dx / length) * shift;
+      z += (dz / length) * shift;
+    }
+    follower.flyTo(x, terrain.heightAt(x, z), z);
+  };
 
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;

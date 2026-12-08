@@ -27,6 +27,9 @@ export class Hud {
   private readonly routesNav = document.getElementById('routes')!;
   private readonly alertsPill = document.getElementById('alerts-pill') as HTMLButtonElement;
   private showingAlerts = false;
+  private openRouteId: string | null = null;
+  /** Called to glide the view to a spot, e.g. a stop picked from a route's list. */
+  onFlyTo?: (x: number, z: number) => void;
   /** Called when someone taps "Follow this bus". */
   onFollow?: (bus: THREE.Object3D) => void;
   private readonly highlight: THREE.Mesh;
@@ -99,6 +102,8 @@ export class Hud {
         this.focusedRoute = this.focusedRoute === routeId ? null : routeId;
         this.buses.focusRoute(this.focusedRoute);
         this.showRoutes();
+        if (this.focusedRoute) this.openRoute(this.focusedRoute);
+        else if (this.openRouteId) this.close();
       });
       nav.append(b);
     };
@@ -130,10 +135,82 @@ export class Hud {
     if (this.card.hidden) return;
     if (this.showingAlerts) this.showAlerts();
     else if (this.openStop >= 0) this.showStop(this.openStop);
+    else if (this.openRouteId) this.showRoute(this.openRouteId);
+  }
+
+  /** The route card: when it runs today, how often, its alerts and its stops. */
+  openRoute(routeId: string): void {
+    this.resetCard();
+    this.openRouteId = routeId;
+    this.showRoute(routeId);
+    this.card.hidden = false;
+  }
+
+  private showRoute(routeId: string): void {
+    const route = this.buses.data.routes.find((r) => r.id === routeId);
+    if (!route) return;
+    const schedule = this.buses.schedule;
+    const today = schedule.routeDay(routeId, pullmanNow());
+    const now = pullmanNow().seconds;
+    const service = document.createElement('p');
+    service.className = 'route-service';
+    if (today && now <= today.last) {
+      service.textContent = `Today ${clockTime(today.first)} to ${clockTime(today.last)}${today.everyMinutes ? `, about every ${today.everyMinutes} minutes` : ''}.`;
+    } else {
+      const next = schedule.nextRouteDay(routeId);
+      const day = !next ? '' : next.daysAhead === 1 ? 'tomorrow' : WEEKDAYS[next.weekday];
+      service.textContent = `${today ? 'No more buses today.' : 'No buses today.'}${next ? ` Next bus ${day} at ${clockTime(next.first)}.` : ''}`;
+    }
+    const out = this.buses.busCountOn(routeId);
+    const status = this.buses.status;
+    const outLine = document.createElement('p');
+    outLine.className = 'note';
+    outLine.textContent = out === 0 ? 'No buses on this route right now.'
+      : `${out} ${out === 1 ? 'bus' : 'buses'} on this route right now${status.mode === 'live' ? '' : ' (from the timetable)'}.`;
+
+    const alerts = this.buses.alerts.active().filter((a) => a.routes.includes(routeId));
+    const stops = document.createElement('ol');
+    stops.className = 'route-stops';
+    stops.style.setProperty('--route', route.color);
+    for (const index of schedule.routeStops(routeId)) {
+      const stop = this.buses.data.stops[index];
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = stop.name;
+      b.addEventListener('click', () => {
+        this.onFlyTo?.(stop.x, stop.z);
+        this.open({ kind: 'stop', index });
+      });
+      li.append(b);
+      stops.append(li);
+    }
+    const stopsHeading = document.createElement('h3');
+    stopsHeading.textContent = 'Stops';
+    this.cardBody.replaceChildren(
+      heading(route.name),
+      kindLine('Pullman Transit bus route', route.color),
+      service,
+      outLine,
+      ...alerts.map((a) => alertBlock(a, null, false)),
+      stopsHeading,
+      stops,
+    );
+  }
+
+  /** Stops timers and forgets what the card was showing, before it shows something else. */
+  private resetCard(): void {
+    clearInterval(this.refreshTimer);
+    this.openStop = -1;
+    this.openRouteId = null;
+    this.showingAlerts = false;
+    this.places.highlight(-1);
+    this.highlight.visible = false;
   }
 
   openAlerts(): void {
     clearInterval(this.refreshTimer);
+    this.openRouteId = null;
     this.openStop = -1;
     this.showingAlerts = true;
     this.places.highlight(-1);
@@ -159,6 +236,7 @@ export class Hud {
   open(picked: Picked): void {
     clearInterval(this.refreshTimer);
     this.showingAlerts = false;
+    this.openRouteId = null;
     this.openStop = picked.kind === 'stop' ? picked.index : -1;
     this.places.highlight(-1);
     this.highlight.visible = false;
@@ -180,6 +258,7 @@ export class Hud {
   close(): void {
     clearInterval(this.refreshTimer);
     this.openStop = -1;
+    this.openRouteId = null;
     this.showingAlerts = false;
     this.card.hidden = true;
     this.places.highlight(-1);
@@ -269,7 +348,7 @@ export class Hud {
       p.textContent = 'No buses are scheduled at this stop this week.';
       return p;
     }
-    const day = next.daysAhead === 1 ? 'tomorrow' : ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][next.weekday];
+    const day = next.daysAhead === 1 ? 'tomorrow' : WEEKDAYS[next.weekday];
     const route = this.buses.routeOfTrip(next.tripIndex)?.name;
     p.textContent = `No more buses here today. First bus ${day} at ${clockTime(next.seconds)}${route ? ` (${route})` : ''}.`;
     return p;
@@ -373,6 +452,8 @@ function arrivalRow(a: Arrival, routeName: string, routeColour: string): HTMLEle
   li.append(when, tag);
   return li;
 }
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const REASONS: Record<StopAlertReason, string> = {
   stop: 'About this stop',

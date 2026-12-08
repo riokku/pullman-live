@@ -96,6 +96,51 @@ export class Schedule {
     }
     return null;
   }
+
+  /** A route's service on one day: first and last bus, and how often it comes. Null if it doesn't run. */
+  routeDay(routeId: string, day: { ymd: string; weekday: number }): RouteDay | null {
+    const services = this.activeServices(day.ymd, day.weekday);
+    const trips = this.data.trips.filter((t) => t.route === routeId && services.has(t.service));
+    if (!trips.length) return null;
+    const starts = trips.map((t) => t.times[0][1]).sort((a, b) => a - b);
+    const gaps: number[] = [];
+    for (let i = 1; i < starts.length; i++) if (starts[i] > starts[i - 1]) gaps.push(starts[i] - starts[i - 1]);
+    gaps.sort((a, b) => a - b);
+    return {
+      trips: trips.length,
+      first: starts[0],
+      last: Math.max(...trips.map((t) => t.times[t.times.length - 1][1])),
+      everyMinutes: gaps.length ? Math.round(gaps[gaps.length >> 1] / 60) : undefined,
+    };
+  }
+
+  /** The next day (after today) a route runs, and when its first bus leaves. */
+  nextRouteDay(routeId: string, nowDate = new Date()): { daysAhead: number; weekday: number; first: number } | null {
+    for (let daysAhead = 1; daysAhead <= 7; daysAhead++) {
+      const day = pullmanNow(new Date(nowDate.getTime() + daysAhead * 86_400_000));
+      const service = this.routeDay(routeId, day);
+      if (service) return { daysAhead, weekday: day.weekday, first: service.first };
+    }
+    return null;
+  }
+
+  /** A route's stops in the order a bus visits them (from its longest trip). */
+  routeStops(routeId: string): number[] {
+    let longest: number[] = [];
+    for (const t of this.data.trips) {
+      if (t.route === routeId && t.times.length > longest.length) longest = t.times.map(([stop]) => stop);
+    }
+    return longest.filter((stop, i) => stop !== longest[i - 1]);
+  }
+}
+
+export interface RouteDay {
+  trips: number;
+  /** first departure and last arrival, seconds after midnight */
+  first: number;
+  last: number;
+  /** typical minutes between buses */
+  everyMinutes?: number;
 }
 
 /** Point and heading at a distance along a route shape. */

@@ -10,6 +10,9 @@ export class BusFollower {
   private readonly camera: THREE.PerspectiveCamera;
   private readonly isOnMap: (object: THREE.Object3D) => boolean;
   private object: THREE.Object3D | null = null;
+  /** true while gliding to a fixed spot rather than following a bus */
+  private visiting = false;
+  private readonly spot = new THREE.Object3D();
   private readonly expected = new THREE.Vector3();
   private readonly step = new THREE.Vector3();
   /** seconds left of the smooth move to the bus when following starts */
@@ -23,10 +26,21 @@ export class BusFollower {
   }
 
   get following(): THREE.Object3D | null {
-    return this.object;
+    return this.visiting ? null : this.object;
+  }
+
+  /** Glides the view over to a spot on the map, such as a stop picked from a list. */
+  flyTo(x: number, y: number, z: number): void {
+    if (this.object && !this.visiting) this.stop();
+    this.spot.position.set(x, y, z);
+    this.object = this.spot;
+    this.visiting = true;
+    this.flying = 1.6;
+    this.controls.zoomToCursor = false;
   }
 
   start(object: THREE.Object3D): void {
+    this.visiting = false;
     this.object = object;
     this.flying = 1.5;
     // Zooming toward the cursor would slide the view off the bus.
@@ -36,16 +50,22 @@ export class BusFollower {
 
   stop(): void {
     if (!this.object) return;
+    const wasVisiting = this.visiting;
     this.object = null;
+    this.visiting = false;
     this.controls.zoomToCursor = true;
-    this.onChange?.(null);
+    if (!wasVisiting) this.onChange?.(null);
   }
 
   /** Moves the view with the bus. Call before the controls update. */
   beforeControls(dt: number): void {
     const object = this.object;
     if (!object) return;
-    if (!this.isOnMap(object) || !object.visible) {
+    if (this.visiting && this.flying <= 0) {
+      this.stop();
+      return;
+    }
+    if (!this.visiting && (!this.isOnMap(object) || !object.visible)) {
       this.stop();
       return;
     }
