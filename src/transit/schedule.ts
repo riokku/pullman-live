@@ -133,6 +133,15 @@ export class Schedule {
     return null;
   }
 
+  /** For a stop whose buses are done for today: did any run today, and when is the next one? */
+  laterService(stopIndex: number, nowDate = new Date()): { ranToday: boolean; next: ReturnType<Schedule['firstArrivalAfterToday']> } {
+    const today = pullmanNow(nowDate);
+    return {
+      ranToday: this.lastBusesAt(stopIndex, today).length > 0,
+      next: this.firstArrivalAfterToday(stopIndex, nowDate),
+    };
+  }
+
   /** A route's service on one day: first and last bus, and how often it comes. Null if it doesn't run. */
   routeDay(routeId: string, day: { ymd: string; weekday: number }): RouteDay | null {
     const services = this.activeServices(day.ymd, day.weekday);
@@ -213,6 +222,18 @@ export function stopsAhead(times: [number, number, number, number][], distance: 
     if (times[i][2] >= distance - atStop) ahead.push(i);
   }
   return ahead;
+}
+
+export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/**
+ * What a stop list says once a stop's buses are done for the day:
+ * "No more buses today. First bus tomorrow at 7:05 am."
+ */
+export function noBusesWords(ranToday: boolean, next: { daysAhead: number; weekday: number; seconds: number } | null): string {
+  const today = ranToday ? 'No more buses today.' : 'No buses today.';
+  if (!next) return `${today} None this week.`;
+  return `${today} First bus ${next.daysAhead === 1 ? 'tomorrow' : WEEKDAYS[next.weekday]} at ${clockTime(next.seconds)}.`;
 }
 
 export function clockTime(seconds: number): string {
