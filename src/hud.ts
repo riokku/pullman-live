@@ -28,8 +28,12 @@ export class Hud {
   private readonly alertsPill = document.getElementById('alerts-pill') as HTMLButtonElement;
   private showingAlerts = false;
   private openRouteId: string | null = null;
+  /** runs when a custom panel (the trip planner) stops being shown */
+  private panelClosed: (() => void) | null = null;
+  /** Called when someone taps "Directions" on a card. */
+  onDirections?: (to: { label: string; x: number; z: number }) => void;
   /** Called to glide the view to a spot, e.g. a stop picked from a route's list. */
-  onFlyTo?: (x: number, z: number) => void;
+  onFlyTo?: (x: number, z: number, distance?: number) => void;
   /** Called when someone taps "Follow this bus". */
   onFollow?: (bus: THREE.Object3D) => void;
   private readonly highlight: THREE.Mesh;
@@ -198,8 +202,23 @@ export class Hud {
     );
   }
 
+  /** Shows a custom panel, such as the trip planner, in the card. */
+  showPanel(root: HTMLElement, onClose: () => void): void {
+    this.resetCard();
+    this.panelClosed = onClose;
+    this.cardBody.replaceChildren(root);
+    this.card.hidden = false;
+  }
+
+  private leavePanel(): void {
+    const closed = this.panelClosed;
+    this.panelClosed = null;
+    closed?.();
+  }
+
   /** Stops timers and forgets what the card was showing, before it shows something else. */
   private resetCard(): void {
+    this.leavePanel();
     clearInterval(this.refreshTimer);
     this.openStop = -1;
     this.openRouteId = null;
@@ -209,6 +228,7 @@ export class Hud {
   }
 
   openAlerts(): void {
+    this.leavePanel();
     clearInterval(this.refreshTimer);
     this.openRouteId = null;
     this.openStop = -1;
@@ -234,6 +254,7 @@ export class Hud {
   }
 
   open(picked: Picked): void {
+    this.leavePanel();
     clearInterval(this.refreshTimer);
     this.showingAlerts = false;
     this.openRouteId = null;
@@ -256,6 +277,7 @@ export class Hud {
   }
 
   close(): void {
+    this.leavePanel();
     clearInterval(this.refreshTimer);
     this.openStop = -1;
     this.openRouteId = null;
@@ -273,6 +295,15 @@ export class Hud {
     return info ? `${info.route?.name ?? 'Bus'}${info.live ? ' (live)' : ''}` : null;
   }
 
+  private directionsButton(label: string, x: number, z: number, secondary = false): HTMLElement {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = secondary ? 'button secondary' : 'button';
+    b.textContent = 'Directions';
+    b.addEventListener('click', () => this.onDirections?.({ label, x, z }));
+    return b;
+  }
+
   private showPlace(index: number): void {
     const place = this.map.places[index];
     const category = placeCategory(place.k);
@@ -281,6 +312,7 @@ export class Hud {
       heading(place.n),
       kindLine(`${prettyKind(place.k)} · ${category.label}`, category.colour),
       details([['Hours', place.h ? friendlyHours(place.h) : undefined], ['Address', place.a], ['Phone', place.t]]),
+      this.directionsButton(place.n, place.x, place.z),
       linkButton('See it on Google Maps', googleMapsLink(place.n, place.a)),
       ...(place.w ? [linkButton('Website', place.w, true)] : []),
     );
@@ -297,6 +329,7 @@ export class Hud {
     this.cardBody.replaceChildren(
       heading(building.n ?? 'Building'),
       kindLine(BUILDING_KINDS[building.k] ?? 'Building', null),
+      ...(building.n ? [this.directionsButton(building.n, ...centreOf(building.p))] : []),
       linkButton('See it on Google Maps', googleMapsLink(building.n ?? '')),
     );
   }
@@ -336,6 +369,7 @@ export class Hud {
     }
     if (arrivals.length) body.push(list, note);
     else body.push(this.noMoreBuses(index));
+    body.push(this.directionsButton(`${stop.name} (bus stop)`, stop.x, stop.z, true));
     this.cardBody.replaceChildren(...body);
   }
 
@@ -451,6 +485,13 @@ function arrivalRow(a: Arrival, routeName: string, routeColour: string): HTMLEle
   }
   li.append(when, tag);
   return li;
+}
+
+/** The middle of a building's footprint. */
+function centreOf(p: number[]): [number, number] {
+  let x = 0, z = 0;
+  for (let i = 0; i < p.length; i += 2) { x += p[i]; z += p[i + 1]; }
+  return [x / (p.length / 2), z / (p.length / 2)];
 }
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];

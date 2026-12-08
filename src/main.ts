@@ -14,6 +14,11 @@ import { plantTrees } from './trees';
 import { Picker } from './picking';
 import { Hud } from './hud';
 import { BusFollower } from './follow';
+import { PlanLayer } from './plan/planLayer';
+import { TripPlanner } from './plan/planner';
+import { PlannerUi } from './plan/plannerUi';
+import { StreetGraph } from './plan/streets';
+import { SearchIndex } from './search';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -105,16 +110,29 @@ async function start(): Promise<void> {
     if (object) followPill.textContent = `Following the ${buses.busFor(object)?.route?.name ?? ''} bus · Stop`.replace('the  bus', 'the bus');
   };
   followPill.addEventListener('click', () => follower.stop());
-  hud.onFlyTo = (x, z) => {
-    // On phones the card covers the bottom half, so aim a little past the spot (toward the camera) to show it up top.
+  const streets = new StreetGraph(map.roads);
+  const planLayer = new PlanLayer(transit, terrain);
+  scene.add(planLayer.group);
+  const planner = new PlannerUi(
+    { showPanel: (root, onClose) => hud.showPanel(root, onClose), flyTo: (x, z, distance) => hud.onFlyTo?.(x, z, distance) },
+    new TripPlanner(transit, buses.schedule, streets), planLayer, new SearchIndex(map, transit), transit, buses.predictions,
+  );
+  hud.onDirections = (to) => planner.open({ to });
+  document.getElementById('plan-button')!.addEventListener('click', () => planner.open());
+  hud.onFlyTo = (x, z, distance) => {
+    // The card covers part of the screen, so aim a little off the spot to keep it in the clear part:
+    // on phones the card is along the bottom (aim toward the camera), on computers down the right (aim right).
+    const dx = camera.position.x - controls.target.x, dz = camera.position.z - controls.target.z;
+    const length = Math.hypot(dx, dz) || 1;
+    const away = distance ?? 220;
     if (matchMedia('(max-width: 640px)').matches) {
-      const dx = camera.position.x - controls.target.x, dz = camera.position.z - controls.target.z;
-      const length = Math.hypot(dx, dz) || 1;
-      const shift = Math.min(camera.position.distanceTo(controls.target), 220) * 0.4;
-      x += (dx / length) * shift;
-      z += (dz / length) * shift;
+      x += (dx / length) * away * 0.4;
+      z += (dz / length) * away * 0.4;
+    } else if (!document.getElementById('card')!.hidden) {
+      x += (dz / length) * away * 0.22;
+      z -= (dx / length) * away * 0.22;
     }
-    follower.flyTo(x, terrain.heightAt(x, z), z);
+    follower.flyTo(x, terrain.heightAt(x, z), z, distance);
   };
 
   addEventListener('resize', () => {
@@ -135,6 +153,7 @@ async function start(): Promise<void> {
     follower.afterControls();
     keepCameraInTown(controls, camera, terrain, offset);
     places.update(camera);
+    planLayer.update(camera);
     renderer.render(scene, camera);
   });
 

@@ -29,8 +29,12 @@ export class BusFollower {
     return this.visiting ? null : this.object;
   }
 
-  /** Glides the view over to a spot on the map, such as a stop picked from a list. */
-  flyTo(x: number, y: number, z: number): void {
+  /** how far from its target the camera should settle (metres) */
+  private viewDistance = 220;
+
+  /** Glides the view over to a spot on the map, such as a stop picked from a list, from about `distance` away. */
+  flyTo(x: number, y: number, z: number, distance = 220): void {
+    this.viewDistance = distance;
     if (this.object && !this.visiting) this.stop();
     this.spot.position.set(x, y, z);
     this.object = this.spot;
@@ -41,6 +45,7 @@ export class BusFollower {
 
   start(object: THREE.Object3D): void {
     this.visiting = false;
+    this.viewDistance = 220;
     this.object = object;
     this.flying = 1.5;
     // Zooming toward the cursor would slide the view off the bus.
@@ -77,10 +82,11 @@ export class BusFollower {
     target.add(this.step);
     this.camera.position.add(this.step);
     if (settling) {
-      // Come in close enough to see the bus, if the view was far out.
+      // Come in close enough to see the bus (or pull out far enough to see the whole spot).
       const offset = this.step.subVectors(this.camera.position, target);
       const length = offset.length();
-      if (length > 260) this.camera.position.copy(target).addScaledVector(offset, THREE.MathUtils.lerp(length, 220, k) / length);
+      const want = this.visiting ? this.viewDistance : Math.min(length, this.viewDistance);
+      if (Math.abs(length - want) > 5) this.camera.position.copy(target).addScaledVector(offset, THREE.MathUtils.lerp(length, want, k) / length);
     }
     this.expected.copy(target);
   }
