@@ -169,6 +169,8 @@ async function start(): Promise<void> {
   const hud = new Hud(map, buses, places, buildings, terrain, scene);
   buses.onStatus = (status) => hud.showStatus(status);
   hud.showRoutes();
+  // Routes start and stop through the day: keep the dimmed chips right.
+  window.setInterval(() => hud.markRunningRoutes(), 60_000);
   new Picker(renderer.domElement, camera, { places, buses, buildings, map }, hud);
   buses.start();
 
