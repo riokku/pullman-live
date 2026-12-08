@@ -14,17 +14,18 @@ import type { Terrain } from './terrain';
  */
 export async function addLandmarks(layer: BuildingLayer, buildings: MapBuilding[], terrain: Terrain): Promise<void> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  await Promise.all(LANDMARKS.map(async (landmark) => {
+  const parts = await Promise.all(LANDMARKS.map(async (landmark): Promise<LandmarkPart | null> => {
     const index = buildings.findIndex((b) => b.n === landmark.name);
-    if (index < 0) return;
+    if (index < 0) return null;
     const gltf = await loader.loadAsync(landmark.model);
     const model = gltf.scene;
     model.position.set(landmark.x, lowestGround(buildings[index].p, terrain), landmark.z);
     model.rotation.y = -THREE.MathUtils.degToRad(landmark.rotationDegrees);
     model.updateMatrixWorld(true);
-    const { positions, colours } = flattenModel(model);
-    appendTriangles(layer, index, positions, colours);
+    return { index, ...flattenModel(model) };
   }));
+  // All at once: each addition copies the whole town's buildings, so one copy instead of one per landmark.
+  appendTriangles(layer, parts.filter((p): p is LandmarkPart => p !== null));
   layer.mesh.geometry.computeBoundsTree();
 }
 
@@ -57,30 +58,63 @@ function flattenModel(root: THREE.Object3D): { positions: number[]; colours: num
   return { positions, colours };
 }
 
-/** Adds triangles to the buildings mesh as building `index`'s shape. */
-export function appendTriangles(layer: BuildingLayer, index: number, positions: ArrayLike<number>, colours: ArrayLike<number>): void {
+/** A placed model's triangles, to become building `index`'s shape. */
+export interface LandmarkPart {
+  index: number;
+  positions: ArrayLike<number>;
+  colours: ArrayLike<number>;
+}
+
+/**
+ * Adds models to the buildings mesh, each as its building's shape. The town's existing triangles
+ * keep their lighting directions; only the new triangles get theirs worked out.
+ */
+export function appendTriangles(layer: BuildingLayer, parts: LandmarkPart[]): void {
+  if (parts.length === 0) return;
   const old = layer.mesh.geometry;
   const oldPositions = old.getAttribute('position').array as Float32Array;
   const oldColours = old.getAttribute('color').array as Float32Array;
-  const start = oldPositions.length / 9;
-  const added = positions.length / 9;
+  const oldNormals = old.getAttribute('normal')?.array as Float32Array | undefined;
+  const added = parts.reduce((sum, p) => sum + p.positions.length, 0);
 
-  const newPositions = new Float32Array(oldPositions.length + positions.length);
-  newPositions.set(oldPositions);
-  newPositions.set(positions, oldPositions.length);
-  const newColours = new Float32Array(oldColours.length + colours.length);
-  newColours.set(oldColours);
-  newColours.set(colours, oldColours.length);
-  const owners = new Uint32Array(start + added);
+  const positions = new Float32Array(oldPositions.length + added);
+  const colours = new Float32Array(oldColours.length + added);
+  const normals = new Float32Array(oldPositions.length + added);
+  positions.set(oldPositions);
+  colours.set(oldColours);
+  if (oldNormals) normals.set(oldNormals);
+  const owners = new Uint32Array((oldPositions.length + added) / 9);
   owners.set(layer.triangleOwner);
-  owners.fill(index, start);
+
+  let at = oldPositions.length;
+  for (const part of parts) {
+    positions.set(part.positions, at);
+    colours.set(part.colours, at);
+    const start = at / 9;
+    const count = part.positions.length / 9;
+    owners.fill(part.index, start, start + count);
+    layer.ranges[part.index] = { start, count };
+    at += part.positions.length;
+  }
+  faceNormals(positions, normals, oldNormals ? oldPositions.length : 0);
 
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(newPositions, 3));
-  geometry.setAttribute('color', new THREE.BufferAttribute(newColours, 3));
-  geometry.computeVertexNormals();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
   layer.mesh.geometry = geometry;
   old.dispose();
   layer.triangleOwner = owners;
-  layer.ranges[index] = { start, count: added };
+}
+
+/** Flat lighting directions for each triangle from `from` on (the same as computeVertexNormals gives unshared triangles). */
+function faceNormals(positions: Float32Array, normals: Float32Array, from: number): void {
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let i = from; i < positions.length; i += 9) {
+    a.fromArray(positions, i);
+    b.fromArray(positions, i + 3).sub(a);
+    c.fromArray(positions, i + 6).sub(a);
+    b.cross(c).normalize();
+    for (let k = 0; k < 3; k++) b.toArray(normals, i + k * 3);
+  }
 }
