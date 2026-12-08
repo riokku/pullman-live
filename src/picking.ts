@@ -74,7 +74,9 @@ export class Picker {
         // Only buildings with a name have something to show.
         return map.buildings[index]?.n ? { kind: 'building', index } : null;
       }
-      if (buses.busFor(hit.object)) return { kind: 'bus', object: hit.object };
+      // The whole bus, not the part that was hit, so its card can keep its times current.
+      const bus = buses.busObjectOf(hit.object);
+      if (bus && buses.busFor(bus)) return { kind: 'bus', object: bus };
     }
     return null;
   }

@@ -7,6 +7,7 @@ import { googleMapsLink, type PlacePins } from './places';
 import type { Terrain } from './terrain';
 import type { BusLayer, FeedStatus } from './transit/buses';
 import { effectLabel, type StopAlertReason } from './transit/alerts';
+import { ON_TIME_WITHIN, punctuality } from './transit/punctuality';
 import type { ServiceAlert } from './transit/gtfsRealtime';
 import type { Arrival } from './transit/predictions';
 import { WEEKDAYS, clockTime, noBusesWords, pullmanNow } from './transit/schedule';
@@ -613,7 +614,9 @@ export class Hud {
     if (picked.kind === 'building') return this.map.buildings[picked.index].n ?? null;
     if (picked.kind === 'stop') return `Bus stop: ${this.buses.data.stops[picked.index].name}`;
     const info = this.buses.busFor(picked.object);
-    return info ? `${info.route?.name ?? 'Bus'}${info.live ? ' (live)' : ''}` : null;
+    if (!info) return null;
+    const running = this.runningOf(picked.object);
+    return `${info.route?.name ?? 'Bus'}${info.live ? ` (live${running ? `, ${running.toLowerCase()}` : ''})` : ''}`;
   }
 
   private directionsButton(label: string, x: number, z: number, secondary = false): HTMLElement {
@@ -912,6 +915,7 @@ export class Hud {
     const rows: [string, string | undefined][] = [
       // Every Pullman trip is signed "Loop", which says nothing, so it's left out.
       ['Heading to', info.headsign && info.headsign !== info.route?.name && info.headsign !== 'Loop' ? info.headsign : undefined],
+      ['Running', this.runningOf(object)],
       ['Bus', info.label],
       ['Speed', info.speed !== undefined ? `${Math.round(info.speed * 2.237)} mph` : undefined],
       ['Position', info.live ? `Live, ${secondsAgo(info.updated)}` : 'Estimated from the timetable'],
@@ -928,6 +932,15 @@ export class Hud {
       ...this.nextStopsOf(object, info.tripIndex),
       follow,
     );
+  }
+
+  /**
+   * "On time" or "4 min late", from Pullman Transit's live prediction for the
+   * bus's next stop. Undefined when there isn't one.
+   */
+  private runningOf(object: THREE.Object3D): string | undefined {
+    const next = this.buses.nextStops(object, 1)[0]?.arrival;
+    return next?.live && !next.notStopping && next.delay !== undefined ? punctuality(next.delay) : undefined;
   }
 
   /** "Next stops": where the bus stops next and when, each a button that opens the stop. */
@@ -1075,8 +1088,8 @@ function arrivalRow(a: Arrival, ...what: (Node | string)[]): HTMLElement {
   }
   const tag = document.createElement('span');
   tag.className = a.live ? 'tag live' : 'tag';
-  if (a.live && !a.notStopping && a.delay !== undefined && Math.abs(a.delay) >= 120) {
-    tag.textContent = `${Math.round(Math.abs(a.delay) / 60)} min ${a.delay > 0 ? 'late' : 'early'}`;
+  if (a.live && !a.notStopping && a.delay !== undefined && Math.abs(a.delay) >= ON_TIME_WITHIN) {
+    tag.textContent = punctuality(a.delay);
   } else {
     tag.textContent = a.live ? 'live' : 'timetable';
   }
