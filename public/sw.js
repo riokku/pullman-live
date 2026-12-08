@@ -1,0 +1,77 @@
+// Pullman Live's offline helper. It keeps a copy of the app and its map data,
+// so the map opens without a connection (buses then follow the timetable).
+// Live bus data (/api/) is never stored: it always comes fresh from the network.
+const CACHE = 'pullman-live-v1';
+
+self.addEventListener('install', () => self.skipWaiting());
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    for (const key of await caches.keys()) if (key !== CACHE) await caches.delete(key);
+    await self.clients.claim();
+  })());
+});
+
+// On a first visit the page loads before this helper is running, so it sends
+// the list of files it used, and copies are stored for next time.
+self.addEventListener('message', (event) => {
+  const urls = event.data && event.data.store;
+  if (!Array.isArray(urls)) return;
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    // Forget code from older versions of the site that this visit no longer uses.
+    const current = new Set(urls.map((href) => new URL(href, self.location.origin).pathname));
+    for (const request of await cache.keys()) {
+      const path = new URL(request.url).pathname;
+      if (path.startsWith('/assets/') && !current.has(path)) await cache.delete(request);
+    }
+    for (const href of urls) {
+      const url = new URL(href, self.location.origin);
+      if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) continue;
+      const key = url.pathname === '/' || url.pathname === '/index.html' ? '/' : url.pathname;
+      if (await cache.match(key, { ignoreVary: true })) continue;
+      try {
+        const response = await fetch(key);
+        if (response.ok) await cache.put(key, response);
+      } catch {
+        // Offline already, or the file moved: it will be stored on a later visit.
+      }
+    }
+  })());
+});
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+  // Built code has its version in the file name, so a stored copy is always right.
+  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/models/') || url.pathname.startsWith('/icons/')) {
+    event.respondWith(storedFirst(request));
+  } else {
+    // The page itself and the map data: fresh when online, the stored copy when not.
+    event.respondWith(networkFirst(request));
+  }
+});
+
+async function storedFirst(request) {
+  const cache = await caches.open(CACHE);
+  const stored = await cache.match(request, { ignoreVary: true });
+  if (stored) return stored;
+  const response = await fetch(request);
+  if (response.ok) cache.put(request, response.clone());
+  return response;
+}
+
+async function networkFirst(request) {
+  const cache = await caches.open(CACHE);
+  try {
+    const response = await fetch(request);
+    if (response.ok) cache.put(request.mode === 'navigate' ? '/' : request, response.clone());
+    return response;
+  } catch (error) {
+    const stored = await cache.match(request.mode === 'navigate' ? '/' : request, { ignoreSearch: request.mode === 'navigate', ignoreVary: true });
+    if (stored) return stored;
+    throw error;
+  }
+}

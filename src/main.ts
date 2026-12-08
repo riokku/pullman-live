@@ -361,3 +361,18 @@ start().catch((err: unknown) => {
   console.error(err);
   say('Sorry, the map could not load. Please refresh to try again.');
 });
+
+// Lets the map be installed as an app and open without a connection (see public/sw.js).
+// Only on the real site: while developing, stored copies would hide changes.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js')
+      .then(() => navigator.serviceWorker.ready)
+      .then((registration) => {
+        // Hand over what this visit already loaded, so it's there next time without a connection.
+        const used = performance.getEntriesByType('resource').map((entry) => entry.name);
+        registration.active?.postMessage({ store: ['/', ...used] });
+      })
+      .catch((err: unknown) => console.warn('Offline support is unavailable', err));
+  });
+}
