@@ -13,6 +13,27 @@ import { BusLayer } from './transit/buses';
 import { plantTrees } from './trees';
 import { Picker } from './picking';
 import { Hud } from './hud';
+import { BusFollower } from './follow';
+import { PlanLayer } from './plan/planLayer';
+import { TripPlanner } from './plan/planner';
+import { PlannerUi } from './plan/plannerUi';
+import { StreetGraph } from './plan/streets';
+import { SearchIndex } from './search';
+import { SearchBox } from './searchBox';
+import { PlaceFilter } from './placeFilter';
+import { Locator } from './locate';
+import { NearbyStops } from './nearby';
+import { ShareLinks } from './share';
+import { Tour } from './tour';
+import { buildStreetLights, DayNight } from './dayNight';
+import { TimeControl } from './timeControl';
+import { Seasons, seasonFor } from './seasons';
+import { SunShadows } from './sunShadows';
+import { buildStreetNames } from './streetNames';
+import { AmbientLife } from './ambient';
+import { addWaterShimmer, Birds, DETAIL_TIME } from './details';
+import { pullmanNow } from './transit/schedule';
+import { KeyboardMap, MAP_KEYS } from './keyboardMap';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -20,8 +41,8 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 /** Phones and tablets get a lighter scene so it stays smooth. */
 const isTouchDevice = matchMedia('(pointer: coarse)').matches;
 const QUALITY = isTouchDevice
-  ? { terrainEvery: 3, texture: 2048, trees: 5000, pixelRatio: 1.5 }
-  : { terrainEvery: 2, texture: 4096, trees: 14000, pixelRatio: 2 };
+  ? { terrainEvery: 3, texture: 2048, trees: 5000, pixelRatio: 1.5, sunShadows: false }
+  : { terrainEvery: 2, texture: 4096, trees: 14000, pixelRatio: 2, sunShadows: true };
 
 const loadingText = document.getElementById('loading-text')!;
 const say = (text: string) => { loadingText.textContent = text; };
@@ -37,7 +58,8 @@ async function start(): Promise<void> {
   scene.fog = new THREE.Fog(PALETTE.fog, 2500, 9000);
   const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 2, 12000);
 
-  scene.add(new THREE.HemisphereLight('#f4f9ff', '#7f8f62', 1.7));
+  const hemisphere = new THREE.HemisphereLight('#f4f9ff', '#7f8f62', 1.7);
+  scene.add(hemisphere);
   const sun = new THREE.DirectionalLight('#fff4e0', 2.1);
   sun.position.set(-0.45, 1, 0.55).multiplyScalar(1000); // from the south-west, matching the painted shadows
   scene.add(sun);
@@ -51,21 +73,72 @@ async function start(): Promise<void> {
 
   say('Laying out streets and parks…');
   await nextFrame();
-  const ground = new GroundPainter(terrain, Math.min(QUALITY.texture, renderer.capabilities.maxTextureSize));
+  const ground = new GroundPainter(terrain, Math.min(QUALITY.texture, renderer.capabilities.maxTextureSize), QUALITY.sunShadows);
   ground.paint(map);
 
   say('Planting trees…');
   await nextFrame();
-  scene.add(plantTrees(map, terrain, ground, QUALITY.trees));
-  scene.add(terrain.buildMesh(ground.texture(renderer.capabilities.getMaxAnisotropy())));
-  scene.add(terrain.buildApron(PALETTE.countryside));
+  const forest = plantTrees(map, terrain, ground, QUALITY.trees);
+  scene.add(forest.group);
+  const terrainMesh = terrain.buildMesh(ground.texture(renderer.capabilities.getMaxAnisotropy()));
+  const countryside = terrain.buildApron(PALETTE.countryside);
+  scene.add(terrainMesh, countryside);
+  const seasons = new Seasons(forest.broadleaf, forest.conifers, terrainMesh.material as THREE.MeshLambertMaterial, countryside.material as THREE.MeshLambertMaterial);
+  seasons.apply(seasonFor(new Date()), false);
 
   say('Raising buildings…');
   await nextFrame();
-  scene.add(buildRoads(map, terrain));
+  const roads = buildRoads(map, terrain);
+  roads.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
+  scene.add(roads);
   const buildings = buildBuildings(map.buildings, terrain);
-  buildings.mesh.geometry.computeBoundsTree();
   scene.add(buildings.mesh);
+
+  // Real day and night: the sun follows Pullman's clock, and windows and street lights glow after dark.
+  const streetLights = buildStreetLights(map, terrain);
+  scene.add(streetLights);
+  const dayNight = new DayNight(scene, hemisphere, sun, streetLights);
+  dayNight.addWindows(buildings.mesh.material as THREE.MeshLambertMaterial);
+  const timeControl = new TimeControl(dayNight, seasons);
+  // Real sun shadows near the middle of the view (computers only, to keep phones smooth).
+  const sunShadows = ground.shadowCanvas
+    ? new SunShadows(renderer, sun, scene, terrainMesh.material as THREE.MeshLambertMaterial, ground.shadowCanvas)
+    : null;
+  if (sunShadows) {
+    buildings.mesh.castShadow = buildings.mesh.receiveShadow = true;
+    terrainMesh.receiveShadow = true;
+    forest.group.traverse((o) => { o.castShadow = true; });
+  }
+  document.body.append(timeControl.root);
+  const lightScale = (streetLights.material as THREE.ShaderMaterial).uniforms.uScale;
+  lightScale.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y / 2;
+
+  // Sparkling water (cheap, and part of the ground's look from the start).
+  addWaterShimmer(terrainMesh.material as THREE.MeshLambertMaterial);
+
+  // Things that can wait until the map is showing are added one per frame
+  // afterwards, so the first view comes sooner (most of all on phones).
+  const afterFirstView: (() => void)[] = [];
+  let streetNames: THREE.Mesh | null = null;
+  let ambient: AmbientLife | null = null;
+  let birds: Birds | null = null;
+  afterFirstView.push(
+    // Makes tapping buildings quick. The landmark models rebuild it when they arrive.
+    () => { if (!buildings.mesh.geometry.boundsTree) buildings.mesh.geometry.computeBoundsTree(); },
+    () => { streetNames = buildStreetNames(map, terrain); scene.add(streetNames); },
+    () => {
+      // Cars and people out and about (just for life; not real data, not clickable).
+      ambient = new AmbientLife(map, terrain, isTouchDevice);
+      ambient.lightScale = lightScale.value;
+      scene.add(ambient.group);
+    },
+    () => {
+      // Birds circling overhead by day.
+      birds = new Birds(terrain);
+      scene.add(birds.mesh);
+      if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { birds });
+    },
+  );
 
   const places = new PlacePins(map.places, terrain);
   scene.add(places.mesh);
@@ -93,30 +166,169 @@ async function start(): Promise<void> {
   new Picker(renderer.domElement, camera, { places, buses, buildings, map }, hud);
   buses.start();
 
+  const follower = new BusFollower(controls, camera, (object) => buses.isOnMap(object));
+  const followPill = document.getElementById('follow-pill') as HTMLButtonElement;
+  hud.onFollow = (part) => {
+    const bus = buses.busObjectOf(part);
+    if (bus) follower.start(bus);
+  };
+  follower.onChange = (object) => {
+    followPill.hidden = !object;
+    if (object) followPill.textContent = `Following the ${buses.busFor(object)?.route?.name ?? ''} bus · Stop`.replace('the  bus', 'the bus');
+  };
+  followPill.addEventListener('click', () => follower.stop());
+  const streets = new StreetGraph(map.roads);
+  const planLayer = new PlanLayer(transit, terrain);
+  scene.add(planLayer.group);
+  const searchIndex = new SearchIndex(map, transit);
+  const planner = new PlannerUi(
+    { showPanel: (root, onClose) => hud.showPanel(root, onClose), flyTo: (x, z, distance) => hud.onFlyTo?.(x, z, distance) },
+    new TripPlanner(transit, buses.schedule, streets), planLayer, searchIndex, transit, buses.predictions,
+  );
+  const searchBox = new SearchBox(searchIndex);
+  const placeFilter = new PlaceFilter(places);
+  document.querySelector('.top-actions')!.prepend(searchBox.root, placeFilter.root);
+  searchBox.onChoose = (result) => {
+    // Open the card first, so the glide can aim around it.
+    hud.open({ kind: result.kind, index: result.index });
+    hud.onFlyTo?.(result.x, result.z, result.kind === 'building' ? 300 : 220);
+  };
+  hud.onDirections = (to) => planner.open({ to });
+  document.getElementById('plan-button')!.addEventListener('click', () => planner.open());
+
+  // Share links: the address bar follows the open card, and opening a link opens that card.
+  const links = new ShareLinks(map, transit);
+  hud.links = links;
+  hud.onLink = (hash) => {
+    const url = hash ?? location.pathname + location.search;
+    if ((hash ?? '') !== location.hash) history.replaceState(null, '', url);
+  };
+  const tour = new Tour({
+    showPanel: (root, onClose) => hud.showPanel(root, onClose),
+    // Aim right at the landmark, so the slow circling keeps it in the middle of the view.
+    flyTo: (x, z, distance) => follower.flyTo(x, terrain.heightAt(x, z), z, distance),
+    orbit: (on) => { controls.autoRotate = on; controls.autoRotateSpeed = 0.35; },
+    onLink: (hash) => hud.onLink?.(hash),
+  }, map, transit);
+  // Dragging the map during the tour stops the slow circling, so it doesn't fight you.
+  controls.addEventListener('start', () => { controls.autoRotate = false; });
+  document.getElementById('tour-button')!.addEventListener('click', () => tour.start());
+
+  // Keyboard: move the map with keys, plus a list of every stop's arrivals for screen readers.
+  const openArrivals = () => hud.openArrivalsList();
+  const keyboard = new KeyboardMap(controls, camera, () => tour.running, {
+    l: openArrivals,
+    L: openArrivals,
+    '?': () => hud.openKeyboardHelp(MAP_KEYS),
+  });
+  keyboard.onMove = () => follower.stop();
+  document.getElementById('skip-arrivals')!.addEventListener('click', openArrivals);
+  document.getElementById('list-button')!.addEventListener('click', openArrivals);
+  const openLink = () => {
+    const shared = links.parse(location.hash);
+    if (!shared) return;
+    if (shared.kind === 'tour') { tour.start(); return; }
+    if (shared.kind === 'route') {
+      hud.focusRoute(shared.id);
+      return;
+    }
+    const spot = links.spotOf(shared);
+    hud.open(shared);
+    hud.onFlyTo?.(spot.x, spot.z, shared.kind === 'building' ? 300 : 220);
+  };
+  addEventListener('hashchange', openLink);
+
+  // "Near me": only asks for your location when tapped, and keeps it on this device.
+  const locator = new Locator(terrain);
+  scene.add(locator.group);
+  const nearby = new NearbyStops({
+    showPanel: (root, onClose) => hud.showPanel(root, onClose),
+    openStop: (index) => {
+      const stop = transit.stops[index];
+      hud.open({ kind: 'stop', index });
+      hud.onFlyTo?.(stop.x, stop.z, 200);
+    },
+  }, buses, streets);
+  planner.extraChoices = () => (locator.here ? [{ label: 'My location', ...locator.here }] : []);
+  const nearButton = document.getElementById('near-button') as HTMLButtonElement;
+  nearButton.addEventListener('click', async () => {
+    nearButton.disabled = true;
+    nearButton.textContent = 'Finding you…';
+    const found = await locator.locate();
+    nearButton.disabled = false;
+    nearButton.textContent = 'Near me';
+    if (!found.ok) {
+      nearby.message('Location not available', found.reason === 'denied'
+        ? 'Location is turned off for this site. You can allow it in your browser settings, then tap Near me again.'
+        : 'Your device couldn\'t find where you are just now. Try again in a moment.');
+    } else if (!found.inTown) {
+      nearby.message('You\'re outside the map', 'This map only covers Pullman. Once you\'re in town, Near me will show the closest bus stops.');
+    } else {
+      nearby.open(found.x, found.z);
+      hud.onFlyTo?.(found.x, found.z, 420);
+    }
+  });
+  hud.onFlyTo = (x, z, distance) => {
+    // The card covers part of the screen, so aim a little off the spot to keep it in the clear part:
+    // on phones the card is along the bottom (aim toward the camera), on computers down the right (aim right).
+    const dx = camera.position.x - controls.target.x, dz = camera.position.z - controls.target.z;
+    const length = Math.hypot(dx, dz) || 1;
+    const away = distance ?? 220;
+    if (matchMedia('(max-width: 640px)').matches) {
+      x += (dx / length) * away * 0.4;
+      z += (dz / length) * away * 0.4;
+    } else if (!document.getElementById('card')!.hidden) {
+      x += (dz / length) * away * 0.22;
+      z -= (dx / length) * away * 0.22;
+    }
+    follower.flyTo(x, terrain.heightAt(x, z), z, distance);
+  };
+
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
+    lightScale.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y / 2;
+    if (ambient) ambient.lightScale = lightScale.value;
+    if (streetNames) (streetNames.material as THREE.ShaderMaterial).uniforms.uPixel.value = 2 / innerHeight;
   });
 
   const timer = new THREE.Timer();
   timer.connect(document);
   const offset = new THREE.Vector3();
+  let frames = 0;
   renderer.setAnimationLoop(() => {
     timer.update();
     const dt = Math.min(timer.getDelta(), 0.1);
-    controls.update();
-    keepCameraInTown(controls, camera, terrain, offset);
     buses.update(dt, camera);
+    keyboard.update(dt);
+    follower.beforeControls(dt);
+    controls.update();
+    follower.afterControls();
+    keepCameraInTown(controls, camera, terrain, offset);
     places.update(camera);
+    planLayer.update(camera);
+    locator.update(camera);
+    sunShadows?.update(dt, controls.target, camera, dayNight);
+    DETAIL_TIME.value += dt;
+    const viewDistance = camera.position.distanceTo(controls.target);
+    ambient?.update(dt, pullmanNow(dayNight.time).seconds / 3600, controls.target, viewDistance, dayNight.night);
+    birds?.update(dt, controls.target, viewDistance, 1 - dayNight.night);
     renderer.render(scene, camera);
+    if (++frames > 2) afterFirstView.shift()?.();
   });
 
   if (import.meta.env.DEV) {
     // Lets automated screenshots move the camera while developing.
-    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene } });
+    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows } });
   }
+  // Prepare the scene's shaders before lifting the loading screen, so the
+  // first moments on the map don't stutter (on most browsers this happens
+  // off the main thread).
+  say('Almost there…');
+  await renderer.compileAsync(scene, camera).catch(() => undefined);
   document.getElementById('loading')!.classList.add('done');
+  openLink();
 
   // Hand-made landmark models load once the map is showing, so they never hold it up.
   import('./landmarkModels')
@@ -149,3 +361,18 @@ start().catch((err: unknown) => {
   console.error(err);
   say('Sorry, the map could not load. Please refresh to try again.');
 });
+
+// Lets the map be installed as an app and open without a connection (see public/sw.js).
+// Only on the real site: while developing, stored copies would hide changes.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js')
+      .then(() => navigator.serviceWorker.ready)
+      .then((registration) => {
+        // Hand over what this visit already loaded, so it's there next time without a connection.
+        const used = performance.getEntriesByType('resource').map((entry) => entry.name);
+        registration.active?.postMessage({ store: ['/', ...used] });
+      })
+      .catch((err: unknown) => console.warn('Offline support is unavailable', err));
+  });
+}

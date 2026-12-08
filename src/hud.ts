@@ -10,7 +10,8 @@ import { effectLabel, type StopAlertReason } from './transit/alerts';
 import type { ServiceAlert } from './transit/gtfsRealtime';
 import type { Arrival } from './transit/predictions';
 import { clockTime, pullmanNow } from './transit/schedule';
-import { friendlyHours } from './hours';
+import { friendlyHours, openingLine } from './hours';
+import type { Shared, ShareLinks } from './share';
 
 const BUILDING_KINDS: Record<string, string> = {
   university: 'University building', college: 'College building', school: 'School', dormitory: 'Residence hall',
@@ -27,9 +28,23 @@ export class Hud {
   private readonly routesNav = document.getElementById('routes')!;
   private readonly alertsPill = document.getElementById('alerts-pill') as HTMLButtonElement;
   private showingAlerts = false;
+  private openRouteId: string | null = null;
+  /** runs when a custom panel (the trip planner) stops being shown */
+  private panelClosed: (() => void) | null = null;
+  /** Called when someone taps "Directions" on a card. */
+  onDirections?: (to: { label: string; x: number; z: number }) => void;
+  /** Called to glide the view to a spot, e.g. a stop picked from a route's list. */
+  onFlyTo?: (x: number, z: number, distance?: number) => void;
+  /** Called when someone taps "Follow this bus". */
+  onFollow?: (bus: THREE.Object3D) => void;
+  /** Called with the share link ("#stop=…") for what the card shows, or null when it shows nothing shareable. */
+  onLink?: (hash: string | null) => void;
+  links: ShareLinks | null = null;
   private readonly highlight: THREE.Mesh;
   private focusedRoute: string | null = null;
   private refreshTimer = 0;
+  /** Where keyboard focus was before the card opened, to go back to when it closes. */
+  private returnFocus: HTMLElement | null = null;
   private openStop = -1;
 
   private readonly map: MapData;
@@ -97,6 +112,8 @@ export class Hud {
         this.focusedRoute = this.focusedRoute === routeId ? null : routeId;
         this.buses.focusRoute(this.focusedRoute);
         this.showRoutes();
+        if (this.focusedRoute) this.openRoute(this.focusedRoute);
+        else if (this.openRouteId) this.close();
       });
       nav.append(b);
     };
@@ -128,16 +145,230 @@ export class Hud {
     if (this.card.hidden) return;
     if (this.showingAlerts) this.showAlerts();
     else if (this.openStop >= 0) this.showStop(this.openStop);
+    else if (this.openRouteId) this.showRoute(this.openRouteId);
+  }
+
+  /** Highlights a route, as if its chip had been tapped, and opens its card. */
+  focusRoute(routeId: string): void {
+    this.focusedRoute = routeId;
+    this.buses.focusRoute(routeId);
+    this.showRoutes();
+    this.openRoute(routeId);
+  }
+
+  /** The route card: when it runs today, how often, its alerts and its stops. */
+  openRoute(routeId: string): void {
+    this.resetCard();
+    this.openRouteId = routeId;
+    this.showRoute(routeId);
+    this.revealCard();
+    this.linkTo({ kind: 'route', id: routeId });
+  }
+
+  private showRoute(routeId: string): void {
+    const route = this.buses.data.routes.find((r) => r.id === routeId);
+    if (!route) return;
+    const schedule = this.buses.schedule;
+    const today = schedule.routeDay(routeId, pullmanNow());
+    const now = pullmanNow().seconds;
+    const service = document.createElement('p');
+    service.className = 'route-service';
+    if (today && now <= today.last) {
+      service.textContent = `Today ${clockTime(today.first)} to ${clockTime(today.last)}${today.everyMinutes ? `, about every ${today.everyMinutes} minutes` : ''}.`;
+    } else {
+      const next = schedule.nextRouteDay(routeId);
+      const day = !next ? '' : next.daysAhead === 1 ? 'tomorrow' : WEEKDAYS[next.weekday];
+      service.textContent = `${today ? 'No more buses today.' : 'No buses today.'}${next ? ` Next bus ${day} at ${clockTime(next.first)}.` : ''}`;
+    }
+    const out = this.buses.busCountOn(routeId);
+    const status = this.buses.status;
+    const outLine = document.createElement('p');
+    outLine.className = 'note';
+    outLine.textContent = out === 0 ? 'No buses on this route right now.'
+      : `${out} ${out === 1 ? 'bus' : 'buses'} on this route right now${status.mode === 'live' ? '' : ' (from the timetable)'}.`;
+
+    const alerts = this.buses.alerts.active().filter((a) => a.routes.includes(routeId));
+    const stops = document.createElement('ol');
+    stops.className = 'route-stops';
+    stops.style.setProperty('--route', route.color);
+    for (const index of schedule.routeStops(routeId)) {
+      const stop = this.buses.data.stops[index];
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = stop.name;
+      b.addEventListener('click', () => {
+        this.onFlyTo?.(stop.x, stop.z);
+        this.open({ kind: 'stop', index });
+      });
+      li.append(b);
+      stops.append(li);
+    }
+    const stopsHeading = document.createElement('h3');
+    stopsHeading.textContent = 'Stops';
+    this.cardBody.replaceChildren(
+      heading(route.name),
+      kindLine('Pullman Transit bus route', route.color),
+      service,
+      outLine,
+      ...alerts.map((a) => alertBlock(a, null, false)),
+      this.shareButton(`${route.name} route`),
+      stopsHeading,
+      stops,
+    );
+  }
+
+  /**
+   * Shows the card. Keyboard and screen-reader users are taken to its heading,
+   * so it's read out, and brought back where they were when it closes.
+   */
+  private revealCard(): void {
+    const wasHidden = this.card.hidden;
+    this.card.hidden = false;
+    if (!usingKeyboard) return;
+    if (wasHidden && document.activeElement instanceof HTMLElement && !this.card.contains(document.activeElement)) {
+      this.returnFocus = document.activeElement;
+    }
+    const title = this.cardBody.querySelector<HTMLElement>('h2');
+    if (title && !this.card.contains(document.activeElement)) {
+      title.tabIndex = -1;
+      title.focus({ preventScroll: true });
+    }
+  }
+
+  /**
+   * Every bus stop and its next buses, as a plain list: the map's arrivals for
+   * anyone using a screen reader or a keyboard, or who just prefers a list.
+   */
+  openArrivalsList(): void {
+    this.resetCard();
+    this.onLink?.(null);
+    const intro = document.createElement('p');
+    intro.className = 'note';
+    intro.textContent = 'Every stop with its next buses. Choose a stop for more times and live updates.';
+    const label = document.createElement('label');
+    label.className = 'list-filter';
+    label.textContent = 'Find a stop';
+    const filter = document.createElement('input');
+    filter.type = 'search';
+    filter.autocomplete = 'off';
+    label.append(filter);
+    const count = document.createElement('p');
+    count.className = 'note';
+    count.setAttribute('aria-live', 'polite');
+    const list = document.createElement('ul');
+    list.className = 'stop-list';
+
+    const stops = this.buses.data.stops;
+    const order = stops.map((_, i) => i).sort((a, b) => stops[a].name.localeCompare(stops[b].name));
+    const rows: { index: number; name: string; li: HTMLElement; next: HTMLElement }[] = [];
+    order.forEach((index, n) => {
+      const stop = stops[index];
+      const routes = this.buses.routesAtStop(index).map((r) => r.name).join(', ');
+      // Stops that share a name (one on each side of the street) are told apart by their routes.
+      const twin = stops[order[n - 1]]?.name === stop.name || stops[order[n + 1]]?.name === stop.name;
+      const name = twin && routes ? `${stop.name} (${routes})` : stop.name;
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = name;
+      b.addEventListener('click', () => {
+        this.onFlyTo?.(stop.x, stop.z);
+        this.open({ kind: 'stop', index });
+      });
+      const next = document.createElement('span');
+      next.className = 'stop-next';
+      li.append(b, next);
+      list.append(li);
+      rows.push({ index, name: name.toLowerCase(), li, next });
+    });
+
+    const fillTimes = () => {
+      for (const row of rows) {
+        const arrivals = this.buses.predictions.upcomingAt(row.index, 3).filter((a) => !a.notStopping);
+        row.next.textContent = arrivals.length
+          ? arrivals.map((a) => `${this.buses.routeOfTrip(a.tripIndex)?.name ?? 'Bus'} ${arrivalWords(a)}`).join(', ')
+          : 'No more buses today';
+      }
+    };
+    const applyFilter = () => {
+      const words = filter.value.trim().toLowerCase();
+      let shown = 0;
+      for (const row of rows) {
+        row.li.hidden = !!words && !row.name.includes(words);
+        if (!row.li.hidden) shown++;
+      }
+      count.textContent = `${shown} ${shown === 1 ? 'stop' : 'stops'}`;
+    };
+    filter.addEventListener('input', applyFilter);
+    fillTimes();
+    applyFilter();
+    this.cardBody.replaceChildren(heading('Bus arrivals'), intro, label, count, list);
+    this.revealCard();
+    // Keep the times current while the list is open.
+    void this.buses.predictions.refresh().then(() => { if (list.isConnected) fillTimes(); });
+    this.refreshTimer = window.setInterval(() => {
+      if (!list.isConnected) return;
+      void this.buses.predictions.refresh().then(fillTimes);
+    }, 30_000);
+  }
+
+  /** The keys that work on the map. */
+  openKeyboardHelp(keys: [string, string][]): void {
+    this.resetCard();
+    this.onLink?.(null);
+    const dl = document.createElement('dl');
+    dl.className = 'key-list';
+    for (const [key, what] of keys) {
+      const dt = document.createElement('dt');
+      dt.textContent = key;
+      const dd = document.createElement('dd');
+      dd.textContent = what;
+      dl.append(dt, dd);
+    }
+    const tip = document.createElement('p');
+    tip.className = 'note';
+    tip.textContent = 'Tab moves between buttons. Bus routes and stops can all be reached from the route buttons at the bottom, or from the list of bus arrivals.';
+    this.cardBody.replaceChildren(heading('Keyboard'), dl, tip);
+    this.revealCard();
+  }
+
+  /** Shows a custom panel, such as the trip planner, in the card. */
+  showPanel(root: HTMLElement, onClose: () => void): void {
+    this.resetCard();
+    this.onLink?.(null);
+    this.panelClosed = onClose;
+    this.cardBody.replaceChildren(root);
+    this.revealCard();
+  }
+
+  private leavePanel(): void {
+    const closed = this.panelClosed;
+    this.panelClosed = null;
+    closed?.();
+  }
+
+  /** Stops timers and forgets what the card was showing, before it shows something else. */
+  private resetCard(): void {
+    this.leavePanel();
+    clearInterval(this.refreshTimer);
+    this.openStop = -1;
+    this.openRouteId = null;
+    this.showingAlerts = false;
+    this.places.highlight(-1);
+    this.highlight.visible = false;
   }
 
   openAlerts(): void {
+    this.leavePanel();
     clearInterval(this.refreshTimer);
+    this.openRouteId = null;
     this.openStop = -1;
     this.showingAlerts = true;
     this.places.highlight(-1);
     this.highlight.visible = false;
     this.showAlerts();
-    this.card.hidden = false;
+    this.revealCard();
   }
 
   private showAlerts(): void {
@@ -155,8 +386,10 @@ export class Hud {
   }
 
   open(picked: Picked): void {
+    this.leavePanel();
     clearInterval(this.refreshTimer);
     this.showingAlerts = false;
+    this.openRouteId = null;
     this.openStop = picked.kind === 'stop' ? picked.index : -1;
     this.places.highlight(-1);
     this.highlight.visible = false;
@@ -172,12 +405,46 @@ export class Hud {
       refresh();
       this.refreshTimer = window.setInterval(refresh, 15_000);
     } else this.showBus(picked.object);
-    this.card.hidden = false;
+    this.revealCard();
+    this.linkTo(picked.kind === 'bus' ? null : picked);
+  }
+
+  private linkTo(shared: Shared | null): void {
+    this.onLink?.(shared && this.links ? this.links.hashFor(shared) : null);
+  }
+
+  /** "Share": the phone's share sheet where there is one, otherwise copies the link. */
+  private shareButton(title: string): HTMLElement {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'button secondary share';
+    b.textContent = 'Share';
+    b.addEventListener('click', async () => {
+      const url = location.href;
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+        try { await navigator.share({ title: `${title} · Pullman Live`, url }); } catch { /* closed the share sheet */ }
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(url);
+        b.textContent = 'Link copied';
+      } catch {
+        b.textContent = 'Copy the address bar to share';
+      }
+      setTimeout(() => { b.textContent = 'Share'; }, 2500);
+    });
+    return b;
   }
 
   close(): void {
+    const hadFocus = this.card.contains(document.activeElement);
+    if (hadFocus && this.returnFocus?.isConnected) this.returnFocus.focus();
+    this.returnFocus = null;
+    this.onLink?.(null);
+    this.leavePanel();
     clearInterval(this.refreshTimer);
     this.openStop = -1;
+    this.openRouteId = null;
     this.showingAlerts = false;
     this.card.hidden = true;
     this.places.highlight(-1);
@@ -192,6 +459,15 @@ export class Hud {
     return info ? `${info.route?.name ?? 'Bus'}${info.live ? ' (live)' : ''}` : null;
   }
 
+  private directionsButton(label: string, x: number, z: number, secondary = false): HTMLElement {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = secondary ? 'button secondary' : 'button';
+    b.textContent = 'Directions';
+    b.addEventListener('click', () => this.onDirections?.({ label, x, z }));
+    return b;
+  }
+
   private showPlace(index: number): void {
     const place = this.map.places[index];
     const category = placeCategory(place.k);
@@ -199,9 +475,12 @@ export class Hud {
     this.cardBody.replaceChildren(
       heading(place.n),
       kindLine(`${prettyKind(place.k)} · ${category.label}`, category.colour),
+      ...openingNow(place.h),
       details([['Hours', place.h ? friendlyHours(place.h) : undefined], ['Address', place.a], ['Phone', place.t]]),
+      this.directionsButton(place.n, place.x, place.z),
       linkButton('See it on Google Maps', googleMapsLink(place.n, place.a)),
       ...(place.w ? [linkButton('Website', place.w, true)] : []),
+      this.shareButton(place.n),
     );
   }
 
@@ -216,7 +495,9 @@ export class Hud {
     this.cardBody.replaceChildren(
       heading(building.n ?? 'Building'),
       kindLine(BUILDING_KINDS[building.k] ?? 'Building', null),
+      ...(building.n ? [this.directionsButton(building.n, ...centreOf(building.p))] : []),
       linkButton('See it on Google Maps', googleMapsLink(building.n ?? '')),
+      ...(building.n ? [this.shareButton(building.n)] : []),
     );
   }
 
@@ -255,6 +536,7 @@ export class Hud {
     }
     if (arrivals.length) body.push(list, note);
     else body.push(this.noMoreBuses(index));
+    body.push(this.directionsButton(`${stop.name} (bus stop)`, stop.x, stop.z, true), this.shareButton(stop.name));
     this.cardBody.replaceChildren(...body);
   }
 
@@ -267,7 +549,7 @@ export class Hud {
       p.textContent = 'No buses are scheduled at this stop this week.';
       return p;
     }
-    const day = next.daysAhead === 1 ? 'tomorrow' : ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][next.weekday];
+    const day = next.daysAhead === 1 ? 'tomorrow' : WEEKDAYS[next.weekday];
     const route = this.buses.routeOfTrip(next.tripIndex)?.name;
     p.textContent = `No more buses here today. First bus ${day} at ${clockTime(next.seconds)}${route ? ` (${route})` : ''}.`;
     return p;
@@ -277,17 +559,47 @@ export class Hud {
     const info = this.buses.busFor(object);
     if (!info) return;
     const rows: [string, string | undefined][] = [
-      ['Heading to', info.headsign && info.headsign !== info.route?.name ? info.headsign : undefined],
+      // Every Pullman trip is signed "Loop", which says nothing, so it's left out.
+      ['Heading to', info.headsign && info.headsign !== info.route?.name && info.headsign !== 'Loop' ? info.headsign : undefined],
       ['Bus', info.label],
       ['Speed', info.speed !== undefined ? `${Math.round(info.speed * 2.237)} mph` : undefined],
       ['Position', info.live ? `Live, ${secondsAgo(info.updated)}` : 'Estimated from the timetable'],
     ];
+    const follow = document.createElement('button');
+    follow.type = 'button';
+    follow.className = 'button';
+    follow.textContent = 'Follow this bus';
+    follow.addEventListener('click', () => this.onFollow?.(object));
     this.cardBody.replaceChildren(
       heading(info.route?.name ?? 'Bus'),
       kindLine('Pullman Transit', info.route?.color ?? '#999'),
       details(rows),
+      follow,
     );
   }
+}
+
+/** "Open now · closes 9 pm", in green or grey, using Pullman time. */
+function openingNow(hours: string | undefined): HTMLElement[] {
+  const now = pullmanNow();
+  const line = openingLine(hours, now.weekday, Math.floor(now.seconds / 60));
+  if (!line) return [];
+  const p = document.createElement('p');
+  p.className = `open-now ${line.open ? 'is-open' : 'is-closed'}`;
+  p.textContent = line.text;
+  return [p];
+}
+
+/** Whether the last thing the person did was press a key (rather than tap or click). */
+let usingKeyboard = false;
+addEventListener('keydown', (e) => { if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ' || e.key.length === 1) usingKeyboard = true; }, true);
+addEventListener('pointerdown', () => { usingKeyboard = false; }, true);
+
+/** "3 min", "now" or "at 4:15 pm" */
+function arrivalWords(a: Arrival): string {
+  const minutes = Math.round(a.secondsAway / 60);
+  if (minutes <= 0) return 'now';
+  return minutes < 60 ? `in ${minutes} min` : `at ${clockTime(pullmanNow().seconds + a.secondsAway)}`;
 }
 
 function heading(text: string): HTMLElement {
@@ -364,6 +676,15 @@ function arrivalRow(a: Arrival, routeName: string, routeColour: string): HTMLEle
   li.append(when, tag);
   return li;
 }
+
+/** The middle of a building's footprint. */
+function centreOf(p: number[]): [number, number] {
+  let x = 0, z = 0;
+  for (let i = 0; i < p.length; i += 2) { x += p[i]; z += p[i + 1]; }
+  return [x / (p.length / 2), z / (p.length / 2)];
+}
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const REASONS: Record<StopAlertReason, string> = {
   stop: 'About this stop',

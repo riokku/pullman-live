@@ -7,7 +7,22 @@ next buses, or tap a bus to see where it's heading.
 
 Runs in any modern browser, on phones and computers. Built with Three.js.
 
+Also: a trip planner, search, "open now" filters, nearby stops, a guided tour,
+share links, real day and night with the sun in the right place, seasons and
+snow, street names, made-up traffic and people for atmosphere, keyboard
+controls, a plain arrivals list for screen readers, and it can be installed as
+an app that opens without a connection.
+
 ![Pullman Live, looking over downtown toward the WSU campus](docs/screenshots/overview.jpg)
+
+## Using the map
+
+- **Mouse or finger:** drag to move, scroll or pinch to zoom, right-drag or two fingers to turn.
+- **Keyboard:** arrow keys or W A S D move, + and − zoom, Q and E turn, R and F tilt,
+  `/` searches, L opens the arrivals list, Esc closes a card and ? shows all the keys.
+- **Screen readers:** the first control on the page skips to a list of every stop and its next buses.
+- **Install:** "Install app" in Chrome or Edge, or "Add to Home Screen" on a phone. After one
+  visit the map also opens offline, with buses following the timetable (`public/sw.js`).
 
 ## Where the data comes from
 
@@ -60,6 +75,13 @@ those services being up. To refresh them:
 
 The area the map covers is set in `tools/area.mjs` and `src/area.ts`.
 
+Every Monday a GitHub Action (`.github/workflows/refresh-data.yml`) re-runs
+`fetch-map` and `fetch-transit`. If anything changed, it opens a pull request
+with a plain summary (new places, changed opening hours, a new timetable and so
+on) for someone to check and merge. It can also be started by hand from the
+Actions tab. For this to work, the repository setting "Allow GitHub Actions to
+create and approve pull requests" (Settings → Actions → General) must be on.
+
 ## How it fits together
 
 ```
@@ -73,12 +95,21 @@ src/            The map (runs in the browser)
   trees.ts        Trees
   places.ts       Shop and restaurant pins
   transit/        Bus routes, stops, live buses, timetable
-  hud.ts          Status, route buttons, info cards
+  hud.ts          Status, route buttons, info cards, arrivals list
   picking.ts      What's under the mouse or finger
+  plan/           Trip planner
+  search.ts, searchBox.ts, placeFilter.ts   Search and the "open now" and category chips
+  locate.ts, nearby.ts   "Near me" (location stays on the device)
+  share.ts, tour.ts      Share links and the guided tour
+  dayNight.ts, sun.ts, sunShadows.ts, seasons.ts, timeControl.ts   Sun, night, seasons and the time slider
+  streetNames.ts  Street name labels
+  ambient.ts, details.ts   Made-up cars, people and birds, and sparkling water
+  keyboardMap.ts  Keyboard controls
 worker/         The web server (Cloudflare Worker): serves the site and passes the live feed through
 tools/          Scripts that download and prepare the map data
 public/data/    The prepared map data
 public/models/  Landmark models the map loads (glTF, Meshopt-compressed)
+public/icons/   App icons; public/manifest.webmanifest and public/sw.js make it installable
 assets/         Editable sources for those models (Blender files) and their licences
 tests/          Tests
 docs/decisions/ Short records of major decisions

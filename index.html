@@ -7,9 +7,20 @@
     <meta name="theme-color" content="#bfe3f2" />
     <title>Pullman Live</title>
     <link rel="stylesheet" href="/src/style.css" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Pullman Live" />
+    <!-- Start downloading the map data straight away, alongside the app's code. -->
+    <link rel="preload" href="data/terrain.json" as="fetch" crossorigin />
+    <link rel="preload" href="data/terrain.png" as="fetch" crossorigin />
+    <link rel="preload" href="data/map.json" as="fetch" crossorigin />
+    <link rel="preload" href="data/transit.json" as="fetch" crossorigin />
   </head>
   <body>
-    <canvas id="scene"></canvas>
+    <button class="skip-link" id="skip-arrivals" type="button">Skip to the list of bus arrivals</button>
+    <canvas id="scene" aria-label="3D map of Pullman. Use the arrow keys to move around, or press question mark for all keys." role="img"></canvas>
 
     <header class="title">
       <h1>Pullman Live</h1>
@@ -17,11 +28,18 @@
     </header>
 
     <div class="status" id="status" role="status" aria-live="polite">Loading buses…</div>
-    <button class="alerts-pill" id="alerts-pill" type="button" hidden></button>
+    <div class="top-actions">
+      <button class="action-pill" id="plan-button" type="button">Plan a trip</button>
+      <button class="action-pill secondary" id="near-button" type="button">Near me</button>
+      <button class="action-pill plain" id="tour-button" type="button">Take a tour</button>
+      <button class="action-pill plain" id="list-button" type="button" title="Every stop and its next buses, as a list (L)">Arrivals list</button>
+      <button class="alerts-pill" id="alerts-pill" type="button" hidden></button>
+    </div>
+    <button class="follow-pill" id="follow-pill" type="button" hidden></button>
 
     <nav class="routes" id="routes" aria-label="Bus routes"></nav>
 
-    <aside class="card" id="card" hidden>
+    <aside class="card" id="card" aria-label="Details" hidden>
       <button class="card-close" id="card-close" aria-label="Close">×</button>
       <div id="card-body"></div>
     </aside>

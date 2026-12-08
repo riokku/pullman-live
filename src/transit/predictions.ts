@@ -64,6 +64,12 @@ export class Predictions {
       .slice(0, count);
   }
 
+  /** The live (or timetable) arrival of one trip at one of its stops. */
+  forTripStop(tripIndex: number, timeIndex: number, nowDate = new Date()): Arrival {
+    const scheduled = this.data.trips[tripIndex].times[timeIndex][1];
+    return this.predict(tripIndex, timeIndex, scheduled, pullmanNow(nowDate).seconds, nowDate.getTime() / 1000);
+  }
+
   private predict(tripIndex: number, timeIndex: number, scheduled: number, nowSeconds: number, nowUnix: number): Arrival {
     const trip = this.data.trips[tripIndex];
     const fromTimetable: Arrival = { tripIndex, scheduled, secondsAway: scheduled - nowSeconds, live: false, notStopping: false };

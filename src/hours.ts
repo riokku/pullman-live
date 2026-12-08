@@ -25,3 +25,109 @@ export function friendlyHours(hours: string): string {
     .map((rule) => (/^\d/.test(rule) ? `Every day ${rule}` : rule))
     .join('\n');
 }
+
+const DAY_CODES = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+
+/**
+ * Whether a place is open at a time, from its OpenStreetMap opening hours.
+ * `weekday` is 0 for Sunday; `minutes` is minutes after midnight.
+ * Undefined when the hours use something this doesn't understand (like "sunrise").
+ */
+export function isOpenAt(hours: string, weekday: number, minutes: number): boolean | undefined {
+  const week = parseWeek(hours);
+  if (!week) return undefined;
+  if (week[weekday].some(([a, b]) => a <= minutes && minutes < b)) return true;
+  // Late opening from the day before, like "Fri 17:00-02:00".
+  const yesterday = week[(weekday + 6) % 7];
+  return yesterday.some(([a, b]) => b > 1440 && a <= minutes + 1440 && minutes + 1440 < b);
+}
+
+/**
+ * "Open now · closes 9 pm" or "Closed · opens 10 am", for a place's card.
+ * Undefined when there are no hours or they can't be read.
+ */
+export function openingLine(hours: string | undefined, weekday: number, minutes: number): { open: boolean; text: string } | undefined {
+  if (!hours) return undefined;
+  const week = parseWeek(hours);
+  if (!week) return undefined;
+  const open = isOpenAt(hours, weekday, minutes)!;
+  if (open) {
+    // Find when the current opening ends, today or from last night.
+    const today = week[weekday].find(([a, b]) => a <= minutes && minutes < b);
+    const lastNight = week[(weekday + 6) % 7].find(([a, b]) => b > 1440 && a <= minutes + 1440 && minutes + 1440 < b);
+    const end = today ? today[1] : lastNight![1] - 1440;
+    if (week.every((day) => day.some(([a, b]) => a === 0 && b >= 1440))) return { open, text: 'Open now · 24 hours' };
+    // If it opens again right as it closes (like "00:00-24:00" every day), it never really closes.
+    const reopens = week[((weekday + Math.floor(end / 1440)) % 7)].some(([a]) => a === end % 1440);
+    return { open, text: reopens ? 'Open now' : `Open now · closes ${clock(end)}` };
+  }
+  const later = week[weekday].filter(([a]) => a > minutes).sort((x, y) => x[0] - y[0])[0];
+  if (later) return { open, text: `Closed · opens ${clock(later[0])}` };
+  for (let ahead = 1; ahead <= 7; ahead++) {
+    const day = (weekday + ahead) % 7;
+    const first = [...week[day]].sort((x, y) => x[0] - y[0])[0];
+    if (first) return { open, text: `Closed · opens ${ahead === 1 ? 'tomorrow' : FULL_DAY_NAMES[day]} ${clock(first[0])}` };
+  }
+  return { open, text: 'Closed' };
+}
+
+const FULL_DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** 1290 → "9:30 pm", 540 → "9 am", 1440 → "midnight" */
+function clock(minutes: number): string {
+  const m = ((minutes % 1440) + 1440) % 1440;
+  if (m === 0) return 'midnight';
+  if (m === 720) return 'noon';
+  const h = Math.floor(m / 60), min = m % 60;
+  const hour = h % 12 === 0 ? 12 : h % 12;
+  return `${hour}${min ? `:${String(min).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`;
+}
+
+/** Each day's opening times as [start, end) minutes; an end past 1440 runs into the next day. */
+function parseWeek(hours: string): [number, number][][] | null {
+  const text = hours.trim();
+  if (text === '24/7') return Array.from({ length: 7 }, () => [[0, 1440] as [number, number]]);
+  const week: [number, number][][] = Array.from({ length: 7 }, () => []);
+  // Rules are split by ";" — and sometimes by ", " before the next set of days.
+  const rules = text.split(/;|,\s*(?=(?:Mo|Tu|We|Th|Fr|Sa|Su|PH)\b)/).map((r) => r.trim()).filter(Boolean);
+  for (const rule of rules) {
+    const match = /^((?:(?:Mo|Tu|We|Th|Fr|Sa|Su|PH)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?,?)+)?\s*(.*)$/.exec(rule);
+    if (!match) return null;
+    const [, daySpec, timeSpec] = match;
+    const days = daySpec ? parseDays(daySpec) : [0, 1, 2, 3, 4, 5, 6];
+    if (!days) return null;
+    if (daySpec && /^PH\b/.test(daySpec) && days.length === 0) continue; // public holidays only
+    const times = timeSpec.trim();
+    let intervals: [number, number][] = [];
+    if (/^(off|closed)$/i.test(times)) intervals = [];
+    else if (times === '24/7' || times === '') intervals = [[0, 1440]];
+    else {
+      for (const range of times.split(',')) {
+        const t = /^(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})\+?$/.exec(range.trim());
+        if (!t) return null;
+        const start = Number(t[1]) * 60 + Number(t[2]);
+        let end = Number(t[3]) * 60 + Number(t[4]);
+        if (end <= start) end += 1440;
+        intervals.push([start, end]);
+      }
+    }
+    // A later rule replaces earlier ones for the days it names.
+    for (const d of days) week[d] = intervals;
+  }
+  return week;
+}
+
+function parseDays(spec: string): number[] | null {
+  const days = new Set<number>();
+  for (const part of spec.split(',').filter(Boolean)) {
+    if (part === 'PH') continue;
+    const [a, b] = part.split('-');
+    const from = DAY_CODES.indexOf(a), to = b ? DAY_CODES.indexOf(b) : from;
+    if (from < 0 || to < 0) return null;
+    for (let d = from; ; d = (d + 1) % 7) {
+      days.add(d);
+      if (d === to) break;
+    }
+  }
+  return [...days];
+}

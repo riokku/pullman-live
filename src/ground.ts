@@ -20,8 +20,12 @@ export class GroundPainter {
   private readonly terrain: Terrain;
   private readonly scale: number;
   private readonly maskScale: number;
+  /** When set, soft shadows go on their own see-through layer, so they can fade where real shadows take over. */
+  readonly shadowCanvas: HTMLCanvasElement | null = null;
+  private readonly shadowCtx: CanvasRenderingContext2D;
+  private readonly shadowScale: number;
 
-  constructor(terrain: Terrain, textureSize: number) {
+  constructor(terrain: Terrain, textureSize: number, separateShadows = false) {
     this.terrain = terrain;
     const width = terrain.maxX - terrain.minX;
     const height = terrain.maxZ - terrain.minZ;
@@ -35,6 +39,16 @@ export class GroundPainter {
     maskCanvas.width = Math.round(width * this.maskScale);
     maskCanvas.height = Math.round(height * this.maskScale);
     this.mask = maskCanvas.getContext('2d', { willReadFrequently: true })!;
+    this.shadowScale = this.scale;
+    this.shadowCtx = this.ctx;
+    if (separateShadows) {
+      // Half the detail is plenty for soft shadows.
+      this.shadowScale = this.scale / 2;
+      this.shadowCanvas = document.createElement('canvas');
+      this.shadowCanvas.width = Math.round(width * this.shadowScale);
+      this.shadowCanvas.height = Math.round(height * this.shadowScale);
+      this.shadowCtx = this.shadowCanvas.getContext('2d')!;
+    }
   }
 
   paint(map: MapData): void {
@@ -73,13 +87,14 @@ export class GroundPainter {
     for (const rail of map.rails) this.strokeLine(ctx, this.scale, rail.p, 3, PALETTE.rail);
 
     // Soft shadows: each footprint swept away from the sun.
-    ctx.fillStyle = 'rgba(40, 50, 30, 0.16)';
+    const shade = this.shadowCtx;
+    shade.fillStyle = 'rgba(40, 50, 30, 0.16)';
     for (const b of map.buildings) {
       const reach = Math.min(b.h, 30);
       for (let s = 1; s <= 4; s++) {
         const t = (reach * s) / 4;
-        this.tracePolygon(ctx, this.scale, b.p, SHADOW_DIRECTION.x * t, SHADOW_DIRECTION.z * t);
-        ctx.fill();
+        this.tracePolygon(shade, this.shadowScale, b.p, SHADOW_DIRECTION.x * t, SHADOW_DIRECTION.z * t);
+        shade.fill();
       }
       this.fillPolygon(mask, this.maskScale, b.p, '#000', 4);
     }
@@ -87,12 +102,12 @@ export class GroundPainter {
 
   /** Adds a soft round shadow, e.g. under a tree. */
   shadowAt(x: number, z: number, radius: number, height: number): void {
-    const { ctx } = this;
-    const cx = (x + SHADOW_DIRECTION.x * height * 0.6 - this.terrain.minX) * this.scale;
-    const cy = (z + SHADOW_DIRECTION.z * height * 0.6 - this.terrain.minZ) * this.scale;
+    const ctx = this.shadowCtx, scale = this.shadowScale;
+    const cx = (x + SHADOW_DIRECTION.x * height * 0.6 - this.terrain.minX) * scale;
+    const cy = (z + SHADOW_DIRECTION.z * height * 0.6 - this.terrain.minZ) * scale;
     ctx.fillStyle = 'rgba(30, 50, 20, 0.22)';
     ctx.beginPath();
-    ctx.ellipse(cx, cy, radius * this.scale, radius * this.scale * 0.85, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, radius * scale, radius * scale * 0.85, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 

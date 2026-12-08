@@ -1,0 +1,88 @@
+import * as THREE from 'three';
+import type { DayNight } from './dayNight';
+import { patchShader } from './shaderPatch';
+
+/** Real shadows cover this far around the middle of the view, in metres. */
+const REACH = 420;
+/** Beyond this camera distance the view is too wide for real shadows to show; painted ones take over. */
+const MAX_VIEW_DISTANCE = 1600;
+
+/**
+ * Real shadows from the sun near the middle of the view, on computers. Away
+ * from the middle (and when zoomed far out) the painted soft shadows stay.
+ */
+export class SunShadows {
+  private fade = 0;
+  private readonly uniforms = {
+    uPainted: { value: null as THREE.Texture | null },
+    uRealCentre: { value: new THREE.Vector2() },
+    uRealReach: { value: REACH },
+    uRealAmount: { value: 0 },
+  };
+
+  constructor(
+    renderer: THREE.WebGLRenderer,
+    private readonly sun: THREE.DirectionalLight,
+    scene: THREE.Scene,
+    terrainMaterial: THREE.MeshLambertMaterial,
+    paintedShadows: HTMLCanvasElement,
+  ) {
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(4096, 4096);
+    const cam = sun.shadow.camera;
+    cam.left = cam.bottom = -REACH;
+    cam.right = cam.top = REACH;
+    cam.near = 50;
+    cam.far = 4000;
+    cam.updateProjectionMatrix();
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.6;
+    sun.shadow.intensity = 0;
+    scene.add(sun.target);
+
+    const painted = new THREE.CanvasTexture(paintedShadows);
+    painted.colorSpace = THREE.SRGBColorSpace;
+    this.uniforms.uPainted.value = painted;
+    const uniforms = this.uniforms;
+    patchShader(terrainMaterial, 'painted-shadows', (shader) => {
+      Object.assign(shader.uniforms, uniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vGroundXZ;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvGroundXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>
+varying vec2 vGroundXZ;
+uniform sampler2D uPainted;
+uniform vec2 uRealCentre;
+uniform float uRealReach;
+uniform float uRealAmount;`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  vec4 painted = texture2D(uPainted, vMapUv);
+  // Fade painted shadows out where real ones are drawn, with a soft edge.
+  float near = 1.0 - smoothstep(uRealReach * 0.55, uRealReach * 0.85, distance(vGroundXZ, uRealCentre));
+  diffuseColor.rgb = mix(diffuseColor.rgb, painted.rgb, painted.a * (1.0 - uRealAmount * near));
+}`);
+    });
+  }
+
+  /** Call every frame: keeps the shadows centred on what you're looking at. */
+  update(dt: number, target: THREE.Vector3, camera: THREE.Camera, dayNight: DayNight): void {
+    const close = camera.position.distanceTo(target) < MAX_VIEW_DISTANCE;
+    const sunUp = dayNight.altitude > 2;
+    const want = close && sunUp ? 1 : 0;
+    this.fade += THREE.MathUtils.clamp(want - this.fade, -dt * 2, dt * 2);
+    // Sun low in the sky: long, softer shadows.
+    const strength = THREE.MathUtils.smoothstep(dayNight.altitude, 2, 12);
+    this.sun.shadow.intensity = 0.8 * this.fade * strength;
+    this.uniforms.uRealAmount.value = this.fade * strength;
+    this.uniforms.uRealCentre.value.set(target.x, target.z);
+    // Snap to whole shadow-map texels, so shadows don't shimmer as the view moves.
+    const texel = (REACH * 2) / this.sun.shadow.mapSize.x;
+    this.sun.target.position.set(Math.round(target.x / texel) * texel, target.y, Math.round(target.z / texel) * texel);
+    this.sun.target.updateMatrixWorld();
+    this.sun.position.copy(this.sun.target.position).addScaledVector(dayNight.sunDirection, 1500);
+  }
+}

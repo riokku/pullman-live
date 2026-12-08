@@ -1,0 +1,143 @@
+import * as THREE from 'three';
+import type { MapData } from './data';
+import type { Terrain } from './terrain';
+
+const DIRECTIONS: Record<string, string> = { Northeast: 'NE', Northwest: 'NW', Southeast: 'SE', Southwest: 'SW', North: 'N', South: 'S', East: 'E', West: 'W' };
+const KINDS: Record<string, string> = {
+  Street: 'St', Avenue: 'Ave', Drive: 'Dr', Road: 'Rd', Boulevard: 'Blvd', Lane: 'Ln', Court: 'Ct',
+  Place: 'Pl', Highway: 'Hwy', Parkway: 'Pkwy', Circle: 'Cir', Terrace: 'Ter', Loop: 'Loop', Way: 'Way',
+};
+
+/** "Northeast Main Street" → "NE Main St", the way street signs write it. */
+export function shortStreetName(name: string): string {
+  const words = name.split(' ');
+  if (words.length > 1 && DIRECTIONS[words[0]]) words[0] = DIRECTIONS[words[0]];
+  const last = words.length - 1;
+  if (last > 0 && KINDS[words[last]]) words[last] = KINDS[words[last]];
+  return words.join(' ');
+}
+
+/** Where to put labels: along each named street, about every 320 m, never two of the same name too close. */
+export function labelSpots(roads: MapData['roads']): { name: string; x: number; z: number }[] {
+  const spots: { name: string; x: number; z: number }[] = [];
+  const EVERY = 320, APART = 260;
+  for (const road of roads) {
+    if (!road.n || road.k === 'path' || road.k === 'service') continue;
+    const name = shortStreetName(road.n);
+    let walked = 0, next = 90;
+    for (let i = 0; i + 3 < road.p.length; i += 2) {
+      const ax = road.p[i], az = road.p[i + 1], bx = road.p[i + 2], bz = road.p[i + 3];
+      const length = Math.hypot(bx - ax, bz - az);
+      while (walked + length >= next) {
+        const t = (next - walked) / length;
+        const x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+        if (!spots.some((s) => s.name === name && Math.hypot(s.x - x, s.z - z) < APART)) spots.push({ name, x, z });
+        next += EVERY;
+      }
+      walked += length;
+    }
+  }
+  return spots;
+}
+
+/**
+ * Street names that appear as you zoom in. All labels are one mesh, drawn
+ * from one picture of every name, so they cost about the same as one object.
+ */
+export function buildStreetNames(map: MapData, terrain: Terrain): THREE.Mesh {
+  const spots = labelSpots(map.roads);
+  const names = [...new Set(spots.map((s) => s.name))];
+
+  // Pack every name into one picture, row by row.
+  const FONT_PX = 30, ROW = 44, WIDTH = 2048, PAD = 10;
+  const measure = document.createElement('canvas').getContext('2d')!;
+  const font = `600 ${FONT_PX}px Inter, system-ui, -apple-system, "Segoe UI", sans-serif`;
+  measure.font = font;
+  const boxes = new Map<string, { x: number; y: number; w: number }>();
+  let x = 0, y = 0;
+  for (const name of names) {
+    const w = Math.ceil(measure.measureText(name).width) + PAD * 2;
+    if (x + w > WIDTH) { x = 0; y += ROW; }
+    boxes.set(name, { x, y, w });
+    x += w;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = WIDTH;
+  canvas.height = THREE.MathUtils.ceilPowerOfTwo(y + ROW);
+  const ctx = canvas.getContext('2d')!;
+  ctx.font = font;
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  for (const [name, box] of boxes) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+    ctx.lineWidth = 7;
+    ctx.strokeText(name, box.x + PAD, box.y + ROW / 2);
+    ctx.fillStyle = '#2b3640';
+    ctx.fillText(name, box.x + PAD, box.y + ROW / 2);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+
+  // One quad per label: the centre, which corner, and where its name is in the picture.
+  const centres: number[] = [], corners: number[] = [], uvs: number[] = [], sizes: number[] = [], indices: number[] = [];
+  spots.forEach((spot, i) => {
+    const box = boxes.get(spot.name)!;
+    const cy = terrain.heightAt(spot.x, spot.z) + 4;
+    const u0 = box.x / WIDTH, u1 = (box.x + box.w) / WIDTH;
+    const v0 = 1 - (box.y + ROW) / canvas.height, v1 = 1 - box.y / canvas.height;
+    for (const [cx, cz, u, v] of [[-1, -1, u0, v0], [1, -1, u1, v0], [1, 1, u1, v1], [-1, 1, u0, v1]]) {
+      centres.push(spot.x, cy, spot.z);
+      corners.push(cx, cz);
+      uvs.push(u, v);
+      sizes.push(box.w / ROW, 1);
+    }
+    const k = i * 4;
+    indices.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(centres, 3));
+  geometry.setAttribute('corner', new THREE.Float32BufferAttribute(corners, 2));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setAttribute('size', new THREE.Float32BufferAttribute(sizes, 2));
+  geometry.setIndex(indices);
+
+  const material = new THREE.ShaderMaterial({
+    uniforms: { uMap: { value: texture }, uPixel: { value: 2 / innerHeight } },
+    vertexShader: `
+      attribute vec2 corner;
+      attribute vec2 size;
+      uniform float uPixel;
+      varying vec2 vUv;
+      varying float vFade;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        float distance = -mv.z;
+        // Names show up as you zoom in, and fade out further away.
+        vFade = 1.0 - smoothstep(650.0, 950.0, distance);
+        // Keep the text about 15 pixels tall on screen at any distance.
+        float height = 15.0 * uPixel * distance / projectionMatrix[1][1];
+        mv.xy += corner * vec2(size.x, size.y) * height * 0.5;
+        gl_Position = projectionMatrix * mv;
+        if (vFade <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        vUv = uv;
+      }`,
+    fragmentShader: `
+      uniform sampler2D uMap;
+      varying vec2 vUv;
+      varying float vFade;
+      void main() {
+        vec4 c = texture2D(uMap, vUv);
+        if (c.a * vFade < 0.02) discard;
+        gl_FragColor = vec4(c.rgb, c.a * vFade);
+        #include <colorspace_fragment>
+      }`,
+    transparent: true,
+    depthWrite: false,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = 'street-names';
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 5;
+  return mesh;
+}

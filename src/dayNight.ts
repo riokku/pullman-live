@@ -1,0 +1,192 @@
+import * as THREE from 'three';
+import type { MapData } from './data';
+import { PALETTE } from './palette';
+import { SNOW_UNIFORM } from './seasons';
+import { patchShader } from './shaderPatch';
+import { sunDirection, sunPosition } from './sun';
+import type { Terrain } from './terrain';
+
+/** Sky and fog colours as the sun goes down: [sun altitude in degrees, sky, fog]. */
+const SKY_STOPS: [number, string, string][] = [
+  [-14, '#0c1530', '#141d38'],
+  [-7, '#26305c', '#2c3560'],
+  [-2, '#7a6f9c', '#8e7f9e'],
+  [3, '#f0b88f', '#eecdb2'],
+  [12, PALETTE.sky, PALETTE.fog],
+];
+
+/**
+ * Lights the town for the real time in Pullman: the sun moves across the sky,
+ * evenings turn golden, and at night windows glow and street lights come on.
+ */
+export class DayNight {
+  /** Set to preview another time of day; null follows the real time. */
+  override: Date | null = null;
+  /** 0 in daylight, 1 at full night. */
+  night = 0;
+  /** Points at the sun (or, at night, where the light comes from), for shadows. */
+  readonly sunDirection = new THREE.Vector3(-0.45, 1, 0.55).normalize();
+  /** The sun's height above the horizon, in degrees. */
+  altitude = 45;
+  private readonly moon = new THREE.DirectionalLight('#9fb4ff', 0);
+  private readonly sky = new THREE.Color();
+  private readonly fog = new THREE.Color();
+  private readonly nightUniform = { value: 0 };
+
+  constructor(
+    private readonly scene: THREE.Scene,
+    private readonly hemisphere: THREE.HemisphereLight,
+    private readonly sun: THREE.DirectionalLight,
+    private readonly streetLights: THREE.Points,
+  ) {
+    this.moon.position.set(0.5, 1, 0.3).multiplyScalar(1000);
+    scene.add(this.moon);
+    (streetLights.material as THREE.ShaderMaterial).uniforms.uNight = this.nightUniform;
+  }
+
+  /** Adds glowing windows to the buildings' material; they light up as night falls. */
+  addWindows(material: THREE.MeshLambertMaterial): void {
+    const night = this.nightUniform;
+    patchShader(material, 'windows', (shader) => {
+      shader.uniforms.uNight = night;
+      shader.uniforms.uSnow = SNOW_UNIFORM;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vWorldPos;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>
+varying vec3 vWorldPos;
+uniform float uNight;
+uniform float uSnow;
+float windowHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+if (uSnow > 0.0) {
+  // Snow settles on roofs.
+  vec3 faceNormal = normalize(cross(dFdx(vWorldPos), dFdy(vWorldPos)));
+  if (abs(faceNormal.y) > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.99), uSnow);
+}
+if (uNight > 0.01) {
+  vec3 wallNormal = normalize(cross(dFdx(vWorldPos), dFdy(vWorldPos)));
+  if (abs(wallNormal.y) < 0.3) {
+    // A grid of windows on every wall: one every 2.8 m across, one floor every 3.3 m up.
+    vec2 wall = vec2(abs(wallNormal.x) > abs(wallNormal.z) ? vWorldPos.z : vWorldPos.x, vWorldPos.y);
+    vec2 size = vec2(2.8, 3.3);
+    vec2 inCell = fract(wall / size);
+    vec3 cell = vec3(floor(wall / size), floor(dot(vWorldPos.xz, wallNormal.xz)));
+    float pane = step(0.3, inCell.x) * step(inCell.x, 0.7) * step(0.38, inCell.y) * step(inCell.y, 0.78);
+    float roll = windowHash(cell);
+    float lit = step(0.52, roll);
+    vec3 warm = mix(vec3(1.0, 0.78, 0.45), vec3(0.75, 0.85, 1.0), step(0.93, roll));
+    totalEmissiveRadiance += pane * lit * uNight * warm * 0.9;
+  }
+}`);
+    });
+  }
+
+  update(): void {
+    const when = this.override ?? new Date();
+    const { altitude, azimuth } = sunPosition(when);
+    // Night comes on between sunset and the end of dusk.
+    this.night = THREE.MathUtils.smoothstep(-altitude, -2, 8);
+    this.nightUniform.value = this.night;
+    this.streetLights.visible = this.night > 0.02;
+
+    skyAt(altitude, this.sky, this.fog);
+    (this.scene.background as THREE.Color).copy(this.sky);
+    (this.scene.fog as THREE.Fog).color.copy(this.fog);
+
+    const day = 1 - this.night;
+    const dir = sunDirection(Math.max(altitude, 4), azimuth);
+    this.altitude = altitude;
+    this.sunDirection.set(dir.x, dir.y, dir.z);
+    this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunDirection, 1500);
+    // Low sun is warmer and weaker.
+    const low = THREE.MathUtils.smoothstep(altitude, 0, 25);
+    this.sun.color.set('#ffb070').lerp(new THREE.Color('#fff4e0'), low);
+    this.sun.intensity = 2.5 * day * (0.5 + 0.5 * low);
+    this.hemisphere.intensity = THREE.MathUtils.lerp(1.4, 0.7, this.night);
+    this.hemisphere.color.set('#f4f9ff').lerp(new THREE.Color('#7d93d6'), this.night);
+    this.hemisphere.groundColor.set('#7f8f62').lerp(new THREE.Color('#2a3448'), this.night);
+    this.moon.intensity = 0.55 * this.night;
+  }
+
+  /** The time the sky is showing. */
+  get time(): Date {
+    return this.override ?? new Date();
+  }
+}
+
+function skyAt(altitude: number, sky: THREE.Color, fog: THREE.Color): void {
+  const stops = SKY_STOPS;
+  if (altitude <= stops[0][0]) { sky.set(stops[0][1]); fog.set(stops[0][2]); return; }
+  for (let i = 1; i < stops.length; i++) {
+    const [a1, s1, f1] = stops[i];
+    if (altitude <= a1) {
+      const [a0, s0, f0] = stops[i - 1];
+      const t = (altitude - a0) / (a1 - a0);
+      sky.set(s0).lerp(new THREE.Color(s1), t);
+      fog.set(f0).lerp(new THREE.Color(f1), t);
+      return;
+    }
+  }
+  sky.set(stops[stops.length - 1][1]);
+  fog.set(stops[stops.length - 1][2]);
+}
+
+/** Street lights along the town's streets: glowing points that show at night. */
+export function buildStreetLights(map: MapData, terrain: Terrain): THREE.Points {
+  const positions: number[] = [];
+  const spacing = { major: 38, minor: 60 } as const;
+  for (const road of map.roads) {
+    if (road.k !== 'major' && road.k !== 'minor') continue;
+    const every = spacing[road.k];
+    const side = road.w / 2 + 1.5;
+    let carry = every / 2, flip = 1;
+    const p = road.p;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const ax = p[i], az = p[i + 1], bx = p[i + 2], bz = p[i + 3];
+      const length = Math.hypot(bx - ax, bz - az);
+      if (length < 0.01) continue;
+      const nx = -(bz - az) / length, nz = (bx - ax) / length;
+      for (let s = carry; s < length; s += every) {
+        const t = s / length;
+        // Alternate sides of the street, like real lamp posts.
+        const x = ax + (bx - ax) * t + nx * side * flip, z = az + (bz - az) * t + nz * side * flip;
+        positions.push(x, terrain.heightAt(x, z) + 7, z);
+        flip = -flip;
+      }
+      carry = (carry - length) % every;
+      if (carry < 0) carry += every;
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  const material = new THREE.ShaderMaterial({
+    // uScale is half the drawing height in device pixels; main.ts keeps it up to date.
+    uniforms: { uNight: { value: 0 }, uScale: { value: innerHeight / 2 } },
+    vertexShader: `
+      uniform float uScale;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mv;
+        // About 9 m across up close, but never smaller than a few pixels far away.
+        gl_PointSize = max(3.0, 9.0 * projectionMatrix[1][1] * uScale / -mv.z);
+      }`,
+    fragmentShader: `
+      uniform float uNight;
+      void main() {
+        float d = length(gl_PointCoord - 0.5) * 2.0;
+        float glow = smoothstep(1.0, 0.0, d);
+        float core = smoothstep(0.35, 0.1, d);
+        gl_FragColor = vec4(vec3(1.0, 0.82, 0.55) * (glow * 0.55 + core), (glow * 0.7 + core) * uNight);
+      }`,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const points = new THREE.Points(geometry, material);
+  points.name = 'street-lights';
+  points.frustumCulled = false;
+  points.visible = false;
+  return points;
+}

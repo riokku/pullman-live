@@ -53,3 +53,34 @@ describe('time helpers', () => {
     expect(Math.round(now.seconds)).toBe(20 * 3600 + 37 * 60);
   });
 });
+
+describe('route service', () => {
+  const day = { ymd: '20261207', weekday: 1 }; // a Monday
+  const routeData: TransitData = {
+    publisher: 't', version: '1', fetched: '2026-12-07',
+    routes: [{ id: 'R', name: 'Test', short: 'T', color: '#f00', textColor: '#fff' }],
+    shapes: {},
+    stops: [{ id: 'a', name: 'A', x: 0, z: 0 }, { id: 'b', name: 'B', x: 0, z: 0 }, { id: 'c', name: 'C', x: 0, z: 0 }],
+    trips: [0, 1, 2, 3].map((i) => ({
+      id: `t${i}`, route: 'R', service: 'wk', shape: 'S', headsign: 'Loop', block: '1',
+      times: [[0, 25200 + i * 1800, 0, 1], [1, 25500 + i * 1800, 50, 2], ...(i === 0 ? [[2, 25800, 90, 3]] : [])] as [number, number, number, number][],
+    })),
+    services: [{ id: 'wk', days: [false, true, true, true, true, true, false], start: '20260101', end: '20991231' }],
+    exceptions: [],
+  };
+  const schedule = new Schedule(routeData);
+
+  it('gives first and last bus and how often it comes', () => {
+    expect(schedule.routeDay('R', day)).toEqual({ trips: 4, first: 25200, last: 25500 + 3 * 1800, everyMinutes: 30 });
+  });
+
+  it("says when a route doesn't run, and when it runs next", () => {
+    expect(schedule.routeDay('R', { ymd: '20261213', weekday: 0 })).toBeNull();
+    // Saturday 12 Dec, 10 am in Pullman: next is Monday.
+    expect(schedule.nextRouteDay('R', new Date('2026-12-12T18:00:00Z'))).toEqual({ daysAhead: 2, weekday: 1, first: 25200 });
+  });
+
+  it('lists stops in order from the longest trip', () => {
+    expect(schedule.routeStops('R')).toEqual([0, 1, 2]);
+  });
+});
