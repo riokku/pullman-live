@@ -79,6 +79,21 @@ export class Schedule {
     return found.sort((a, b) => a.seconds - b.seconds);
   }
 
+  /** Each route's last scheduled bus at a stop on the day of `now`, earliest first. */
+  lastBusesAt(stopIndex: number, now = pullmanNow()): { routeId: string; tripIndex: number; seconds: number }[] {
+    const services = this.activeServices(now.ymd, now.weekday);
+    const last = new Map<string, { routeId: string; tripIndex: number; seconds: number }>();
+    this.data.trips.forEach((trip, tripIndex) => {
+      if (!services.has(trip.service)) return;
+      for (const [stop, seconds] of trip.times) {
+        if (stop !== stopIndex) continue;
+        const known = last.get(trip.route);
+        if (!known || seconds > known.seconds) last.set(trip.route, { routeId: trip.route, tripIndex, seconds });
+      }
+    });
+    return [...last.values()].sort((a, b) => a.seconds - b.seconds);
+  }
+
   /** The next scheduled arrivals at a stop today, soonest first. */
   nextArrivals(stopIndex: number, count: number, now = pullmanNow()): { tripIndex: number; seconds: number }[] {
     return this.arrivalsAt(stopIndex, now).slice(0, count).map(({ tripIndex, seconds }) => ({ tripIndex, seconds }));
@@ -164,6 +179,21 @@ export function pointAlong(shape: { p: number[]; d: number[] }, distance: number
 }
 
 /** "8:05 pm" from seconds after midnight. */
+/**
+ * The stops a bus still has ahead of it on its trip, as positions in
+ * `trip.times`, from how far along its route line it is. A stop the bus is
+ * pulling up to (within `atStop` metres) still counts. Null when the trip's
+ * stops have no known distances along the line, so the caller falls back to times.
+ */
+export function stopsAhead(times: [number, number, number, number][], distance: number, count: number, atStop = 15): number[] | null {
+  if (!times.length || times.some((t) => t[2] < 0)) return null;
+  const ahead: number[] = [];
+  for (let i = 0; i < times.length && ahead.length < count; i++) {
+    if (times[i][2] >= distance - atStop) ahead.push(i);
+  }
+  return ahead;
+}
+
 export function clockTime(seconds: number): string {
   const h = Math.floor(seconds / 3600) % 24, m = Math.floor((seconds % 3600) / 60);
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;

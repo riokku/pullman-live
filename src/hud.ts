@@ -9,9 +9,13 @@ import type { BusLayer, FeedStatus } from './transit/buses';
 import { effectLabel, type StopAlertReason } from './transit/alerts';
 import type { ServiceAlert } from './transit/gtfsRealtime';
 import type { Arrival } from './transit/predictions';
-import { clockTime, pullmanNow } from './transit/schedule';
+import { clockTime, pullmanNow, stopsAhead } from './transit/schedule';
 import { friendlyHours, openingLine } from './hours';
 import type { Shared, ShareLinks } from './share';
+import { MyStops } from './myStops';
+
+/** How many of a bus's next stops its card lists. */
+const NEXT_STOPS = 5;
 
 const BUILDING_KINDS: Record<string, string> = {
   university: 'University building', college: 'College building', school: 'School', dormitory: 'Residence hall',
@@ -40,12 +44,15 @@ export class Hud {
   /** Called with the share link ("#stop=…") for what the card shows, or null when it shows nothing shareable. */
   onLink?: (hash: string | null) => void;
   links: ShareLinks | null = null;
+  /** Stops saved on this device, shown on the "My stops" card. */
+  readonly myStops = new MyStops();
   private readonly highlight: THREE.Mesh;
   private focusedRoute: string | null = null;
   private refreshTimer = 0;
   /** Where keyboard focus was before the card opened, to go back to when it closes. */
   private returnFocus: HTMLElement | null = null;
   private openStop = -1;
+  private openBus: THREE.Object3D | null = null;
 
   private readonly map: MapData;
   private readonly buses: BusLayer;
@@ -261,13 +268,66 @@ export class Hud {
 
     const stops = this.buses.data.stops;
     const order = stops.map((_, i) => i).sort((a, b) => stops[a].name.localeCompare(stops[b].name));
+    const { rows, fillTimes } = this.stopRows(order, list);
+    const applyFilter = () => {
+      const words = filter.value.trim().toLowerCase();
+      let shown = 0;
+      for (const row of rows) {
+        row.li.hidden = !!words && !row.name.toLowerCase().includes(words);
+        if (!row.li.hidden) shown++;
+      }
+      count.textContent = `${shown} ${shown === 1 ? 'stop' : 'stops'}`;
+    };
+    filter.addEventListener('input', applyFilter);
+    applyFilter();
+    this.cardBody.replaceChildren(heading('Bus arrivals'), intro, label, count, list);
+    this.revealCard();
+    this.keepTimesCurrent(list, fillTimes);
+  }
+
+  /** The stops saved on this device, each with its next buses. */
+  openMyStops(): void {
+    this.resetCard();
+    this.onLink?.(null);
+    const stops = this.buses.data.stops;
+    const indices = this.myStops.saved
+      .map((id) => stops.findIndex((s) => s.id === id))
+      .filter((index) => index >= 0);
+    const note = document.createElement('p');
+    note.className = 'note';
+    note.textContent = 'Saved on this device only. Open any bus stop and tap “☆ Save stop” to add it here.';
+    if (!indices.length) {
+      this.cardBody.replaceChildren(heading('My stops'), note);
+      this.revealCard();
+      return;
+    }
+    const list = document.createElement('ul');
+    list.className = 'stop-list';
+    const { rows, fillTimes } = this.stopRows(indices, list);
+    for (const row of rows) {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'stop-remove';
+      remove.textContent = 'Remove';
+      remove.setAttribute('aria-label', `Remove ${row.name} from My stops`);
+      remove.addEventListener('click', () => {
+        this.myStops.toggle(stops[row.index].id);
+        this.openMyStops();
+      });
+      row.li.append(remove);
+    }
+    this.cardBody.replaceChildren(heading('My stops'), list, note);
+    this.revealCard();
+    this.keepTimesCurrent(list, fillTimes);
+  }
+
+  /** A list row for each stop: its name (a button that opens the stop) and its next three buses. */
+  private stopRows(indices: number[], list: HTMLElement) {
+    const stops = this.buses.data.stops;
     const rows: { index: number; name: string; li: HTMLElement; next: HTMLElement }[] = [];
-    order.forEach((index, n) => {
+    for (const index of indices) {
       const stop = stops[index];
-      const routes = this.buses.routesAtStop(index).map((r) => r.name).join(', ');
-      // Stops that share a name (one on each side of the street) are told apart by their routes.
-      const twin = stops[order[n - 1]]?.name === stop.name || stops[order[n + 1]]?.name === stop.name;
-      const name = twin && routes ? `${stop.name} (${routes})` : stop.name;
+      const name = this.stopLabel(index);
       const li = document.createElement('li');
       const b = document.createElement('button');
       b.type = 'button';
@@ -280,9 +340,8 @@ export class Hud {
       next.className = 'stop-next';
       li.append(b, next);
       list.append(li);
-      rows.push({ index, name: name.toLowerCase(), li, next });
-    });
-
+      rows.push({ index, name, li, next });
+    }
     const fillTimes = () => {
       for (const row of rows) {
         const arrivals = this.buses.predictions.upcomingAt(row.index, 3).filter((a) => !a.notStopping);
@@ -291,21 +350,21 @@ export class Hud {
           : 'No more buses today';
       }
     };
-    const applyFilter = () => {
-      const words = filter.value.trim().toLowerCase();
-      let shown = 0;
-      for (const row of rows) {
-        row.li.hidden = !!words && !row.name.includes(words);
-        if (!row.li.hidden) shown++;
-      }
-      count.textContent = `${shown} ${shown === 1 ? 'stop' : 'stops'}`;
-    };
-    filter.addEventListener('input', applyFilter);
     fillTimes();
-    applyFilter();
-    this.cardBody.replaceChildren(heading('Bus arrivals'), intro, label, count, list);
-    this.revealCard();
-    // Keep the times current while the list is open.
+    return { rows, fillTimes };
+  }
+
+  /** A stop's name, plus its routes when another stop shares the name (one on each side of the street). */
+  private stopLabel(index: number): string {
+    const stops = this.buses.data.stops;
+    const name = stops[index].name;
+    const twin = stops.some((s, i) => i !== index && s.name === name);
+    const routes = this.buses.routesAtStop(index).map((r) => r.name).join(', ');
+    return twin && routes ? `${name} (${routes})` : name;
+  }
+
+  /** Refreshes live times now and every 30 seconds while the list is on screen. */
+  private keepTimesCurrent(list: HTMLElement, fillTimes: () => void): void {
     void this.buses.predictions.refresh().then(() => { if (list.isConnected) fillTimes(); });
     this.refreshTimer = window.setInterval(() => {
       if (!list.isConnected) return;
@@ -353,6 +412,7 @@ export class Hud {
     this.leavePanel();
     clearInterval(this.refreshTimer);
     this.openStop = -1;
+    this.openBus = null;
     this.openRouteId = null;
     this.showingAlerts = false;
     this.places.highlight(-1);
@@ -364,6 +424,7 @@ export class Hud {
     clearInterval(this.refreshTimer);
     this.openRouteId = null;
     this.openStop = -1;
+    this.openBus = null;
     this.showingAlerts = true;
     this.places.highlight(-1);
     this.highlight.visible = false;
@@ -391,6 +452,7 @@ export class Hud {
     this.showingAlerts = false;
     this.openRouteId = null;
     this.openStop = picked.kind === 'stop' ? picked.index : -1;
+    this.openBus = picked.kind === 'bus' ? picked.object : null;
     this.places.highlight(-1);
     this.highlight.visible = false;
     if (picked.kind === 'place') this.showPlace(picked.index);
@@ -404,7 +466,17 @@ export class Hud {
       });
       refresh();
       this.refreshTimer = window.setInterval(refresh, 15_000);
-    } else this.showBus(picked.object);
+    } else {
+      const bus = picked.object;
+      this.showBus(bus);
+      // Keep the next stops current while the card is open; stop when the bus finishes its run.
+      const refresh = () => void this.buses.predictions.refresh().then(() => {
+        if (this.card.hidden || this.openBus !== bus) return;
+        if (this.buses.isOnMap(bus)) this.showBus(bus);
+      });
+      refresh();
+      this.refreshTimer = window.setInterval(refresh, 15_000);
+    }
     this.revealCard();
     this.linkTo(picked.kind === 'bus' ? null : picked);
   }
@@ -444,6 +516,7 @@ export class Hud {
     this.leavePanel();
     clearInterval(this.refreshTimer);
     this.openStop = -1;
+    this.openBus = null;
     this.openRouteId = null;
     this.showingAlerts = false;
     this.card.hidden = true;
@@ -507,7 +580,15 @@ export class Hud {
     const arrivals = this.buses.predictions.upcomingAt(index, 6);
     const list = document.createElement('ul');
     list.className = 'arrivals';
-    for (const a of arrivals) list.append(arrivalRow(a, this.buses.routeOfTrip(a.tripIndex)?.name ?? 'Bus', this.buses.routeOfTrip(a.tripIndex)?.color ?? '#999'));
+    const lastBuses = this.buses.schedule.lastBusesAt(index);
+    // Keyed by trip and time: a loop can pass the same stop twice on one trip.
+    const lastTrips = new Set(lastBuses.map((b) => `${b.tripIndex}:${b.seconds}`));
+    for (const a of arrivals) {
+      const route = this.buses.routeOfTrip(a.tripIndex);
+      const label: (Node | string)[] = [chip(route?.color ?? '#999'), route?.name ?? 'Bus'];
+      if (lastTrips.has(`${a.tripIndex}:${a.scheduled}`)) label.push(lastBusTag());
+      list.append(arrivalRow(a, ...label));
+    }
 
     const note = document.createElement('p');
     note.className = 'note';
@@ -522,6 +603,7 @@ export class Hud {
     const body: HTMLElement[] = [
       heading(stop.name),
       kindLine(`Bus stop · ${routes.map((r) => r.name).join(', ')}`, '#2f6fd6'),
+      this.saveStopButton(index),
     ];
     const stopAlerts = this.buses.alerts.forStop(index, routes.map((r) => r.id));
     for (const { alert, reason } of stopAlerts) body.push(alertBlock(alert, reason, false));
@@ -534,10 +616,44 @@ export class Hud {
       more.addEventListener('click', () => this.openAlerts());
       body.push(more);
     }
-    if (arrivals.length) body.push(list, note);
+    if (arrivals.length) body.push(list, note, ...this.lastBusLine(lastBuses));
     else body.push(this.noMoreBuses(index));
     body.push(this.directionsButton(`${stop.name} (bus stop)`, stop.x, stop.z, true), this.shareButton(stop.name));
     this.cardBody.replaceChildren(...body);
+  }
+
+  /** "☆ Save stop" / "★ In My stops": keeps the stop on this device. */
+  private saveStopButton(index: number): HTMLElement {
+    const id = this.buses.data.stops[index].id;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'save-stop';
+    const show = () => {
+      const saved = this.myStops.has(id);
+      b.textContent = saved ? '★ In My stops' : '☆ Save stop';
+      b.setAttribute('aria-pressed', String(saved));
+      b.title = saved ? 'Tap to remove it from My stops' : 'Keep this stop in My stops, on this device';
+    };
+    b.addEventListener('click', () => {
+      this.myStops.toggle(id);
+      show();
+    });
+    show();
+    return b;
+  }
+
+  /** "Last buses today: Blue at 8:40 pm, Paradise at 6:15 pm." Only routes still running. */
+  private lastBusLine(lastBuses: { routeId: string; seconds: number }[]): HTMLElement[] {
+    const now = pullmanNow().seconds;
+    const still = lastBuses.filter((b) => b.seconds >= now - 60);
+    if (!still.length) return [];
+    const p = document.createElement('p');
+    p.className = 'note last-buses';
+    const name = (id: string) => this.buses.routes.find((r) => r.id === id)?.name ?? 'Bus';
+    p.textContent = still.length === 1
+      ? `Last ${name(still[0].routeId)} bus here today: ${clockTime(still[0].seconds)}.`
+      : `Last buses here today: ${still.map((b) => `${name(b.routeId)} at ${clockTime(b.seconds)}`).join(', ')}.`;
+    return [p];
   }
 
   /** "No more buses today. First bus: tomorrow at 7:05 am (Campus Route)." */
@@ -574,8 +690,45 @@ export class Hud {
       heading(info.route?.name ?? 'Bus'),
       kindLine('Pullman Transit', info.route?.color ?? '#999'),
       details(rows),
+      ...this.nextStopsOf(object, info.tripIndex),
       follow,
     );
+  }
+
+  /** "Next stops": where the bus stops next and when, each a button that opens the stop. */
+  private nextStopsOf(object: THREE.Object3D, tripIndex: number | undefined): HTMLElement[] {
+    if (tripIndex === undefined) return [];
+    const times = this.buses.data.trips[tripIndex].times;
+    const distance = this.buses.distanceAlong(object);
+    const byPlace = distance !== undefined ? stopsAhead(times, distance, NEXT_STOPS) : null;
+    // Off its route line, or no distances in the timetable: go by the clock instead.
+    const ahead = byPlace ?? times.map((_, i) => i)
+      .filter((i) => this.buses.predictions.forTripStop(tripIndex, i).secondsAway > -30)
+      .slice(0, NEXT_STOPS);
+    const sub = document.createElement('h3');
+    sub.textContent = 'Next stops';
+    if (!ahead.length) {
+      const p = document.createElement('p');
+      p.className = 'note';
+      p.textContent = 'This bus is finishing its run.';
+      return [sub, p];
+    }
+    const list = document.createElement('ul');
+    list.className = 'arrivals next-stops';
+    for (const timeIndex of ahead) {
+      const stopIndex = times[timeIndex][0];
+      const stop = this.buses.data.stops[stopIndex];
+      const name = document.createElement('button');
+      name.type = 'button';
+      name.className = 'stop-link';
+      name.textContent = stop.name;
+      name.addEventListener('click', () => {
+        this.onFlyTo?.(stop.x, stop.z);
+        this.open({ kind: 'stop', index: stopIndex });
+      });
+      list.append(arrivalRow(this.buses.predictions.forTripStop(tripIndex, timeIndex), name));
+    }
+    return [sub, list];
   }
 }
 
@@ -596,6 +749,14 @@ addEventListener('keydown', (e) => { if (e.key === 'Tab' || e.key === 'Enter' ||
 addEventListener('pointerdown', () => { usingKeyboard = false; }, true);
 
 /** "3 min", "now" or "at 4:15 pm" */
+function lastBusTag(): HTMLElement {
+  const tag = document.createElement('span');
+  tag.className = 'last-bus';
+  tag.textContent = 'Last bus';
+  tag.title = 'The last bus on this route at this stop today';
+  return tag;
+}
+
 function arrivalWords(a: Arrival): string {
   const minutes = Math.round(a.secondsAway / 60);
   if (minutes <= 0) return 'now';
@@ -651,9 +812,10 @@ function linkButton(text: string, href: string, secondary = false): HTMLElement 
 }
 
 /** One line of the stop card: route, then "3 min" with live / late markers. */
-function arrivalRow(a: Arrival, routeName: string, routeColour: string): HTMLElement {
+/** One arrival: what's arriving (a route, or a stop's name) then when, and whether the time is live. */
+function arrivalRow(a: Arrival, ...what: (Node | string)[]): HTMLElement {
   const li = document.createElement('li');
-  li.append(chip(routeColour), routeName);
+  li.append(...what);
   const when = document.createElement('span');
   when.className = 'when';
   const minutes = Math.round(a.secondsAway / 60);

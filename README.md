@@ -3,12 +3,12 @@
 An unofficial, live 3D map of Pullman, Washington. Pullman Transit's buses move
 around the town in real time, over the real hills, streets and buildings. Tap a
 shop to see its hours and open its Google Maps page, tap a bus stop to see the
-next buses, or tap a bus to see where it's heading.
+next buses, or tap a bus to see its next stops and when it reaches each.
 
 Runs in any modern browser, on phones and computers. Built with Three.js.
 
 Also: a trip planner, search, "open now" filters, nearby stops, a guided tour,
-share links, real day and night with the sun in the right place, seasons and
+share links, "My stops" (save the stops you use, kept on your device), last-bus times on every stop, real day and night with the sun in the right place, seasons and
 snow, street names, made-up traffic and people for atmosphere, keyboard
 controls, a plain arrivals list for screen readers, live weather (rain, snow,
 fog and clouds from Pullman's airport weather station), and it can be installed
@@ -20,7 +20,7 @@ as an app that opens without a connection.
 
 - **Mouse or finger:** drag to move, scroll or pinch to zoom, right-drag or two fingers to turn.
 - **Keyboard:** arrow keys or W A S D move, + and − zoom, Q and E turn, R and F tilt,
-  `/` searches, L opens the arrivals list, Esc closes a card and ? shows all the keys.
+  `/` searches, L opens the arrivals list, M opens My stops, Esc closes a card and ? shows all the keys.
 - **Screen readers:** the first control on the page skips to a list of every stop and its next buses.
 - **Install:** "Install app" in Chrome or Edge, or "Add to Home Screen" on a phone. After one
   visit the map also opens offline, with buses following the timetable (`public/sw.js`).
@@ -107,6 +107,7 @@ src/            The map (runs in the browser)
   streetNames.ts  Street name labels
   ambient.ts, details.ts   Made-up cars, people and birds, and sparkling water
   keyboardMap.ts  Keyboard controls
+  myStops.ts      "My stops": saved stops, kept in this browser only
   weather.ts, weatherEffects.ts   Live weather: reading it, and rain, snow, fog and clouds on the map
 worker/         The web server (Cloudflare Worker): serves the site and passes the live bus feeds and weather through
 tools/          Scripts that download and prepare the map data

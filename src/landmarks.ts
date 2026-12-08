@@ -23,6 +23,11 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Terrell Library', model: 'models/landmarks/terrell_library.glb', x: 1034.72, z: -42.49, rotationDegrees: 0 },
   { name: 'Beasley Coliseum', model: 'models/landmarks/beasley_coliseum.glb', x: 1450.24, z: -480.31, rotationDegrees: 0 },
   { name: 'Martin Stadium', model: 'models/landmarks/martin_stadium.glb', x: 1272.96, z: -62.44, rotationDegrees: 0 },
+  { name: 'Stephenson North', model: 'models/landmarks/stephenson_north.glb', x: 832.94, z: 490.64, rotationDegrees: 0 },
+  { name: 'Stephenson East', model: 'models/landmarks/stephenson_east.glb', x: 863.64, z: 577.36, rotationDegrees: 0 },
+  { name: 'Stephenson South', model: 'models/landmarks/stephenson_south.glb', x: 840.4, z: 596.56, rotationDegrees: 0 },
+  { name: 'Jordan Schnitzer Museum of Art', model: 'models/landmarks/jordan_schnitzer_museum.glb', x: 1178.47, z: 72.1, rotationDegrees: 0 },
+  { name: 'The Spark: Academic Innovation Hub', model: 'models/landmarks/the_spark.glb', x: 863.27, z: 322.68, rotationDegrees: 0 },
   { name: 'Smith Center for Undergraduate Education', model: 'models/landmarks/smith_cue.glb', x: 1168.17, z: 135.27, rotationDegrees: 0 },
   { name: 'College Hall', model: 'models/landmarks/college_hall.glb', x: 971.06, z: 61.21, rotationDegrees: 0 },
   { name: 'Wilson-Short Hall', model: 'models/landmarks/wilson_short_hall.glb', x: 1103.86, z: 72.66, rotationDegrees: 0 },
@@ -30,6 +35,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Murrow Hall', model: 'models/landmarks/murrow_hall.glb', x: 858.27, z: 34.11, rotationDegrees: 0 },
   { name: 'French Administration Building', model: 'models/landmarks/french_administration_building.glb', x: 1426.9, z: 73.55, rotationDegrees: 0 },
   { name: 'Johnson Tower', model: 'models/landmarks/johnson_tower.glb', x: 1084.25, z: 138.16, rotationDegrees: 0 },
+  { name: 'Owen Science and Engineering Library', model: 'models/landmarks/owen_library.glb', x: 883.61, z: 232.97, rotationDegrees: 0 },
 ];
 
 const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));

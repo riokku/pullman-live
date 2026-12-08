@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TransitData } from '../src/data';
-import { Schedule, clockTime, pointAlong, pullmanNow } from '../src/transit/schedule';
+import { Schedule, clockTime, pointAlong, pullmanNow, stopsAhead } from '../src/transit/schedule';
 
 const data: TransitData = {
   publisher: 'test', version: '1', fetched: '2026-12-07',
@@ -74,6 +74,12 @@ describe('route service', () => {
     expect(schedule.routeDay('R', day)).toEqual({ trips: 4, first: 25200, last: 25500 + 3 * 1800, everyMinutes: 30 });
   });
 
+  it("finds each route's last bus at a stop", () => {
+    expect(schedule.lastBusesAt(1, { ...day, seconds: 0 })).toEqual([{ routeId: 'R', tripIndex: 3, seconds: 25500 + 3 * 1800 }]);
+    expect(schedule.lastBusesAt(2, { ...day, seconds: 0 })).toEqual([{ routeId: 'R', tripIndex: 0, seconds: 25800 }]);
+    expect(schedule.lastBusesAt(1, { ymd: '20261213', weekday: 0, seconds: 0 })).toEqual([]);
+  });
+
   it("says when a route doesn't run, and when it runs next", () => {
     expect(schedule.routeDay('R', { ymd: '20261213', weekday: 0 })).toBeNull();
     // Saturday 12 Dec, 10 am in Pullman: next is Monday.
@@ -82,5 +88,27 @@ describe('route service', () => {
 
   it('lists stops in order from the longest trip', () => {
     expect(schedule.routeStops('R')).toEqual([0, 1, 2]);
+  });
+});
+
+describe('stopsAhead', () => {
+  const times: [number, number, number, number][] = [[0, 100, 0, 1], [1, 200, 400, 2], [2, 300, 900, 3], [3, 400, 1500, 4]];
+
+  it('lists the stops past where the bus is', () => {
+    expect(stopsAhead(times, 500, 5)).toEqual([2, 3]);
+    expect(stopsAhead(times, 0, 2)).toEqual([0, 1]);
+  });
+
+  it('still counts a stop the bus is pulling up to', () => {
+    expect(stopsAhead(times, 890, 5)).toEqual([2, 3]);
+    expect(stopsAhead(times, 920, 5)).toEqual([3]);
+  });
+
+  it('is empty at the end of the run', () => {
+    expect(stopsAhead(times, 1600, 5)).toEqual([]);
+  });
+
+  it('gives up when the timetable has no distances', () => {
+    expect(stopsAhead([[0, 100, -1, 1], [1, 200, 400, 2]], 50, 5)).toBeNull();
   });
 });
