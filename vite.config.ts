@@ -15,6 +15,14 @@ const liveFeedProxy = {
   '/api/vehicles': feed('/gtfs-rt/vehiclepositions'),
   '/api/tripupdates': feed('/gtfs-rt/tripupdates'),
   '/api/alerts': feed('/gtfs-rt/alerts'),
+  // Pullman's weather (the published site does this in worker/index.ts).
+  '/api/weather': {
+    target: 'https://api.weather.gov',
+    changeOrigin: true,
+    rewrite: () => '/stations/KPUW/observations?limit=6',
+    headers: { 'user-agent': 'PullmanLive/0.1 (unofficial community map, development)', accept: 'application/geo+json' },
+    ...(outboundProxy && { agent: new HttpsProxyAgent(outboundProxy) }),
+  },
 };
 
 export default defineConfig({
