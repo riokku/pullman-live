@@ -310,6 +310,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3f2; }
 .open-now { margin: 4px 0 0; font-size: 13px; font-weight: 650; }
 .open-now.is-open { color: #1f8a4c; }
 .open-now.is-closed { color: #9a5b2a; }
+.open-now.is-soon { color: #c2410c; }
 
 /* Near me */
 .action-pill.secondary { background: var(--paper); color: #1f5bb8; }

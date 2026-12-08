@@ -2,7 +2,7 @@
 
 An unofficial, live 3D map of Pullman, Washington. Pullman Transit's buses move
 around the town in real time, over the real hills, streets and buildings. Tap a
-shop to see its hours, the bus stops a short walk away and its Google Maps page, tap a bus stop to see the
+shop to see its hours (and a warning when it closes within the hour), the bus stops a short walk away and its Google Maps page, tap a bus stop to see the
 next buses and how many stops away each one is (the buses on their way are labelled on the map, the whole day's timetable is a tap away, and so are the stops across the street), or tap a bus to see whether it's running on time, its next
 stops and when it reaches each.
 
