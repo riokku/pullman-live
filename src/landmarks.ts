@@ -63,6 +63,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'St. James Episcopal Church', model: 'models/landmarks/st_james_episcopal_church.glb', x: 1098.17, z: -656.19, rotationDegrees: 0 },
   { name: 'Living Faith Fellowship Church', model: 'models/landmarks/living_faith_fellowship_church.glb', x: -733.17, z: 1047.94, rotationDegrees: 0 },
   { name: 'Emmanuel Baptist Church', model: 'models/landmarks/emmanuel_baptist_church.glb', x: 682.4, z: 1535.53, rotationDegrees: 0 },
+  { name: 'Pullman Adventist Church', model: 'models/landmarks/pullman_adventist_church.glb', x: 797.21, z: 1576.86, rotationDegrees: 0 },
 ];
 
 const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));
