@@ -272,3 +272,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3f2; }
 .nearby-stops small { color: var(--muted); font-size: 12px; align-self: center; }
 .nearby-next { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12.5px; color: #3c4954; }
 .nearby-bus i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+
+/* Tour and sharing */
+.action-pill.plain { background: var(--paper); color: var(--ink); }
+.tour-count { margin: 0 0 2px; font-size: 12px; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.tour-text { font-size: 14.5px; line-height: 1.45; margin: 6px 0 12px; }
+.tour-buttons { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
+.tour-buttons .button { margin: 0; }
+.tour-buttons .button:disabled { opacity: 0.45; cursor: default; }

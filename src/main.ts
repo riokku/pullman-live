@@ -23,6 +23,8 @@ import { SearchBox } from './searchBox';
 import { PlaceFilter } from './placeFilter';
 import { Locator } from './locate';
 import { NearbyStops } from './nearby';
+import { ShareLinks } from './share';
+import { Tour } from './tour';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -133,6 +135,37 @@ async function start(): Promise<void> {
   hud.onDirections = (to) => planner.open({ to });
   document.getElementById('plan-button')!.addEventListener('click', () => planner.open());
 
+  // Share links: the address bar follows the open card, and opening a link opens that card.
+  const links = new ShareLinks(map, transit);
+  hud.links = links;
+  hud.onLink = (hash) => {
+    const url = hash ?? location.pathname + location.search;
+    if ((hash ?? '') !== location.hash) history.replaceState(null, '', url);
+  };
+  const tour = new Tour({
+    showPanel: (root, onClose) => hud.showPanel(root, onClose),
+    // Aim right at the landmark, so the slow circling keeps it in the middle of the view.
+    flyTo: (x, z, distance) => follower.flyTo(x, terrain.heightAt(x, z), z, distance),
+    orbit: (on) => { controls.autoRotate = on; controls.autoRotateSpeed = 0.35; },
+    onLink: (hash) => hud.onLink?.(hash),
+  }, map, transit);
+  // Dragging the map during the tour stops the slow circling, so it doesn't fight you.
+  controls.addEventListener('start', () => { controls.autoRotate = false; });
+  document.getElementById('tour-button')!.addEventListener('click', () => tour.start());
+  const openLink = () => {
+    const shared = links.parse(location.hash);
+    if (!shared) return;
+    if (shared.kind === 'tour') { tour.start(); return; }
+    if (shared.kind === 'route') {
+      hud.focusRoute(shared.id);
+      return;
+    }
+    const spot = links.spotOf(shared);
+    hud.open(shared);
+    hud.onFlyTo?.(spot.x, spot.z, shared.kind === 'building' ? 300 : 220);
+  };
+  addEventListener('hashchange', openLink);
+
   // "Near me": only asks for your location when tapped, and keeps it on this device.
   const locator = new Locator(terrain);
   scene.add(locator.group);
@@ -207,6 +240,7 @@ async function start(): Promise<void> {
     Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene } });
   }
   document.getElementById('loading')!.classList.add('done');
+  openLink();
 
   // Hand-made landmark models load once the map is showing, so they never hold it up.
   import('./landmarkModels')

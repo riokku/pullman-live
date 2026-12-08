@@ -11,6 +11,7 @@ import type { ServiceAlert } from './transit/gtfsRealtime';
 import type { Arrival } from './transit/predictions';
 import { clockTime, pullmanNow } from './transit/schedule';
 import { friendlyHours, openingLine } from './hours';
+import type { Shared, ShareLinks } from './share';
 
 const BUILDING_KINDS: Record<string, string> = {
   university: 'University building', college: 'College building', school: 'School', dormitory: 'Residence hall',
@@ -36,6 +37,9 @@ export class Hud {
   onFlyTo?: (x: number, z: number, distance?: number) => void;
   /** Called when someone taps "Follow this bus". */
   onFollow?: (bus: THREE.Object3D) => void;
+  /** Called with the share link ("#stop=…") for what the card shows, or null when it shows nothing shareable. */
+  onLink?: (hash: string | null) => void;
+  links: ShareLinks | null = null;
   private readonly highlight: THREE.Mesh;
   private focusedRoute: string | null = null;
   private refreshTimer = 0;
@@ -142,12 +146,21 @@ export class Hud {
     else if (this.openRouteId) this.showRoute(this.openRouteId);
   }
 
+  /** Highlights a route, as if its chip had been tapped, and opens its card. */
+  focusRoute(routeId: string): void {
+    this.focusedRoute = routeId;
+    this.buses.focusRoute(routeId);
+    this.showRoutes();
+    this.openRoute(routeId);
+  }
+
   /** The route card: when it runs today, how often, its alerts and its stops. */
   openRoute(routeId: string): void {
     this.resetCard();
     this.openRouteId = routeId;
     this.showRoute(routeId);
     this.card.hidden = false;
+    this.linkTo({ kind: 'route', id: routeId });
   }
 
   private showRoute(routeId: string): void {
@@ -197,6 +210,7 @@ export class Hud {
       service,
       outLine,
       ...alerts.map((a) => alertBlock(a, null, false)),
+      this.shareButton(`${route.name} route`),
       stopsHeading,
       stops,
     );
@@ -205,6 +219,7 @@ export class Hud {
   /** Shows a custom panel, such as the trip planner, in the card. */
   showPanel(root: HTMLElement, onClose: () => void): void {
     this.resetCard();
+    this.onLink?.(null);
     this.panelClosed = onClose;
     this.cardBody.replaceChildren(root);
     this.card.hidden = false;
@@ -274,9 +289,38 @@ export class Hud {
       this.refreshTimer = window.setInterval(refresh, 15_000);
     } else this.showBus(picked.object);
     this.card.hidden = false;
+    this.linkTo(picked.kind === 'bus' ? null : picked);
+  }
+
+  private linkTo(shared: Shared | null): void {
+    this.onLink?.(shared && this.links ? this.links.hashFor(shared) : null);
+  }
+
+  /** "Share": the phone's share sheet where there is one, otherwise copies the link. */
+  private shareButton(title: string): HTMLElement {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'button secondary share';
+    b.textContent = 'Share';
+    b.addEventListener('click', async () => {
+      const url = location.href;
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+        try { await navigator.share({ title: `${title} · Pullman Live`, url }); } catch { /* closed the share sheet */ }
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(url);
+        b.textContent = 'Link copied';
+      } catch {
+        b.textContent = 'Copy the address bar to share';
+      }
+      setTimeout(() => { b.textContent = 'Share'; }, 2500);
+    });
+    return b;
   }
 
   close(): void {
+    this.onLink?.(null);
     this.leavePanel();
     clearInterval(this.refreshTimer);
     this.openStop = -1;
@@ -316,6 +360,7 @@ export class Hud {
       this.directionsButton(place.n, place.x, place.z),
       linkButton('See it on Google Maps', googleMapsLink(place.n, place.a)),
       ...(place.w ? [linkButton('Website', place.w, true)] : []),
+      this.shareButton(place.n),
     );
   }
 
@@ -332,6 +377,7 @@ export class Hud {
       kindLine(BUILDING_KINDS[building.k] ?? 'Building', null),
       ...(building.n ? [this.directionsButton(building.n, ...centreOf(building.p))] : []),
       linkButton('See it on Google Maps', googleMapsLink(building.n ?? '')),
+      ...(building.n ? [this.shareButton(building.n)] : []),
     );
   }
 
@@ -370,7 +416,7 @@ export class Hud {
     }
     if (arrivals.length) body.push(list, note);
     else body.push(this.noMoreBuses(index));
-    body.push(this.directionsButton(`${stop.name} (bus stop)`, stop.x, stop.z, true));
+    body.push(this.directionsButton(`${stop.name} (bus stop)`, stop.x, stop.z, true), this.shareButton(stop.name));
     this.cardBody.replaceChildren(...body);
   }
 
