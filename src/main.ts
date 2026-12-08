@@ -25,6 +25,8 @@ import { Locator } from './locate';
 import { NearbyStops } from './nearby';
 import { ShareLinks } from './share';
 import { Tour } from './tour';
+import { buildStreetLights, DayNight } from './dayNight';
+import { TimeControl } from './timeControl';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -49,7 +51,8 @@ async function start(): Promise<void> {
   scene.fog = new THREE.Fog(PALETTE.fog, 2500, 9000);
   const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 2, 12000);
 
-  scene.add(new THREE.HemisphereLight('#f4f9ff', '#7f8f62', 1.7));
+  const hemisphere = new THREE.HemisphereLight('#f4f9ff', '#7f8f62', 1.7);
+  scene.add(hemisphere);
   const sun = new THREE.DirectionalLight('#fff4e0', 2.1);
   sun.position.set(-0.45, 1, 0.55).multiplyScalar(1000); // from the south-west, matching the painted shadows
   scene.add(sun);
@@ -78,6 +81,16 @@ async function start(): Promise<void> {
   const buildings = buildBuildings(map.buildings, terrain);
   buildings.mesh.geometry.computeBoundsTree();
   scene.add(buildings.mesh);
+
+  // Real day and night: the sun follows Pullman's clock, and windows and street lights glow after dark.
+  const streetLights = buildStreetLights(map, terrain);
+  scene.add(streetLights);
+  const dayNight = new DayNight(scene, hemisphere, sun, streetLights);
+  dayNight.addWindows(buildings.mesh.material as THREE.MeshLambertMaterial);
+  const timeControl = new TimeControl(dayNight);
+  document.body.append(timeControl.root);
+  const lightScale = (streetLights.material as THREE.ShaderMaterial).uniforms.uScale;
+  lightScale.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y / 2;
 
   const places = new PlacePins(map.places, terrain);
   scene.add(places.mesh);
@@ -216,6 +229,7 @@ async function start(): Promise<void> {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
+    lightScale.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y / 2;
   });
 
   const timer = new THREE.Timer();
@@ -237,7 +251,7 @@ async function start(): Promise<void> {
 
   if (import.meta.env.DEV) {
     // Lets automated screenshots move the camera while developing.
-    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene } });
+    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl } });
   }
   document.getElementById('loading')!.classList.add('done');
   openLink();

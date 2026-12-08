@@ -280,3 +280,28 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3f2; }
 .tour-buttons { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
 .tour-buttons .button { margin: 0; }
 .tour-buttons .button:disabled { opacity: 0.45; cursor: default; }
+
+/* Time of day */
+.time-control {
+  position: fixed; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+}
+.time-pill {
+  border: 0; border-radius: 999px; padding: 7px 12px; font: inherit; font-size: 13px; font-weight: 600;
+  background: var(--paper); color: var(--ink); box-shadow: var(--shadow); cursor: pointer;
+}
+.time-pill.previewing { background: #2b3a67; color: #fff; }
+.time-panel {
+  width: 250px; background: var(--paper); border-radius: var(--radius); box-shadow: var(--shadow); padding: 12px 14px;
+  display: grid; gap: 8px; font-size: 13px;
+}
+.time-panel[hidden] { display: none; }
+.time-panel label { font-weight: 650; }
+.time-panel input { width: 100%; accent-color: #2f6fd6; }
+.time-panel small { color: var(--muted); }
+.time-panel .button { margin: 0; }
+.time-panel .button[hidden] { display: none; }
+body:has(.card:not([hidden])) .time-control { display: none; }
+@media (min-width: 641px) {
+  body:has(.card:not([hidden])) .time-control { display: flex; }
+}
