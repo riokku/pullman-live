@@ -9,7 +9,7 @@ import type { BusLayer, FeedStatus } from './transit/buses';
 import { effectLabel, type StopAlertReason } from './transit/alerts';
 import type { ServiceAlert } from './transit/gtfsRealtime';
 import type { Arrival } from './transit/predictions';
-import { clockTime, pullmanNow } from './transit/schedule';
+import { WEEKDAYS, clockTime, noBusesWords, pullmanNow } from './transit/schedule';
 import { friendlyHours, openingLine } from './hours';
 import type { Shared, ShareLinks } from './share';
 import { MyStops, savedFirst } from './myStops';
@@ -380,7 +380,7 @@ export class Hud {
         const arrivals = this.buses.predictions.upcomingAt(row.index, 3).filter((a) => !a.notStopping);
         row.next.textContent = arrivals.length
           ? arrivals.map((a) => `${this.buses.routeOfTrip(a.tripIndex)?.name ?? 'Bus'} ${arrivalWords(a)}`).join(', ')
-          : 'No more buses today';
+          : this.noBusesLine(row.index);
       }
     };
     fillTimes();
@@ -395,6 +395,24 @@ export class Hud {
     const routes = this.buses.routesAtStop(index).map((r) => r.name).join(', ');
     return twin && routes ? `${name} (${routes})` : name;
   }
+
+  /** "No more buses today. First bus tomorrow at 7:05 am." Remembered for the day: the lists ask every 30 seconds. */
+  private noBusesLine(stopIndex: number): string {
+    const today = pullmanNow().ymd;
+    if (this.noBusesDay !== today) {
+      this.noBusesDay = today;
+      this.noBusesCache.clear();
+    }
+    let line = this.noBusesCache.get(stopIndex);
+    if (line === undefined) {
+      const { ranToday, next } = this.buses.schedule.laterService(stopIndex);
+      line = noBusesWords(ranToday, next);
+      this.noBusesCache.set(stopIndex, line);
+    }
+    return line;
+  }
+  private noBusesDay = '';
+  private readonly noBusesCache = new Map<number, string>();
 
   /** Refreshes live times now and every 30 seconds while the list is on screen. */
   private keepTimesCurrent(list: HTMLElement, fillTimes: () => void): void {
@@ -706,14 +724,14 @@ export class Hud {
   private noMoreBuses(stopIndex: number): HTMLElement {
     const p = document.createElement('p');
     p.className = 'note';
-    const next = this.buses.schedule.firstArrivalAfterToday(stopIndex);
+    const { ranToday, next } = this.buses.schedule.laterService(stopIndex);
     if (!next) {
       p.textContent = 'No buses are scheduled at this stop this week.';
       return p;
     }
     const day = next.daysAhead === 1 ? 'tomorrow' : WEEKDAYS[next.weekday];
     const route = this.buses.routeOfTrip(next.tripIndex)?.name;
-    p.textContent = `No more buses here today. First bus ${day} at ${clockTime(next.seconds)}${route ? ` (${route})` : ''}.`;
+    p.textContent = `${ranToday ? 'No more buses here today.' : 'No buses here today.'} First bus ${day} at ${clockTime(next.seconds)}${route ? ` (${route})` : ''}.`;
     return p;
   }
 
@@ -984,7 +1002,6 @@ function centreOf(p: number[]): [number, number] {
   return [x / (p.length / 2), z / (p.length / 2)];
 }
 
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const REASONS: Record<StopAlertReason, string> = {
   stop: 'About this stop',

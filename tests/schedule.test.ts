@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TransitData } from '../src/data';
-import { Schedule, clockTime, pointAlong, pullmanNow, stopsAhead } from '../src/transit/schedule';
+import { Schedule, clockTime, noBusesWords, pointAlong, pullmanNow, stopsAhead } from '../src/transit/schedule';
 
 const data: TransitData = {
   publisher: 'test', version: '1', fetched: '2026-12-07',
@@ -44,6 +44,12 @@ describe('time helpers', () => {
   it('formats clock times', () => {
     expect(clockTime(0)).toBe('12:00 am');
     expect(clockTime(13 * 3600 + 5 * 60)).toBe('1:05 pm');
+  });
+
+  it('says when the first bus comes once today’s have gone', () => {
+    expect(noBusesWords(true, { daysAhead: 1, weekday: 3, seconds: 6 * 3600 + 53 * 60 })).toBe('No more buses today. First bus tomorrow at 6:53 am.');
+    expect(noBusesWords(false, { daysAhead: 2, weekday: 1, seconds: 7 * 3600 })).toBe('No buses today. First bus Monday at 7:00 am.');
+    expect(noBusesWords(true, null)).toBe('No more buses today. None this week.');
   });
 
   it('reads the time in Pullman, not the viewer’s time zone', () => {
@@ -103,6 +109,13 @@ describe('route service', () => {
     ]);
     expect(twoRoutes.dayTimetable(2, day)).toEqual([{ routeId: 'R', times: [25800] }]);
     expect(twoRoutes.dayTimetable(1, { ymd: '20261213', weekday: 0 })).toEqual([]);
+  });
+
+  it('knows whether a stop had buses today and when the next one comes', () => {
+    // Monday 7 Dec, 9 pm in Pullman: buses ran today, next is Tuesday morning.
+    expect(schedule.laterService(1, new Date('2026-12-08T05:00:00Z'))).toEqual({ ranToday: true, next: { daysAhead: 1, weekday: 2, seconds: 25500, tripIndex: 0 } });
+    // Sunday 13 Dec, noon: none today, next is Monday.
+    expect(schedule.laterService(1, new Date('2026-12-13T20:00:00Z'))).toMatchObject({ ranToday: false, next: { daysAhead: 1, weekday: 1 } });
   });
 
   it('lists stops in order from the longest trip', () => {

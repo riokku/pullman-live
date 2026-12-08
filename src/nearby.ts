@@ -1,7 +1,7 @@
 import type { BusLayer } from './transit/buses';
 import type { StreetGraph } from './plan/streets';
 import { WALK_SPEED } from './plan/streets';
-import { clockTime, pullmanNow } from './transit/schedule';
+import { clockTime, noBusesWords, pullmanNow } from './transit/schedule';
 
 interface Host {
   showPanel(root: HTMLElement, onClose: () => void): void;
@@ -74,7 +74,10 @@ export class NearbyStops {
       const next = document.createElement('span');
       next.className = 'nearby-next';
       const arrivals = this.buses.predictions.upcomingAt(index, 3).filter((a) => !a.notStopping);
-      if (!arrivals.length) next.textContent = 'No more buses today';
+      if (!arrivals.length) {
+        const { ranToday, next: later } = this.buses.schedule.laterService(index);
+        next.textContent = noBusesWords(ranToday, later);
+      }
       for (const a of arrivals) {
         const route = this.buses.routeOfTrip(a.tripIndex);
         const item = document.createElement('span');
