@@ -79,6 +79,21 @@ export class Schedule {
     return found.sort((a, b) => a.seconds - b.seconds);
   }
 
+  /** Each route's last scheduled bus at a stop on the day of `now`, earliest first. */
+  lastBusesAt(stopIndex: number, now = pullmanNow()): { routeId: string; tripIndex: number; seconds: number }[] {
+    const services = this.activeServices(now.ymd, now.weekday);
+    const last = new Map<string, { routeId: string; tripIndex: number; seconds: number }>();
+    this.data.trips.forEach((trip, tripIndex) => {
+      if (!services.has(trip.service)) return;
+      for (const [stop, seconds] of trip.times) {
+        if (stop !== stopIndex) continue;
+        const known = last.get(trip.route);
+        if (!known || seconds > known.seconds) last.set(trip.route, { routeId: trip.route, tripIndex, seconds });
+      }
+    });
+    return [...last.values()].sort((a, b) => a.seconds - b.seconds);
+  }
+
   /** The next scheduled arrivals at a stop today, soonest first. */
   nextArrivals(stopIndex: number, count: number, now = pullmanNow()): { tripIndex: number; seconds: number }[] {
     return this.arrivalsAt(stopIndex, now).slice(0, count).map(({ tripIndex, seconds }) => ({ tripIndex, seconds }));

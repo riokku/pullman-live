@@ -65,6 +65,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3f2; }
   border: 0; background: none; padding: 0; font: inherit; color: var(--ink); text-align: left; cursor: pointer;
 }
 .card .next-stops .stop-link:hover { text-decoration: underline; }
+.card .arrivals .last-bus {
+  font-size: 11px; font-weight: 650; color: #8a3b00; background: #ffe9d6; border-radius: 999px; padding: 1px 7px;
+}
 .card .arrivals .when.not-stopping { color: #b3261e; font-weight: 500; }
 .card .arrivals .tag {
   flex: none; min-width: 64px; text-align: right; font-size: 11px; color: var(--muted);
