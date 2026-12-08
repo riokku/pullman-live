@@ -1,0 +1,146 @@
+import * as THREE from 'three';
+import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
+import { acceleratedRaycast, computeBoundsTree } from 'three-mesh-bvh';
+import { toLocal } from './area';
+import { buildBuildings } from './buildings';
+import { loadJson, type MapData, type TransitData } from './data';
+import { GroundPainter } from './ground';
+import { PALETTE } from './palette';
+import { PlacePins } from './places';
+import { buildRoads } from './roads';
+import { Terrain } from './terrain';
+import { BusLayer } from './transit/buses';
+import { plantTrees } from './trees';
+import { Picker } from './picking';
+import { Hud } from './hud';
+
+THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
+THREE.Mesh.prototype.raycast = acceleratedRaycast;
+
+/** Phones and tablets get a lighter scene so it stays smooth. */
+const isTouchDevice = matchMedia('(pointer: coarse)').matches;
+const QUALITY = isTouchDevice
+  ? { terrainEvery: 3, texture: 2048, trees: 5000, pixelRatio: 1.5 }
+  : { terrainEvery: 2, texture: 4096, trees: 14000, pixelRatio: 2 };
+
+const loadingText = document.getElementById('loading-text')!;
+const say = (text: string) => { loadingText.textContent = text; };
+
+async function start(): Promise<void> {
+  const canvas = document.getElementById('scene') as HTMLCanvasElement;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY.pixelRatio));
+  renderer.setSize(innerWidth, innerHeight);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(PALETTE.sky);
+  scene.fog = new THREE.Fog(PALETTE.fog, 2500, 9000);
+  const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 2, 12000);
+
+  scene.add(new THREE.HemisphereLight('#f4f9ff', '#7f8f62', 1.7));
+  const sun = new THREE.DirectionalLight('#fff4e0', 2.1);
+  sun.position.set(-0.45, 1, 0.55).multiplyScalar(1000); // from the south-west, matching the painted shadows
+  scene.add(sun);
+
+  say('Loading the hills…');
+  const [terrain, map, transit] = await Promise.all([
+    Terrain.load(QUALITY.terrainEvery),
+    loadJson<MapData>('data/map.json'),
+    loadJson<TransitData>('data/transit.json'),
+  ]);
+
+  say('Laying out streets and parks…');
+  await nextFrame();
+  const ground = new GroundPainter(terrain, Math.min(QUALITY.texture, renderer.capabilities.maxTextureSize));
+  ground.paint(map);
+
+  say('Planting trees…');
+  await nextFrame();
+  scene.add(plantTrees(map, terrain, ground, QUALITY.trees));
+  scene.add(terrain.buildMesh(ground.texture(renderer.capabilities.getMaxAnisotropy())));
+  scene.add(terrain.buildApron(PALETTE.countryside));
+
+  say('Raising buildings…');
+  await nextFrame();
+  scene.add(buildRoads(map, terrain));
+  const buildings = buildBuildings(map.buildings, terrain);
+  buildings.mesh.geometry.computeBoundsTree();
+  scene.add(buildings.mesh);
+
+  const places = new PlacePins(map.places, terrain);
+  scene.add(places.mesh);
+
+  const buses = new BusLayer(transit, terrain);
+  scene.add(buses.group);
+
+  // Start looking over downtown toward the WSU campus.
+  const controls = new MapControls(camera, renderer.domElement);
+  const look = toLocal(46.7305, -117.1735);
+  controls.target.set(look.x, terrain.heightAt(look.x, look.z), look.z);
+  camera.position.set(look.x - 650, controls.target.y + 620, look.z + 980);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.screenSpacePanning = false;
+  controls.minDistance = 25;
+  controls.maxDistance = 4500;
+  controls.maxPolarAngle = 1.32;
+  controls.zoomToCursor = true;
+  controls.update();
+
+  const hud = new Hud(map, buses, places, buildings, terrain, scene);
+  buses.onStatus = (status) => hud.showStatus(status);
+  hud.showRoutes();
+  new Picker(renderer.domElement, camera, { places, buses, buildings, map }, hud);
+  buses.start();
+
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+
+  const timer = new THREE.Timer();
+  timer.connect(document);
+  const offset = new THREE.Vector3();
+  renderer.setAnimationLoop(() => {
+    timer.update();
+    const dt = Math.min(timer.getDelta(), 0.1);
+    controls.update();
+    keepCameraInTown(controls, camera, terrain, offset);
+    buses.update(dt, camera);
+    places.update(camera);
+    renderer.render(scene, camera);
+  });
+
+  if (import.meta.env.DEV) {
+    // Lets automated screenshots move the camera while developing.
+    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene } });
+  }
+  document.getElementById('loading')!.classList.add('done');
+}
+
+/** Keeps the view over the map and the camera above the ground. */
+function keepCameraInTown(controls: MapControls, camera: THREE.PerspectiveCamera, terrain: Terrain, offset: THREE.Vector3): void {
+  const t = controls.target;
+  const x = THREE.MathUtils.clamp(t.x, terrain.minX + 50, terrain.maxX - 50);
+  const z = THREE.MathUtils.clamp(t.z, terrain.minZ + 50, terrain.maxZ - 50);
+  const y = terrain.heightAt(x, z);
+  offset.set(x - t.x, y - t.y, z - t.z);
+  if (offset.lengthSq() > 1e-6) {
+    // Follow the hills smoothly, so panning feels like gliding over the town.
+    offset.y *= 0.2;
+    t.add(offset);
+    camera.position.add(offset);
+  }
+  const floor = terrain.heightAt(camera.position.x, camera.position.z) + 6;
+  if (camera.position.y < floor) camera.position.y = floor;
+}
+
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+}
+
+start().catch((err: unknown) => {
+  console.error(err);
+  say('Sorry, the map could not load. Please refresh to try again.');
+});

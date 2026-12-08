@@ -1,0 +1,40 @@
+{
+  "name": "pullman-live",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p worker",
+    "fetch-map": "node tools/fetch-map.mjs",
+    "fetch-terrain": "node tools/fetch-terrain.mjs",
+    "test": "vitest run",
+    "fetch-transit": "node tools/fetch-transit.mjs",
+    "fetch-data": "node tools/fetch-terrain.mjs && node tools/fetch-map.mjs && node tools/fetch-transit.mjs",
+    "serve": "pnpm build && wrangler dev",
+    "deploy": "pnpm build && wrangler deploy"
+  },
+  "dependencies": {
+    "three": "^0.187.0",
+    "three-mesh-bvh": "^0.10.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261207.1",
+    "@types/node": "^26.6.11",
+    "@types/three": "^0.187.0",
+    "fflate": "^0.8.4",
+    "geotiff": "^3.0.5",
+    "https-proxy-agent": "^9.1.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.171.1"
+  },
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "description": "Unofficial live 3D map of Pullman, Washington, with real-time buses."
+}

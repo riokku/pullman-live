@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import type { TransitData } from '../src/data';
+import { Schedule, clockTime, pointAlong, pullmanNow } from '../src/transit/schedule';
+
+const data: TransitData = {
+  publisher: 'test', version: '1', fetched: '2026-12-07',
+  routes: [{ id: 'R', name: 'Test', short: 'T', color: '#f00', textColor: '#fff' }],
+  shapes: { S: { p: [0, 0, 100, 0, 100, 100], d: [0, 100, 200] } },
+  stops: [{ id: 'a', name: 'A', x: 0, z: 0 }, { id: 'b', name: 'B', x: 100, z: 0 }, { id: 'c', name: 'C', x: 100, z: 100 }],
+  trips: [{ id: 't1', route: 'R', service: 'weekday', shape: 'S', headsign: 'C', block: 'b1', times: [[0, 8 * 3600, 0], [1, 8 * 3600 + 60, 100], [2, 8 * 3600 + 180, 200]] }],
+  services: [{ id: 'weekday', days: [false, true, true, true, true, true, false], start: '20260101', end: '20991231' }],
+  exceptions: [{ service: 'weekday', date: '20261225', added: false }],
+};
+
+describe('Schedule', () => {
+  const schedule = new Schedule(data);
+  const monday = (seconds: number) => ({ ymd: '20261207', weekday: 1, seconds });
+
+  it('places a bus part-way between stops', () => {
+    expect(schedule.busesAt(monday(8 * 3600 + 30))).toEqual([{ tripIndex: 0, distance: 50 }]);
+    expect(schedule.busesAt(monday(8 * 3600 + 120))).toEqual([{ tripIndex: 0, distance: 150 }]);
+  });
+
+  it('has no buses outside the trip, at weekends or on holidays', () => {
+    expect(schedule.busesAt(monday(7 * 3600))).toEqual([]);
+    expect(schedule.busesAt({ ymd: '20261212', weekday: 6, seconds: 8 * 3600 + 30 })).toEqual([]);
+    expect(schedule.busesAt({ ymd: '20261225', weekday: 5, seconds: 8 * 3600 + 30 })).toEqual([]);
+  });
+
+  it('lists upcoming arrivals at a stop', () => {
+    expect(schedule.nextArrivals(2, 3, monday(8 * 3600))).toEqual([{ tripIndex: 0, seconds: 8 * 3600 + 180 }]);
+    expect(schedule.nextArrivals(0, 3, monday(9 * 3600))).toEqual([]);
+  });
+});
+
+describe('pointAlong', () => {
+  it('finds the point and direction at a distance along a path', () => {
+    expect(pointAlong(data.shapes.S, 150)).toEqual({ x: 100, z: 50, dx: 0, dz: 1 });
+    expect(pointAlong(data.shapes.S, -10)).toMatchObject({ x: 0, z: 0 });
+  });
+});
+
+describe('time helpers', () => {
+  it('formats clock times', () => {
+    expect(clockTime(0)).toBe('12:00 am');
+    expect(clockTime(13 * 3600 + 5 * 60)).toBe('1:05 pm');
+  });
+
+  it('reads the time in Pullman, not the viewer’s time zone', () => {
+    // 04:37 UTC on 8 Dec is 8:37 pm on Monday 7 Dec in Pullman.
+    const now = pullmanNow(new Date('2026-12-08T04:37:00Z'));
+    expect(now).toMatchObject({ ymd: '20261207', weekday: 1 });
+    expect(Math.round(now.seconds)).toBe(20 * 3600 + 37 * 60);
+  });
+});

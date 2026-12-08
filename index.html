@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="description" content="An unofficial live 3D map of Pullman, Washington, with real-time buses." />
+    <meta name="theme-color" content="#bfe3f2" />
+    <title>Pullman Live</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+
+    <header class="title">
+      <h1>Pullman Live</h1>
+      <p>Unofficial live map</p>
+    </header>
+
+    <div class="status" id="status" role="status" aria-live="polite">Loading buses…</div>
+
+    <nav class="routes" id="routes" aria-label="Bus routes"></nav>
+
+    <aside class="card" id="card" hidden>
+      <button class="card-close" id="card-close" aria-label="Close">×</button>
+      <div id="card-body"></div>
+    </aside>
+
+    <div class="tooltip" id="tooltip" hidden></div>
+
+    <footer class="credits">
+      Unofficial · Bus data: Pullman Transit via GMV Syncromatics · Map data ©
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+      Elevation: USGS 3DEP lidar
+    </footer>
+
+    <div class="loading" id="loading">
+      <div class="loading-box">
+        <h1>Pullman Live</h1>
+        <p id="loading-text">Loading the hills…</p>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

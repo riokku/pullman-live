@@ -1,1 +1,88 @@
-# pullman-live
+# Pullman Live
+
+An unofficial, live 3D map of Pullman, Washington. Pullman Transit's buses move
+around the town in real time, over the real hills, streets and buildings. Tap a
+shop to see its hours and open its Google Maps page, tap a bus stop to see the
+next buses, or tap a bus to see where it's heading.
+
+Runs in any modern browser, on phones and computers. Built with Three.js.
+
+## Where the data comes from
+
+| What | Source | Licence |
+| --- | --- | --- |
+| Hills and valleys | USGS 3DEP 1 m lidar elevation, project WA_6County_A24 (flown 2024) | Public domain (US Government) |
+| Streets, buildings, parks, shops | © OpenStreetMap contributors | ODbL 1.0, credit shown on the map |
+| Bus routes, stops and timetable | Pullman Transit's published GTFS feed (GMV Syncromatics) | Public feed; we're confirming terms with the city |
+| Live bus positions | Pullman Transit's GTFS Realtime feed (GMV Syncromatics) | As above |
+| Trees | Placed by the map itself where trees are likely (OpenStreetMap doesn't list individual trees) | — |
+
+The map is unofficial and isn't affiliated with the City of Pullman, Pullman
+Transit or Washington State University.
+
+## Running it on your computer
+
+You need Node.js 22 or newer and pnpm.
+
+```bash
+pnpm install
+pnpm dev
+```
+
+Then open http://localhost:5173. While developing, the dev server passes the
+live bus feed through at `/api/vehicles`.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `pnpm dev` | Runs the map locally with live buses |
+| `pnpm test` | Runs the tests (bus feed decoding, timetable, store hours, terrain packing) |
+| `pnpm typecheck` | Checks the TypeScript in the map and the web server |
+| `pnpm build` | Builds the finished site into `dist/` |
+| `pnpm serve` | Builds, then runs the real web server (Cloudflare Worker) locally |
+| `pnpm deploy` | Builds and publishes to Cloudflare (needs a Cloudflare login) |
+| `pnpm fetch-data` | Re-downloads all map data (see below) |
+
+## Updating the map data
+
+The data files in `public/data/` are committed, so the site never depends on
+those services being up. To refresh them:
+
+- `pnpm fetch-terrain`: hills, from the USGS lidar scan (downloads a 283 MB tile once into `tools/.cache/`).
+- `pnpm fetch-map`: streets, buildings and shops from OpenStreetMap (cached in `tools/.cache/osm/`; delete that folder to get fresh data).
+- `pnpm fetch-transit`: bus routes, stops and timetable. Re-run when Pullman Transit changes its schedule (e.g. each semester).
+
+The area the map covers is set in `tools/area.mjs` and `src/area.ts`.
+
+## How it fits together
+
+```
+src/            The map (runs in the browser)
+  terrain.ts      Ground mesh from the height grid
+  ground.ts       Painted ground: fields, parks, water, sidewalks, soft shadows
+  roads.ts        Streets
+  buildings.ts    Buildings, with pitched roofs on houses
+  trees.ts        Trees
+  places.ts       Shop and restaurant pins
+  transit/        Bus routes, stops, live buses, timetable
+  hud.ts          Status, route buttons, info cards
+  picking.ts      What's under the mouse or finger
+worker/         The web server (Cloudflare Worker): serves the site and passes the live feed through
+tools/          Scripts that download and prepare the map data
+public/data/    The prepared map data
+tests/          Tests
+docs/decisions/ Short records of major decisions
+```
+
+## Publishing
+
+Every push to `main` is checked (types, tests, build) and then published to
+Cloudflare Workers by `.github/workflows/ci.yml`. Publishing needs two
+repository secrets, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Until
+they're set, the check still runs and publishing is skipped.
+
+On Cloudflare's free plan, the map's own files are served free. Each viewer asks
+for bus positions every 10 seconds (and stops while the tab is hidden); the free
+plan covers 100,000 of those a day, roughly 280 hours of viewing. Beyond that,
+the $5/month Workers plan covers 10 million a day.
