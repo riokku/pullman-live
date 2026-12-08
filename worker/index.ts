@@ -12,6 +12,7 @@ interface Env {
 const FEEDS: Record<string, { url: string; cacheSeconds: number }> = {
   '/api/vehicles': { url: 'https://pullmanbusbeacon.com/gtfs-rt/vehiclepositions', cacheSeconds: 5 },
   '/api/tripupdates': { url: 'https://pullmanbusbeacon.com/gtfs-rt/tripupdates', cacheSeconds: 10 },
+  '/api/alerts': { url: 'https://pullmanbusbeacon.com/gtfs-rt/alerts', cacheSeconds: 60 },
 };
 
 export default {

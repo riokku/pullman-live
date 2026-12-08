@@ -1,4 +1,4 @@
-// A small decoder for the GTFS Realtime "vehicle positions" feed.
+// A small decoder for the GTFS Realtime feeds: vehicle positions, trip updates and service alerts.
 // The feed is Protocol Buffers; we read only the few fields the map needs
 // rather than pulling in a whole protobuf library.
 // Field numbers: https://gtfs.org/documentation/realtime/proto/
@@ -266,4 +266,109 @@ export function decodeTripUpdates(bytes: Uint8Array): LiveTripUpdate[] {
     return true;
   });
   return updates;
+}
+
+/** A Pullman Transit service alert: a detour, closed stop, holiday service and so on. */
+export interface ServiceAlert {
+  id: string;
+  /** when it applies, in seconds since 1970; no periods means "until further notice" */
+  periods: { start?: number; end?: number }[];
+  /** what it's about; an alert naming only the agency is about all buses */
+  agencies: string[];
+  routes: string[];
+  stops: string[];
+  trips: string[];
+  /** GTFS Realtime cause and effect codes (e.g. effect 1 = no service, 4 = detour) */
+  cause?: number;
+  effect?: number;
+  header: string;
+  description: string;
+  url?: string;
+}
+
+/** Decodes a GTFS Realtime "service alerts" feed. */
+export function decodeAlerts(bytes: Uint8Array): ServiceAlert[] {
+  const alerts: ServiceAlert[] = [];
+  const feed = new ProtoReader(bytes);
+  feed.fields((field, wire) => {
+    if (field !== 2 || wire !== WIRE_BYTES) return false;
+    const entity = feed.message();
+    let id = '';
+    let alert: ServiceAlert | null = null;
+    entity.fields((f, w) => {
+      if (f === 1 && w === WIRE_BYTES) id = entity.string(); // FeedEntity.id
+      else if (f === 5 && w === WIRE_BYTES) alert = readAlert(entity.message()); // FeedEntity.alert
+      else return false;
+      return true;
+    });
+    if (alert) alerts.push({ ...(alert as ServiceAlert), id });
+    return true;
+  });
+  return alerts;
+}
+
+function readAlert(r: ProtoReader): ServiceAlert {
+  const alert: ServiceAlert = { id: '', periods: [], agencies: [], routes: [], stops: [], trips: [], header: '', description: '' };
+  r.fields((f, w) => {
+    if (f === 1 && w === WIRE_BYTES) {
+      const period: { start?: number; end?: number } = {};
+      const m = r.message();
+      m.fields((pf, pw) => {
+        if (pw !== WIRE_VARINT) return false;
+        if (pf === 1) period.start = m.varint();
+        else if (pf === 2) period.end = m.varint();
+        else return false;
+        return true;
+      });
+      alert.periods.push(period);
+    } else if (f === 5 && w === WIRE_BYTES) {
+      const m = r.message(); // EntitySelector
+      m.fields((ef, ew) => {
+        if (ef === 1 && ew === WIRE_BYTES) alert.agencies.push(m.string());
+        else if (ef === 2 && ew === WIRE_BYTES) alert.routes.push(m.string());
+        else if (ef === 5 && ew === WIRE_BYTES) alert.stops.push(m.string());
+        else if (ef === 4 && ew === WIRE_BYTES) {
+          const trip = m.message();
+          trip.fields((tf, tw) => {
+            if (tw !== WIRE_BYTES) return false;
+            if (tf === 1) alert.trips.push(trip.string());
+            else if (tf === 5) alert.routes.push(trip.string());
+            else return false;
+            return true;
+          });
+        } else return false;
+        return true;
+      });
+    } else if (f === 6 && w === WIRE_VARINT) alert.cause = r.varint();
+    else if (f === 7 && w === WIRE_VARINT) alert.effect = r.varint();
+    else if (f === 8 && w === WIRE_BYTES) alert.url = readTranslated(r.message()) || undefined;
+    else if (f === 10 && w === WIRE_BYTES) alert.header = readTranslated(r.message());
+    else if (f === 11 && w === WIRE_BYTES) alert.description = readTranslated(r.message());
+    else return false;
+    return true;
+  });
+  return alert;
+}
+
+/** The English text of a TranslatedString (or the first one, if none is marked English). */
+function readTranslated(r: ProtoReader): string {
+  let first = '';
+  let english = '';
+  r.fields((f, w) => {
+    if (f !== 1 || w !== WIRE_BYTES) return false;
+    const t = r.message();
+    let text = '';
+    let language = '';
+    t.fields((tf, tw) => {
+      if (tw !== WIRE_BYTES) return false;
+      if (tf === 1) text = t.string();
+      else if (tf === 2) language = t.string();
+      else return false;
+      return true;
+    });
+    if (!first) first = text;
+    if (!english && language.toLowerCase().startsWith('en')) english = text;
+    return true;
+  });
+  return (english || first).trim();
 }
