@@ -14,7 +14,7 @@ import { WEEKDAYS, clockTime, noBusesWords, pullmanNow } from './transit/schedul
 import { friendlyHours, openingLine } from './hours';
 import type { Shared, ShareLinks } from './share';
 import { MyStops, savedFirst } from './myStops';
-import { closeStops } from './transit/closeStops';
+import { closeStops, stopsNear } from './transit/closeStops';
 import { WALK_SPEED } from './plan/streets';
 
 /** Buses due at an open stop within this many seconds get a tag on the map. */
@@ -687,6 +687,7 @@ export class Hud {
       kindLine(`${prettyKind(place.k)} · ${category.label}`, category.colour),
       ...openingNow(place.h),
       details([['Hours', place.h ? friendlyHours(place.h) : undefined], ['Address', place.a], ['Phone', place.t]]),
+      ...this.nearbyStopsSection(place.x, place.z),
       this.directionsButton(place.n, place.x, place.z),
       linkButton('See it on Google Maps', googleMapsLink(place.n, place.a)),
       ...(place.w ? [linkButton('Website', place.w, true)] : []),
@@ -705,6 +706,7 @@ export class Hud {
     this.cardBody.replaceChildren(
       heading(building.n ?? 'Building'),
       kindLine(BUILDING_KINDS[building.k] ?? 'Building', null),
+      ...(building.n ? this.nearbyStopsSection(...centreOf(building.p)) : []),
       ...(building.n ? [this.directionsButton(building.n, ...centreOf(building.p))] : []),
       linkButton('See it on Google Maps', googleMapsLink(building.n ?? '')),
       ...(building.n ? [this.shareButton(building.n)] : []),
@@ -776,14 +778,29 @@ export class Hud {
    * and any others a minute's walk away, each with its next buses.
    */
   private closeStopsSection(index: number): HTMLElement[] {
+    return this.stopListSection('Stops close by', closeStops(this.buses.data.stops, index)).section;
+  }
+
+  /**
+   * "Bus stops nearby" on a shop or building card: the stops within a short
+   * walk, with the next buses at each, kept current while the card is open.
+   */
+  private nearbyStopsSection(x: number, z: number): HTMLElement[] {
+    const { section, fill } = this.stopListSection('Bus stops nearby', stopsNear(this.buses.data.stops, x, z));
+    if (section.length) this.keepTimesCurrent(section[1], fill);
+    return section;
+  }
+
+  /** A titled list of stops: each with its walk and next buses, and a tap opens it. */
+  private stopListSection(titleText: string, close: { index: number; metres: number }[]): { section: HTMLElement[]; fill: () => void } {
     const stops = this.buses.data.stops;
-    const close = closeStops(stops, index);
-    if (!close.length) return [];
+    if (!close.length) return { section: [], fill: () => {} };
     const title = document.createElement('h3');
     title.className = 'close-stops-title';
-    title.textContent = 'Stops close by';
+    title.textContent = titleText;
     const list = document.createElement('ul');
     list.className = 'close-stops';
+    const rows: { other: number; next: HTMLElement }[] = [];
     for (const { index: other, metres } of close) {
       const stop = stops[other];
       const li = document.createElement('li');
@@ -796,17 +813,7 @@ export class Hud {
       walk.textContent = `${Math.max(1, Math.round((metres * 1.3) / WALK_SPEED / 60))} min walk`;
       const next = document.createElement('span');
       next.className = 'close-next';
-      const arrivals = this.buses.predictions.upcomingAt(other, 2).filter((a) => !a.notStopping);
-      if (arrivals.length) {
-        for (const a of arrivals) {
-          const route = this.buses.routeOfTrip(a.tripIndex);
-          const item = document.createElement('span');
-          item.append(chip(route?.color ?? '#999'), `${route?.name ?? 'Bus'} ${arrivalWords(a)}`);
-          next.append(item);
-        }
-      } else {
-        next.textContent = this.noBusesLine(other);
-      }
+      rows.push({ other, next });
       b.append(name, walk, next);
       b.addEventListener('click', () => {
         this.onFlyTo?.(stop.x, stop.z);
@@ -815,7 +822,23 @@ export class Hud {
       li.append(b);
       list.append(li);
     }
-    return [title, list];
+    const fill = () => {
+      for (const { other, next } of rows) {
+        const arrivals = this.buses.predictions.upcomingAt(other, 2).filter((a) => !a.notStopping);
+        if (!arrivals.length) {
+          next.textContent = this.noBusesLine(other);
+          continue;
+        }
+        next.replaceChildren(...arrivals.map((a) => {
+          const route = this.buses.routeOfTrip(a.tripIndex);
+          const item = document.createElement('span');
+          item.append(chip(route?.color ?? '#999'), `${route?.name ?? 'Bus'} ${arrivalWords(a)}`);
+          return item;
+        }));
+      }
+    };
+    fill();
+    return { section: [title, list], fill };
   }
 
   /** "☆ Save stop" / "★ In My stops": keeps the stop on this device. */
