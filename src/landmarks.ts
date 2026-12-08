@@ -50,6 +50,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Old City Hall', model: 'models/landmarks/old_city_hall.glb', x: -191.37, z: 257.82, rotationDegrees: 0 },
   { name: 'Pullman Police Department', model: 'models/landmarks/pullman_police_department.glb', x: -191.98, z: 300.62, rotationDegrees: 0 },
   { name: 'Pullman Depot Heritage Center', model: 'models/landmarks/pullman_depot_heritage_center.glb', x: -180.56, z: -56.48, rotationDegrees: 0 },
+  { name: 'Pullman City Hall', model: 'models/landmarks/pullman_city_hall.glb', x: -431.48, z: 1176.98, rotationDegrees: 0 },
   { name: 'Simpson United Methodist Church', model: 'models/landmarks/simpson_united_methodist_church.glb', x: -66.17, z: 7.72, rotationDegrees: 0 },
   { name: 'BellTower Event Venue', model: 'models/landmarks/belltower_event_venue.glb', x: 48.83, z: 196.3, rotationDegrees: 0 },
   { name: 'Neill Public Library', model: 'models/landmarks/neill_public_library.glb', x: -257.32, z: 15.66, rotationDegrees: 0 },
