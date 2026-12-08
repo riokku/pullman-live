@@ -10,10 +10,11 @@ function smallTown(): BuildingLayer {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 1, 1, 1], 3));
+  geometry.computeVertexNormals();
   return {
     mesh: new THREE.Mesh(geometry),
     triangleOwner: new Uint32Array([0]),
-    ranges: [{ start: 0, count: 1 }, { start: 1, count: 0 }],
+    ranges: [{ start: 0, count: 1 }, { start: 1, count: 0 }, { start: 1, count: 0 }],
   };
 }
 
@@ -28,14 +29,32 @@ describe('landmarks', () => {
   it('adds a model to the buildings mesh as that building, so tapping and highlighting find it', () => {
     const town = smallTown();
     const model = [5, 0, 5, 6, 0, 5, 5, 1, 5, 7, 0, 7, 8, 0, 7, 7, 1, 7];
-    appendTriangles(town, 1, model, new Array(model.length).fill(0.5));
+    appendTriangles(town, [{ index: 1, positions: model, colours: new Array(model.length).fill(0.5) }]);
 
     expect(Array.from(town.triangleOwner)).toEqual([0, 1, 1]);
-    expect(town.ranges).toEqual([{ start: 0, count: 1 }, { start: 1, count: 2 }]);
+    expect(town.ranges.slice(0, 2)).toEqual([{ start: 0, count: 1 }, { start: 1, count: 2 }]);
     const positions = town.mesh.geometry.getAttribute('position');
     expect(positions.count).toBe(9);
     expect(Array.from(positions.array as Float32Array).slice(9)).toEqual(model);
     expect(town.mesh.geometry.getAttribute('normal').count).toBe(9);
+  });
+
+  it('adds several models in one go, each lit as it faces, keeping the town as it was', () => {
+    const town = smallTown();
+    const before = Array.from(town.mesh.geometry.getAttribute('normal').array as Float32Array);
+    const facingUp = [0, 5, 0, 0, 5, 1, 1, 5, 0];
+    const facingSouth = [0, 0, 3, 1, 0, 3, 0, 1, 3];
+    appendTriangles(town, [
+      { index: 2, positions: facingUp, colours: new Array(9).fill(0.2) },
+      { index: 1, positions: facingSouth, colours: new Array(9).fill(0.8) },
+    ]);
+
+    expect(Array.from(town.triangleOwner)).toEqual([0, 2, 1]);
+    expect(town.ranges).toEqual([{ start: 0, count: 1 }, { start: 2, count: 1 }, { start: 1, count: 1 }]);
+    const normals = Array.from(town.mesh.geometry.getAttribute('normal').array as Float32Array);
+    expect(normals.slice(0, 9)).toEqual(before);
+    expect(normals.slice(9, 12)).toEqual([0, 1, 0]);
+    expect(normals.slice(18, 21)).toEqual([0, 0, 1]);
   });
 
   it('seats a model on the lowest ground under its footprint', () => {
