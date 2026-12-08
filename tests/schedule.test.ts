@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TransitData } from '../src/data';
-import { Schedule, clockTime, noBusesWords, pointAlong, pullmanNow, stopsAhead } from '../src/transit/schedule';
+import { Schedule, clockTime, noBusesWords, pointAlong, pullmanNow, stopsAhead, stopsBetween } from '../src/transit/schedule';
 
 const data: TransitData = {
   publisher: 'test', version: '1', fetched: '2026-12-07',
@@ -142,5 +142,21 @@ describe('stopsAhead', () => {
 
   it('gives up when the timetable has no distances', () => {
     expect(stopsAhead([[0, 100, -1, 1], [1, 200, 400, 2]], 50, 5)).toBeNull();
+  });
+});
+
+describe('stopsBetween', () => {
+  const times: [number, number, number, number][] = [[0, 100, 0, 1], [1, 200, 400, 2], [2, 300, 900, 3], [3, 400, 1500, 4]];
+
+  it('counts the stops a bus calls at before the one you are waiting at', () => {
+    expect(stopsBetween(times, 0, 3)).toBe(2); // sitting at the first stop: two more, then yours
+    expect(stopsBetween(times, 450, 3)).toBe(1);
+    expect(stopsBetween(times, 1000, 3)).toBe(0); // yours is next
+  });
+
+  it('gives nothing once the bus is at your stop or past it', () => {
+    expect(stopsBetween(times, 1495, 3)).toBeNull();
+    expect(stopsBetween(times, 1000, 1)).toBeNull();
+    expect(stopsBetween([[0, 1, -1, 1], [1, 2, -1, 2]], 0, 1)).toBeNull();
   });
 });
