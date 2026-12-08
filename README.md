@@ -130,6 +130,9 @@ are modelled by hand in Blender, one at a time (Bryan Hall is the first):
    Model it in Blender: 1 unit = 1 m, origin at ground level at the centre of the
    building's OpenStreetMap outline, +X east, +Y north, Z up, about 5,000 triangles
    at most, a few flat colours. Let the base reach about 1.5 m below the origin.
+   At night the map draws lit windows on every wall; end a material's name in
+   `_windowless` (for example `water_tower_tank_windowless`) for surfaces that
+   have none, such as tanks and smokestacks.
 2. Save the `.blend` in `assets/landmarks/` and export glTF binary (Y up) to
    `public/models/landmarks/`, then compress it:
    `npx @gltf-transform/cli meshopt in.glb out.glb`.
