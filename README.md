@@ -18,6 +18,7 @@ Runs in any modern browser, on phones and computers. Built with Three.js.
 | Bus routes, stops and timetable | Pullman Transit's published GTFS feed (GMV Syncromatics) | Public feed; we're confirming terms with the city |
 | Live bus positions | Pullman Transit's GTFS Realtime feed (GMV Syncromatics) | As above |
 | Trees | Placed by the map itself where trees are likely (OpenStreetMap doesn't list individual trees) | — |
+| Landmark models (Bryan Hall) | Modelled for this project in Blender; sources in `assets/landmarks/`, listed in `assets/LICENSES.csv` | CC0 1.0 |
 
 The map is unofficial and isn't affiliated with the City of Pullman, Pullman
 Transit or Washington State University.
@@ -66,6 +67,8 @@ src/            The map (runs in the browser)
   ground.ts       Painted ground: fields, parks, water, sidewalks, soft shadows
   roads.ts        Streets
   buildings.ts    Buildings, with pitched roofs on houses
+  landmarks.ts    Which buildings use a hand-made model instead of a block
+  landmarkModels.ts  Loads those models after the map appears and adds them to the buildings
   trees.ts        Trees
   places.ts       Shop and restaurant pins
   transit/        Bus routes, stops, live buses, timetable
@@ -74,9 +77,29 @@ src/            The map (runs in the browser)
 worker/         The web server (Cloudflare Worker): serves the site and passes the live feed through
 tools/          Scripts that download and prepare the map data
 public/data/    The prepared map data
+public/models/  Landmark models the map loads (glTF, Meshopt-compressed)
+assets/         Editable sources for those models (Blender files) and their licences
 tests/          Tests
 docs/decisions/ Short records of major decisions
 ```
+
+## Landmarks
+
+Most buildings are plain blocks raised from their OpenStreetMap outline. Landmarks
+are modelled by hand in Blender, one at a time (Bryan Hall is the first):
+
+1. Model it in Blender: 1 unit = 1 m, origin at ground level at the centre of the
+   building's OpenStreetMap outline, +X east, +Y north, Z up, about 5,000 triangles
+   at most, a few flat colours. Let the base reach about 1.5 m below the origin.
+2. Save the `.blend` in `assets/landmarks/` and export glTF binary (Y up) to
+   `public/models/landmarks/`, then compress it:
+   `npx @gltf-transform/cli meshopt in.glb out.glb`.
+3. Add a row for each file to `assets/LICENSES.csv`.
+4. Add the building to `LANDMARKS` in `src/landmarks.ts` (its name must match the map
+   data). Its block disappears and the model takes its place, tappable as before.
+
+`assets/landmarks/bryan_hall.blend` includes the script that built it (Text Editor,
+`bryan_hall_build.py`).
 
 ## Publishing
 

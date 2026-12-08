@@ -1,0 +1,19 @@
+# 0002: Hand-modelled landmarks
+
+## Context
+
+Every building on the map is a block raised from its OpenStreetMap outline. That reads well for most of the town, but well-known buildings (Bryan Hall's clock tower first) should be recognisable. The settled plan is to model landmarks by hand in Blender, one at a time, without slowing the map on phones or breaking tapping.
+
+## Decision
+
+- Each landmark is a Blender model (`assets/landmarks/*.blend`) exported as Meshopt-compressed glTF (`public/models/landmarks/*.glb`): 1 unit = 1 m, origin at ground level at the outline's centre, a few flat colours, about 5,000 triangles at most.
+- `src/landmarks.ts` lists the landmarks by their OpenStreetMap name and position. `buildBuildings` leaves out their blocks.
+- Once the map is showing, `src/landmarkModels.ts` is downloaded. It loads the models, seats each on the lowest ground under its outline, and appends its triangles to the shared buildings mesh as that building, coloured by material.
+- Every model file gets a row in `assets/LICENSES.csv`.
+
+## Consequences
+
+- The town stays a single draw call. Tapping and highlighting a landmark need no new code: to `picking.ts` and `hud.ts` it is just another building.
+- The model loader (about 21 KB compressed) and the models load after the first view, so the map doesn't appear any later.
+- Models are drawn with the map's own flat shading and lighting, so they match the generated town. Textures and per-material effects aren't available, which suits the model-town style.
+- A landmark only shows if its name in the map data still matches. If OpenStreetMap renames it, the plain block returns until the table is updated.
