@@ -15,6 +15,7 @@ export interface Landmark {
 /** Buildings drawn from a hand-made model instead of a generated block. Sources are in `assets/landmarks/`. */
 export const LANDMARKS: Landmark[] = [
   { name: 'Bryan Hall', model: 'models/landmarks/bryan_hall.glb', x: 905.88, z: -32.56, rotationDegrees: 0 },
+  { name: 'Thompson Hall', model: 'models/landmarks/thompson_hall.glb', x: 776.7, z: -26.22, rotationDegrees: 0 },
 ];
 
 const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));
