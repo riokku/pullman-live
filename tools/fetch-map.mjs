@@ -1,0 +1,237 @@
+// Downloads OpenStreetMap data (roads, buildings, parks, water, shops) for the
+// map area from the OpenStreetMap API and writes a compact public/data/map.json.
+// OpenStreetMap data is (c) OpenStreetMap contributors, ODbL.
+import { writeFile, mkdir, readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { AREA, toLocal } from './area.mjs';
+
+const CACHE_DIR = 'tools/.cache/osm';
+const TILES_X = 6;
+const TILES_Y = 5;
+
+/**
+ * Downloads the area from the OpenStreetMap API in small tiles (the API caps
+ * each request at 50,000 nodes), caching each tile so re-runs are free.
+ * Returns ways and relations with their node coordinates filled in, in the
+ * same shape the Overpass API's `out geom` uses.
+ */
+async function loadOsm() {
+  await mkdir(CACHE_DIR, { recursive: true });
+  const nodes = new Map(), ways = new Map(), relations = new Map();
+  for (let ty = 0; ty < TILES_Y; ty++) {
+    for (let tx = 0; tx < TILES_X; tx++) {
+      const w = AREA.west + ((AREA.east - AREA.west) * tx) / TILES_X;
+      const e = AREA.west + ((AREA.east - AREA.west) * (tx + 1)) / TILES_X;
+      const s = AREA.south + ((AREA.north - AREA.south) * ty) / TILES_Y;
+      const n = AREA.south + ((AREA.north - AREA.south) * (ty + 1)) / TILES_Y;
+      const file = `${CACHE_DIR}/${tx}-${ty}.json`;
+      let json;
+      if (existsSync(file)) {
+        json = JSON.parse(await readFile(file, 'utf8'));
+      } else {
+        const url = `https://api.openstreetmap.org/api/0.6/map.json?bbox=${w.toFixed(5)},${s.toFixed(5)},${e.toFixed(5)},${n.toFixed(5)}`;
+        const res = await fetch(url, { headers: { 'user-agent': 'pullman-live-map-builder/0.1' } });
+        if (!res.ok) throw new Error(`${url} -> ${res.status}: ${await res.text()}`);
+        json = await res.json();
+        await writeFile(file, JSON.stringify(json));
+        console.log(`tile ${tx},${ty}: ${json.elements.length} elements`);
+      }
+      for (const el of json.elements) {
+        if (el.type === 'node') nodes.set(el.id, el);
+        else if (el.type === 'way') ways.set(el.id, el);
+        else relations.set(el.id, el);
+      }
+    }
+  }
+  const geometryOf = (way) => {
+    const g = way.nodes.map((id) => nodes.get(id)).filter(Boolean).map((nd) => ({ lat: nd.lat, lon: nd.lon }));
+    return g.length === way.nodes.length ? g : null;
+  };
+  const elements = [];
+  for (const nd of nodes.values()) if (nd.tags) elements.push(nd);
+  for (const way of ways.values()) {
+    const geometry = geometryOf(way);
+    if (geometry) elements.push({ ...way, geometry });
+  }
+  for (const rel of relations.values()) {
+    const members = rel.members.map((m) => {
+      const way = m.type === 'way' ? ways.get(m.ref) : undefined;
+      return { ...m, geometry: way ? geometryOf(way) : undefined };
+    });
+    elements.push({ ...rel, members });
+  }
+  return { elements };
+}
+
+const round = (v) => Math.round(v * 10) / 10;
+function flatPoints(geometry) {
+  const out = [];
+  for (const g of geometry) {
+    const p = toLocal(g.lat, g.lon);
+    out.push(round(p.x), round(p.z));
+  }
+  return out;
+}
+
+/** Joins the outer member ways of a multipolygon into closed rings. */
+function outerRings(relation) {
+  const pieces = relation.members
+    .filter((m) => m.type === 'way' && m.role === 'outer' && m.geometry)
+    .map((m) => m.geometry.map((g) => [g.lat, g.lon]));
+  const rings = [];
+  const same = (a, b) => a[0] === b[0] && a[1] === b[1];
+  while (pieces.length) {
+    let ring = pieces.shift();
+    let grew = true;
+    while (!same(ring[0], ring[ring.length - 1]) && grew) {
+      grew = false;
+      for (let i = 0; i < pieces.length; i++) {
+        const p = pieces[i];
+        const end = ring[ring.length - 1];
+        if (same(p[0], end)) ring = ring.concat(p.slice(1));
+        else if (same(p[p.length - 1], end)) ring = ring.concat(p.slice(0, -1).reverse());
+        else continue;
+        pieces.splice(i, 1);
+        grew = true;
+        break;
+      }
+    }
+    if (same(ring[0], ring[ring.length - 1])) rings.push(ring.map(([lat, lon]) => ({ lat, lon })));
+  }
+  return rings;
+}
+
+const ROAD_KINDS = {
+  motorway: ['major', 14], trunk: ['major', 13], primary: ['major', 12], secondary: ['major', 11],
+  tertiary: ['minor', 9], unclassified: ['minor', 7], residential: ['minor', 7], living_street: ['minor', 6],
+  motorway_link: ['major', 8], trunk_link: ['major', 8], primary_link: ['major', 8], secondary_link: ['minor', 7],
+  tertiary_link: ['minor', 7], service: ['service', 4.5],
+  footway: ['path', 2], path: ['path', 2], pedestrian: ['path', 5], cycleway: ['path', 2.5], steps: ['path', 2], track: ['path', 3],
+};
+
+function footprintArea(geometry) {
+  let sum = 0;
+  const pts = geometry.map((g) => toLocal(g.lat, g.lon));
+  for (let i = 0; i < pts.length - 1; i++) sum += pts[i].x * pts[i + 1].z - pts[i + 1].x * pts[i].z;
+  return Math.abs(sum) / 2;
+}
+
+/** Height in meters: from the map if recorded, else a guess from the building's type and size. */
+function buildingHeight(tags, area) {
+  if (tags.height) {
+    const h = parseFloat(tags.height);
+    if (h > 0) return h;
+  }
+  if (tags['building:levels']) {
+    const l = parseFloat(tags['building:levels']);
+    if (l > 0) return l * 3.4 + 1;
+  }
+  const byType = {
+    house: 6.5, detached: 6.5, residential: 7, apartments: 11, garage: 3, garages: 3, shed: 3,
+    university: 15, college: 15, school: 9, dormitory: 16, commercial: 8, retail: 6.5, church: 12,
+    stadium: 25, hospital: 14, industrial: 8, warehouse: 8, roof: 4,
+  };
+  if (tags.building === 'yes' || tags.building === 'university' || tags.building === 'college') {
+    // Big footprints with no type are usually campus or commercial buildings.
+    const campus = tags.building !== 'yes';
+    if (area > 6000) return campus ? 20 : 14;
+    if (area > 2500) return campus ? 17 : 11;
+    if (area > 900) return campus ? 14 : 9;
+    if (tags.building === 'yes') return area < 120 ? 4 : 6.5;
+  }
+  return byType[tags.building] ?? 7;
+}
+
+function areaKind(tags) {
+  if (tags.natural === 'water' || tags.landuse === 'reservoir' || tags.landuse === 'basin') return 'water';
+  if (tags.leisure === 'pitch' || tags.leisure === 'track') return 'pitch';
+  if (tags.leisure === 'stadium') return null;
+  if (['park', 'garden', 'playground', 'golf_course', 'recreation_ground'].includes(tags.leisure)) return 'park';
+  if (['grass', 'meadow', 'village_green', 'cemetery', 'recreation_ground'].includes(tags.landuse)) return 'grass';
+  if (tags.landuse === 'forest' || tags.natural === 'wood' || tags.natural === 'scrub') return 'wood';
+  if (['farmland', 'farmyard', 'orchard'].includes(tags.landuse)) return 'farm';
+  if (tags.amenity === 'parking') return 'parking';
+  return null;
+}
+
+const PLACE_AMENITIES = new Set([
+  'restaurant', 'cafe', 'fast_food', 'bar', 'pub', 'ice_cream', 'pharmacy', 'bank',
+  'cinema', 'theatre', 'library', 'post_office', 'fuel', 'marketplace', 'arts_centre',
+]);
+/** Which tag says what kind of store or venue this is, if it is one. */
+function placeKey(tags) {
+  if (tags.shop) return 'shop';
+  if (tags.amenity && PLACE_AMENITIES.has(tags.amenity)) return 'amenity';
+  if (tags.tourism && tags.tourism !== 'information') return 'tourism';
+  if (tags.craft) return 'craft';
+  return undefined;
+}
+
+function placeEntry(tags, kindKey, lat, lon) {
+  const p = toLocal(lat, lon);
+  return {
+    n: tags.name, k: tags[kindKey], x: round(p.x), z: round(p.z),
+    ...(tags.opening_hours && { h: tags.opening_hours }),
+    ...(tags['addr:street'] && { a: [tags['addr:housenumber'], tags['addr:street']].filter(Boolean).join(' ') }),
+    ...((tags.website || tags['contact:website']) && { w: tags.website || tags['contact:website'] }),
+    ...((tags.phone || tags['contact:phone']) && { t: tags.phone || tags['contact:phone'] }),
+  };
+}
+
+function centroid(geometry) {
+  let lat = 0, lon = 0;
+  for (const g of geometry) { lat += g.lat; lon += g.lon; }
+  return { lat: lat / geometry.length, lon: lon / geometry.length };
+}
+
+const osm = await loadOsm();
+const roads = [], buildings = [], areas = [], waterways = [], rails = [], places = [];
+
+for (const el of osm.elements) {
+  const tags = el.tags ?? {};
+  if (el.type === 'node') {
+    const kindKey = placeKey(tags);
+    if (!tags.name || !kindKey) continue;
+    places.push(placeEntry(tags, kindKey, el.lat, el.lon));
+    continue;
+  }
+  if (el.type === 'relation') {
+    if (!tags.building) continue;
+    for (const ring of outerRings(el)) {
+      buildings.push({ p: flatPoints(ring), h: round(buildingHeight(tags, footprintArea(ring))), k: tags.building, ...(tags.name && { n: tags.name }) });
+    }
+    continue;
+  }
+  if (!el.geometry) continue;
+  if (tags.building) {
+    const b = { p: flatPoints(el.geometry), h: round(buildingHeight(tags, footprintArea(el.geometry))), k: tags.building };
+    if (tags.name) b.n = tags.name;
+    if (tags['building:colour']) b.c = tags['building:colour'];
+    if (tags['roof:shape']) b.r = tags['roof:shape'];
+    const kindKey = placeKey(tags);
+    if (tags.name && kindKey) {
+      // A store mapped as a whole building: also list it as a place.
+      const c = centroid(el.geometry);
+      places.push(placeEntry(tags, kindKey, c.lat, c.lon));
+    }
+    buildings.push(b);
+  } else if (tags.highway && ROAD_KINDS[tags.highway]) {
+    const [kind, width] = ROAD_KINDS[tags.highway];
+    if (tags.area === 'yes') continue;
+    roads.push({ k: kind, w: tags.lanes ? Math.max(width, parseFloat(tags.lanes) * 3.4) : width, p: flatPoints(el.geometry), ...(tags.name && { n: tags.name }), ...(tags.bridge === 'yes' && { b: 1 }) });
+  } else if (tags.waterway === 'river' || tags.waterway === 'stream') {
+    waterways.push({ w: tags.waterway === 'river' ? 9 : 3, p: flatPoints(el.geometry) });
+  } else if (tags.railway === 'rail' || tags.railway === 'abandoned') {
+    if (tags.railway === 'rail') rails.push({ p: flatPoints(el.geometry) });
+  } else {
+    const kind = areaKind(tags);
+    const g = el.geometry;
+    const closed = g.length > 3 && g[0].lat === g[g.length - 1].lat && g[0].lon === g[g.length - 1].lon;
+    if (kind && closed) areas.push({ k: kind, p: flatPoints(g) });
+  }
+}
+
+await mkdir('public/data', { recursive: true });
+const out = { attribution: '© OpenStreetMap contributors', roads, buildings, areas, waterways, rails, places };
+await writeFile('public/data/map.json', JSON.stringify(out));
+console.log(`roads ${roads.length}, buildings ${buildings.length}, areas ${areas.length}, waterways ${waterways.length}, rails ${rails.length}, places ${places.length}`);

@@ -1,0 +1,89 @@
+// Shapes of the data files built by the scripts in tools/.
+
+/** Flat list of points: x0, z0, x1, z1, … in map meters. */
+export type FlatPoints = number[];
+
+export interface MapRoad {
+  /** major | minor | service | path */
+  k: 'major' | 'minor' | 'service' | 'path';
+  w: number;
+  p: FlatPoints;
+  n?: string;
+  b?: 1;
+}
+
+export interface MapBuilding {
+  p: FlatPoints;
+  h: number;
+  k: string;
+  n?: string;
+  c?: string;
+  r?: string;
+}
+
+export interface MapArea {
+  k: 'water' | 'pitch' | 'park' | 'grass' | 'wood' | 'farm' | 'parking';
+  p: FlatPoints;
+}
+
+export interface MapPlace {
+  n: string;
+  k: string;
+  x: number;
+  z: number;
+  h?: string;
+  a?: string;
+  w?: string;
+  t?: string;
+}
+
+export interface MapData {
+  attribution: string;
+  roads: MapRoad[];
+  buildings: MapBuilding[];
+  areas: MapArea[];
+  waterways: { w: number; p: FlatPoints }[];
+  rails: { p: FlatPoints }[];
+  places: MapPlace[];
+}
+
+export interface TerrainInfo {
+  source: string;
+  spacing: number;
+  cols: number;
+  rows: number;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  baseHeight: number;
+  minHeight: number;
+  maxHeight: number;
+}
+
+export interface TransitRoute {
+  id: string;
+  name: string;
+  short: string;
+  color: string;
+  textColor: string;
+}
+
+export interface TransitData {
+  publisher: string;
+  version: string;
+  fetched: string;
+  routes: TransitRoute[];
+  shapes: Record<string, { p: FlatPoints; d: number[] }>;
+  stops: { id: string; name: string; x: number; z: number }[];
+  /** times: [stop index, seconds after midnight, distance along shape (-1 if unknown)] */
+  trips: { id: string; route: string; service: string; shape: string; headsign: string; block: string; times: [number, number, number][] }[];
+  services: { id: string; days: boolean[]; start: string; end: string }[];
+  exceptions: { service: string; date: string; added: boolean }[];
+}
+
+export async function loadJson<T>(url: string): Promise<T> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  return (await res.json()) as T;
+}

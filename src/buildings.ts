@@ -1,0 +1,166 @@
+import * as THREE from 'three';
+import type { MapBuilding } from './data';
+import { BUILDING_COLOURS, ROOF_COLOURS, buildingFamily } from './palette';
+import { hashString } from './random';
+import type { Terrain } from './terrain';
+
+export interface BuildingLayer {
+  mesh: THREE.Mesh;
+  /** For each triangle, which building (index into map.buildings) it belongs to. */
+  triangleOwner: Uint32Array;
+  /** For each building, its first triangle and how many it has. */
+  ranges: { start: number; count: number }[];
+}
+
+const UP = new THREE.Vector3(0, 1, 0);
+
+/**
+ * Extrudes every building footprint into a simple block sitting on the hills.
+ * Small houses get pitched (gable) roofs. All buildings share one mesh, so the
+ * whole town is a single draw call.
+ */
+export function buildBuildings(buildings: MapBuilding[], terrain: Terrain): BuildingLayer {
+  const positions: number[] = [];
+  const colours: number[] = [];
+  const owners: number[] = [];
+  const ranges: BuildingLayer['ranges'] = [];
+  const wall = new THREE.Color(), wallDark = new THREE.Color(), roof = new THREE.Color();
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), normal = new THREE.Vector3();
+
+  let owner = 0;
+  const addTriangle = (p: THREE.Vector3, q: THREE.Vector3, r: THREE.Vector3, colourP: THREE.Color, colourQ: THREE.Color, colourR: THREE.Color, facing: THREE.Vector3) => {
+    e1.subVectors(q, p);
+    e2.subVectors(r, p);
+    normal.crossVectors(e1, e2);
+    const flip = normal.dot(facing) < 0;
+    const verts = flip ? [p, r, q] : [p, q, r];
+    const cols = flip ? [colourP, colourR, colourQ] : [colourP, colourQ, colourR];
+    for (let i = 0; i < 3; i++) {
+      positions.push(verts[i].x, verts[i].y, verts[i].z);
+      colours.push(cols[i].r, cols[i].g, cols[i].b);
+    }
+    owners.push(owner);
+  };
+
+  buildings.forEach((building, index) => {
+    owner = index;
+    const startTriangle = owners.length;
+    const ring = footprint(building.p);
+    if (ring.length < 3) {
+      ranges.push({ start: startTriangle, count: 0 });
+      return;
+    }
+    const family = building.k === 'yes' && footprintArea(ring) > 600 ? 'commercial' : buildingFamily(building.k);
+    const seed = hashString(building.p.slice(0, 4).join(','));
+    const wallChoices = BUILDING_COLOURS[family];
+    const roofChoices = ROOF_COLOURS[family];
+    wall.setStyle(validColour(building.c) ?? wallChoices[seed % wallChoices.length]);
+    wallDark.copy(wall).multiplyScalar(0.72);
+    roof.setStyle(roofChoices[(seed >>> 8) % roofChoices.length]);
+
+    let minGround = Infinity, maxGround = -Infinity;
+    for (const [x, z] of ring) {
+      const g = terrain.heightAt(x, z);
+      minGround = Math.min(minGround, g);
+      maxGround = Math.max(maxGround, g);
+    }
+    const base = minGround - 0.6;
+    const gable = family === 'house' && ring.length === 4 && building.h < 12 ? gableShape(ring) : null;
+    const eaves = Math.max(minGround + building.h - (gable ? gable.rise : 0), maxGround + 2.4);
+
+    // Walls, wound so they face outward.
+    const outward = new THREE.Vector3();
+    for (let i = 0; i < ring.length; i++) {
+      const [x0, z0] = ring[i];
+      const [x1, z1] = ring[(i + 1) % ring.length];
+      outward.set(-(z1 - z0), 0, x1 - x0); // the ring runs anticlockwise seen from above, so this points out
+      a.set(x0, base, z0); b.set(x1, base, z1); c.set(x1, eaves, z1);
+      addTriangle(a, b, c, wallDark, wallDark, wall, outward);
+      b.set(x0, eaves, z0);
+      addTriangle(a, c, b, wallDark, wall, wall, outward);
+    }
+
+    if (gable) {
+      const ridge = eaves + gable.rise;
+      const [p0, p1, p2, p3] = gable.corners;
+      const ra = new THREE.Vector3(gable.ridgeA[0], ridge, gable.ridgeA[1]);
+      const rb = new THREE.Vector3(gable.ridgeB[0], ridge, gable.ridgeB[1]);
+      const v = (p: [number, number]) => new THREE.Vector3(p[0], eaves, p[1]);
+      const [v0, v1, v2, v3] = [v(p0), v(p1), v(p2), v(p3)];
+      // Two roof slopes…
+      addTriangle(v0, v1, ra, roof, roof, roof, UP);
+      addTriangle(v0, ra, rb, roof, roof, roof, UP);
+      addTriangle(v2, v3, rb, roof, roof, roof, UP);
+      addTriangle(v2, rb, ra, roof, roof, roof, UP);
+      // …and the triangular wall ends.
+      const centre = new THREE.Vector3((p0[0] + p2[0]) / 2, eaves, (p0[1] + p2[1]) / 2);
+      addTriangle(v1, v2, ra, wall, wall, wall, ra.clone().sub(centre).setY(0));
+      addTriangle(v3, v0, rb, wall, wall, wall, rb.clone().sub(centre).setY(0));
+    } else {
+      const contour = ring.map(([x, z]) => new THREE.Vector2(x, z));
+      const triangles = THREE.ShapeUtils.triangulateShape(contour, []);
+      for (const [i, j, k] of triangles) {
+        a.set(contour[i].x, eaves, contour[i].y);
+        b.set(contour[j].x, eaves, contour[j].y);
+        c.set(contour[k].x, eaves, contour[k].y);
+        addTriangle(a, b, c, roof, roof, roof, UP);
+      }
+    }
+    ranges.push({ start: startTriangle, count: owners.length - startTriangle });
+  });
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+  geometry.computeVertexNormals();
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = 'buildings';
+  return { mesh, triangleOwner: new Uint32Array(owners), ranges };
+}
+
+/** Footprint corners without the repeated closing point, anticlockwise seen from above (north up). */
+function footprint(p: number[]): [number, number][] {
+  const ring: [number, number][] = [];
+  for (let i = 0; i < p.length; i += 2) ring.push([p[i], p[i + 1]]);
+  const [fx, fz] = ring[0], [lx, lz] = ring[ring.length - 1];
+  if (ring.length > 1 && fx === lx && fz === lz) ring.pop();
+  // Shoelace sum in x/z: positive means clockwise seen from above (x east, z south, so north is up).
+  let sum = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
+    sum += x0 * z1 - x1 * z0;
+  }
+  if (sum > 0) ring.reverse();
+  return ring;
+}
+
+/** For a four-cornered house: where the roof ridge goes and how high it rises. */
+function gableShape(ring: [number, number][]) {
+  const len = (p: [number, number], q: [number, number]) => Math.hypot(q[0] - p[0], q[1] - p[1]);
+  const mid = (p: [number, number], q: [number, number]): [number, number] => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+  // Rotate the corners so the long walls are corners 0→1 and 2→3.
+  const corners = len(ring[0], ring[1]) >= len(ring[1], ring[2]) ? ring : [ring[1], ring[2], ring[3], ring[0]];
+  const shortSide = Math.min(len(corners[1], corners[2]), len(corners[3], corners[0]));
+  if (shortSide < 3) return null;
+  return {
+    corners: corners as [[number, number], [number, number], [number, number], [number, number]],
+    ridgeA: mid(corners[1], corners[2]),
+    ridgeB: mid(corners[3], corners[0]),
+    rise: Math.min(shortSide * 0.38, 3.2),
+  };
+}
+
+function footprintArea(ring: [number, number][]): number {
+  let sum = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
+    sum += x0 * z1 - x1 * z0;
+  }
+  return Math.abs(sum) / 2;
+}
+
+function validColour(colour?: string): string | undefined {
+  return colour && CSS.supports('color', colour) ? colour : undefined;
+}

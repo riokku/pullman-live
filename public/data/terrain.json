@@ -1,0 +1,15 @@
+{
+  "source": "USGS 3DEP 1 m lidar DEM, project WA_6County_A24 (2024)",
+  "spacing": 4,
+  "cols": 1355,
+  "rows": 1244,
+  "minX": -2708.7016235057245,
+  "maxX": 2707.2983764942755,
+  "minZ": -2487.150000000094,
+  "maxZ": 2484.849999999906,
+  "baseHeight": 696,
+  "centimetres": true,
+  "encoding": "predicted byte planes in a greyscale PNG (tools/terrain-codec.mjs)",
+  "minHeight": 696.83,
+  "maxHeight": 829.24
+}
