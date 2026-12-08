@@ -75,7 +75,8 @@ uniform float uRealAmount;`)
     const want = close && sunUp ? 1 : 0;
     this.fade += THREE.MathUtils.clamp(want - this.fade, -dt * 2, dt * 2);
     // Sun low in the sky: long, softer shadows.
-    const strength = THREE.MathUtils.smoothstep(dayNight.altitude, 2, 12);
+    // Shadows fade under cloud, when the sun is hidden.
+    const strength = THREE.MathUtils.smoothstep(dayNight.altitude, 2, 12) * (1 - 0.85 * Math.max(dayNight.cloudiness, dayNight.haze));
     this.sun.shadow.intensity = 0.8 * this.fade * strength;
     this.uniforms.uRealAmount.value = this.fade * strength;
     this.uniforms.uRealCentre.value.set(target.x, target.z);

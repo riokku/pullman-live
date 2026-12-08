@@ -10,8 +10,9 @@ Runs in any modern browser, on phones and computers. Built with Three.js.
 Also: a trip planner, search, "open now" filters, nearby stops, a guided tour,
 share links, real day and night with the sun in the right place, seasons and
 snow, street names, made-up traffic and people for atmosphere, keyboard
-controls, a plain arrivals list for screen readers, and it can be installed as
-an app that opens without a connection.
+controls, a plain arrivals list for screen readers, live weather (rain, snow,
+fog and clouds from Pullman's airport weather station), and it can be installed
+as an app that opens without a connection.
 
 ![Pullman Live, looking over downtown toward the WSU campus](docs/screenshots/overview.jpg)
 
@@ -32,6 +33,7 @@ an app that opens without a connection.
 | Streets, buildings, parks, shops | © OpenStreetMap contributors | ODbL 1.0, credit shown on the map |
 | Bus routes, stops and timetable | Pullman Transit's published GTFS feed (GMV Syncromatics) | Public feed; we're confirming terms with the city |
 | Live bus positions | Pullman Transit's GTFS Realtime feed (GMV Syncromatics) | As above |
+| Weather | National Weather Service observations at the Pullman–Moscow airport (station KPUW), via api.weather.gov | Public domain (US Government) |
 | Trees | Placed by the map itself where trees are likely (OpenStreetMap doesn't list individual trees) | — |
 | Landmark models (Bryan Hall) | Modelled for this project in Blender; sources in `assets/landmarks/`, listed in `assets/LICENSES.csv` | CC0 1.0 |
 
@@ -105,7 +107,8 @@ src/            The map (runs in the browser)
   streetNames.ts  Street name labels
   ambient.ts, details.ts   Made-up cars, people and birds, and sparkling water
   keyboardMap.ts  Keyboard controls
-worker/         The web server (Cloudflare Worker): serves the site and passes the live feed through
+  weather.ts, weatherEffects.ts   Live weather: reading it, and rain, snow, fog and clouds on the map
+worker/         The web server (Cloudflare Worker): serves the site and passes the live bus feeds and weather through
 tools/          Scripts that download and prepare the map data
 public/data/    The prepared map data
 public/models/  Landmark models the map loads (glTF, Meshopt-compressed)
