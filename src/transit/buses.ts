@@ -5,8 +5,8 @@ import type { TransitData, TransitRoute } from '../data';
 import { RibbonBuilder } from '../ribbons';
 import type { Terrain } from '../terrain';
 import { decodeVehiclePositions, type LiveVehicle } from './gtfsRealtime';
-import { Predictions } from './predictions';
-import { Schedule, pointAlong } from './schedule';
+import { Predictions, type Arrival } from './predictions';
+import { Schedule, pointAlong, stopsAhead } from './schedule';
 import { ServiceAlerts } from './alerts';
 import { planGlide, projectOntoShape, type ShapeLine } from './track';
 
@@ -312,6 +312,24 @@ export class BusLayer {
       return bus.distanceOn(this.data.trips[bus.info.tripIndex].shape);
     }
     return undefined;
+  }
+
+  /**
+   * The stops a bus will reach next on its trip, with when it gets to each
+   * (live where Pullman Transit has predictions). Empty when its trip isn't known
+   * or it's finishing its run.
+   */
+  nextStops(object: THREE.Object3D, count: number): { stopIndex: number; arrival: Arrival }[] {
+    const tripIndex = this.busFor(object)?.tripIndex;
+    if (tripIndex === undefined) return [];
+    const times = this.data.trips[tripIndex].times;
+    const distance = this.distanceAlong(object);
+    const byPlace = distance !== undefined ? stopsAhead(times, distance, count) : null;
+    // Off its route line, or no distances in the timetable: go by the clock instead.
+    const ahead = byPlace ?? times.map((_, i) => i)
+      .filter((i) => this.predictions.forTripStop(tripIndex, i).secondsAway > -30)
+      .slice(0, count);
+    return ahead.map((timeIndex) => ({ stopIndex: times[timeIndex][0], arrival: this.predictions.forTripStop(tripIndex, timeIndex) }));
   }
 
   get busObjects(): THREE.Object3D[] {

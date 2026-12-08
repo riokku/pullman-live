@@ -149,8 +149,16 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3f2; }
   background: var(--ink); color: #fff; box-shadow: var(--shadow); cursor: pointer; white-space: nowrap;
 }
 .follow-pill[hidden] { display: none; }
+.follow-pill {
+  display: grid; grid-template-columns: auto auto; column-gap: 12px; align-items: center; text-align: left;
+  border-radius: 18px; max-width: calc(100vw - 24px);
+}
+.follow-title { grid-column: 1; }
+.follow-next { grid-column: 1; font-size: 12px; font-weight: 500; opacity: 0.85; overflow: hidden; text-overflow: ellipsis; }
+.follow-stop { grid-column: 2; grid-row: 1 / span 2; font-size: 20px; line-height: 1; opacity: 0.8; }
 @media (max-width: 640px) {
-  .follow-pill { top: auto; bottom: calc(80px + env(safe-area-inset-bottom)); }
+  /* Just above the clock button, which sits at the bottom right. */
+  .follow-pill { top: auto; bottom: calc(138px + env(safe-area-inset-bottom)); }
 }
 .card button.button { border: 0; width: 100%; font-family: inherit; cursor: pointer; margin-top: 10px; }
 

@@ -12,7 +12,7 @@ import { Terrain } from './terrain';
 import { BusLayer } from './transit/buses';
 import { plantTrees } from './trees';
 import { Picker } from './picking';
-import { Hud } from './hud';
+import { Hud, arrivalWords } from './hud';
 import { BusFollower } from './follow';
 import { PlanLayer } from './plan/planLayer';
 import { TripPlanner } from './plan/planner';
@@ -178,9 +178,37 @@ async function start(): Promise<void> {
     const bus = buses.busObjectOf(part);
     if (bus) follower.start(bus);
   };
+  // While following, the pill names the bus and its next stop, kept current.
+  let followTimer = 0;
+  let predictionsTimer = 0;
+  const showFollowPill = (object: THREE.Object3D) => {
+    const route = buses.busFor(object)?.route?.name;
+    const next = buses.nextStops(object, 1)[0];
+    const title = document.createElement('span');
+    title.className = 'follow-title';
+    title.textContent = route ? `Following the ${route} bus` : 'Following the bus';
+    const stop = document.createElement('span');
+    stop.className = 'follow-next';
+    stop.textContent = next
+      ? `Next stop: ${transit.stops[next.stopIndex].name}${arrivalWords(next.arrival) === 'now' ? ', arriving now' : ` ${arrivalWords(next.arrival)}`}`
+      : 'Finishing its run';
+    const close = document.createElement('span');
+    close.className = 'follow-stop';
+    close.setAttribute('aria-hidden', 'true');
+    close.textContent = '×';
+    followPill.replaceChildren(title, stop, close);
+    followPill.setAttribute('aria-label', `${title.textContent}. ${stop.textContent}. Stop following.`);
+  };
   follower.onChange = (object) => {
+    clearInterval(followTimer);
+    clearInterval(predictionsTimer);
     followPill.hidden = !object;
-    if (object) followPill.textContent = `Following the ${buses.busFor(object)?.route?.name ?? ''} bus · Stop`.replace('the  bus', 'the bus');
+    if (!object) return;
+    showFollowPill(object);
+    followTimer = window.setInterval(() => showFollowPill(object), 5_000);
+    const refresh = () => void buses.predictions.refresh().then(() => showFollowPill(object));
+    refresh();
+    predictionsTimer = window.setInterval(refresh, 30_000);
   };
   followPill.addEventListener('click', () => follower.stop());
   const streets = new StreetGraph(map.roads);
