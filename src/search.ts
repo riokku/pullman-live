@@ -16,12 +16,16 @@ export class SearchIndex {
   private readonly items: (SearchResult & { text: string })[] = [];
 
   constructor(map: MapData, transit: TransitData) {
+    const placeNames = new Set<string>();
     map.places.forEach((p, index) => {
       const kind = prettyKind(p.k);
-      this.items.push({ kind: 'place', index, label: p.n, detail: [kind, p.a].filter(Boolean).join(' · '), x: p.x, z: p.z, text: `${p.n} ${kind} ${placeCategory(p.k).label} ${p.a ?? ''}`.toLowerCase() });
+      placeNames.add(p.n.toLowerCase());
+      const extra = EXTRA_WORDS[p.k] ?? '';
+      this.items.push({ kind: 'place', index, label: p.n, detail: [kind, p.a].filter(Boolean).join(' · '), x: p.x, z: p.z, text: `${p.n} ${kind} ${extra} ${placeCategory(p.k).label} ${p.a ?? ''}`.toLowerCase() });
     });
     map.buildings.forEach((b, index) => {
-      if (!b.n) return;
+      // A building named after the shop inside it would only repeat the shop.
+      if (!b.n || placeNames.has(b.n.toLowerCase())) return;
       const { x, z } = centroid(b.p);
       this.items.push({ kind: 'building', index, label: b.n, detail: 'Building', x, z, text: b.n.toLowerCase() });
     });
@@ -49,6 +53,32 @@ export class SearchIndex {
     return scored.slice(0, limit).map(({ item }) => ({ kind: item.kind, index: item.index, label: item.label, detail: item.detail, x: item.x, z: item.z }));
   }
 }
+
+/** Everyday words people search with that the map's kinds don't say. */
+const EXTRA_WORDS: Record<string, string> = {
+  cafe: 'coffee espresso latte',
+  fast_food: 'food burger quick',
+  restaurant: 'food dinner lunch eat',
+  bar: 'drinks beer',
+  pub: 'drinks beer',
+  pharmacy: 'drugstore medicine',
+  supermarket: 'groceries food',
+  convenience: 'snacks groceries',
+  fuel: 'gas petrol',
+  library: 'books',
+  bank: 'atm money',
+  hairdresser: 'haircut barber salon',
+  ice_cream: 'dessert',
+  bakery: 'bread pastry dessert',
+  hotel: 'stay lodging',
+  motel: 'stay lodging hotel',
+  brewery: 'beer drinks',
+  car_repair: 'mechanic auto',
+  books: 'bookstore',
+  clothes: 'clothing',
+  second_hand: 'thrift used',
+  theatre: 'movies show',
+};
 
 function centroid(p: number[]): { x: number; z: number } {
   let x = 0, z = 0;

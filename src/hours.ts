@@ -25,3 +25,68 @@ export function friendlyHours(hours: string): string {
     .map((rule) => (/^\d/.test(rule) ? `Every day ${rule}` : rule))
     .join('\n');
 }
+
+const DAY_CODES = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+
+/**
+ * Whether a place is open at a time, from its OpenStreetMap opening hours.
+ * `weekday` is 0 for Sunday; `minutes` is minutes after midnight.
+ * Undefined when the hours use something this doesn't understand (like "sunrise").
+ */
+export function isOpenAt(hours: string, weekday: number, minutes: number): boolean | undefined {
+  const week = parseWeek(hours);
+  if (!week) return undefined;
+  if (week[weekday].some(([a, b]) => a <= minutes && minutes < b)) return true;
+  // Late opening from the day before, like "Fri 17:00-02:00".
+  const yesterday = week[(weekday + 6) % 7];
+  return yesterday.some(([a, b]) => b > 1440 && a <= minutes + 1440 && minutes + 1440 < b);
+}
+
+/** Each day's opening times as [start, end) minutes; an end past 1440 runs into the next day. */
+function parseWeek(hours: string): [number, number][][] | null {
+  const text = hours.trim();
+  if (text === '24/7') return Array.from({ length: 7 }, () => [[0, 1440] as [number, number]]);
+  const week: [number, number][][] = Array.from({ length: 7 }, () => []);
+  // Rules are split by ";" — and sometimes by ", " before the next set of days.
+  const rules = text.split(/;|,\s*(?=(?:Mo|Tu|We|Th|Fr|Sa|Su|PH)\b)/).map((r) => r.trim()).filter(Boolean);
+  for (const rule of rules) {
+    const match = /^((?:(?:Mo|Tu|We|Th|Fr|Sa|Su|PH)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?,?)+)?\s*(.*)$/.exec(rule);
+    if (!match) return null;
+    const [, daySpec, timeSpec] = match;
+    const days = daySpec ? parseDays(daySpec) : [0, 1, 2, 3, 4, 5, 6];
+    if (!days) return null;
+    if (daySpec && /^PH\b/.test(daySpec) && days.length === 0) continue; // public holidays only
+    const times = timeSpec.trim();
+    let intervals: [number, number][] = [];
+    if (/^(off|closed)$/i.test(times)) intervals = [];
+    else if (times === '24/7' || times === '') intervals = [[0, 1440]];
+    else {
+      for (const range of times.split(',')) {
+        const t = /^(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})\+?$/.exec(range.trim());
+        if (!t) return null;
+        const start = Number(t[1]) * 60 + Number(t[2]);
+        let end = Number(t[3]) * 60 + Number(t[4]);
+        if (end <= start) end += 1440;
+        intervals.push([start, end]);
+      }
+    }
+    // A later rule replaces earlier ones for the days it names.
+    for (const d of days) week[d] = intervals;
+  }
+  return week;
+}
+
+function parseDays(spec: string): number[] | null {
+  const days = new Set<number>();
+  for (const part of spec.split(',').filter(Boolean)) {
+    if (part === 'PH') continue;
+    const [a, b] = part.split('-');
+    const from = DAY_CODES.indexOf(a), to = b ? DAY_CODES.indexOf(b) : from;
+    if (from < 0 || to < 0) return null;
+    for (let d = from; ; d = (d + 1) % 7) {
+      days.add(d);
+      if (d === to) break;
+    }
+  }
+  return [...days];
+}

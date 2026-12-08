@@ -19,6 +19,7 @@ import { TripPlanner } from './plan/planner';
 import { PlannerUi } from './plan/plannerUi';
 import { StreetGraph } from './plan/streets';
 import { SearchIndex } from './search';
+import { SearchBox } from './searchBox';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -113,10 +114,18 @@ async function start(): Promise<void> {
   const streets = new StreetGraph(map.roads);
   const planLayer = new PlanLayer(transit, terrain);
   scene.add(planLayer.group);
+  const searchIndex = new SearchIndex(map, transit);
   const planner = new PlannerUi(
     { showPanel: (root, onClose) => hud.showPanel(root, onClose), flyTo: (x, z, distance) => hud.onFlyTo?.(x, z, distance) },
-    new TripPlanner(transit, buses.schedule, streets), planLayer, new SearchIndex(map, transit), transit, buses.predictions,
+    new TripPlanner(transit, buses.schedule, streets), planLayer, searchIndex, transit, buses.predictions,
   );
+  const searchBox = new SearchBox(searchIndex);
+  document.querySelector('.top-actions')!.prepend(searchBox.root);
+  searchBox.onChoose = (result) => {
+    // Open the card first, so the glide can aim around it.
+    hud.open({ kind: result.kind, index: result.index });
+    hud.onFlyTo?.(result.x, result.z, result.kind === 'building' ? 300 : 220);
+  };
   hud.onDirections = (to) => planner.open({ to });
   document.getElementById('plan-button')!.addEventListener('click', () => planner.open());
   hud.onFlyTo = (x, z, distance) => {
