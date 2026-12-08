@@ -2,6 +2,7 @@ import type { BusLayer } from './transit/buses';
 import type { StreetGraph } from './plan/streets';
 import { WALK_SPEED } from './plan/streets';
 import { clockTime, noBusesWords, pullmanNow } from './transit/schedule';
+import { leaveFor, tooSoon } from './transit/catchBus';
 
 interface Host {
   showPanel(root: HTMLElement, onClose: () => void): void;
@@ -73,23 +74,51 @@ export class NearbyStops {
       button.append(name, walkText);
       const next = document.createElement('span');
       next.className = 'nearby-next';
-      const arrivals = this.buses.predictions.upcomingAt(index, 3).filter((a) => !a.notStopping);
+      // A few extra buses, in case the next ones come too soon to walk to.
+      const upcoming = this.buses.predictions.upcomingAt(index, 6).filter((a) => !a.notStopping);
+      const arrivals = upcoming.slice(0, 3);
+      const walkSeconds = metres / WALK_SPEED;
       if (!arrivals.length) {
         const { ranToday, next: later } = this.buses.schedule.laterService(index);
         next.textContent = noBusesWords(ranToday, later);
       }
+      const when = (secondsAway: number) => {
+        const minutes = Math.round(secondsAway / 60);
+        return minutes <= 0 ? 'now' : minutes < 60 ? `${minutes} min` : clockTime(now.seconds + secondsAway);
+      };
       for (const a of arrivals) {
         const route = this.buses.routeOfTrip(a.tripIndex);
         const item = document.createElement('span');
         item.className = 'nearby-bus';
         const dot = document.createElement('i');
         dot.style.background = route?.color ?? '#999';
-        const minutes = Math.round(a.secondsAway / 60);
-        item.append(dot, `${route?.name ?? 'Bus'} ${minutes <= 0 ? 'now' : minutes < 60 ? `${minutes} min` : clockTime(now.seconds + a.secondsAway)}${a.live ? ' •' : ''}`);
+        item.append(dot, `${route?.name ?? 'Bus'} ${when(a.secondsAway)}${a.live ? ' •' : ''}`);
         item.title = a.live ? 'Live time' : 'Timetable time';
+        if (tooSoon(a.secondsAway, walkSeconds)) {
+          item.classList.add('missed');
+          item.title += ': too soon to walk there';
+        }
         next.append(item);
       }
       button.append(next);
+      // "Leave in 4 min for the Blue, due in 10 min": the walk worked out for you.
+      const catchable = leaveFor(upcoming.map((a) => a.secondsAway), walkSeconds);
+      if (catchable && catchable.leaveIn < 3600) {
+        const bus = upcoming[catchable.bus];
+        const route = this.buses.routeOfTrip(bus.tripIndex)?.name ?? 'bus';
+        const minutes = Math.round(bus.secondsAway / 60);
+        const due = minutes < 60 ? `due in ${minutes} min` : `due at ${clockTime(now.seconds + bus.secondsAway)}`;
+        const leave = document.createElement('span');
+        leave.className = 'nearby-leave';
+        const leaveMinutes = Math.floor(catchable.leaveIn / 60);
+        if (leaveMinutes <= 0) {
+          leave.classList.add('now');
+          leave.textContent = `Leave now for the ${route}, ${due}`;
+        } else {
+          leave.textContent = `Leave in ${leaveMinutes} min for the ${route}, ${due}`;
+        }
+        button.append(leave);
+      }
       button.addEventListener('click', () => this.host.openStop(index));
       li.append(button);
       list.append(li);
@@ -97,7 +126,7 @@ export class NearbyStops {
     const note = document.createElement('p');
     note.className = 'note';
     note.textContent = nearest.length
-      ? '• marks a live time. Your location stays on your device.'
+      ? '• marks a live time. Leave times allow a minute to spare; faded buses come too soon to walk to. Your location stays on your device.'
       : 'No bus stops within a 20-minute walk. Your location stays on your device.';
     this.root.replaceChildren(h, ...(nearest.length ? [list] : []), note);
   }
