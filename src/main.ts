@@ -263,7 +263,11 @@ async function start(): Promise<void> {
   document.getElementById('list-button')!.addEventListener('click', openArrivals);
   // "My stops" shows up once a stop has been saved.
   const myStopsButton = document.getElementById('my-stops-button') as HTMLButtonElement;
-  const showMyStopsButton = () => { myStopsButton.hidden = hud.myStops.saved.length === 0; };
+  const showMyStopsButton = () => {
+    myStopsButton.hidden = hud.myStops.saved.length === 0;
+    const ids = new Set(hud.myStops.saved);
+    buses.markSavedStops(new Set(transit.stops.flatMap((s, i) => (ids.has(s.id) ? [i] : []))));
+  };
   hud.myStops.onChange = showMyStopsButton;
   showMyStopsButton();
   myStopsButton.addEventListener('click', openMyStops);
