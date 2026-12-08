@@ -29,6 +29,7 @@ import { buildStreetLights, DayNight } from './dayNight';
 import { TimeControl } from './timeControl';
 import { Seasons, seasonFor } from './seasons';
 import { SunShadows } from './sunShadows';
+import { buildStreetNames } from './streetNames';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -108,6 +109,9 @@ async function start(): Promise<void> {
   document.body.append(timeControl.root);
   const lightScale = (streetLights.material as THREE.ShaderMaterial).uniforms.uScale;
   lightScale.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y / 2;
+
+  const streetNames = buildStreetNames(map, terrain);
+  scene.add(streetNames);
 
   const places = new PlacePins(map.places, terrain);
   scene.add(places.mesh);
@@ -247,6 +251,7 @@ async function start(): Promise<void> {
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
     lightScale.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y / 2;
+    (streetNames.material as THREE.ShaderMaterial).uniforms.uPixel.value = 2 / innerHeight;
   });
 
   const timer = new THREE.Timer();
