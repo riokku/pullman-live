@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { TerrainInfo } from './data';
-import { decodeHeights } from './terrainCodec';
+import { decodeHeights, readGreyscalePng } from './terrainCodec';
 
 /**
  * The ground: a height grid from the USGS lidar scan, turned into a mesh.
@@ -30,11 +30,11 @@ export class Terrain {
 
   /** Loads the height grid, keeping every `every`-th sample for the mesh. */
   static async load(every: number): Promise<Terrain> {
-    const [info, bin] = await Promise.all([
+    const [info, png] = await Promise.all([
       fetch('data/terrain.json').then((r) => r.json() as Promise<TerrainInfo>),
-      fetch('data/terrain.bin').then((r) => r.arrayBuffer()),
+      fetch('data/terrain.png').then((r) => r.arrayBuffer()),
     ]);
-    return new Terrain(info, decodeHeights(new Uint8Array(bin), info.cols), every);
+    return new Terrain(info, decodeHeights(await readGreyscalePng(png), info.cols), every);
   }
 
   get minX(): number { return this.info.minX; }

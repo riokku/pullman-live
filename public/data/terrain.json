@@ -9,7 +9,7 @@
   "maxZ": 2484.849999999906,
   "baseHeight": 696,
   "centimetres": true,
-  "encoding": "planar-predicted byte planes (tools/terrain-codec.mjs)",
+  "encoding": "predicted byte planes in a greyscale PNG (tools/terrain-codec.mjs)",
   "minHeight": 696.83,
   "maxHeight": 829.24
 }

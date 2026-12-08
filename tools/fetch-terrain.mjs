@@ -1,6 +1,6 @@
 // Builds the map's height grid from the USGS 3DEP 1-metre lidar elevation
 // model (project WA_6County_A24, flown in 2024: bare earth, buildings and
-// trees removed). Writes public/data/terrain.bin + terrain.json.
+// trees removed). Writes public/data/terrain.png + terrain.json.
 //
 // The lidar tile is 283 MB, so it is downloaded once into tools/.cache.
 import { writeFile, mkdir } from 'node:fs/promises';
@@ -10,7 +10,7 @@ import { pipeline } from 'node:stream/promises';
 import { fromFile } from 'geotiff';
 import { AREA, toLocal } from './area.mjs';
 import { toUtm } from './utm.mjs';
-import { encodeHeights } from './terrain-codec.mjs';
+import { encodeHeights, toPng } from './terrain-codec.mjs';
 
 const LIDAR_URL =
   'https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/WA_6County_A24/TIFF/USGS_1M_11_x48y518_WA_6County_A24.tif';
@@ -99,13 +99,13 @@ const packed = new Uint16Array(heights.length);
 for (let i = 0; i < heights.length; i++) packed[i] = Math.round((heights[i] - base) * 100);
 
 await mkdir('public/data', { recursive: true });
-await writeFile('public/data/terrain.bin', encodeHeights(packed, cols));
+await writeFile('public/data/terrain.png', await toPng(encodeHeights(packed, cols), cols));
 await writeFile('public/data/terrain.json', JSON.stringify({
   source: 'USGS 3DEP 1 m lidar DEM, project WA_6County_A24 (2024)',
   spacing: SPACING, cols, rows,
   minX: sw.x, maxX: sw.x + (cols - 1) * SPACING,
   minZ: ne.z, maxZ: ne.z + (rows - 1) * SPACING,
-  baseHeight: base, centimetres: true, encoding: 'planar-predicted byte planes (tools/terrain-codec.mjs)',
+  baseHeight: base, centimetres: true, encoding: 'predicted byte planes in a greyscale PNG (tools/terrain-codec.mjs)',
   minHeight: Math.round(min * 100) / 100, maxHeight: Math.round(max * 100) / 100,
 }, null, 2));
 console.log(`terrain ${cols}x${rows} at ${SPACING} m, heights ${min.toFixed(2)}..${max.toFixed(2)} m, ${missing} gaps filled`);
