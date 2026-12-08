@@ -1052,7 +1052,7 @@ function openingNow(hours: string | undefined): HTMLElement[] {
   const line = openingLine(hours, now.weekday, Math.floor(now.seconds / 60));
   if (!line) return [];
   const p = document.createElement('p');
-  p.className = `open-now ${line.open ? 'is-open' : 'is-closed'}`;
+  p.className = `open-now ${line.soon ? 'is-soon' : line.open ? 'is-open' : 'is-closed'}`;
   p.textContent = line.text;
   return [p];
 }
