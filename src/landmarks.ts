@@ -49,6 +49,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Indoor Batting Facility', model: 'models/landmarks/indoor_batting_facility.glb', x: 1728.43, z: -410.83, rotationDegrees: 0 },
   { name: 'Old City Hall', model: 'models/landmarks/old_city_hall.glb', x: -191.37, z: 257.82, rotationDegrees: 0 },
   { name: 'Pullman Police Department', model: 'models/landmarks/pullman_police_department.glb', x: -191.98, z: 300.62, rotationDegrees: 0 },
+  { name: 'Pullman Depot Heritage Center', model: 'models/landmarks/pullman_depot_heritage_center.glb', x: -180.56, z: -56.48, rotationDegrees: 0 },
 ];
 
 const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));

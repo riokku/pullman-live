@@ -1,8 +1,9 @@
 import type { SearchIndex, SearchResult } from './search';
 
 /**
- * The "Search Pullman" box: type a shop, building or stop, pick one, and the map
- * glides there and opens its card. Press "/" anywhere to jump into it.
+ * The "Search Pullman" box: type a shop, building, stop or bus route, pick one,
+ * and the map glides there and opens its card (a route lights up instead).
+ * Press "/" anywhere to jump into it.
  */
 export class SearchBox {
   readonly root: HTMLElement;
@@ -45,7 +46,7 @@ export class SearchBox {
   }
 
   private suggest(): void {
-    this.results = this.index.search(this.input.value, 8);
+    this.results = this.index.search(this.input.value, 8, { routes: true });
     this.active = -1;
     this.list.replaceChildren(...this.results.map((result, i) => {
       const li = document.createElement('li');
@@ -54,8 +55,15 @@ export class SearchBox {
       const button = document.createElement('button');
       button.type = 'button';
       button.tabIndex = -1;
-      const icon = result.kind === 'stop' ? '🚏' : result.kind === 'building' ? '🏛' : '📍';
+      const icon = result.kind === 'stop' ? '🚏' : result.kind === 'building' ? '🏛' : result.kind === 'route' ? '🚌' : '📍';
       button.innerHTML = `<span aria-hidden="true">${icon}</span> `;
+      if (result.colour) {
+        const chip = document.createElement('span');
+        chip.className = 'search-route-chip';
+        chip.style.background = result.colour;
+        chip.setAttribute('aria-hidden', 'true');
+        button.append(chip);
+      }
       button.append(result.label);
       const detail = document.createElement('small');
       detail.textContent = result.detail;

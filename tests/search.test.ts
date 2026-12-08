@@ -28,6 +28,14 @@ describe('SearchIndex', () => {
     expect(results.filter((r) => r.kind === 'stop' && r.label === 'Transfer Station')).toHaveLength(1);
   });
 
+  it('finds bus routes in the search box, but not for the trip planner', () => {
+    const blue = transit.routes.find((r) => r.name === 'Blue')!;
+    const results = index.search('blue', 8, { routes: true });
+    expect(results[0]).toMatchObject({ kind: 'route', label: 'Blue', routeId: blue.id, detail: 'Bus route' });
+    expect(index.search('blue route', 8, { routes: true })[0].kind).toBe('route');
+    expect(index.search('blue').some((r) => r.kind === 'route')).toBe(false);
+  });
+
   it('needs every word typed to match', () => {
     expect(index.search('coffee zzzz')).toEqual([]);
   });
