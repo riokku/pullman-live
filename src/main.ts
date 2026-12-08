@@ -30,6 +30,8 @@ import { TimeControl } from './timeControl';
 import { Seasons, seasonFor } from './seasons';
 import { SunShadows } from './sunShadows';
 import { buildStreetNames } from './streetNames';
+import { AmbientLife } from './ambient';
+import { pullmanNow } from './transit/schedule';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -112,6 +114,10 @@ async function start(): Promise<void> {
 
   const streetNames = buildStreetNames(map, terrain);
   scene.add(streetNames);
+
+  // Cars and people out and about (just for life; not real data, not clickable).
+  const ambient = new AmbientLife(map, terrain, isTouchDevice);
+  scene.add(ambient.group);
 
   const places = new PlacePins(map.places, terrain);
   scene.add(places.mesh);
@@ -269,6 +275,7 @@ async function start(): Promise<void> {
     planLayer.update(camera);
     locator.update(camera);
     sunShadows?.update(dt, controls.target, camera, dayNight);
+    ambient.update(dt, pullmanNow(dayNight.time).seconds / 3600, controls.target, camera.position.distanceTo(controls.target));
     renderer.render(scene, camera);
   });
 

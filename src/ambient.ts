@@ -1,0 +1,220 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { MapData } from './data';
+import { seededRandom } from './random';
+import type { Terrain } from './terrain';
+
+/** A network of lines to wander along, joined where they share a point. */
+class Network {
+  readonly xz: number[] = [];
+  readonly next: number[][] = [];
+
+  constructor(lines: number[][]) {
+    const index = new Map<string, number>();
+    const node = (x: number, z: number) => {
+      const key = `${x},${z}`;
+      let i = index.get(key);
+      if (i === undefined) {
+        i = this.xz.length / 2;
+        index.set(key, i);
+        this.xz.push(x, z);
+        this.next.push([]);
+      }
+      return i;
+    };
+    for (const p of lines) {
+      let prev = -1;
+      for (let i = 0; i < p.length; i += 2) {
+        const n = node(p[i], p[i + 1]);
+        if (prev >= 0 && prev !== n) {
+          this.next[prev].push(n);
+          this.next[n].push(prev);
+        }
+        prev = n;
+      }
+    }
+  }
+}
+
+interface Walker { from: number; to: number; along: number; length: number; speed: number; heading: number; age: number }
+
+/**
+ * Things that wander the map on their own, just for life: cars on the
+ * streets and people on the paths. They're not clickable and aren't real data.
+ */
+class Wanderers {
+  readonly mesh: THREE.InstancedMesh;
+  private readonly walkers: Walker[] = [];
+  private readonly rand = seededRandom(99);
+  private readonly m = new THREE.Matrix4();
+  private readonly q = new THREE.Quaternion();
+  private readonly p = new THREE.Vector3();
+  private readonly s = new THREE.Vector3(1, 1, 1);
+  private readonly up = new THREE.Vector3(0, 1, 0);
+  /** how many are out right now (fewer at night) */
+  active = 1;
+
+  constructor(
+    private readonly net: Network,
+    geometry: THREE.BufferGeometry,
+    colours: string[],
+    count: number,
+    speed: [number, number],
+    /** how far to the right of the line to stay, like driving on the right */
+    private readonly keepRight: number,
+    private readonly lift: number,
+    private readonly terrain: Terrain,
+  ) {
+    this.mesh = new THREE.InstancedMesh(geometry, new THREE.MeshLambertMaterial({ flatShading: true }), count);
+    this.mesh.frustumCulled = false;
+    this.mesh.raycast = () => {}; // never picked by taps or clicks
+    const colour = new THREE.Color();
+    // Start everyone on a random line, spread out along it.
+    const linked = net.next.map((n, i) => (n.length ? i : -1)).filter((i) => i >= 0);
+    for (let i = 0; i < count; i++) {
+      const from = linked[Math.floor(this.rand() * linked.length)];
+      const to = net.next[from][Math.floor(this.rand() * net.next[from].length)];
+      const w: Walker = { from, to, along: 0, length: 0, speed: speed[0] + this.rand() * (speed[1] - speed[0]), heading: 0, age: 1 };
+      this.startEdge(w, from, to);
+      w.along = this.rand() * w.length;
+      w.heading = this.edgeHeading(w);
+      this.walkers.push(w);
+      this.mesh.setColorAt(i, colour.set(colours[Math.floor(this.rand() * colours.length)]));
+    }
+  }
+
+  private startEdge(w: Walker, from: number, to: number): void {
+    const xz = this.net.xz;
+    w.from = from;
+    w.to = to;
+    w.along = 0;
+    w.length = Math.hypot(xz[to * 2] - xz[from * 2], xz[to * 2 + 1] - xz[from * 2 + 1]) || 0.01;
+  }
+
+  private edgeHeading(w: Walker): number {
+    const xz = this.net.xz;
+    return Math.atan2(xz[w.to * 2] - xz[w.from * 2], xz[w.to * 2 + 1] - xz[w.from * 2 + 1]);
+  }
+
+  /** Moves someone who wandered too far to a random spot near the middle of the view. */
+  private respawn(w: Walker, cx: number, cz: number, radius: number): void {
+    const xz = this.net.xz;
+    for (let tries = 0; tries < 40; tries++) {
+      const n = Math.floor(this.rand() * this.net.next.length);
+      if (!this.net.next[n].length || Math.hypot(xz[n * 2] - cx, xz[n * 2 + 1] - cz) > radius) continue;
+      this.startEdge(w, n, this.net.next[n][Math.floor(this.rand() * this.net.next[n].length)]);
+      w.along = this.rand() * w.length;
+      w.heading = this.edgeHeading(w);
+      w.age = 0;
+      return;
+    }
+  }
+
+  /** Moves everyone along, keeping them within `radius` metres of (cx, cz), where you're looking. */
+  update(dt: number, cx: number, cz: number, radius: number): void {
+    const xz = this.net.xz;
+    const shown = Math.round(this.walkers.length * this.active);
+    this.walkers.forEach((w, i) => {
+      w.age += dt;
+      w.along += w.speed * dt;
+      while (w.along >= w.length) {
+        const left = w.along - w.length;
+        // At a junction, carry on any way but back, unless it's a dead end.
+        const options = this.net.next[w.to].filter((n) => n !== w.from);
+        const next = options.length ? options[Math.floor(this.rand() * options.length)] : w.from;
+        this.startEdge(w, w.to, next);
+        w.along = left;
+      }
+      const t = w.along / w.length;
+      const ax = xz[w.from * 2], az = xz[w.from * 2 + 1], bx = xz[w.to * 2], bz = xz[w.to * 2 + 1];
+      const dx = (bx - ax) / w.length, dz = (bz - az) / w.length;
+      // Right-hand side of the direction of travel (x east, z south).
+      const x = ax + (bx - ax) * t - dz * this.keepRight, z = az + (bz - az) * t + dx * this.keepRight;
+      if (Math.abs(x - cx) > radius || Math.abs(z - cz) > radius) this.respawn(w, cx, cz, radius * 0.95);
+      const target = Math.atan2(dx, dz);
+      let turn = target - w.heading;
+      turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+      w.heading += turn * Math.min(1, dt * 6);
+      this.p.set(x, this.terrain.heightAt(x, z) + this.lift, z);
+      this.q.setFromAxisAngle(this.up, w.heading);
+      // New arrivals grow in, rather than popping into view.
+      this.s.setScalar(i < shown ? Math.min(1, w.age * 1.5) : 0);
+      this.mesh.setMatrixAt(i, this.m.compose(this.p, this.q, this.s));
+    });
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
+/** A small low-poly car, about 4.4 m long, facing +z. */
+function carGeometry(): THREE.BufferGeometry {
+  const body = new THREE.BoxGeometry(1.8, 0.75, 4.4).translate(0, 0.65, 0);
+  const cabin = new THREE.BoxGeometry(1.55, 0.6, 2.2).translate(0, 1.32, -0.2);
+  const merged = mergeGeometries([body.toNonIndexed(), cabin.toNonIndexed()])!;
+  // Darker cabin (windows): shade with vertex colours multiplied with the instance colour.
+  const count = merged.getAttribute('position').count;
+  const shade = new Float32Array(count * 3).fill(1);
+  const bodyCount = body.toNonIndexed().getAttribute('position').count;
+  for (let i = bodyCount; i < count; i++) shade.set([0.45, 0.5, 0.58], i * 3);
+  merged.setAttribute('color', new THREE.BufferAttribute(shade, 3));
+  return merged;
+}
+
+/** A person, about 1.7 m tall: a body and a head. */
+function personGeometry(): THREE.BufferGeometry {
+  const body = new THREE.CylinderGeometry(0.22, 0.28, 1.35, 6).translate(0, 0.68, 0);
+  const head = new THREE.IcosahedronGeometry(0.2, 0).translate(0, 1.55, 0);
+  const merged = mergeGeometries([body.toNonIndexed(), head.toNonIndexed()])!;
+  const count = merged.getAttribute('position').count;
+  const shade = new Float32Array(count * 3).fill(1);
+  const bodyCount = body.toNonIndexed().getAttribute('position').count;
+  for (let i = bodyCount; i < count; i++) shade.set([0.93, 0.78, 0.66], i * 3); // skin tone heads
+  merged.setAttribute('color', new THREE.BufferAttribute(shade, 3));
+  return merged;
+}
+
+const CAR_COLOURS = ['#d9d9d9', '#f4f4f4', '#2f3338', '#7d8590', '#a8323e', '#2d5fa8', '#6d7f56', '#c9a24b', '#4a4f57'];
+const CLOTHES = ['#3c6e9f', '#b84a4a', '#4f8a5b', '#d1a43a', '#6b5b95', '#2f3338', '#9fb3c8', '#c46f3c', '#981e32'];
+
+/** Cars on the streets and people on the paths, coming and going with the time of day. */
+export class AmbientLife {
+  readonly group = new THREE.Group();
+  private readonly cars: Wanderers;
+  private readonly people: Wanderers;
+
+  constructor(map: MapData, terrain: Terrain, light: boolean) {
+    const streets = map.roads.filter((r) => r.k === 'major' || r.k === 'minor').map((r) => r.p);
+    const paths = map.roads.filter((r) => r.k === 'path').map((r) => r.p);
+    this.cars = new Wanderers(new Network(streets), carGeometry(), CAR_COLOURS, light ? 90 : 200, [7, 13], 2.2, 0.3, terrain);
+    this.people = new Wanderers(new Network(paths), personGeometry(), CLOTHES, light ? 90 : 220, [1.0, 1.6], 0.6, 0.05, terrain);
+    for (const w of [this.cars, this.people]) {
+      (w.mesh.material as THREE.MeshLambertMaterial).vertexColors = true;
+      this.group.add(w.mesh);
+    }
+    this.cars.mesh.name = 'ambient-cars';
+    this.people.mesh.name = 'ambient-people';
+  }
+
+  /**
+   * `hour` is the time of day in Pullman (0–24), for busier days and quieter nights.
+   * Cars and people gather around `target` (the middle of the view), and are
+   * hidden when the camera is too far away to see them.
+   */
+  update(dt: number, hour: number, target: THREE.Vector3, cameraDistance: number): void {
+    this.group.visible = cameraDistance < 1800;
+    if (!this.group.visible) return;
+    const busy = trafficAt(hour);
+    this.cars.active = busy;
+    this.people.active = Math.min(1, busy * 1.1);
+    const reach = THREE.MathUtils.clamp(cameraDistance * 1.6, 350, 1400);
+    this.cars.update(dt, target.x, target.z, reach);
+    this.people.update(dt, target.x, target.z, reach * 0.7);
+  }
+}
+
+/** How much of the town is out and about at an hour of the day, 0.1 to 1. */
+export function trafficAt(hour: number): number {
+  const morning = Math.exp(-((hour - 8) ** 2) / 4);
+  const evening = Math.exp(-((hour - 17) ** 2) / 5);
+  const day = hour > 7 && hour < 20 ? 0.6 : 0;
+  return Math.min(1, Math.max(0.1, day + 0.4 * morning + 0.4 * evening));
+}
