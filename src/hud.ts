@@ -13,6 +13,8 @@ import { WEEKDAYS, clockTime, noBusesWords, pullmanNow } from './transit/schedul
 import { friendlyHours, openingLine } from './hours';
 import type { Shared, ShareLinks } from './share';
 import { MyStops, savedFirst } from './myStops';
+import { closeStops } from './transit/closeStops';
+import { WALK_SPEED } from './plan/streets';
 
 /** Buses due at an open stop within this many seconds get a tag on the map. */
 const TAG_WITHIN = 45 * 60;
@@ -678,12 +680,60 @@ export class Hud {
     }
     if (arrivals.length) body.push(list, note, ...this.lastBusLine(lastBuses));
     else body.push(this.noMoreBuses(index));
+    body.push(...this.closeStopsSection(index));
     body.push(
       this.timetableButton(index),
       this.directionsButton(`${stop.name} (bus stop)`, stop.x, stop.z, true),
       this.shareButton(stop.name),
     );
     this.cardBody.replaceChildren(...body);
+  }
+
+  /**
+   * "Stops close by": the stop across the street (buses going the other way)
+   * and any others a minute's walk away, each with its next buses.
+   */
+  private closeStopsSection(index: number): HTMLElement[] {
+    const stops = this.buses.data.stops;
+    const close = closeStops(stops, index);
+    if (!close.length) return [];
+    const title = document.createElement('h3');
+    title.className = 'close-stops-title';
+    title.textContent = 'Stops close by';
+    const list = document.createElement('ul');
+    list.className = 'close-stops';
+    for (const { index: other, metres } of close) {
+      const stop = stops[other];
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.type = 'button';
+      const name = document.createElement('strong');
+      name.textContent = this.stopLabel(other);
+      const walk = document.createElement('small');
+      // Straight-line distance, plus a little for crossing the street.
+      walk.textContent = `${Math.max(1, Math.round((metres * 1.3) / WALK_SPEED / 60))} min walk`;
+      const next = document.createElement('span');
+      next.className = 'close-next';
+      const arrivals = this.buses.predictions.upcomingAt(other, 2).filter((a) => !a.notStopping);
+      if (arrivals.length) {
+        for (const a of arrivals) {
+          const route = this.buses.routeOfTrip(a.tripIndex);
+          const item = document.createElement('span');
+          item.append(chip(route?.color ?? '#999'), `${route?.name ?? 'Bus'} ${arrivalWords(a)}`);
+          next.append(item);
+        }
+      } else {
+        next.textContent = this.noBusesLine(other);
+      }
+      b.append(name, walk, next);
+      b.addEventListener('click', () => {
+        this.onFlyTo?.(stop.x, stop.z);
+        this.open({ kind: 'stop', index: other });
+      });
+      li.append(b);
+      list.append(li);
+    }
+    return [title, list];
   }
 
   /** "☆ Save stop" / "★ In My stops": keeps the stop on this device. */
