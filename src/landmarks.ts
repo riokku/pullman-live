@@ -57,6 +57,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Neill Public Library', model: 'models/landmarks/neill_public_library.glb', x: -257.32, z: 15.66, rotationDegrees: 0 },
   { name: 'Lumberyard Food Hall', model: 'models/landmarks/lumberyard_food_hall.glb', x: -261.44, z: -87.97, rotationDegrees: 0 },
   { name: 'Paradise Creek', model: 'models/landmarks/paradise_creek.glb', x: -255.68, z: 254.55, rotationDegrees: 0 },
+  { name: 'St. James Episcopal Church', model: 'models/landmarks/st_james_episcopal_church.glb', x: 1098.17, z: -656.19, rotationDegrees: 0 },
 ];
 
 const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));
