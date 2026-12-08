@@ -15,6 +15,12 @@ export interface Landmark {
 /** Buildings drawn from a hand-made model instead of a generated block. Sources are in `assets/landmarks/`. */
 export const LANDMARKS: Landmark[] = [
   { name: 'Bryan Hall', model: 'models/landmarks/bryan_hall.glb', x: 905.88, z: -32.56, rotationDegrees: 0 },
+  { name: 'Stevens Hall', model: 'models/landmarks/stevens_hall.glb', x: 832.21, z: -78.46, rotationDegrees: 0 },
+  { name: 'Thompson Hall', model: 'models/landmarks/thompson_hall.glb', x: 776.7, z: -26.22, rotationDegrees: 0 },
+  { name: 'Holland Library', model: 'models/landmarks/holland_library.glb', x: 991.12, z: -21.24, rotationDegrees: 0 },
+  { name: 'Terrell Library', model: 'models/landmarks/terrell_library.glb', x: 1034.72, z: -42.49, rotationDegrees: 0 },
+  { name: 'Beasley Coliseum', model: 'models/landmarks/beasley_coliseum.glb', x: 1450.24, z: -480.31, rotationDegrees: 0 },
+  { name: 'Martin Stadium', model: 'models/landmarks/martin_stadium.glb', x: 1272.96, z: -62.44, rotationDegrees: 0 },
   { name: 'Kimbrough Music Building', model: 'models/landmarks/kimbrough_music_building.glb', x: 930.61, z: -126.16, rotationDegrees: 0 },
 ];
 
