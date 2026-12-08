@@ -8,11 +8,22 @@ interface Env {
   ASSETS: Fetcher;
 }
 
-/** Our path → Pullman Transit's feed, and how long a copy may be reused. */
-const FEEDS: Record<string, { url: string; cacheSeconds: number }> = {
-  '/api/vehicles': { url: 'https://pullmanbusbeacon.com/gtfs-rt/vehiclepositions', cacheSeconds: 5 },
-  '/api/tripupdates': { url: 'https://pullmanbusbeacon.com/gtfs-rt/tripupdates', cacheSeconds: 10 },
-  '/api/alerts': { url: 'https://pullmanbusbeacon.com/gtfs-rt/alerts', cacheSeconds: 60 },
+interface Feed { url: string; cacheSeconds: number; type: string; accept?: string }
+
+const BUS_FEED = 'application/x-protobuf';
+
+/** Our path → the outside feed, and how long a copy may be reused. */
+const FEEDS: Record<string, Feed> = {
+  '/api/vehicles': { url: 'https://pullmanbusbeacon.com/gtfs-rt/vehiclepositions', cacheSeconds: 5, type: BUS_FEED },
+  '/api/tripupdates': { url: 'https://pullmanbusbeacon.com/gtfs-rt/tripupdates', cacheSeconds: 10, type: BUS_FEED },
+  '/api/alerts': { url: 'https://pullmanbusbeacon.com/gtfs-rt/alerts', cacheSeconds: 60, type: BUS_FEED },
+  // The latest readings at the Pullman–Moscow airport weather station (National Weather Service).
+  '/api/weather': {
+    url: 'https://api.weather.gov/stations/KPUW/observations?limit=6',
+    cacheSeconds: 600,
+    type: 'application/geo+json',
+    accept: 'application/geo+json',
+  },
 };
 
 export default {
@@ -28,7 +39,7 @@ async function liveFeed(
   request: Request,
   ctx: ExecutionContext,
   path: string,
-  feed: { url: string; cacheSeconds: number },
+  feed: Feed,
 ): Promise<Response> {
   if (request.method !== 'GET') return new Response('Method not allowed', { status: 405 });
   const cache = caches.default;
@@ -38,15 +49,18 @@ async function liveFeed(
 
   let upstream: Response;
   try {
-    upstream = await fetch(feed.url, { headers: { 'user-agent': 'PullmanLive/0.1 (unofficial community map)' } });
+    // The weather service asks every app to name itself in this header.
+    upstream = await fetch(feed.url, {
+      headers: { 'user-agent': 'PullmanLive/0.1 (unofficial community map)', ...(feed.accept && { accept: feed.accept }) },
+    });
   } catch {
-    return new Response('Bus feed unreachable', { status: 502 });
+    return new Response('Feed unreachable', { status: 502 });
   }
-  if (!upstream.ok) return new Response('Bus feed unavailable', { status: 502 });
+  if (!upstream.ok) return new Response('Feed unavailable', { status: 502 });
 
   const response = new Response(await upstream.arrayBuffer(), {
     headers: {
-      'content-type': 'application/x-protobuf',
+      'content-type': feed.type,
       'cache-control': `public, max-age=${feed.cacheSeconds}`,
     },
   });

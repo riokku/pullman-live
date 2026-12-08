@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { BuildingLayer } from '../src/buildings';
@@ -40,5 +41,13 @@ describe('landmarks', () => {
   it('seats a model on the lowest ground under its footprint', () => {
     const slope = { heightAt: (x: number, z: number) => 100 + x * 0.1 - z * 0.05 };
     expect(lowestGround([0, 0, 10, 0, 10, 20, 0, 20], slope)).toBeCloseTo(99);
+  });
+
+  it('names each landmark exactly as one building in the map data, and has its model file', () => {
+    const map = JSON.parse(readFileSync(new URL('../public/data/map.json', import.meta.url), 'utf8')) as { buildings: { n?: string }[] };
+    for (const landmark of LANDMARKS) {
+      expect(map.buildings.filter((b) => b.n === landmark.name).length, landmark.name).toBe(1);
+      expect(existsSync(new URL(`../public/${landmark.model}`, import.meta.url)), landmark.model).toBe(true);
+    }
   });
 });
