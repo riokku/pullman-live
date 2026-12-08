@@ -33,8 +33,9 @@ pnpm dev
 ```
 
 Then open http://localhost:5173. While developing, the dev server passes the
-live bus positions through at `/api/vehicles` and live arrival predictions at
-`/api/tripupdates`, the same paths the deployed site uses.
+live bus positions through at `/api/vehicles`, live arrival predictions at
+`/api/tripupdates` and service alerts at `/api/alerts`, the same paths the
+deployed site uses.
 
 ## Commands
 

@@ -6,6 +6,8 @@ import type { Picked } from './picking';
 import { googleMapsLink, type PlacePins } from './places';
 import type { Terrain } from './terrain';
 import type { BusLayer, FeedStatus } from './transit/buses';
+import { effectLabel, type StopAlertReason } from './transit/alerts';
+import type { ServiceAlert } from './transit/gtfsRealtime';
 import type { Arrival } from './transit/predictions';
 import { clockTime, pullmanNow } from './transit/schedule';
 import { friendlyHours } from './hours';
@@ -23,6 +25,8 @@ export class Hud {
   private readonly tooltip = document.getElementById('tooltip')!;
   private readonly status = document.getElementById('status')!;
   private readonly routesNav = document.getElementById('routes')!;
+  private readonly alertsPill = document.getElementById('alerts-pill') as HTMLButtonElement;
+  private showingAlerts = false;
   private readonly highlight: THREE.Mesh;
   private focusedRoute: string | null = null;
   private refreshTimer = 0;
@@ -46,6 +50,10 @@ export class Hud {
     this.highlight.visible = false;
     scene.add(this.highlight);
     document.getElementById('card-close')!.addEventListener('click', () => this.close());
+    this.alertsPill.addEventListener('click', () => this.openAlerts());
+    buses.alerts.onChange = () => this.alertsChanged();
+    // Alerts expire on their own, so check again every minute.
+    setInterval(() => this.alertsChanged(), 60_000);
     addEventListener('keydown', (e) => { if (e.key === 'Escape') this.close(); });
   }
 
@@ -69,9 +77,14 @@ export class Hud {
   showRoutes(): void {
     const nav = this.routesNav;
     nav.replaceChildren();
+    const withAlerts = this.buses.alerts.affectedRoutes();
     const add = (label: string, colour: string | null, routeId: string | null) => {
       const b = document.createElement('button');
       b.type = 'button';
+      if (routeId && withAlerts.has(routeId)) {
+        b.classList.add('has-alert');
+        b.title = 'This route has a service alert';
+      }
       if (colour) {
         const chip = document.createElement('span');
         chip.className = 'chip';
@@ -104,8 +117,46 @@ export class Hud {
     this.tooltip.style.top = `${y}px`;
   }
 
+  /** Shows the alerts button, paints affected stops and refreshes any open card. */
+  private alertsChanged(): void {
+    const alerts = this.buses.alerts;
+    const count = alerts.active().length;
+    this.alertsPill.hidden = count === 0;
+    this.alertsPill.textContent = `${count} service ${count === 1 ? 'alert' : 'alerts'}`;
+    this.buses.markAlertStops(alerts.affectedStops());
+    this.showRoutes();
+    if (this.card.hidden) return;
+    if (this.showingAlerts) this.showAlerts();
+    else if (this.openStop >= 0) this.showStop(this.openStop);
+  }
+
+  openAlerts(): void {
+    clearInterval(this.refreshTimer);
+    this.openStop = -1;
+    this.showingAlerts = true;
+    this.places.highlight(-1);
+    this.highlight.visible = false;
+    this.showAlerts();
+    this.card.hidden = false;
+  }
+
+  private showAlerts(): void {
+    const alerts = this.buses.alerts.active();
+    const note = document.createElement('p');
+    note.className = 'note';
+    note.textContent = alerts.length
+      ? `From Pullman Transit. Stops named in an alert are shown in amber on the map.`
+      : 'No service alerts right now.';
+    this.cardBody.replaceChildren(
+      heading('Service alerts'),
+      ...alerts.map((a) => alertBlock(a, null, true)),
+      note,
+    );
+  }
+
   open(picked: Picked): void {
     clearInterval(this.refreshTimer);
+    this.showingAlerts = false;
     this.openStop = picked.kind === 'stop' ? picked.index : -1;
     this.places.highlight(-1);
     this.highlight.visible = false;
@@ -127,6 +178,7 @@ export class Hud {
   close(): void {
     clearInterval(this.refreshTimer);
     this.openStop = -1;
+    this.showingAlerts = false;
     this.card.hidden = true;
     this.places.highlight(-1);
     this.highlight.visible = false;
@@ -190,6 +242,17 @@ export class Hud {
       heading(stop.name),
       kindLine(`Bus stop · ${routes.map((r) => r.name).join(', ')}`, '#2f6fd6'),
     ];
+    const stopAlerts = this.buses.alerts.forStop(index, routes.map((r) => r.id));
+    for (const { alert, reason } of stopAlerts) body.push(alertBlock(alert, reason, false));
+    const others = this.buses.alerts.general().filter((a) => !stopAlerts.some((s) => s.alert === a));
+    if (others.length) {
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'alert-link';
+      more.textContent = `${others.length} service ${others.length === 1 ? 'alert' : 'alerts'} for all buses`;
+      more.addEventListener('click', () => this.openAlerts());
+      body.push(more);
+    }
     if (arrivals.length) body.push(list, note);
     else body.push(this.noMoreBuses(index));
     this.cardBody.replaceChildren(...body);
@@ -300,6 +363,52 @@ function arrivalRow(a: Arrival, routeName: string, routeColour: string): HTMLEle
   }
   li.append(when, tag);
   return li;
+}
+
+const REASONS: Record<StopAlertReason, string> = {
+  stop: 'About this stop',
+  route: 'About a route that stops here',
+  mentioned: 'Mentions this stop',
+};
+
+/**
+ * One service alert, in an amber box. On a stop card it starts folded to its
+ * headline; on the alerts card it's open.
+ */
+function alertBlock(alert: ServiceAlert, reason: StopAlertReason | null, open: boolean): HTMLElement {
+  const box = document.createElement('details');
+  box.className = 'alert';
+  box.open = open;
+  const summary = document.createElement('summary');
+  summary.textContent = alert.header || 'Service alert';
+  const meta = document.createElement('p');
+  meta.className = 'alert-meta';
+  meta.textContent = [reason ? REASONS[reason] : undefined, effectLabel(alert), periodText(alert)].filter(Boolean).join(' · ');
+  box.append(summary);
+  if (meta.textContent) box.append(meta);
+  if (alert.description && alert.description !== alert.header) {
+    const p = document.createElement('p');
+    p.className = 'alert-text';
+    p.textContent = alert.description;
+    box.append(p);
+  }
+  if (alert.url && /^https?:\/\//.test(alert.url)) box.append(linkButton('More from Pullman Transit', alert.url, true));
+  return box;
+}
+
+const pullmanTime = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Los_Angeles', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+});
+
+/** "Until Mon, Dec 7, 11:59 pm", or "From … until …" for an alert that hasn't started yet. */
+function periodText(alert: ServiceAlert, now = Date.now() / 1000): string | undefined {
+  const period = alert.periods.find((p) => (p.end ?? Infinity) >= now);
+  if (!period) return undefined;
+  const at = (seconds: number) => pullmanTime.format(new Date(seconds * 1000)).replace(' AM', ' am').replace(' PM', ' pm');
+  if (period.start !== undefined && period.start > now) {
+    return period.end !== undefined ? `From ${at(period.start)} until ${at(period.end)}` : `From ${at(period.start)}`;
+  }
+  return period.end !== undefined ? `Until ${at(period.end)}` : undefined;
 }
 
 function secondsAgo(date?: Date): string {

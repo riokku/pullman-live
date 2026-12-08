@@ -7,6 +7,7 @@ import type { Terrain } from '../terrain';
 import { decodeVehiclePositions, type LiveVehicle } from './gtfsRealtime';
 import { Predictions } from './predictions';
 import { Schedule, pointAlong } from './schedule';
+import { ServiceAlerts } from './alerts';
 
 const POLL_SECONDS = 10;
 const VEHICLES_URL: string = import.meta.env.VITE_VEHICLES_URL ?? 'api/vehicles';
@@ -67,6 +68,9 @@ class Bus {
   }
 }
 
+const STOP_COLOUR = new THREE.Color('#2f6fd6');
+const ALERT_STOP_COLOUR = new THREE.Color('#f0a020');
+
 /** Bus routes drawn on the streets, bus stops, and the buses themselves (live when possible). */
 export class BusLayer {
   readonly group = new THREE.Group();
@@ -77,6 +81,7 @@ export class BusLayer {
   readonly data: TransitData;
   readonly schedule: Schedule;
   readonly predictions: Predictions;
+  readonly alerts: ServiceAlerts;
   private readonly terrain: Terrain;
   private readonly routeById = new Map<string, TransitRoute>();
   private readonly tripById = new Map<string, number>();
@@ -84,6 +89,8 @@ export class BusLayer {
   private readonly buses = new Map<string, Bus>();
   private readonly busRoot = new THREE.Group();
   private liveFailures = 0;
+  /** stops named in a service alert: drawn amber and a little bigger */
+  private alertStops = new Set<number>();
   private scheduleTimer = 0;
 
   constructor(data: TransitData, terrain: Terrain) {
@@ -91,6 +98,7 @@ export class BusLayer {
     this.terrain = terrain;
     this.schedule = new Schedule(data);
     this.predictions = new Predictions(data, this.schedule);
+    this.alerts = new ServiceAlerts(data);
     for (const r of data.routes) this.routeById.set(r.id, r);
     data.trips.forEach((t, i) => this.tripById.set(t.id, i));
     this.group.name = 'buses';
@@ -117,6 +125,7 @@ export class BusLayer {
   }
 
   start(): void {
+    this.alerts.start();
     void this.poll();
     // Don't ask for bus positions while the map is in a background tab.
     setInterval(() => { if (!document.hidden) void this.poll(); }, POLL_SECONDS * 1000);
@@ -284,10 +293,18 @@ export class BusLayer {
     const pole = new THREE.CylinderGeometry(0.08, 0.08, 3, 5).translate(0, 1.5, 0);
     const sign = new THREE.CylinderGeometry(0.55, 0.55, 0.12, 12).rotateX(Math.PI / 2).translate(0, 3.1, 0);
     const geometry = mergeGeometries([pole, sign])!;
-    const material = new THREE.MeshLambertMaterial({ color: '#2f6fd6' });
+    const material = new THREE.MeshLambertMaterial({ color: '#ffffff' });
     const mesh = new THREE.InstancedMesh(geometry, material, this.data.stops.length);
     mesh.name = 'stops';
+    for (let i = 0; i < this.data.stops.length; i++) mesh.setColorAt(i, STOP_COLOUR);
     return mesh;
+  }
+
+  /** Paints stops named in a service alert amber, and the rest blue. */
+  markAlertStops(stops: Set<number>): void {
+    this.alertStops = stops;
+    for (let i = 0; i < this.data.stops.length; i++) this.stopMesh.setColorAt(i, stops.has(i) ? ALERT_STOP_COLOUR : STOP_COLOUR);
+    this.stopMesh.instanceColor!.needsUpdate = true;
   }
 
   private scaleStops(camera: THREE.Camera | null): void {
@@ -296,7 +313,7 @@ export class BusLayer {
     const m = new THREE.Matrix4(), p = new THREE.Vector3(), s = new THREE.Vector3(), q = new THREE.Quaternion();
     this.data.stops.forEach((stop, i) => {
       p.set(stop.x, this.terrain.heightAt(stop.x, stop.z), stop.z);
-      const scale = camera ? THREE.MathUtils.clamp(camera.position.distanceTo(p) / 220, 1, 4) : 1;
+      const scale = (camera ? THREE.MathUtils.clamp(camera.position.distanceTo(p) / 220, 1, 4) : 1) * (this.alertStops.has(i) ? 1.6 : 1);
       if (camera) q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(camera.position.x - p.x, camera.position.z - p.z));
       mesh.setMatrixAt(i, m.compose(p, q, s.setScalar(scale)));
     });

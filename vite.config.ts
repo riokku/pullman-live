@@ -14,6 +14,7 @@ const feed = (path: string) => ({
 const liveFeedProxy = {
   '/api/vehicles': feed('/gtfs-rt/vehiclepositions'),
   '/api/tripupdates': feed('/gtfs-rt/tripupdates'),
+  '/api/alerts': feed('/gtfs-rt/alerts'),
 };
 
 export default defineConfig({
