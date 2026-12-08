@@ -660,7 +660,11 @@ export class Hud {
     }
     if (arrivals.length) body.push(list, note, ...this.lastBusLine(lastBuses));
     else body.push(this.noMoreBuses(index));
-    body.push(this.directionsButton(`${stop.name} (bus stop)`, stop.x, stop.z, true), this.shareButton(stop.name));
+    body.push(
+      this.timetableButton(index),
+      this.directionsButton(`${stop.name} (bus stop)`, stop.x, stop.z, true),
+      this.shareButton(stop.name),
+    );
     this.cardBody.replaceChildren(...body);
   }
 
@@ -711,6 +715,98 @@ export class Hud {
     const route = this.buses.routeOfTrip(next.tripIndex)?.name;
     p.textContent = `No more buses here today. First bus ${day} at ${clockTime(next.seconds)}${route ? ` (${route})` : ''}.`;
     return p;
+  }
+
+  private timetableButton(index: number): HTMLElement {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'button secondary';
+    b.textContent = 'Today’s timetable';
+    b.addEventListener('click', () => this.openTimetable(index));
+    return b;
+  }
+
+  /**
+   * Every bus due at a stop today (or tomorrow), grouped by route: for
+   * planning ahead, past the next few buses the stop card shows.
+   */
+  openTimetable(index: number, tomorrow = false): void {
+    this.resetCard();
+    const stop = this.buses.data.stops[index];
+    const day = pullmanNow(new Date(Date.now() + (tomorrow ? 86_400_000 : 0)));
+
+    const days = document.createElement('div');
+    days.className = 'day-switch';
+    days.setAttribute('role', 'group');
+    days.setAttribute('aria-label', 'Day');
+    for (const [label, isTomorrow] of [['Today', false], ['Tomorrow', true]] as const) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.setAttribute('aria-pressed', String(isTomorrow === tomorrow));
+      b.addEventListener('click', () => { if (isTomorrow !== tomorrow) this.openTimetable(index, isTomorrow); });
+      days.append(b);
+    }
+
+    const groups = this.buses.schedule.dayTimetable(index, day);
+    const cells: { seconds: number; li: HTMLElement }[][] = [];
+    const sections: HTMLElement[] = groups.map(({ routeId, times }) => {
+      const route = this.buses.data.routes.find((r) => r.id === routeId);
+      const section = document.createElement('section');
+      section.className = 'timetable-route';
+      const title = document.createElement('h3');
+      title.append(chip(route?.color ?? '#999'), route?.name ?? 'Bus');
+      const list = document.createElement('ul');
+      list.className = 'timetable-times';
+      const row = times.map((seconds) => {
+        const li = document.createElement('li');
+        li.textContent = clockTime(seconds);
+        list.append(li);
+        return { seconds, li };
+      });
+      cells.push(row);
+      section.append(title, list);
+      return section;
+    });
+    // Today, fade the times already gone and pick out each route's next bus.
+    const mark = () => {
+      if (tomorrow) return;
+      const seconds = pullmanNow().seconds - 30;
+      for (const row of cells) {
+        const next = row.find((c) => c.seconds >= seconds);
+        for (const c of row) {
+          c.li.className = c === next ? 'next' : c.seconds < seconds ? 'gone' : '';
+          if (c === next) c.li.setAttribute('aria-label', `${clockTime(c.seconds)}, next bus`);
+          else c.li.removeAttribute('aria-label');
+        }
+      }
+    };
+    mark();
+
+    const note = document.createElement('p');
+    note.className = 'note';
+    note.textContent = groups.length
+      ? `Timetable times from Pullman Transit. Buses can run a few minutes early or late: the stop card shows live times.`
+      : `No buses stop here ${tomorrow ? 'tomorrow' : 'today'}.`;
+
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'button secondary';
+    back.textContent = '‹ Back to the stop';
+    back.addEventListener('click', () => this.open({ kind: 'stop', index }));
+
+    this.cardBody.replaceChildren(
+      heading(stop.name),
+      kindLine(`Timetable · ${tomorrow ? 'tomorrow' : 'today'}, ${WEEKDAYS[day.weekday]}`, '#2f6fd6'),
+      days,
+      ...sections,
+      note,
+      back,
+    );
+    this.revealCard();
+    this.linkTo({ kind: 'stop', index });
+    // Keep "next" and the faded times right while it stays open.
+    if (!tomorrow) this.refreshTimer = window.setInterval(mark, 30_000);
   }
 
   private showBus(object: THREE.Object3D): void {

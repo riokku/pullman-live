@@ -367,3 +367,20 @@ body:has(.card:not([hidden])) .time-control { display: none; }
 .season-row button[aria-pressed='true'] { background: var(--ink); color: #fff; border-color: var(--ink); }
 @media (max-width: 640px) { #list-button { display: none; } }
 .weather-note { display: block; margin-top: 4px; }
+
+/* A stop's timetable for the day */
+.card .day-switch { display: flex; gap: 6px; margin: 0 0 10px; }
+.card .day-switch button {
+  flex: 1; padding: 6px 10px; border-radius: 999px; border: 1px solid #d9d2c4; background: #fff;
+  font: inherit; font-size: 13px; color: var(--ink); cursor: pointer;
+}
+.card .day-switch button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 600; }
+.card .timetable-route { border-top: 1px solid #ece6da; padding: 8px 0 4px; }
+.card .timetable-route h3 { margin: 0 0 6px; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+.card .timetable-times {
+  list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr));
+  gap: 2px 4px; font-size: 13px; font-variant-numeric: tabular-nums;
+}
+.card .timetable-times li { padding: 2px 4px; border-radius: 6px; white-space: nowrap; }
+.card .timetable-times li.gone { color: #a9a294; }
+.card .timetable-times li.next { background: #2f6fd6; color: #fff; font-weight: 650; }
