@@ -33,7 +33,7 @@ an app that opens without a connection.
 | Bus routes, stops and timetable | Pullman Transit's published GTFS feed (GMV Syncromatics) | Public feed; we're confirming terms with the city |
 | Live bus positions | Pullman Transit's GTFS Realtime feed (GMV Syncromatics) | As above |
 | Trees | Placed by the map itself where trees are likely (OpenStreetMap doesn't list individual trees) | — |
-| Landmark models (Bryan Hall) | Modelled for this project in Blender; sources in `assets/landmarks/`, listed in `assets/LICENSES.csv` | CC0 1.0 |
+| Landmark models (Bryan Hall, Martin Stadium) | Modelled for this project in Blender; sources in `assets/landmarks/`, listed in `assets/LICENSES.csv` | CC0 1.0 |
 
 The map is unofficial and isn't affiliated with the City of Pullman, Pullman
 Transit or Washington State University.
@@ -120,7 +120,10 @@ docs/decisions/ Short records of major decisions
 Most buildings are plain blocks raised from their OpenStreetMap outline. Landmarks
 are modelled by hand in Blender, one at a time (Bryan Hall is the first):
 
-1. Model it in Blender: 1 unit = 1 m, origin at ground level at the centre of the
+1. Run `node tools/landmark-footprint.mjs "<name>"` for the building's centre (the
+   `x` and `z` for the table), outline and the ground under it (`--grid 6` prints a
+   height grid to build a ground guide in Blender).
+   Model it in Blender: 1 unit = 1 m, origin at ground level at the centre of the
    building's OpenStreetMap outline, +X east, +Y north, Z up, about 5,000 triangles
    at most, a few flat colours. Let the base reach about 1.5 m below the origin.
 2. Save the `.blend` in `assets/landmarks/` and export glTF binary (Y up) to
@@ -130,8 +133,8 @@ are modelled by hand in Blender, one at a time (Bryan Hall is the first):
 4. Add the building to `LANDMARKS` in `src/landmarks.ts` (its name must match the map
    data). Its block disappears and the model takes its place, tappable as before.
 
-`assets/landmarks/bryan_hall.blend` includes the script that built it (Text Editor,
-`bryan_hall_build.py`).
+Each `.blend` in `assets/landmarks/` includes the script that built it (Text Editor,
+for example `bryan_hall_build.py`).
 
 ## Publishing
 
