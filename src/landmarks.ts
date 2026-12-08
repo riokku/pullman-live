@@ -24,6 +24,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Beasley Coliseum', model: 'models/landmarks/beasley_coliseum.glb', x: 1450.24, z: -480.31, rotationDegrees: 0 },
   { name: 'Martin Stadium', model: 'models/landmarks/martin_stadium.glb', x: 1272.96, z: -62.44, rotationDegrees: 0 },
   { name: 'Smith Center for Undergraduate Education', model: 'models/landmarks/smith_cue.glb', x: 1168.17, z: 135.27, rotationDegrees: 0 },
+  { name: 'College Hall', model: 'models/landmarks/college_hall.glb', x: 971.06, z: 61.21, rotationDegrees: 0 },
   { name: 'Wilson-Short Hall', model: 'models/landmarks/wilson_short_hall.glb', x: 1103.86, z: 72.66, rotationDegrees: 0 },
   { name: 'Kimbrough Music Building', model: 'models/landmarks/kimbrough_music_building.glb', x: 930.61, z: -126.16, rotationDegrees: 0 },
   { name: 'Murrow Hall', model: 'models/landmarks/murrow_hall.glb', x: 858.27, z: 34.11, rotationDegrees: 0 },
