@@ -7,7 +7,7 @@ const data: TransitData = {
   routes: [{ id: 'R', name: 'Test', short: 'T', color: '#f00', textColor: '#fff' }],
   shapes: { S: { p: [0, 0, 100, 0, 100, 100], d: [0, 100, 200] } },
   stops: [{ id: 'a', name: 'A', x: 0, z: 0 }, { id: 'b', name: 'B', x: 100, z: 0 }, { id: 'c', name: 'C', x: 100, z: 100 }],
-  trips: [{ id: 't1', route: 'R', service: 'weekday', shape: 'S', headsign: 'C', block: 'b1', times: [[0, 8 * 3600, 0], [1, 8 * 3600 + 60, 100], [2, 8 * 3600 + 180, 200]] }],
+  trips: [{ id: 't1', route: 'R', service: 'weekday', shape: 'S', headsign: 'C', block: 'b1', times: [[0, 8 * 3600, 0, 0], [1, 8 * 3600 + 60, 100, 1], [2, 8 * 3600 + 180, 200, 2]] }],
   services: [{ id: 'weekday', days: [false, true, true, true, true, true, false], start: '20260101', end: '20991231' }],
   exceptions: [{ service: 'weekday', date: '20261225', added: false }],
 };

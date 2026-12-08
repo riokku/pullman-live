@@ -76,8 +76,8 @@ export interface TransitData {
   routes: TransitRoute[];
   shapes: Record<string, { p: FlatPoints; d: number[] }>;
   stops: { id: string; name: string; x: number; z: number }[];
-  /** times: [stop index, seconds after midnight, distance along shape (-1 if unknown)] */
-  trips: { id: string; route: string; service: string; shape: string; headsign: string; block: string; times: [number, number, number][] }[];
+  /** times: [stop index, seconds after midnight, distance along shape (-1 if unknown), GTFS stop_sequence] */
+  trips: { id: string; route: string; service: string; shape: string; headsign: string; block: string; times: [number, number, number, number][] }[];
   services: { id: string; days: boolean[]; start: string; end: string }[];
   exceptions: { service: string; date: string; added: boolean }[];
 }

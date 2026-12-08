@@ -46,6 +46,22 @@ class ProtoReader {
     }
   }
 
+  /**
+   * A signed 32-bit number (e.g. a delay in seconds). Negative values are sent
+   * as ten-byte varints, so only the low 32 bits are kept.
+   */
+  int32(): number {
+    let low = 0;
+    let shift = 0;
+    for (;;) {
+      if (this.pos >= this.end) throw new Error('Truncated protobuf varint');
+      const b = this.bytes[this.pos++];
+      if (shift < 32) low |= (b & 0x7f) << shift;
+      shift += 7;
+      if (b < 0x80) return low | 0;
+    }
+  }
+
   float(): number {
     const value = new DataView(this.bytes.buffer, this.bytes.byteOffset + this.pos, 4).getFloat32(0, true);
     this.pos += 4;
@@ -153,4 +169,101 @@ export function decodeVehiclePositions(bytes: Uint8Array): LiveVehicle[] {
     return true;
   });
   return vehicles;
+}
+
+export interface StopTimeUpdate {
+  stopSequence?: number;
+  stopId?: string;
+  /** predicted arrival, seconds since 1970 */
+  arrivalTime?: number;
+  /** seconds late (negative = early) */
+  arrivalDelay?: number;
+  departureTime?: number;
+  departureDelay?: number;
+  /** the bus won't stop here */
+  skipped: boolean;
+}
+
+export interface LiveTripUpdate {
+  tripId?: string;
+  routeId?: string;
+  /** the whole trip is cancelled */
+  cancelled: boolean;
+  /** seconds late for the whole trip, if the feed gives one */
+  delay?: number;
+  timestamp?: number;
+  stops: StopTimeUpdate[];
+}
+
+const SCHEDULE_SKIPPED = 1;
+const TRIP_CANCELED = 3;
+
+function readStopTimeEvent(r: ProtoReader): { time?: number; delay?: number } {
+  const event: { time?: number; delay?: number } = {};
+  r.fields((field, wire) => {
+    if (wire !== WIRE_VARINT) return false;
+    if (field === 1) event.delay = r.int32();
+    else if (field === 2) event.time = r.varint();
+    else return false;
+    return true;
+  });
+  return event;
+}
+
+function readStopTimeUpdate(r: ProtoReader): StopTimeUpdate {
+  const u: StopTimeUpdate = { skipped: false };
+  r.fields((field, wire) => {
+    if (field === 1 && wire === WIRE_VARINT) u.stopSequence = r.varint();
+    else if (field === 2 && wire === WIRE_BYTES) {
+      const e = readStopTimeEvent(r.message());
+      u.arrivalTime = e.time;
+      u.arrivalDelay = e.delay;
+    } else if (field === 3 && wire === WIRE_BYTES) {
+      const e = readStopTimeEvent(r.message());
+      u.departureTime = e.time;
+      u.departureDelay = e.delay;
+    } else if (field === 4 && wire === WIRE_BYTES) u.stopId = r.string();
+    else if (field === 5 && wire === WIRE_VARINT) u.skipped = r.varint() === SCHEDULE_SKIPPED;
+    else return false;
+    return true;
+  });
+  return u;
+}
+
+function readTripUpdate(r: ProtoReader): LiveTripUpdate {
+  const t: LiveTripUpdate = { cancelled: false, stops: [] };
+  r.fields((field, wire) => {
+    if (field === 1 && wire === WIRE_BYTES) {
+      const trip = r.message();
+      trip.fields((f, w) => {
+        if (f === 1 && w === WIRE_BYTES) t.tripId = trip.string();
+        else if (f === 5 && w === WIRE_BYTES) t.routeId = trip.string();
+        else if (f === 4 && w === WIRE_VARINT) t.cancelled = trip.varint() === TRIP_CANCELED;
+        else return false;
+        return true;
+      });
+    } else if (field === 2 && wire === WIRE_BYTES) t.stops.push(readStopTimeUpdate(r.message()));
+    else if (field === 4 && wire === WIRE_VARINT) t.timestamp = r.varint();
+    else if (field === 5 && wire === WIRE_VARINT) t.delay = r.int32();
+    else return false;
+    return true;
+  });
+  return t;
+}
+
+/** Decodes a GTFS Realtime FeedMessage and returns its trip updates (predicted times). */
+export function decodeTripUpdates(bytes: Uint8Array): LiveTripUpdate[] {
+  const updates: LiveTripUpdate[] = [];
+  const feed = new ProtoReader(bytes);
+  feed.fields((field, wire) => {
+    if (field !== 2 || wire !== WIRE_BYTES) return false;
+    const entity = feed.message();
+    entity.fields((f, w) => {
+      if (f !== 3 || w !== WIRE_BYTES) return false; // FeedEntity.trip_update
+      updates.push(readTripUpdate(entity.message()));
+      return true;
+    });
+    return true;
+  });
+  return updates;
 }

@@ -63,17 +63,38 @@ export class Schedule {
     return buses;
   }
 
-  /** The next scheduled arrivals at a stop today, soonest first. */
-  nextArrivals(stopIndex: number, count: number, now = pullmanNow()): { tripIndex: number; seconds: number }[] {
+  /**
+   * Today's timetable arrivals at a stop from `lookBack` seconds ago onward,
+   * soonest first. `timeIndex` is the stop's position in the trip.
+   */
+  arrivalsAt(stopIndex: number, now = pullmanNow(), lookBack = 30): { tripIndex: number; timeIndex: number; seconds: number }[] {
     const services = this.activeServices(now.ymd, now.weekday);
-    const found: { tripIndex: number; seconds: number }[] = [];
+    const found: { tripIndex: number; timeIndex: number; seconds: number }[] = [];
     this.data.trips.forEach((trip, tripIndex) => {
       if (!services.has(trip.service)) return;
-      for (const [stop, seconds] of trip.times) {
-        if (stop === stopIndex && seconds >= now.seconds - 30) found.push({ tripIndex, seconds });
-      }
+      trip.times.forEach(([stop, seconds], timeIndex) => {
+        if (stop === stopIndex && seconds >= now.seconds - lookBack) found.push({ tripIndex, timeIndex, seconds });
+      });
     });
-    return found.sort((a, b) => a.seconds - b.seconds).slice(0, count);
+    return found.sort((a, b) => a.seconds - b.seconds);
+  }
+
+  /** The next scheduled arrivals at a stop today, soonest first. */
+  nextArrivals(stopIndex: number, count: number, now = pullmanNow()): { tripIndex: number; seconds: number }[] {
+    return this.arrivalsAt(stopIndex, now).slice(0, count).map(({ tripIndex, seconds }) => ({ tripIndex, seconds }));
+  }
+
+  /**
+   * The first bus at a stop on a later day (within a week), e.g. for
+   * "First bus tomorrow at 7:05 am" once today's service has ended.
+   */
+  firstArrivalAfterToday(stopIndex: number, nowDate = new Date()): { daysAhead: number; weekday: number; seconds: number; tripIndex: number } | null {
+    for (let daysAhead = 1; daysAhead <= 7; daysAhead++) {
+      const day = pullmanNow(new Date(nowDate.getTime() + daysAhead * 86_400_000));
+      const first = this.arrivalsAt(stopIndex, { ...day, seconds: 0 }, 0)[0];
+      if (first) return { daysAhead, weekday: day.weekday, seconds: first.seconds, tripIndex: first.tripIndex };
+    }
+    return null;
   }
 }
 
