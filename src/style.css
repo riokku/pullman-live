@@ -254,3 +254,21 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3f2; }
 .open-now { margin: 4px 0 0; font-size: 13px; font-weight: 650; }
 .open-now.is-open { color: #1f8a4c; }
 .open-now.is-closed { color: #9a5b2a; }
+
+/* Near me */
+.action-pill.secondary { background: var(--paper); color: #1f5bb8; }
+.action-pill.secondary::before {
+  content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px;
+  background: #1f6fe5; box-shadow: 0 0 0 2px #fff, 0 0 0 3px #1f6fe544; vertical-align: 0;
+}
+.action-pill:disabled { opacity: 0.75; cursor: progress; }
+.nearby-stops { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
+.nearby-stops button {
+  width: 100%; text-align: left; border: 1px solid #e6dfd2; background: #fff; border-radius: 10px; padding: 8px 10px;
+  font: inherit; color: var(--ink); cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px;
+}
+.nearby-stops button:hover { background: #f4f8fd; }
+.nearby-stops strong { font-size: 14px; }
+.nearby-stops small { color: var(--muted); font-size: 12px; align-self: center; }
+.nearby-next { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12.5px; color: #3c4954; }
+.nearby-bus i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }

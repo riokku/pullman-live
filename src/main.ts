@@ -21,6 +21,8 @@ import { StreetGraph } from './plan/streets';
 import { SearchIndex } from './search';
 import { SearchBox } from './searchBox';
 import { PlaceFilter } from './placeFilter';
+import { Locator } from './locate';
+import { NearbyStops } from './nearby';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -130,6 +132,37 @@ async function start(): Promise<void> {
   };
   hud.onDirections = (to) => planner.open({ to });
   document.getElementById('plan-button')!.addEventListener('click', () => planner.open());
+
+  // "Near me": only asks for your location when tapped, and keeps it on this device.
+  const locator = new Locator(terrain);
+  scene.add(locator.group);
+  const nearby = new NearbyStops({
+    showPanel: (root, onClose) => hud.showPanel(root, onClose),
+    openStop: (index) => {
+      const stop = transit.stops[index];
+      hud.open({ kind: 'stop', index });
+      hud.onFlyTo?.(stop.x, stop.z, 200);
+    },
+  }, buses, streets);
+  planner.extraChoices = () => (locator.here ? [{ label: 'My location', ...locator.here }] : []);
+  const nearButton = document.getElementById('near-button') as HTMLButtonElement;
+  nearButton.addEventListener('click', async () => {
+    nearButton.disabled = true;
+    nearButton.textContent = 'Finding you…';
+    const found = await locator.locate();
+    nearButton.disabled = false;
+    nearButton.textContent = 'Near me';
+    if (!found.ok) {
+      nearby.message('Location not available', found.reason === 'denied'
+        ? 'Location is turned off for this site. You can allow it in your browser settings, then tap Near me again.'
+        : 'Your device couldn\'t find where you are just now. Try again in a moment.');
+    } else if (!found.inTown) {
+      nearby.message('You\'re outside the map', 'This map only covers Pullman. Once you\'re in town, Near me will show the closest bus stops.');
+    } else {
+      nearby.open(found.x, found.z);
+      hud.onFlyTo?.(found.x, found.z, 420);
+    }
+  });
   hud.onFlyTo = (x, z, distance) => {
     // The card covers part of the screen, so aim a little off the spot to keep it in the clear part:
     // on phones the card is along the bottom (aim toward the camera), on computers down the right (aim right).
@@ -165,6 +198,7 @@ async function start(): Promise<void> {
     keepCameraInTown(controls, camera, terrain, offset);
     places.update(camera);
     planLayer.update(camera);
+    locator.update(camera);
     renderer.render(scene, camera);
   });
 
