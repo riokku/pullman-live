@@ -17,12 +17,12 @@ import { BusFollower } from './follow';
 import { PlanLayer } from './plan/planLayer';
 import { TripPlanner } from './plan/planner';
 import { PlannerUi } from './plan/plannerUi';
-import { StreetGraph } from './plan/streets';
+import { StreetGraph, WALK_SPEED } from './plan/streets';
 import { SearchIndex } from './search';
 import { SearchBox } from './searchBox';
 import { PlaceFilter } from './placeFilter';
 import { Locator } from './locate';
-import { NearbyStops } from './nearby';
+import { NearbyStops, WALK_LIMIT_METRES } from './nearby';
 import { ShareLinks } from './share';
 import { Tour } from './tour';
 import { buildStreetLights, DayNight } from './dayNight';
@@ -369,6 +369,15 @@ async function start(): Promise<void> {
   // "Near me": only asks for your location when tapped, and keeps it on this device.
   const locator = new Locator(terrain);
   scene.add(locator.group);
+  // Stop cards say how far they are from you once Near me has found you (worked out on this device).
+  let walkTree: { from: { x: number; z: number }; tree: ReturnType<StreetGraph['walkFrom']> } | null = null;
+  hud.walkFromYou = (x, z) => {
+    const here = locator.here;
+    if (!here) return null;
+    if (walkTree?.from !== here) walkTree = { from: here, tree: streets.walkFrom(here.x, here.z, WALK_LIMIT_METRES) };
+    const metres = Math.hypot(x - here.x, z - here.z) > WALK_LIMIT_METRES ? Infinity : walkTree.tree.metresTo(x, z);
+    return Number.isFinite(metres) ? metres / WALK_SPEED : null;
+  };
   const nearby = new NearbyStops({
     showPanel: (root, onClose) => hud.showPanel(root, onClose),
     openStop: (index) => {

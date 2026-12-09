@@ -9,6 +9,7 @@ import type { BusLayer, FeedStatus } from './transit/buses';
 import { effectLabel, type StopAlertReason } from './transit/alerts';
 import { ON_TIME_WITHIN, punctuality } from './transit/punctuality';
 import { typingIn } from './keyboardMap';
+import { leaveAdvice, walkMinutes } from './transit/catchBus';
 import type { ServiceAlert } from './transit/gtfsRealtime';
 import type { Arrival } from './transit/predictions';
 import { WEEKDAYS, clockTime, noBusesWords, pullmanNow } from './transit/schedule';
@@ -51,6 +52,8 @@ export class Hud {
   /** Called when someone taps "Follow this bus". */
   onFollow?: (bus: THREE.Object3D) => void;
   onUnfollow?: () => void;
+  /** Seconds to walk from your location (after Near me) to a spot, or null when we don't know where you are or it's too far. */
+  walkFromYou?: (x: number, z: number) => number | null;
   /** Esc pressed with no card open (and not in a text box). */
   onEscapeWithNoCard?: () => void;
   /** Whether the map is following this bus right now. */
@@ -791,6 +794,7 @@ export class Hud {
       heading(stop.name),
       this.stopKindLine(routes),
       this.saveStopButton(index),
+      ...this.walkFromYouLine(index),
     ];
     const stopAlerts = this.buses.alerts.forStop(index, routes.map((r) => r.id));
     for (const { alert, reason } of stopAlerts) body.push(alertBlock(alert, reason, false));
@@ -812,6 +816,29 @@ export class Hud {
       this.shareButton(stop.name),
     );
     this.cardBody.replaceChildren(...body);
+  }
+
+  /**
+   * "🚶 4 min walk from you · Leave in 2 min for the Blue, due in 7 min", once
+   * Near me has found you. Your location never leaves this device.
+   */
+  private walkFromYouLine(index: number): HTMLElement[] {
+    const stop = this.buses.data.stops[index];
+    const walkSeconds = this.walkFromYou?.(stop.x, stop.z) ?? null;
+    if (walkSeconds === null) return [];
+    const line = document.createElement('p');
+    line.className = 'walk-from-you';
+    line.append(`🚶 ${walkMinutes(walkSeconds)} min walk from you`);
+    const buses = this.buses.predictions.upcomingAt(index, 6).filter((a) => !a.notStopping)
+      .map((a) => ({ secondsAway: a.secondsAway, route: this.buses.routeOfTrip(a.tripIndex)?.name ?? 'bus' }));
+    const advice = leaveAdvice(buses, walkSeconds, pullmanNow().seconds);
+    if (advice) {
+      const leave = document.createElement('span');
+      leave.className = advice.now ? 'leave now' : 'leave';
+      leave.textContent = advice.text;
+      line.append(' · ', leave);
+    }
+    return [line];
   }
 
   /** A link that highlights a route on the map and opens its card, as its button along the bottom does. */
