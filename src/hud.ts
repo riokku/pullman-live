@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { BuildingLayer } from './buildings';
-import type { MapData } from './data';
+import type { MapData, TransitRoute } from './data';
 import { placeCategory, prettyKind } from './palette';
 import type { Picked } from './picking';
 import { googleMapsLink, type PlacePins } from './places';
@@ -793,7 +793,7 @@ export class Hud {
 
     const body: HTMLElement[] = [
       heading(stop.name),
-      kindLine(`Bus stop · ${routes.map((r) => r.name).join(', ')}`, '#2f6fd6'),
+      this.stopKindLine(routes),
       this.saveStopButton(index),
     ];
     const stopAlerts = this.buses.alerts.forStop(index, routes.map((r) => r.id));
@@ -816,6 +816,25 @@ export class Hud {
       this.shareButton(stop.name),
     );
     this.cardBody.replaceChildren(...body);
+  }
+
+  /** "Bus stop · Campus Route, Lentil", each route a link that opens its card and highlights it on the map. */
+  private stopKindLine(routes: TransitRoute[]): HTMLElement {
+    // One inline run of text, so it wraps like a sentence inside the flex line.
+    const text = document.createElement('span');
+    text.append('Bus stop');
+    routes.forEach((route, i) => {
+      const link = document.createElement('button');
+      link.type = 'button';
+      link.className = 'route-link';
+      link.textContent = route.name;
+      link.title = `Show the ${route.name} route`;
+      link.addEventListener('click', () => this.focusRoute(route.id));
+      text.append(i === 0 ? ' · ' : ', ', link);
+    });
+    const line = kindLine('', '#2f6fd6');
+    line.append(text);
+    return line;
   }
 
   /**
