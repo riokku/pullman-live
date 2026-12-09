@@ -455,6 +455,11 @@ body:has(.card:not([hidden])) .time-control { display: none; }
 @keyframes drive-low { 50% { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) { .drive-clock.is-low { animation: none; } }
 .drive-cash { color: #9be8a8; }
+.drive-mute {
+  align-self: center; border: 0; border-radius: 999px; width: 32px; height: 32px; padding: 0;
+  font-size: 16px; line-height: 1; background: rgb(255 255 255 / 0.12); cursor: pointer;
+}
+.drive-mute:hover { background: rgb(255 255 255 / 0.22); }
 .drive-speed span { display: inline-block; min-width: 2ch; text-align: right; }
 .drive-hint { grid-column: 1; font-size: 12px; opacity: 0.8; }
 .drive-job { grid-column: 1; font-size: 14px; font-weight: 600; color: #ffe08a; max-width: 52ch; }
@@ -473,6 +478,7 @@ body:has(.card:not([hidden])) .time-control { display: none; }
 body.driving > :not(canvas, .drive-panel, .drive-pad, .loading, .credits, script) { display: none !important; }
 @media (pointer: coarse) {
   .drive-hint { display: none; }
+  .drive-mute { width: 40px; height: 40px; font-size: 19px; }
   .drive-pad:not([hidden]) {
     display: flex; justify-content: space-between; gap: 10px;
     position: fixed; left: 12px; right: 12px; bottom: calc(44px + env(safe-area-inset-bottom));
