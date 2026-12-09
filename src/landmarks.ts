@@ -154,6 +154,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Outdoor Recreation Center', model: 'models/landmarks/outdoor_recreation_center.glb', x: 1989.96, z: -725.12, rotationDegrees: 0 },
   { name: 'Chilled Water Plant', model: 'models/landmarks/chilled_water_plant.glb', x: 545.61, z: 247.21, rotationDegrees: 0 },
   { name: 'Transportation Services', model: 'models/landmarks/transportation_services.glb', x: 816.86, z: -289.98, rotationDegrees: 0 },
+  { name: 'Commons', model: 'models/landmarks/wsu_commons.glb', x: 731.43, z: 303.45, rotationDegrees: 0 },
 ];
 
 const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));
