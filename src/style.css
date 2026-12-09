@@ -161,6 +161,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3f2; }
   border-radius: 18px; max-width: calc(100vw - 24px);
 }
 .follow-title { grid-column: 1; }
+.follow-running.is-on-time { color: #8ee6b0; }
+.follow-running.is-off-time { color: #ffb07a; }
 .follow-next { grid-column: 1; font-size: 12px; font-weight: 500; opacity: 0.85; overflow: hidden; text-overflow: ellipsis; }
 .follow-stop { grid-column: 2; grid-row: 1 / span 2; font-size: 20px; line-height: 1; opacity: 0.8; }
 @media (max-width: 640px) {
