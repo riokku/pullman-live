@@ -321,11 +321,7 @@ export class Hud {
       icon.setAttribute('aria-hidden', 'true');
       icon.textContent = '🚌';
       b.append(icon, name ? `${name} · ${where}` : where[0].toUpperCase() + where.slice(1));
-      b.addEventListener('click', () => {
-        const at = object.getWorldPosition(new THREE.Vector3());
-        this.onFlyTo?.(at.x, at.z, 200);
-        this.open({ kind: 'bus', object });
-      });
+      b.addEventListener('click', () => this.goToBus(object));
       if (next) return arrivalRow(next.arrival, b);
       const li = document.createElement('li');
       li.append(b);
@@ -754,7 +750,9 @@ export class Hud {
       // "3 stops away": where the bus is, for buses already out on the road.
       const away = a.notStopping ? null : this.buses.stopsAway(a.tripIndex, index, a.scheduled);
       if (away !== null && away <= MAX_STOPS_AWAY) label.push(stopsAwayTag(away));
-      list.append(arrivalRow(a, ...label));
+      // A bus already out on the road: tap it to go to it.
+      const bus = a.notStopping ? undefined : this.buses.busObjectForTrip(a.tripIndex);
+      list.append(arrivalRow(a, ...(bus ? [this.busLink(bus, route?.name ?? 'bus', label)] : label)));
     }
 
     const note = document.createElement('p');
@@ -810,6 +808,28 @@ export class Hud {
     const { section, fill } = this.stopListSection('Bus stops nearby', stopsNear(this.buses.data.stops, x, z));
     if (section.length) this.keepTimesCurrent(section[1], fill);
     return section;
+  }
+
+  /** Flies to a bus and opens its card. */
+  private goToBus(object: THREE.Object3D): void {
+    const at = object.getWorldPosition(new THREE.Vector3());
+    this.onFlyTo?.(at.x, at.z, 200);
+    this.open({ kind: 'bus', object });
+  }
+
+  /** An arrival's route name and tags as a button that goes to its bus, with a › to show it can be tapped. */
+  private busLink(object: THREE.Object3D, routeName: string, label: (Node | string)[]): HTMLElement {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'bus-link';
+    b.title = `Show this ${routeName} bus on the map`;
+    const caret = document.createElement('span');
+    caret.className = 'bus-link-caret';
+    caret.setAttribute('aria-hidden', 'true');
+    caret.textContent = '›';
+    b.append(...label, caret);
+    b.addEventListener('click', () => this.goToBus(object));
+    return b;
   }
 
   /** A titled list of stops: each with its walk and next buses, and a tap opens it. */

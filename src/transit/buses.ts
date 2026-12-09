@@ -361,6 +361,11 @@ export class BusLayer {
     return distance === undefined ? null : stopsBetween(trip.times, distance, timeIndex);
   }
 
+  /** The bus out on the road running a trip, if there is one. */
+  busObjectForTrip(tripIndex: number): THREE.Object3D | undefined {
+    return [...this.buses.values()].find((b) => b.info.tripIndex === tripIndex)?.object;
+  }
+
   get busObjects(): THREE.Object3D[] {
     return [...this.buses.values()].filter((b) => b.object.visible).map((b) => b.object);
   }
