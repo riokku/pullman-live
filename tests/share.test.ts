@@ -24,6 +24,13 @@ describe('ShareLinks', () => {
     expect(links.parse('#tour')).toEqual({ kind: 'tour' });
   });
 
+  it('links to a bus by the trip it is running', () => {
+    const trip = transit.trips.findIndex((t) => t.id === 'APTA-T1');
+    expect(links.hashFor({ kind: 'bus', trip })).toBe('#bus=APTA-T1');
+    transit.trips.forEach((_, trip) => expect(links.parse(links.hashFor({ kind: 'bus', trip }))).toEqual({ kind: 'bus', trip }));
+    expect(links.parse('#bus=no-such-trip')).toBeNull();
+  });
+
   it('ignores links to things that are not on the map', () => {
     expect(links.parse('#place=nowhere-at-all')).toBeNull();
     expect(links.parse('#stop=0')).toBeNull();

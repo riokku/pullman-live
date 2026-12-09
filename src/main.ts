@@ -288,9 +288,33 @@ async function start(): Promise<void> {
       hud.focusRoute(shared.id);
       return;
     }
+    if (shared.kind === 'bus') {
+      followSharedBus(shared.trip);
+      return;
+    }
     const spot = links.spotOf(shared);
     hud.open(shared);
     hud.onFlyTo?.(spot.x, spot.z, shared.kind === 'building' ? 300 : 220);
+  };
+  // A shared bus: wait for the buses to be placed, then open its card and follow it. If that
+  // ride is over (or hasn't started), show its route instead, with the buses out now.
+  let sharedBusTimer = 0;
+  const followSharedBus = (trip: number) => {
+    clearInterval(sharedBusTimer);
+    let tries = 0;
+    const look = () => {
+      const bus = buses.busObjectForTrip(trip);
+      if (bus) {
+        clearInterval(sharedBusTimer);
+        hud.open({ kind: 'bus', object: bus });
+        follower.start(bus);
+      } else if (++tries >= 15) {
+        clearInterval(sharedBusTimer);
+        hud.openRoute(transit.trips[trip].route);
+      }
+    };
+    sharedBusTimer = window.setInterval(look, 1000);
+    look();
   };
   addEventListener('hashchange', openLink);
 
