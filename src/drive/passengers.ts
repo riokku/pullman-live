@@ -25,7 +25,7 @@ const TRIP_NEAR = 350, TRIP_FAR = 1600;
 
 export type ShiftEvent =
   | { kind: 'picked-up'; from: Spot; to: Spot }
-  | { kind: 'dropped-off'; at: Spot; delivered: number };
+  | { kind: 'dropped-off'; from: Spot; at: Spot; delivered: number };
 
 export class Shift {
   waiting: Spot[] = [];
@@ -49,12 +49,12 @@ export class Shift {
   update(x: number, z: number, speed: number): ShiftEvent | null {
     if (Math.abs(speed) > SLOW_ENOUGH) return null;
     if (this.riding) {
-      const to = this.riding.to;
+      const { from, to } = this.riding;
       if (Math.hypot(to.x - x, to.z - z) > STOP_RADIUS) return null;
       this.riding = null;
       this.delivered++;
       this.fill(x, z);
-      return { kind: 'dropped-off', at: to, delivered: this.delivered };
+      return { kind: 'dropped-off', from, at: to, delivered: this.delivered };
     }
     const here = this.waiting.find((s) => Math.hypot(s.x - x, s.z - z) <= STOP_RADIUS);
     if (!here) return null;

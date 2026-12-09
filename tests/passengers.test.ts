@@ -37,7 +37,7 @@ describe('passengers', () => {
     if (ride?.kind !== 'picked-up') throw new Error('expected a pick-up');
     expect(shift.update(who.x, 0, 0)).toBeNull(); // still at the pick-up: not there yet
     const done = shift.update(ride.to.x, 4, 1);
-    expect(done).toEqual({ kind: 'dropped-off', at: ride.to, delivered: 1 });
+    expect(done).toEqual({ kind: 'dropped-off', from: who, at: ride.to, delivered: 1 });
     expect(shift.riding).toBeNull();
     expect(shift.waiting).toHaveLength(WAITING);
   });

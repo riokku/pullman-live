@@ -447,13 +447,25 @@ body:has(.card:not([hidden])) .time-control { display: none; }
   width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box;
 }
 .drive-panel[hidden] { display: none; }
-.drive-speed { white-space: nowrap; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.drive-readout { grid-column: 1; display: flex; align-items: baseline; gap: 16px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.drive-speed { font-size: 22px; font-weight: 700; }
+.drive-clock, .drive-cash { font-size: 18px; font-weight: 700; }
+.drive-clock.is-waiting { opacity: 0.6; }
+.drive-clock.is-low { color: #ff7b6b; animation: drive-low 1s steps(2) infinite; }
+@keyframes drive-low { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .drive-clock.is-low { animation: none; } }
+.drive-cash { color: #9be8a8; }
 .drive-speed span { display: inline-block; min-width: 2ch; text-align: right; }
 .drive-hint { grid-column: 1; font-size: 12px; opacity: 0.8; }
 .drive-job { grid-column: 1; font-size: 14px; font-weight: 600; color: #ffe08a; max-width: 52ch; }
 .drive-job:empty { display: none; }
+.drive-again {
+  grid-column: 1; justify-self: start; margin-top: 6px; border: 0; border-radius: 999px; padding: 7px 14px;
+  font: inherit; font-size: 14px; font-weight: 700; background: #ffd23f; color: var(--ink); cursor: pointer;
+}
+.drive-again[hidden] { display: none; }
 .drive-stop {
-  grid-column: 2; grid-row: 1 / span 3; border: 0; border-radius: 999px; padding: 8px 12px;
+  grid-column: 2; grid-row: 1 / span 4; border: 0; border-radius: 999px; padding: 8px 12px;
   font: inherit; font-size: 13px; font-weight: 600; background: #fff; color: var(--ink); cursor: pointer;
 }
 .drive-pad, .drive-pad[hidden] { display: none; }
