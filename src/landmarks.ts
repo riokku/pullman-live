@@ -61,6 +61,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'United States Post Office', model: 'models/landmarks/united_states_post_office.glb', x: -571.37, z: 1266.05, rotationDegrees: 0 },
   { name: 'Pullman City Hall', model: 'models/landmarks/pullman_city_hall.glb', x: -431.48, z: 1176.98, rotationDegrees: 0 },
   { name: 'Simpson United Methodist Church', model: 'models/landmarks/simpson_united_methodist_church.glb', x: -66.17, z: 7.72, rotationDegrees: 0 },
+  { name: 'Sacred Heart Catholic Curch', model: 'models/landmarks/sacred_heart_catholic_curch.glb', x: 148.62, z: -218.58, rotationDegrees: 0 },
   { name: 'BellTower Event Venue', model: 'models/landmarks/belltower_event_venue.glb', x: 48.83, z: 196.3, rotationDegrees: 0 },
   { name: 'Neill Public Library', model: 'models/landmarks/neill_public_library.glb', x: -257.32, z: 15.66, rotationDegrees: 0 },
   { name: 'Lumberyard Food Hall', model: 'models/landmarks/lumberyard_food_hall.glb', x: -261.44, z: -87.97, rotationDegrees: 0 },
