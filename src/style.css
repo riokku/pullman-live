@@ -416,6 +416,12 @@ body:has(.card:not([hidden])) .time-control { display: none; }
 .nearby-leave.now { color: #1f8a46; }
 .search-route-chip { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
 .card .arrivals .stops-away { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.card .arrivals .bus-link {
+  display: inline-flex; align-items: center; gap: 8px; min-width: 0; border: 0; background: none; padding: 0;
+  font: inherit; color: inherit; text-align: left; cursor: pointer;
+}
+.card .arrivals .bus-link:hover { text-decoration: underline; }
+.card .arrivals .bus-link-caret { color: var(--muted); font-size: 17px; line-height: 1; }
 .card .arrivals .stops-away::before { content: '·'; margin-right: 6px; }
 .routes button.not-running { color: var(--muted); background: #e7e4dc; box-shadow: none; }
 .routes button.not-running .chip { opacity: 0.4; }
