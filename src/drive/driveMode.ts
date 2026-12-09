@@ -8,6 +8,7 @@ import type { RoadIndex } from './roads';
 import { seededRandom } from '../random';
 import { SLOW_ENOUGH, STOP_RADIUS, Shift, type Spot } from './passengers';
 import { distanceWords, PassengerMarkers } from './passengerMarkers';
+import { clockWords, LOW_TIME, Round } from './round';
 
 /** The chase camera sits this far behind the car and this high above it. */
 const CAMERA_BACK = 13;
@@ -44,6 +45,10 @@ export class DriveMode {
   private readonly job: HTMLElement;
   private readonly markers: PassengerMarkers;
   private shift: Shift | null = null;
+  private round = new Round();
+  private readonly clockShown: HTMLElement;
+  private readonly cashShown: HTMLElement;
+  private readonly again: HTMLButtonElement;
   /** A message shown for a few seconds after a drop-off, and when it goes. */
   private news = '';
   private newsUntil = 0;
@@ -73,8 +78,13 @@ export class DriveMode {
     this.panel.className = 'drive-panel';
     this.panel.hidden = true;
     this.panel.innerHTML = `
-      <div class="drive-speed" aria-live="off"><span>0</span> mph</div>
+      <div class="drive-readout">
+        <div class="drive-speed" aria-live="off"><span>0</span> mph</div>
+        <div class="drive-clock" title="Time left: it starts when your first passenger gets in">⏱ <span>2:00</span></div>
+        <div class="drive-cash" title="Fares and tips">$<span>0</span></div>
+      </div>
       <div class="drive-job" aria-live="polite"></div>
+      <button type="button" class="drive-again" hidden>Drive again</button>
       <div class="drive-hint">W A S D or arrow keys · Esc to stop</div>
       <button type="button" class="drive-stop">Stop driving</button>`;
     // On touch screens: pedals and steering along the bottom (kept outside the panel so they can sit there).
@@ -88,6 +98,10 @@ export class DriveMode {
     document.body.append(this.panel, this.pad);
     this.speedo = this.panel.querySelector('.drive-speed span')!;
     this.job = this.panel.querySelector('.drive-job')!;
+    this.clockShown = this.panel.querySelector('.drive-clock')!;
+    this.cashShown = this.panel.querySelector('.drive-cash span')!;
+    this.again = this.panel.querySelector('.drive-again')!;
+    this.again.addEventListener('click', () => this.newRound());
     this.markers = new PassengerMarkers(terrain);
     this.panel.querySelector('.drive-stop')!.addEventListener('click', () => this.stop());
     for (const pad of this.pad.querySelectorAll<HTMLButtonElement>('button')) {
@@ -114,10 +128,7 @@ export class DriveMode {
     this.controls.enabled = false;
     this.controls.autoRotate = false;
     this.scene.add(this.mesh, this.markers.group);
-    this.shift = this.places.length ? new Shift(this.places, seededRandom(Date.now())) : null;
-    this.news = '';
-    this.shift?.fill(this.car.x, this.car.z);
-    this.markers.show(this.shift?.waiting ?? [], null);
+    this.newRound();
     this.panel.hidden = this.pad.hidden = false;
     document.body.classList.add('driving');
     this.placeCar();
@@ -137,6 +148,17 @@ export class DriveMode {
     this.controls.enabled = true;
     this.controls.update();
     this.onStop?.();
+  }
+
+  /** A fresh round: new passengers waiting, the clock back to full and no money yet. */
+  private newRound(): void {
+    this.shift = this.places.length ? new Shift(this.places, seededRandom(Date.now())) : null;
+    this.round = new Round();
+    this.news = '';
+    this.again.hidden = true;
+    this.shift?.fill(this.car.x, this.car.z);
+    this.markers.show(this.shift?.waiting ?? [], null);
+    this.showScore();
   }
 
   /** Called every frame while driving, in place of the map controls. */
@@ -159,7 +181,9 @@ export class DriveMode {
     this.chase(1 - Math.exp(-dt * 5));
     this.speedo.textContent = String(mph(this.car.speed));
     this.clock += dt;
-    this.runShift();
+    if (this.round.tick(dt)) this.timeUp();
+    if (!this.round.over) this.runShift();
+    this.showScore();
   }
 
   /** Picks up and drops off passengers, and keeps the beams, arrow and message up to date. */
@@ -170,14 +194,39 @@ export class DriveMode {
     const before = shift.waiting.length;
     if (!shift.riding && before === 0) shift.fill(x, z);
     const event = shift.update(x, z, speed);
+    if (event?.kind === 'picked-up') this.round.pickedUp();
     if (event?.kind === 'dropped-off') {
-      this.news = `🎉 Dropped off at ${event.at.name}! ${event.delivered} ${event.delivered === 1 ? 'passenger' : 'passengers'} so far`;
-      this.newsUntil = this.clock + 4;
+      const pay = this.round.droppedOff(event.from, event.at);
+      if (pay) {
+        const tip = pay.tip ? ` + $${pay.tip} tip` : '';
+        this.news = `🎉 ${event.at.name}: $${pay.fare} fare${tip} · +${clockWords(pay.bonus)}`;
+        this.newsUntil = this.clock + 4;
+      }
     }
     if (event || shift.waiting.length !== before) this.markers.show(shift.waiting, shift.riding?.to ?? null);
     const target = shift.target(x, z);
     this.markers.point(this.mesh.position, target, this.clock);
     this.job.textContent = this.jobWords(target);
+  }
+
+  /** The clock has run out: the passengers go, and you can drive again or keep cruising. */
+  private timeUp(): void {
+    const { delivered, earned } = this.round;
+    this.shift = null;
+    this.markers.show([], null);
+    this.markers.point(this.mesh.position, null, this.clock);
+    this.job.textContent = delivered
+      ? `⏰ Time's up! ${delivered} ${delivered === 1 ? 'passenger' : 'passengers'}, $${earned} earned`
+      : "⏰ Time's up!";
+    this.again.hidden = false;
+  }
+
+  private showScore(): void {
+    const { timeLeft, earned, started } = this.round;
+    this.clockShown.querySelector('span')!.textContent = clockWords(timeLeft);
+    this.clockShown.classList.toggle('is-low', started && timeLeft <= LOW_TIME);
+    this.clockShown.classList.toggle('is-waiting', !started);
+    this.cashShown.textContent = String(earned);
   }
 
   private jobWords(target: Spot | null): string {
