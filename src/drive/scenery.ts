@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Forest, TreeCrowns } from '../trees';
-import { FENCE_BREAK_SPEED, FENCE_KEEP, PANEL_LENGTH, SmashGrid, treeSmashable, type FenceSpot, type Smashable } from './smashables';
+import { FENCE_BREAK_SPEED, PANEL_LENGTH, PROPS, SmashGrid, treeSmashable, type PropKind, type PropSpot, type Smashable } from './smashables';
 
 interface TreeThing extends Smashable { kind: 'tree'; trees: TreeCrowns; index: number; y: number }
-interface FenceThing extends Smashable { kind: 'fence'; heading: number; y: number; flight?: Flight }
-/** A tree or a fence panel the car can meet. */
-export type Thing = TreeThing | FenceThing;
+interface PropThing extends Smashable { kind: 'prop'; prop: PropKind; heading: number; y: number; shade: number; flight?: Flight }
+/** A tree, or a fence panel, mailbox, bin, street sign or cone, that the car can meet. */
+export type Thing = TreeThing | PropThing;
 
 /** A tree on its way down (or swaying after a bump), turning about the foot of its trunk. */
 interface Topple {
@@ -24,7 +24,7 @@ interface Topple {
   base: THREE.Matrix4;
 }
 
-/** A fence panel flying through the air, then lying on the ground. */
+/** A street thing flying through the air, then lying on the ground. */
 interface Flight {
   at: THREE.Vector3;
   velocity: THREE.Vector3;
@@ -44,28 +44,33 @@ const GRAVITY = 20;
 const PUT_BACK_AFTER = 25;
 /** ...and the car is at least this far away (metres), so you don't see it happen. */
 const PUT_BACK_BEYOND = 140;
-/** Fences are drawn within this distance of the car (metres)... */
-const FENCES_WITHIN = 260;
+/** Street things are drawn within this distance of the car (metres)... */
+const PROPS_WITHIN = 260;
 /** ...refreshed whenever the car has moved this far... */
 const REFRESH_AFTER = 30;
-/** ...up to this many at once. */
-const MOST_FENCES = 2500;
+/** ...up to this many of each kind at once. */
+const MOST_SHOWN: Record<PropKind, number> = { fence: 2500, mailbox: 1200, bin: 1500, sign: 600, cone: 400 };
+/** Wheelie bins come in these colours: rubbish (grey), recycling (blue) and garden waste (green). */
+/** Small street things are drawn this much bigger than life, to be seen from the chase camera. */
+const BIGGER = 1.35;
+const BIN_COLOURS = ['#5a5e63', '#2f63a3', '#3f7d47'];
 
 /**
- * Drive mode's knock-over-able scenery: it finds the trees and fence panels
- * near the car, tips trees over and sends fence panels flying when the car
- * smashes through, sways big trees it bumps, and quietly puts everything back
- * once you've driven well away. Fences only show while driving.
+ * Drive mode's knock-over-able scenery: it finds the trees and street things
+ * (fence panels, mailboxes, bins, street signs and cones) near the car, tips
+ * trees over and sends street things flying when the car smashes through,
+ * sways big trees it bumps, and quietly puts everything back once you've
+ * driven well away. Street things only show while driving.
  */
 export class Scenery {
   readonly group = new THREE.Group();
   private readonly grid = new SmashGrid<Thing>();
-  private readonly fences: FenceThing[] = [];
-  private readonly fenceMesh: THREE.InstancedMesh;
-  private shown: FenceThing[] = [];
+  private readonly props: PropThing[] = [];
+  private readonly meshes = new Map<PropKind, THREE.InstancedMesh>();
+  private readonly shown = new Map<PropKind, PropThing[]>();
   private shownFrom = new THREE.Vector2(Infinity, Infinity);
   private readonly topples = new Map<TreeThing, Topple>();
-  private readonly flying = new Set<FenceThing>();
+  private readonly flying = new Set<PropThing>();
   private readonly down = new Map<Thing, number>();
   private clock = 0;
   private readonly m = new THREE.Matrix4();
@@ -77,33 +82,41 @@ export class Scenery {
   private readonly size = new THREE.Vector3();
   private readonly usualSize = new THREE.Vector3();
 
-  constructor(forest: Pick<Forest, 'broadleaf' | 'conifers'>, fences: readonly FenceSpot[], private readonly groundAt: (x: number, z: number) => number) {
+  constructor(forest: Pick<Forest, 'broadleaf' | 'conifers'>, props: readonly PropSpot[], private readonly groundAt: (x: number, z: number) => number) {
     for (const trees of [forest.broadleaf, forest.conifers]) {
       trees.spots.forEach((spot, index) => this.grid.add({ ...treeSmashable(spot), kind: 'tree', trees, index, y: spot.y }));
     }
-    for (const f of fences) {
-      const fence: FenceThing = {
-        kind: 'fence', x: f.x, z: f.z, heading: f.heading, y: groundAt(f.x, f.z),
-        r: 1, breakAt: FENCE_BREAK_SPEED, keep: FENCE_KEEP, standing: true,
+    for (const p of props) {
+      const { r, keep } = PROPS[p.kind];
+      const prop: PropThing = {
+        kind: 'prop', prop: p.kind, x: p.x, z: p.z, heading: p.heading, shade: p.shade, y: groundAt(p.x, p.z),
+        r, breakAt: FENCE_BREAK_SPEED, keep, standing: true,
       };
-      this.fences.push(fence);
-      this.grid.add(fence);
+      this.props.push(prop);
+      this.grid.add(prop);
     }
-    this.fenceMesh = new THREE.InstancedMesh(fenceGeometry(), new THREE.MeshLambertMaterial({ color: '#f2ede2', flatShading: true }), MOST_FENCES);
-    this.fenceMesh.name = 'drive-fences';
-    this.fenceMesh.count = 0;
-    this.fenceMesh.castShadow = true;
-    this.fenceMesh.frustumCulled = false;
+    const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    for (const kind of Object.keys(PROPS) as PropKind[]) {
+      const mesh = new THREE.InstancedMesh(PROP_SHAPES[kind](), material, MOST_SHOWN[kind]);
+      mesh.name = `drive-${kind}s`;
+      mesh.count = 0;
+      mesh.castShadow = true;
+      mesh.frustumCulled = false;
+      this.meshes.set(kind, mesh);
+      this.shown.set(kind, []);
+      this.group.add(mesh);
+    }
     this.group.name = 'drive-scenery';
-    this.group.add(this.fenceMesh);
   }
 
-  /** How many fence panels there are in all (for tests and the docs). */
-  get fenceCount(): number {
-    return this.fences.length;
+  /** How many of each kind of street thing there are in all (for tests and the docs). */
+  get propCounts(): Record<PropKind, number> {
+    const counts = { fence: 0, mailbox: 0, bin: 0, sign: 0, cone: 0 };
+    for (const p of this.props) counts[p.prop]++;
+    return counts;
   }
 
-  /** Trees and fence panels within about 16 m of (x, z), standing or not. */
+  /** Trees and street things within about 16 m of (x, z), standing or not. */
   near(x: number, z: number): Iterable<Thing> {
     return this.grid.near(x, z);
   }
@@ -128,7 +141,7 @@ export class Scenery {
       this.topples.set(thing, this.startTopple(thing, Math.sin(heading), Math.cos(heading), 0.5 + Math.abs(speed) * 0.08, 0));
       return;
     }
-    const fast = Math.abs(speed);
+    const fast = Math.abs(speed) * PROPS[thing.prop].fling;
     const sideways = (Math.random() - 0.5) * 3;
     thing.flight = {
       at: new THREE.Vector3(thing.x, thing.y, thing.z),
@@ -148,20 +161,20 @@ export class Scenery {
     this.topples.set(thing, this.startTopple(thing, fx, fz, 0, 0.03 + strength * 0.08));
   }
 
-  /** Every frame while driving: things fall and fly, fences near the car are drawn, and far-off ones are put back. */
+  /** Every frame while driving: things fall and fly, street things near the car are drawn, and far-off ones are put back. */
   update(dt: number, carX: number, carZ: number): void {
     this.clock += dt;
     for (const topple of this.topples.values()) this.moveTopple(topple, dt);
     let moved = false;
-    for (const fence of this.flying) {
-      if (this.fly(fence, dt)) this.flying.delete(fence);
+    for (const prop of this.flying) {
+      if (this.fly(prop, dt)) this.flying.delete(prop);
       moved = true;
     }
     if (Math.hypot(carX - this.shownFrom.x, carZ - this.shownFrom.y) > REFRESH_AFTER) {
       this.putBackFarOnes(carX, carZ);
-      this.showFencesNear(carX, carZ);
+      this.showPropsNear(carX, carZ);
     } else if (moved) {
-      this.drawFences();
+      this.drawProps();
     }
   }
 
@@ -225,11 +238,11 @@ export class Scenery {
     this.topples.delete(topple.tree);
   }
 
-  /** Moves a flying fence panel on; true once it has come to rest. */
-  private fly(fence: FenceThing, dt: number): boolean {
-    const f = fence.flight!;
+  /** Moves a flying street thing on; true once it has come to rest. */
+  private fly(prop: PropThing, dt: number): boolean {
+    const f = prop.flight!;
     f.age += dt;
-    const ground = this.groundAt(f.at.x, f.at.z) + 0.04;
+    const ground = this.groundAt(f.at.x, f.at.z) + PROPS[prop.prop].lift;
     if (!f.landed) {
       f.velocity.y -= GRAVITY * dt;
       f.at.addScaledVector(f.velocity, dt);
@@ -272,24 +285,81 @@ export class Scenery {
     }
   }
 
-  private showFencesNear(x: number, z: number): void {
+  private showPropsNear(x: number, z: number): void {
     this.shownFrom.set(x, z);
-    this.shown = this.fences.filter((f) => Math.abs(f.x - x) < FENCES_WITHIN && Math.abs(f.z - z) < FENCES_WITHIN && Math.hypot(f.x - x, f.z - z) < FENCES_WITHIN);
-    if (this.shown.length > MOST_FENCES) this.shown.length = MOST_FENCES;
-    this.drawFences();
+    for (const list of this.shown.values()) list.length = 0;
+    for (const p of this.props) {
+      if (Math.abs(p.x - x) > PROPS_WITHIN || Math.abs(p.z - z) > PROPS_WITHIN || Math.hypot(p.x - x, p.z - z) > PROPS_WITHIN) continue;
+      const list = this.shown.get(p.prop)!;
+      if (list.length < MOST_SHOWN[p.prop]) list.push(p);
+    }
+    this.drawProps();
   }
 
-  private drawFences(): void {
-    const mesh = this.fenceMesh;
-    const p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
-    this.shown.forEach((fence, i) => {
-      if (fence.flight) mesh.setMatrixAt(i, this.m.compose(fence.flight.at, fence.flight.turn, one));
-      else mesh.setMatrixAt(i, this.m.compose(p.set(fence.x, fence.y, fence.z), this.turn.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, fence.heading), one));
-    });
-    mesh.count = this.shown.length;
-    mesh.instanceMatrix.needsUpdate = true;
+  private drawProps(): void {
+    const p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), colour = new THREE.Color();
+    for (const [kind, list] of this.shown) {
+      const mesh = this.meshes.get(kind)!;
+      list.forEach((prop, i) => {
+        if (prop.flight) mesh.setMatrixAt(i, this.m.compose(prop.flight.at, prop.flight.turn, one));
+        else mesh.setMatrixAt(i, this.m.compose(p.set(prop.x, prop.y, prop.z), this.turn.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, prop.heading), one));
+        if (kind === 'bin') mesh.setColorAt(i, colour.set(BIN_COLOURS[Math.min(BIN_COLOURS.length - 1, Math.floor(prop.shade * BIN_COLOURS.length))]));
+      });
+      mesh.count = list.length;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
   }
 }
+
+/** Gives every corner of a shape one colour, so differently coloured parts can share one material. */
+function painted(geometry: THREE.BufferGeometry, hex: string): THREE.BufferGeometry {
+  const g = geometry.index ? geometry.toNonIndexed() : geometry;
+  const c = new THREE.Color(hex);
+  const colours = new Float32Array(g.attributes.position.count * 3);
+  for (let i = 0; i < colours.length; i += 3) colours.set([c.r, c.g, c.b], i);
+  g.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+  g.deleteAttribute('uv');
+  return g;
+}
+
+function merged(parts: THREE.BufferGeometry[], scale = 1): THREE.BufferGeometry {
+  const geometry = mergeGeometries(parts)!.scale(scale, scale, scale);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/**
+ * The shapes of the street things, each standing on its base at the origin,
+ * facing +z (towards the road, for mailboxes and bins). Plain low-poly
+ * stand-ins until there's an art session in Blender. Mailboxes, bins and
+ * cones are drawn a third bigger than life, so they're easy to spot from
+ * the chase camera.
+ */
+const PROP_SHAPES: Record<PropKind, () => THREE.BufferGeometry> = {
+  fence: fenceGeometry,
+  mailbox: () => merged([
+    painted(new THREE.BoxGeometry(0.1, 1.0, 0.1).translate(0, 0.5, -0.1), '#6b4b33'),
+    painted(new THREE.BoxGeometry(0.24, 0.22, 0.48).translate(0, 1.1, 0), '#2e3135'),
+    painted(new THREE.BoxGeometry(0.03, 0.2, 0.05).translate(0.14, 1.2, -0.12), '#d8402f'),
+  ], BIGGER),
+  // The body is white so each bin's own colour shows; the lid is a darker shade of it.
+  bin: () => merged([
+    painted(new THREE.CylinderGeometry(0.33, 0.28, 0.95, 4).rotateY(Math.PI / 4).translate(0, 0.475, 0), '#ffffff'),
+    painted(new THREE.BoxGeometry(0.62, 0.06, 0.66).translate(0, 0.98, 0.02), '#9a9a9a'),
+    painted(new THREE.CylinderGeometry(0.09, 0.09, 0.62, 8).rotateZ(Math.PI / 2).translate(0, 0.09, -0.28), '#222222'),
+  ], BIGGER),
+  sign: () => merged([
+    painted(new THREE.CylinderGeometry(0.045, 0.045, 2.6, 6).translate(0, 1.3, 0), '#9aa1a8'),
+    painted(new THREE.BoxGeometry(0.03, 0.22, 0.95).translate(0, 2.42, 0), '#2e7d4f'),
+    painted(new THREE.BoxGeometry(0.95, 0.22, 0.03).translate(0, 2.66, 0), '#2e7d4f'),
+  ]),
+  cone: () => merged([
+    painted(new THREE.BoxGeometry(0.42, 0.04, 0.42).translate(0, 0.02, 0), '#ff6a1a'),
+    painted(new THREE.ConeGeometry(0.17, 0.62, 8).translate(0, 0.35, 0), '#ff6a1a'),
+    painted(new THREE.CylinderGeometry(0.105, 0.125, 0.1, 8).translate(0, 0.33, 0), '#f4f4f4'),
+  ], BIGGER),
+};
 
 /** A white picket fence panel, 2.4 m long and about 1 m tall, standing on its base with its length along +z. */
 function fenceGeometry(): THREE.BufferGeometry {
@@ -302,7 +372,5 @@ function fenceGeometry(): THREE.BufferGeometry {
     // A pointed top.
     parts.push(new THREE.ConeGeometry(0.07, 0.12, 4, 1).rotateY(Math.PI / 4).scale(0.45, 1, 1).translate(0.035, 1.01, z));
   }
-  const merged = mergeGeometries(parts.map((g) => g.toNonIndexed()))!;
-  merged.computeVertexNormals();
-  return merged;
+  return merged(parts.map((g) => painted(g, '#f2ede2')));
 }

@@ -1,10 +1,13 @@
 /**
  * Drive mode's sounds, all made in the browser (no sound files): a soft,
  * toy-like engine hum that rises with speed, a thud when you bump into
- * something, a crunch when you knock a tree or fence over, chimes for pick-ups and drop-offs, ticks when time is nearly up
- * and a "time's up" tune. Sound is on unless you mute it; the choice is kept
+ * something, a crunch, clang or thunk when you knock something over, chimes
+ * for pick-ups and drop-offs, ticks when time is nearly up and a "time's up"
+ * tune. Sound is on unless you mute it; the choice is kept
  * on this device only.
  */
+
+import type { PropKind } from './smashables';
 
 const MUTED_KEY = 'pullman.drive.muted';
 /** Overall loudness: kept gentle. */
@@ -114,14 +117,25 @@ export class DriveSound {
     this.envelope(rattle, t, 0.15, 0.35 * strength, muffle);
   }
 
-  /** Knocking something over: a woody crack, a rustle and a thump for a tree; a clatter for a fence. */
-  smash(kind: 'tree' | 'fence'): void {
+  /**
+   * Knocking something over: a woody crack, a rustle and a thump for a tree;
+   * a clatter for a fence; a clang for a mailbox or street sign; a hollow
+   * thunk for a wheelie bin; a light plastic pop for a cone.
+   */
+  smash(kind: 'tree' | PropKind): void {
     const ctx = this.ctx;
     if (!ctx) return;
     const t = ctx.currentTime;
     if (t - this.lastSmash < 0.07) return;
     this.lastSmash = t;
-    const tree = kind === 'tree';
+    if (kind === 'mailbox' || kind === 'sign') this.clang(ctx, t, kind === 'sign' ? 0.8 : 1);
+    else if (kind === 'bin') this.thunk(ctx, t);
+    else if (kind === 'cone') this.pop(ctx, t);
+    else this.crunch(ctx, t, kind === 'tree');
+  }
+
+  /** Wood breaking: a crack and a knock, then for a tree, leaves rustling and a thump as it lands. */
+  private crunch(ctx: AudioContext, t: number, tree: boolean): void {
     const crack = ctx.createBufferSource();
     crack.buffer = this.noiseBuffer(ctx);
     const snap = ctx.createBiquadFilter();
@@ -149,6 +163,47 @@ export class DriveSound {
     thump.frequency.setValueAtTime(80, t + 0.55);
     thump.frequency.exponentialRampToValueAtTime(40, t + 0.8);
     this.envelope(thump, t + 0.55, 0.25, 0.4);
+  }
+
+  /** Metal: a ringing clang, lower for a bigger thing (`pitch` below 1). */
+  private clang(ctx: AudioContext, t: number, pitch: number): void {
+    [[620, 0.45, 0.2], [1480, 0.3, 0.12], [2310, 0.2, 0.07]].forEach(([hz, length, loudness]) => {
+      const ring = ctx.createOscillator();
+      ring.frequency.value = hz * pitch;
+      this.envelope(ring, t, length, loudness);
+    });
+    this.noiseBurst(ctx, t, 'bandpass', 3000, 0.04, 0.25);
+  }
+
+  /** Hollow plastic: a low thunk. */
+  private thunk(ctx: AudioContext, t: number): void {
+    const body = ctx.createOscillator();
+    body.type = 'triangle';
+    body.frequency.setValueAtTime(150, t);
+    body.frequency.exponentialRampToValueAtTime(85, t + 0.15);
+    this.envelope(body, t, 0.2, 0.35);
+    this.noiseBurst(ctx, t, 'bandpass', 450, 0.15, 0.3);
+  }
+
+  /** Light plastic: a quick pop. */
+  private pop(ctx: AudioContext, t: number): void {
+    const knock = ctx.createOscillator();
+    knock.type = 'triangle';
+    knock.frequency.setValueAtTime(750, t);
+    knock.frequency.exponentialRampToValueAtTime(420, t + 0.07);
+    this.envelope(knock, t, 0.07, 0.14);
+    this.noiseBurst(ctx, t, 'highpass', 1500, 0.06, 0.15);
+  }
+
+  /** A short burst of filtered crackle. */
+  private noiseBurst(ctx: AudioContext, t: number, type: BiquadFilterType, hz: number, length: number, loudness: number): void {
+    const source = ctx.createBufferSource();
+    source.buffer = this.noiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = type;
+    filter.frequency.value = hz;
+    source.connect(filter);
+    this.envelope(source, t, length, loudness, filter);
   }
 
   /** Two rising notes: someone got in. */

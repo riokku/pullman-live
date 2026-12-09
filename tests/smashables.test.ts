@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { MapRoad } from '../src/data';
 import {
-  canKnockOver, FENCE_BREAK_SPEED, meet, PANEL_LENGTH, placeFences, SmashGrid, TREE_BREAK_SPEED, treeSmashable, type Smashable,
+  canKnockOver, FENCE_BREAK_SPEED, meet, PANEL_LENGTH, placeFences, placeStreetProps, pointAlong, PROPS, SmashGrid, TREE_BREAK_SPEED,
+  treeSmashable, type Smashable,
 } from '../src/drive/smashables';
 
 const tree = (height: number, conifer = false) => ({ x: 0, z: 0, y: 0, height, radius: 3, conifer, shade: 0.5 });
@@ -110,5 +111,91 @@ describe('garden fences', () => {
     for (const k of ['major', 'service', 'path'] as const) {
       expect(placeFences([{ ...street, k }], everywhere, everywhere)).toEqual([]);
     }
+  });
+});
+
+describe('street things', () => {
+  const everywhere = () => true;
+  // A named residential street east along z = 0, meeting a cross street at each end, and a car park lane.
+  const street: MapRoad = { k: 'minor', w: 8, n: 'Maple St', p: [0, 0, 200, 0, 400, 0] };
+  const crossWest: MapRoad = { k: 'minor', w: 8, n: 'Oak St', p: [0, -100, 0, 0, 0, 100] };
+  const crossEast: MapRoad = { k: 'minor', w: 8, p: [400, -100, 400, 0, 400, 100] };
+  const lane: MapRoad = { k: 'service', w: 5, p: [0, 500, 2000, 500] };
+  const all = () => placeStreetProps([street, crossWest, crossEast, lane], everywhere, everywhere);
+  // Just the ones along Maple St, not the cross streets.
+  const ofKind = (kind: string) => all().filter((p) => p.kind === kind && Math.abs(p.z) < 15 && p.x > 10 && p.x < 390);
+
+  it('includes the garden fences', () => {
+    expect(all().filter((p) => p.kind === 'fence').length).toBeGreaterThan(0);
+  });
+
+  it('puts mailboxes and bins at the kerb in front of homes, facing the road', () => {
+    for (const kind of ['mailbox', 'bin']) {
+      const things = ofKind(kind);
+      expect(things.length).toBeGreaterThan(0);
+      for (const t of things) {
+        expect(Math.abs(t.z)).toBeCloseTo(4 + 1.9);
+        // Facing the road: towards z = 0.
+        expect(Math.sign(Math.cos(t.heading))).toBe(-Math.sign(t.z));
+      }
+    }
+  });
+
+  it('puts bins out in pairs: one rubbish bin and one recycling or garden bin', () => {
+    const bins = ofKind('bin');
+    expect(bins.length % 2).toBe(0);
+    expect(bins.filter((b) => b.shade === 0).length).toBe(bins.length / 2);
+  });
+
+  it('leaves mailboxes and bins away where there are no homes', () => {
+    const none = placeStreetProps([street], everywhere, () => false);
+    expect(none.filter((p) => p.kind === 'mailbox' || p.kind === 'bin')).toEqual([]);
+  });
+
+  it('puts a street sign near junctions of named streets, beside the road', () => {
+    const signs = all().filter((p) => p.kind === 'sign');
+    expect(signs.length).toBeGreaterThan(0);
+    // Maple St meets a cross street at both ends: a sign near each.
+    expect(signs.some((s) => Math.hypot(s.x - 6, s.z) < 8)).toBe(true);
+    expect(signs.some((s) => Math.hypot(s.x - 394, s.z) < 8)).toBe(true);
+    // Never on the road, and none in the middle of the street.
+    for (const s of signs) {
+      expect(Math.abs(s.z) > 4 || Math.abs(s.x) > 4 || Math.abs(s.x - 400) > 4).toBe(true);
+    }
+    expect(signs.some((s) => s.x > 50 && s.x < 350 && Math.abs(s.z) < 10)).toBe(false);
+  });
+
+  it('keeps street signs apart', () => {
+    const signs = all().filter((p) => p.kind === 'sign');
+    for (const a of signs) for (const b of signs) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThanOrEqual(14);
+  });
+
+  it('lines a few service lanes with rows of four cones', () => {
+    const cones = all().filter((p) => p.kind === 'cone');
+    expect(cones.length).toBeGreaterThan(0);
+    expect(cones.length % 4).toBe(0);
+    for (const c of cones) expect(Math.abs(Math.abs(c.z - 500) - (2.5 + 1.8))).toBeLessThan(0.01);
+  });
+
+  it('places the same things every time, and only where they fit', () => {
+    expect(all()).toEqual(all());
+    expect(placeStreetProps([street, crossWest, crossEast, lane], () => false, everywhere)).toEqual([]);
+  });
+
+  it('has rules for every kind of street thing', () => {
+    for (const kind of ['fence', 'mailbox', 'bin', 'sign', 'cone'] as const) {
+      expect(PROPS[kind].keep).toBeGreaterThan(0.8);
+      expect(PROPS[kind].keep).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+describe('a point along a street', () => {
+  it('walks along the line, around corners', () => {
+    const p = [0, 0, 10, 0, 10, 10];
+    expect(pointAlong(p, 5)).toEqual({ x: 5, z: 0, fx: 1, fz: 0 });
+    expect(pointAlong(p, 15)).toEqual({ x: 10, z: 5, fx: 0, fz: 1 });
+    expect(pointAlong(p, 25)).toBeNull();
+    expect(pointAlong(p, -1)).toBeNull();
   });
 });

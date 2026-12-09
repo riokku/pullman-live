@@ -12,7 +12,7 @@ import { Terrain } from './terrain';
 import { BusLayer } from './transit/buses';
 import { plantTrees } from './trees';
 import { Scenery } from './drive/scenery';
-import { placeFences } from './drive/smashables';
+import { placeStreetProps } from './drive/smashables';
 import { Picker } from './picking';
 import { Hud, arrivalWords } from './hud';
 import { BusFollower } from './follow';
@@ -351,10 +351,10 @@ async function start(): Promise<void> {
   const driveBuildings = new BuildingIndex(map.buildings);
   const drive = new DriveMode(scene, camera, controls, terrain, driveRoads, driveBuildings);
   drive.places = passengerSpots(map, driveRoads, driveBuildings);
-  // Trees and made-up garden fences to knock over (fences are placed the first time someone drives).
+  // Trees and made-up street things (fences, mailboxes, bins, signs, cones) to knock over, placed the first time someone drives.
   let scenery: Scenery | null = null;
   const sceneryForDriving = () => {
-    scenery ??= new Scenery(forest, placeFences(
+    scenery ??= new Scenery(forest, placeStreetProps(
       map.roads,
       (x, z) => !driveRoads.onRoad(x, z) && driveBuildings.tallestAt(x, z) === 0,
       (x, z, nx, nz) => [6, 10, 15, 20].some((d) => driveBuildings.tallestAt(x + nx * d, z + nz * d) > 0),

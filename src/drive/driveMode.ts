@@ -11,7 +11,7 @@ import { distanceWords, PassengerMarkers } from './passengerMarkers';
 import { clockWords, LOW_TIME, Round } from './round';
 import { DriveSound } from './sound';
 import { BestScore } from './best';
-import { meet } from './smashables';
+import { meet, PROPS } from './smashables';
 import type { Scenery, Thing } from './scenery';
 
 /** The chase camera sits this far behind the car and this high above it. */
@@ -360,7 +360,7 @@ export class DriveMode {
     return after;
   }
 
-  /** Knocks over the small trees and fence panels the car is driving into fast enough, taking a little speed off for each. */
+  /** Knocks over the small trees and street things the car is driving into fast enough, taking a little speed off for each. */
   private smashThrough(car: CarState): CarState {
     const scenery = this.scenery;
     if (!scenery) return car;
@@ -371,8 +371,8 @@ export class DriveMode {
         if (meet(cx, cz, BODY_RADIUS, car.speed, thing) !== 'smash') continue;
         scenery.knock(thing, car.x, car.z, fx, fz, car.speed);
         car = { ...car, speed: car.speed * thing.keep };
-        this.shake = Math.max(this.shake, thing.kind === 'tree' ? 0.5 : 0.18);
-        this.sound.smash(thing.kind);
+        this.shake = Math.max(this.shake, thing.kind === 'tree' ? 0.5 : PROPS[thing.prop].shake);
+        this.sound.smash(thing.kind === 'tree' ? 'tree' : thing.prop);
       }
     }
     return car;
