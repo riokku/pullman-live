@@ -12,6 +12,7 @@ import type { ServiceAlert } from './transit/gtfsRealtime';
 import type { Arrival } from './transit/predictions';
 import { WEEKDAYS, clockTime, noBusesWords, pullmanNow } from './transit/schedule';
 import { friendlyHours, openingLine } from './hours';
+import type { ResultStatus } from './searchBox';
 import type { Shared, ShareLinks } from './share';
 import { MyStops, savedFirst } from './myStops';
 import { closeStops, stopsNear } from './transit/closeStops';
@@ -168,7 +169,15 @@ export class Hud {
       return;
     }
     this.tooltip.hidden = false;
-    this.tooltip.textContent = label;
+    this.tooltip.replaceChildren(label);
+    // A second line, as in search: whether a shop is open, or when a stop's next bus comes.
+    const status = picked && (picked.kind === 'place' || picked.kind === 'stop') ? this.statusOf(picked.kind, picked.index) : null;
+    if (status) {
+      const line = document.createElement('span');
+      line.className = `tooltip-status is-${status.tone}`;
+      line.textContent = status.text;
+      this.tooltip.append(line);
+    }
     this.tooltip.style.left = `${x}px`;
     this.tooltip.style.top = `${y}px`;
   }
@@ -657,6 +666,18 @@ export class Hud {
     this.card.hidden = true;
     this.places.highlight(-1);
     this.highlight.visible = false;
+  }
+
+  /** A shop's opening status or a stop's next bus, in a few words, for search results and the hover label. */
+  statusOf(kind: 'place' | 'stop', index: number): ResultStatus | null {
+    if (kind === 'place') {
+      const now = pullmanNow();
+      const line = openingLine(this.map.places[index].h, now.weekday, Math.floor(now.seconds / 60));
+      return line ? { text: line.text, tone: line.soon ? 'soon' : line.open ? 'open' : 'closed' } : null;
+    }
+    const next = this.buses.predictions.upcomingAt(index, 3).find((a) => !a.notStopping);
+    if (!next) return null;
+    return { text: `Next bus: ${this.buses.routeOfTrip(next.tripIndex)?.name ?? 'Bus'} ${arrivalWords(next)}`, tone: 'bus' };
   }
 
   private labelFor(picked: Picked): string | null {
