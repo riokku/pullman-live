@@ -8,6 +8,7 @@ import type { Terrain } from './terrain';
 import type { BusLayer, FeedStatus } from './transit/buses';
 import { effectLabel, type StopAlertReason } from './transit/alerts';
 import { ON_TIME_WITHIN, punctuality } from './transit/punctuality';
+import { typingIn } from './keyboardMap';
 import type { ServiceAlert } from './transit/gtfsRealtime';
 import type { Arrival } from './transit/predictions';
 import { WEEKDAYS, clockTime, noBusesWords, pullmanNow } from './transit/schedule';
@@ -50,6 +51,8 @@ export class Hud {
   /** Called when someone taps "Follow this bus". */
   onFollow?: (bus: THREE.Object3D) => void;
   onUnfollow?: () => void;
+  /** Esc pressed with no card open (and not in a text box). */
+  onEscapeWithNoCard?: () => void;
   /** Whether the map is following this bus right now. */
   isFollowing?: (bus: THREE.Object3D) => boolean;
   /** Called with the share link ("#stop=…") for what the card shows, or null when it shows nothing shareable. */
@@ -87,7 +90,13 @@ export class Hud {
     buses.alerts.onChange = () => this.alertsChanged();
     // Alerts expire on their own, so check again every minute.
     setInterval(() => this.alertsChanged(), 60_000);
-    addEventListener('keydown', (e) => { if (e.key === 'Escape') this.close(); });
+    addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      // With a card open, Esc closes it; press again (with nothing open) to stop following a bus.
+      const cardWasOpen = !this.card.hidden;
+      this.close();
+      if (!cardWasOpen && !typingIn(e.target)) this.onEscapeWithNoCard?.();
+    });
   }
 
   showStatus(status: FeedStatus): void {
