@@ -49,6 +49,9 @@ export class Hud {
   onFlyTo?: (x: number, z: number, distance?: number) => void;
   /** Called when someone taps "Follow this bus". */
   onFollow?: (bus: THREE.Object3D) => void;
+  onUnfollow?: () => void;
+  /** Whether the map is following this bus right now. */
+  isFollowing?: (bus: THREE.Object3D) => boolean;
   /** Called with the share link ("#stop=…") for what the card shows, or null when it shows nothing shareable. */
   onLink?: (hash: string | null) => void;
   links: ShareLinks | null = null;
@@ -668,6 +671,16 @@ export class Hud {
     this.highlight.visible = false;
   }
 
+  /** Call when following starts or stops, so an open bus card's button says the right thing. */
+  followChanged(): void {
+    if (this.openBus && !this.card.hidden && this.buses.isOnMap(this.openBus)) {
+      const hadFocus = this.card.contains(document.activeElement);
+      this.showBus(this.openBus);
+      // Keep keyboard users on the button they just pressed.
+      if (hadFocus) this.cardBody.querySelector<HTMLElement>('.button')?.focus();
+    }
+  }
+
   /** A shop's opening status or a stop's next bus, in a few words, for search results and the hover label. */
   statusOf(kind: 'place' | 'stop', index: number): ResultStatus | null {
     if (kind === 'place') {
@@ -1038,11 +1051,13 @@ export class Hud {
       ['Speed', info.speed !== undefined ? `${Math.round(info.speed * 2.237)} mph` : undefined],
       ['Position', info.live ? `Live, ${secondsAgo(info.updated)}` : 'Estimated from the timetable'],
     ];
+    // "Follow this bus", or "Stop following" while the map is already following it.
+    const following = this.isFollowing?.(object) ?? false;
     const follow = document.createElement('button');
     follow.type = 'button';
-    follow.className = 'button';
-    follow.textContent = 'Follow this bus';
-    follow.addEventListener('click', () => this.onFollow?.(object));
+    follow.className = following ? 'button secondary' : 'button';
+    follow.textContent = following ? 'Stop following' : 'Follow this bus';
+    follow.addEventListener('click', () => (following ? this.onUnfollow?.() : this.onFollow?.(object)));
     this.cardBody.replaceChildren(
       heading(info.route?.name ?? 'Bus'),
       kindLine('Pullman Transit', info.route?.color ?? '#999'),
