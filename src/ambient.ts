@@ -164,7 +164,7 @@ export function carGeometry(): THREE.BufferGeometry {
 }
 
 /** A person, about 1.7 m tall: a body and a head. */
-function personGeometry(): THREE.BufferGeometry {
+export function personGeometry(): THREE.BufferGeometry {
   const body = new THREE.CylinderGeometry(0.22, 0.28, 1.35, 6).translate(0, 0.68, 0);
   const head = new THREE.IcosahedronGeometry(0.2, 0).translate(0, 1.55, 0);
   const merged = mergeGeometries([body.toNonIndexed(), head.toNonIndexed()])!;
@@ -281,6 +281,11 @@ export class AmbientLife {
     this.cars.update(dt, target.x, target.z, reach);
     this.people.update(dt, target.x, target.z, reach * 0.7);
     if (this.lights.points.visible) this.lights.update(this.cars.spots);
+  }
+
+  /** Where the made-up cars are: x, y, z, heading and size (0 when hidden) for each, five numbers a car. */
+  get carSpots(): Float32Array {
+    return this.cars.spots;
   }
 
   /** Half the drawing height in device pixels, so the car lights stay the right size. */

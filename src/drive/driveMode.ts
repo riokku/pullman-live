@@ -2,12 +2,19 @@ import * as THREE from 'three';
 import type { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import { carGeometry } from '../ambient';
 import type { Terrain } from '../terrain';
-import { mph, stepCar, type CarInput, type CarState } from './car';
+import { bump, mph, stepCar, type CarInput, type CarState } from './car';
+import { pushOutOfCircle, type BuildingIndex, type Circle, type Push } from './obstacles';
 import type { RoadIndex } from './roads';
+import { seededRandom } from '../random';
+import { SLOW_ENOUGH, STOP_RADIUS, Shift, type Spot } from './passengers';
+import { distanceWords, PassengerMarkers } from './passengerMarkers';
 
 /** The chase camera sits this far behind the car and this high above it. */
 const CAMERA_BACK = 13;
 const CAMERA_UP = 5.5;
+/** The car's body for bumping into things: two circles, front and back. */
+const BODY_RADIUS = 1.15;
+const BODY_OFFSET = 1.3;
 const KEYS: Record<string, keyof Held> = {
   KeyW: 'gas', ArrowUp: 'gas', KeyS: 'brake', ArrowDown: 'brake',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
@@ -24,14 +31,27 @@ interface Held { gas: boolean; brake: boolean; left: boolean; right: boolean }
 export class DriveMode {
   active = false;
   onStop?: () => void;
+  /** Real places passengers wait at and want to go to (set before driving starts). */
+  places: Spot[] = [];
+  /** Other cars and buses near a spot, as circles to bump into. */
+  traffic?: (x: number, z: number, within: number) => Circle[];
   private car: CarState = { x: 0, z: 0, heading: 0, speed: 0 };
   private readonly held: Held = { gas: false, brake: false, left: false, right: false };
   private readonly mesh: THREE.Mesh;
   private readonly panel: HTMLElement;
   private readonly pad: HTMLElement;
   private readonly speedo: HTMLElement;
+  private readonly job: HTMLElement;
+  private readonly markers: PassengerMarkers;
+  private shift: Shift | null = null;
+  /** A message shown for a few seconds after a drop-off, and when it goes. */
+  private news = '';
+  private newsUntil = 0;
+  private clock = 0;
   private readonly look = new THREE.Vector3();
   private readonly spot = new THREE.Vector3();
+  /** A little camera shake after a bump, fading out. */
+  private shake = 0;
   /** How high the car sat last frame (it starts up on a bridge if it starts on one). */
   private height = Infinity;
   private readonly euler = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -42,6 +62,7 @@ export class DriveMode {
     private readonly controls: MapControls,
     private readonly terrain: Terrain,
     private readonly roads: RoadIndex,
+    private readonly buildings: BuildingIndex,
   ) {
     this.mesh = new THREE.Mesh(carGeometry(), new THREE.MeshLambertMaterial({ color: '#ff6a3d', vertexColors: true }));
     this.mesh.name = 'drive-car';
@@ -53,6 +74,7 @@ export class DriveMode {
     this.panel.hidden = true;
     this.panel.innerHTML = `
       <div class="drive-speed" aria-live="off"><span>0</span> mph</div>
+      <div class="drive-job" aria-live="polite"></div>
       <div class="drive-hint">W A S D or arrow keys · Esc to stop</div>
       <button type="button" class="drive-stop">Stop driving</button>`;
     // On touch screens: pedals and steering along the bottom (kept outside the panel so they can sit there).
@@ -65,6 +87,8 @@ export class DriveMode {
       <button type="button" data-key="brake">Brake</button><button type="button" data-key="gas">Go</button>`;
     document.body.append(this.panel, this.pad);
     this.speedo = this.panel.querySelector('.drive-speed span')!;
+    this.job = this.panel.querySelector('.drive-job')!;
+    this.markers = new PassengerMarkers(terrain);
     this.panel.querySelector('.drive-stop')!.addEventListener('click', () => this.stop());
     for (const pad of this.pad.querySelectorAll<HTMLButtonElement>('button')) {
       const key = pad.dataset.key as keyof Held;
@@ -89,7 +113,11 @@ export class DriveMode {
     this.active = true;
     this.controls.enabled = false;
     this.controls.autoRotate = false;
-    this.scene.add(this.mesh);
+    this.scene.add(this.mesh, this.markers.group);
+    this.shift = this.places.length ? new Shift(this.places, seededRandom(Date.now())) : null;
+    this.news = '';
+    this.shift?.fill(this.car.x, this.car.z);
+    this.markers.show(this.shift?.waiting ?? [], null);
     this.panel.hidden = this.pad.hidden = false;
     document.body.classList.add('driving');
     this.placeCar();
@@ -102,7 +130,7 @@ export class DriveMode {
     if (!this.active) return;
     this.active = false;
     this.releaseAll();
-    this.scene.remove(this.mesh);
+    this.scene.remove(this.mesh, this.markers.group);
     this.panel.hidden = this.pad.hidden = true;
     document.body.classList.remove('driving');
     this.controls.target.copy(this.mesh.position);
@@ -123,12 +151,68 @@ export class DriveMode {
     const t = this.terrain;
     const x = THREE.MathUtils.clamp(next.x, t.minX + 20, t.maxX - 20);
     const z = THREE.MathUtils.clamp(next.z, t.minZ + 20, t.maxZ - 20);
-    this.car = { ...next, x, z, speed: x !== next.x || z !== next.z ? 0 : next.speed };
+    this.car = this.bumpIntoThings({ ...next, x, z, speed: x !== next.x || z !== next.z ? 0 : next.speed });
+    this.shake = Math.max(0, this.shake - dt * 3);
     this.placeCar();
     // The rest of the map (detail, traffic, shadows) centres on the view's target, so keep it on the car.
     this.controls.target.copy(this.mesh.position);
     this.chase(1 - Math.exp(-dt * 5));
     this.speedo.textContent = String(mph(this.car.speed));
+    this.clock += dt;
+    this.runShift();
+  }
+
+  /** Picks up and drops off passengers, and keeps the beams, arrow and message up to date. */
+  private runShift(): void {
+    const shift = this.shift;
+    if (!shift) { this.job.textContent = ''; return; }
+    const { x, z, speed } = this.car;
+    const before = shift.waiting.length;
+    if (!shift.riding && before === 0) shift.fill(x, z);
+    const event = shift.update(x, z, speed);
+    if (event?.kind === 'dropped-off') {
+      this.news = `🎉 Dropped off at ${event.at.name}! ${event.delivered} ${event.delivered === 1 ? 'passenger' : 'passengers'} so far`;
+      this.newsUntil = this.clock + 4;
+    }
+    if (event || shift.waiting.length !== before) this.markers.show(shift.waiting, shift.riding?.to ?? null);
+    const target = shift.target(x, z);
+    this.markers.point(this.mesh.position, target, this.clock);
+    this.job.textContent = this.jobWords(target);
+  }
+
+  private jobWords(target: Spot | null): string {
+    const shift = this.shift!;
+    if (this.clock < this.newsUntil) return this.news;
+    if (!target) return 'No passengers around here: try driving into town';
+    const away = Math.hypot(target.x - this.car.x, target.z - this.car.z);
+    const tooFast = away < STOP_RADIUS * 3 && Math.abs(this.car.speed) > SLOW_ENOUGH;
+    if (shift.riding) {
+      return tooFast ? `Slow down to drop off at ${target.name}` : `🧳 To ${target.name} · ${distanceWords(away)}`;
+    }
+    return tooFast ? 'Slow down to pick them up' : `🙋 Find a passenger: follow the arrow · ${distanceWords(away)}`;
+  }
+
+  /**
+   * Keeps the car out of buildings, other cars and buses: moves it back to
+   * just touching, then bounces it off (see `bump`). It never gets stuck.
+   */
+  private bumpIntoThings(car: CarState): CarState {
+    const traffic = this.traffic?.(car.x, car.z, 30) ?? [];
+    let hit: Push | null = null;
+    for (let pass = 0; pass < 2; pass++) {
+      for (const along of [BODY_OFFSET, -BODY_OFFSET]) {
+        const cx = car.x + Math.sin(car.heading) * along, cz = car.z + Math.cos(car.heading) * along;
+        let push = this.buildings.push(cx, cz, BODY_RADIUS);
+        for (const other of traffic) push ??= pushOutOfCircle(cx, cz, BODY_RADIUS, other);
+        if (!push) continue;
+        car = { ...car, x: car.x + push.dx, z: car.z + push.dz };
+        hit = push;
+      }
+    }
+    if (!hit) return car;
+    const after = bump(car, hit.nx, hit.nz);
+    this.shake = Math.max(this.shake, Math.min(1, Math.abs(car.speed - after.speed) / 12));
+    return after;
   }
 
   /** The ground under the car: a bridge deck if it's driving over one, otherwise the land. */
@@ -156,6 +240,11 @@ export class DriveMode {
     const cx = x - fx * back, cz = z - fz * back;
     const cy = Math.max(this.mesh.position.y + CAMERA_UP, this.terrain.heightAt(cx, cz) + 2);
     this.camera.position.lerp(this.spot.set(cx, cy, cz), amount);
+    if (this.shake > 0) {
+      const jolt = this.shake * 0.35;
+      this.camera.position.x += (Math.random() - 0.5) * jolt;
+      this.camera.position.y += (Math.random() - 0.5) * jolt;
+    }
     this.look.set(x + fx * 6, this.mesh.position.y + 1.2, z + fz * 6);
     this.camera.lookAt(this.look);
   }
