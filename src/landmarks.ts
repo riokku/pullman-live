@@ -64,6 +64,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Living Faith Fellowship Church', model: 'models/landmarks/living_faith_fellowship_church.glb', x: -733.17, z: 1047.94, rotationDegrees: 0 },
   { name: 'Emmanuel Baptist Church', model: 'models/landmarks/emmanuel_baptist_church.glb', x: 682.4, z: 1535.53, rotationDegrees: 0 },
   { name: 'Pullman Adventist Church', model: 'models/landmarks/pullman_adventist_church.glb', x: 797.21, z: 1576.86, rotationDegrees: 0 },
+  { name: 'Dana Hall', model: 'models/landmarks/dana_hall.glb', x: 615.23, z: 114.13, rotationDegrees: 0 },
   { name: 'Sloan Hall', model: 'models/landmarks/sloan_hall.glb', x: 590.51, z: 2.63, rotationDegrees: 0 },
   { name: 'Daggy Hall', model: 'models/landmarks/daggy_hall.glb', x: 727.65, z: 150.55, rotationDegrees: 0 },
   { name: 'Morrill Hall', model: 'models/landmarks/morrill_hall.glb', x: 772.95, z: 74.85, rotationDegrees: 0 },
