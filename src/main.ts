@@ -11,6 +11,8 @@ import { buildRoads } from './roads';
 import { Terrain } from './terrain';
 import { BusLayer } from './transit/buses';
 import { plantTrees } from './trees';
+import { Scenery } from './drive/scenery';
+import { placeFences } from './drive/smashables';
 import { Picker } from './picking';
 import { Hud, arrivalWords } from './hud';
 import { BusFollower } from './follow';
@@ -349,6 +351,16 @@ async function start(): Promise<void> {
   const driveBuildings = new BuildingIndex(map.buildings);
   const drive = new DriveMode(scene, camera, controls, terrain, driveRoads, driveBuildings);
   drive.places = passengerSpots(map, driveRoads, driveBuildings);
+  // Trees and made-up garden fences to knock over (fences are placed the first time someone drives).
+  let scenery: Scenery | null = null;
+  const sceneryForDriving = () => {
+    scenery ??= new Scenery(forest, placeFences(
+      map.roads,
+      (x, z) => !driveRoads.onRoad(x, z) && driveBuildings.tallestAt(x, z) === 0,
+      (x, z, nx, nz) => [6, 10, 15, 20].some((d) => driveBuildings.tallestAt(x + nx * d, z + nz * d) > 0),
+    ), (x, z) => terrain.heightAt(x, z));
+    return scenery;
+  };
   // The made-up traffic and the buses are things to bump into too.
   const busFacing = new THREE.Vector3();
   drive.traffic = (x, z, within) => {
@@ -369,6 +381,7 @@ async function start(): Promise<void> {
   const startDriving = () => {
     follower.stop();
     hud.close();
+    drive.scenery = sceneryForDriving();
     drive.start();
   };
   document.getElementById('drive-button')!.addEventListener('click', startDriving);

@@ -4,7 +4,8 @@ import type { GroundPainter } from './ground';
 import { seededRandom } from './random';
 import type { Terrain } from './terrain';
 
-interface TreeSpot { x: number; z: number; y: number; height: number; radius: number; conifer: boolean; shade: number }
+/** Where one tree stands (x, z on the ground at height y) and how big it is. */
+export interface TreeSpot { x: number; z: number; y: number; height: number; radius: number; conifer: boolean; shade: number }
 
 /**
  * OpenStreetMap doesn't list Pullman's individual trees, so we plant them
@@ -18,8 +19,18 @@ export interface Forest {
   conifers: TreeCrowns;
 }
 
-/** One kind of tree's crowns, with what's needed to recolour and resize them for the seasons. */
-export interface TreeCrowns { crowns: THREE.InstancedMesh; shades: number[]; matrices: Float32Array }
+/**
+ * One kind of tree: its crowns, with what's needed to recolour and resize
+ * them for the seasons, and its trunks and spots (in the same order), so
+ * drive mode can knock trees over.
+ */
+export interface TreeCrowns {
+  crowns: THREE.InstancedMesh;
+  shades: number[];
+  matrices: Float32Array;
+  trunks: THREE.InstancedMesh;
+  spots: TreeSpot[];
+}
 
 export function plantTrees(map: MapData, terrain: Terrain, ground: GroundPainter, maxTrees: number): Forest {
   const rand = seededRandom(1234);
@@ -51,7 +62,7 @@ export function plantTrees(map: MapData, terrain: Terrain, ground: GroundPainter
   return { group, broadleaf, conifers };
 }
 
-function makeInstances(trees: TreeSpot[], conifer: boolean): TreeCrowns & { trunks: THREE.InstancedMesh } {
+function makeInstances(trees: TreeSpot[], conifer: boolean): TreeCrowns {
   const crownGeometry = conifer ? new THREE.ConeGeometry(1, 1, 7).translate(0, 0.5, 0) : new THREE.IcosahedronGeometry(1, 0);
   const trunkGeometry = new THREE.CylinderGeometry(0.12, 0.18, 1, 5).translate(0, 0.5, 0);
   const crownMaterial = new THREE.MeshLambertMaterial({ flatShading: true });
@@ -81,7 +92,7 @@ function makeInstances(trees: TreeSpot[], conifer: boolean): TreeCrowns & { trun
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();
   }
-  return { crowns, trunks, shades: trees.map((t) => t.shade), matrices: crowns.instanceMatrix.array.slice() as Float32Array };
+  return { crowns, trunks, spots: trees, shades: trees.map((t) => t.shade), matrices: crowns.instanceMatrix.array.slice() as Float32Array };
 }
 
 /** True near where people live (has buildings within about 50 m). */

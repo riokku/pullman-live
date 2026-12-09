@@ -11,6 +11,8 @@ import { distanceWords, PassengerMarkers } from './passengerMarkers';
 import { clockWords, LOW_TIME, Round } from './round';
 import { DriveSound } from './sound';
 import { BestScore } from './best';
+import { meet } from './smashables';
+import type { Scenery, Thing } from './scenery';
 
 /** The chase camera sits this far behind the car and this high above it. */
 const CAMERA_BACK = 13;
@@ -42,6 +44,8 @@ export class DriveMode {
   places: Spot[] = [];
   /** Other cars and buses near a spot, as circles to bump into. */
   traffic?: (x: number, z: number, within: number) => Circle[];
+  /** Trees and garden fences: small ones get knocked over, big trees are bumped off. */
+  scenery?: Scenery;
   private car: CarState = { x: 0, z: 0, heading: 0, speed: 0 };
   private readonly held: Held = { gas: false, brake: false, left: false, right: false };
   private readonly mesh: THREE.Mesh;
@@ -148,6 +152,7 @@ export class DriveMode {
     this.controls.enabled = false;
     this.controls.autoRotate = false;
     this.scene.add(this.mesh, this.markers.group);
+    if (this.scenery) this.scene.add(this.scenery.group);
     this.newRound();
     this.sound.start();
     this.panel.hidden = this.pad.hidden = false;
@@ -163,6 +168,10 @@ export class DriveMode {
     this.active = false;
     this.releaseAll();
     this.scene.remove(this.mesh, this.markers.group);
+    if (this.scenery) {
+      this.scene.remove(this.scenery.group);
+      this.scenery.putEverythingBack();
+    }
     this.sound.stop();
     this.panel.hidden = this.pad.hidden = true;
     document.body.classList.remove('driving');
@@ -203,6 +212,7 @@ export class DriveMode {
     const z = THREE.MathUtils.clamp(next.z, t.minZ + 20, t.maxZ - 20);
     this.car = this.bumpIntoThings({ ...next, x, z, speed: x !== next.x || z !== next.z ? 0 : next.speed });
     this.shake = Math.max(0, this.shake - dt * 3);
+    this.scenery?.update(dt, this.car.x, this.car.z);
     this.placeCar();
     // The rest of the map (detail, traffic, shadows) centres on the view's target, so keep it on the car.
     this.controls.target.copy(this.mesh.position);
@@ -318,17 +328,24 @@ export class DriveMode {
   }
 
   /**
-   * Keeps the car out of buildings, other cars and buses: moves it back to
-   * just touching, then bounces it off (see `bump`). It never gets stuck.
+   * Keeps the car out of buildings, big trees, other cars and buses: moves it
+   * back to just touching, then bounces it off (see `bump`). It never gets
+   * stuck. Small trees and fences driven into fast enough get knocked over.
    */
   private bumpIntoThings(car: CarState): CarState {
+    car = this.smashThrough(car);
     const traffic = this.traffic?.(car.x, car.z, 30) ?? [];
     let hit: Push | null = null;
+    let tree: Thing | null = null;
     for (let pass = 0; pass < 2; pass++) {
       for (const along of [BODY_OFFSET, -BODY_OFFSET]) {
         const cx = car.x + Math.sin(car.heading) * along, cz = car.z + Math.cos(car.heading) * along;
         let push = this.buildings.push(cx, cz, BODY_RADIUS);
         for (const other of traffic) push ??= pushOutOfCircle(cx, cz, BODY_RADIUS, other);
+        for (const thing of push ? [] : this.scenery?.near(cx, cz) ?? []) {
+          const met = meet(cx, cz, BODY_RADIUS, car.speed, thing);
+          if (met && met !== 'smash') { push = met; tree = thing; break; }
+        }
         if (!push) continue;
         car = { ...car, x: car.x + push.dx, z: car.z + push.dz };
         hit = push;
@@ -339,7 +356,26 @@ export class DriveMode {
     const jolt = Math.min(1, Math.abs(car.speed - after.speed) / 12);
     this.shake = Math.max(this.shake, jolt);
     this.sound.bump(jolt);
+    if (tree) this.scenery?.sway(tree, Math.sin(car.heading) * Math.sign(car.speed), Math.cos(car.heading) * Math.sign(car.speed), jolt);
     return after;
+  }
+
+  /** Knocks over the small trees and fence panels the car is driving into fast enough, taking a little speed off for each. */
+  private smashThrough(car: CarState): CarState {
+    const scenery = this.scenery;
+    if (!scenery) return car;
+    const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
+    for (const along of [BODY_OFFSET, -BODY_OFFSET]) {
+      const cx = car.x + fx * along, cz = car.z + fz * along;
+      for (const thing of scenery.near(cx, cz)) {
+        if (meet(cx, cz, BODY_RADIUS, car.speed, thing) !== 'smash') continue;
+        scenery.knock(thing, car.x, car.z, fx, fz, car.speed);
+        car = { ...car, speed: car.speed * thing.keep };
+        this.shake = Math.max(this.shake, thing.kind === 'tree' ? 0.5 : 0.18);
+        this.sound.smash(thing.kind);
+      }
+    }
+    return car;
   }
 
   /** The ground under the car: a bridge deck if it's driving over one, otherwise the land. */
@@ -363,7 +399,8 @@ export class DriveMode {
   private chase(amount: number): void {
     const { x, z, heading } = this.car;
     const fx = Math.sin(heading), fz = Math.cos(heading);
-    const back = this.car.speed < -0.5 ? -CAMERA_BACK : CAMERA_BACK; // look forwards when reversing too
+    // Look forwards when reversing too (but not when just bounced back off something).
+    const back = this.car.speed < -0.5 && this.held.brake ? -CAMERA_BACK : CAMERA_BACK;
     const cx = x - fx * back, cz = z - fz * back;
     const cy = Math.max(this.mesh.position.y + CAMERA_UP, this.terrain.heightAt(cx, cz) + 2);
     this.camera.position.lerp(this.spot.set(cx, cy, cz), amount);
