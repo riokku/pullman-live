@@ -18,18 +18,22 @@ export const STOP_RADIUS = 10;
 export const SLOW_ENOUGH = 6;
 /** How many passengers wait at once. */
 export const WAITING = 3;
+/** About this share of passengers are in a hurry (they pay a rush bonus if you're quick). */
+export const HURRY_CHANCE = 0.25;
 /** Waiting passengers are this far from the car when they appear (metres). */
 const WAITING_NEAR = 120, WAITING_FAR = 800;
 /** A trip is this long, as the crow flies (metres). */
 const TRIP_NEAR = 350, TRIP_FAR = 1600;
 
 export type ShiftEvent =
-  | { kind: 'picked-up'; from: Spot; to: Spot }
-  | { kind: 'dropped-off'; from: Spot; at: Spot; delivered: number };
+  | { kind: 'picked-up'; from: Spot; to: Spot; hurry: boolean }
+  | { kind: 'dropped-off'; from: Spot; at: Spot; delivered: number; hurry: boolean };
 
 export class Shift {
   waiting: Spot[] = [];
-  riding: { from: Spot; to: Spot } | null = null;
+  riding: { from: Spot; to: Spot; hurry: boolean } | null = null;
+  /** The waiting passengers who are in a hurry. */
+  readonly hurried = new Set<Spot>();
   delivered = 0;
 
   constructor(private readonly spots: readonly Spot[], private readonly random: () => number) {}
@@ -42,6 +46,7 @@ export class Shift {
       const spot = this.pick(x, z, WAITING_NEAR, WAITING_FAR, (s) => !taken.has(s));
       if (!spot) break;
       this.waiting.push(spot);
+      if (this.random() < HURRY_CHANCE) this.hurried.add(spot);
     }
   }
 
@@ -49,20 +54,22 @@ export class Shift {
   update(x: number, z: number, speed: number): ShiftEvent | null {
     if (Math.abs(speed) > SLOW_ENOUGH) return null;
     if (this.riding) {
-      const { from, to } = this.riding;
+      const { from, to, hurry } = this.riding;
       if (Math.hypot(to.x - x, to.z - z) > STOP_RADIUS) return null;
       this.riding = null;
       this.delivered++;
       this.fill(x, z);
-      return { kind: 'dropped-off', from, at: to, delivered: this.delivered };
+      return { kind: 'dropped-off', from, at: to, delivered: this.delivered, hurry };
     }
     const here = this.waiting.find((s) => Math.hypot(s.x - x, s.z - z) <= STOP_RADIUS);
     if (!here) return null;
     const to = this.pick(here.x, here.z, TRIP_NEAR, TRIP_FAR, (s) => s.name !== here.name);
     if (!to) return null;
+    const hurry = this.hurried.has(here);
     this.waiting = [];
-    this.riding = { from: here, to };
-    return { kind: 'picked-up', from: here, to };
+    this.hurried.clear();
+    this.riding = { from: here, to, hurry };
+    return { kind: 'picked-up', from: here, to, hurry };
   }
 
   /** Where to head now: the drop-off while riding, else the nearest waiting passenger. */

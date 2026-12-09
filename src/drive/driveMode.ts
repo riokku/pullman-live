@@ -60,6 +60,8 @@ export class DriveMode {
   private readonly muteButton: HTMLButtonElement;
   /** The whole seconds left when we last ticked, for the last few seconds' ticks. */
   private lastTick = Infinity;
+  /** The rush-bonus seconds left last frame, to notice when they run out. */
+  private rushLeft = 0;
   /** A message shown for a few seconds after a drop-off, and when it goes. */
   private news = '';
   private newsUntil = 0;
@@ -183,7 +185,7 @@ export class DriveMode {
       this.newsUntil = this.clock + 4;
     }
     this.shift?.fill(this.car.x, this.car.z);
-    this.markers.show(this.shift?.waiting ?? [], null);
+    this.markers.show(this.shift?.waiting ?? [], null, this.shift?.hurried);
     this.showScore();
   }
 
@@ -223,7 +225,7 @@ export class DriveMode {
     if (!shift.riding && before === 0) shift.fill(x, z);
     const event = shift.update(x, z, speed);
     if (event?.kind === 'picked-up') {
-      this.round.pickedUp();
+      this.round.pickedUp(event.from, event.to, event.hurry);
       this.sound.pickUp();
     }
     if (event?.kind === 'dropped-off') {
@@ -231,13 +233,15 @@ export class DriveMode {
       if (pay) {
         this.sound.dropOff();
         const tip = pay.tip ? ` + $${pay.tip} tip` : '';
-        this.news = `🎉 ${event.at.name}: $${pay.fare} fare${tip} · +${clockWords(pay.bonus)}`;
+        const rush = pay.rush ? ` + $${pay.rush} rush bonus` : '';
+        this.news = `🎉 ${event.at.name}: $${pay.fare} fare${tip}${rush} · +${clockWords(pay.bonus)}`;
         this.newsUntil = this.clock + 4;
       }
     }
-    if (event || shift.waiting.length !== before) this.markers.show(shift.waiting, shift.riding?.to ?? null);
+    if (event || shift.waiting.length !== before) this.markers.show(shift.waiting, shift.riding?.to ?? null, shift.hurried);
+    this.missedRush();
     const target = shift.target(x, z);
-    this.markers.point(this.mesh.position, target, this.clock);
+    this.markers.point(this.mesh.position, target, this.clock, !!target && shift.hurried.has(target));
     this.job.textContent = this.jobWords(target);
   }
 
@@ -286,6 +290,16 @@ export class DriveMode {
     this.cashShown.textContent = String(earned);
   }
 
+  /** Says so, once, when a passenger in a hurry has waited too long for the rush bonus. */
+  private missedRush(): void {
+    const left = this.round.hurryLeft;
+    if (this.rushLeft > 0 && left === 0) {
+      this.news = '⌛ Too late for the rush bonus, but they still pay the fare';
+      this.newsUntil = this.clock + 3;
+    }
+    this.rushLeft = left ?? 0;
+  }
+
   private jobWords(target: Spot | null): string {
     const shift = this.shift!;
     if (this.clock < this.newsUntil) return this.news;
@@ -293,9 +307,14 @@ export class DriveMode {
     const away = Math.hypot(target.x - this.car.x, target.z - this.car.z);
     const tooFast = away < STOP_RADIUS * 3 && Math.abs(this.car.speed) > SLOW_ENOUGH;
     if (shift.riding) {
-      return tooFast ? `Slow down to drop off at ${target.name}` : `🧳 To ${target.name} · ${distanceWords(away)}`;
+      if (tooFast) return `Slow down to drop off at ${target.name}`;
+      const rush = this.round.hurryLeft;
+      if (rush) return `⚡ ${clockWords(rush)} to ${target.name} for a rush bonus · ${distanceWords(away)}`;
+      return `🧳 To ${target.name} · ${distanceWords(away)}`;
     }
-    return tooFast ? 'Slow down to pick them up' : `🙋 Find a passenger: follow the arrow · ${distanceWords(away)}`;
+    if (tooFast) return 'Slow down to pick them up';
+    if (shift.hurried.has(target)) return `⚡ A passenger in a hurry: follow the arrow · ${distanceWords(away)}`;
+    return `🙋 Find a passenger: follow the arrow · ${distanceWords(away)}`;
   }
 
   /**

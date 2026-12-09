@@ -6,6 +6,8 @@ import { WAITING } from './passengers';
 
 const PICK_UP = new THREE.Color('#ffd23f');
 const DROP_OFF = new THREE.Color('#3ddc84');
+/** Passengers in a hurry wait under an orange beam. */
+const HURRY = new THREE.Color('#ff8a3d');
 
 /**
  * What the passengers look like on the map while you drive: a tall beam of
@@ -18,6 +20,7 @@ export class PassengerMarkers {
   private readonly people: THREE.Mesh[] = [];
   private readonly arrow: THREE.Group;
   private readonly arrowMaterial = new THREE.MeshBasicMaterial({ color: PICK_UP });
+  private showingDropOff = false;
 
   constructor(private readonly terrain: Terrain) {
     this.group.name = 'passengers';
@@ -53,8 +56,12 @@ export class PassengerMarkers {
     this.group.add(this.arrow);
   }
 
-  /** Puts a yellow beam and a person at each waiting passenger, or one green beam at the drop-off. */
-  show(waiting: readonly Spot[], dropOff: Spot | null): void {
+  /**
+   * Puts a beam and a person at each waiting passenger (orange for one in a
+   * hurry, yellow otherwise), or one green beam at the drop-off.
+   */
+  show(waiting: readonly Spot[], dropOff: Spot | null, hurried: ReadonlySet<Spot> = new Set()): void {
+    this.showingDropOff = !!dropOff;
     const spots = dropOff ? [dropOff] : waiting;
     this.beams.forEach((beam, i) => {
       const spot = spots[i];
@@ -63,14 +70,18 @@ export class PassengerMarkers {
       if (!spot) return;
       const y = this.terrain.heightAt(spot.x, spot.z);
       beam.position.set(spot.x, y, spot.z);
-      (beam.material as THREE.MeshBasicMaterial).color.copy(dropOff ? DROP_OFF : PICK_UP);
+      (beam.material as THREE.MeshBasicMaterial).color.copy(dropOff ? DROP_OFF : hurried.has(spot) ? HURRY : PICK_UP);
       this.people[i].position.set(spot.x + 2.5, y, spot.z);
     });
     this.arrowMaterial.color.copy(dropOff ? DROP_OFF : PICK_UP);
   }
 
-  /** Floats the arrow over the car, pointing at `target` (hidden when there isn't one, or it's close). */
-  point(car: THREE.Vector3, target: Spot | null, time: number): void {
+  /**
+   * Floats the arrow over the car, pointing at `target` (hidden when there
+   * isn't one, or it's close): orange if it's a passenger in a hurry.
+   */
+  point(car: THREE.Vector3, target: Spot | null, time: number, hurry = false): void {
+    this.arrowMaterial.color.copy(this.showingDropOff ? DROP_OFF : hurry ? HURRY : PICK_UP);
     const far = target && Math.hypot(target.x - car.x, target.z - car.z) > 15;
     this.arrow.visible = !!far;
     if (!target || !far) return;
