@@ -23,6 +23,7 @@ import { SearchBox } from './searchBox';
 import { PlaceFilter } from './placeFilter';
 import { Locator } from './locate';
 import { NearbyStops, WALK_LIMIT_METRES } from './nearby';
+import { walkMinutes } from './transit/catchBus';
 import { ShareLinks } from './share';
 import { Tour } from './tour';
 import { buildStreetLights, DayNight } from './dayNight';
@@ -264,6 +265,12 @@ async function start(): Promise<void> {
   const placeFilter = new PlaceFilter(places);
   document.querySelector('.top-actions')!.prepend(searchBox.root, placeFilter.root);
   // Under each result: whether a shop is open now, or when a stop's next bus comes.
+  // And, once Near me has found you, how far a walk each one is.
+  searchBox.walkMinutesTo = (result) => {
+    if (result.kind === 'route') return null;
+    const seconds = hud.walkFromYou?.(result.x, result.z) ?? null;
+    return seconds === null ? null : walkMinutes(seconds);
+  };
   searchBox.statusOf = (result) => (result.kind === 'place' || result.kind === 'stop' ? hud.statusOf(result.kind, result.index) : null);
   searchBox.onChoose = (result) => {
     // A bus route: highlight it, as if its chip at the bottom had been tapped.
