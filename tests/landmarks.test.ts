@@ -21,7 +21,7 @@ function smallTown(): BuildingLayer {
 describe('landmarks', () => {
   it('replaces the generated block for buildings named in the landmark table', () => {
     expect(isLandmark({ p: [], h: 14.6, k: 'university', n: 'Bryan Hall' })).toBe(true);
-    expect(isLandmark({ p: [], h: 14.6, k: 'university', n: 'Avery Hall' })).toBe(false);
+    expect(isLandmark({ p: [], h: 14.6, k: 'university', n: 'Example Hall' })).toBe(false);
     expect(isLandmark({ p: [], h: 5, k: 'house' })).toBe(false);
     expect(LANDMARKS.map((l) => l.name)).toContain('Bryan Hall');
   });

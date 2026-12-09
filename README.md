@@ -19,7 +19,7 @@ as an app that opens without a connection.
 
 ## Using the map
 
-- **Mouse or finger:** drag to move, scroll or pinch to zoom, right-drag or two fingers to turn.
+- **Mouse or finger:** drag to move, scroll or pinch to zoom, right-drag or two fingers to turn. With a mouse, point at a shop or stop to see whether it's open or when the next bus comes.
 - **Keyboard:** arrow keys or W A S D move, + and − zoom, Q and E turn, R and F tilt,
   `/` searches, L opens the arrivals list, M opens My stops, Esc closes a card and ? shows all the keys.
 - **Screen readers:** the first control on the page skips to a list of every stop and its next buses.
