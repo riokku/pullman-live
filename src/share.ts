@@ -6,6 +6,8 @@ export type Shared =
   | { kind: 'building'; index: number }
   | { kind: 'stop'; index: number }
   | { kind: 'route'; id: string }
+  /** A bus, by the timetable trip it's running: the link lasts as long as that ride. */
+  | { kind: 'bus'; trip: number }
   | { kind: 'tour' };
 
 /**
@@ -28,6 +30,7 @@ export class ShareLinks {
       case 'building': return `#building=${this.buildings.slugOf(shared.index)}`;
       case 'stop': return `#stop=${encodeURIComponent(this.transit.stops[shared.index].id)}`;
       case 'route': return `#route=${encodeURIComponent(shared.id)}`;
+      case 'bus': return `#bus=${encodeURIComponent(this.transit.trips[shared.trip].id)}`;
       case 'tour': return '#tour';
     }
   }
@@ -61,6 +64,10 @@ export class ShareLinks {
     if (key === 'stop') {
       const index = this.transit.stops.findIndex((s) => s.id === value);
       return index >= 0 ? { kind: 'stop', index } : null;
+    }
+    if (key === 'bus') {
+      const trip = this.transit.trips.findIndex((t) => t.id === value);
+      return trip >= 0 ? { kind: 'bus', trip } : null;
     }
     if (key === 'route') return this.transit.routes.some((r) => r.id === value) ? { kind: 'route', id: value } : null;
     return null;

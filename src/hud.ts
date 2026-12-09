@@ -617,7 +617,11 @@ export class Hud {
       this.refreshTimer = window.setInterval(refresh, 15_000);
     }
     this.revealCard();
-    this.linkTo(picked.kind === 'bus' ? null : picked);
+    if (picked.kind !== 'bus') this.linkTo(picked);
+    else {
+      const trip = this.buses.busFor(picked.object)?.tripIndex;
+      this.linkTo(trip === undefined ? null : { kind: 'bus', trip });
+    }
   }
 
   private linkTo(shared: Shared | null): void {
@@ -1045,6 +1049,8 @@ export class Hud {
       details(rows),
       ...this.nextStopsOf(object, info.tripIndex),
       follow,
+      // A link that opens the map following this bus, for as long as this ride lasts.
+      ...(info.tripIndex !== undefined ? [this.shareButton(`${info.route?.name ?? 'Bus'} bus`)] : []),
     );
   }
 
