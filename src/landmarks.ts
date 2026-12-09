@@ -27,6 +27,8 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Beasley Coliseum', model: 'models/landmarks/beasley_coliseum.glb', x: 1450.24, z: -480.31, rotationDegrees: 0 },
   { name: 'Streit Residence Hall', model: 'models/landmarks/streit_residence_hall.glb', x: 1230.51, z: -432.34, rotationDegrees: 0 },
   { name: 'Martin Stadium', model: 'models/landmarks/martin_stadium.glb', x: 1272.96, z: -62.44, rotationDegrees: 0 },
+  { name: 'Rogers Hall', model: 'models/landmarks/rogers_hall.glb', x: 959.93, z: 562.29, rotationDegrees: 0 },
+  { name: 'Orton Hall', model: 'models/landmarks/orton_hall.glb', x: 1040.34, z: 561.81, rotationDegrees: 0 },
   { name: 'Stephenson North', model: 'models/landmarks/stephenson_north.glb', x: 832.94, z: 490.64, rotationDegrees: 0 },
   { name: 'Northside Residence Hall', model: 'models/landmarks/northside_residence_hall.glb', x: 1178.88, z: -374.6, rotationDegrees: 0 },
   { name: 'Stephenson East', model: 'models/landmarks/stephenson_east.glb', x: 863.64, z: 577.36, rotationDegrees: 0 },
