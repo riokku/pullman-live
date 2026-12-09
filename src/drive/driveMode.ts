@@ -5,6 +5,9 @@ import type { Terrain } from '../terrain';
 import { bump, mph, stepCar, type CarInput, type CarState } from './car';
 import { pushOutOfCircle, type BuildingIndex, type Circle, type Push } from './obstacles';
 import type { RoadIndex } from './roads';
+import { seededRandom } from '../random';
+import { SLOW_ENOUGH, STOP_RADIUS, Shift, type Spot } from './passengers';
+import { distanceWords, PassengerMarkers } from './passengerMarkers';
 
 /** The chase camera sits this far behind the car and this high above it. */
 const CAMERA_BACK = 13;
@@ -28,6 +31,8 @@ interface Held { gas: boolean; brake: boolean; left: boolean; right: boolean }
 export class DriveMode {
   active = false;
   onStop?: () => void;
+  /** Real places passengers wait at and want to go to (set before driving starts). */
+  places: Spot[] = [];
   /** Other cars and buses near a spot, as circles to bump into. */
   traffic?: (x: number, z: number, within: number) => Circle[];
   private car: CarState = { x: 0, z: 0, heading: 0, speed: 0 };
@@ -36,6 +41,13 @@ export class DriveMode {
   private readonly panel: HTMLElement;
   private readonly pad: HTMLElement;
   private readonly speedo: HTMLElement;
+  private readonly job: HTMLElement;
+  private readonly markers: PassengerMarkers;
+  private shift: Shift | null = null;
+  /** A message shown for a few seconds after a drop-off, and when it goes. */
+  private news = '';
+  private newsUntil = 0;
+  private clock = 0;
   private readonly look = new THREE.Vector3();
   private readonly spot = new THREE.Vector3();
   /** A little camera shake after a bump, fading out. */
@@ -62,6 +74,7 @@ export class DriveMode {
     this.panel.hidden = true;
     this.panel.innerHTML = `
       <div class="drive-speed" aria-live="off"><span>0</span> mph</div>
+      <div class="drive-job" aria-live="polite"></div>
       <div class="drive-hint">W A S D or arrow keys · Esc to stop</div>
       <button type="button" class="drive-stop">Stop driving</button>`;
     // On touch screens: pedals and steering along the bottom (kept outside the panel so they can sit there).
@@ -74,6 +87,8 @@ export class DriveMode {
       <button type="button" data-key="brake">Brake</button><button type="button" data-key="gas">Go</button>`;
     document.body.append(this.panel, this.pad);
     this.speedo = this.panel.querySelector('.drive-speed span')!;
+    this.job = this.panel.querySelector('.drive-job')!;
+    this.markers = new PassengerMarkers(terrain);
     this.panel.querySelector('.drive-stop')!.addEventListener('click', () => this.stop());
     for (const pad of this.pad.querySelectorAll<HTMLButtonElement>('button')) {
       const key = pad.dataset.key as keyof Held;
@@ -98,7 +113,11 @@ export class DriveMode {
     this.active = true;
     this.controls.enabled = false;
     this.controls.autoRotate = false;
-    this.scene.add(this.mesh);
+    this.scene.add(this.mesh, this.markers.group);
+    this.shift = this.places.length ? new Shift(this.places, seededRandom(Date.now())) : null;
+    this.news = '';
+    this.shift?.fill(this.car.x, this.car.z);
+    this.markers.show(this.shift?.waiting ?? [], null);
     this.panel.hidden = this.pad.hidden = false;
     document.body.classList.add('driving');
     this.placeCar();
@@ -111,7 +130,7 @@ export class DriveMode {
     if (!this.active) return;
     this.active = false;
     this.releaseAll();
-    this.scene.remove(this.mesh);
+    this.scene.remove(this.mesh, this.markers.group);
     this.panel.hidden = this.pad.hidden = true;
     document.body.classList.remove('driving');
     this.controls.target.copy(this.mesh.position);
@@ -139,6 +158,38 @@ export class DriveMode {
     this.controls.target.copy(this.mesh.position);
     this.chase(1 - Math.exp(-dt * 5));
     this.speedo.textContent = String(mph(this.car.speed));
+    this.clock += dt;
+    this.runShift();
+  }
+
+  /** Picks up and drops off passengers, and keeps the beams, arrow and message up to date. */
+  private runShift(): void {
+    const shift = this.shift;
+    if (!shift) { this.job.textContent = ''; return; }
+    const { x, z, speed } = this.car;
+    const before = shift.waiting.length;
+    if (!shift.riding && before === 0) shift.fill(x, z);
+    const event = shift.update(x, z, speed);
+    if (event?.kind === 'dropped-off') {
+      this.news = `🎉 Dropped off at ${event.at.name}! ${event.delivered} ${event.delivered === 1 ? 'passenger' : 'passengers'} so far`;
+      this.newsUntil = this.clock + 4;
+    }
+    if (event || shift.waiting.length !== before) this.markers.show(shift.waiting, shift.riding?.to ?? null);
+    const target = shift.target(x, z);
+    this.markers.point(this.mesh.position, target, this.clock);
+    this.job.textContent = this.jobWords(target);
+  }
+
+  private jobWords(target: Spot | null): string {
+    const shift = this.shift!;
+    if (this.clock < this.newsUntil) return this.news;
+    if (!target) return 'No passengers around here: try driving into town';
+    const away = Math.hypot(target.x - this.car.x, target.z - this.car.z);
+    const tooFast = away < STOP_RADIUS * 3 && Math.abs(this.car.speed) > SLOW_ENOUGH;
+    if (shift.riding) {
+      return tooFast ? `Slow down to drop off at ${target.name}` : `🧳 To ${target.name} · ${distanceWords(away)}`;
+    }
+    return tooFast ? 'Slow down to pick them up' : `🙋 Find a passenger: follow the arrow · ${distanceWords(away)}`;
   }
 
   /**
