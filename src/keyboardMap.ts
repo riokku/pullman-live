@@ -10,7 +10,7 @@ export const MAP_KEYS: [string, string][] = [
   ['/', 'Search'],
   ['L', 'List of bus arrivals'],
   ['M', 'My stops'],
-  ['Esc', 'Close the card'],
+  ['Esc', 'Close the card or stop following'],
   ['?', 'Show these keys'],
 ];
 
@@ -23,7 +23,7 @@ const TURN: Record<string, number> = { q: 1, e: -1 };
 const TILT: Record<string, number> = { r: -1, f: 1 };
 
 /** True when a key press belongs to a text box, menu or similar, not the map. */
-function typingIn(target: EventTarget | null): boolean {
+export function typingIn(target: EventTarget | null): boolean {
   return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
     || target instanceof HTMLSelectElement || (target instanceof HTMLElement && target.isContentEditable);
 }

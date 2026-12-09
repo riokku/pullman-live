@@ -181,6 +181,7 @@ async function start(): Promise<void> {
     if (bus) follower.start(bus);
   };
   hud.onUnfollow = () => follower.stop();
+  hud.onEscapeWithNoCard = () => follower.stop();
   hud.isFollowing = (bus) => follower.following === bus;
   // While following, the pill names the bus and its next stop, kept current.
   let followTimer = 0;
