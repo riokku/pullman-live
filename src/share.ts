@@ -35,6 +35,21 @@ export class ShareLinks {
     }
   }
 
+  /** A short name for what a link points at, for the browser tab: "Porchlight Pizza", "Blue route", "Campus Route bus". */
+  titleFor(shared: Shared): string {
+    switch (shared.kind) {
+      case 'place': return this.map.places[shared.index].n;
+      case 'building': return this.map.buildings[shared.index].n ?? 'Building';
+      case 'stop': return this.transit.stops[shared.index].name;
+      case 'route': return routeTitle(this.transit.routes.find((r) => r.id === shared.id)?.name ?? 'Bus');
+      case 'bus': {
+        const route = this.transit.routes.find((r) => r.id === this.transit.trips[shared.trip].route);
+        return `${route?.name ?? 'Pullman Transit'} bus`;
+      }
+      case 'tour': return 'Tour';
+    }
+  }
+
   /** Where on the map a place, building or stop is. */
   spotOf(shared: Shared & { index: number }): { x: number; z: number } {
     if (shared.kind === 'place') return this.map.places[shared.index];
@@ -72,6 +87,11 @@ export class ShareLinks {
     if (key === 'route') return this.transit.routes.some((r) => r.id === value) ? { kind: 'route', id: value } : null;
     return null;
   }
+}
+
+/** "Blue" → "Blue route", but "Campus Route" stays as it is. */
+function routeTitle(name: string): string {
+  return /\broute$/i.test(name) ? name : `${name} route`;
 }
 
 /** "Porchlight Pizza" → "porchlight-pizza"; a second "Starbucks" becomes "starbucks-2". */

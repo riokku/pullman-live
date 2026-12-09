@@ -24,6 +24,19 @@ describe('ShareLinks', () => {
     expect(links.parse('#tour')).toEqual({ kind: 'tour' });
   });
 
+  it('names what a link points at, for the browser tab', () => {
+    const pizza = map.places.findIndex((p) => p.n === 'Porchlight Pizza');
+    expect(links.titleFor({ kind: 'place', index: pizza })).toBe('Porchlight Pizza');
+    const gesa = transit.stops.findIndex((s) => s.id === '3052123');
+    expect(links.titleFor({ kind: 'stop', index: gesa })).toBe('Gesa Field');
+    expect(links.titleFor({ kind: 'route', id: '3135' })).toBe('Blue route');
+    // A route already called "… Route" isn't doubled up.
+    expect(links.titleFor({ kind: 'route', id: '5328' })).toBe('Campus Route');
+    const trip = transit.trips.findIndex((t) => t.id === 'APTA-T1');
+    expect(links.titleFor({ kind: 'bus', trip })).toBe(`${transit.routes.find((r) => r.id === transit.trips[trip].route)!.name} bus`);
+    expect(links.titleFor({ kind: 'tour' })).toBe('Tour');
+  });
+
   it('links to a bus by the trip it is running', () => {
     const trip = transit.trips.findIndex((t) => t.id === 'APTA-T1');
     expect(links.hashFor({ kind: 'bus', trip })).toBe('#bus=APTA-T1');
