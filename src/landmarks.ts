@@ -136,6 +136,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Jewett Observatory', model: 'models/landmarks/jewett_observatory.glb', x: 1790.11, z: 265.08, rotationDegrees: 0 },
   { name: 'Food Services', model: 'models/landmarks/food_services.glb', x: 2285.47, z: 142.52, rotationDegrees: 0 },
   { name: 'McCluskey Services Building Shops', model: 'models/landmarks/mccluskey_shops.glb', x: 2322.6, z: 233.93, rotationDegrees: 0 },
+  { name: 'McCluskey Services Building Office', model: 'models/landmarks/mccluskey_office.glb', x: 2258.01, z: 209.22, rotationDegrees: 0 },
 ];
 
 const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));
