@@ -728,6 +728,7 @@ export class Hud {
       heading(place.n),
       kindLine(`${prettyKind(place.k)} · ${category.label}`, category.colour),
       ...openingNow(place.h),
+      ...this.walkFromYouTo(place.x, place.z),
       details([['Hours', place.h ? friendlyHours(place.h) : undefined], ['Address', place.a], ['Phone', place.t]]),
       ...this.nearbyStopsSection(place.x, place.z),
       this.directionsButton(place.n, place.x, place.z),
@@ -748,6 +749,7 @@ export class Hud {
     this.cardBody.replaceChildren(
       heading(building.n ?? 'Building'),
       kindLine(BUILDING_KINDS[building.k] ?? 'Building', null),
+      ...this.walkFromYouTo(...centreOf(building.p)),
       ...(building.n ? this.nearbyStopsSection(...centreOf(building.p)) : []),
       ...(building.n ? [this.directionsButton(building.n, ...centreOf(building.p))] : []),
       linkButton('See it on Google Maps', googleMapsLink(building.n ?? '')),
@@ -826,9 +828,7 @@ export class Hud {
     const stop = this.buses.data.stops[index];
     const walkSeconds = this.walkFromYou?.(stop.x, stop.z) ?? null;
     if (walkSeconds === null) return [];
-    const line = document.createElement('p');
-    line.className = 'walk-from-you';
-    line.append(`🚶 ${walkMinutes(walkSeconds)} min walk from you`);
+    const [line] = this.walkLine(walkSeconds);
     const buses = this.buses.predictions.upcomingAt(index, 6).filter((a) => !a.notStopping)
       .map((a) => ({ secondsAway: a.secondsAway, route: this.buses.routeOfTrip(a.tripIndex)?.name ?? 'bus' }));
     const advice = leaveAdvice(buses, walkSeconds, pullmanNow().seconds);
@@ -838,6 +838,19 @@ export class Hud {
       leave.textContent = advice.text;
       line.append(' · ', leave);
     }
+    return [line];
+  }
+
+  /** "🚶 6 min walk from you" for a shop or building, once Near me has found you. */
+  private walkFromYouTo(x: number, z: number): HTMLElement[] {
+    const walkSeconds = this.walkFromYou?.(x, z) ?? null;
+    return walkSeconds === null ? [] : this.walkLine(walkSeconds);
+  }
+
+  private walkLine(walkSeconds: number): [HTMLElement] {
+    const line = document.createElement('p');
+    line.className = 'walk-from-you';
+    line.append(`🚶 ${walkMinutes(walkSeconds)} min walk from you`);
     return [line];
   }
 
