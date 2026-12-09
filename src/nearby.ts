@@ -2,7 +2,7 @@ import type { BusLayer } from './transit/buses';
 import type { StreetGraph } from './plan/streets';
 import { WALK_SPEED } from './plan/streets';
 import { clockTime, noBusesWords, pullmanNow } from './transit/schedule';
-import { leaveFor, tooSoon } from './transit/catchBus';
+import { leaveAdvice, tooSoon, walkMinutes } from './transit/catchBus';
 
 interface Host {
   showPanel(root: HTMLElement, onClose: () => void): void;
@@ -10,7 +10,8 @@ interface Host {
 }
 
 const NEARBY_STOPS = 4;
-const WALK_LIMIT_METRES = 1600;
+/** About a 20-minute walk: stops further than this aren't offered. */
+export const WALK_LIMIT_METRES = 1600;
 
 /** The "Near you" card: the closest bus stops by walking time, with their next buses. */
 export class NearbyStops {
@@ -70,7 +71,7 @@ export class NearbyStops {
       const name = document.createElement('strong');
       name.textContent = stop.name;
       const walkText = document.createElement('small');
-      walkText.textContent = `${Math.max(1, Math.round(metres / WALK_SPEED / 60))} min walk`;
+      walkText.textContent = `${walkMinutes(metres / WALK_SPEED)} min walk`;
       button.append(name, walkText);
       const next = document.createElement('span');
       next.className = 'nearby-next';
@@ -102,21 +103,11 @@ export class NearbyStops {
       }
       button.append(next);
       // "Leave in 4 min for the Blue, due in 10 min": the walk worked out for you.
-      const catchable = leaveFor(upcoming.map((a) => a.secondsAway), walkSeconds);
-      if (catchable && catchable.leaveIn < 3600) {
-        const bus = upcoming[catchable.bus];
-        const route = this.buses.routeOfTrip(bus.tripIndex)?.name ?? 'bus';
-        const minutes = Math.round(bus.secondsAway / 60);
-        const due = minutes < 60 ? `due in ${minutes} min` : `due at ${clockTime(now.seconds + bus.secondsAway)}`;
+      const advice = leaveAdvice(upcoming.map((a) => ({ secondsAway: a.secondsAway, route: this.buses.routeOfTrip(a.tripIndex)?.name ?? 'bus' })), walkSeconds, now.seconds);
+      if (advice) {
         const leave = document.createElement('span');
-        leave.className = 'nearby-leave';
-        const leaveMinutes = Math.floor(catchable.leaveIn / 60);
-        if (leaveMinutes <= 0) {
-          leave.classList.add('now');
-          leave.textContent = `Leave now for the ${route}, ${due}`;
-        } else {
-          leave.textContent = `Leave in ${leaveMinutes} min for the ${route}, ${due}`;
-        }
+        leave.className = advice.now ? 'nearby-leave now' : 'nearby-leave';
+        leave.textContent = advice.text;
         button.append(leave);
       }
       button.addEventListener('click', () => this.host.openStop(index));
