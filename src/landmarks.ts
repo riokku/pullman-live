@@ -160,6 +160,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Hydrotherapy Facility', model: 'models/landmarks/hydrotherapy_facility.glb', x: 1230.25, z: -198.4, rotationDegrees: 0 },
   { name: 'Brelsford WSU Visitor Center', model: 'models/landmarks/brelsford_visitor_center.glb', x: 187.69, z: 127.36, rotationDegrees: 0 },
   { name: 'Heald-Abelson Walkway', model: 'models/landmarks/heald_abelson_walkway.glb', x: 862.4, z: 159.93, rotationDegrees: 0 },
+  { name: 'Walmart Supercenter', model: 'models/landmarks/walmart_supercenter.glb', x: 134.29, z: 2112.96, rotationDegrees: 0 },
 ];
 
 const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));
