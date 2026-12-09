@@ -17,7 +17,8 @@ export class BusFollower {
   private readonly step = new THREE.Vector3();
   /** seconds left of the smooth move to the bus when following starts */
   private flying = 0;
-  onChange?: (object: THREE.Object3D | null) => void;
+  /** Called when following starts or stops; `busGone` is true when it stopped because the bus left the map (its run ended). */
+  onChange?: (object: THREE.Object3D | null, busGone?: boolean) => void;
 
   constructor(controls: MapControls, camera: THREE.PerspectiveCamera, isOnMap: (object: THREE.Object3D) => boolean) {
     this.controls = controls;
@@ -53,13 +54,13 @@ export class BusFollower {
     this.onChange?.(object);
   }
 
-  stop(): void {
+  stop(busGone = false): void {
     if (!this.object) return;
     const wasVisiting = this.visiting;
     this.object = null;
     this.visiting = false;
     this.controls.zoomToCursor = true;
-    if (!wasVisiting) this.onChange?.(null);
+    if (!wasVisiting) this.onChange?.(null, busGone);
   }
 
   /** Moves the view with the bus. Call before the controls update. */
@@ -71,7 +72,7 @@ export class BusFollower {
       return;
     }
     if (!this.visiting && (!this.isOnMap(object) || !object.visible)) {
-      this.stop();
+      this.stop(!this.isOnMap(object));
       return;
     }
     const target = this.controls.target;

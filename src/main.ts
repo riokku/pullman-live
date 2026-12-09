@@ -181,13 +181,27 @@ async function start(): Promise<void> {
     if (bus) follower.start(bus);
   };
   hud.onUnfollow = () => follower.stop();
-  hud.onEscapeWithNoCard = () => follower.stop();
+  hud.onEscapeWithNoCard = () => stopFollowing();
   hud.isFollowing = (bus) => follower.following === bus;
   // While following, the pill names the bus and its next stop, kept current.
   let followTimer = 0;
   let predictionsTimer = 0;
+  /** The followed bus's route, remembered so the pill can still name it once the bus has gone. */
+  let followedRoute: string | undefined;
+  const fillFollowPill = (title: HTMLElement, line: string, label: string) => {
+    const stop = document.createElement('span');
+    stop.className = 'follow-next';
+    stop.textContent = line;
+    const close = document.createElement('span');
+    close.className = 'follow-stop';
+    close.setAttribute('aria-hidden', 'true');
+    close.textContent = '×';
+    followPill.replaceChildren(title, stop, close);
+    followPill.setAttribute('aria-label', `${title.textContent}. ${line}. ${label}.`);
+  };
   const showFollowPill = (object: THREE.Object3D) => {
     const route = buses.busFor(object)?.route?.name;
+    followedRoute = route;
     const next = buses.nextStops(object, 1)[0];
     const title = document.createElement('span');
     title.className = 'follow-title';
@@ -200,31 +214,44 @@ async function start(): Promise<void> {
       tag.textContent = running;
       title.append(' · ', tag);
     }
-    const stop = document.createElement('span');
-    stop.className = 'follow-next';
-    stop.textContent = next
+    const line = next
       ? `Next stop: ${transit.stops[next.stopIndex].name}${arrivalWords(next.arrival) === 'now' ? ', arriving now' : ` ${arrivalWords(next.arrival)}`}`
       : 'Finishing its run';
-    const close = document.createElement('span');
-    close.className = 'follow-stop';
-    close.setAttribute('aria-hidden', 'true');
-    close.textContent = '×';
-    followPill.replaceChildren(title, stop, close);
-    followPill.setAttribute('aria-label', `${title.textContent}. ${stop.textContent}. Stop following.`);
+    fillFollowPill(title, line, 'Stop following');
   };
-  follower.onChange = (object) => {
+  /** Stops following, and dismisses the "finished its run" note if it's showing. */
+  const stopFollowing = () => {
+    follower.stop();
+    clearTimeout(goneTimer);
+    followPill.hidden = true;
+  };
+  // When the bus finishes its run and leaves the map, say so for a few seconds rather than just vanishing.
+  let goneTimer = 0;
+  const showBusGone = () => {
+    const title = document.createElement('span');
+    title.className = 'follow-title';
+    title.textContent = followedRoute ? `The ${followedRoute} bus finished its run` : 'The bus finished its run';
+    fillFollowPill(title, 'Stopped following', 'Dismiss');
+    followPill.hidden = false;
+    goneTimer = window.setTimeout(() => { followPill.hidden = true; }, 8_000);
+  };
+  follower.onChange = (object, busGone) => {
     hud.followChanged();
     clearInterval(followTimer);
     clearInterval(predictionsTimer);
+    clearTimeout(goneTimer);
     followPill.hidden = !object;
-    if (!object) return;
+    if (!object) {
+      if (busGone) showBusGone();
+      return;
+    }
     showFollowPill(object);
     followTimer = window.setInterval(() => showFollowPill(object), 5_000);
     const refresh = () => void buses.predictions.refresh().then(() => showFollowPill(object));
     refresh();
     predictionsTimer = window.setInterval(refresh, 30_000);
   };
-  followPill.addEventListener('click', () => follower.stop());
+  followPill.addEventListener('click', () => stopFollowing());
   const streets = new StreetGraph(map.roads);
   const planLayer = new PlanLayer(transit, terrain);
   scene.add(planLayer.group);
