@@ -65,6 +65,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3f2; }
   border: 0; background: none; padding: 0; font: inherit; color: var(--ink); text-align: left; cursor: pointer;
 }
 .card .next-stops .stop-link:hover { text-decoration: underline; }
+.card .kind .route-link {
+  border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer;
+  text-decoration: underline; text-decoration-color: #c9c2b4; text-underline-offset: 2px;
+}
+.card .kind .route-link:hover { color: var(--ink); text-decoration-color: currentColor; }
 .card .route-buses { margin-top: 0; }
 .card .route-buses .route-bus-icon { margin-right: 6px; }
 .card .arrivals .last-bus {
