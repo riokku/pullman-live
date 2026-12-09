@@ -158,6 +158,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'McEachern South', model: 'models/landmarks/mceachern_south.glb', x: 1075.25, z: 479.2, rotationDegrees: 0 },
   { name: 'Math Learning Annex', model: 'models/landmarks/math_learning_annex.glb', x: 767.97, z: 159.73, rotationDegrees: 0 },
   { name: 'Hydrotherapy Facility', model: 'models/landmarks/hydrotherapy_facility.glb', x: 1230.25, z: -198.4, rotationDegrees: 0 },
+  { name: 'Brelsford WSU Visitor Center', model: 'models/landmarks/brelsford_visitor_center.glb', x: 187.69, z: 127.36, rotationDegrees: 0 },
 ];
 
 const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));
