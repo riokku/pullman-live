@@ -308,6 +308,11 @@ async function start(): Promise<void> {
     L: openArrivals,
     m: openMyStops,
     M: openMyStops,
+    p: () => planner.open(),
+    P: () => planner.open(),
+    // The same as tapping Near me (it asks for your location the first time).
+    n: () => nearButton.click(),
+    N: () => nearButton.click(),
     '?': () => hud.openKeyboardHelp(MAP_KEYS),
   });
   keyboard.onMove = () => follower.stop();
