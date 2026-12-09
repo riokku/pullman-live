@@ -14,7 +14,14 @@ export interface Circle { x: number; z: number; r: number }
 
 const CELL = 40;
 
-interface Outline { p: FlatPoints; minX: number; minZ: number; maxX: number; maxZ: number }
+interface Outline { p: FlatPoints; h: number; minX: number; minZ: number; maxX: number; maxZ: number }
+
+/** Buildings without a known height are taken to be this tall (metres). */
+const USUAL_HEIGHT = 6;
+/** Room for a pitched roof above the walls (metres). */
+const ROOF_ALLOWANCE = 2;
+/** How often to check along a line of sight (metres). */
+const SIGHT_STEP = 0.5;
 
 /**
  * Building outlines, filed by grid square, so a car can be kept out of them.
@@ -23,10 +30,10 @@ interface Outline { p: FlatPoints; minX: number; minZ: number; maxX: number; max
 export class BuildingIndex {
   private readonly grid = new Map<string, Outline[]>();
 
-  constructor(buildings: readonly { p: FlatPoints }[]) {
-    for (const { p } of buildings) {
+  constructor(buildings: readonly { p: FlatPoints; h?: number }[]) {
+    for (const { p, h } of buildings) {
       if (p.length < 8) continue;
-      const outline: Outline = { p, minX: Infinity, minZ: Infinity, maxX: -Infinity, maxZ: -Infinity };
+      const outline: Outline = { p, h: h ?? USUAL_HEIGHT, minX: Infinity, minZ: Infinity, maxX: -Infinity, maxZ: -Infinity };
       for (let i = 0; i < p.length; i += 2) {
         outline.minX = Math.min(outline.minX, p[i]); outline.maxX = Math.max(outline.maxX, p[i]);
         outline.minZ = Math.min(outline.minZ, p[i + 1]); outline.maxZ = Math.max(outline.maxZ, p[i + 1]);
@@ -40,6 +47,37 @@ export class BuildingIndex {
         }
       }
     }
+  }
+
+  /** How tall the building standing at (x, z) is, to the top of its roof (0 if there's none). */
+  tallestAt(x: number, z: number): number {
+    let tallest = 0;
+    for (const o of this.grid.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? []) {
+      if (x < o.minX || x > o.maxX || z < o.minZ || z > o.maxZ || !insideOutline(o.p, x, z)) continue;
+      tallest = Math.max(tallest, o.h + ROOF_ALLOWANCE);
+    }
+    return tallest;
+  }
+
+  /**
+   * How far along the line of sight from `from` to `to` you can see before a
+   * building is in the way: 1 if nothing is, 0.5 if one starts halfway, and so
+   * on. `groundAt` gives the ground height, which buildings stand on.
+   */
+  clearSight(
+    from: { x: number; y: number; z: number },
+    to: { x: number; y: number; z: number },
+    groundAt: (x: number, z: number) => number,
+  ): number {
+    const length = Math.hypot(to.x - from.x, to.z - from.z);
+    const steps = Math.ceil(length / SIGHT_STEP);
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      const x = from.x + (to.x - from.x) * t, z = from.z + (to.z - from.z) * t;
+      const tall = this.tallestAt(x, z);
+      if (tall > 0 && from.y + (to.y - from.y) * t < groundAt(x, z) + tall) return (i - 1) / steps;
+    }
+    return 1;
   }
 
   /**
@@ -65,6 +103,16 @@ export class BuildingIndex {
     }
     return best;
   }
+}
+
+/** Is (x, z) inside the outline? (The ray-crossing test.) */
+function insideOutline(p: FlatPoints, x: number, z: number): boolean {
+  let inside = false;
+  for (let i = 2; i < p.length; i += 2) {
+    const ax = p[i - 2], az = p[i - 1], bx = p[i], bz = p[i + 1];
+    if ((az > z) !== (bz > z) && x < ax + ((z - az) * (bx - ax)) / (bz - az)) inside = !inside;
+  }
+  return inside;
 }
 
 /** Keeps a circle out of one outline: null if it's clear. */
