@@ -127,3 +127,31 @@ describe('bumping into things', () => {
     expect(bump(fast, 0, 1).speed).toBe(20); // the wall is behind: driving away is fine
   });
 });
+
+describe('the chase camera seeing past buildings', () => {
+  // A 10 m tall building from x 10 to 20, across the line of sight, on flat ground.
+  const wall = [10, -50, 20, -50, 20, 50, 10, 50, 10, -50];
+  const buildings = new BuildingIndex([{ p: wall, h: 10 }]);
+  const flat = () => 0;
+  const car = { x: 0, y: 2, z: 0 };
+
+  it('knows how tall the building at a spot is, roof included', () => {
+    expect(buildings.tallestAt(15, 0)).toBe(12);
+    expect(buildings.tallestAt(5, 0)).toBe(0);
+  });
+
+  it('sees all the way when nothing is in the way', () => {
+    expect(buildings.clearSight(car, { x: -14, y: 6, z: 0 }, flat)).toBe(1);
+  });
+
+  it('stops at the wall when a building is between the car and the camera', () => {
+    const clear = buildings.clearSight(car, { x: 14, y: 6, z: 0 }, flat);
+    expect(clear * 14).toBeGreaterThan(9);
+    expect(clear * 14).toBeLessThanOrEqual(10);
+  });
+
+  it('sees over a building lower than the line of sight', () => {
+    const low = new BuildingIndex([{ p: wall, h: 2 }]);
+    expect(low.clearSight({ x: 0, y: 5, z: 0 }, { x: 14, y: 8, z: 0 }, flat)).toBe(1);
+  });
+});

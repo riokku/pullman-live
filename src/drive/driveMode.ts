@@ -14,6 +14,10 @@ import { DriveSound } from './sound';
 /** The chase camera sits this far behind the car and this high above it. */
 const CAMERA_BACK = 13;
 const CAMERA_UP = 5.5;
+/** The camera looks past buildings from this high above the car's base (just over its roof)... */
+const SIGHT_HEIGHT = 2.2;
+/** ...and stops this far short of a wall in the way. */
+const WALL_GAP = 0.8;
 /** The car's body for bumping into things: two circles, front and back. */
 const BODY_RADIUS = 1.15;
 const BODY_OFFSET = 1.3;
@@ -60,6 +64,7 @@ export class DriveMode {
   private clock = 0;
   private readonly look = new THREE.Vector3();
   private readonly spot = new THREE.Vector3();
+  private readonly sightFrom = new THREE.Vector3();
   /** A little camera shake after a bump, fading out. */
   private shake = 0;
   /** How high the car sat last frame (it starts up on a bridge if it starts on one). */
@@ -333,6 +338,7 @@ export class DriveMode {
     const cx = x - fx * back, cz = z - fz * back;
     const cy = Math.max(this.mesh.position.y + CAMERA_UP, this.terrain.heightAt(cx, cz) + 2);
     this.camera.position.lerp(this.spot.set(cx, cy, cz), amount);
+    this.keepInSight();
     if (this.shake > 0) {
       const jolt = this.shake * 0.35;
       this.camera.position.x += (Math.random() - 0.5) * jolt;
@@ -340,6 +346,20 @@ export class DriveMode {
     }
     this.look.set(x + fx * 6, this.mesh.position.y + 1.2, z + fz * 6);
     this.camera.lookAt(this.look);
+  }
+
+  /**
+   * If a building has come between the car and the camera, pulls the camera
+   * in to just this side of it, so you never look out from inside a wall. It
+   * eases back out on its own once the view is clear.
+   */
+  private keepInSight(): void {
+    const from = this.sightFrom.set(this.car.x, this.mesh.position.y + SIGHT_HEIGHT, this.car.z);
+    const to = this.camera.position;
+    const clear = this.buildings.clearSight(from, to, (x, z) => this.terrain.heightAt(x, z));
+    if (clear >= 1) return;
+    const length = Math.hypot(to.x - from.x, to.z - from.z) || 1;
+    to.lerpVectors(from, to, Math.max(0, clear - WALL_GAP / length));
   }
 
   private key(e: KeyboardEvent, down: boolean): void {
