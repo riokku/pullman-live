@@ -65,6 +65,9 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Emmanuel Baptist Church', model: 'models/landmarks/emmanuel_baptist_church.glb', x: 682.4, z: 1535.53, rotationDegrees: 0 },
   { name: 'Pullman Adventist Church', model: 'models/landmarks/pullman_adventist_church.glb', x: 797.21, z: 1576.86, rotationDegrees: 0 },
   { name: 'Morrill Hall', model: 'models/landmarks/morrill_hall.glb', x: 772.95, z: 74.85, rotationDegrees: 0 },
+  { name: 'Cleveland Hall', model: 'models/landmarks/cleveland_hall.glb', x: 823.02, z: 249.68, rotationDegrees: 0 },
+  { name: 'Todd Hall', model: 'models/landmarks/todd_hall.glb', x: 1013.36, z: 131.64, rotationDegrees: 0 },
+  { name: 'Todd Hall Addition', model: 'models/landmarks/todd_hall_addition.glb', x: 1037.49, z: 84.64, rotationDegrees: 0 },
 ];
 
 const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));
