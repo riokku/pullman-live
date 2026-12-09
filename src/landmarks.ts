@@ -179,6 +179,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Cougar Land Motel', model: 'models/landmarks/cougar_land_motel.glb', x: -419.1, z: 77.34, rotationDegrees: 0 },
   { name: 'Chevrolet', model: 'models/landmarks/chevrolet.glb', x: -249.46, z: 1662.49, rotationDegrees: 0 },
   { name: 'Wysup Chrysler Jeep Dodge', model: 'models/landmarks/wysup_chrysler.glb', x: -644.41, z: 1184.39, rotationDegrees: 0 },
+  { name: 'Jess Ford', model: 'models/landmarks/jess_ford.glb', x: -1798.38, z: 2329.07, rotationDegrees: 0 },
 ];
 
 const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));
