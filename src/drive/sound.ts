@@ -133,6 +133,12 @@ export class DriveSound {
     this.notes([523, 392, 262], 0.16, 0, 0.3, 0.45);
   }
 
+  /** A rising fanfare: time's up, but it was your best round yet. */
+  newBest(): void {
+    this.notes([523, 659, 784], 0.11, 0, 0.3, 0.3);
+    this.notes([1047, 1319], 0.12, 0.36, 0.28, 0.6);
+  }
+
   /** Bell-like notes (Hz), `gap` seconds apart, starting `delay` seconds from now. */
   private notes(pitches: number[], gap: number, delay = 0, loudness = 0.3, length = 0.35): void {
     const ctx = this.ctx;

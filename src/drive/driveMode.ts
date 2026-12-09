@@ -10,6 +10,7 @@ import { SLOW_ENOUGH, STOP_RADIUS, Shift, type Spot } from './passengers';
 import { distanceWords, PassengerMarkers } from './passengerMarkers';
 import { clockWords, LOW_TIME, Round } from './round';
 import { DriveSound } from './sound';
+import { BestScore } from './best';
 
 /** The chase camera sits this far behind the car and this high above it. */
 const CAMERA_BACK = 13;
@@ -55,6 +56,7 @@ export class DriveMode {
   private readonly cashShown: HTMLElement;
   private readonly again: HTMLButtonElement;
   private readonly sound = new DriveSound();
+  private readonly bestScore = new BestScore();
   private readonly muteButton: HTMLButtonElement;
   /** The whole seconds left when we last ticked, for the last few seconds' ticks. */
   private lastTick = Infinity;
@@ -175,6 +177,11 @@ export class DriveMode {
     this.news = '';
     this.again.hidden = true;
     this.lastTick = Infinity;
+    const best = this.bestScore.best;
+    if (best) {
+      this.news = `🏆 Your best: $${best.earned}, ${passengers(best.delivered)}`;
+      this.newsUntil = this.clock + 4;
+    }
     this.shift?.fill(this.car.x, this.car.z);
     this.markers.show(this.shift?.waiting ?? [], null);
     this.showScore();
@@ -237,14 +244,17 @@ export class DriveMode {
   /** The clock has run out: the passengers go, and you can drive again or keep cruising. */
   private timeUp(): void {
     const { delivered, earned } = this.round;
+    const before = this.bestScore.best;
+    const newBest = this.bestScore.record({ earned, delivered });
     this.shift = null;
     this.markers.show([], null);
     this.markers.point(this.mesh.position, null, this.clock);
-    this.job.textContent = delivered
-      ? `⏰ Time's up! ${delivered} ${delivered === 1 ? 'passenger' : 'passengers'}, $${earned} earned`
-      : "⏰ Time's up!";
+    const score = delivered ? `⏰ Time's up! ${passengers(delivered)}, $${earned} earned` : "⏰ Time's up!";
+    const best = newBest ? ' · 🏆 New best!' : before ? ` · Best: $${before.earned}` : '';
+    this.job.textContent = score + best;
     this.again.hidden = false;
-    this.sound.timeUp();
+    if (newBest) this.sound.newBest();
+    else this.sound.timeUp();
   }
 
   /** A tick for each of the last five seconds on the clock. */
@@ -379,4 +389,8 @@ export class DriveMode {
   private releaseAll(): void {
     this.held.gas = this.held.brake = this.held.left = this.held.right = false;
   }
+}
+
+function passengers(n: number): string {
+  return `${n} ${n === 1 ? 'passenger' : 'passengers'}`;
 }
