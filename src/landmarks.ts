@@ -151,6 +151,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'WSU Health & Wellness Services', model: 'models/landmarks/wsu_health_wellness.glb', x: 829.11, z: 408.47, rotationDegrees: 0 },
   { name: 'Residence Life & Housing Services', model: 'models/landmarks/residence_life_housing.glb', x: 1260.06, z: -476.21, rotationDegrees: 0 },
   { name: 'Olympia Avenue Student Housing', model: 'models/landmarks/olympia_avenue_housing.glb', x: 1264.13, z: 416.9, rotationDegrees: 0 },
+  { name: 'Outdoor Recreation Center', model: 'models/landmarks/outdoor_recreation_center.glb', x: 1989.96, z: -725.12, rotationDegrees: 0 },
 ];
 
 const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));
