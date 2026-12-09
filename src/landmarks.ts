@@ -171,6 +171,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Gesa Credit Union', model: 'models/landmarks/gesa_credit_union.glb', x: 858.87, z: 1709.61, rotationDegrees: 0 },
   { name: 'Birch & Barley', model: 'models/landmarks/birch_and_barley.glb', x: 1026.83, z: 1225.05, rotationDegrees: 0 },
   { name: 'Zeppoz', model: 'models/landmarks/zeppoz.glb', x: 382.21, z: 1859.3, rotationDegrees: 0 },
+  { name: 'Residence Inn', model: 'models/landmarks/residence_inn.glb', x: 1979.98, z: -873.66, rotationDegrees: 0 },
 ];
 
 const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));
