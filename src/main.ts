@@ -281,9 +281,13 @@ async function start(): Promise<void> {
   // Share links: the address bar follows the open card, and opening a link opens that card.
   const links = new ShareLinks(map, transit);
   hud.links = links;
+  // The browser tab names what's open too: "Gesa Field · Pullman Live".
+  const appTitle = document.title;
   hud.onLink = (hash) => {
     const url = hash ?? location.pathname + location.search;
     if ((hash ?? '') !== location.hash) history.replaceState(null, '', url);
+    const shared = hash ? links.parse(hash) : null;
+    document.title = shared ? `${links.titleFor(shared)} · ${appTitle}` : appTitle;
   };
   const tour = new Tour({
     showPanel: (root, onClose) => hud.showPanel(root, onClose),
