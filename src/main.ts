@@ -344,7 +344,7 @@ async function start(): Promise<void> {
   hud.myStops.onChange = showMyStopsButton;
   showMyStopsButton();
   myStopsButton.addEventListener('click', openMyStops);
-  // Drive mode (early groundwork for the driving game): only opened by the #drive link for now.
+  // Drive mode, the driving game: opened by the Drive button or the #drive link.
   const driveRoads = new RoadIndex(map.roads, (x, z) => terrain.heightAt(x, z));
   const driveBuildings = new BuildingIndex(map.buildings);
   const drive = new DriveMode(scene, camera, controls, terrain, driveRoads, driveBuildings);
@@ -366,14 +366,18 @@ async function start(): Promise<void> {
     }
     return near;
   };
+  const startDriving = () => {
+    follower.stop();
+    hud.close();
+    drive.start();
+  };
+  document.getElementById('drive-button')!.addEventListener('click', startDriving);
   drive.onStop = () => {
     if (location.hash === '#drive') history.replaceState(null, '', location.pathname + location.search);
   };
   const openLink = () => {
     if (location.hash === '#drive') {
-      follower.stop();
-      hud.close();
-      drive.start();
+      startDriving();
       return;
     }
     drive.stop();

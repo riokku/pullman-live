@@ -9,7 +9,7 @@ Chris wants an arcade driving game inside our 3D Pullman, in the spirit of the "
 - Drive mode runs in the same page and the same Three.js scene as the map. While you drive, the map controls are switched off and a chase camera follows the car. When you stop, the map takes over again, looking at the car.
 - The car uses simple arcade rules (`src/drive/car.ts`): accelerate, brake, then reverse, steering that only works while moving, and a lower top speed off the road. No physics engine: the rules are a few lines, are easy to tune for fun, and are tested.
 - `src/drive/roads.ts` files the drivable OpenStreetMap streets (not footpaths) in a grid, so "am I on the road?", "where's the nearest street?" and "how high is this bridge deck?" are quick to answer every frame.
-- For now drive mode is reached only through the `#drive` link, with no button, until it's fun. Keyboard (W A S D or arrows) and on-screen pedals on touch screens.
+- At first drive mode was reached only through the `#drive` link, with no button, until it was fun. Once it had passengers, a clock, sound and a best score, Chris chose to add a **🚗 Drive** button to the map's row of buttons, next to "Take a tour". It starts drive mode directly, without changing the address, so it adds no step to Back; the `#drive` link still works. Keyboard (W A S D or arrows) and on-screen pedals on touch screens.
 
 ## Consequences
 
@@ -25,7 +25,7 @@ Chris wants an arcade driving game inside our 3D Pullman, in the spirit of the "
 ## Chris's choices (9 December 2026)
 
 - **Name:** decide later. It's "Drive mode" until then.
-- **Way in:** only the hidden `#drive` link for now.
+- **Way in:** only the hidden `#drive` link at first; later a 🚗 Drive button on the map.
 - **Passengers:** wait at real Pullman places (shops, campus buildings, landmarks) and ask to go to other real places by name.
 - **Scoring:** a countdown clock that gains time with each drop-off, and faster deliveries pay bigger fares. The round ends when the clock runs out.
 - **Crashes:** the car bumps off buildings and traffic and loses speed. No damage, and it never gets stuck.
