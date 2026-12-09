@@ -48,9 +48,12 @@ export function stepCar(car: CarState, input: CarInput, dt: number, onRoad: bool
   const drag = ROLLING + 0.012 * speed * speed + (Math.abs(speed) > top ? 12 : 0);
   speed = Math.sign(speed) * Math.max(0, Math.abs(speed) - drag * dt * (pedal === 0 || Math.abs(speed) > top ? 1 : 0.1));
 
-  // Steering bites harder at low speed and gently at high speed, and does nothing standing still.
-  const grip = Math.min(1, Math.abs(speed) / 5) / (1 + Math.abs(speed) / 20);
-  const heading = car.heading - clamp(input.steer, -1, 1) * TURN_RATE * grip * Math.sign(speed) * dt;
+  // Steering bites harder at low speed and gently at high speed, and does nothing standing still,
+  // unless you're on the pedals (e.g. nosed into a wall): then the car can still turn itself away.
+  let grip = Math.min(1, Math.abs(speed) / 5) / (1 + Math.abs(speed) / 20);
+  if (pedal !== 0) grip = Math.max(grip, 0.3);
+  const direction = Math.abs(speed) > 0.5 ? Math.sign(speed) : Math.sign(pedal);
+  const heading = car.heading - clamp(input.steer, -1, 1) * TURN_RATE * grip * direction * dt;
 
   return {
     x: car.x + Math.sin(heading) * speed * dt,
@@ -58,6 +61,20 @@ export function stepCar(car: CarState, input: CarInput, dt: number, onRoad: bool
     heading,
     speed,
   };
+}
+
+/**
+ * After hitting something whose face points along (nx, nz): a glancing blow
+ * keeps most of the speed and slides along, a head-on hit bounces the car
+ * back a little. The car is never left stuck: it can always drive away.
+ */
+export function bump(car: CarState, nx: number, nz: number): CarState {
+  const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
+  // How square-on the hit is, 0 (scraping along) to 1 (straight into it).
+  const into = -(fx * nx + fz * nz) * Math.sign(car.speed);
+  if (into <= 0) return car; // moving away already
+  const speed = into > 0.75 ? -car.speed * 0.25 : car.speed * (1 - 0.85 * into);
+  return { ...car, speed };
 }
 
 /** Miles per hour, for the speedometer. */

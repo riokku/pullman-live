@@ -2,12 +2,16 @@ import * as THREE from 'three';
 import type { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import { carGeometry } from '../ambient';
 import type { Terrain } from '../terrain';
-import { mph, stepCar, type CarInput, type CarState } from './car';
+import { bump, mph, stepCar, type CarInput, type CarState } from './car';
+import { pushOutOfCircle, type BuildingIndex, type Circle, type Push } from './obstacles';
 import type { RoadIndex } from './roads';
 
 /** The chase camera sits this far behind the car and this high above it. */
 const CAMERA_BACK = 13;
 const CAMERA_UP = 5.5;
+/** The car's body for bumping into things: two circles, front and back. */
+const BODY_RADIUS = 1.15;
+const BODY_OFFSET = 1.3;
 const KEYS: Record<string, keyof Held> = {
   KeyW: 'gas', ArrowUp: 'gas', KeyS: 'brake', ArrowDown: 'brake',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
@@ -24,6 +28,8 @@ interface Held { gas: boolean; brake: boolean; left: boolean; right: boolean }
 export class DriveMode {
   active = false;
   onStop?: () => void;
+  /** Other cars and buses near a spot, as circles to bump into. */
+  traffic?: (x: number, z: number, within: number) => Circle[];
   private car: CarState = { x: 0, z: 0, heading: 0, speed: 0 };
   private readonly held: Held = { gas: false, brake: false, left: false, right: false };
   private readonly mesh: THREE.Mesh;
@@ -32,6 +38,8 @@ export class DriveMode {
   private readonly speedo: HTMLElement;
   private readonly look = new THREE.Vector3();
   private readonly spot = new THREE.Vector3();
+  /** A little camera shake after a bump, fading out. */
+  private shake = 0;
   /** How high the car sat last frame (it starts up on a bridge if it starts on one). */
   private height = Infinity;
   private readonly euler = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -42,6 +50,7 @@ export class DriveMode {
     private readonly controls: MapControls,
     private readonly terrain: Terrain,
     private readonly roads: RoadIndex,
+    private readonly buildings: BuildingIndex,
   ) {
     this.mesh = new THREE.Mesh(carGeometry(), new THREE.MeshLambertMaterial({ color: '#ff6a3d', vertexColors: true }));
     this.mesh.name = 'drive-car';
@@ -123,12 +132,36 @@ export class DriveMode {
     const t = this.terrain;
     const x = THREE.MathUtils.clamp(next.x, t.minX + 20, t.maxX - 20);
     const z = THREE.MathUtils.clamp(next.z, t.minZ + 20, t.maxZ - 20);
-    this.car = { ...next, x, z, speed: x !== next.x || z !== next.z ? 0 : next.speed };
+    this.car = this.bumpIntoThings({ ...next, x, z, speed: x !== next.x || z !== next.z ? 0 : next.speed });
+    this.shake = Math.max(0, this.shake - dt * 3);
     this.placeCar();
     // The rest of the map (detail, traffic, shadows) centres on the view's target, so keep it on the car.
     this.controls.target.copy(this.mesh.position);
     this.chase(1 - Math.exp(-dt * 5));
     this.speedo.textContent = String(mph(this.car.speed));
+  }
+
+  /**
+   * Keeps the car out of buildings, other cars and buses: moves it back to
+   * just touching, then bounces it off (see `bump`). It never gets stuck.
+   */
+  private bumpIntoThings(car: CarState): CarState {
+    const traffic = this.traffic?.(car.x, car.z, 30) ?? [];
+    let hit: Push | null = null;
+    for (let pass = 0; pass < 2; pass++) {
+      for (const along of [BODY_OFFSET, -BODY_OFFSET]) {
+        const cx = car.x + Math.sin(car.heading) * along, cz = car.z + Math.cos(car.heading) * along;
+        let push = this.buildings.push(cx, cz, BODY_RADIUS);
+        for (const other of traffic) push ??= pushOutOfCircle(cx, cz, BODY_RADIUS, other);
+        if (!push) continue;
+        car = { ...car, x: car.x + push.dx, z: car.z + push.dz };
+        hit = push;
+      }
+    }
+    if (!hit) return car;
+    const after = bump(car, hit.nx, hit.nz);
+    this.shake = Math.max(this.shake, Math.min(1, Math.abs(car.speed - after.speed) / 12));
+    return after;
   }
 
   /** The ground under the car: a bridge deck if it's driving over one, otherwise the land. */
@@ -156,6 +189,11 @@ export class DriveMode {
     const cx = x - fx * back, cz = z - fz * back;
     const cy = Math.max(this.mesh.position.y + CAMERA_UP, this.terrain.heightAt(cx, cz) + 2);
     this.camera.position.lerp(this.spot.set(cx, cy, cz), amount);
+    if (this.shake > 0) {
+      const jolt = this.shake * 0.35;
+      this.camera.position.x += (Math.random() - 0.5) * jolt;
+      this.camera.position.y += (Math.random() - 0.5) * jolt;
+    }
     this.look.set(x + fx * 6, this.mesh.position.y + 1.2, z + fz * 6);
     this.camera.lookAt(this.look);
   }

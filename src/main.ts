@@ -39,6 +39,7 @@ import { WeatherEffects } from './weatherEffects';
 import { DriveMode } from './drive/driveMode';
 import { BusAlertWatcher } from './busAlertWatcher';
 import { RoadIndex } from './drive/roads';
+import { BuildingIndex, vehicleCircles, type Circle } from './drive/obstacles';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -343,7 +344,24 @@ async function start(): Promise<void> {
   showMyStopsButton();
   myStopsButton.addEventListener('click', openMyStops);
   // Drive mode (early groundwork for the driving game): only opened by the #drive link for now.
-  const drive = new DriveMode(scene, camera, controls, terrain, new RoadIndex(map.roads, (x, z) => terrain.heightAt(x, z)));
+  const drive = new DriveMode(scene, camera, controls, terrain, new RoadIndex(map.roads, (x, z) => terrain.heightAt(x, z)), new BuildingIndex(map.buildings));
+  // The made-up traffic and the buses are things to bump into too.
+  const busFacing = new THREE.Vector3();
+  drive.traffic = (x, z, within) => {
+    const near: Circle[] = [];
+    const cars = ambient?.carSpots;
+    if (cars) {
+      for (let i = 0; i < cars.length; i += 5) {
+        if (cars[i + 4] > 0.5 && Math.hypot(cars[i] - x, cars[i + 2] - z) < within) near.push(...vehicleCircles(cars[i], cars[i + 2], cars[i + 3], 4.4, 1.8));
+      }
+    }
+    for (const bus of buses.busObjects) {
+      if (Math.hypot(bus.position.x - x, bus.position.z - z) > within) continue;
+      bus.getWorldDirection(busFacing);
+      near.push(...vehicleCircles(bus.position.x, bus.position.z, Math.atan2(busFacing.x, busFacing.z), 11, 2.6));
+    }
+    return near;
+  };
   drive.onStop = () => {
     if (location.hash === '#drive') history.replaceState(null, '', location.pathname + location.search);
   };
@@ -489,7 +507,7 @@ async function start(): Promise<void> {
 
   if (import.meta.env.DEV) {
     // Lets automated screenshots move the camera while developing.
-    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather } });
+    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive } });
   }
   // Prepare the scene's shaders before lifting the loading screen, so the
   // first moments on the map don't stutter (on most browsers this happens
