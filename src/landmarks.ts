@@ -172,6 +172,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Birch & Barley', model: 'models/landmarks/birch_and_barley.glb', x: 1026.83, z: 1225.05, rotationDegrees: 0 },
   { name: 'Zeppoz', model: 'models/landmarks/zeppoz.glb', x: 382.21, z: 1859.3, rotationDegrees: 0 },
   { name: 'Residence Inn', model: 'models/landmarks/residence_inn.glb', x: 1979.98, z: -873.66, rotationDegrees: 0 },
+  { name: 'Quality Inn', model: 'models/landmarks/quality_inn.glb', x: 1039.15, z: 1151.41, rotationDegrees: 0 },
 ];
 
 const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));
