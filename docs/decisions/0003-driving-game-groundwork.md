@@ -15,7 +15,8 @@ Chris wants an arcade driving game inside our 3D Pullman, in the spirit of the "
 
 - No new libraries, and nothing extra loads for people who only use the map, apart from the small drive code.
 - Collisions are simple too (`src/drive/obstacles.ts`): building outlines from the map data, and the made-up traffic and buses as rows of circles. The car is two circles, front and back. A hit moves it back out to just touching, then a glancing blow slides it along and a head-on one bounces it back a little. It never gets stuck, and while you're on the pedals it can turn itself away from a wall. Trees, fences and street lights aren't obstacles yet.
-- Later steps, each a small PR: collisions, passengers, the clock and fares, then a car model made in Blender and sound.
+- Passengers (`src/drive/passengers.ts`, `places.ts`): three people wait at real places (the map's shops and named buildings, moved to the nearest street with room to pull up) 120–800 m from the car, under tall yellow beams. Pull up slowly (under about 13 mph, within 10 m) to pick one up; they ask for another real place 350–1,600 m away, shown with a green beam, and an arrow over the car points the way. Cannabis and tobacco shops are left out.
+- Later steps, each a small PR: the clock and fares, then a car model made in Blender and sound.
 
 ## Chris's choices (9 December 2026)
 
