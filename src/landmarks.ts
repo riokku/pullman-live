@@ -74,6 +74,13 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Abelson Hall', model: 'models/landmarks/abelson_hall.glb', x: 887.66, z: 164.47, rotationDegrees: 0 },
   { name: 'Carpenter Hall', model: 'models/landmarks/carpenter_hall.glb', x: 675.32, z: 116.69, rotationDegrees: 0 },
   { name: 'Information Technology Building', model: 'models/landmarks/information_technology_building.glb', x: 1305.96, z: 5.64, rotationDegrees: 0 },
+  { name: 'Lighty Student Services', model: 'models/landmarks/lighty_student_services.glb', x: 1477.53, z: 61.82, rotationDegrees: 0 },
+  { name: 'Goertzen Hall', model: 'models/landmarks/goertzen_hall.glb', x: 770.87, z: 24.07, rotationDegrees: 0 },
+  { name: 'Jackson Hall', model: 'models/landmarks/jackson_hall.glb', x: 825.89, z: 19.35, rotationDegrees: 0 },
+  { name: 'Avery Hall', model: 'models/landmarks/avery_hall.glb', x: 882.16, z: -92.41, rotationDegrees: 0 },
+  { name: 'Troy Hall', model: 'models/landmarks/troy_hall.glb', x: 1101.57, z: 195.4, rotationDegrees: 0 },
+  { name: 'Fulmer Hall', model: 'models/landmarks/fulmer_hall.glb', x: 989.18, z: 190.4, rotationDegrees: 0 },
+  { name: 'Eastlick Hall', model: 'models/landmarks/eastlick_hall.glb', x: 822.91, z: 122.71, rotationDegrees: 0 },
 ];
 
 const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));
