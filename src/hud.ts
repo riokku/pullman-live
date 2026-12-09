@@ -259,6 +259,8 @@ export class Hud {
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = stop.name;
+      // Your saved stops get the same gold star as on the map, so you can spot yours along the route.
+      if (this.myStops.has(stop.id)) markSaved(b, stop.name);
       b.addEventListener('click', () => {
         this.onFlyTo?.(stop.x, stop.z);
         this.open({ kind: 'stop', index });
@@ -390,13 +392,7 @@ export class Hud {
     const order = savedFirst(stops.map((_, i) => i).sort((a, b) => stops[a].name.localeCompare(stops[b].name)), isSaved);
     const { rows, fillTimes } = this.stopRows(order, list);
     for (const row of rows) {
-      if (!isSaved(row.index)) continue;
-      const star = document.createElement('span');
-      star.className = 'saved-star';
-      star.textContent = '★';
-      star.title = 'In My stops';
-      row.li.querySelector('button')!.prepend(star);
-      row.li.querySelector('button')!.setAttribute('aria-label', `${row.name}, in My stops`);
+      if (isSaved(row.index)) markSaved(row.li.querySelector('button')!, row.name);
     }
     const applyFilter = () => {
       const words = filter.value.trim().toLowerCase();
@@ -1188,6 +1184,16 @@ function chip(colour: string): HTMLElement {
   c.style.borderRadius = '50%';
   c.style.display = 'inline-block';
   return c;
+}
+
+/** Puts a gold ★ in front of a saved stop's name, and says so to screen readers. */
+function markSaved(button: HTMLElement, name: string): void {
+  const star = document.createElement('span');
+  star.className = 'saved-star';
+  star.textContent = '★';
+  star.title = 'In My stops';
+  button.prepend(star);
+  button.setAttribute('aria-label', `${name}, in My stops`);
 }
 
 function kindLine(text: string, colour: string | null): HTMLElement {

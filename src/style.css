@@ -304,7 +304,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3f2; }
 }
 .save-stop[aria-pressed="true"] { background: #ffe27a; border-color: #e6c766; color: #4d3800; }
 .save-stop:hover { filter: brightness(0.97); }
-.stop-list .saved-star { color: #f5b400; margin-right: 5px; text-decoration: none; display: inline-block; }
+.stop-list .saved-star, .route-stops .saved-star { color: #f5b400; margin-right: 5px; text-decoration: none; display: inline-block; }
 #my-stops-button[hidden] { display: none; }
 .key-list { grid-template-columns: auto 1fr; }
 .key-list dt { font-weight: 600; color: var(--ink); }

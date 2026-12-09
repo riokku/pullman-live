@@ -9,7 +9,7 @@ stops and when it reaches each (follow it, and the banner at the top keeps sayin
 Runs in any modern browser, on phones and computers. Built with Three.js.
 
 Also: a trip planner, search (shops, buildings, stops and bus routes, showing which shops are open and when each stop's next bus comes), "open now" filters, nearby stops (with when to leave to catch the next bus), a guided tour,
-share links (including a link to the bus you're on, so someone can watch your ride), "My stops" (save the stops you use, kept on your device, and marked with a gold star on the map and listed first in the arrivals list), last-bus times on every stop (and, once they've stopped, when the first bus comes), live next-bus times down each route's stop list, real day and night with the sun in the right place, seasons and
+share links (including a link to the bus you're on, so someone can watch your ride), "My stops" (save the stops you use, kept on your device, and marked with a gold star on the map and in each route's list of stops, and listed first in the arrivals list), last-bus times on every stop (and, once they've stopped, when the first bus comes), live next-bus times down each route's stop list, real day and night with the sun in the right place, seasons and
 snow, street names, made-up traffic and people for atmosphere, route buttons that dim when a route isn't running (and open a card listing the route's buses out now, with where each is and whether it's late), keyboard
 controls, a plain arrivals list for screen readers, live weather (rain, snow,
 fog and clouds from Pullman's airport weather station), and it can be installed
