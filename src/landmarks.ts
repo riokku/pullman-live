@@ -163,6 +163,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Walmart Supercenter', model: 'models/landmarks/walmart_supercenter.glb', x: 134.29, z: 2112.96, rotationDegrees: 0 },
   { name: 'Safeway', model: 'models/landmarks/safeway.glb', x: -62.13, z: 1669.59, rotationDegrees: 0 },
   { name: 'Rosauers', model: 'models/landmarks/rosauers.glb', x: 221.24, z: -930.3, rotationDegrees: 0 },
+  { name: 'Village Centre Cinemas', model: 'models/landmarks/village_centre_cinemas.glb', x: 981.26, z: 2066.04, rotationDegrees: 0 },
 ];
 
 const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));
