@@ -1073,7 +1073,7 @@ export class Hud {
    * "On time" or "4 min late", from Pullman Transit's live prediction for the
    * bus's next stop. Undefined when there isn't one.
    */
-  private runningOf(object: THREE.Object3D): string | undefined {
+  runningOf(object: THREE.Object3D): string | undefined {
     const next = this.buses.nextStops(object, 1)[0]?.arrival;
     return next?.live && !next.notStopping && next.delay !== undefined ? punctuality(next.delay) : undefined;
   }

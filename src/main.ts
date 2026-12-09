@@ -191,6 +191,14 @@ async function start(): Promise<void> {
     const title = document.createElement('span');
     title.className = 'follow-title';
     title.textContent = route ? `Following the ${route} bus` : 'Following the bus';
+    // Whether it's on time, from the live prediction, when there is one.
+    const running = hud.runningOf(object);
+    if (running) {
+      const tag = document.createElement('span');
+      tag.className = running === 'On time' ? 'follow-running is-on-time' : 'follow-running is-off-time';
+      tag.textContent = running;
+      title.append(' · ', tag);
+    }
     const stop = document.createElement('span');
     stop.className = 'follow-next';
     stop.textContent = next
