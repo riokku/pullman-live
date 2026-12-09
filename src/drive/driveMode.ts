@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import type { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import { carGeometry } from '../ambient';
 import type { Terrain } from '../terrain';
-import { bump, DRIFT_SPEED, mph, stepCar, type CarInput, type CarState } from './car';
+import { bump, DRIFT_SPEED, glide, mph, stepCar, type CarInput, type CarState } from './car';
+import { grounded, stepAir, type Air } from './air';
 import { SkidMarks } from './skidMarks';
 import { pushOutOfCircle, type BuildingIndex, type Circle, type Push } from './obstacles';
 import type { RoadIndex } from './roads';
@@ -37,6 +38,14 @@ const MARKS_FROM = 0.15;
 /** ...from the back wheels, this far behind the middle and either side of it (metres). */
 const REAR_AXLE = 1.4;
 const WHEEL_TRACK = 0.8;
+/** Flying higher than this over the ground (metres), the car sails over fences, bins and small trees. */
+const CLEARS = 1;
+/** Landings after at least this long in the air (seconds) get a thump and a shake... */
+const NOTICEABLE_AIR = 0.25;
+/** ...and after this long, a "big air" message. */
+const BIG_AIR = 0.6;
+/** How much of a jump's height the chase camera rises with. */
+const CAMERA_RISES = 0.35;
 /** The chase camera looks this share of the way from the car's nose to where it's actually going in a drift. */
 const CAMERA_FOLLOWS_SLIDE = 0.5;
 
@@ -91,6 +100,10 @@ export class DriveMode {
   private shake = 0;
   /** How high the car sat last frame (it starts up on a bridge if it starts on one). */
   private height = Infinity;
+  /** How high the car is, and whether it's flying off a jump. */
+  private air: Air = grounded(0);
+  /** The car's nose-up tilt while flying (radians). */
+  private pitch = 0;
   private readonly euler = new THREE.Euler(0, 0, 0, 'YXZ');
 
   constructor(
@@ -162,6 +175,7 @@ export class DriveMode {
     if (!spot) return false;
     this.car = { x: spot.x, z: spot.z, heading: spot.heading, speed: 0 };
     this.height = Infinity;
+    this.air = grounded(0);
     this.active = true;
     this.controls.enabled = false;
     this.controls.autoRotate = false;
@@ -230,7 +244,8 @@ export class DriveMode {
       steer,
       handbrake: this.held.handbrake || brakeDrift,
     };
-    const next = stepCar(this.car, input, dt, this.roads.onRoad(this.car.x, this.car.z));
+    // In the air the pedals do nothing and steering only twists the car.
+    const next = this.air.flying ? glide(this.car, steer, dt) : stepCar(this.car, input, dt, this.roads.onRoad(this.car.x, this.car.z));
     // The edge of the map is a wall.
     const t = this.terrain;
     const x = THREE.MathUtils.clamp(next.x, t.minX + 20, t.maxX - 20);
@@ -238,6 +253,7 @@ export class DriveMode {
     this.car = this.bumpIntoThings({ ...next, x, z, speed: x !== next.x || z !== next.z ? 0 : next.speed });
     this.shake = Math.max(0, this.shake - dt * 3);
     this.scenery?.update(dt, this.car.x, this.car.z);
+    this.fly(dt);
     this.placeCar();
     this.leaveTyreMarks();
     // The rest of the map (detail, traffic, shadows) centres on the view's target, so keep it on the car.
@@ -245,7 +261,7 @@ export class DriveMode {
     this.chase(1 - Math.exp(-dt * 5));
     this.speedo.textContent = String(mph(this.car.speed));
     this.sound.engine(this.car.speed, input.pedal);
-    this.sound.screech(this.car.speed > DRIFT_SPEED ? Math.min(1, Math.abs(this.car.drift ?? 0) / 0.6) : 0);
+    this.sound.screech(this.car.speed > DRIFT_SPEED && !this.air.flying ? Math.min(1, Math.abs(this.car.drift ?? 0) / 0.6) : 0);
     this.clock += dt;
     if (this.round.tick(dt)) this.timeUp();
     this.tickLastSeconds();
@@ -360,7 +376,9 @@ export class DriveMode {
    * stuck. Small trees and fences driven into fast enough get knocked over.
    */
   private bumpIntoThings(car: CarState): CarState {
-    car = this.smashThrough(car);
+    // Flying high enough, the car sails over low things.
+    const low = !this.air.flying || this.air.y - this.groundAt(car.x, car.z) < CLEARS;
+    if (low) car = this.smashThrough(car);
     const traffic = this.traffic?.(car.x, car.z, 30) ?? [];
     let hit: Push | null = null;
     let tree: Thing | null = null;
@@ -369,7 +387,7 @@ export class DriveMode {
         const cx = car.x + Math.sin(car.heading) * along, cz = car.z + Math.cos(car.heading) * along;
         let push = this.buildings.push(cx, cz, BODY_RADIUS);
         for (const other of traffic) push ??= pushOutOfCircle(cx, cz, BODY_RADIUS, other);
-        for (const thing of push ? [] : this.scenery?.near(cx, cz) ?? []) {
+        for (const thing of push || !low ? [] : this.scenery?.near(cx, cz) ?? []) {
           const met = meet(cx, cz, BODY_RADIUS, car.speed, thing);
           if (met && met !== 'smash') { push = met; tree = thing; break; }
         }
@@ -405,27 +423,55 @@ export class DriveMode {
     return car;
   }
 
+  /** Takes off over crests, flies and lands (see `air.ts`), with a thump, a shake and a little lost speed on landing. */
+  private fly(dt: number): void {
+    const { x, z, heading, speed } = this.car;
+    const step = stepAir(this.air, x, z, Math.sin(heading), Math.cos(heading), speed, dt, (gx, gz) => this.groundAt(gx, gz));
+    this.air = step.air;
+    const landed = step.landed;
+    if (!landed || landed.airtime < NOTICEABLE_AIR) return;
+    const strength = Math.min(1, landed.impact / 9);
+    this.shake = Math.max(this.shake, 0.25 + strength * 0.5);
+    this.sound.bump(0.3 + strength * 0.7);
+    this.car = { ...this.car, speed: this.car.speed * (1 - 0.15 * strength) };
+    if (landed.airtime >= BIG_AIR && this.clock >= this.newsUntil) {
+      this.news = `🛫 Big air! ${landed.airtime.toFixed(1)} s`;
+      this.newsUntil = this.clock + 2;
+    }
+  }
+
   /** The ground under the car: a bridge deck if it's driving over one, otherwise the land. */
   private groundAt(x: number, z: number): number {
     return this.roads.bridgeDeckAt(x, z, this.height) ?? this.terrain.heightAt(x, z);
   }
 
-  /** Sits the car on the ground, tilted to follow the slope under it. */
+  /** Sits the car on the ground, tilted to follow the slope under it (or in the air, tilted the way it's flying). */
   private placeCar(): void {
     const { x, z, heading } = this.car;
+    if (this.air.flying) {
+      // Nose up on the way up, down on the way down.
+      const tilt = THREE.MathUtils.clamp(-Math.atan2(this.air.vy, Math.max(5, Math.abs(this.car.speed))), -0.5, 0.5);
+      this.pitch += (tilt - this.pitch) * 0.2;
+      this.height = this.air.y;
+      this.mesh.position.set(x, this.height, z);
+      this.euler.set(this.pitch, heading, 0);
+      this.mesh.rotation.copy(this.euler);
+      return;
+    }
     const fx = Math.sin(heading), fz = Math.cos(heading);
     const h = (along: number, across: number) => this.groundAt(x + fx * along + fz * across, z + fz * along - fx * across);
     const front = h(2, 0), back = h(-2, 0), left = h(0, 1), right = h(0, -1);
     this.height = (front + back + left + right) / 4;
+    this.pitch = Math.atan2(back - front, 4);
     this.mesh.position.set(x, this.height, z);
-    this.euler.set(Math.atan2(back - front, 4), heading, Math.atan2(left - right, 2));
+    this.euler.set(this.pitch, heading, Math.atan2(left - right, 2));
     this.mesh.rotation.copy(this.euler);
   }
 
   /** While the car slides, the back wheels leave dark marks on the ground. */
   private leaveTyreMarks(): void {
     const { x, z, heading, drift = 0, speed } = this.car;
-    if (Math.abs(drift) < MARKS_FROM || speed < DRIFT_SPEED) { this.wheels = null; return; }
+    if (Math.abs(drift) < MARKS_FROM || speed < DRIFT_SPEED || this.air.flying) { this.wheels = null; return; }
     const fx = Math.sin(heading), fz = Math.cos(heading);
     const bx = x - fx * REAR_AXLE, bz = z - fz * REAR_AXLE;
     const now: [number, number, number, number] = [bx + fz * WHEEL_TRACK, bz - fx * WHEEL_TRACK, bx - fz * WHEEL_TRACK, bz + fx * WHEEL_TRACK];
@@ -446,7 +492,10 @@ export class DriveMode {
     // Look forwards when reversing too (but not when just bounced back off something).
     const back = this.car.speed < -0.5 && this.held.brake ? -CAMERA_BACK : CAMERA_BACK;
     const cx = x - fx * back, cz = z - fz * back;
-    const cy = Math.max(this.mesh.position.y + CAMERA_UP, this.terrain.heightAt(cx, cz) + 2);
+    // In the air the camera only rises part of the way with the car, so you see it leave the ground.
+    const ground = this.air.flying ? this.groundAt(x, z) : this.mesh.position.y;
+    const base = ground + (this.mesh.position.y - ground) * CAMERA_RISES;
+    const cy = Math.max(base + CAMERA_UP, this.terrain.heightAt(cx, cz) + 2);
     this.camera.position.lerp(this.spot.set(cx, cy, cz), amount);
     this.keepInSight();
     if (this.shake > 0) {

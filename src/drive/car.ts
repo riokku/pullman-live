@@ -106,6 +106,29 @@ export function stepCar(car: CarState, input: CarInput, dt: number, onRoad: bool
   return next;
 }
 
+/** In the air the wheels can't steer the car, but you can still twist it a little for style. */
+const AIR_TURN = 0.8;
+
+/**
+ * Moves a flying car on: it keeps its speed and the way it's going (the
+ * pedals do nothing). Steering twists the nose, so it lands a little
+ * sideways, sliding, as in a drift.
+ */
+export function glide(car: CarState, steer: number, dt: number): CarState {
+  const turn = clamp(steer, -1, 1) * AIR_TURN * Math.sign(car.speed || 1) * dt;
+  const heading = car.heading - turn;
+  const drift = clamp((car.drift ?? 0) - turn, -MOST_DRIFT, MOST_DRIFT);
+  const moving = heading - drift;
+  const next: CarState = {
+    x: car.x + Math.sin(moving) * car.speed * dt,
+    z: car.z + Math.cos(moving) * car.speed * dt,
+    heading,
+    speed: car.speed,
+  };
+  if (drift !== 0) next.drift = drift;
+  return next;
+}
+
 /**
  * After hitting something whose face points along (nx, nz): a glancing blow
  * keeps most of the speed and slides along, a head-on hit bounces the car
