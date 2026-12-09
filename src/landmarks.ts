@@ -15,6 +15,7 @@ export interface Landmark {
 /** Buildings drawn from a hand-made model instead of a generated block. Sources are in `assets/landmarks/`. */
 export const LANDMARKS: Landmark[] = [
   { name: 'Bryan Hall', model: 'models/landmarks/bryan_hall.glb', x: 905.88, z: -32.56, rotationDegrees: 0 },
+  { name: 'Stimson Hall', model: 'models/landmarks/stimson_hall.glb', x: 950.65, z: 246.49, rotationDegrees: 0 },
   { name: 'Compton Union Building', model: 'models/landmarks/compton_union_building.glb', x: 1126.26, z: -15.67, rotationDegrees: 0 },
   { name: 'Webster Hall', model: 'models/landmarks/webster_hall.glb', x: 1035.29, z: 256.08, rotationDegrees: 0 },
   { name: 'Stevens Hall', model: 'models/landmarks/stevens_hall.glb', x: 832.21, z: -78.46, rotationDegrees: 0 },
