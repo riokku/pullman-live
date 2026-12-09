@@ -73,6 +73,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Todd Hall Addition', model: 'models/landmarks/todd_hall_addition.glb', x: 1037.49, z: 84.64, rotationDegrees: 0 },
   { name: 'Abelson Hall', model: 'models/landmarks/abelson_hall.glb', x: 887.66, z: 164.47, rotationDegrees: 0 },
   { name: 'Carpenter Hall', model: 'models/landmarks/carpenter_hall.glb', x: 675.32, z: 116.69, rotationDegrees: 0 },
+  { name: 'Information Technology Building', model: 'models/landmarks/information_technology_building.glb', x: 1305.96, z: 5.64, rotationDegrees: 0 },
   { name: 'Lighty Student Services', model: 'models/landmarks/lighty_student_services.glb', x: 1477.53, z: 61.82, rotationDegrees: 0 },
   { name: 'Goertzen Hall', model: 'models/landmarks/goertzen_hall.glb', x: 770.87, z: 24.07, rotationDegrees: 0 },
   { name: 'Jackson Hall', model: 'models/landmarks/jackson_hall.glb', x: 825.89, z: 19.35, rotationDegrees: 0 },
