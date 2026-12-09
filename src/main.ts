@@ -36,6 +36,8 @@ import { addWaterShimmer, Birds, DETAIL_TIME } from './details';
 import { pullmanNow } from './transit/schedule';
 import { KeyboardMap, MAP_KEYS } from './keyboardMap';
 import { WeatherEffects } from './weatherEffects';
+import { DriveMode } from './drive/driveMode';
+import { RoadIndex } from './drive/roads';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -335,7 +337,19 @@ async function start(): Promise<void> {
   hud.myStops.onChange = showMyStopsButton;
   showMyStopsButton();
   myStopsButton.addEventListener('click', openMyStops);
+  // Drive mode (early groundwork for the driving game): only opened by the #drive link for now.
+  const drive = new DriveMode(scene, camera, controls, terrain, new RoadIndex(map.roads, (x, z) => terrain.heightAt(x, z)));
+  drive.onStop = () => {
+    if (location.hash === '#drive') history.replaceState(null, '', location.pathname + location.search);
+  };
   const openLink = () => {
+    if (location.hash === '#drive') {
+      follower.stop();
+      hud.close();
+      drive.start();
+      return;
+    }
+    drive.stop();
     const shared = links.parse(location.hash);
     if (!shared) return;
     if (shared.kind === 'tour') { tour.start(); return; }
@@ -446,11 +460,15 @@ async function start(): Promise<void> {
     timer.update();
     const dt = Math.min(timer.getDelta(), 0.1);
     buses.update(dt, camera);
-    keyboard.update(dt);
-    follower.beforeControls(dt);
-    controls.update();
-    follower.afterControls();
-    keepCameraInTown(controls, camera, terrain, offset);
+    if (drive.active) {
+      drive.update(dt);
+    } else {
+      keyboard.update(dt);
+      follower.beforeControls(dt);
+      controls.update();
+      follower.afterControls();
+      keepCameraInTown(controls, camera, terrain, offset);
+    }
     places.update(camera);
     planLayer.update(camera);
     locator.update(camera);

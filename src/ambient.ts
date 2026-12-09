@@ -150,7 +150,7 @@ class Wanderers {
 }
 
 /** A small low-poly car, about 4.4 m long, facing +z. */
-function carGeometry(): THREE.BufferGeometry {
+export function carGeometry(): THREE.BufferGeometry {
   const body = new THREE.BoxGeometry(1.8, 0.75, 4.4).translate(0, 0.65, 0);
   const cabin = new THREE.BoxGeometry(1.55, 0.6, 2.2).translate(0, 1.32, -0.2);
   const merged = mergeGeometries([body.toNonIndexed(), cabin.toNonIndexed()])!;
