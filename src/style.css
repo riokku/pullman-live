@@ -168,6 +168,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3f2; }
 @media (max-width: 640px) {
   /* Just above the clock button, which sits at the bottom right. */
   .follow-pill { top: auto; bottom: calc(138px + env(safe-area-inset-bottom)); }
+  /* An open card covers this spot (and the banner showed through it); it comes back when the card closes. */
+  body:has(#card:not([hidden])) .follow-pill { display: none; }
 }
 .card button.button { border: 0; width: 100%; font-family: inherit; cursor: pointer; margin-top: 10px; }
 
