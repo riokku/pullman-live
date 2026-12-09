@@ -814,20 +814,23 @@ export class Hud {
     this.cardBody.replaceChildren(...body);
   }
 
+  /** A link that highlights a route on the map and opens its card, as its button along the bottom does. */
+  private routeLink(route: TransitRoute, text: string): HTMLElement {
+    const link = document.createElement('button');
+    link.type = 'button';
+    link.className = 'route-link';
+    link.textContent = text;
+    link.title = `Show the ${route.name} route`;
+    link.addEventListener('click', () => this.focusRoute(route.id));
+    return link;
+  }
+
   /** "Bus stop · Campus Route, Lentil", each route a link that opens its card and highlights it on the map. */
   private stopKindLine(routes: TransitRoute[]): HTMLElement {
     // One inline run of text, so it wraps like a sentence inside the flex line.
     const text = document.createElement('span');
     text.append('Bus stop');
-    routes.forEach((route, i) => {
-      const link = document.createElement('button');
-      link.type = 'button';
-      link.className = 'route-link';
-      link.textContent = route.name;
-      link.title = `Show the ${route.name} route`;
-      link.addEventListener('click', () => this.focusRoute(route.id));
-      text.append(i === 0 ? ' · ' : ', ', link);
-    });
+    routes.forEach((route, i) => text.append(i === 0 ? ' · ' : ', ', this.routeLink(route, route.name)));
     const line = kindLine('', '#2f6fd6');
     line.append(text);
     return line;
@@ -1084,13 +1087,23 @@ export class Hud {
     follow.addEventListener('click', () => (following ? this.onUnfollow?.() : this.onFollow?.(object)));
     this.cardBody.replaceChildren(
       heading(info.route?.name ?? 'Bus'),
-      kindLine('Pullman Transit', info.route?.color ?? '#999'),
+      this.busKindLine(info.route),
       details(rows),
       ...this.nextStopsOf(object, info.tripIndex),
       follow,
       // A link that opens the map following this bus, for as long as this ride lasts.
       ...(info.tripIndex !== undefined ? [this.shareButton(`${info.route?.name ?? 'Bus'} bus`)] : []),
     );
+  }
+
+  /** "Pullman Transit · See the whole route", the link opening the route's card. */
+  private busKindLine(route: TransitRoute | undefined): HTMLElement {
+    const line = kindLine('', route?.color ?? '#999');
+    const text = document.createElement('span');
+    text.append('Pullman Transit');
+    if (route) text.append(' · ', this.routeLink(route, 'See the whole route'));
+    line.append(text);
+    return line;
   }
 
   /**
