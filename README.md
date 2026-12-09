@@ -22,6 +22,7 @@ as an app that opens without a connection.
 - **Mouse or finger:** drag to move, scroll or pinch to zoom, right-drag or two fingers to turn. With a mouse, point at a shop or stop to see whether it's open or when the next bus comes.
 - **Keyboard:** arrow keys or W A S D move, + and − zoom, Q and E turn, R and F tilt,
   `/` searches, L opens the arrivals list, M opens My stops, P plans a trip, N finds the stops near you, Esc closes a card (or, with no card open, stops following a bus) and ? shows all the keys.
+- **Bus alerts:** tap the 🔔 next to a bus on a stop's card and the map tells you when it's 5 minutes away, with a banner and, if you allow it, a notification. It works while Pullman Live stays open (it can be in the background). One alert at a time; tap the bell again to cancel.
 - **Driving (early test):** open the map with `#drive` on the end of the address to drive a car around town: W A S D or arrow keys, Esc to stop. It's the groundwork for a driving game (see `docs/decisions/0003-driving-game-groundwork.md`).
 - **Screen readers:** the first control on the page skips to a list of every stop and its next buses.
 - **Install:** "Install app" in Chrome or Edge, or "Add to Home Screen" on a phone. After one
@@ -110,6 +111,7 @@ src/            The map (runs in the browser)
   ambient.ts, details.ts   Made-up cars, people and birds, and sparkling water
   keyboardMap.ts  Keyboard controls
   myStops.ts      "My stops": saved stops, kept in this browser only
+  busAlertWatcher.ts, transit/busAlert.ts   "Tell me when it's close" bus alerts
   weather.ts, weatherEffects.ts   Live weather: reading it, and rain, snow, fog and clouds on the map
   drive/          Drive mode (groundwork for the driving game): car rules, which streets are drivable, the chase camera
 worker/         The web server (Cloudflare Worker): serves the site and passes the live bus feeds and weather through

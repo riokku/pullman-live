@@ -467,3 +467,27 @@ body.driving > :not(canvas, .drive-panel, .drive-pad, .loading, .credits, script
     background: rgb(20 24 30 / 0.7); color: #fff; touch-action: none; user-select: none; -webkit-user-select: none;
   }
 }
+
+/* "Tell me when it's close": a bell on each bus coming to a stop, and the banner it raises. */
+.card .arrivals .alert-bell {
+  flex: none; border: 1px solid #e2dccf; border-radius: 999px; background: #fff; cursor: pointer;
+  width: 30px; height: 30px; padding: 0; font-size: 14px; line-height: 1; filter: grayscale(1); opacity: 0.7;
+}
+.card .arrivals .alert-bell:hover { opacity: 1; filter: none; }
+.card .arrivals .alert-bell.on { filter: none; opacity: 1; background: #fff4d6; border-color: #e0a030; }
+.bus-alert {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(76px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px);
+  padding: 8px 8px 8px 14px; border-radius: 18px; background: var(--ink); color: #fff; box-shadow: var(--shadow);
+  font-size: 13px; font-weight: 600;
+}
+.bus-alert[hidden] { display: none; }
+.bus-alert.is-ringing { background: #b86a00; font-size: 15px; animation: bus-alert-ring 0.6s ease-in-out 3; }
+.bus-alert-close { flex: none; border: 0; background: none; color: inherit; font-size: 18px; cursor: pointer; padding: 2px 6px; opacity: 0.85; }
+@keyframes bus-alert-ring { 0%, 100% { transform: translateX(-50%); } 25% { transform: translateX(calc(-50% - 4px)); } 75% { transform: translateX(calc(-50% + 4px)); } }
+@media (max-width: 640px) {
+  /* Above the follow banner and the clock button. */
+  .bus-alert { bottom: calc(190px + env(safe-area-inset-bottom)); }
+  body:has(#card:not([hidden])) .bus-alert:not(.is-ringing) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .bus-alert.is-ringing { animation: none; } }

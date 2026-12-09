@@ -19,6 +19,8 @@ import type { Shared, ShareLinks } from './share';
 import { MyStops, savedFirst } from './myStops';
 import { closeStops, stopsNear } from './transit/closeStops';
 import { WALK_SPEED } from './plan/streets';
+import type { BusAlertWatcher } from './busAlertWatcher';
+import { ALERT_LEAD, canAlert } from './transit/busAlert';
 
 /** Buses due at an open stop within this many seconds get a tag on the map. */
 const TAG_WITHIN = 45 * 60;
@@ -58,6 +60,8 @@ export class Hud {
   onEscapeWithNoCard?: () => void;
   /** Whether the map is following this bus right now. */
   isFollowing?: (bus: THREE.Object3D) => boolean;
+  /** "Tell me when it's close" alerts, offered on each bus coming to a stop. */
+  busAlerts?: BusAlertWatcher;
   /** Called with the share link ("#stop=…") for what the card shows, or null when it shows nothing shareable. */
   onLink?: (hash: string | null) => void;
   links: ShareLinks | null = null;
@@ -195,6 +199,11 @@ export class Hud {
     }
     this.tooltip.style.left = `${x}px`;
     this.tooltip.style.top = `${y}px`;
+  }
+
+  /** Redraws an open stop card (e.g. after a bus alert is set or goes off). */
+  refreshOpenCard(): void {
+    if (!this.card.hidden && this.openStop >= 0 && !this.showingAlerts) this.showStop(this.openStop);
   }
 
   /** Shows the alerts button, paints affected stops and refreshes any open card. */
@@ -779,7 +788,10 @@ export class Hud {
       if (away !== null && away <= MAX_STOPS_AWAY) label.push(stopsAwayTag(away));
       // A bus already out on the road: tap it to go to it.
       const bus = a.notStopping ? undefined : this.buses.busObjectForTrip(a.tripIndex);
-      list.append(arrivalRow(a, ...(bus ? [this.busLink(bus, route?.name ?? 'bus', label)] : label)));
+      const row = arrivalRow(a, ...(bus ? [this.busLink(bus, route?.name ?? 'bus', label)] : label));
+      const bell = this.alertBell(index, a, route?.name ?? 'bus', stop.name);
+      if (bell) row.append(bell);
+      list.append(row);
     }
 
     const note = document.createElement('p');
@@ -818,6 +830,26 @@ export class Hud {
       this.shareButton(stop.name),
     );
     this.cardBody.replaceChildren(...body);
+  }
+
+  /** A 🔔 button to be told when this bus is 5 minutes away (lit up once it's set). */
+  private alertBell(stopIndex: number, a: Arrival, route: string, stopName: string): HTMLButtonElement | null {
+    const alerts = this.busAlerts;
+    if (!alerts) return null;
+    const on = alerts.isWatching(stopIndex, a);
+    if (!on && !canAlert(a)) return null;
+    const bell = document.createElement('button');
+    bell.type = 'button';
+    bell.className = on ? 'alert-bell on' : 'alert-bell';
+    bell.textContent = '🔔';
+    const minutes = ALERT_LEAD / 60;
+    bell.title = on ? `Alert set: tap to cancel` : `Tell me when the ${route} is ${minutes} min away`;
+    bell.setAttribute('aria-label', bell.title);
+    bell.setAttribute('aria-pressed', String(on));
+    bell.addEventListener('click', () => {
+      alerts.toggle({ stopIndex, tripIndex: a.tripIndex, scheduled: a.scheduled, route, stopName });
+    });
+    return bell;
   }
 
   /**
