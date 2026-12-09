@@ -66,3 +66,37 @@ describe('drive clock and fares', () => {
     expect(LOW_TIME).toBeLessThan(START_TIME);
   });
 });
+
+describe('passengers in a hurry', () => {
+  it('pays a rush bonus when you get them there in time', () => {
+    const round = new Round();
+    round.timeLeft = 1000; // plenty, so the round doesn't end first
+    round.pickedUp(home, far, true);
+    const limit = round.hurryLeft!;
+    expect(limit).toBeCloseTo(parTime(home, far) * 0.8, 0);
+    round.tick(limit - 5);
+    expect(round.hurryLeft).toBeCloseTo(5, 5);
+    const pay = round.droppedOff(home, far)!;
+    expect(pay.rush).toBe(pay.fare);
+    expect(round.earned).toBe(pay.fare + pay.tip + pay.rush);
+  });
+
+  it('just pays the fare when you are too late, with no penalty', () => {
+    const round = new Round();
+    round.timeLeft = 1000;
+    round.pickedUp(home, far, true);
+    round.tick(round.hurryLeft! + 1);
+    expect(round.hurryLeft).toBe(0);
+    const pay = round.droppedOff(home, far)!;
+    expect(pay.rush).toBe(0);
+    expect(pay.fare).toBeGreaterThan(0);
+  });
+
+  it('has no rush for passengers who are not in a hurry', () => {
+    const round = new Round();
+    round.pickedUp(home, far);
+    expect(round.hurryLeft).toBeNull();
+    round.tick(5);
+    expect(round.droppedOff(home, far)!.rush).toBe(0);
+  });
+});

@@ -37,7 +37,7 @@ describe('passengers', () => {
     if (ride?.kind !== 'picked-up') throw new Error('expected a pick-up');
     expect(shift.update(who.x, 0, 0)).toBeNull(); // still at the pick-up: not there yet
     const done = shift.update(ride.to.x, 4, 1);
-    expect(done).toEqual({ kind: 'dropped-off', from: who, at: ride.to, delivered: 1 });
+    expect(done).toEqual({ kind: 'dropped-off', from: who, at: ride.to, delivered: 1, hurry: ride.hurry });
     expect(shift.riding).toBeNull();
     expect(shift.waiting).toHaveLength(WAITING);
   });
@@ -46,5 +46,27 @@ describe('passengers', () => {
     const shift = new Shift(spots, seededRandom(4));
     shift.waiting = [spots[9], spots[3], spots[6]];
     expect(shift.target(0, 0)).toBe(spots[3]);
+  });
+});
+
+describe('passengers in a hurry', () => {
+  it('has some passengers in a hurry, and says so when they get in and out', () => {
+    let hurried = 0, total = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const shift = new Shift(spots, seededRandom(seed));
+      shift.fill(0, 0);
+      total += shift.waiting.length;
+      hurried += shift.waiting.filter((s) => shift.hurried.has(s)).length;
+      const who = shift.waiting[0];
+      const ride = shift.update(who.x, 0, 0);
+      if (ride?.kind !== 'picked-up') throw new Error('expected a pick-up');
+      expect(ride.hurry).toBe(shift.riding!.hurry);
+      expect(shift.hurried.size).toBe(0); // the others have gone
+      const done = shift.update(ride.to.x, 0, 0);
+      expect(done?.kind === 'dropped-off' && done.hurry).toBe(ride.hurry);
+    }
+    // About a quarter of them.
+    expect(hurried / total).toBeGreaterThan(0.1);
+    expect(hurried / total).toBeLessThan(0.45);
   });
 });

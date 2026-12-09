@@ -21,11 +21,17 @@ const WINDING = 1.35;
 const STEADY_PACE = 12;
 /** Time to pull away and pull up again (seconds). */
 const PULL_UP_TIME = 10;
+/** A passenger in a hurry wants to be there in this share of the steady time... */
+export const HURRY_SHARE = 0.8;
+/** ...and if you make it, pays this much of the fare again as a rush bonus. */
+const RUSH_BONUS = 1;
 
 /** What a drop-off paid and how much time it added. */
 export interface Payout {
   fare: number;
   tip: number;
+  /** Extra for getting a passenger in a hurry there in time (0 otherwise). */
+  rush: number;
   /** Seconds added to the clock. */
   bonus: number;
 }
@@ -44,13 +50,13 @@ export function payFor(from: Spot, to: Spot, seconds: number): Payout {
   const fare = Math.round(BASE_FARE + (Math.hypot(to.x - from.x, to.z - from.z) / 100) * FARE_PER_100M);
   const par = parTime(from, to);
   const quickness = Math.min(1, Math.max(0, (par - seconds) / (par / 2)));
-  return { fare, tip: Math.round(fare * quickness), bonus: Math.round(par) };
+  return { fare, tip: Math.round(fare * quickness), rush: 0, bonus: Math.round(par) };
 }
 
 export class Round {
   /** Seconds left on the clock. */
   timeLeft = START_TIME;
-  /** Dollars earned in fares and tips. */
+  /** Dollars earned in fares, tips and rush bonuses. */
   earned = 0;
   delivered = 0;
   /** The clock only runs once the first passenger is in the car. */
@@ -58,6 +64,8 @@ export class Round {
   over = false;
   /** Seconds since the current passenger got in. */
   private tripTime = 0;
+  /** How long a passenger in a hurry gives you (seconds), or null for one who isn't. */
+  private hurryTime: number | null = null;
 
   /** Runs the clock; returns true on the frame time runs out. */
   tick(dt: number): boolean {
@@ -69,17 +77,26 @@ export class Round {
     return true;
   }
 
-  pickedUp(): void {
+  /** Someone got in; `hurry` if they're in a hurry to get from `from` to `to`. */
+  pickedUp(from?: Spot, to?: Spot, hurry = false): void {
     if (this.over) return;
     this.started = true;
     this.tripTime = 0;
+    this.hurryTime = hurry && from && to ? Math.round(parTime(from, to) * HURRY_SHARE) : null;
+  }
+
+  /** Seconds left to earn the rush bonus (0 once it's too late), or null if the passenger isn't in a hurry. */
+  get hurryLeft(): number | null {
+    return this.hurryTime === null ? null : Math.max(0, this.hurryTime - this.tripTime);
   }
 
   /** Pays for a trip and adds its time to the clock. */
   droppedOff(from: Spot, to: Spot): Payout | null {
     if (this.over) return null;
     const pay = payFor(from, to, this.tripTime);
-    this.earned += pay.fare + pay.tip;
+    if (this.hurryLeft) pay.rush = Math.round(pay.fare * RUSH_BONUS);
+    this.hurryTime = null;
+    this.earned += pay.fare + pay.tip + pay.rush;
     this.timeLeft += pay.bonus;
     this.delivered++;
     return pay;

@@ -29,8 +29,9 @@ export function passengerSpots(map: MapData, roads: RoadIndex, buildings: Buildi
   }
   const seen = new Set<string>();
   const spots: Spot[] = [];
-  for (const { name, x, z } of named) {
-    if (seen.has(name)) continue;
+  for (const { name: raw, x, z } of named) {
+    const name = tidyName(raw);
+    if (!name || seen.has(name)) continue;
     const kerb = roads.nearestRoad(x, z, KERB_REACH);
     // Skip streets that run under or hard against a building (e.g. a covered drive-through).
     if (!kerb || buildings.push(kerb.x, kerb.z, ROOM)) continue;
@@ -38,4 +39,9 @@ export function passengerSpots(map: MapData, roads: RoadIndex, buildings: Buildi
     spots.push({ name, x: kerb.x, z: kerb.z });
   }
   return spots;
+}
+
+/** A place's name without stray dashes or spaces at the end (OpenStreetMap has "Chinook Village -"). */
+export function tidyName(name: string): string {
+  return name.trim().replace(/[\s\-–—]+$/, '');
 }
