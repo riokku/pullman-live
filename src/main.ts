@@ -180,6 +180,8 @@ async function start(): Promise<void> {
     const bus = buses.busObjectOf(part);
     if (bus) follower.start(bus);
   };
+  hud.onUnfollow = () => follower.stop();
+  hud.isFollowing = (bus) => follower.following === bus;
   // While following, the pill names the bus and its next stop, kept current.
   let followTimer = 0;
   let predictionsTimer = 0;
@@ -202,6 +204,7 @@ async function start(): Promise<void> {
     followPill.setAttribute('aria-label', `${title.textContent}. ${stop.textContent}. Stop following.`);
   };
   follower.onChange = (object) => {
+    hud.followChanged();
     clearInterval(followTimer);
     clearInterval(predictionsTimer);
     followPill.hidden = !object;
