@@ -1,11 +1,12 @@
 import type { MapRoad } from '../data';
 import { hashString, seededRandom } from '../random';
 import type { TreeSpot } from '../trees';
+import { TAXI, type Strength } from './cars';
 import { pushOutOfCircle, type Push } from './obstacles';
 
 /**
- * Things by the road the car can knock over: small trees and garden fences.
- * Big trees are solid: the car bumps off them (and they sway).
+ * Things by the road the car can knock over: small trees, fences and street things.
+ * Big trees are solid: most cars bump off them (and they sway), but the tractor flattens them too.
  * This file holds the rules; `scenery.ts` draws things falling over.
  */
 export interface Smashable {
@@ -13,8 +14,10 @@ export interface Smashable {
   z: number;
   /** how far from its middle the car touches it (metres) */
   r: number;
-  /** the slowest speed (m/s) that knocks it over; Infinity for things too big to knock over */
+  /** the slowest speed (m/s) that knocks it over, for the taxi (other cars scale it: see `Strength`) */
   breakAt: number;
+  /** a big tree: only a car strong enough for big trees knocks it over */
+  big?: true;
   /** the share of the car's speed it keeps after knocking it over */
   keep: number;
   /** false once knocked over, until it's put back */
@@ -28,6 +31,10 @@ export const TREE_KEEP = 0.72;
 /** Fences go over whenever you push into them; they barely slow you down. */
 export const FENCE_BREAK_SPEED = 0.5;
 export const FENCE_KEEP = 0.92;
+/** Only a car strong enough for big trees (the tractor) can knock one over, and it takes this much speed... */
+const BIG_TREE_BREAK_SPEED = 20;
+/** ...and slows it down a lot. */
+const BIG_TREE_KEEP = 0.4;
 /** How close (metres) the car's body gets to a trunk's middle before it touches. */
 const TRUNK_RADIUS = 0.5;
 /** Broadleaf trees shorter than this (metres) are small enough to knock over... */
@@ -44,8 +51,9 @@ export function canKnockOver(tree: Pick<TreeSpot, 'height' | 'conifer'>): boolea
 export function treeSmashable(tree: TreeSpot): Smashable {
   return {
     x: tree.x, z: tree.z, r: TRUNK_RADIUS,
-    breakAt: canKnockOver(tree) ? TREE_BREAK_SPEED : Infinity,
-    keep: TREE_KEEP, standing: true,
+    breakAt: canKnockOver(tree) ? TREE_BREAK_SPEED : BIG_TREE_BREAK_SPEED,
+    keep: canKnockOver(tree) ? TREE_KEEP : BIG_TREE_KEEP, standing: true,
+    ...(canKnockOver(tree) ? {} : { big: true }),
   };
 }
 
@@ -54,11 +62,17 @@ export function treeSmashable(tree: TreeSpot): Smashable {
  * thing: nothing (not touching, or already knocked over), it gets knocked
  * over (fast enough), or the car bumps off it (too slow, or it's too big).
  */
-export function meet(cx: number, cz: number, radius: number, speed: number, thing: Smashable): 'smash' | Push | null {
+export function meet(cx: number, cz: number, radius: number, speed: number, thing: Smashable, strength: Strength = TAXI.strength): 'smash' | Push | null {
   if (!thing.standing) return null;
   const push = pushOutOfCircle(cx, cz, radius, thing);
   if (!push) return null;
-  return Math.abs(speed) >= thing.breakAt ? 'smash' : push;
+  if (thing.big && !strength.bigTrees) return push;
+  return Math.abs(speed) >= thing.breakAt * strength.breakAt ? 'smash' : push;
+}
+
+/** How much speed a car of `strength` keeps after knocking `thing` over (a fraction). */
+export function keptAfter(thing: Pick<Smashable, 'keep'>, strength: Strength = TAXI.strength): number {
+  return Math.max(0, 1 - (1 - thing.keep) * strength.slowing);
 }
 
 const CELL = 16;

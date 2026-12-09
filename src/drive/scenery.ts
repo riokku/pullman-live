@@ -313,7 +313,7 @@ export class Scenery {
 }
 
 /** Gives every corner of a shape one colour, so differently coloured parts can share one material. */
-function painted(geometry: THREE.BufferGeometry, hex: string): THREE.BufferGeometry {
+export function painted(geometry: THREE.BufferGeometry, hex: string): THREE.BufferGeometry {
   const g = geometry.index ? geometry.toNonIndexed() : geometry;
   const c = new THREE.Color(hex);
   const colours = new Float32Array(g.attributes.position.count * 3);
@@ -323,7 +323,7 @@ function painted(geometry: THREE.BufferGeometry, hex: string): THREE.BufferGeome
   return g;
 }
 
-function merged(parts: THREE.BufferGeometry[], scale = 1): THREE.BufferGeometry {
+export function merged(parts: THREE.BufferGeometry[], scale = 1): THREE.BufferGeometry {
   const geometry = mergeGeometries(parts)!.scale(scale, scale, scale);
   geometry.computeVertexNormals();
   return geometry;

@@ -1,0 +1,79 @@
+/**
+ * The cars you can pick for drive mode, as data: how each one drives, how
+ * big it is and how hard it smashes. Chris chose four that each drive
+ * differently (a "Palouse mix"); the shapes are simple stand-ins until
+ * they're modelled in Blender. 1 unit = 1 m, time in seconds.
+ */
+
+export type CarKind = 'taxi' | 'hatchback' | 'pickup' | 'tractor';
+
+/** How a car drives. */
+export interface Handling {
+  /** top speed on the road (m/s) */
+  topSpeed: number;
+  /** top speed off the road: most cars bog down on grass */
+  offRoadTopSpeed: number;
+  /** how quickly it gets up to speed (m/s per second, from a standstill) */
+  acceleration: number;
+  /** full-lock turn rate at low speed (radians per second) */
+  turnRate: number;
+}
+
+/** How hard a car smashes through small trees and street things. */
+export interface Strength {
+  /** times the usual speed needed to knock something over: below 1 knocks things over more easily */
+  breakAt: number;
+  /** times the usual speed lost per thing knocked over: below 1 ploughs on */
+  slowing: number;
+  /** can it knock over big trees too? */
+  bigTrees: boolean;
+}
+
+export interface CarInfo {
+  kind: CarKind;
+  name: string;
+  emoji: string;
+  /** a few words on how it drives, shown when you pick it */
+  about: string;
+  handling: Handling;
+  strength: Strength;
+  /** the car's body for bumping into things: two circles this big (radius, metres)... */
+  bodyRadius: number;
+  /** ...this far in front of and behind its middle */
+  bodyOffset: number;
+}
+
+/** The cars, in the order the picker shows them. The taxi drives like the original car. */
+export const CARS: readonly CarInfo[] = [
+  {
+    kind: 'taxi', name: 'Taxi', emoji: '🚕', about: 'all-rounder',
+    handling: { topSpeed: 24.5, offRoadTopSpeed: 9, acceleration: 9, turnRate: 2.1 },
+    strength: { breakAt: 1, slowing: 1, bigTrees: false },
+    bodyRadius: 1.15, bodyOffset: 1.3,
+  },
+  {
+    kind: 'hatchback', name: 'Hatchback', emoji: '🚗', about: 'quick and nimble, but light',
+    handling: { topSpeed: 26.5, offRoadTopSpeed: 8, acceleration: 11.5, turnRate: 2.5 },
+    strength: { breakAt: 1.4, slowing: 1.3, bigTrees: false },
+    bodyRadius: 1, bodyOffset: 1,
+  },
+  {
+    kind: 'pickup', name: 'Pickup', emoji: '🛻', about: 'heavy, smashes through more, fine on grass',
+    handling: { topSpeed: 23, offRoadTopSpeed: 13, acceleration: 7.5, turnRate: 1.85 },
+    strength: { breakAt: 0.6, slowing: 0.5, bigTrees: false },
+    bodyRadius: 1.25, bodyOffset: 1.5,
+  },
+  {
+    kind: 'tractor', name: 'Tractor', emoji: '🚜', about: 'slow, but flattens almost anything',
+    handling: { topSpeed: 11, offRoadTopSpeed: 10, acceleration: 6, turnRate: 1.9 },
+    strength: { breakAt: 0.2, slowing: 0.1, bigTrees: true },
+    bodyRadius: 1.3, bodyOffset: 1.1,
+  },
+];
+
+export const TAXI = CARS[0];
+
+/** The car of that kind, or the taxi for anything unknown (e.g. an old or edited saved choice). */
+export function carOf(kind: string | null | undefined): CarInfo {
+  return CARS.find((c) => c.kind === kind) ?? TAXI;
+}

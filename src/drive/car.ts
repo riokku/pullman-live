@@ -1,6 +1,9 @@
+import { TAXI, type Handling } from './cars';
+
 /**
  * Arcade car handling for drive mode: no physics engine, just a few rules
- * tuned to feel fun. 1 unit = 1 m, time in seconds.
+ * tuned to feel fun. 1 unit = 1 m, time in seconds. How fast and nimble the
+ * car is comes from the car you picked (see `cars.ts`).
  *
  * Heading 0 faces +z (the way the map's car models face); forward is
  * (sin heading, cos heading) on the ground.
@@ -28,16 +31,13 @@ export interface CarInput {
   handbrake?: boolean;
 }
 
-/** About 55 mph on the road. */
-export const TOP_SPEED = 24.5;
-/** Off the road (grass, car parks, through hedges) the car bogs down. */
-export const OFF_ROAD_TOP_SPEED = 9;
+/** The taxi's top speed: about 55 mph on the road. */
+export const TOP_SPEED = TAXI.handling.topSpeed;
+/** Off the road (grass, car parks, through hedges) the taxi bogs down. */
+export const OFF_ROAD_TOP_SPEED = TAXI.handling.offRoadTopSpeed;
 export const REVERSE_TOP_SPEED = 7;
-const ACCELERATION = 9;
 const BRAKING = 18;
 const ROLLING = 1.2;
-/** Full lock turn rate in radians per second, reached at low speed. */
-const TURN_RATE = 2.1;
 /** With the handbrake on, the nose swings round this much faster... */
 const DRIFT_TURN = 1.25;
 /** ...the car slows like this (m/s per second) rather than braking hard... */
@@ -53,9 +53,10 @@ const MOST_DRIFT = 1.2;
 /** Sliding sideways scrubs off speed: this much per second at a full sideways slide. */
 const SCRUB = 0.3;
 
-/** Moves the car on by `dt` seconds. Returns a new state; the old one is left alone. */
-export function stepCar(car: CarState, input: CarInput, dt: number, onRoad: boolean): CarState {
-  const top = onRoad ? TOP_SPEED : OFF_ROAD_TOP_SPEED;
+/** Moves the car on by `dt` seconds, driving like `handling`. Returns a new state; the old one is left alone. */
+export function stepCar(car: CarState, input: CarInput, dt: number, onRoad: boolean, handling: Handling = TAXI.handling): CarState {
+  const { acceleration: ACCELERATION, turnRate: TURN_RATE } = handling;
+  const top = onRoad ? handling.topSpeed : handling.offRoadTopSpeed;
   let speed = car.speed;
   const pedal = clamp(input.pedal, -1, 1);
   const sliding = !!input.handbrake && speed > DRIFT_SPEED;

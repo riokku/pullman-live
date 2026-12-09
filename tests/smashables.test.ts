@@ -15,9 +15,11 @@ describe('which trees can be knocked over', () => {
     expect(canKnockOver(tree(18, true))).toBe(false);
   });
 
-  it('makes big trees impossible to break', () => {
+  it('marks big trees, which only the tractor can knock over', () => {
     expect(treeSmashable(tree(8)).breakAt).toBe(TREE_BREAK_SPEED);
-    expect(treeSmashable(tree(14)).breakAt).toBe(Infinity);
+    expect(treeSmashable(tree(8)).big).toBeUndefined();
+    expect(treeSmashable(tree(14)).big).toBe(true);
+    expect(meet(0, 0, 1, 40, treeSmashable(tree(14)))).not.toBe('smash');
   });
 });
 
