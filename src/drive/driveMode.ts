@@ -9,6 +9,7 @@ import { seededRandom } from '../random';
 import { SLOW_ENOUGH, STOP_RADIUS, Shift, type Spot } from './passengers';
 import { distanceWords, PassengerMarkers } from './passengerMarkers';
 import { clockWords, LOW_TIME, Round } from './round';
+import { DriveSound } from './sound';
 
 /** The chase camera sits this far behind the car and this high above it. */
 const CAMERA_BACK = 13;
@@ -49,6 +50,10 @@ export class DriveMode {
   private readonly clockShown: HTMLElement;
   private readonly cashShown: HTMLElement;
   private readonly again: HTMLButtonElement;
+  private readonly sound = new DriveSound();
+  private readonly muteButton: HTMLButtonElement;
+  /** The whole seconds left when we last ticked, for the last few seconds' ticks. */
+  private lastTick = Infinity;
   /** A message shown for a few seconds after a drop-off, and when it goes. */
   private news = '';
   private newsUntil = 0;
@@ -82,10 +87,11 @@ export class DriveMode {
         <div class="drive-speed" aria-live="off"><span>0</span> mph</div>
         <div class="drive-clock" title="Time left: it starts when your first passenger gets in">⏱ <span>2:00</span></div>
         <div class="drive-cash" title="Fares and tips">$<span>0</span></div>
+        <button type="button" class="drive-mute"></button>
       </div>
       <div class="drive-job" aria-live="polite"></div>
       <button type="button" class="drive-again" hidden>Drive again</button>
-      <div class="drive-hint">W A S D or arrow keys · Esc to stop</div>
+      <div class="drive-hint">W A S D or arrow keys · M for sound · Esc to stop</div>
       <button type="button" class="drive-stop">Stop driving</button>`;
     // On touch screens: pedals and steering along the bottom (kept outside the panel so they can sit there).
     this.pad = document.createElement('div');
@@ -102,11 +108,16 @@ export class DriveMode {
     this.cashShown = this.panel.querySelector('.drive-cash span')!;
     this.again = this.panel.querySelector('.drive-again')!;
     this.again.addEventListener('click', () => this.newRound());
+    this.muteButton = this.panel.querySelector('.drive-mute')!;
+    this.muteButton.addEventListener('click', () => this.toggleSound());
+    this.showMute();
+    // Browsers only allow sound after a tap or key press.
+    this.panel.addEventListener('pointerdown', () => this.sound.wake());
     this.markers = new PassengerMarkers(terrain);
     this.panel.querySelector('.drive-stop')!.addEventListener('click', () => this.stop());
     for (const pad of this.pad.querySelectorAll<HTMLButtonElement>('button')) {
       const key = pad.dataset.key as keyof Held;
-      const set = (down: boolean) => (e: PointerEvent) => { e.preventDefault(); this.held[key] = down; };
+      const set = (down: boolean) => (e: PointerEvent) => { e.preventDefault(); this.held[key] = down; if (down) this.sound.wake(); };
       pad.addEventListener('pointerdown', set(true));
       for (const up of ['pointerup', 'pointercancel', 'pointerleave'] as const) pad.addEventListener(up, set(false));
     }
@@ -129,6 +140,7 @@ export class DriveMode {
     this.controls.autoRotate = false;
     this.scene.add(this.mesh, this.markers.group);
     this.newRound();
+    this.sound.start();
     this.panel.hidden = this.pad.hidden = false;
     document.body.classList.add('driving');
     this.placeCar();
@@ -142,6 +154,7 @@ export class DriveMode {
     this.active = false;
     this.releaseAll();
     this.scene.remove(this.mesh, this.markers.group);
+    this.sound.stop();
     this.panel.hidden = this.pad.hidden = true;
     document.body.classList.remove('driving');
     this.controls.target.copy(this.mesh.position);
@@ -156,6 +169,7 @@ export class DriveMode {
     this.round = new Round();
     this.news = '';
     this.again.hidden = true;
+    this.lastTick = Infinity;
     this.shift?.fill(this.car.x, this.car.z);
     this.markers.show(this.shift?.waiting ?? [], null);
     this.showScore();
@@ -180,8 +194,10 @@ export class DriveMode {
     this.controls.target.copy(this.mesh.position);
     this.chase(1 - Math.exp(-dt * 5));
     this.speedo.textContent = String(mph(this.car.speed));
+    this.sound.engine(this.car.speed, input.pedal);
     this.clock += dt;
     if (this.round.tick(dt)) this.timeUp();
+    this.tickLastSeconds();
     if (!this.round.over) this.runShift();
     this.showScore();
   }
@@ -194,10 +210,14 @@ export class DriveMode {
     const before = shift.waiting.length;
     if (!shift.riding && before === 0) shift.fill(x, z);
     const event = shift.update(x, z, speed);
-    if (event?.kind === 'picked-up') this.round.pickedUp();
+    if (event?.kind === 'picked-up') {
+      this.round.pickedUp();
+      this.sound.pickUp();
+    }
     if (event?.kind === 'dropped-off') {
       const pay = this.round.droppedOff(event.from, event.at);
       if (pay) {
+        this.sound.dropOff();
         const tip = pay.tip ? ` + $${pay.tip} tip` : '';
         this.news = `🎉 ${event.at.name}: $${pay.fare} fare${tip} · +${clockWords(pay.bonus)}`;
         this.newsUntil = this.clock + 4;
@@ -219,6 +239,28 @@ export class DriveMode {
       ? `⏰ Time's up! ${delivered} ${delivered === 1 ? 'passenger' : 'passengers'}, $${earned} earned`
       : "⏰ Time's up!";
     this.again.hidden = false;
+    this.sound.timeUp();
+  }
+
+  /** A tick for each of the last five seconds on the clock. */
+  private tickLastSeconds(): void {
+    const { started, over, timeLeft } = this.round;
+    const whole = Math.ceil(timeLeft);
+    if (started && !over && whole <= 5 && whole < this.lastTick) this.sound.tick();
+    this.lastTick = whole;
+  }
+
+  private toggleSound(): void {
+    this.sound.setMuted(!this.sound.muted);
+    this.sound.wake();
+    this.showMute();
+  }
+
+  private showMute(): void {
+    const muted = this.sound.muted;
+    this.muteButton.textContent = muted ? '🔇' : '🔊';
+    this.muteButton.setAttribute('aria-label', muted ? 'Turn sound on' : 'Mute sound');
+    this.muteButton.title = muted ? 'Turn sound on (M)' : 'Mute sound (M)';
   }
 
   private showScore(): void {
@@ -260,7 +302,9 @@ export class DriveMode {
     }
     if (!hit) return car;
     const after = bump(car, hit.nx, hit.nz);
-    this.shake = Math.max(this.shake, Math.min(1, Math.abs(car.speed - after.speed) / 12));
+    const jolt = Math.min(1, Math.abs(car.speed - after.speed) / 12);
+    this.shake = Math.max(this.shake, jolt);
+    this.sound.bump(jolt);
     return after;
   }
 
@@ -300,8 +344,11 @@ export class DriveMode {
 
   private key(e: KeyboardEvent, down: boolean): void {
     if (!this.active || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (down) this.sound.wake();
     if (e.key === 'Escape') {
       if (down) this.stop();
+    } else if (e.code === 'KeyM') {
+      if (down && !e.repeat) this.toggleSound();
     } else if (KEYS[e.code]) {
       this.held[KEYS[e.code]] = down;
     } else return;
