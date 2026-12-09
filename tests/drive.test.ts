@@ -155,3 +155,56 @@ describe('the chase camera seeing past buildings', () => {
     expect(low.clearSight({ x: 0, y: 5, z: 0 }, { x: 14, y: 8, z: 0 }, flat)).toBe(1);
   });
 });
+
+describe('drifting', () => {
+  const fast: CarState = { x: 0, z: 0, heading: 0, speed: 18 };
+  const steps = (car: CarState, input: CarInput, seconds: number) => {
+    for (let t = 0; t < seconds; t += 1 / 60) car = stepCar(car, input, 1 / 60, true);
+    return car;
+  };
+
+  it('never slides without the handbrake', () => {
+    let car = fast;
+    for (let t = 0; t < 2; t += 1 / 60) {
+      car = stepCar(car, { pedal: 1, steer: 1 }, 1 / 60, true);
+      expect(car.drift).toBeUndefined();
+    }
+  });
+
+  it('swings the nose round faster with the handbrake, while the car slides on', () => {
+    const gripping = steps(fast, { pedal: 0, steer: 1 }, 0.6);
+    const drifting = steps(fast, { pedal: 0, steer: 1, handbrake: true }, 0.6);
+    expect(Math.abs(drifting.heading)).toBeGreaterThan(Math.abs(gripping.heading) * 1.4);
+    // Nose turned right (heading down) but still sliding the old way: the drift is the gap between them.
+    expect(drifting.drift!).toBeLessThan(-0.2);
+  });
+
+  it('slows the car steadily, not with a hard stop, and slides it sideways', () => {
+    const braked = steps(fast, { pedal: -1, steer: 0 }, 0.5);
+    const drifted = steps(fast, { pedal: 0, steer: 1, handbrake: true }, 0.5);
+    expect(drifted.speed).toBeGreaterThan(braked.speed + 4);
+    expect(drifted.speed).toBeGreaterThan(13);
+    expect(drifted.speed).toBeLessThan(fast.speed);
+  });
+
+  it('keeps a drift within about 70 degrees', () => {
+    const car = steps(fast, { pedal: 1, steer: 1, handbrake: true }, 3);
+    expect(Math.abs(car.drift ?? 0)).toBeLessThanOrEqual(1.2);
+  });
+
+  it('grips again and straightens out once the handbrake is let go', () => {
+    const sliding = steps(fast, { pedal: 0, steer: 1, handbrake: true }, 0.6);
+    const after = steps(sliding, { pedal: 1, steer: 0 }, 2);
+    expect(after.drift).toBeUndefined();
+  });
+
+  it('is just a brake at a crawl', () => {
+    const slow = steps({ x: 0, z: 0, heading: 0, speed: 3 }, { pedal: 0, steer: 1, handbrake: true }, 0.5);
+    expect(slow.speed).toBe(0);
+    expect(slow.drift).toBeUndefined();
+  });
+
+  it('straightens out after a bump', () => {
+    expect(bump({ ...fast, drift: 0.5 }, 0, -1).drift).toBeUndefined();
+  });
+});
