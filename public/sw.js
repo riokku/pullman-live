@@ -75,3 +75,10 @@ async function networkFirst(request) {
     throw error;
   }
 }
+
+// Tapping a bus alert notification brings the map back to the front.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) =>
+    windows.length ? windows[0].focus() : self.clients.openWindow('/')));
+});

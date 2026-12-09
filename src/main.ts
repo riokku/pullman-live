@@ -37,6 +37,7 @@ import { pullmanNow } from './transit/schedule';
 import { KeyboardMap, MAP_KEYS } from './keyboardMap';
 import { WeatherEffects } from './weatherEffects';
 import { DriveMode } from './drive/driveMode';
+import { BusAlertWatcher } from './busAlertWatcher';
 import { RoadIndex } from './drive/roads';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
@@ -184,6 +185,10 @@ async function start(): Promise<void> {
     if (bus) follower.start(bus);
   };
   hud.onUnfollow = () => follower.stop();
+  // "Tell me when it's close": a bell on each bus coming to a stop.
+  const busAlerts = new BusAlertWatcher(buses);
+  hud.busAlerts = busAlerts;
+  busAlerts.onChange = () => hud.refreshOpenCard();
   hud.onEscapeWithNoCard = () => stopFollowing();
   hud.isFollowing = (bus) => follower.following === bus;
   // While following, the pill names the bus and its next stop, kept current.
