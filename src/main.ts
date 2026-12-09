@@ -40,6 +40,7 @@ import { DriveMode } from './drive/driveMode';
 import { BusAlertWatcher } from './busAlertWatcher';
 import { RoadIndex } from './drive/roads';
 import { BuildingIndex, vehicleCircles, type Circle } from './drive/obstacles';
+import { passengerSpots } from './drive/places';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -344,7 +345,10 @@ async function start(): Promise<void> {
   showMyStopsButton();
   myStopsButton.addEventListener('click', openMyStops);
   // Drive mode (early groundwork for the driving game): only opened by the #drive link for now.
-  const drive = new DriveMode(scene, camera, controls, terrain, new RoadIndex(map.roads, (x, z) => terrain.heightAt(x, z)), new BuildingIndex(map.buildings));
+  const driveRoads = new RoadIndex(map.roads, (x, z) => terrain.heightAt(x, z));
+  const driveBuildings = new BuildingIndex(map.buildings);
+  const drive = new DriveMode(scene, camera, controls, terrain, driveRoads, driveBuildings);
+  drive.places = passengerSpots(map, driveRoads, driveBuildings);
   // The made-up traffic and the buses are things to bump into too.
   const busFacing = new THREE.Vector3();
   drive.traffic = (x, z, within) => {
