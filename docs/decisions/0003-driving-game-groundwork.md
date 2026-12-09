@@ -15,4 +15,13 @@ Chris wants an arcade driving game inside our 3D Pullman, in the spirit of the "
 
 - No new libraries, and nothing extra loads for people who only use the map, apart from the small drive code.
 - Cars can drive through buildings, trees and other traffic for now. Collisions are the next big piece (building outlines are already in the map data).
-- Later steps, each a small PR once Chris has chosen: passengers waiting at real places who want to go to other real places, a fare and timer, a score, traffic and buses as obstacles, a car model made in Blender, sound, and a way in from the map.
+- Later steps, each a small PR: collisions, passengers, the clock and fares, then a car model made in Blender and sound.
+
+## Chris's choices (9 December 2026)
+
+- **Name:** decide later. It's "Drive mode" until then.
+- **Way in:** only the hidden `#drive` link for now.
+- **Passengers:** wait at real Pullman places (shops, campus buildings, landmarks) and ask to go to other real places by name.
+- **Scoring:** a countdown clock that gains time with each drop-off, and faster deliveries pay bigger fares. The round ends when the clock runs out.
+- **Crashes:** the car bumps off buildings and traffic and loses speed. No damage, and it never gets stuck.
+- **Phones:** keep the four on-screen buttons (◀ ▶ Brake Go).
