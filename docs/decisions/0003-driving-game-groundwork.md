@@ -14,7 +14,7 @@ Chris wants an arcade driving game inside our 3D Pullman, in the spirit of the "
 ## Consequences
 
 - No new libraries, and nothing extra loads for people who only use the map, apart from the small drive code.
-- Cars can drive through buildings, trees and other traffic for now. Collisions are the next big piece (building outlines are already in the map data).
+- Collisions are simple too (`src/drive/obstacles.ts`): building outlines from the map data, and the made-up traffic and buses as rows of circles. The car is two circles, front and back. A hit moves it back out to just touching, then a glancing blow slides it along and a head-on one bounces it back a little. It never gets stuck, and while you're on the pedals it can turn itself away from a wall. Trees, fences and street lights aren't obstacles yet.
 - Later steps, each a small PR: collisions, passengers, the clock and fares, then a car model made in Blender and sound.
 
 ## Chris's choices (9 December 2026)
