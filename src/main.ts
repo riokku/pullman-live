@@ -23,6 +23,7 @@ import { SearchBox } from './searchBox';
 import { PlaceFilter } from './placeFilter';
 import { Locator } from './locate';
 import { NearbyStops, WALK_LIMIT_METRES } from './nearby';
+import { walkMinutes } from './transit/catchBus';
 import { ShareLinks } from './share';
 import { Tour } from './tour';
 import { buildStreetLights, DayNight } from './dayNight';
@@ -35,6 +36,8 @@ import { addWaterShimmer, Birds, DETAIL_TIME } from './details';
 import { pullmanNow } from './transit/schedule';
 import { KeyboardMap, MAP_KEYS } from './keyboardMap';
 import { WeatherEffects } from './weatherEffects';
+import { DriveMode } from './drive/driveMode';
+import { RoadIndex } from './drive/roads';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -264,6 +267,12 @@ async function start(): Promise<void> {
   const placeFilter = new PlaceFilter(places);
   document.querySelector('.top-actions')!.prepend(searchBox.root, placeFilter.root);
   // Under each result: whether a shop is open now, or when a stop's next bus comes.
+  // And, once Near me has found you, how far a walk each one is.
+  searchBox.walkMinutesTo = (result) => {
+    if (result.kind === 'route') return null;
+    const seconds = hud.walkFromYou?.(result.x, result.z) ?? null;
+    return seconds === null ? null : walkMinutes(seconds);
+  };
   searchBox.statusOf = (result) => (result.kind === 'place' || result.kind === 'stop' ? hud.statusOf(result.kind, result.index) : null);
   searchBox.onChoose = (result) => {
     // A bus route: highlight it, as if its chip at the bottom had been tapped.
@@ -328,7 +337,19 @@ async function start(): Promise<void> {
   hud.myStops.onChange = showMyStopsButton;
   showMyStopsButton();
   myStopsButton.addEventListener('click', openMyStops);
+  // Drive mode (early groundwork for the driving game): only opened by the #drive link for now.
+  const drive = new DriveMode(scene, camera, controls, terrain, new RoadIndex(map.roads, (x, z) => terrain.heightAt(x, z)));
+  drive.onStop = () => {
+    if (location.hash === '#drive') history.replaceState(null, '', location.pathname + location.search);
+  };
   const openLink = () => {
+    if (location.hash === '#drive') {
+      follower.stop();
+      hud.close();
+      drive.start();
+      return;
+    }
+    drive.stop();
     const shared = links.parse(location.hash);
     if (!shared) return;
     if (shared.kind === 'tour') { tour.start(); return; }
@@ -439,11 +460,15 @@ async function start(): Promise<void> {
     timer.update();
     const dt = Math.min(timer.getDelta(), 0.1);
     buses.update(dt, camera);
-    keyboard.update(dt);
-    follower.beforeControls(dt);
-    controls.update();
-    follower.afterControls();
-    keepCameraInTown(controls, camera, terrain, offset);
+    if (drive.active) {
+      drive.update(dt);
+    } else {
+      keyboard.update(dt);
+      follower.beforeControls(dt);
+      controls.update();
+      follower.afterControls();
+      keepCameraInTown(controls, camera, terrain, offset);
+    }
     places.update(camera);
     planLayer.update(camera);
     locator.update(camera);
