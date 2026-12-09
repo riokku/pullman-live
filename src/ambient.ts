@@ -164,7 +164,7 @@ export function carGeometry(): THREE.BufferGeometry {
 }
 
 /** A person, about 1.7 m tall: a body and a head. */
-function personGeometry(): THREE.BufferGeometry {
+export function personGeometry(): THREE.BufferGeometry {
   const body = new THREE.CylinderGeometry(0.22, 0.28, 1.35, 6).translate(0, 0.68, 0);
   const head = new THREE.IcosahedronGeometry(0.2, 0).translate(0, 1.55, 0);
   const merged = mergeGeometries([body.toNonIndexed(), head.toNonIndexed()])!;
