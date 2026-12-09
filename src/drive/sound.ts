@@ -1,7 +1,7 @@
 /**
  * Drive mode's sounds, all made in the browser (no sound files): a soft,
  * toy-like engine hum that rises with speed, a thud when you bump into
- * something, chimes for pick-ups and drop-offs, ticks when time is nearly up
+ * something, a crunch when you knock a tree or fence over, chimes for pick-ups and drop-offs, ticks when time is nearly up
  * and a "time's up" tune. Sound is on unless you mute it; the choice is kept
  * on this device only.
  */
@@ -31,6 +31,8 @@ export class DriveSound {
   private noise: AudioBuffer | null = null;
   /** When the last thud played, so pushing against a wall doesn't rattle every frame. */
   private lastBump = -Infinity;
+  /** When the last crunch played, so a row of fence panels clatters rather than roars. */
+  private lastSmash = -Infinity;
 
   /** Starts the engine (quietly, if the browser hasn't allowed sound yet: `wake` lets it in). */
   start(): void {
@@ -110,6 +112,43 @@ export class DriveSound {
     muffle.frequency.value = 900;
     rattle.connect(muffle);
     this.envelope(rattle, t, 0.15, 0.35 * strength, muffle);
+  }
+
+  /** Knocking something over: a woody crack, a rustle and a thump for a tree; a clatter for a fence. */
+  smash(kind: 'tree' | 'fence'): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (t - this.lastSmash < 0.07) return;
+    this.lastSmash = t;
+    const tree = kind === 'tree';
+    const crack = ctx.createBufferSource();
+    crack.buffer = this.noiseBuffer(ctx);
+    const snap = ctx.createBiquadFilter();
+    snap.type = 'bandpass';
+    snap.frequency.value = tree ? 1100 : 2400;
+    snap.Q.value = 1.2;
+    crack.connect(snap);
+    this.envelope(crack, t, tree ? 0.18 : 0.1, tree ? 0.45 : 0.4, snap);
+    const knock = ctx.createOscillator();
+    knock.type = 'triangle';
+    knock.frequency.setValueAtTime(tree ? 170 : 420, t);
+    knock.frequency.exponentialRampToValueAtTime(tree ? 60 : 210, t + (tree ? 0.25 : 0.08));
+    this.envelope(knock, t, tree ? 0.25 : 0.1, tree ? 0.3 : 0.2);
+    if (!tree) return;
+    // Leaves rustling as it goes over, then a soft thump as it lands.
+    const rustle = ctx.createBufferSource();
+    rustle.buffer = this.noiseBuffer(ctx);
+    rustle.loop = true;
+    const leaves = ctx.createBiquadFilter();
+    leaves.type = 'highpass';
+    leaves.frequency.value = 2500;
+    rustle.connect(leaves);
+    this.envelope(rustle, t + 0.05, 0.6, 0.12, leaves);
+    const thump = ctx.createOscillator();
+    thump.frequency.setValueAtTime(80, t + 0.55);
+    thump.frequency.exponentialRampToValueAtTime(40, t + 0.8);
+    this.envelope(thump, t + 0.55, 0.25, 0.4);
   }
 
   /** Two rising notes: someone got in. */
