@@ -167,6 +167,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Planet Fitness', model: 'models/landmarks/planet_fitness.glb', x: -278.83, z: 1958.42, rotationDegrees: 0 },
   { name: 'South Fork Public House', model: 'models/landmarks/south_fork_public_house.glb', x: -269.98, z: 1930.42, rotationDegrees: 0 },
   { name: 'Les Schwab Tire Center', model: 'models/landmarks/les_schwab_tire_center.glb', x: -325.79, z: 1695.6, rotationDegrees: 0 },
+  { name: 'U.S. Bank', model: 'models/landmarks/us_bank.glb', x: -199.41, z: 183.82, rotationDegrees: 0 },
 ];
 
 const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));
