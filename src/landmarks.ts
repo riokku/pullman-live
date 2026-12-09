@@ -174,6 +174,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Residence Inn', model: 'models/landmarks/residence_inn.glb', x: 1979.98, z: -873.66, rotationDegrees: 0 },
   { name: 'Quality Inn', model: 'models/landmarks/quality_inn.glb', x: 1039.15, z: 1151.41, rotationDegrees: 0 },
   { name: 'Courtyard', model: 'models/landmarks/courtyard.glb', x: 2041.52, z: -987.89, rotationDegrees: 0 },
+  { name: 'Nendels Inn', model: 'models/landmarks/nendels_inn.glb', x: 580.3, z: 473.23, rotationDegrees: 0 },
 ];
 
 const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));
