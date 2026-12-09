@@ -10,6 +10,8 @@ export const MAP_KEYS: [string, string][] = [
   ['/', 'Search'],
   ['L', 'List of bus arrivals'],
   ['M', 'My stops'],
+  ['P', 'Plan a trip'],
+  ['N', 'Bus stops near me'],
   ['Esc', 'Close the card or stop following'],
   ['?', 'Show these keys'],
 ];
