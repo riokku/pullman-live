@@ -1,9 +1,19 @@
+import type { CarKind } from './cars';
+
 /**
  * Your best drive-mode round, kept in this browser only (never sent
  * anywhere). The best round is the one that earned the most money; between
  * two that earned the same, the one with more passengers.
  */
 const STORAGE_KEY = 'pullman-live:drive-best';
+
+/**
+ * Where a car's best round is kept: each car has its own (Chris's choice).
+ * The taxi keeps the original key, since it drives like the original car.
+ */
+export function bestKeyFor(kind: CarKind): string {
+  return kind === 'taxi' ? STORAGE_KEY : `${STORAGE_KEY}:${kind}`;
+}
 
 export interface Score {
   earned: number;
@@ -34,7 +44,10 @@ export function beats(score: Score, best: Score | null): boolean {
 export class BestScore {
   private saved: Score | null;
 
-  constructor(private readonly storage: Pick<Storage, 'getItem' | 'setItem'> | null = browserStorage()) {
+  constructor(
+    private readonly storage: Pick<Storage, 'getItem' | 'setItem'> | null = browserStorage(),
+    private readonly key = STORAGE_KEY,
+  ) {
     this.saved = readBest(this.read());
   }
 
@@ -47,7 +60,7 @@ export class BestScore {
     if (!beats(score, this.saved)) return false;
     this.saved = { earned: score.earned, delivered: score.delivered };
     try {
-      this.storage?.setItem(STORAGE_KEY, JSON.stringify(this.saved));
+      this.storage?.setItem(this.key, JSON.stringify(this.saved));
     } catch {
       // Private browsing or full storage: the best lasts until the page closes.
     }
@@ -56,7 +69,7 @@ export class BestScore {
 
   private read(): string | null {
     try {
-      return this.storage?.getItem(STORAGE_KEY) ?? null;
+      return this.storage?.getItem(this.key) ?? null;
     } catch {
       return null;
     }

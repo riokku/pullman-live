@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import type { MapControls } from 'three/examples/jsm/controls/MapControls.js';
-import { carGeometry } from '../ambient';
 import type { Terrain } from '../terrain';
 import { bump, DRIFT_SPEED, glide, mph, stepCar, type CarInput, type CarState } from './car';
 import { grounded, stepAir, type Air } from './air';
@@ -12,8 +11,10 @@ import { SLOW_ENOUGH, STOP_RADIUS, Shift, type Spot } from './passengers';
 import { distanceWords, PassengerMarkers } from './passengerMarkers';
 import { clockWords, LOW_TIME, Round } from './round';
 import { DriveSound } from './sound';
-import { BestScore } from './best';
-import { meet, PROPS } from './smashables';
+import { BestScore, bestKeyFor } from './best';
+import { keptAfter, meet, PROPS } from './smashables';
+import { carOf, CARS, type CarInfo, type CarKind } from './cars';
+import { carShape } from './carShapes';
 import type { Scenery, Thing } from './scenery';
 
 /** The chase camera sits this far behind the car and this high above it. */
@@ -24,13 +25,15 @@ const SIGHT_HEIGHT = 2.2;
 /** ...and stops this far short of a wall in the way. */
 const WALL_GAP = 0.8;
 /** The car's body for bumping into things: two circles, front and back. */
-const BODY_RADIUS = 1.15;
-const BODY_OFFSET = 1.3;
 const KEYS: Record<string, keyof Held> = {
   KeyW: 'gas', ArrowUp: 'gas', KeyS: 'brake', ArrowDown: 'brake',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   Space: 'handbrake',
 };
+/** Number keys 1 to 4 pick a car, in the picker's order. */
+const CAR_KEYS: Record<string, CarKind> = Object.fromEntries(CARS.map((c, i) => [`Digit${i + 1}`, c.kind]));
+/** Where the last car you picked is remembered, in this browser only. */
+const CAR_CHOICE_KEY = 'pullman-live:drive-car';
 /** Holding brake while steering above this speed (m/s, about 18 mph) drifts too, so phones can drift with their four buttons. */
 const BRAKE_DRIFT_SPEED = 8;
 /** Tyre marks are left while the car slides more than this (radians)... */
@@ -83,7 +86,10 @@ export class DriveMode {
   private readonly cashShown: HTMLElement;
   private readonly again: HTMLButtonElement;
   private readonly sound = new DriveSound();
-  private readonly bestScore = new BestScore();
+  /** The car you picked: how it drives, how big it is and how hard it smashes. */
+  private carInfo: CarInfo = carOf(readChoice());
+  private bestScore = new BestScore(undefined, bestKeyFor(this.carInfo.kind));
+  private readonly carButtons: HTMLElement;
   private readonly muteButton: HTMLButtonElement;
   /** The whole seconds left when we last ticked, for the last few seconds' ticks. */
   private lastTick = Infinity;
@@ -114,10 +120,9 @@ export class DriveMode {
     private readonly roads: RoadIndex,
     private readonly buildings: BuildingIndex,
   ) {
-    this.mesh = new THREE.Mesh(carGeometry(), new THREE.MeshLambertMaterial({ color: '#ff6a3d', vertexColors: true }));
+    this.mesh = new THREE.Mesh(carShape(this.carInfo.kind), new THREE.MeshLambertMaterial({ vertexColors: true }));
     this.mesh.name = 'drive-car';
     this.mesh.castShadow = true;
-    this.mesh.scale.setScalar(1.15);
 
     this.panel = document.createElement('div');
     this.panel.className = 'drive-panel';
@@ -130,6 +135,8 @@ export class DriveMode {
         <button type="button" class="drive-mute"></button>
       </div>
       <div class="drive-job" aria-live="polite"></div>
+      <div class="drive-cars" role="group" aria-label="Pick a car">${CARS.map((c, i) =>
+        `<button type="button" data-car="${c.kind}" title="${c.name}: ${c.about} (key ${i + 1})"><span aria-hidden="true">${c.emoji}</span>${c.name}</button>`).join('')}</div>
       <button type="button" class="drive-again" hidden>Drive again</button>
       <div class="drive-hint">W A S D or arrow keys · Space to drift · M for sound · Esc to stop</div>
       <button type="button" class="drive-stop">Stop driving</button>`;
@@ -148,6 +155,11 @@ export class DriveMode {
     this.cashShown = this.panel.querySelector('.drive-cash span')!;
     this.again = this.panel.querySelector('.drive-again')!;
     this.again.addEventListener('click', () => this.newRound());
+    this.carButtons = this.panel.querySelector('.drive-cars')!;
+    for (const button of this.carButtons.querySelectorAll<HTMLButtonElement>('button')) {
+      button.addEventListener('click', () => this.pickCar(button.dataset.car as CarKind));
+    }
+    this.showCarButtons();
     this.muteButton = this.panel.querySelector('.drive-mute')!;
     this.muteButton.addEventListener('click', () => this.toggleSound());
     this.showMute();
@@ -219,9 +231,7 @@ export class DriveMode {
     this.news = '';
     this.again.hidden = true;
     this.lastTick = Infinity;
-    const best = this.bestScore.best;
-    const tips: string[] = [];
-    if (best) tips.push(`🏆 Your best: $${best.earned}, ${passengers(best.delivered)}`);
+    const tips: string[] = [this.carWords()];
     // Touch screens have no space bar: tell them how to drift.
     if (matchMedia('(pointer: coarse)').matches) tips.push('💨 Hold Brake while steering to drift');
     if (tips.length) {
@@ -231,6 +241,7 @@ export class DriveMode {
     this.shift?.fill(this.car.x, this.car.z);
     this.markers.show(this.shift?.waiting ?? [], null, this.shift?.hurried);
     this.showScore();
+    this.showCarButtons();
   }
 
   /** Called every frame while driving, in place of the map controls. */
@@ -245,7 +256,8 @@ export class DriveMode {
       handbrake: this.held.handbrake || brakeDrift,
     };
     // In the air the pedals do nothing and steering only twists the car.
-    const next = this.air.flying ? glide(this.car, steer, dt) : stepCar(this.car, input, dt, this.roads.onRoad(this.car.x, this.car.z));
+    const onRoad = this.roads.onRoad(this.car.x, this.car.z);
+    const next = this.air.flying ? glide(this.car, steer, dt) : stepCar(this.car, input, dt, onRoad, this.carInfo.handling);
     // The edge of the map is a wall.
     const t = this.terrain;
     const x = THREE.MathUtils.clamp(next.x, t.minX + 20, t.maxX - 20);
@@ -279,6 +291,7 @@ export class DriveMode {
     const event = shift.update(x, z, speed);
     if (event?.kind === 'picked-up') {
       this.round.pickedUp(event.from, event.to, event.hurry);
+      this.showCarButtons();
       this.sound.pickUp();
     }
     if (event?.kind === 'dropped-off') {
@@ -310,6 +323,7 @@ export class DriveMode {
     const best = newBest ? ' · 🏆 New best!' : before ? ` · Best: $${before.earned}` : '';
     this.job.textContent = score + best;
     this.again.hidden = false;
+    this.showCarButtons();
     if (newBest) this.sound.newBest();
     else this.sound.timeUp();
   }
@@ -380,15 +394,16 @@ export class DriveMode {
     const low = !this.air.flying || this.air.y - this.groundAt(car.x, car.z) < CLEARS;
     if (low) car = this.smashThrough(car);
     const traffic = this.traffic?.(car.x, car.z, 30) ?? [];
+    const { bodyRadius, bodyOffset, strength } = this.carInfo;
     let hit: Push | null = null;
     let tree: Thing | null = null;
     for (let pass = 0; pass < 2; pass++) {
-      for (const along of [BODY_OFFSET, -BODY_OFFSET]) {
+      for (const along of [bodyOffset, -bodyOffset]) {
         const cx = car.x + Math.sin(car.heading) * along, cz = car.z + Math.cos(car.heading) * along;
-        let push = this.buildings.push(cx, cz, BODY_RADIUS);
-        for (const other of traffic) push ??= pushOutOfCircle(cx, cz, BODY_RADIUS, other);
+        let push = this.buildings.push(cx, cz, bodyRadius);
+        for (const other of traffic) push ??= pushOutOfCircle(cx, cz, bodyRadius, other);
         for (const thing of push || !low ? [] : this.scenery?.near(cx, cz) ?? []) {
-          const met = meet(cx, cz, BODY_RADIUS, car.speed, thing);
+          const met = meet(cx, cz, bodyRadius, car.speed, thing, strength);
           if (met && met !== 'smash') { push = met; tree = thing; break; }
         }
         if (!push) continue;
@@ -410,12 +425,13 @@ export class DriveMode {
     const scenery = this.scenery;
     if (!scenery) return car;
     const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
-    for (const along of [BODY_OFFSET, -BODY_OFFSET]) {
+    const { bodyRadius, bodyOffset, strength } = this.carInfo;
+    for (const along of [bodyOffset, -bodyOffset]) {
       const cx = car.x + fx * along, cz = car.z + fz * along;
       for (const thing of scenery.near(cx, cz)) {
-        if (meet(cx, cz, BODY_RADIUS, car.speed, thing) !== 'smash') continue;
+        if (meet(cx, cz, bodyRadius, car.speed, thing, strength) !== 'smash') continue;
         scenery.knock(thing, car.x, car.z, fx, fz, car.speed);
-        car = { ...car, speed: car.speed * thing.keep };
+        car = { ...car, speed: car.speed * keptAfter(thing, strength) };
         this.shake = Math.max(this.shake, thing.kind === 'tree' ? 0.5 : PROPS[thing.prop].shake);
         this.sound.smash(thing.kind === 'tree' ? 'tree' : thing.prop);
       }
@@ -530,13 +546,69 @@ export class DriveMode {
       if (down && !e.repeat) this.toggleSound();
     } else if (KEYS[e.code]) {
       this.held[KEYS[e.code]] = down;
+    } else if (CAR_KEYS[e.code] && this.canPickCar()) {
+      if (down && !e.repeat) this.pickCar(CAR_KEYS[e.code]);
     } else return;
     e.preventDefault();
     e.stopImmediatePropagation();
   }
 
+  /** You can change car between rounds, and before your first passenger gets in. */
+  private canPickCar(): boolean {
+    return !this.round.started || this.round.over;
+  }
+
+  /** Swaps to another car: its shape, how it drives, and its own best score. */
+  private pickCar(kind: CarKind): void {
+    if (!this.canPickCar()) return;
+    const info = carOf(kind);
+    if (info !== this.carInfo) {
+      this.carInfo = info;
+      this.bestScore = new BestScore(undefined, bestKeyFor(kind));
+      this.mesh.geometry.dispose();
+      this.mesh.geometry = carShape(kind);
+      saveChoice(kind);
+    }
+    this.news = this.carWords();
+    this.newsUntil = this.clock + 4;
+    this.showCarButtons();
+  }
+
+  /** The car you're in, and its best round so far. */
+  private carWords(): string {
+    const { emoji, name, about } = this.carInfo;
+    const best = this.bestScore.best;
+    return `${emoji} ${name}: ${about}${best ? ` · 🏆 Best: $${best.earned}, ${passengers(best.delivered)}` : ''}`;
+  }
+
+  /** The car buttons show while you can change car, with yours pressed. */
+  private showCarButtons(): void {
+    const hidden = !this.canPickCar();
+    if (this.carButtons.hidden !== hidden) this.carButtons.hidden = hidden;
+    for (const button of this.carButtons.querySelectorAll<HTMLButtonElement>('button')) {
+      button.setAttribute('aria-pressed', String(button.dataset.car === this.carInfo.kind));
+    }
+  }
+
   private releaseAll(): void {
     this.held.gas = this.held.brake = this.held.left = this.held.right = this.held.handbrake = false;
+  }
+}
+
+/** The car picked last time, if this browser remembers one. */
+function readChoice(): string | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage.getItem(CAR_CHOICE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function saveChoice(kind: CarKind): void {
+  try {
+    localStorage.setItem(CAR_CHOICE_KEY, kind);
+  } catch {
+    // Private browsing or full storage: the choice lasts until the page closes.
   }
 }
 
