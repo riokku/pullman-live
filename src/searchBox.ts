@@ -1,5 +1,11 @@
 import type { SearchIndex, SearchResult } from './search';
 
+/** A short live line under a result: whether a shop is open, or a stop's next bus. */
+export interface ResultStatus {
+  text: string;
+  tone: 'open' | 'closed' | 'soon' | 'bus';
+}
+
 /**
  * The "Search Pullman" box: type a shop, building, stop or bus route, pick one,
  * and the map glides there and opens its card (a route lights up instead).
@@ -8,6 +14,8 @@ import type { SearchIndex, SearchResult } from './search';
 export class SearchBox {
   readonly root: HTMLElement;
   onChoose: ((result: SearchResult) => void) | null = null;
+  /** Works out each result's live line as the list is shown. */
+  statusOf: ((result: SearchResult) => ResultStatus | null) | null = null;
   private readonly input: HTMLInputElement;
   private readonly list: HTMLUListElement;
   private results: SearchResult[] = [];
@@ -68,6 +76,13 @@ export class SearchBox {
       const detail = document.createElement('small');
       detail.textContent = result.detail;
       button.append(detail);
+      const status = this.statusOf?.(result);
+      if (status) {
+        const line = document.createElement('small');
+        line.className = `search-status is-${status.tone}`;
+        line.textContent = status.text;
+        button.append(line);
+      }
       // mousedown, so the choice lands before the box loses focus.
       button.addEventListener('mousedown', (event) => {
         event.preventDefault();

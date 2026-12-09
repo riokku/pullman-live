@@ -20,6 +20,7 @@ import { PlannerUi } from './plan/plannerUi';
 import { StreetGraph } from './plan/streets';
 import { SearchIndex } from './search';
 import { SearchBox } from './searchBox';
+import { openingLine } from './hours';
 import { PlaceFilter } from './placeFilter';
 import { Locator } from './locate';
 import { NearbyStops } from './nearby';
@@ -224,6 +225,20 @@ async function start(): Promise<void> {
   const searchBox = new SearchBox(searchIndex);
   const placeFilter = new PlaceFilter(places);
   document.querySelector('.top-actions')!.prepend(searchBox.root, placeFilter.root);
+  // Under each result: whether a shop is open now, or when a stop's next bus comes.
+  searchBox.statusOf = (result) => {
+    if (result.kind === 'place') {
+      const now = pullmanNow();
+      const line = openingLine(map.places[result.index].h, now.weekday, Math.floor(now.seconds / 60));
+      return line ? { text: line.text, tone: line.soon ? 'soon' : line.open ? 'open' : 'closed' } : null;
+    }
+    if (result.kind === 'stop') {
+      const next = buses.predictions.upcomingAt(result.index, 3).find((a) => !a.notStopping);
+      if (!next) return null;
+      return { text: `Next bus: ${buses.routeOfTrip(next.tripIndex)?.name ?? 'Bus'} ${arrivalWords(next)}`, tone: 'bus' };
+    }
+    return null;
+  };
   searchBox.onChoose = (result) => {
     // A bus route: highlight it, as if its chip at the bottom had been tapped.
     if (result.kind === 'route') {
