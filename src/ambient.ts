@@ -283,6 +283,11 @@ export class AmbientLife {
     if (this.lights.points.visible) this.lights.update(this.cars.spots);
   }
 
+  /** Where the made-up cars are: x, y, z, heading and size (0 when hidden) for each, five numbers a car. */
+  get carSpots(): Float32Array {
+    return this.cars.spots;
+  }
+
   /** Half the drawing height in device pixels, so the car lights stay the right size. */
   set lightScale(value: number) {
     (this.lights.points.material as THREE.ShaderMaterial).uniforms.uScale.value = value;
