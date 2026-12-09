@@ -16,6 +16,8 @@ export class SearchBox {
   onChoose: ((result: SearchResult) => void) | null = null;
   /** Works out each result's live line as the list is shown. */
   statusOf: ((result: SearchResult) => ResultStatus | null) | null = null;
+  /** How many minutes' walk a result is from you, once Near me has found you (null otherwise). */
+  walkMinutesTo: ((result: SearchResult) => number | null) | null = null;
   private readonly input: HTMLInputElement;
   private readonly list: HTMLUListElement;
   private results: SearchResult[] = [];
@@ -74,7 +76,8 @@ export class SearchBox {
       }
       button.append(result.label);
       const detail = document.createElement('small');
-      detail.textContent = result.detail;
+      const walk = this.walkMinutesTo?.(result) ?? null;
+      detail.textContent = walk === null ? result.detail : `${result.detail} · ${walk} min walk`;
       button.append(detail);
       const status = this.statusOf?.(result);
       if (status) {
