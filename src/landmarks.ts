@@ -95,6 +95,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Troy Hall', model: 'models/landmarks/troy_hall.glb', x: 1101.57, z: 195.4, rotationDegrees: 0 },
   { name: 'Fulmer Hall', model: 'models/landmarks/fulmer_hall.glb', x: 989.18, z: 190.4, rotationDegrees: 0 },
   { name: 'Eastlick Hall', model: 'models/landmarks/eastlick_hall.glb', x: 822.91, z: 122.71, rotationDegrees: 0 },
+  { name: 'McEachern North', model: 'models/landmarks/mceachern_north.glb', x: 1114.87, z: 444.69, rotationDegrees: 0 },
 ];
 
 const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));
