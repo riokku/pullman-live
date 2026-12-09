@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import type { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import { carGeometry } from '../ambient';
 import type { Terrain } from '../terrain';
-import { bump, mph, stepCar, type CarInput, type CarState } from './car';
+import { bump, DRIFT_SPEED, mph, stepCar, type CarInput, type CarState } from './car';
+import { SkidMarks } from './skidMarks';
 import { pushOutOfCircle, type BuildingIndex, type Circle, type Push } from './obstacles';
 import type { RoadIndex } from './roads';
 import { seededRandom } from '../random';
@@ -27,9 +28,19 @@ const BODY_OFFSET = 1.3;
 const KEYS: Record<string, keyof Held> = {
   KeyW: 'gas', ArrowUp: 'gas', KeyS: 'brake', ArrowDown: 'brake',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
+  Space: 'handbrake',
 };
+/** Holding brake while steering above this speed (m/s, about 18 mph) drifts too, so phones can drift with their four buttons. */
+const BRAKE_DRIFT_SPEED = 8;
+/** Tyre marks are left while the car slides more than this (radians)... */
+const MARKS_FROM = 0.15;
+/** ...from the back wheels, this far behind the middle and either side of it (metres). */
+const REAR_AXLE = 1.4;
+const WHEEL_TRACK = 0.8;
+/** The chase camera looks this share of the way from the car's nose to where it's actually going in a drift. */
+const CAMERA_FOLLOWS_SLIDE = 0.5;
 
-interface Held { gas: boolean; brake: boolean; left: boolean; right: boolean }
+interface Held { gas: boolean; brake: boolean; left: boolean; right: boolean; handbrake: boolean }
 
 /**
  * Drive mode: the first piece of the driving game. You get a car on the
@@ -47,7 +58,10 @@ export class DriveMode {
   /** Trees and garden fences: small ones get knocked over, big trees are bumped off. */
   scenery?: Scenery;
   private car: CarState = { x: 0, z: 0, heading: 0, speed: 0 };
-  private readonly held: Held = { gas: false, brake: false, left: false, right: false };
+  private readonly held: Held = { gas: false, brake: false, left: false, right: false, handbrake: false };
+  private readonly skids = new SkidMarks();
+  /** Where the back wheels were last frame, while leaving tyre marks. */
+  private wheels: [number, number, number, number] | null = null;
   private readonly mesh: THREE.Mesh;
   private readonly panel: HTMLElement;
   private readonly pad: HTMLElement;
@@ -104,7 +118,7 @@ export class DriveMode {
       </div>
       <div class="drive-job" aria-live="polite"></div>
       <button type="button" class="drive-again" hidden>Drive again</button>
-      <div class="drive-hint">W A S D or arrow keys · M for sound · Esc to stop</div>
+      <div class="drive-hint">W A S D or arrow keys · Space to drift · M for sound · Esc to stop</div>
       <button type="button" class="drive-stop">Stop driving</button>`;
     // On touch screens: pedals and steering along the bottom (kept outside the panel so they can sit there).
     this.pad = document.createElement('div');
@@ -151,7 +165,7 @@ export class DriveMode {
     this.active = true;
     this.controls.enabled = false;
     this.controls.autoRotate = false;
-    this.scene.add(this.mesh, this.markers.group);
+    this.scene.add(this.mesh, this.markers.group, this.skids.mesh);
     if (this.scenery) this.scene.add(this.scenery.group);
     this.newRound();
     this.sound.start();
@@ -167,7 +181,10 @@ export class DriveMode {
     if (!this.active) return;
     this.active = false;
     this.releaseAll();
-    this.scene.remove(this.mesh, this.markers.group);
+    this.scene.remove(this.mesh, this.markers.group, this.skids.mesh);
+    this.skids.clear();
+    this.wheels = null;
+    this.sound.screech(0);
     if (this.scenery) {
       this.scene.remove(this.scenery.group);
       this.scenery.putEverythingBack();
@@ -189,9 +206,13 @@ export class DriveMode {
     this.again.hidden = true;
     this.lastTick = Infinity;
     const best = this.bestScore.best;
-    if (best) {
-      this.news = `🏆 Your best: $${best.earned}, ${passengers(best.delivered)}`;
-      this.newsUntil = this.clock + 4;
+    const tips: string[] = [];
+    if (best) tips.push(`🏆 Your best: $${best.earned}, ${passengers(best.delivered)}`);
+    // Touch screens have no space bar: tell them how to drift.
+    if (matchMedia('(pointer: coarse)').matches) tips.push('💨 Hold Brake while steering to drift');
+    if (tips.length) {
+      this.news = tips.join(' · ');
+      this.newsUntil = this.clock + 5;
     }
     this.shift?.fill(this.car.x, this.car.z);
     this.markers.show(this.shift?.waiting ?? [], null, this.shift?.hurried);
@@ -201,9 +222,13 @@ export class DriveMode {
   /** Called every frame while driving, in place of the map controls. */
   update(dt: number): void {
     if (!this.active) return;
+    const steer = (this.held.right ? 1 : 0) - (this.held.left ? 1 : 0);
+    // Brake and steer together at speed: a drift, as if pulling the handbrake.
+    const brakeDrift = this.held.brake && steer !== 0 && this.car.speed > BRAKE_DRIFT_SPEED;
     const input: CarInput = {
-      pedal: (this.held.gas ? 1 : 0) - (this.held.brake ? 1 : 0),
-      steer: (this.held.right ? 1 : 0) - (this.held.left ? 1 : 0),
+      pedal: (this.held.gas ? 1 : 0) - (this.held.brake && !brakeDrift ? 1 : 0),
+      steer,
+      handbrake: this.held.handbrake || brakeDrift,
     };
     const next = stepCar(this.car, input, dt, this.roads.onRoad(this.car.x, this.car.z));
     // The edge of the map is a wall.
@@ -214,11 +239,13 @@ export class DriveMode {
     this.shake = Math.max(0, this.shake - dt * 3);
     this.scenery?.update(dt, this.car.x, this.car.z);
     this.placeCar();
+    this.leaveTyreMarks();
     // The rest of the map (detail, traffic, shadows) centres on the view's target, so keep it on the car.
     this.controls.target.copy(this.mesh.position);
     this.chase(1 - Math.exp(-dt * 5));
     this.speedo.textContent = String(mph(this.car.speed));
     this.sound.engine(this.car.speed, input.pedal);
+    this.sound.screech(this.car.speed > DRIFT_SPEED ? Math.min(1, Math.abs(this.car.drift ?? 0) / 0.6) : 0);
     this.clock += dt;
     if (this.round.tick(dt)) this.timeUp();
     this.tickLastSeconds();
@@ -395,9 +422,26 @@ export class DriveMode {
     this.mesh.rotation.copy(this.euler);
   }
 
+  /** While the car slides, the back wheels leave dark marks on the ground. */
+  private leaveTyreMarks(): void {
+    const { x, z, heading, drift = 0, speed } = this.car;
+    if (Math.abs(drift) < MARKS_FROM || speed < DRIFT_SPEED) { this.wheels = null; return; }
+    const fx = Math.sin(heading), fz = Math.cos(heading);
+    const bx = x - fx * REAR_AXLE, bz = z - fz * REAR_AXLE;
+    const now: [number, number, number, number] = [bx + fz * WHEEL_TRACK, bz - fx * WHEEL_TRACK, bx - fz * WHEEL_TRACK, bz + fx * WHEEL_TRACK];
+    const was = this.wheels;
+    if (was && Math.hypot(now[0] - was[0], now[1] - was[1]) < 0.4) return;
+    if (was) {
+      for (const i of [0, 2]) this.skids.add(was[i], was[i + 1], now[i], now[i + 1], this.groundAt((was[i] + now[i]) / 2, (was[i + 1] + now[i + 1]) / 2));
+    }
+    this.wheels = now;
+  }
+
   /** Moves the chase camera `amount` of the way towards its spot behind the car. */
   private chase(amount: number): void {
-    const { x, z, heading } = this.car;
+    const { x, z } = this.car;
+    // In a drift, look partly along the way the car is sliding, so the view doesn't whip round with the nose.
+    const heading = this.car.heading - (this.car.drift ?? 0) * CAMERA_FOLLOWS_SLIDE;
     const fx = Math.sin(heading), fz = Math.cos(heading);
     // Look forwards when reversing too (but not when just bounced back off something).
     const back = this.car.speed < -0.5 && this.held.brake ? -CAMERA_BACK : CAMERA_BACK;
@@ -443,7 +487,7 @@ export class DriveMode {
   }
 
   private releaseAll(): void {
-    this.held.gas = this.held.brake = this.held.left = this.held.right = false;
+    this.held.gas = this.held.brake = this.held.left = this.held.right = this.held.handbrake = false;
   }
 }
 

@@ -12,6 +12,11 @@ export interface CarState {
   heading: number;
   /** metres per second; negative when reversing */
   speed: number;
+  /**
+   * How far (radians) the car's nose is turned from the way it's actually
+   * moving: 0 when it has grip, more while it slides in a drift.
+   */
+  drift?: number;
 }
 
 export interface CarInput {
@@ -19,6 +24,8 @@ export interface CarInput {
   pedal: number;
   /** -1 = left, 1 = right */
   steer: number;
+  /** the handbrake: the back wheels lock and slide, so the car can whip round in a drift */
+  handbrake?: boolean;
 }
 
 /** About 55 mph on the road. */
@@ -31,13 +38,33 @@ const BRAKING = 18;
 const ROLLING = 1.2;
 /** Full lock turn rate in radians per second, reached at low speed. */
 const TURN_RATE = 2.1;
+/** With the handbrake on, the nose swings round this much faster... */
+const DRIFT_TURN = 1.25;
+/** ...the car slows like this (m/s per second) rather than braking hard... */
+const HANDBRAKE_SLOWING = 2.5;
+/** ...and the way it's moving only slowly follows the nose (per second). */
+const DRIFT_FOLLOW = 1.1;
+/** Once the handbrake is off, the tyres grip again and pull the car straight this quickly (per second). */
+const REGRIP = 3.5;
+/** The handbrake only drifts the car above this speed (m/s); slower, it's just a brake. */
+export const DRIFT_SPEED = 4;
+/** A drift is at most this sideways (radians: about 70°). */
+const MOST_DRIFT = 1.2;
+/** Sliding sideways scrubs off speed: this much per second at a full sideways slide. */
+const SCRUB = 0.3;
 
 /** Moves the car on by `dt` seconds. Returns a new state; the old one is left alone. */
 export function stepCar(car: CarState, input: CarInput, dt: number, onRoad: boolean): CarState {
   const top = onRoad ? TOP_SPEED : OFF_ROAD_TOP_SPEED;
   let speed = car.speed;
   const pedal = clamp(input.pedal, -1, 1);
-  if (pedal > 0) {
+  const sliding = !!input.handbrake && speed > DRIFT_SPEED;
+  if (sliding) {
+    // Back wheels locked: no hard braking, just a steady slowing (the gas still helps a little).
+    speed = Math.max(0, speed - HANDBRAKE_SLOWING * dt + Math.max(0, pedal) * ACCELERATION * 0.4 * dt);
+  } else if (input.handbrake) {
+    speed = Math.sign(speed) * Math.max(0, Math.abs(speed) - BRAKING * dt);
+  } else if (pedal > 0) {
     // Accelerating; if rolling backwards, the brakes come first.
     speed += (speed < 0 ? BRAKING : ACCELERATION * Math.max(0, 1 - speed / top)) * pedal * dt;
   } else if (pedal < 0) {
@@ -52,15 +79,31 @@ export function stepCar(car: CarState, input: CarInput, dt: number, onRoad: bool
   // unless you're on the pedals (e.g. nosed into a wall): then the car can still turn itself away.
   let grip = Math.min(1, Math.abs(speed) / 5) / (1 + Math.abs(speed) / 20);
   if (pedal !== 0) grip = Math.max(grip, 0.3);
+  if (sliding) grip = Math.max(grip, 0.75) * DRIFT_TURN;
   const direction = Math.abs(speed) > 0.5 ? Math.sign(speed) : Math.sign(pedal);
-  const heading = car.heading - clamp(input.steer, -1, 1) * TURN_RATE * grip * direction * dt;
+  const turn = clamp(input.steer, -1, 1) * TURN_RATE * grip * direction * dt;
+  const heading = car.heading - turn;
 
-  return {
-    x: car.x + Math.sin(heading) * speed * dt,
-    z: car.z + Math.cos(heading) * speed * dt,
+  // Drifting: while sliding, the way the car moves lags behind its nose; once
+  // the tyres grip again it pulls back in line.
+  let drift = car.drift ?? 0;
+  if (sliding) {
+    drift = clamp((drift - turn) * Math.exp(-DRIFT_FOLLOW * dt), -MOST_DRIFT, MOST_DRIFT);
+  } else {
+    drift *= Math.exp(-REGRIP * dt);
+    if (Math.abs(drift) < 0.02 || Math.abs(speed) < 1) drift = 0;
+  }
+  if (drift !== 0) speed = Math.sign(speed) * Math.max(0, Math.abs(speed) * (1 - SCRUB * Math.abs(Math.sin(drift)) * dt));
+  const moving = heading - drift;
+
+  const next: CarState = {
+    x: car.x + Math.sin(moving) * speed * dt,
+    z: car.z + Math.cos(moving) * speed * dt,
     heading,
     speed,
   };
+  if (drift !== 0) next.drift = drift;
+  return next;
 }
 
 /**
@@ -74,7 +117,8 @@ export function bump(car: CarState, nx: number, nz: number): CarState {
   const into = -(fx * nx + fz * nz) * Math.sign(car.speed);
   if (into <= 0) return car; // moving away already
   const speed = into > 0.75 ? -car.speed * 0.25 : car.speed * (1 - 0.85 * into);
-  return { ...car, speed };
+  // A knock straightens out any drift.
+  return { x: car.x, z: car.z, heading: car.heading, speed };
 }
 
 /** Miles per hour, for the speedometer. */

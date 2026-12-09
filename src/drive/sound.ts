@@ -1,10 +1,10 @@
 /**
  * Drive mode's sounds, all made in the browser (no sound files): a soft,
- * toy-like engine hum that rises with speed, a thud when you bump into
- * something, a crunch, clang or thunk when you knock something over, chimes
- * for pick-ups and drop-offs, ticks when time is nearly up and a "time's up"
- * tune. Sound is on unless you mute it; the choice is kept
- * on this device only.
+ * toy-like engine hum that rises with speed, a tyre squeal in a drift, a
+ * thud when you bump into something, a crunch, clang or thunk when you knock
+ * something over, chimes for pick-ups and drop-offs, ticks when time is
+ * nearly up and a "time's up" tune. Sound is on unless you mute it; the
+ * choice is kept on this device only.
  */
 
 import type { PropKind } from './smashables';
@@ -34,6 +34,10 @@ export class DriveSound {
   private noise: AudioBuffer | null = null;
   /** When the last thud played, so pushing against a wall doesn't rattle every frame. */
   private lastBump = -Infinity;
+  /** The tyres' squeal in a drift: crackle through a narrow filter, louder the more the car slides. */
+  private screechGain: GainNode | null = null;
+  private screechTone: BiquadFilterNode | null = null;
+  private screechSource: AudioBufferSourceNode | null = null;
   /** When the last crunch played, so a row of fence panels clatters rather than roars. */
   private lastSmash = -Infinity;
 
@@ -60,6 +64,17 @@ export class DriveSound {
     this.engineTone.connect(this.engineGain).connect(this.master!);
     this.engineLow.start();
     this.engineHigh.start();
+    this.screechSource = ctx.createBufferSource();
+    this.screechSource.buffer = this.noiseBuffer(ctx);
+    this.screechSource.loop = true;
+    this.screechTone = ctx.createBiquadFilter();
+    this.screechTone.type = 'bandpass';
+    this.screechTone.frequency.value = 1800;
+    this.screechTone.Q.value = 8;
+    this.screechGain = ctx.createGain();
+    this.screechGain.gain.value = 0;
+    this.screechSource.connect(this.screechTone).connect(this.screechGain).connect(this.master!);
+    this.screechSource.start();
   }
 
   /** Fades the engine out and lets the browser rest its audio. */
@@ -70,7 +85,9 @@ export class DriveSound {
     engineGain.gain.setTargetAtTime(0, ctx.currentTime, 0.08);
     engineLow!.stop(ctx.currentTime + 0.5);
     engineHigh!.stop(ctx.currentTime + 0.5);
+    this.screechSource?.stop(ctx.currentTime + 0.5);
     this.engineGain = this.engineLow = this.engineHigh = this.engineTone = null;
+    this.screechGain = this.screechTone = this.screechSource = null;
     setTimeout(() => { if (!this.engineGain) void ctx.suspend(); }, 600);
   }
 
@@ -95,6 +112,15 @@ export class DriveSound {
     this.engineHigh!.frequency.setTargetAtTime(pitch * 2.01, t, 0.05);
     this.engineTone!.frequency.setTargetAtTime(300 + volume * 700, t, 0.05);
     this.engineGain.gain.setTargetAtTime(volume * 0.22, t, 0.05);
+  }
+
+  /** Every frame: the tyres squeal while the car drifts (`amount` 0 for none, up to 1 for a big slide). */
+  screech(amount: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.screechGain) return;
+    const t = ctx.currentTime;
+    this.screechGain.gain.setTargetAtTime(amount * 0.7, t, 0.06);
+    this.screechTone!.frequency.setTargetAtTime(1600 + amount * 700, t, 0.06);
   }
 
   /** A soft thud, louder for a harder bump (`strength` 0 to 1). */
