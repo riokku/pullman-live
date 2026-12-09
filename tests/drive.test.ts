@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { MapRoad } from '../src/data';
-import { mph, OFF_ROAD_TOP_SPEED, REVERSE_TOP_SPEED, stepCar, TOP_SPEED, type CarInput, type CarState } from '../src/drive/car';
+import { bump, mph, OFF_ROAD_TOP_SPEED, REVERSE_TOP_SPEED, stepCar, TOP_SPEED, type CarInput, type CarState } from '../src/drive/car';
 import { RoadIndex } from '../src/drive/roads';
+import { BuildingIndex, pushOutOfCircle } from '../src/drive/obstacles';
 
 const still: CarState = { x: 0, z: 0, heading: 0, speed: 0 };
 
@@ -37,6 +38,8 @@ describe('car handling', () => {
 
   it('only turns when moving, right towards -x and left towards +x', () => {
     expect(drive(still, { pedal: 0, steer: 1 }, 1).heading).toBe(0);
+    // On the gas but held still (nosed into a wall), it can still turn away.
+    expect(stepCar(still, { pedal: 1, steer: 1 }, 0.1, true).heading).toBeLessThan(0);
     const right = drive({ ...still, speed: 10 }, { pedal: 0.5, steer: 1 }, 1);
     const left = drive({ ...still, speed: 10 }, { pedal: 0.5, steer: -1 }, 1);
     expect(right.x).toBeLessThan(-1);
@@ -81,5 +84,46 @@ describe('RoadIndex', () => {
     // A road down by the river passes under it, not up onto it.
     expect(bridged.bridgeDeckAt(50, 0, 0.5)).toBeNull();
     expect(index.bridgeDeckAt(50, 0)).toBeNull();
+  });
+});
+
+describe('bumping into things', () => {
+  // A 20 m square building from (0,0) to (20,20).
+  const square = [0, 0, 20, 0, 20, 20, 0, 20, 0, 0];
+  const buildings = new BuildingIndex([{ p: square }]);
+
+  it('leaves a car alone when it is clear of the building', () => {
+    expect(buildings.push(-5, 10, 1.2)).toBeNull();
+    expect(buildings.push(40, 40, 1.2)).toBeNull();
+  });
+
+  it('pushes a car touching a wall back out to just touching it', () => {
+    const push = buildings.push(-0.5, 10, 1.2)!;
+    expect(push.nx).toBeCloseTo(-1);
+    expect(-0.5 + push.dx).toBeCloseTo(-1.2);
+  });
+
+  it('gets a car out even when it ends up inside, by the nearest wall', () => {
+    const push = buildings.push(18, 10, 1.2)!; // 2 m in from the east wall
+    expect(push.nx).toBeCloseTo(1);
+    expect(18 + push.dx).toBeCloseTo(21.2);
+  });
+
+  it('keeps cars apart', () => {
+    expect(pushOutOfCircle(0, 0, 1, { x: 5, z: 0, r: 2 })).toBeNull();
+    const push = pushOutOfCircle(0, 0, 1, { x: 2, z: 0, r: 2 })!;
+    expect(push.nx).toBeCloseTo(-1);
+    expect(push.dx).toBeCloseTo(-1);
+  });
+
+  it('bounces back from a head-on hit, and keeps going when it only scrapes', () => {
+    const fast: CarState = { x: 0, z: 0, heading: 0, speed: 20 }; // heading +z
+    const headOn = bump(fast, 0, -1); // a wall facing back at the car
+    expect(headOn.speed).toBeLessThan(0);
+    expect(headOn.speed).toBeGreaterThan(-10);
+    const scrape = bump({ ...fast, heading: Math.PI / 2 - 0.2 }, 0, -1); // nearly along the wall
+    expect(scrape.speed).toBeGreaterThan(10);
+    expect(scrape.speed).toBeLessThan(20);
+    expect(bump(fast, 0, 1).speed).toBe(20); // the wall is behind: driving away is fine
   });
 });
