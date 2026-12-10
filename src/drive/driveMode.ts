@@ -4,6 +4,7 @@ import type { Terrain } from '../terrain';
 import { bump, DRIFT_SPEED, glide, mph, stepCar, type CarInput, type CarState } from './car';
 import { grounded, stepAir, type Air } from './air';
 import { SkidMarks } from './skidMarks';
+import { Puffs } from './puffs';
 import { pushOutOfCircle, type BuildingIndex, type Circle, type Push } from './obstacles';
 import type { RoadIndex } from './roads';
 import { seededRandom } from '../random';
@@ -47,6 +48,18 @@ const CLEARS = 1;
 const NOTICEABLE_AIR = 0.25;
 /** ...and after this long, a "big air" message. */
 const BIG_AIR = 0.6;
+/** At full speed the view widens by this much (degrees), for a sense of speed... */
+const SPEED_FOV = 9;
+/** ...reached at this speed (m/s, about 60 mph), whichever car you're in. */
+const FOV_FULL = 27;
+/** Tyre smoke puffs per second at a full slide... */
+const SMOKE_RATE = 40;
+/** ...dust puffs per second, kicked up when driving fast off the road... */
+const DUST_RATE = 24;
+/** ...from this speed (m/s, about 9 mph)... */
+const DUST_FROM = 4;
+/** ...in this colour. */
+const DUST = '#d8ccae';
 /** How much of a jump's height the chase camera rises with. */
 const CAMERA_RISES = 0.35;
 /** The chase camera looks this share of the way from the car's nose to where it's actually going in a drift. */
@@ -72,6 +85,11 @@ export class DriveMode {
   private car: CarState = { x: 0, z: 0, heading: 0, speed: 0 };
   private readonly held: Held = { gas: false, brake: false, left: false, right: false, handbrake: false };
   private readonly skids = new SkidMarks();
+  private readonly puffs = new Puffs();
+  /** Puffs owed but not yet made (they come a whole one at a time). */
+  private puffsDue = 0;
+  /** The camera's usual view angle, put back when driving stops. */
+  private usualFov = 45;
   /** Where the back wheels were last frame, while leaving tyre marks. */
   private wheels: [number, number, number, number] | null = null;
   private readonly mesh: THREE.Mesh;
@@ -191,7 +209,9 @@ export class DriveMode {
     this.active = true;
     this.controls.enabled = false;
     this.controls.autoRotate = false;
-    this.scene.add(this.mesh, this.markers.group, this.skids.mesh);
+    this.scene.add(this.mesh, this.markers.group, this.skids.mesh, this.puffs.mesh);
+    this.usualFov = this.camera.fov;
+    this.sound.useCar(this.carInfo.kind, this.carInfo.handling.topSpeed);
     if (this.scenery) this.scene.add(this.scenery.group);
     this.newRound();
     this.sound.start();
@@ -207,8 +227,11 @@ export class DriveMode {
     if (!this.active) return;
     this.active = false;
     this.releaseAll();
-    this.scene.remove(this.mesh, this.markers.group, this.skids.mesh);
+    this.scene.remove(this.mesh, this.markers.group, this.skids.mesh, this.puffs.mesh);
     this.skids.clear();
+    this.puffs.clear();
+    this.camera.fov = this.usualFov;
+    this.camera.updateProjectionMatrix();
     this.wheels = null;
     this.sound.screech(0);
     if (this.scenery) {
@@ -268,6 +291,9 @@ export class DriveMode {
     this.fly(dt);
     this.placeCar();
     this.leaveTyreMarks();
+    this.kickUpPuffs(dt, onRoad);
+    this.puffs.update(dt);
+    this.widenView(dt);
     // The rest of the map (detail, traffic, shadows) centres on the view's target, so keep it on the car.
     this.controls.target.copy(this.mesh.position);
     this.chase(1 - Math.exp(-dt * 5));
@@ -450,6 +476,7 @@ export class DriveMode {
     this.shake = Math.max(this.shake, 0.25 + strength * 0.5);
     this.sound.bump(0.3 + strength * 0.7);
     this.car = { ...this.car, speed: this.car.speed * (1 - 0.15 * strength) };
+    this.landingDust(strength);
     if (landed.airtime >= BIG_AIR && this.clock >= this.newsUntil) {
       this.news = `🛫 Big air! ${landed.airtime.toFixed(1)} s`;
       this.newsUntil = this.clock + 2;
@@ -497,6 +524,60 @@ export class DriveMode {
       for (const i of [0, 2]) this.skids.add(was[i], was[i + 1], now[i], now[i + 1], this.groundAt((was[i] + now[i]) / 2, (was[i + 1] + now[i + 1]) / 2));
     }
     this.wheels = now;
+  }
+
+  /** Tyre smoke from the back wheels in a drift, and dust when driving fast off the road. */
+  private kickUpPuffs(dt: number, onRoad: boolean): void {
+    if (this.air.flying) return;
+    const { x, z, heading, drift = 0, speed } = this.car;
+    const fast = Math.abs(speed);
+    const smoke = fast > DRIFT_SPEED && Math.abs(drift) >= MARKS_FROM ? Math.min(1, Math.abs(drift) / 0.6) : 0;
+    const dust = !onRoad && fast > DUST_FROM ? Math.min(1, fast / 12) : 0;
+    // Never a burst of catch-up puffs after a slow frame.
+    this.puffsDue = Math.min(4, this.puffsDue + (smoke * SMOKE_RATE + dust * DUST_RATE) * dt);
+    if (this.puffsDue < 1) return;
+    const fx = Math.sin(heading), fz = Math.cos(heading);
+    const bx = x - fx * REAR_AXLE, bz = z - fz * REAR_AXLE;
+    // Puffs are flung a little along the way the car is moving, then hang in the air behind it.
+    const moving = heading - drift;
+    const mx = Math.sin(moving) * speed * 0.2, mz = Math.cos(moving) * speed * 0.2;
+    for (; this.puffsDue >= 1; this.puffsDue--) {
+      const side = Math.random() < 0.5 ? 1 : -1;
+      const wx = bx + fz * WHEEL_TRACK * side, wz = bz - fx * WHEEL_TRACK * side;
+      const isSmoke = Math.random() * (smoke + dust) < smoke;
+      this.puffs.add({
+        x: wx + (Math.random() - 0.5) * 0.4, y: this.groundAt(wx, wz) + 0.3, z: wz + (Math.random() - 0.5) * 0.4,
+        vx: mx + (Math.random() - 0.5) * 1.5, vy: 0.5 + Math.random() * 0.6, vz: mz + (Math.random() - 0.5) * 1.5,
+        size: (isSmoke ? 1.2 : 1) + Math.random() * 0.6, life: isSmoke ? 1 : 0.75,
+        colour: isSmoke ? '#ececec' : DUST,
+      });
+    }
+  }
+
+  /** A ring of dust where the car lands a jump, bigger for a harder landing (`strength` 0 to 1). */
+  private landingDust(strength: number): void {
+    const { x, z } = this.car;
+    const ground = this.groundAt(x, z);
+    const count = 8 + Math.round(strength * 8);
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+      const out = 2.5 + strength * 3 + Math.random();
+      this.puffs.add({
+        x: x + Math.sin(angle) * 1.4, y: ground + 0.25, z: z + Math.cos(angle) * 1.4,
+        vx: Math.sin(angle) * out, vy: 0.4 + Math.random() * 0.5, vz: Math.cos(angle) * out,
+        size: 1.1 + strength + Math.random() * 0.5, life: 0.9, colour: DUST,
+      });
+    }
+  }
+
+  /** The view widens a little as the car goes faster, so speed feels like speed. */
+  private widenView(dt: number): void {
+    const pace = Math.min(1, Math.abs(this.car.speed) / FOV_FULL);
+    const wanted = this.usualFov + SPEED_FOV * pace ** 1.5;
+    const fov = this.camera.fov + (wanted - this.camera.fov) * (1 - Math.exp(-dt * 3));
+    if (Math.abs(fov - this.camera.fov) < 0.01) return;
+    this.camera.fov = fov;
+    this.camera.updateProjectionMatrix();
   }
 
   /** Moves the chase camera `amount` of the way towards its spot behind the car. */
@@ -567,6 +648,7 @@ export class DriveMode {
       this.bestScore = new BestScore(undefined, bestKeyFor(kind));
       this.mesh.geometry.dispose();
       this.mesh.geometry = carShape(kind);
+      this.sound.useCar(kind, info.handling.topSpeed);
       saveChoice(kind);
     }
     this.news = this.carWords();
