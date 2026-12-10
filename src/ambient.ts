@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { MapData } from './data';
 import { seededRandom } from './random';
 import { tiltOnGround } from './groundTilt';
+import { Busyness, crowdShare, drawsOf, pickWeighted } from './busyness';
 import { paintByInstance } from './trafficCars';
 import type { Terrain } from './terrain';
 import { freshShove, giveWay, knockOn, reactTo, settle, settled, shaken, type Crash, type Honk, type PlayerCar, type ReactiveTraffic, type Shove } from './drive/traffic';
@@ -11,8 +12,13 @@ import { freshShove, giveWay, knockOn, reactTo, settle, settled, shaken, type Cr
 class Network {
   readonly xz: number[] = [];
   readonly next: number[][] = [];
+  /** how much each way on from a point is preferred (parallel to `next`): more for main roads */
+  readonly preferred: number[][] = [];
+  /** how busy the town is at each point, 0 to 1 (see `busyness.ts`) */
+  busy = new Float32Array(0);
 
-  constructor(lines: number[][]) {
+  /** `lines`, each preferred `preference[i]` times as much as a line with 1 (all 1 if not given). */
+  constructor(lines: number[][], preference?: number[]) {
     const index = new Map<string, number>();
     const node = (x: number, z: number) => {
       const key = `${x},${z}`;
@@ -22,20 +28,30 @@ class Network {
         index.set(key, i);
         this.xz.push(x, z);
         this.next.push([]);
+        this.preferred.push([]);
       }
       return i;
     };
-    for (const p of lines) {
+    lines.forEach((p, line) => {
+      const liked = preference?.[line] ?? 1;
       let prev = -1;
       for (let i = 0; i < p.length; i += 2) {
         const n = node(p[i], p[i + 1]);
         if (prev >= 0 && prev !== n) {
           this.next[prev].push(n);
+          this.preferred[prev].push(liked);
           this.next[n].push(prev);
+          this.preferred[n].push(liked);
         }
         prev = n;
       }
-    }
+    });
+  }
+
+  /** Notes how busy the town is at each point. */
+  measure(busyness: Busyness): void {
+    this.busy = new Float32Array(this.next.length);
+    for (let i = 0; i < this.next.length; i++) this.busy[i] = busyness.at(this.xz[i * 2], this.xz[i * 2 + 1]);
   }
 }
 
@@ -55,6 +71,8 @@ interface Walker {
   pitch: number;
   /** not looking, for this stretch of street: drives on regardless of other traffic, and may bump into it */
   dozy: boolean;
+  /** gone for now (somewhere else in town): not shown, until it's needed around the view again */
+  away: boolean;
 }
 
 /** Only cars this close to the car you drive react to it (metres)... */
@@ -64,6 +82,14 @@ const QUEUE_WITHIN = 70;
 /** Cars lean with the land this far ahead and behind their middle, and to each side (metres). */
 const CAR_HALF_LENGTH = 1.8;
 const CAR_HALF_WIDTH = 0.8;
+/** Even the quietest street or path is this much as likely to be picked as a busy one... */
+const QUIET_FLOOR = 0.12;
+/** ...and new arrivals try this many spots, keeping the first that passes a roll against how busy it is. */
+const ARRIVAL_TRIES = 12;
+/** Around the view, the area counted for how busy it is is refreshed when the view moves this share of its size. */
+const RECOUNT_AFTER = 0.2;
+/** Over the number wanted, one beyond this share of the way to the edge leaves at its next corner, if the corner is quiet. */
+const LEAVE_BEYOND = 0.5;
 /** On each stretch of street, a car has this chance of not looking (and may bump into another car). */
 const DOZY_CHANCE = 0.1;
 /** Bumps between cars are gentler than the physics alone would make them. */
@@ -110,6 +136,13 @@ class Wanderers {
   private nextHonk = 0;
   /** How many times cars have bumped into each other, for checking. */
   bumps = 0;
+  /** The points near the view, and how busy they are on average (refreshed as the view moves). */
+  private nearby: number[] = [];
+  private nearbyBusy = 0;
+  private readonly nearbyFrom = { x: Infinity, z: Infinity, radius: 0 };
+  /** How many are shown around the view now, and how many are wanted there. */
+  private here = 0;
+  private wanted = 0;
 
   constructor(
     private readonly net: Network,
@@ -133,7 +166,7 @@ class Wanderers {
       const to = net.next[from][Math.floor(this.rand() * net.next[from].length)];
       const w: Walker = {
         from, to, along: 0, length: 0, speed: speed[0] + this.rand() * (speed[1] - speed[0]), heading: 0, age: 1,
-        pace: 1, aside: 0, honkAfter: 0, pitch: 0.85 + this.rand() * 0.3, dozy: false,
+        pace: 1, aside: 0, honkAfter: 0, pitch: 0.85 + this.rand() * 0.3, dozy: false, away: true,
       };
       this.startEdge(w, from, to);
       w.along = this.rand() * w.length;
@@ -187,21 +220,48 @@ class Wanderers {
     return Math.atan2(xz[w.to * 2] - xz[w.from * 2], xz[w.to * 2 + 1] - xz[w.from * 2 + 1]);
   }
 
-  /** Moves someone who wandered too far to a random spot near the middle of the view. */
-  private respawn(w: Walker, cx: number, cz: number, radius: number): void {
-    const xz = this.net.xz;
-    for (let tries = 0; tries < 40; tries++) {
-      const n = Math.floor(this.rand() * this.net.next.length);
-      if (!this.net.next[n].length || Math.hypot(xz[n * 2] - cx, xz[n * 2 + 1] - cz) > radius) continue;
-      this.startEdge(w, n, this.net.next[n][Math.floor(this.rand() * this.net.next[n].length)]);
-      w.along = this.rand() * w.length;
-      w.heading = this.edgeHeading(w);
-      w.age = 0;
-      w.pace = 1;
-      w.aside = 0;
-      w.shove = undefined;
-      return;
+  /** How likely a point is to be picked, for how busy it is: from `QUIET_FLOOR` on a quiet street to 1 at the busiest. */
+  private liking(n: number): number {
+    return QUIET_FLOOR + (1 - QUIET_FLOOR) * this.net.busy[n];
+  }
+
+  /** Notes the points near the view and how busy they are, when the view has moved enough. */
+  private countNearby(cx: number, cz: number, radius: number): void {
+    const from = this.nearbyFrom;
+    if (Math.hypot(cx - from.x, cz - from.z) < radius * RECOUNT_AFTER && Math.abs(radius - from.radius) < radius * RECOUNT_AFTER) return;
+    from.x = cx; from.z = cz; from.radius = radius;
+    const xz = this.net.xz, busy = this.net.busy;
+    this.nearby = [];
+    let total = 0;
+    for (let n = 0; n < this.net.next.length; n++) {
+      if (!this.net.next[n].length || Math.abs(xz[n * 2] - cx) > radius || Math.abs(xz[n * 2 + 1] - cz) > radius) continue;
+      this.nearby.push(n);
+      total += busy[n];
     }
+    this.nearbyBusy = this.nearby.length ? total / this.nearby.length : 0;
+  }
+
+  /** Brings someone back, to a spot near the view: more likely a busy one. */
+  private arrive(w: Walker): void {
+    const nearby = this.nearby;
+    if (!nearby.length) return;
+    let n = nearby[Math.floor(this.rand() * nearby.length)];
+    for (let tries = 1; tries < ARRIVAL_TRIES && this.rand() > this.liking(n); tries++) n = nearby[Math.floor(this.rand() * nearby.length)];
+    this.startEdge(w, n, this.net.next[n][Math.floor(this.rand() * this.net.next[n].length)]);
+    w.along = this.rand() * w.length;
+    w.heading = this.edgeHeading(w);
+    w.age = 0;
+    w.pace = 1;
+    w.aside = 0;
+    w.shove = undefined;
+    w.away = false;
+  }
+
+  /** At a corner, which way on: any way but back (unless it's a dead end), busier ways and main roads more likely. */
+  private wayOn(w: Walker): number {
+    const ways = this.net.next[w.to], preferred = this.net.preferred[w.to];
+    const weights = ways.map((n, k) => (n === w.from && ways.length > 1 ? 0 : this.liking(n) * preferred[k]));
+    return ways[pickWeighted(weights, this.rand())] ?? w.from;
   }
 
   /** Moves everyone along, keeping them within `radius` metres of (cx, cz), where you're looking. */
@@ -210,15 +270,29 @@ class Wanderers {
     const shown = Math.round(this.walkers.length * this.active);
     this.clock += dt;
     this.findBlockers(shown);
+    // How many to show around the view, for how busy it is; arrivals top it up a few at a time.
+    this.countNearby(cx, cz, radius * 0.95);
+    this.wanted = Math.round(shown * crowdShare(this.nearbyBusy));
+    // (Counted as of last frame.)
+    let arrivals = Math.ceil(Math.max(0, this.wanted - this.here) * Math.min(1, dt * 2));
+    let over = this.here - this.wanted;
+    this.here = 0;
     this.walkers.forEach((w, i) => {
+      if (w.away && i < shown && arrivals > 0) { this.arrive(w); arrivals--; }
+      if (w.away || i >= shown) { this.hide(i); return; }
       w.age += dt;
       w.along += w.speed * w.pace * dt;
       while (w.along >= w.length) {
         const left = w.along - w.length;
-        // At a junction, carry on any way but back, unless it's a dead end.
-        const options = this.net.next[w.to].filter((n) => n !== w.from);
-        const next = options.length ? options[Math.floor(this.rand() * options.length)] : w.from;
-        this.startEdge(w, w.to, next);
+        // Over the number wanted around the view, one well out from the middle leaves at a quiet corner.
+        if (over > 0 && this.rand() > this.liking(w.to)
+          && Math.hypot(xz[w.to * 2] - cx, xz[w.to * 2 + 1] - cz) > radius * LEAVE_BEYOND) {
+          over--;
+          w.away = true;
+          this.hide(i);
+          return;
+        }
+        this.startEdge(w, w.to, this.wayOn(w));
         w.along = left;
       }
       const t = w.along / w.length;
@@ -227,7 +301,13 @@ class Wanderers {
       // Right-hand side of the direction of travel (x east, z south), pulled over to the kerb if it's making way.
       const right = this.keepRight + w.aside;
       const laneX = ax + (bx - ax) * t - dz * this.keepRight, laneZ = az + (bz - az) * t + dx * this.keepRight;
-      if (Math.abs(laneX - cx) > radius || Math.abs(laneZ - cz) > radius) this.respawn(w, cx, cz, radius * 0.95);
+      // Wandered out of the area around the view: gone, until it's needed again.
+      if (Math.abs(laneX - cx) > radius || Math.abs(laneZ - cz) > radius) {
+        w.away = true;
+        this.hide(i);
+        return;
+      }
+      this.here++;
       const target = Math.atan2(dx, dz);
       let turn = target - w.heading;
       turn = Math.atan2(Math.sin(turn), Math.cos(turn));
@@ -244,12 +324,23 @@ class Wanderers {
         this.q.setFromAxisAngle(this.up, heading);
       }
       // New arrivals grow in, rather than popping into view.
-      this.s.setScalar(i < shown ? Math.min(1, w.age * 1.5) : 0);
+      this.s.setScalar(Math.min(1, w.age * 1.5));
       this.spots.set([this.p.x, this.p.y, this.p.z, heading, this.s.x], i * 5);
       this.meshes[this.look[i]].setMatrixAt(this.slot[i], this.m.compose(this.p, this.q, this.s));
     });
     for (const mesh of this.meshes) mesh.instanceMatrix.needsUpdate = true;
     if (this.player) this.knockOnwards(shown);
+  }
+
+  /** Hides number `i` (gone, or not out at this time of day), where it was. */
+  private hide(i: number): void {
+    this.spots[i * 5 + 4] = 0;
+    this.meshes[this.look[i]].setMatrixAt(this.slot[i], this.m.makeScale(0, 0, 0));
+  }
+
+  /** How many are shown around the view, and how many are wanted there for how busy it is (for checking). */
+  get crowd(): { here: number; wanted: number; busy: number } {
+    return { here: this.here, wanted: this.wanted, busy: this.nearbyBusy };
   }
 
   /** Knocked cars sliding into other cars shove those along too, rather than passing through them. */
@@ -473,6 +564,9 @@ class CarLights {
   }
 }
 
+/** At a corner, cars are this many times as likely to take a main road as a side street (as busy). */
+const MAIN_ROAD_PREFERRED = 2;
+
 const CAR_COLOURS = ['#d9d9d9', '#f4f4f4', '#2f3338', '#7d8590', '#a8323e', '#2d5fa8', '#6d7f56', '#c9a24b', '#4a4f57'];
 const CLOTHES = ['#3c6e9f', '#b84a4a', '#4f8a5b', '#d1a43a', '#6b5b95', '#2f3338', '#9fb3c8', '#c46f3c', '#981e32'];
 
@@ -487,13 +581,19 @@ export class AmbientLife implements ReactiveTraffic {
   private readonly lights: CarLights;
 
   constructor(map: MapData, private readonly terrain: Terrain, light: boolean) {
-    const carCount = light ? 90 : 200;
-    const streets = map.roads.filter((r) => r.k === 'major' || r.k === 'minor').map((r) => r.p);
+    const carCount = light ? 80 : 180;
+    const streets = map.roads.filter((r) => r.k === 'major' || r.k === 'minor');
     const paths = map.roads.filter((r) => r.k === 'path').map((r) => r.p);
-    this.cars = new Wanderers(new Network(streets), carGeometry(), CAR_COLOURS, carCount, [7, 13], 2.2, 0.3, terrain);
+    // Cars and people gather where the town is busy (see `busyness.ts`), and cars keep to the main roads more.
+    const busyness = new Busyness(drawsOf(map));
+    const streetNet = new Network(streets.map((r) => r.p), streets.map((r) => (r.k === 'major' ? MAIN_ROAD_PREFERRED : 1)));
+    const pathNet = new Network(paths);
+    streetNet.measure(busyness);
+    pathNet.measure(busyness);
+    this.cars = new Wanderers(streetNet, carGeometry(), CAR_COLOURS, carCount, [7, 13], 2.2, 0.3, terrain);
     this.cars.giveWay = true;
     this.cars.tilt = true;
-    this.people = new Wanderers(new Network(paths), personGeometry(), CLOTHES, light ? 90 : 220, [1.0, 1.6], 0.6, 0.05, terrain);
+    this.people = new Wanderers(pathNet, personGeometry(), CLOTHES, light ? 80 : 190, [1.0, 1.6], 0.6, 0.05, terrain);
     this.group.add(this.cars.group, this.people.group);
     this.lights = new CarLights(carCount);
     this.group.add(this.lights.points);
