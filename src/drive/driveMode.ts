@@ -15,6 +15,7 @@ import { BestScore, bestKeyFor } from './best';
 import { keptAfter, meet, PROPS } from './smashables';
 import { carOf, CARS, type CarInfo, type CarKind } from './cars';
 import { carShape } from './carShapes';
+import { loadCarModel } from './carModels';
 import type { Scenery, Thing } from './scenery';
 
 /** The chase camera sits this far behind the car and this high above it. */
@@ -192,6 +193,7 @@ export class DriveMode {
     this.controls.enabled = false;
     this.controls.autoRotate = false;
     this.scene.add(this.mesh, this.markers.group, this.skids.mesh);
+    this.showModel(this.carInfo.kind);
     if (this.scenery) this.scene.add(this.scenery.group);
     this.newRound();
     this.sound.start();
@@ -567,11 +569,25 @@ export class DriveMode {
       this.bestScore = new BestScore(undefined, bestKeyFor(kind));
       this.mesh.geometry.dispose();
       this.mesh.geometry = carShape(kind);
+      this.showModel(kind);
       saveChoice(kind);
     }
     this.news = this.carWords();
     this.newsUntil = this.clock + 4;
     this.showCarButtons();
+  }
+
+  /**
+   * Swaps the stand-in shape for the car's Blender model once it has loaded, if you're still in
+   * that car. Only the picture changes: bumping still uses the car's two circles.
+   */
+  private showModel(kind: CarKind): void {
+    loadCarModel(kind).then((model) => {
+      if (!model) return;
+      if (this.carInfo.kind !== kind) { model.dispose(); return; }
+      this.mesh.geometry.dispose();
+      this.mesh.geometry = model;
+    }).catch((err: unknown) => console.error('The car model could not load; keeping the simple shape', err));
   }
 
   /** The car you're in, and its best round so far. */
