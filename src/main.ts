@@ -36,6 +36,7 @@ import { Seasons, seasonFor } from './seasons';
 import { SunShadows } from './sunShadows';
 import { buildStreetNames } from './streetNames';
 import { AmbientLife } from './ambient';
+import { loadPropModels } from './drive/propModels';
 import { loadTrafficLooks } from './trafficCars';
 import { addWaterShimmer, Birds, DETAIL_TIME } from './details';
 import { pullmanNow } from './transit/schedule';
@@ -48,6 +49,8 @@ import { RoadIndex } from './drive/roads';
 import { BuildingIndex, vehicleCircles } from './drive/obstacles';
 import type { VehicleCircle } from './drive/traffic';
 import { passengerSpots } from './drive/places';
+import { HolidayDecorations, holidayPreview } from './holidays';
+import { connectedPads, PadReader } from './drive/gamepad';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -148,6 +151,7 @@ async function start(): Promise<void> {
   let streetNames: THREE.Mesh | null = null;
   let ambient: AmbientLife | null = null;
   let birds: Birds | null = null;
+  let holidays: HolidayDecorations | null = null;
   afterFirstView.push(
     // Makes tapping buildings quick. The landmark models rebuild it when they arrive.
     () => { if (!buildings.mesh.geometry.boundsTree) buildings.mesh.geometry.computeBoundsTree(); },
@@ -167,6 +171,15 @@ async function start(): Promise<void> {
       birds = new Birds(terrain);
       scene.add(birds.mesh);
       if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { birds });
+    },
+    () => {
+      // Holiday touches by Pullman's date (December lights, snowmen and a big tree), or as previewed with ?holiday=.
+      holidays = new HolidayDecorations(map.buildings, map.roads, terrain,
+        (x, z) => !driveRoads.onRoad(x, z) && driveBuildings.tallestAt(x, z) === 0, lightScale, holidayPreview(location.search));
+      scene.add(holidays.group);
+      const festive = holidays;
+      drive.festive = () => festive;
+      if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { holidays });
     },
   );
 
@@ -370,12 +383,20 @@ async function start(): Promise<void> {
   drive.places = passengerSpots(map, driveRoads, driveBuildings);
   // Trees and made-up street things (fences, mailboxes, bins, signs, cones) to knock over, placed the first time someone drives.
   let scenery: Scenery | null = null;
+  let propModelsAsked = false;
   const sceneryForDriving = () => {
     scenery ??= new Scenery(forest, placeStreetProps(
       map.roads,
       (x, z) => !driveRoads.onRoad(x, z) && driveBuildings.tallestAt(x, z) === 0,
       (x, z, nx, nz) => [6, 10, 15, 20].some((d) => driveBuildings.tallestAt(x + nx * d, z + nz * d) > 0),
     ), (x, z) => terrain.heightAt(x, z));
+    if (!propModelsAsked) {
+      // The street things' Blender models in place of the simple shapes, once they've downloaded.
+      propModelsAsked = true;
+      const street = scenery;
+      loadPropModels().then((models) => street.useModels(models))
+        .catch((err: unknown) => console.error("The street things' models could not load; keeping the simple shapes", err));
+    }
     return scenery;
   };
   // The made-up traffic and the buses are things to bump into too.
@@ -410,6 +431,8 @@ async function start(): Promise<void> {
     drive.start();
   };
   document.getElementById('drive-button')!.addEventListener('click', startDriving);
+  // On the map, Menu / Options on a game controller starts driving too (in drive mode, the controller drives: see gamepad.ts).
+  const mapPad = new PadReader();
   drive.onStop = () => {
     if (location.hash === '#drive') history.replaceState(null, '', location.pathname + location.search);
   };
@@ -535,6 +558,7 @@ async function start(): Promise<void> {
       drive.surface = roadNow();
       drive.update(dt);
     } else {
+      if (mapPad.read(connectedPads())?.actions.includes('start')) startDriving();
       keyboard.update(dt);
       follower.beforeControls(dt);
       controls.update();
@@ -550,6 +574,7 @@ async function start(): Promise<void> {
     const viewDistance = camera.position.distanceTo(controls.target);
     ambient?.update(dt, pullmanNow(dayNight.time).seconds / 3600, controls.target, viewDistance, dayNight.night);
     birds?.update(dt, controls.target, viewDistance, 1 - dayNight.night);
+    holidays?.update(dayNight.time, dayNight.night, dt);
     renderer.render(scene, camera);
     if (++frames > 2) afterFirstView.shift()?.();
   });

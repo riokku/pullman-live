@@ -5,7 +5,7 @@ import { bump, DRIFT_SPEED, easeSteer, glide, mph, stepCar, type CarInput, type 
 import { grounded, stepAir, type Air } from './air';
 import { SkidMarks } from './skidMarks';
 import { Puffs } from './puffs';
-import { Headlights } from './headlights';
+import { Headlights, standInLamps, type LampSpots } from './headlights';
 import { DRY, surfaceTip, type Surface } from './roadSurface';
 import { pushOutOfCircle, type BuildingIndex, type Push } from './obstacles';
 import { crashInto, honkLoudness, type ReactiveTraffic, type VehicleCircle } from './traffic';
@@ -23,9 +23,11 @@ import { CAR_MODELS, loadCarModel } from './carModels';
 import { CarDamage, smokiness, type Hurt } from './damage';
 import { Debris } from './debris';
 import type { Scenery, Thing } from './scenery';
+import type { FestiveThings } from '../holidays';
 import { Chatter, GREET_EVERY, SHOUT_EVERY, streetShout, type Moment } from './chatter';
 import { SpeechBubble } from './speechBubble';
 import { FreeDriveTally } from './freeDrive';
+import { connectedPads, PadReader, type PadState } from './gamepad';
 
 /** The chase camera sits this far behind the car and this high above it. */
 const CAMERA_BACK = 13;
@@ -121,6 +123,16 @@ const BUBBLE_OVER_CAR = 2.6;
 const BUBBLE_OVER_WALKER = 2.3;
 /** People out walking further than this (metres) don't notice you. */
 const NOTICED_WITHIN = 9;
+/** Snowmen burst into this many lumps of snow... */
+const SNOW_LUMPS = 14;
+/** ...and the car keeps this share of its speed. */
+const KEPT_AFTER_SNOWMAN = 0.93;
+const SNOW = '#f4f7fb';
+/** What the hint line says once you drive with a controller. */
+const PAD_HINT = '🎮 Stick or D-pad steer · RT/R2 go · LT/L2 brake · B/○ drift · Y/△ free drive · LB/L1 car · View/Create stop';
+/** Pulling the brake trigger past this, while steering past this, at speed, drifts (as Brake + steer does on the keyboard). */
+const PAD_BRAKE_DRIFT = 0.5;
+const PAD_STEER_DRIFT = 0.3;
 /** How much of a jump's height the chase camera rises with. */
 const CAMERA_RISES = 0.35;
 /** The chase camera looks this share of the way from the car's nose to where it's actually going in a drift. */
@@ -141,6 +153,8 @@ export class DriveMode {
   places: Spot[] = [];
   /** Other cars and buses near a spot, as circles to bump into. */
   traffic?: (x: number, z: number, within: number) => VehicleCircle[];
+  /** The holiday decorations, while they're up: snowmen to smash and a big tree to bump off (see `holidays.ts`). */
+  festive?: () => FestiveThings | null;
   /** The made-up traffic, if there is any yet: it reacts to you, gets shoved and honks. */
   reactive?: () => ReactiveTraffic | null;
   /** Half the drawing height in device pixels, so the car's lamps stay the right size. */
@@ -157,6 +171,8 @@ export class DriveMode {
   private beamAdded = false;
   /** How far the car's nose and tail reach from its middle (metres), for placing its lamps. */
   private ends = { front: 2.2, back: 2.2 };
+  /** Where the car's lamps are, for their glow: the model's own, or at the stand-in's nose and tail. */
+  private lamps: LampSpots = standInLamps(2.2, 2.2);
   /** When a bus may next honk at you (on the drive's clock). */
   private busHonkAfter = 0;
   /** Trees and garden fences: small ones get knocked over, big trees are bumped off. */
@@ -196,6 +212,11 @@ export class DriveMode {
   private readonly panel: HTMLElement;
   private readonly pad: HTMLElement;
   private readonly speedo: HTMLElement;
+  private readonly hint: HTMLElement;
+  /** Game controllers (see `gamepad.ts`), and what the one in use says this frame. */
+  private readonly pads = new PadReader();
+  private padNow: PadState | null = null;
+  private usingPad = false;
   private readonly job: HTMLElement;
   private readonly markers: PassengerMarkers;
   private shift: Shift | null = null;
@@ -303,6 +324,12 @@ export class DriveMode {
     }
     this.showCarButtons();
     this.muteButton = this.panel.querySelector('.drive-mute')!;
+    this.hint = this.panel.querySelector('.drive-hint')!;
+    addEventListener('gamepadconnected', () => {
+      if (!this.active) return;
+      this.news = '🎮 Controller ready: RT/R2 to go, LT/L2 to brake, B/○ to drift';
+      this.newsUntil = this.clock + 5;
+    });
     this.muteButton.addEventListener('click', () => this.toggleSound());
     this.showMute();
     // Browsers only allow sound after a tap or key press.
@@ -375,6 +402,7 @@ export class DriveMode {
       this.scene.remove(this.scenery.group);
       this.scenery.putEverythingBack();
     }
+    this.festive?.()?.putBack();
     this.sound.stop();
     this.panel.hidden = this.pad.hidden = true;
     document.body.classList.remove('driving');
@@ -422,14 +450,21 @@ export class DriveMode {
   /** Called every frame while driving, in place of the map controls. */
   update(dt: number): void {
     if (!this.active) return;
-    const wanted = (this.held.right ? 1 : 0) - (this.held.left ? 1 : 0);
+    const pad = this.padNow = this.readPad();
+    if (!this.active) return;
+    // Keys win when both are in use; otherwise the controller drives.
+    const keySteer = (this.held.right ? 1 : 0) - (this.held.left ? 1 : 0);
+    const wanted = keySteer !== 0 ? keySteer : pad?.steer ?? 0;
     const steer = this.steerNow = easeSteer(this.steerNow, wanted, dt);
     // Brake and steer together at speed: a drift, as if pulling the handbrake.
-    const brakeDrift = this.held.brake && wanted !== 0 && this.car.speed > BRAKE_DRIFT_SPEED;
+    const brakeHeld = this.held.brake || (pad?.pedal ?? 0) < -PAD_BRAKE_DRIFT;
+    const brakeDrift = brakeHeld && Math.abs(wanted) > PAD_STEER_DRIFT && this.car.speed > BRAKE_DRIFT_SPEED;
+    const keyPedal = (this.held.gas ? 1 : 0) - (this.held.brake ? 1 : 0);
+    const pedal = keyPedal !== 0 ? keyPedal : pad?.pedal ?? 0;
     const input: CarInput = {
-      pedal: (this.held.gas ? 1 : 0) - (this.held.brake && !brakeDrift ? 1 : 0),
+      pedal: brakeDrift ? Math.max(0, pedal) : pedal,
       steer,
-      handbrake: this.held.handbrake || brakeDrift,
+      handbrake: this.held.handbrake || brakeDrift || !!pad?.drift,
     };
     // In the air the pedals do nothing and steering only twists the car.
     const onRoad = this.roads.onRoad(this.car.x, this.car.z);
@@ -447,7 +482,7 @@ export class DriveMode {
     this.placeCar();
     this.scrapeAlong(dt);
     this.chat(dt);
-    this.lights.update(this.car.x, this.height, this.car.z, this.car.heading, this.ends.front, this.ends.back, this.night,
+    this.lights.update(this.mesh, this.lamps, this.car.x, this.height, this.car.z, this.car.heading, this.ends.front, this.night,
       input.pedal < 0 || !!input.handbrake, (gx, gz) => this.groundAt(gx, gz));
     this.leaveTyreMarks();
     this.kickUpPuffs(dt, onRoad);
@@ -476,6 +511,36 @@ export class DriveMode {
     if (this.free) this.freeDrive();
     else if (!this.round.over) this.runShift();
     this.showScore();
+  }
+
+  /** Reads the controller (if there is one) and acts on its one-off buttons. */
+  private readPad(): PadState | null {
+    const pad = this.pads.read(connectedPads());
+    if (!pad) return null;
+    if (!this.usingPad && (pad.steer !== 0 || pad.pedal !== 0 || pad.drift || pad.actions.length)) {
+      this.usingPad = true;
+      this.hint.textContent = PAD_HINT;
+    }
+    for (const action of pad.actions) {
+      if (action === 'stop') { this.stop(); return null; }
+      if (action === 'start' && !this.again.hidden) this.newRound();
+      if (action === 'freeDrive' && this.canPickCar()) this.driveFree(!this.free); // like the button: never mid-ride
+      if (action === 'sound') this.toggleSound();
+      if (action === 'nextCar' && this.canPickCar()) {
+        const at = CARS.findIndex((c) => c.kind === this.carInfo.kind);
+        this.pickCar(CARS[(at + 1) % CARS.length].kind);
+      }
+    }
+    return pad;
+  }
+
+  /** A shake of the controller in your hands (if it can), `strength` 0 to 1. */
+  private rumble(strength: number, ms = 120): void {
+    if (!this.padNow || strength <= 0.05) return;
+    const actuator = connectedPads()?.[this.padNow.index]?.vibrationActuator;
+    actuator?.playEffect?.('dual-rumble', {
+      duration: ms, strongMagnitude: Math.min(1, strength), weakMagnitude: Math.min(1, strength * 0.6),
+    }).catch(() => { /* this controller can't rumble: fine */ });
   }
 
   /** Free drive: keeps the tally of your top speed and shows it (or a tip, while one's up). */
@@ -613,7 +678,9 @@ export class DriveMode {
   private bumpIntoThings(car: CarState): CarState {
     // Flying high enough, the car sails over low things.
     const low = !this.air.flying || this.air.y - this.groundAt(car.x, car.z) < CLEARS;
-    if (low) car = this.smashThrough(car);
+    if (low) car = this.smashSnowmen(this.smashThrough(car));
+    const bigTree = this.festive?.()?.tree ?? null;
+    let hitBigTree = false;
     const traffic = this.traffic?.(car.x, car.z, 30) ?? [];
     const { bodyRadius, bodyOffset, strength } = this.carInfo;
     let hit: Push | null = null;
@@ -629,6 +696,10 @@ export class DriveMode {
           if (push) break;
           push = pushOutOfCircle(cx, cz, bodyRadius, other);
           if (push) vehicle = other;
+        }
+        if (!push && bigTree) {
+          push = pushOutOfCircle(cx, cz, bodyRadius, bigTree);
+          if (push) hitBigTree = true;
         }
         for (const thing of push || !low ? [] : this.scenery?.near(cx, cz) ?? []) {
           const met = meet(cx, cz, bodyRadius, car.speed, thing, strength);
@@ -652,8 +723,9 @@ export class DriveMode {
     this.sound.bump(jolt);
     this.hurt(hit.nx, hit.nz, car.heading, jolt);
     if (tree) this.scenery?.sway(tree, Math.sin(car.heading) * Math.sign(car.speed), Math.cos(car.heading) * Math.sign(car.speed), jolt);
+    if (hitBigTree) this.festive?.()?.rockTree(hit.nx, hit.nz, jolt);
     // Sliding on along a wall (or a bus), not bounced back off it: it grinds and throws sparks.
-    if (!tree && Math.sign(after.speed) === Math.sign(car.speed) && Math.abs(after.speed) > SCRAPES_FROM) {
+    if (!tree && !hitBigTree && Math.sign(after.speed) === Math.sign(car.speed) && Math.abs(after.speed) > SCRAPES_FROM) {
       this.scraping = Math.min(1, Math.abs(after.speed) / 20);
       Object.assign(this.scrapeAt, { x: hitX, z: hitZ, nx: hit.nx, nz: hit.nz });
     }
@@ -701,6 +773,50 @@ export class DriveMode {
     return car;
   }
 
+  /** Snowmen the car runs into burst into lumps of snow and a puff of powder; the car barely slows. */
+  private smashSnowmen(car: CarState): CarState {
+    const festive = this.festive?.();
+    if (!festive) return car;
+    const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
+    const { bodyRadius, bodyOffset } = this.carInfo;
+    for (const along of [bodyOffset, -bodyOffset]) {
+      for (const i of festive.snowmenAt(car.x + fx * along, car.z + fz * along, bodyRadius)) {
+        festive.knockSnowman(i);
+        this.burstOfSnow(festive.snowman(i), car);
+        car = { ...car, speed: car.speed * KEPT_AFTER_SNOWMAN };
+        this.shake = Math.max(this.shake, 0.15);
+        this.sound.smash('snowman');
+        this.rumble(0.25, 80);
+        this.tally.smash();
+        this.react('smash');
+      }
+    }
+    return car;
+  }
+
+  /** Lumps of snow flung forward and up, and a puff of powder where the snowman stood. */
+  private burstOfSnow(at: { x: number; y: number; z: number }, car: CarState): void {
+    // Flung ahead of the car (faster than it's going) and out to both sides, so you see it go.
+    const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
+    const carX = fx * car.speed * 1.15, carZ = fz * car.speed * 1.15;
+    for (let i = 0; i < SNOW_LUMPS; i++) {
+      const side = (Math.random() - 0.5) * 9;
+      this.debris.add({
+        x: at.x, y: at.y + 0.4 + Math.random() * 1.2, z: at.z,
+        vx: carX + fz * side + (Math.random() - 0.5) * 2, vy: 2.5 + Math.random() * 4, vz: carZ - fx * side + (Math.random() - 0.5) * 2,
+        size: 0.25 + Math.random() * 0.3, life: 2 + Math.random(), colour: SNOW,
+      });
+    }
+    for (let i = 0; i < 6; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      this.spray.add({
+        x: at.x, y: at.y + 0.5 + Math.random(), z: at.z,
+        vx: carX * 0.6 + Math.sin(angle) * 2, vy: 0.6 + Math.random() * 0.6, vz: carZ * 0.6 + Math.cos(angle) * 2,
+        size: 1.6 + Math.random() * 0.8, life: 1.2, colour: this.sprayColour(true),
+      });
+    }
+  }
+
   /** Takes off over crests, flies and lands (see `air.ts`), with a thump, a shake and a little lost speed on landing. */
   private fly(dt: number): void {
     const { x, z, heading, speed } = this.car;
@@ -709,6 +825,7 @@ export class DriveMode {
     const landed = step.landed;
     if (!landed || landed.airtime < NOTICEABLE_AIR) return;
     const strength = Math.min(1, landed.impact / 9);
+    this.rumble(0.3 + strength * 0.6, 150);
     this.shake = Math.max(this.shake, 0.25 + strength * 0.5);
     this.sound.bump(0.3 + strength * 0.7);
     this.car = { ...this.car, speed: this.car.speed * (1 - 0.15 * strength) };
@@ -751,12 +868,13 @@ export class DriveMode {
     }).catch((err: unknown) => console.error('The car model could not load; keeping the simple shape', err));
   }
 
-  /** Measures how far the car's nose and tail reach, for its lamps. */
+  /** Measures how far the car's nose and tail reach, and finds its lamps. */
   private measureCar(): void {
     const geometry = this.mesh.geometry;
     geometry.computeBoundingBox();
     const box = geometry.boundingBox!;
     this.ends = { front: box.max.z, back: -box.min.z };
+    this.lamps = (geometry.userData.lamps as LampSpots | undefined) ?? standInLamps(this.ends.front, this.ends.back);
   }
 
   private placeCar(): void {
@@ -953,6 +1071,7 @@ export class DriveMode {
   }
 
   private hurt(nx: number, nz: number, heading: number, jolt: number, about: Moment = 'crash'): void {
+    this.rumble(jolt, 90 + 160 * jolt);
     const hurt = this.damage.knock(nx, nz, heading, jolt, this.carInfo.weight);
     // The passenger has something to say about it (a first puff of smoke above all).
     if (hurt?.smoking) this.react('smoke');

@@ -53,6 +53,8 @@ const MOST_SHOWN: Record<PropKind, number> = { fence: 2500, mailbox: 1200, bin: 
 /** Wheelie bins come in these colours: rubbish (grey), recycling (blue) and garden waste (green). */
 /** Small street things are drawn this much bigger than life, to be seen from the chase camera. */
 const BIGGER = 1.35;
+/** The street things drawn `BIGGER`. */
+const DRAWN_BIGGER = new Set<PropKind>(['mailbox', 'bin', 'cone']);
 const BIN_COLOURS = ['#5a5e63', '#2f63a3', '#3f7d47'];
 
 /**
@@ -107,6 +109,21 @@ export class Scenery {
       this.group.add(mesh);
     }
     this.group.name = 'drive-scenery';
+  }
+
+  /**
+   * Draws the street things with their Blender models (see `propModels.ts`) in place of the
+   * stand-in shapes. The models are life-size; mailboxes, bins and cones are drawn bigger, like the
+   * stand-ins. Only the picture changes: what the car meets, and how, stays the same.
+   */
+  useModels(models: Partial<Record<PropKind, THREE.BufferGeometry>>): void {
+    for (const [kind, model] of Object.entries(models) as [PropKind, THREE.BufferGeometry][]) {
+      const mesh = this.meshes.get(kind);
+      if (!mesh) continue;
+      const size = DRAWN_BIGGER.has(kind) ? BIGGER : 1;
+      mesh.geometry.dispose();
+      mesh.geometry = model.scale(size, size, size);
+    }
   }
 
   /** How many of each kind of street thing there are in all (for tests and the docs). */
@@ -332,7 +349,7 @@ export function merged(parts: THREE.BufferGeometry[], scale = 1): THREE.BufferGe
 /**
  * The shapes of the street things, each standing on its base at the origin,
  * facing +z (towards the road, for mailboxes and bins). Plain low-poly
- * stand-ins until there's an art session in Blender. Mailboxes, bins and
+ * stand-ins until their Blender models (`propModels.ts`) arrive. Mailboxes, bins and
  * cones are drawn a third bigger than life, so they're easy to spot from
  * the chase camera.
  */

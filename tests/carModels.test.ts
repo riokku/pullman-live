@@ -45,5 +45,28 @@ describe('car models', () => {
     car.computeBoundingBox();
     expect(car.boundingBox!.max.x).toBeCloseTo(1.15);
     expect(car.boundingBox!.max.z).toBeCloseTo(2);
+    // It has no lamps, so the stand-in lamp spots are used instead.
+    expect(car.userData.lamps).toBeUndefined();
+  });
+
+  it('notes where the model\'s own lamps are, so their glow sits on them, and keeps that in copies', () => {
+    const root = new THREE.Group();
+    const lamp = (name: string, x: number, y: number, z: number) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.2, 0.1), new THREE.MeshStandardMaterial({ name }));
+      mesh.position.set(x, y, z);
+      root.add(mesh);
+    };
+    lamp('taxi_lamp', 0.6, 0.65, 2.45);
+    lamp('taxi_lamp', -0.6, 0.65, 2.45);
+    lamp('taxi_tail', 0.7, 0.7, -2.45);
+    lamp('taxi_tail', -0.7, 0.7, -2.45);
+    const car = flattenCar(root).clone();
+    const { front, back } = car.userData.lamps;
+    expect(front[0][0]).toBeCloseTo(0.6);
+    expect(front[0][1]).toBeCloseTo(0.65);
+    expect(front[0][2]).toBeGreaterThan(2.5);
+    expect(back[1][0]).toBeCloseTo(-0.7);
+    expect(back[1][1]).toBeCloseTo(0.7);
+    expect(back[1][2]).toBeLessThan(-2.5);
   });
 });

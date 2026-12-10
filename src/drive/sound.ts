@@ -330,7 +330,7 @@ export class DriveSound {
    * a clatter for a fence; a clang for a mailbox or street sign; a hollow
    * thunk for a wheelie bin; a light plastic pop for a cone.
    */
-  smash(kind: 'tree' | PropKind): void {
+  smash(kind: 'tree' | 'snowman' | PropKind): void {
     const ctx = this.ctx;
     if (!ctx) return;
     const t = ctx.currentTime;
@@ -339,6 +339,7 @@ export class DriveSound {
     if (kind === 'mailbox' || kind === 'sign') this.clang(ctx, t, kind === 'sign' ? 0.8 : 1);
     else if (kind === 'bin') this.thunk(ctx, t);
     else if (kind === 'cone') this.pop(ctx, t);
+    else if (kind === 'snowman') this.poof(ctx, t);
     else this.crunch(ctx, t, kind === 'tree');
   }
 
@@ -423,6 +424,17 @@ export class DriveSound {
     body.frequency.exponentialRampToValueAtTime(85, t + 0.15);
     this.envelope(body, t, 0.2, 0.35);
     this.noiseBurst(ctx, t, 'bandpass', 450, 0.15, 0.3);
+  }
+
+  /** Packed snow bursting: a soft, low whump with a hiss of powder. */
+  private poof(ctx: AudioContext, t: number): void {
+    const body = ctx.createOscillator();
+    body.type = 'sine';
+    body.frequency.setValueAtTime(120, t);
+    body.frequency.exponentialRampToValueAtTime(60, t + 0.18);
+    this.envelope(body, t, 0.2, 0.3);
+    this.noiseBurst(ctx, t, 'lowpass', 900, 0.3, 0.35);
+    this.noiseBurst(ctx, t + 0.03, 'highpass', 3000, 0.25, 0.06);
   }
 
   /** Light plastic: a quick pop. */

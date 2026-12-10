@@ -36,9 +36,56 @@ const FADE = 0.8;
 /** The beam shines from just in front of the nose (so it doesn't light the car's own bonnet), this high, so the pool ahead is even rather than a hot spot. */
 const BEAM_HEIGHT = 1.15;
 const BEAM_OUT = 0.15;
-/** The lamps sit this high on the car and this far apart. */
+/** On a car without modelled lamps, they sit this high and this far apart. */
 const LAMP_HEIGHT = 0.75;
 const LAMP_APART = 1.3;
+/** Each glow sits this far out from its lamp's face, so the body never hides it. */
+const PROUD = 0.04;
+
+/** A spot on the car, in its own frame: x across, y up from the ground, z forwards (metres). */
+export type CarSpot = [number, number, number];
+
+/** Where a car's lamps are: two at the front, two at the back. */
+export interface LampSpots { front: CarSpot[]; back: CarSpot[] }
+
+/** Lamps for a car with no modelled ones (the stand-in shapes): at its nose and tail, `front` and `back` metres from the middle. */
+export function standInLamps(front: number, back: number): LampSpots {
+  const half = LAMP_APART / 2;
+  return {
+    front: [[half, LAMP_HEIGHT, front], [-half, LAMP_HEIGHT, front]],
+    back: [[half, LAMP_HEIGHT, -back], [-half, LAMP_HEIGHT, -back]],
+  };
+}
+
+/**
+ * Finds a Blender model's own lamps from the corners of its lamp parts (front lamps and
+ * tail lamps), so the glow sits on them: one glow in the middle of each side's lamp, just out from its face.
+ */
+export class LampFinder {
+  private readonly boxes = new Map<string, number[]>();
+
+  /** Notes one corner of a lamp part, at the `end` of the car. */
+  add(end: 'front' | 'back', x: number, y: number, z: number): void {
+    const key = `${end}${x >= 0 ? '+' : '-'}`;
+    const b = this.boxes.get(key);
+    if (!b) { this.boxes.set(key, [x, y, z, x, y, z]); return; }
+    b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.min(b[2], z);
+    b[3] = Math.max(b[3], x); b[4] = Math.max(b[4], y); b[5] = Math.max(b[5], z);
+  }
+
+  /** The lamps, or null unless the model has a pair at each end. */
+  spots(): LampSpots | null {
+    const at = (end: 'front' | 'back', side: '+' | '-'): CarSpot | null => {
+      const b = this.boxes.get(end + side);
+      if (!b) return null;
+      return [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, end === 'front' ? b[5] + PROUD : b[2] - PROUD];
+    };
+    const spots = [at('front', '+'), at('front', '-'), at('back', '+'), at('back', '-')];
+    if (spots.some((s) => !s)) return null;
+    const [fl, fr, bl, br] = spots as CarSpot[];
+    return { front: [fl, fr], back: [bl, br] };
+  }
+}
 
 export class Headlights {
   /** The beam: add it to the scene once and leave it (switching lights in and out makes every material rebuild). */
@@ -46,6 +93,7 @@ export class Headlights {
   /** The glowing lamps on the car. */
   readonly lamps: THREE.Points;
   private readonly positions = new Float32Array(4 * 3);
+  private readonly spot = new THREE.Vector3();
   private readonly glow = { front: { value: 0 }, back: { value: 0 } };
   /** Half the drawing height in device pixels, so the lamps stay the right size on sharp screens. */
   readonly scale = { value: innerHeight / 2 };
@@ -94,21 +142,18 @@ export class Headlights {
   }
 
   /**
-   * Puts the lights on the car: its middle at (x, y, z) on the ground, facing
-   * `heading`, its nose and tail `front` and `back` metres from the middle.
+   * Puts the lights on the car: the glows on its `lamps`, moving with its body (`car`, placed
+   * this frame), so they dip, lean and tilt with it. The beam shines from its middle at
+   * (x, y, z) on the ground, facing `heading`, from its nose `front` metres ahead.
    * `night` is 0 by day and 1 at full night; `ground` gives the land's height for aiming the beam.
    */
-  update(x: number, y: number, z: number, heading: number, front: number, back: number, night: number, braking: boolean, ground: (x: number, z: number) => number): void {
+  update(car: THREE.Object3D, lamps: LampSpots, x: number, y: number, z: number, heading: number, front: number, night: number, braking: boolean, ground: (x: number, z: number) => number): void {
     const on = headlightStrength(night);
     const fx = Math.sin(heading), fz = Math.cos(heading);
-    // To the car's right is (-fz, fx).
-    const half = LAMP_APART / 2, h = y + LAMP_HEIGHT;
-    this.positions.set([
-      x + fx * front - fz * half, h, z + fz * front + fx * half,
-      x + fx * front + fz * half, h, z + fz * front - fx * half,
-      x - fx * back - fz * half, h, z - fz * back + fx * half,
-      x - fx * back + fz * half, h, z - fz * back - fx * half,
-    ]);
+    car.updateMatrixWorld();
+    [...lamps.front, ...lamps.back].forEach((lamp, i) => {
+      this.spot.set(lamp[0], lamp[1], lamp[2]).applyMatrix4(car.matrixWorld).toArray(this.positions, i * 3);
+    });
     this.lamps.geometry.getAttribute('position').needsUpdate = true;
     this.glow.front.value = on;
     this.glow.back.value = tailGlow(on, braking);
