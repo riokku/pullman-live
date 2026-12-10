@@ -56,6 +56,13 @@ const MOST_SNOWMEN = 120;
 /** The big tree stands downtown, in the first clear spot near where these two streets cross. */
 const TREE_STREETS = [/^(East |West )?Main Street$/, /^(North |South )?Grand Avenue$/] as const;
 const TREE_HEIGHT = 11;
+/** In drive mode the car bumps off the tree this far from its trunk: its lowest branches, at bumper height (metres). */
+export const TREE_RADIUS = 3.3;
+/** A snowman is this wide around (metres), for the car to hit. */
+export const SNOWMAN_RADIUS = 0.5;
+/** A knocked tree rocks back to upright with this springiness and dies down at this rate. */
+const TREE_SPRING = 30;
+const TREE_SETTLE = 3.5;
 
 export interface Bulbs {
   positions: Float32Array;
@@ -178,6 +185,34 @@ export function treeSpot(roads: readonly MapRoad[], clear: (x: number, z: number
   return null;
 }
 
+/**
+ * Which standing snowmen a car's circle (centre cx, cz, `radius`) touches:
+ * their numbers in `spots`. `down` marks the ones already knocked over.
+ */
+export function snowmenHit(spots: readonly { x: number; z: number }[], down: ReadonlySet<number>, cx: number, cz: number, radius: number): number[] {
+  const hit: number[] = [];
+  spots.forEach((s, i) => {
+    if (!down.has(i) && Math.hypot(s.x - cx, s.z - cz) < radius + SNOWMAN_RADIUS) hit.push(i);
+  });
+  return hit;
+}
+
+/** What drive mode can bump into and smash among the decorations (only while they're up). */
+export interface FestiveThings {
+  /** The big tree, as a circle the car bumps off, if it's up. */
+  readonly tree: { x: number; z: number; r: number } | null;
+  /** Standing snowmen the car's circle touches (their numbers). */
+  snowmenAt(cx: number, cz: number, radius: number): number[];
+  /** Where snowman `i` stands. */
+  snowman(i: number): { x: number; y: number; z: number };
+  /** Knocks snowman `i` over (it vanishes in a burst of snow). */
+  knockSnowman(i: number): void;
+  /** Rocks the tree away from the car: (nx, nz) points from the tree towards the car; `strength` is 0 to 1. */
+  rockTree(nx: number, nz: number, strength: number): void;
+  /** Builds every snowman back up, when you stop driving. */
+  putBack(): void;
+}
+
 /** Bulbs spiralling down the big tree, from just under the star to its lowest branches. */
 export function treeBulbs(x: number, y: number, z: number, random: () => number = seededRandom(5)): Bulbs {
   const positions: number[] = [], colours: number[] = [], phases: number[] = [];
@@ -275,8 +310,17 @@ function bulbPoints(bulbs: Bulbs, night: { value: number }, scale: { value: numb
  * The decorations on the map: built the first time a holiday comes round
  * (or is previewed), and shown only while it lasts.
  */
-export class HolidayDecorations {
+export class HolidayDecorations implements FestiveThings {
   readonly group = new THREE.Group();
+  private spots: { x: number; z: number; heading: number }[] = [];
+  private readonly down = new Set<number>();
+  private snowmen: THREE.InstancedMesh | null = null;
+  private bigTree: THREE.Mesh | null = null;
+  /** The tree's lean (radians) and how fast it's rocking, about a level axis across the knock. */
+  private lean = 0;
+  private leanRate = 0;
+  private readonly leanAxis = new THREE.Vector3(1, 0, 0);
+  private readonly m = new THREE.Matrix4();
   private readonly night = { value: 0 };
   private built = false;
   private holiday: Holiday | null = null;
@@ -304,9 +348,44 @@ export class HolidayDecorations {
     return this.group.visible ? this.holiday : null;
   }
 
+  get tree(): { x: number; z: number; r: number } | null {
+    const tree = this.bigTree;
+    return tree && this.group.visible ? { x: tree.position.x, z: tree.position.z, r: TREE_RADIUS } : null;
+  }
+
+  snowmenAt(cx: number, cz: number, radius: number): number[] {
+    return this.group.visible ? snowmenHit(this.spots, this.down, cx, cz, radius) : [];
+  }
+
+  snowman(i: number): { x: number; y: number; z: number } {
+    const { x, z } = this.spots[i];
+    return { x, y: this.terrain.heightAt(x, z), z };
+  }
+
+  knockSnowman(i: number): void {
+    if (!this.snowmen || this.down.has(i)) return;
+    this.down.add(i);
+    this.snowmen.setMatrixAt(i, this.m.makeScale(0, 0, 0));
+    this.snowmen.instanceMatrix.needsUpdate = true;
+  }
+
+  rockTree(nx: number, nz: number, strength: number): void {
+    // Tipped away from the car: about the level line across the knock.
+    this.leanAxis.set(nz, 0, -nx).normalize();
+    this.leanRate -= 0.15 + 0.4 * strength;
+  }
+
+  putBack(): void {
+    if (!this.snowmen) return;
+    for (const i of this.down) this.placeSnowman(i);
+    this.down.clear();
+    this.snowmen.instanceMatrix.needsUpdate = true;
+  }
+
   /** Call each frame with the map's date and time and how dark it is (0 day to 1 night). */
-  update(date: Date, night: number): void {
+  update(date: Date, night: number, dt = 0): void {
     this.night.value = night;
+    this.rock(dt);
     // The date barely changes: look it up every few seconds, not every frame.
     const now = performance.now();
     if (now - this.checkedAt > 5000) {
@@ -317,6 +396,25 @@ export class HolidayDecorations {
     }
   }
 
+  /** The tree springs back upright after a knock, rocking a little less each time. */
+  private rock(dt: number): void {
+    const tree = this.bigTree;
+    if (!tree || (this.lean === 0 && this.leanRate === 0) || dt <= 0) return;
+    this.leanRate += (-TREE_SPRING * this.lean - TREE_SETTLE * this.leanRate) * dt;
+    this.lean += this.leanRate * dt;
+    if (Math.abs(this.lean) < 1e-4 && Math.abs(this.leanRate) < 1e-3) this.lean = this.leanRate = 0;
+    tree.quaternion.setFromAxisAngle(this.leanAxis, this.lean);
+  }
+
+  private placeSnowman(i: number): void {
+    const s = this.spots[i];
+    this.snowmen!.setMatrixAt(i, this.m.compose(
+      new THREE.Vector3(s.x, this.terrain.heightAt(s.x, s.z) - 0.05, s.z),
+      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.heading),
+      new THREE.Vector3(1, 1, 1),
+    ));
+  }
+
   private build(): void {
     this.built = true;
     const lit = litBuildings(this.buildings, this.terrain, new Set(landmarkBuildings([...this.buildings])));
@@ -324,15 +422,11 @@ export class HolidayDecorations {
     eaves.name = 'holiday-lights';
     this.group.add(eaves);
 
-    const spots = snowmanSpots(lit, this.clear);
-    const snowmen = new THREE.InstancedMesh(snowmanShape(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), Math.max(1, spots.length));
+    const spots = this.spots = snowmanSpots(lit, this.clear);
+    const snowmen = this.snowmen = new THREE.InstancedMesh(snowmanShape(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), Math.max(1, spots.length));
     snowmen.name = 'holiday-snowmen';
     snowmen.castShadow = true;
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3();
-    spots.forEach((s, i) => {
-      at.set(s.x, this.terrain.heightAt(s.x, s.z) - 0.05, s.z);
-      snowmen.setMatrixAt(i, m.compose(at, q.setFromAxisAngle(up, s.heading), one));
-    });
+    spots.forEach((_, i) => this.placeSnowman(i));
     snowmen.count = spots.length;
     snowmen.computeBoundingSphere();
     this.group.add(snowmen);
@@ -344,9 +438,12 @@ export class HolidayDecorations {
       tree.name = 'holiday-tree';
       tree.position.set(spot.x, y, spot.z);
       tree.castShadow = true;
-      const bulbs = bulbPoints(treeBulbs(spot.x, y, spot.z), this.night, this.scale, 0.3);
+      // The lights hang on the tree, so they rock with it when it's knocked.
+      const bulbs = bulbPoints(treeBulbs(0, 0, 0), this.night, this.scale, 0.3);
       bulbs.name = 'holiday-tree-lights';
-      this.group.add(tree, bulbs);
+      tree.add(bulbs);
+      this.bigTree = tree;
+      this.group.add(tree);
     }
   }
 }

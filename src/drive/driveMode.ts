@@ -23,6 +23,7 @@ import { CAR_MODELS, loadCarModel } from './carModels';
 import { CarDamage, smokiness, type Hurt } from './damage';
 import { Debris } from './debris';
 import type { Scenery, Thing } from './scenery';
+import type { FestiveThings } from '../holidays';
 import { Chatter, GREET_EVERY, SHOUT_EVERY, streetShout, type Moment } from './chatter';
 import { SpeechBubble } from './speechBubble';
 import { FreeDriveTally } from './freeDrive';
@@ -121,6 +122,11 @@ const BUBBLE_OVER_CAR = 2.6;
 const BUBBLE_OVER_WALKER = 2.3;
 /** People out walking further than this (metres) don't notice you. */
 const NOTICED_WITHIN = 9;
+/** Snowmen burst into this many lumps of snow... */
+const SNOW_LUMPS = 14;
+/** ...and the car keeps this share of its speed. */
+const KEPT_AFTER_SNOWMAN = 0.93;
+const SNOW = '#f4f7fb';
 /** How much of a jump's height the chase camera rises with. */
 const CAMERA_RISES = 0.35;
 /** The chase camera looks this share of the way from the car's nose to where it's actually going in a drift. */
@@ -141,6 +147,8 @@ export class DriveMode {
   places: Spot[] = [];
   /** Other cars and buses near a spot, as circles to bump into. */
   traffic?: (x: number, z: number, within: number) => VehicleCircle[];
+  /** The holiday decorations, while they're up: snowmen to smash and a big tree to bump off (see `holidays.ts`). */
+  festive?: () => FestiveThings | null;
   /** The made-up traffic, if there is any yet: it reacts to you, gets shoved and honks. */
   reactive?: () => ReactiveTraffic | null;
   /** Half the drawing height in device pixels, so the car's lamps stay the right size. */
@@ -375,6 +383,7 @@ export class DriveMode {
       this.scene.remove(this.scenery.group);
       this.scenery.putEverythingBack();
     }
+    this.festive?.()?.putBack();
     this.sound.stop();
     this.panel.hidden = this.pad.hidden = true;
     document.body.classList.remove('driving');
@@ -613,7 +622,9 @@ export class DriveMode {
   private bumpIntoThings(car: CarState): CarState {
     // Flying high enough, the car sails over low things.
     const low = !this.air.flying || this.air.y - this.groundAt(car.x, car.z) < CLEARS;
-    if (low) car = this.smashThrough(car);
+    if (low) car = this.smashSnowmen(this.smashThrough(car));
+    const bigTree = this.festive?.()?.tree ?? null;
+    let hitBigTree = false;
     const traffic = this.traffic?.(car.x, car.z, 30) ?? [];
     const { bodyRadius, bodyOffset, strength } = this.carInfo;
     let hit: Push | null = null;
@@ -629,6 +640,10 @@ export class DriveMode {
           if (push) break;
           push = pushOutOfCircle(cx, cz, bodyRadius, other);
           if (push) vehicle = other;
+        }
+        if (!push && bigTree) {
+          push = pushOutOfCircle(cx, cz, bodyRadius, bigTree);
+          if (push) hitBigTree = true;
         }
         for (const thing of push || !low ? [] : this.scenery?.near(cx, cz) ?? []) {
           const met = meet(cx, cz, bodyRadius, car.speed, thing, strength);
@@ -652,8 +667,9 @@ export class DriveMode {
     this.sound.bump(jolt);
     this.hurt(hit.nx, hit.nz, car.heading, jolt);
     if (tree) this.scenery?.sway(tree, Math.sin(car.heading) * Math.sign(car.speed), Math.cos(car.heading) * Math.sign(car.speed), jolt);
+    if (hitBigTree) this.festive?.()?.rockTree(hit.nx, hit.nz, jolt);
     // Sliding on along a wall (or a bus), not bounced back off it: it grinds and throws sparks.
-    if (!tree && Math.sign(after.speed) === Math.sign(car.speed) && Math.abs(after.speed) > SCRAPES_FROM) {
+    if (!tree && !hitBigTree && Math.sign(after.speed) === Math.sign(car.speed) && Math.abs(after.speed) > SCRAPES_FROM) {
       this.scraping = Math.min(1, Math.abs(after.speed) / 20);
       Object.assign(this.scrapeAt, { x: hitX, z: hitZ, nx: hit.nx, nz: hit.nz });
     }
@@ -699,6 +715,49 @@ export class DriveMode {
       }
     }
     return car;
+  }
+
+  /** Snowmen the car runs into burst into lumps of snow and a puff of powder; the car barely slows. */
+  private smashSnowmen(car: CarState): CarState {
+    const festive = this.festive?.();
+    if (!festive) return car;
+    const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
+    const { bodyRadius, bodyOffset } = this.carInfo;
+    for (const along of [bodyOffset, -bodyOffset]) {
+      for (const i of festive.snowmenAt(car.x + fx * along, car.z + fz * along, bodyRadius)) {
+        festive.knockSnowman(i);
+        this.burstOfSnow(festive.snowman(i), car);
+        car = { ...car, speed: car.speed * KEPT_AFTER_SNOWMAN };
+        this.shake = Math.max(this.shake, 0.15);
+        this.sound.smash('snowman');
+        this.tally.smash();
+        this.react('smash');
+      }
+    }
+    return car;
+  }
+
+  /** Lumps of snow flung forward and up, and a puff of powder where the snowman stood. */
+  private burstOfSnow(at: { x: number; y: number; z: number }, car: CarState): void {
+    // Flung ahead of the car (faster than it's going) and out to both sides, so you see it go.
+    const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
+    const carX = fx * car.speed * 1.15, carZ = fz * car.speed * 1.15;
+    for (let i = 0; i < SNOW_LUMPS; i++) {
+      const side = (Math.random() - 0.5) * 9;
+      this.debris.add({
+        x: at.x, y: at.y + 0.4 + Math.random() * 1.2, z: at.z,
+        vx: carX + fz * side + (Math.random() - 0.5) * 2, vy: 2.5 + Math.random() * 4, vz: carZ - fx * side + (Math.random() - 0.5) * 2,
+        size: 0.25 + Math.random() * 0.3, life: 2 + Math.random(), colour: SNOW,
+      });
+    }
+    for (let i = 0; i < 6; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      this.spray.add({
+        x: at.x, y: at.y + 0.5 + Math.random(), z: at.z,
+        vx: carX * 0.6 + Math.sin(angle) * 2, vy: 0.6 + Math.random() * 0.6, vz: carZ * 0.6 + Math.cos(angle) * 2,
+        size: 1.6 + Math.random() * 0.8, life: 1.2, colour: this.sprayColour(true),
+      });
+    }
   }
 
   /** Takes off over crests, flies and lands (see `air.ts`), with a thump, a shake and a little lost speed on landing. */

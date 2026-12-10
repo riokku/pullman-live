@@ -19,5 +19,5 @@ Chris picked "holiday touches by date" from a list of fun ideas for the driving 
 - Everyone checking buses in December sees the decorations. That's intended: Chris wanted the map to feel alive.
 - About 55,000 bulbs are drawn as one set of points. It's cheap, but the most of anything on the map, so later holidays should stay as light.
 - Landmark models get no lights, because they aren't simple outlines.
-- The tree and snowmen aren't solid in drive mode. The tree stands in an open square, so the car can drive through it.
+- In drive mode (Chris's next pick), snowmen are smashable and the tree is solid. A snowman you hit bursts into lumps of snow and a puff of powder with a soft whump, counts as a smash in the free drive tally, and gets a word from your passenger. The car barely slows and isn't dented. They're all built back up when you stop driving. The tree is a solid circle at its lowest branches: the car bumps off it like a big tree, without grinding sparks, and the tree rocks away from the knock and springs back upright, lights and all.
 - The decorations are stand-ins. They can be replaced by Blender models in an art session, as the street props can.
