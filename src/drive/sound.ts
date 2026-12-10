@@ -96,6 +96,9 @@ export class DriveSound {
   /** Tyres hissing through water on a wet road. */
   private hissGain: GainNode | null = null;
   private hissSource: AudioBufferSourceNode | null = null;
+  /** Metal grinding while the car scrapes along a wall. */
+  private scrapeGain: GainNode | null = null;
+  private scrapeSource: AudioBufferSourceNode | null = null;
   private voice: EngineVoice = ENGINES.taxi;
   private topSpeed = 24.5;
   private noise: AudioBuffer | null = null;
@@ -160,6 +163,23 @@ export class DriveSound {
     this.hissGain.gain.value = 0;
     this.hissSource.connect(hissTone).connect(this.hissGain).connect(this.master!);
     this.hissSource.start();
+    // Grinding: a rough low grind and a thin metallic squeal together.
+    this.scrapeSource = ctx.createBufferSource();
+    this.scrapeSource.buffer = this.noiseBuffer(ctx);
+    this.scrapeSource.loop = true;
+    this.scrapeGain = ctx.createGain();
+    this.scrapeGain.gain.value = 0;
+    for (const [hz, q, loud] of [[900, 1.2, 1], [3300, 7, 0.6]]) {
+      const tone = ctx.createBiquadFilter();
+      tone.type = 'bandpass';
+      tone.frequency.value = hz;
+      tone.Q.value = q;
+      const mix = ctx.createGain();
+      mix.gain.value = loud;
+      this.scrapeSource.connect(tone).connect(mix).connect(this.scrapeGain);
+    }
+    this.scrapeGain.connect(this.master!);
+    this.scrapeSource.start();
     this.screechSource = ctx.createBufferSource();
     this.screechSource.buffer = this.noiseBuffer(ctx);
     this.screechSource.loop = true;
@@ -187,6 +207,9 @@ export class DriveSound {
     this.hissSource?.stop(ctx.currentTime + 0.5);
     this.hissGain?.gain.setTargetAtTime(0, ctx.currentTime, 0.08);
     this.hissSource = this.hissGain = null;
+    this.scrapeSource?.stop(ctx.currentTime + 0.5);
+    this.scrapeGain?.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+    this.scrapeSource = this.scrapeGain = null;
     this.screechSource?.stop(ctx.currentTime + 0.5);
     this.engineGain = this.engineLow = this.engineHigh = this.engineTone = null;
     this.engineBuzz = this.chugGain = this.chugDepth = this.chugBeat = this.windGain = this.windSource = null;
@@ -230,7 +253,6 @@ export class DriveSound {
     this.windGain!.gain.setTargetAtTime(windLoudness(speed) * 0.26, t, 0.1);
   }
 
-  /** Every frame: the tyres squeal while the car drifts (`amount` 0 for none, up to 1 for a big slide). */
   /** Every frame: tyres hissing through water, louder for a wetter road and a faster car (`amount` 0 to 1). */
   hiss(amount: number): void {
     const ctx = this.ctx;
@@ -238,6 +260,15 @@ export class DriveSound {
     this.hissGain.gain.setTargetAtTime(amount * 0.14, ctx.currentTime, 0.1);
   }
 
+  /** Every frame: metal grinding while the car scrapes along a wall, louder the faster it goes (`amount` 0 to 1). */
+  scrape(amount: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.scrapeGain) return;
+    // Quick to start, a little slower to stop, so a bumpy scrape doesn't stutter.
+    this.scrapeGain.gain.setTargetAtTime(amount > 0 ? 0.12 + amount * 0.3 : 0, ctx.currentTime, amount > 0 ? 0.02 : 0.08);
+  }
+
+  /** Every frame: the tyres squeal while the car drifts or brakes hard (`amount` 0 for none, up to 1 for a big slide). */
   screech(amount: number): void {
     const ctx = this.ctx;
     if (!ctx || !this.screechGain) return;

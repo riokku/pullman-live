@@ -146,19 +146,52 @@ export function glide(car: CarState, steer: number, dt: number): CarState {
   return next;
 }
 
+/** Steering eases on this fast (full lock per second) and back off faster, so a tap on a key is a small correction. */
+const STEER_IN = 7;
+const STEER_BACK = 11;
+
 /**
- * After hitting something whose face points along (nx, nz): a glancing blow
- * keeps most of the speed and slides along, a head-on hit bounces the car
- * back a little. The car is never left stuck: it can always drive away.
+ * Eases the steering from `now` towards the keys held (`wanted`, -1 to 1)
+ * over `dt` seconds, so it turns in smoothly rather than snapping to full lock.
+ */
+export function easeSteer(now: number, wanted: number, dt: number): number {
+  const turningIn = wanted !== 0 && Math.sign(wanted) === Math.sign(now || wanted) && Math.abs(wanted) > Math.abs(now);
+  const step = (turningIn ? STEER_IN : STEER_BACK) * dt;
+  return Math.abs(wanted - now) <= step ? wanted : now + Math.sign(wanted - now) * step;
+}
+
+/** A glancing knock loses this share of the speed for every bit of "into" (0 scraping along to 1 straight in). */
+const SCRAPE_LOSS = 0.45;
+/** ...and turns the car this share of the way to running along the wall, so the next frames hardly lose any more. */
+const TURN_ALONG = 0.6;
+/** Hits squarer than this (0 to 1) bounce the car back. */
+const HEAD_ON = 0.75;
+
+/**
+ * After hitting something whose face points along (nx, nz): a head-on hit
+ * bounces the car back a little; a glancing blow loses a little speed and
+ * turns the car along the wall, so it slides along rather than grinding to
+ * a stop. The car is never left stuck: it can always drive away.
  */
 export function bump(car: CarState, nx: number, nz: number): CarState {
-  const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
+  const way = Math.sign(car.speed) || 1;
+  // The way the car is going (backwards when reversing).
+  const mx = Math.sin(car.heading) * way, mz = Math.cos(car.heading) * way;
   // How square-on the hit is, 0 (scraping along) to 1 (straight into it).
-  const into = -(fx * nx + fz * nz) * Math.sign(car.speed);
+  const into = -(mx * nx + mz * nz);
   if (into <= 0) return car; // moving away already
-  const speed = into > 0.75 ? -car.speed * 0.25 : car.speed * (1 - 0.85 * into);
   // A knock straightens out any drift.
-  return { x: car.x, z: car.z, heading: car.heading, speed };
+  if (into > HEAD_ON) return { x: car.x, z: car.z, heading: car.heading, speed: -car.speed * 0.25 };
+  // Along the wall, the same way the car was going.
+  const ax = mx + nx * into, az = mz + nz * into;
+  const along = Math.atan2(ax * way, az * way);
+  const heading = car.heading + angleBetween(car.heading, along) * TURN_ALONG;
+  return { x: car.x, z: car.z, heading, speed: car.speed * (1 - SCRAPE_LOSS * into) };
+}
+
+/** The smallest turn (radians, -π to π) from angle `from` to angle `to`. */
+function angleBetween(from: number, to: number): number {
+  return Math.atan2(Math.sin(to - from), Math.cos(to - from));
 }
 
 /** Miles per hour, for the speedometer. */
