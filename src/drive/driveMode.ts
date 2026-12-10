@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import type { Terrain } from '../terrain';
-import { bump, DRIFT_SPEED, glide, mph, stepCar, type CarInput, type CarState } from './car';
+import { bump, DRIFT_SPEED, easeSteer, glide, mph, stepCar, type CarInput, type CarState } from './car';
 import { grounded, stepAir, type Air } from './air';
 import { SkidMarks } from './skidMarks';
 import { Puffs } from './puffs';
@@ -76,6 +76,21 @@ const SNOW_SPRAY = '#f6f8fb';
 const NIGHT_SPRAY = new THREE.Color('#3a4250');
 /** Spray leaves the wheels at this share of the car's speed (counting the puffs' own 0.2), so it trails close behind. */
 const CARRIED = 3.2;
+/** The body leans out of a turn and dips its nose under braking: radians per m/s² of sideways or forward pull... */
+const LEAN = 0.004;
+const DIP = 0.0035;
+/** ...at most this far... */
+const MOST_LEAN = 0.07;
+const MOST_DIP = 0.055;
+/** ...and settles this quickly (per second). */
+const SETTLE = 9;
+/** Scraping along a wall faster than this (m/s) throws sparks and grinds. */
+const SCRAPES_FROM = 3;
+/** The brakes squeal above this speed (m/s, about 18 mph). */
+const BRAKE_SQUEAL_FROM = 8;
+/** Sparks a second at a fast scrape. */
+const SPARK_RATE = 60;
+const SPARKS = ['#ffe08a', '#ffb347', '#ff8a2a'];
 /** Knocking something over is a smaller knock for the car than hitting a wall: this share of its shake. */
 const SMASH_KNOCK = 0.7;
 /** A battered car's bonnet smokes this many puffs a second, a little to a lot (see `smokiness`). */
@@ -138,6 +153,17 @@ export class DriveMode {
   /** Bits thrown off the car in a hard knock. */
   private readonly debris = new Debris();
   private smokeDue = 0;
+  /** How far the steering is turned (-1 to 1): it eases towards the keys rather than jumping. */
+  private steerNow = 0;
+  /** The body's lean out of a turn and its nose dip under braking (radians), for the feel of weight. */
+  private lean = 0;
+  private dip = 0;
+  /** How hard the car is scraping along a wall this frame (0 to 1), and where. */
+  private scraping = 0;
+  private readonly scrapeAt = { x: 0, z: 0, nx: 0, nz: 0 };
+  private sparksDue = 0;
+  /** Sparks from scraping along walls. */
+  private readonly sparks = new Debris({ glow: true });
   private readonly smokeTint = new THREE.Color();
   private readonly onCar = new THREE.Vector3();
   /** Puffs owed but not yet made (they come a whole one at a time). */
@@ -268,7 +294,7 @@ export class DriveMode {
     this.active = true;
     this.controls.enabled = false;
     this.controls.autoRotate = false;
-    this.scene.add(this.mesh, this.markers.group, this.skids.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.lights.lamps);
+    this.scene.add(this.mesh, this.markers.group, this.skids.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.sparks.mesh, this.lights.lamps);
     if (!this.beamAdded) {
       this.scene.add(this.lights.beam, this.lights.beam.target);
       this.beamAdded = true;
@@ -291,12 +317,15 @@ export class DriveMode {
     if (!this.active) return;
     this.active = false;
     this.releaseAll();
-    this.scene.remove(this.mesh, this.markers.group, this.skids.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.lights.lamps);
+    this.scene.remove(this.mesh, this.markers.group, this.skids.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.sparks.mesh, this.lights.lamps);
     this.lights.off();
     this.skids.clear();
     this.puffs.clear();
     this.spray.clear();
     this.debris.clear();
+    this.sparks.clear();
+    this.sound.scrape(0);
+    this.steerNow = this.lean = this.dip = 0;
     this.camera.fov = this.usualFov;
     this.camera.updateProjectionMatrix();
     this.wheels = null;
@@ -342,9 +371,10 @@ export class DriveMode {
   /** Called every frame while driving, in place of the map controls. */
   update(dt: number): void {
     if (!this.active) return;
-    const steer = (this.held.right ? 1 : 0) - (this.held.left ? 1 : 0);
+    const wanted = (this.held.right ? 1 : 0) - (this.held.left ? 1 : 0);
+    const steer = this.steerNow = easeSteer(this.steerNow, wanted, dt);
     // Brake and steer together at speed: a drift, as if pulling the handbrake.
-    const brakeDrift = this.held.brake && steer !== 0 && this.car.speed > BRAKE_DRIFT_SPEED;
+    const brakeDrift = this.held.brake && wanted !== 0 && this.car.speed > BRAKE_DRIFT_SPEED;
     const input: CarInput = {
       pedal: (this.held.gas ? 1 : 0) - (this.held.brake && !brakeDrift ? 1 : 0),
       steer,
@@ -353,6 +383,7 @@ export class DriveMode {
     // In the air the pedals do nothing and steering only twists the car.
     const onRoad = this.roads.onRoad(this.car.x, this.car.z);
     const next = this.air.flying ? glide(this.car, steer, dt) : stepCar(this.car, input, dt, onRoad, this.carInfo.handling, this.surface.grip);
+    this.leanInto(next, dt);
     // The edge of the map is a wall.
     const t = this.terrain;
     const x = THREE.MathUtils.clamp(next.x, t.minX + 20, t.maxX - 20);
@@ -363,6 +394,7 @@ export class DriveMode {
     this.scenery?.update(dt, this.car.x, this.car.z);
     this.fly(dt);
     this.placeCar();
+    this.scrapeAlong(dt);
     this.lights.update(this.car.x, this.height, this.car.z, this.car.heading, this.ends.front, this.ends.back, this.night,
       input.pedal < 0 || !!input.handbrake, (gx, gz) => this.groundAt(gx, gz));
     this.leaveTyreMarks();
@@ -371,6 +403,7 @@ export class DriveMode {
     this.puffs.update(dt);
     this.spray.update(dt);
     this.debris.update(dt, (gx, gz) => this.groundAt(gx, gz));
+    this.sparks.update(dt, (gx, gz) => this.groundAt(gx, gz));
     this.damage.dimCracks(this.night);
     this.widenView(dt);
     // The rest of the map (detail, traffic, shadows) centres on the view's target, so keep it on the car.
@@ -380,7 +413,10 @@ export class DriveMode {
     this.sound.engine(this.car.speed, input.pedal);
     // Tyres hardly squeal on snow, and less on a wet road.
     const squeal = this.surface.snowy ? 0.2 : 1 - 0.4 * this.surface.wet;
-    this.sound.screech(this.car.speed > DRIFT_SPEED && !this.air.flying ? Math.min(1, Math.abs(this.car.drift ?? 0) / 0.6) * squeal : 0);
+    const sliding = this.car.speed > DRIFT_SPEED ? Math.min(1, Math.abs(this.car.drift ?? 0) / 0.6) : 0;
+    // Stamping on the brakes at speed makes the tyres squeal a little too.
+    const braking = input.pedal < 0 && this.car.speed > BRAKE_SQUEAL_FROM ? 0.3 * Math.min(1, (this.car.speed - BRAKE_SQUEAL_FROM) / 12) : 0;
+    this.sound.screech(this.air.flying ? 0 : Math.max(sliding, braking) * squeal);
     this.sound.hiss(this.air.flying ? 0 : this.surface.wet * Math.min(1, Math.abs(this.car.speed) / 20));
     this.clock += dt;
     if (this.round.tick(dt)) this.timeUp();
@@ -516,6 +552,8 @@ export class DriveMode {
     const { bodyRadius, bodyOffset, strength } = this.carInfo;
     let hit: Push | null = null;
     let tree: Thing | null = null;
+    let hitX = 0, hitZ = 0;
+    this.scraping = 0;
     for (let pass = 0; pass < 2; pass++) {
       for (const along of [bodyOffset, -bodyOffset]) {
         const cx = car.x + Math.sin(car.heading) * along, cz = car.z + Math.cos(car.heading) * along;
@@ -535,6 +573,8 @@ export class DriveMode {
         if (vehicle?.car !== undefined) car = this.shove(car, push, vehicle, vehicle.car);
         else {
           hit = push;
+          hitX = cx - push.nx * bodyRadius;
+          hitZ = cz - push.nz * bodyRadius;
           if (vehicle) this.honkFromBus(vehicle);
         }
       }
@@ -546,6 +586,11 @@ export class DriveMode {
     this.sound.bump(jolt);
     this.hurt(hit.nx, hit.nz, car.heading, jolt);
     if (tree) this.scenery?.sway(tree, Math.sin(car.heading) * Math.sign(car.speed), Math.cos(car.heading) * Math.sign(car.speed), jolt);
+    // Sliding on along a wall (or a bus), not bounced back off it: it grinds and throws sparks.
+    if (!tree && Math.sign(after.speed) === Math.sign(car.speed) && Math.abs(after.speed) > SCRAPES_FROM) {
+      this.scraping = Math.min(1, Math.abs(after.speed) / 20);
+      Object.assign(this.scrapeAt, { x: hitX, z: hitZ, nx: hit.nx, nz: hit.nz });
+    }
     return after;
   }
 
@@ -663,7 +708,7 @@ export class DriveMode {
     this.height = (front + back + left + right) / 4;
     this.pitch = Math.atan2(back - front, 4);
     this.mesh.position.set(x, this.height, z);
-    this.euler.set(this.pitch, heading, Math.atan2(left - right, 2));
+    this.euler.set(this.pitch + this.dip, heading, Math.atan2(left - right, 2) + this.lean);
     this.mesh.rotation.copy(this.euler);
   }
 
@@ -721,8 +766,46 @@ export class DriveMode {
       (slush ? this.spray : this.puffs).add({
         x: wx + (Math.random() - 0.5) * 0.4, y: y + 0.3, z: wz + (Math.random() - 0.5) * 0.4,
         vx: mx + (Math.random() - 0.5) * 1.5, vy: 0.5 + Math.random() * 0.6, vz: mz + (Math.random() - 0.5) * 1.5,
-        size: slush ? 0.8 + Math.random() * 0.4 : (isSmoke ? 1.2 : 1) + Math.random() * 0.6, life: slush ? 0.6 : isSmoke ? 1 : 0.75,
+        size: slush ? 0.8 + Math.random() * 0.4 : isSmoke ? 1.2 + Math.random() * 0.6 : 0.7 + Math.random() * 0.5, life: slush ? 0.6 : isSmoke ? 1 : 0.75,
         colour: !isSmoke ? DUST : slush ? this.sprayColour(snowy) : '#ececec',
+      });
+    }
+  }
+
+  /** The body leans out of turns and dips its nose under braking (squats a little pulling away), settling smoothly. */
+  private leanInto(next: CarState, dt: number): void {
+    if (this.air.flying || dt <= 0) {
+      this.lean *= Math.exp(-SETTLE * dt);
+      this.dip *= Math.exp(-SETTLE * dt);
+      return;
+    }
+    const turning = Math.atan2(Math.sin(next.heading - this.car.heading), Math.cos(next.heading - this.car.heading)) / dt;
+    const pulling = (next.speed - this.car.speed) / dt;
+    const lean = THREE.MathUtils.clamp(turning * next.speed * LEAN, -MOST_LEAN, MOST_LEAN);
+    const dip = THREE.MathUtils.clamp(-pulling * Math.sign(next.speed || 1) * DIP, -MOST_DIP, MOST_DIP);
+    const settle = 1 - Math.exp(-SETTLE * dt);
+    this.lean += (lean - this.lean) * settle;
+    this.dip += (dip - this.dip) * settle;
+  }
+
+  /** Grinding along a wall: a scrape you can hear, and sparks where the car touches it. */
+  private scrapeAlong(dt: number): void {
+    this.sound.scrape(this.scraping);
+    if (this.scraping === 0) { this.sparksDue = 0; return; }
+    // A burst the moment it touches, then a steady stream while it keeps grinding.
+    this.sparksDue = Math.min(6, Math.max(this.sparksDue, this.sparksDue === 0 ? 3 + 3 * this.scraping : 0) + SPARK_RATE * this.scraping * dt);
+    const { x, z, nx, nz } = this.scrapeAt;
+    const y = this.groundAt(x, z) + 0.45;
+    // Flung back along the wall (the opposite way to the car), out from it and up.
+    const back = -this.car.speed * 0.35;
+    const fx = Math.sin(this.car.heading) * back, fz = Math.cos(this.car.heading) * back;
+    for (; this.sparksDue >= 1; this.sparksDue--) {
+      const out = 1 + Math.random() * 2;
+      this.sparks.add({
+        x, y: y + Math.random() * 0.3, z,
+        vx: fx + nx * out + (Math.random() - 0.5) * 2, vy: 1.5 + Math.random() * 2.5, vz: fz + nz * out + (Math.random() - 0.5) * 2,
+        size: 0.16 + Math.random() * 0.1, life: 0.3 + Math.random() * 0.25,
+        colour: SPARKS[Math.floor(Math.random() * SPARKS.length)],
       });
     }
   }

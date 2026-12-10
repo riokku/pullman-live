@@ -65,10 +65,13 @@ export class Debris {
   private readonly scale = new THREE.Vector3();
   private readonly step = new THREE.Quaternion();
 
-  constructor() {
-    // Flat, chunky chips rather than cubes.
-    this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.35, 0.7), new THREE.MeshLambertMaterial({ flatShading: true }), MOST_BITS);
-    this.mesh.name = 'drive-debris';
+  /** `glow` draws bright, unlit sparks (from scraping along a wall) rather than chips. */
+  constructor(options: { glow?: boolean } = {}) {
+    // Flat, chunky chips rather than cubes; sparks are little streaks.
+    const material = options.glow ? new THREE.MeshBasicMaterial() : new THREE.MeshLambertMaterial({ flatShading: true });
+    const shape = options.glow ? new THREE.BoxGeometry(0.5, 0.5, 2) : new THREE.BoxGeometry(1, 0.35, 0.7);
+    this.mesh = new THREE.InstancedMesh(shape, material, MOST_BITS);
+    this.mesh.name = options.glow ? 'drive-sparks' : 'drive-debris';
     this.mesh.frustumCulled = false;
     for (let i = 0; i < MOST_BITS; i++) {
       this.mesh.setMatrixAt(i, this.hidden);
