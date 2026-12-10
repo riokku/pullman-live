@@ -351,6 +351,7 @@ async function start(): Promise<void> {
   const driveRoads = new RoadIndex(map.roads, (x, z) => terrain.heightAt(x, z));
   const driveBuildings = new BuildingIndex(map.buildings);
   const drive = new DriveMode(scene, camera, controls, terrain, driveRoads, driveBuildings);
+  drive.lightScale = lightScale.value;
   drive.places = passengerSpots(map, driveRoads, driveBuildings);
   // Trees and made-up street things (fences, mailboxes, bins, signs, cones) to knock over, placed the first time someone drives.
   let scenery: Scenery | null = null;
@@ -499,6 +500,7 @@ async function start(): Promise<void> {
     lightScale.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y / 2;
     weather.pixelScale = lightScale.value;
     if (ambient) ambient.lightScale = lightScale.value;
+    drive.lightScale = lightScale.value;
     if (streetNames) (streetNames.material as THREE.ShaderMaterial).uniforms.uPixel.value = 2 / innerHeight;
   });
 
@@ -511,6 +513,7 @@ async function start(): Promise<void> {
     const dt = Math.min(timer.getDelta(), 0.1);
     buses.update(dt, camera);
     if (drive.active) {
+      drive.night = dayNight.night;
       drive.update(dt);
     } else {
       keyboard.update(dt);
