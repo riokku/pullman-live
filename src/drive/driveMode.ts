@@ -5,7 +5,7 @@ import { bump, DRIFT_SPEED, easeSteer, glide, mph, stepCar, type CarInput, type 
 import { grounded, stepAir, type Air } from './air';
 import { SkidMarks } from './skidMarks';
 import { Puffs } from './puffs';
-import { Headlights } from './headlights';
+import { Headlights, standInLamps, type LampSpots } from './headlights';
 import { DRY, surfaceTip, type Surface } from './roadSurface';
 import { pushOutOfCircle, type BuildingIndex, type Push } from './obstacles';
 import { crashInto, honkLoudness, type ReactiveTraffic, type VehicleCircle } from './traffic';
@@ -171,6 +171,8 @@ export class DriveMode {
   private beamAdded = false;
   /** How far the car's nose and tail reach from its middle (metres), for placing its lamps. */
   private ends = { front: 2.2, back: 2.2 };
+  /** Where the car's lamps are, for their glow: the model's own, or at the stand-in's nose and tail. */
+  private lamps: LampSpots = standInLamps(2.2, 2.2);
   /** When a bus may next honk at you (on the drive's clock). */
   private busHonkAfter = 0;
   /** Trees and garden fences: small ones get knocked over, big trees are bumped off. */
@@ -480,7 +482,7 @@ export class DriveMode {
     this.placeCar();
     this.scrapeAlong(dt);
     this.chat(dt);
-    this.lights.update(this.car.x, this.height, this.car.z, this.car.heading, this.ends.front, this.ends.back, this.night,
+    this.lights.update(this.mesh, this.lamps, this.car.x, this.height, this.car.z, this.car.heading, this.ends.front, this.night,
       input.pedal < 0 || !!input.handbrake, (gx, gz) => this.groundAt(gx, gz));
     this.leaveTyreMarks();
     this.kickUpPuffs(dt, onRoad);
@@ -866,12 +868,13 @@ export class DriveMode {
     }).catch((err: unknown) => console.error('The car model could not load; keeping the simple shape', err));
   }
 
-  /** Measures how far the car's nose and tail reach, for its lamps. */
+  /** Measures how far the car's nose and tail reach, and finds its lamps. */
   private measureCar(): void {
     const geometry = this.mesh.geometry;
     geometry.computeBoundingBox();
     const box = geometry.boundingBox!;
     this.ends = { front: box.max.z, back: -box.min.z };
+    this.lamps = (geometry.userData.lamps as LampSpots | undefined) ?? standInLamps(this.ends.front, this.ends.back);
   }
 
   private placeCar(): void {
