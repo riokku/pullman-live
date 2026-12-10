@@ -5,6 +5,7 @@ import { bump, DRIFT_SPEED, glide, mph, stepCar, type CarInput, type CarState } 
 import { grounded, stepAir, type Air } from './air';
 import { SkidMarks } from './skidMarks';
 import { Puffs } from './puffs';
+import { Headlights } from './headlights';
 import { pushOutOfCircle, type BuildingIndex, type Push } from './obstacles';
 import { crashInto, honkLoudness, type ReactiveTraffic, type VehicleCircle } from './traffic';
 import type { RoadIndex } from './roads';
@@ -83,6 +84,18 @@ export class DriveMode {
   traffic?: (x: number, z: number, within: number) => VehicleCircle[];
   /** The made-up traffic, if there is any yet: it reacts to you, gets shoved and honks. */
   reactive?: () => ReactiveTraffic | null;
+  /** Half the drawing height in device pixels, so the car's lamps stay the right size. */
+  set lightScale(value: number) {
+    this.lights.scale.value = value;
+  }
+
+  /** How dark it is: 0 by day, 1 at full night (set each frame). The headlights come on after dusk. */
+  night = 0;
+  private readonly lights = new Headlights();
+  /** Whether the headlight beam has been put in the scene yet (it then stays, dark, so materials don't rebuild). */
+  private beamAdded = false;
+  /** How far the car's nose and tail reach from its middle (metres), for placing its lamps. */
+  private ends = { front: 2.2, back: 2.2 };
   /** When a bus may next honk at you (on the drive's clock). */
   private busHonkAfter = 0;
   /** Trees and garden fences: small ones get knocked over, big trees are bumped off. */
@@ -144,6 +157,7 @@ export class DriveMode {
     private readonly buildings: BuildingIndex,
   ) {
     this.mesh = new THREE.Mesh(carShape(this.carInfo.kind), new THREE.MeshLambertMaterial({ vertexColors: true }));
+    this.measureCar();
     this.mesh.name = 'drive-car';
     this.mesh.castShadow = true;
 
@@ -214,7 +228,11 @@ export class DriveMode {
     this.active = true;
     this.controls.enabled = false;
     this.controls.autoRotate = false;
-    this.scene.add(this.mesh, this.markers.group, this.skids.mesh, this.puffs.mesh);
+    this.scene.add(this.mesh, this.markers.group, this.skids.mesh, this.puffs.mesh, this.lights.lamps);
+    if (!this.beamAdded) {
+      this.scene.add(this.lights.beam, this.lights.beam.target);
+      this.beamAdded = true;
+    }
     this.usualFov = this.camera.fov;
     this.sound.useCar(this.carInfo.kind, this.carInfo.handling.topSpeed);
     if (this.scenery) this.scene.add(this.scenery.group);
@@ -232,7 +250,8 @@ export class DriveMode {
     if (!this.active) return;
     this.active = false;
     this.releaseAll();
-    this.scene.remove(this.mesh, this.markers.group, this.skids.mesh, this.puffs.mesh);
+    this.scene.remove(this.mesh, this.markers.group, this.skids.mesh, this.puffs.mesh, this.lights.lamps);
+    this.lights.off();
     this.skids.clear();
     this.puffs.clear();
     this.camera.fov = this.usualFov;
@@ -297,6 +316,8 @@ export class DriveMode {
     this.scenery?.update(dt, this.car.x, this.car.z);
     this.fly(dt);
     this.placeCar();
+    this.lights.update(this.car.x, this.height, this.car.z, this.car.heading, this.ends.front, this.ends.back, this.night,
+      input.pedal < 0 || !!input.handbrake, (gx, gz) => this.groundAt(gx, gz));
     this.leaveTyreMarks();
     this.kickUpPuffs(dt, onRoad);
     this.puffs.update(dt);
@@ -534,6 +555,14 @@ export class DriveMode {
   }
 
   /** Sits the car on the ground, tilted to follow the slope under it (or in the air, tilted the way it's flying). */
+  /** Measures how far the car's nose and tail reach, for its lamps. */
+  private measureCar(): void {
+    const geometry = this.mesh.geometry;
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!;
+    this.ends = { front: box.max.z, back: -box.min.z };
+  }
+
   private placeCar(): void {
     const { x, z, heading } = this.car;
     if (this.air.flying) {
@@ -693,6 +722,7 @@ export class DriveMode {
       this.bestScore = new BestScore(undefined, bestKeyFor(kind));
       this.mesh.geometry.dispose();
       this.mesh.geometry = carShape(kind);
+      this.measureCar();
       this.sound.useCar(kind, info.handling.topSpeed);
       saveChoice(kind);
     }

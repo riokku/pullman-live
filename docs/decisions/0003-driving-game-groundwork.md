@@ -46,3 +46,9 @@ Chris wants an arcade driving game inside our 3D Pullman, in the spirit of the "
   - Hit a car and it's shoved the way you hit it and spun round if you caught it off its middle. It slides to a stop, sits there shaken for 2.5 s, honks, then straightens up back into its lane and drives on. A shoved car sliding into another car knocks that one along too. You lose some speed, less in a heavier car: each car has a weight (hatchback 0.8, taxi 1, pickup 1.4, tractor 2, traffic cars 1), so the tractor shoves cars hardest and barely slows.
   - The real buses don't budge: you still bounce off them, and they let you know with a low horn.
   - Like smashing, it's just for fun: it doesn't change your score.
+- Night headlights (Chris's next pick): after dark your car's headlights light the road ahead. The rules are in `src/drive/headlights.ts`.
+  - The beam is a real spotlight, so it lights whatever is in front of you: road, grass, houses, trees and traffic. It's aimed about 30 m down the road, spreads about 35° either side, and fades more gently than real light so it reaches down the street. It casts no shadows, to keep it cheap.
+  - The lights come on by themselves as it gets dark: they start at dusk and are full on at night, following the map's real day and night. There's no switch, so phones keep their four buttons.
+  - The car's lamps glow: white at the front, red at the back. The red lamps glow brighter while you brake or reverse, by day too. They're painted over the car rather than added to it, so they show red even on the yellow taxi.
+  - The beam is put into the scene the first time you drive and then stays there, dark, after you stop. Switching a light in and out makes every material in the map rebuild, which would cause a stutter each time you start driving.
+  - The made-up traffic already showed head and tail lights at night, so it's unchanged.
