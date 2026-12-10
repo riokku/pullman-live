@@ -38,7 +38,7 @@ const GROUND: Record<Season, { tint: [number, number, number]; grey: number; fie
   winter: { tint: [1.04, 0.96, 0.88], grey: 0.4, fields: '#b3a993' },
 };
 
-interface TreeMeshes { crowns: THREE.InstancedMesh; shades: number[]; matrices: Float32Array }
+interface TreeMeshes { leafy: boolean; crowns: THREE.InstancedMesh; shades: number[]; matrices: Float32Array }
 
 /** Colours the trees, grass and countryside for the season, and can blanket the town in snow. */
 export class Seasons {
@@ -47,8 +47,7 @@ export class Seasons {
   private readonly groundUniforms = { uTint: { value: new THREE.Vector3(1, 1, 1) }, uGrey: { value: 0 }, uSnow: SNOW_UNIFORM };
 
   constructor(
-    private readonly broadleaf: TreeMeshes,
-    private readonly conifers: TreeMeshes,
+    private readonly trees: readonly TreeMeshes[],
     terrainMaterial: THREE.MeshLambertMaterial,
     private readonly countryside: THREE.MeshLambertMaterial,
   ) {
@@ -81,11 +80,14 @@ export class Seasons {
     this.groundUniforms.uTint.value.set(...ground.tint);
     this.groundUniforms.uGrey.value = ground.grey;
     this.countryside.color.set(snow ? '#e9edf2' : ground.fields);
-    this.paint(this.broadleaf, LEAVES[season], snow ? 0.45 : 0, season === 'winter' ? 0.55 : 1);
-    this.paint(this.conifers, NEEDLES, snow ? 0.35 : 0, 1);
+    for (const kind of this.trees) {
+      if (kind.leafy) this.paint(kind, LEAVES[season], snow ? 0.45 : 0, season === 'winter' ? 0.55 : 1);
+      else this.paint(kind, NEEDLES, snow ? 0.35 : 0, 1);
+    }
   }
 
   private paint(trees: TreeMeshes, colours: string[], whiten: number, crownScale: number): void {
+    if (!trees.shades.length) return;
     const colour = new THREE.Color(), white = new THREE.Color('#f4f7fb');
     const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
     trees.shades.forEach((shade, i) => {

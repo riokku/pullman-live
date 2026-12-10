@@ -84,8 +84,8 @@ export class Scenery {
   private readonly size = new THREE.Vector3();
   private readonly usualSize = new THREE.Vector3();
 
-  constructor(forest: Pick<Forest, 'broadleaf' | 'conifers'>, props: readonly PropSpot[], private readonly groundAt: (x: number, z: number) => number) {
-    for (const trees of [forest.broadleaf, forest.conifers]) {
+  constructor(forest: Pick<Forest, 'kinds'>, props: readonly PropSpot[], private readonly groundAt: (x: number, z: number) => number) {
+    for (const trees of forest.kinds) {
       trees.spots.forEach((spot, index) => this.grid.add({ ...treeSmashable(spot), kind: 'tree', trees, index, y: spot.y }));
     }
     for (const p of props) {

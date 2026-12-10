@@ -38,6 +38,7 @@ as an app that opens without a connection.
 | Live bus positions | Pullman Transit's GTFS Realtime feed (GMV Syncromatics) | As above |
 | Weather | National Weather Service observations at the Pullman–Moscow airport (station KPUW), via api.weather.gov | Public domain (US Government) |
 | Trees | Found in the USGS 3DEP lidar point cloud, project WA_6County_A24 (flown 2024): each tree where its top was measured, at its measured height and crown width | Public domain (US Government) |
+| Tree models (maple, poplar, cottonwood, spruce and ponderosa pine; each tree's kind picked from where it stands) | Modelled for this project in Blender; source in `assets/trees/`, listed in `assets/LICENSES.csv` | CC0 1.0 |
 | Landmark models (Bryan Hall, Martin Stadium) | Modelled for this project in Blender; sources in `assets/landmarks/`, listed in `assets/LICENSES.csv` | CC0 1.0 |
 | Drive mode car models (taxi, hatchback, pickup and tractor) | Modelled for this project in Blender; sources in `assets/cars/`, listed in `assets/LICENSES.csv` | CC0 1.0 |
 | Drive mode street things (fence, mailbox, wheelie bin, street sign and cone) | Modelled for this project in Blender; source in `assets/street/`, listed in `assets/LICENSES.csv` | CC0 1.0 |
@@ -101,7 +102,7 @@ src/            The map (runs in the browser)
   buildings.ts    Buildings, with pitched roofs on houses
   landmarks.ts    Which buildings use a hand-made model instead of a block
   landmarkModels.ts  Loads those models after the map appears and adds them to the buildings
-  trees.ts        Trees
+  trees.ts        Trees (treeKinds.ts picks each one's kind, treeModels.ts loads the models)
   places.ts       Shop and restaurant pins
   transit/        Bus routes, stops, live buses, timetable
   hud.ts          Status, route buttons, info cards, arrivals list

@@ -10,7 +10,9 @@ import { PlacePins } from './places';
 import { buildRoads } from './roads';
 import { Terrain } from './terrain';
 import { BusLayer } from './transit/buses';
-import { plantTrees, treeSpots, type TreeData } from './trees';
+import { plantTrees, reshapeTrees, treeSpots, type TreeData } from './trees';
+import { treeKind, treeSetting } from './treeKinds';
+import { loadTreeModels } from './treeModels';
 import { Scenery } from './drive/scenery';
 import { placeStreetProps } from './drive/smashables';
 import { Picker } from './picking';
@@ -94,13 +96,19 @@ async function start(): Promise<void> {
 
   say('Planting trees…');
   await nextFrame();
-  const forest = plantTrees(treeSpots(treeData, (x, z) => terrain.heightAt(x, z)), ground, QUALITY.trees);
+  const setting = treeSetting(map, terrain);
+  const forest = plantTrees(treeSpots(treeData, (x, z) => terrain.heightAt(x, z)), (t) => treeKind(t, setting, t.shade), ground, QUALITY.trees);
   scene.add(forest.group);
   const terrainMesh = terrain.buildMesh(ground.texture(renderer.capabilities.getMaxAnisotropy()));
   const countryside = terrain.buildApron(PALETTE.countryside);
   scene.add(terrainMesh, countryside);
-  const seasons = new Seasons(forest.broadleaf, forest.conifers, terrainMesh.material as THREE.MeshLambertMaterial, countryside.material as THREE.MeshLambertMaterial);
+  const seasons = new Seasons(forest.kinds, terrainMesh.material as THREE.MeshLambertMaterial, countryside.material as THREE.MeshLambertMaterial);
   seasons.apply(seasonFor(new Date()), false);
+  // The trees' Blender models in place of the simple shapes, once they've downloaded.
+  loadTreeModels().then((shapes) => {
+    reshapeTrees(forest, shapes);
+    seasons.apply(seasons.season, seasons.snow);
+  }).catch((err: unknown) => console.error("The trees' models could not load; keeping the simple shapes", err));
 
   say('Raising buildings…');
   await nextFrame();
