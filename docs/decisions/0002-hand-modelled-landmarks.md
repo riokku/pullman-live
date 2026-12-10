@@ -7,7 +7,7 @@ Every building on the map is a block raised from its OpenStreetMap outline. That
 ## Decision
 
 - Each landmark is a Blender model (`assets/landmarks/*.blend`) exported as Meshopt-compressed glTF (`public/models/landmarks/*.glb`): 1 unit = 1 m, origin at ground level at the outline's centre, a few flat colours, about 5,000 triangles at most.
-- `src/landmarks.ts` lists the landmarks by their OpenStreetMap name and position. `buildBuildings` leaves out their blocks.
+- `src/landmarks.ts` lists the landmarks by their OpenStreetMap name and position. `buildBuildings` leaves out their blocks. Some names are shared by several buildings ("Building B" in different apartment complexes), so a landmark replaces the building with its name whose outline centre is within 1 m of its position.
 - Once the map is showing, `src/landmarkModels.ts` is downloaded. It loads the models, seats each on the lowest ground under its outline, and appends its triangles to the shared buildings mesh as that building, coloured by material.
 - Every model file gets a row in `assets/LICENSES.csv`.
 
@@ -16,4 +16,4 @@ Every building on the map is a block raised from its OpenStreetMap outline. That
 - The town stays a single draw call. Tapping and highlighting a landmark need no new code: to `picking.ts` and `hud.ts` it is just another building.
 - The model loader (about 21 KB compressed) and the models load after the first view, so the map doesn't appear any later.
 - Models are drawn with the map's own flat shading and lighting, so they match the generated town. Textures and per-material effects aren't available, which suits the model-town style.
-- A landmark only shows if its name in the map data still matches. If OpenStreetMap renames it, the plain block returns until the table is updated.
+- A landmark only shows if its name and outline in the map data still match. If OpenStreetMap renames it or redraws its outline, the plain block returns until the table is updated.

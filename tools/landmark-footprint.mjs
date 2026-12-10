@@ -1,6 +1,8 @@
 // Prints a building's outline and centre, for modelling it as a landmark in Blender.
-// Usage: node tools/landmark-footprint.mjs "Martin Stadium" [--json] [--grid <metres>]
+// Usage: node tools/landmark-footprint.mjs "Martin Stadium" [--json] [--grid <metres>] [--at <x>,<z>]
 //   --grid 5 prints only a 5 m height grid of the ground around it, for a ground guide in Blender.
+//   --at x,z picks, when several buildings share the name ("Building B"), the one nearest that
+//   map point. Without it, a shared name lists each building's centre to choose from.
 //
 // The centre is the average of the outline's corners (leaving out the repeated closing point),
 // the same rule used for Bryan Hall. Put it in src/landmarks.ts as x and z.
@@ -10,28 +12,41 @@ import { readFileSync } from 'node:fs';
 
 const args = process.argv.slice(2);
 const json = args.includes('--json');
-const name = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--grid');
+const name = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--grid' && args[i - 1] !== '--at');
+const atIndex = args.indexOf('--at');
+const at = atIndex >= 0 ? args[atIndex + 1].split(',').map(Number) : null;
 if (!name) {
   console.error('Usage: node tools/landmark-footprint.mjs "<building name>" [--json]');
   process.exit(1);
 }
 
 const map = JSON.parse(readFileSync(new URL('../public/data/map.json', import.meta.url), 'utf8'));
-const matches = map.buildings.filter((b) => b.n === name);
-if (matches.length !== 1) {
-  console.error(`"${name}" appears ${matches.length} times in the map data; it must appear exactly once.`);
+const round = (v) => Math.round(v * 100) / 100;
+const matches = map.buildings.filter((b) => b.n === name).map(withCentre);
+if (matches.length === 0) {
+  console.error(`"${name}" isn't in the map data.`);
   process.exit(1);
 }
+if (matches.length > 1 && !at) {
+  // src/landmarks.ts tells these apart by x and z, so any one of them can be modelled.
+  console.error(`"${name}" is the name of ${matches.length} buildings. Pick one with --at <x>,<z>:`);
+  for (const m of matches) console.error(`  --at ${m.x},${m.z}`);
+  process.exit(1);
+}
+const { corners, x, z, building } = at
+  ? matches.reduce((best, m) => (Math.hypot(m.x - at[0], m.z - at[1]) < Math.hypot(best.x - at[0], best.z - at[1]) ? m : best))
+  : matches[0];
 
-const building = matches[0];
-const corners = [];
-for (let i = 0; i < building.p.length; i += 2) corners.push([building.p[i], building.p[i + 1]]);
-const [first, last] = [corners[0], corners[corners.length - 1]];
-if (corners.length > 1 && first[0] === last[0] && first[1] === last[1]) corners.pop();
-
-const round = (v) => Math.round(v * 100) / 100;
-const x = round(corners.reduce((s, c) => s + c[0], 0) / corners.length);
-const z = round(corners.reduce((s, c) => s + c[1], 0) / corners.length);
+/** A building's corners and centre: the average of its corners, leaving out the repeated closing point. */
+function withCentre(building) {
+  const corners = [];
+  for (let i = 0; i < building.p.length; i += 2) corners.push([building.p[i], building.p[i + 1]]);
+  const [first, last] = [corners[0], corners[corners.length - 1]];
+  if (corners.length > 1 && first[0] === last[0] && first[1] === last[1]) corners.pop();
+  const x = round(corners.reduce((s, c) => s + c[0], 0) / corners.length);
+  const z = round(corners.reduce((s, c) => s + c[1], 0) / corners.length);
+  return { building, corners, x, z };
+}
 const outline = corners.map(([cx, cz]) => [round(cx - x), round(z - cz)]);
 const xs = outline.map((c) => c[0]);
 const ys = outline.map((c) => c[1]);

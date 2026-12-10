@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { MapBuilding } from './data';
-import { isLandmark } from './landmarks';
+import { landmarkBuildings } from './landmarks';
 import { BUILDING_COLOURS, ROOF_COLOURS, buildingFamily } from './palette';
 import { hashString } from './random';
 import type { Terrain } from './terrain';
@@ -29,6 +29,7 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain): Buil
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), normal = new THREE.Vector3();
 
+  const landmarks = new Set(landmarkBuildings(buildings));
   let owner = 0;
   const addTriangle = (p: THREE.Vector3, q: THREE.Vector3, r: THREE.Vector3, colourP: THREE.Color, colourQ: THREE.Color, colourR: THREE.Color, facing: THREE.Vector3) => {
     e1.subVectors(q, p);
@@ -49,7 +50,7 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain): Buil
     const startTriangle = owners.length;
     const ring = footprint(building.p);
     // Landmarks get their hand-made model later (see landmarkModels.ts) instead of a block.
-    if (ring.length < 3 || isLandmark(building)) {
+    if (ring.length < 3 || landmarks.has(index)) {
       ranges.push({ start: startTriangle, count: 0 });
       return;
     }

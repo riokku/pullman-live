@@ -131,7 +131,8 @@ are modelled by hand in Blender, one at a time (Bryan Hall is the first):
 
 1. Run `node tools/landmark-footprint.mjs "<name>"` for the building's centre (the
    `x` and `z` for the table), outline and the ground under it (`--grid 6` prints a
-   height grid to build a ground guide in Blender).
+   height grid to build a ground guide in Blender). If several buildings share the
+   name ("Building B"), it lists them; add `--at <x>,<z>` to pick one.
    Model it in Blender: 1 unit = 1 m, origin at ground level at the centre of the
    building's OpenStreetMap outline, +X east, +Y north, Z up, about 5,000 triangles
    at most, a few flat colours. Let the base reach about 1.5 m below the origin.
@@ -143,7 +144,8 @@ are modelled by hand in Blender, one at a time (Bryan Hall is the first):
    `npx @gltf-transform/cli meshopt in.glb out.glb`.
 3. Add a row for each file to `assets/LICENSES.csv`.
 4. Add the building to `LANDMARKS` in `src/landmarks.ts` (its name must match the map
-   data). Its block disappears and the model takes its place, tappable as before.
+   data, and `x` and `z` must be its centre: that tells apart buildings that share a
+   name). Its block disappears and the model takes its place, tappable as before.
 
 Each `.blend` in `assets/landmarks/` includes the script that built it (Text Editor,
 for example `bryan_hall_build.py`).

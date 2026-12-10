@@ -1,7 +1,10 @@
 import type { MapBuilding } from './data';
 
 export interface Landmark {
-  /** Must match the building's name in the map data (`n`). */
+  /**
+   * Must match the building's name in the map data (`n`). Some names are shared ("Building B"),
+   * so the building with this name whose outline centre is nearest `x`, `z` is the one replaced.
+   */
   name: string;
   /** glTF model in `public/`, made in Blender: 1 unit = 1 m, origin at ground level at the footprint centre. */
   model: string;
@@ -229,10 +232,52 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Sigma Pi', model: 'models/landmarks/sigma_pi.glb', x: 568.05, z: -448.58, rotationDegrees: 0 },
   { name: 'Phi Kappa Tau', model: 'models/landmarks/phi_kappa_tau.glb', x: 599.7, z: -399.05, rotationDegrees: 0 },
   { name: 'Triangle Fratenity', model: 'models/landmarks/triangle_fratenity.glb', x: 565.42, z: -258.9, rotationDegrees: 0 },
+  { name: 'Regency Pullman', model: 'models/landmarks/regency_pullman.glb', x: -1905.09, z: 1064.29, rotationDegrees: 0 },
+  { name: 'Kamiak Elementary School', model: 'models/landmarks/kamiak_elementary_school.glb', x: -1368.34, z: -1997.77, rotationDegrees: 0 },
+  { name: 'Muse on Main', model: 'models/landmarks/muse_on_main.glb', x: -102.38, z: 217.99, rotationDegrees: 0 },
+  { name: 'Meter Group', model: 'models/landmarks/meter_group.glb', x: 830.5, z: -2244.72, rotationDegrees: 0 },
+  { name: "Brian's Body Shop", model: 'models/landmarks/brians_body_shop.glb', x: -1662.75, z: 2209.75, rotationDegrees: 0 },
+  { name: 'Pullman School District 267', model: 'models/landmarks/pullman_school_district_267.glb', x: -303.32, z: 713.52, rotationDegrees: 0 },
+  { name: 'Schweitzer Wellbeing Center', model: 'models/landmarks/schweitzer_wellbeing_center.glb', x: -389.02, z: -1583.43, rotationDegrees: 0 },
+  { name: 'The Learning Center, Inc.', model: 'models/landmarks/the_learning_center.glb', x: -435.33, z: -24.07, rotationDegrees: 0 },
+  { name: 'Palouse Discovery Science Center', model: 'models/landmarks/palouse_discovery_science_center.glb', x: 939.75, z: -2302.4, rotationDegrees: 0 },
+  { name: 'UPS Customer Center', model: 'models/landmarks/ups_customer_center.glb', x: -83.4, z: -410.35, rotationDegrees: 0 },
+  { name: 'Crimson & Gray', model: 'models/landmarks/crimson_and_gray.glb', x: 889.08, z: 1801.9, rotationDegrees: 0 },
+  { name: 'Adams Mall', model: 'models/landmarks/adams_mall.glb', x: 490.45, z: -359.19, rotationDegrees: 0 },
+  { name: 'Town Centre', model: 'models/landmarks/town_centre.glb', x: -243.3, z: 184.2, rotationDegrees: 0 },
+  { name: 'Community Action Center', model: 'models/landmarks/community_action_center.glb', x: -209.81, z: 2083.93, rotationDegrees: 0 },
+  { name: 'Early Learning Services', model: 'models/landmarks/early_learning_services.glb', x: -509.05, z: 34.25, rotationDegrees: 0 },
 ];
 
-const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));
+/** How far a landmark's x and z may be from its building's outline centre, in meters. */
+export const LANDMARK_MATCH_DISTANCE = 1;
 
-export function isLandmark(building: MapBuilding): boolean {
-  return building.n !== undefined && LANDMARK_NAMES.has(building.n);
+/**
+ * Which building each landmark replaces, in `LANDMARKS` order: the one with the landmark's name
+ * whose outline centre is within `LANDMARK_MATCH_DISTANCE` of its x and z, or -1 if none is
+ * (renamed or reshaped in the map data, so the plain block stays).
+ */
+export function landmarkBuildings(buildings: MapBuilding[], landmarks: Landmark[] = LANDMARKS): number[] {
+  const byName = new Map<string, number[]>();
+  buildings.forEach((b, i) => {
+    if (b.n !== undefined) byName.set(b.n, [...(byName.get(b.n) ?? []), i]);
+  });
+  return landmarks.map((landmark) => {
+    let best = -1, bestDistance = LANDMARK_MATCH_DISTANCE;
+    for (const i of byName.get(landmark.name) ?? []) {
+      const [x, z] = outlineCentre(buildings[i].p);
+      const distance = Math.hypot(x - landmark.x, z - landmark.z);
+      if (distance <= bestDistance) [best, bestDistance] = [i, distance];
+    }
+    return best;
+  });
+}
+
+/** The average of an outline's corners, leaving out a repeated closing point (as tools/landmark-footprint.mjs does). */
+export function outlineCentre(outline: number[]): [number, number] {
+  let count = outline.length / 2;
+  if (count > 1 && outline[0] === outline[outline.length - 2] && outline[1] === outline[outline.length - 1]) count--;
+  let x = 0, z = 0;
+  for (let i = 0; i < count; i++) { x += outline[i * 2]; z += outline[i * 2 + 1]; }
+  return [x / count, z / count];
 }
