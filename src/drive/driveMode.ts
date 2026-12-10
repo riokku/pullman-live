@@ -5,7 +5,8 @@ import { bump, DRIFT_SPEED, glide, mph, stepCar, type CarInput, type CarState } 
 import { grounded, stepAir, type Air } from './air';
 import { SkidMarks } from './skidMarks';
 import { Puffs } from './puffs';
-import { pushOutOfCircle, type BuildingIndex, type Circle, type Push } from './obstacles';
+import { pushOutOfCircle, type BuildingIndex, type Push } from './obstacles';
+import { crashInto, honkLoudness, type ReactiveTraffic, type VehicleCircle } from './traffic';
 import type { RoadIndex } from './roads';
 import { seededRandom } from '../random';
 import { SLOW_ENOUGH, STOP_RADIUS, Shift, type Spot } from './passengers';
@@ -79,7 +80,11 @@ export class DriveMode {
   /** Real places passengers wait at and want to go to (set before driving starts). */
   places: Spot[] = [];
   /** Other cars and buses near a spot, as circles to bump into. */
-  traffic?: (x: number, z: number, within: number) => Circle[];
+  traffic?: (x: number, z: number, within: number) => VehicleCircle[];
+  /** The made-up traffic, if there is any yet: it reacts to you, gets shoved and honks. */
+  reactive?: () => ReactiveTraffic | null;
+  /** When a bus may next honk at you (on the drive's clock). */
+  private busHonkAfter = 0;
   /** Trees and garden fences: small ones get knocked over, big trees are bumped off. */
   scenery?: Scenery;
   private car: CarState = { x: 0, z: 0, heading: 0, speed: 0 };
@@ -234,6 +239,7 @@ export class DriveMode {
     this.camera.updateProjectionMatrix();
     this.wheels = null;
     this.sound.screech(0);
+    this.reactive?.()?.watch(null);
     if (this.scenery) {
       this.scene.remove(this.scenery.group);
       this.scenery.putEverythingBack();
@@ -286,6 +292,7 @@ export class DriveMode {
     const x = THREE.MathUtils.clamp(next.x, t.minX + 20, t.maxX - 20);
     const z = THREE.MathUtils.clamp(next.z, t.minZ + 20, t.maxZ - 20);
     this.car = this.bumpIntoThings({ ...next, x, z, speed: x !== next.x || z !== next.z ? 0 : next.speed });
+    this.hearTraffic();
     this.shake = Math.max(0, this.shake - dt * 3);
     this.scenery?.update(dt, this.car.x, this.car.z);
     this.fly(dt);
@@ -410,10 +417,21 @@ export class DriveMode {
     return `🙋 Find a passenger: follow the arrow · ${distanceWords(away)}`;
   }
 
+  /** Tells the traffic where you are, so it reacts, and plays its honks. */
+  private hearTraffic(): void {
+    const traffic = this.reactive?.();
+    if (!traffic) return;
+    traffic.watch(this.car);
+    for (const honk of traffic.takeHonks()) {
+      this.sound.honk(honk.pitch, honkLoudness(Math.hypot(honk.x - this.car.x, honk.z - this.car.z)), honk.long);
+    }
+  }
+
   /**
    * Keeps the car out of buildings, big trees, other cars and buses: moves it
    * back to just touching, then bounces it off (see `bump`). It never gets
    * stuck. Small trees and fences driven into fast enough get knocked over.
+   * Made-up traffic gets shoved instead (see `traffic.ts`); buses honk.
    */
   private bumpIntoThings(car: CarState): CarState {
     // Flying high enough, the car sails over low things.
@@ -427,14 +445,23 @@ export class DriveMode {
       for (const along of [bodyOffset, -bodyOffset]) {
         const cx = car.x + Math.sin(car.heading) * along, cz = car.z + Math.cos(car.heading) * along;
         let push = this.buildings.push(cx, cz, bodyRadius);
-        for (const other of traffic) push ??= pushOutOfCircle(cx, cz, bodyRadius, other);
+        let vehicle: VehicleCircle | null = null;
+        for (const other of traffic) {
+          if (push) break;
+          push = pushOutOfCircle(cx, cz, bodyRadius, other);
+          if (push) vehicle = other;
+        }
         for (const thing of push || !low ? [] : this.scenery?.near(cx, cz) ?? []) {
           const met = meet(cx, cz, bodyRadius, car.speed, thing, strength);
           if (met && met !== 'smash') { push = met; tree = thing; break; }
         }
         if (!push) continue;
         car = { ...car, x: car.x + push.dx, z: car.z + push.dz };
-        hit = push;
+        if (vehicle?.car !== undefined) car = this.shove(car, push, vehicle, vehicle.car);
+        else {
+          hit = push;
+          if (vehicle) this.honkFromBus(vehicle);
+        }
       }
     }
     if (!hit) return car;
@@ -444,6 +471,24 @@ export class DriveMode {
     this.sound.bump(jolt);
     if (tree) this.scenery?.sway(tree, Math.sin(car.heading) * Math.sign(car.speed), Math.cos(car.heading) * Math.sign(car.speed), jolt);
     return after;
+  }
+
+  /** You hit a made-up traffic car: it's shoved and spun; you lose some speed, less in a heavier car. */
+  private shove(car: CarState, push: Push, vehicle: VehicleCircle, which: number): CarState {
+    const crash = crashInto(car, this.carInfo.weight, push.nx, push.nz, vehicle.mx, vehicle.mz);
+    if (crash.vx === 0 && crash.vz === 0) return car;
+    this.reactive?.()?.shove(which, crash);
+    const jolt = Math.min(1, Math.abs(car.speed - crash.speed) / 12);
+    this.shake = Math.max(this.shake, jolt);
+    this.sound.bump(jolt);
+    return { ...car, speed: crash.speed };
+  }
+
+  /** Buses don't budge, but they let you know about it. */
+  private honkFromBus(bus: VehicleCircle): void {
+    if (this.clock < this.busHonkAfter) return;
+    this.busHonkAfter = this.clock + 4;
+    this.sound.honk(0.62, honkLoudness(Math.hypot(bus.mx - this.car.x, bus.mz - this.car.z)), true);
   }
 
   /** Knocks over the small trees and street things the car is driving into fast enough, taking a little speed off for each. */

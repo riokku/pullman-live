@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { MapData } from './data';
 import { seededRandom } from './random';
 import type { Terrain } from './terrain';
+import { freshShove, knockOn, reactTo, settle, settled, shaken, type Crash, type Honk, type PlayerCar, type ReactiveTraffic, type Shove } from './drive/traffic';
 
 /** A network of lines to wander along, joined where they share a point. */
 class Network {
@@ -36,7 +37,30 @@ class Network {
   }
 }
 
-interface Walker { from: number; to: number; along: number; length: number; speed: number; heading: number; age: number }
+interface Walker {
+  from: number; to: number; along: number; length: number; speed: number; heading: number; age: number;
+  /** share of its usual speed it's driving at (it slows and stops for the car you drive) */
+  pace: number;
+  /** how far it has pulled over towards the kerb (metres) */
+  aside: number;
+  /** knocked by the car you drive: sliding, spinning, then easing back into its lane */
+  shove?: Shove;
+  /** whether it has honked about the latest knock yet */
+  honkedAboutShove?: boolean;
+  /** when it may next honk (seconds on the traffic's own clock) */
+  honkAfter: number;
+  /** a little higher or lower horn than the next car */
+  pitch: number;
+}
+
+/** Only cars this close to the car you drive react to it (metres)... */
+const REACT_WITHIN = 40;
+/** ...and queue behind cars stopped this close to it, rather than driving through them. */
+const QUEUE_WITHIN = 70;
+/** A car honks at most this often (seconds)... */
+const HONK_EVERY = 5;
+/** ...and the traffic as a whole no more often than this, so it toots rather than blares. */
+const ANY_HONK_EVERY = 0.6;
 
 /**
  * Things that wander the map on their own, just for life: cars on the
@@ -55,6 +79,13 @@ class Wanderers {
   active = 1;
   /** where each one is: x, y, z, heading and size (0 when hidden), five numbers each */
   readonly spots: Float32Array;
+  /** The car you're driving, while you drive: these react to it. */
+  player: PlayerCar | null = null;
+  private honks: Honk[] = [];
+  /** Cars stopped or knocked near the car you drive: the cars behind them wait. */
+  private readonly blockers: number[] = [];
+  private clock = 0;
+  private nextHonk = 0;
 
   constructor(
     private readonly net: Network,
@@ -77,7 +108,10 @@ class Wanderers {
     for (let i = 0; i < count; i++) {
       const from = linked[Math.floor(this.rand() * linked.length)];
       const to = net.next[from][Math.floor(this.rand() * net.next[from].length)];
-      const w: Walker = { from, to, along: 0, length: 0, speed: speed[0] + this.rand() * (speed[1] - speed[0]), heading: 0, age: 1 };
+      const w: Walker = {
+        from, to, along: 0, length: 0, speed: speed[0] + this.rand() * (speed[1] - speed[0]), heading: 0, age: 1,
+        pace: 1, aside: 0, honkAfter: 0, pitch: 0.85 + this.rand() * 0.3,
+      };
       this.startEdge(w, from, to);
       w.along = this.rand() * w.length;
       w.heading = this.edgeHeading(w);
@@ -109,6 +143,9 @@ class Wanderers {
       w.along = this.rand() * w.length;
       w.heading = this.edgeHeading(w);
       w.age = 0;
+      w.pace = 1;
+      w.aside = 0;
+      w.shove = undefined;
       return;
     }
   }
@@ -117,9 +154,11 @@ class Wanderers {
   update(dt: number, cx: number, cz: number, radius: number): void {
     const xz = this.net.xz;
     const shown = Math.round(this.walkers.length * this.active);
+    this.clock += dt;
+    this.findBlockers(shown);
     this.walkers.forEach((w, i) => {
       w.age += dt;
-      w.along += w.speed * dt;
+      w.along += w.speed * w.pace * dt;
       while (w.along >= w.length) {
         const left = w.along - w.length;
         // At a junction, carry on any way but back, unless it's a dead end.
@@ -131,21 +170,119 @@ class Wanderers {
       const t = w.along / w.length;
       const ax = xz[w.from * 2], az = xz[w.from * 2 + 1], bx = xz[w.to * 2], bz = xz[w.to * 2 + 1];
       const dx = (bx - ax) / w.length, dz = (bz - az) / w.length;
-      // Right-hand side of the direction of travel (x east, z south).
-      const x = ax + (bx - ax) * t - dz * this.keepRight, z = az + (bz - az) * t + dx * this.keepRight;
-      if (Math.abs(x - cx) > radius || Math.abs(z - cz) > radius) this.respawn(w, cx, cz, radius * 0.95);
+      // Right-hand side of the direction of travel (x east, z south), pulled over to the kerb if it's making way.
+      const right = this.keepRight + w.aside;
+      const laneX = ax + (bx - ax) * t - dz * this.keepRight, laneZ = az + (bz - az) * t + dx * this.keepRight;
+      if (Math.abs(laneX - cx) > radius || Math.abs(laneZ - cz) > radius) this.respawn(w, cx, cz, radius * 0.95);
       const target = Math.atan2(dx, dz);
       let turn = target - w.heading;
       turn = Math.atan2(Math.sin(turn), Math.cos(turn));
       w.heading += turn * Math.min(1, dt * 6);
+      this.react(w, i, i < shown, ax + (bx - ax) * t - dz * right, az + (bz - az) * t + dx * right, dt);
+      const x = ax + (bx - ax) * t - dz * right + (w.shove?.ox ?? 0);
+      const z = az + (bz - az) * t + dx * right + (w.shove?.oz ?? 0);
+      const heading = w.heading + (w.shove?.turn ?? 0);
       this.p.set(x, this.terrain.heightAt(x, z) + this.lift, z);
-      this.q.setFromAxisAngle(this.up, w.heading);
+      this.q.setFromAxisAngle(this.up, heading);
       // New arrivals grow in, rather than popping into view.
       this.s.setScalar(i < shown ? Math.min(1, w.age * 1.5) : 0);
-      this.spots.set([this.p.x, this.p.y, this.p.z, w.heading, this.s.x], i * 5);
+      this.spots.set([this.p.x, this.p.y, this.p.z, heading, this.s.x], i * 5);
       this.mesh.setMatrixAt(i, this.m.compose(this.p, this.q, this.s));
     });
     this.mesh.instanceMatrix.needsUpdate = true;
+    if (this.player) this.knockOnwards(shown);
+  }
+
+  /** Knocked cars sliding into other cars shove those along too, rather than passing through them. */
+  private knockOnwards(shown: number): void {
+    const s = this.spots;
+    for (let i = 0; i < shown; i++) {
+      const shove = this.walkers[i].shove;
+      if (!shove || Math.hypot(shove.vx, shove.vz) < 0.3) continue;
+      const slider = { x: s[i * 5], z: s[i * 5 + 2], heading: s[i * 5 + 3] };
+      for (let j = 0; j < shown; j++) {
+        if (j === i || Math.abs(s[j * 5] - slider.x) > 5 || Math.abs(s[j * 5 + 2] - slider.z) > 5) continue;
+        const knock = knockOn(slider, shove.vx, shove.vz, { x: s[j * 5], z: s[j * 5 + 2], heading: s[j * 5 + 3] });
+        if (!knock) continue;
+        shove.vx = knock.slider.vx;
+        shove.vz = knock.slider.vz;
+        this.shove(j, { speed: 0, ...knock.knocked });
+      }
+    }
+  }
+
+  /**
+   * Reacts to the car you drive, if it's near: slows or stops for you, pulls
+   * over, honks; and, after a knock, slides to a stop, sits a moment, honks
+   * and drives on.
+   */
+  private react(w: Walker, i: number, shown: boolean, x: number, z: number, dt: number): void {
+    let pace = 1, aside = 0;
+    const player = this.player;
+    const away = player ? Math.hypot(player.x - x, player.z - z) : Infinity;
+    if (player && shown && away < REACT_WITHIN) {
+      const reaction = reactTo({ x, z, heading: w.heading }, player);
+      pace = reaction.pace;
+      aside = reaction.aside;
+      if (reaction.honk) this.honk(w, x, z, false);
+    }
+    // Waits behind a car that has stopped for you, or that you knocked.
+    if (shown && away < QUEUE_WITHIN + 20) {
+      for (const b of this.blockers) {
+        if (b === i || pace === 0) continue;
+        const o = b * 5;
+        const ahead = { x: this.spots[o], z: this.spots[o + 2], heading: this.spots[o + 3], speed: 0 };
+        pace = Math.min(pace, reactTo({ x, z, heading: w.heading }, ahead).pace);
+      }
+    }
+    if (w.shove) {
+      w.shove = settle(w.shove, dt);
+      if (shaken(w.shove)) pace = 0;
+      else if (!w.honkedAboutShove) {
+        w.honkedAboutShove = true;
+        w.honkAfter = 0;
+        this.honk(w, x + w.shove.ox, z + w.shove.oz, true);
+      }
+      if (settled(w.shove)) w.shove = undefined;
+    }
+    // Brakes quickly, pulls away gently.
+    w.pace += (pace - w.pace) * Math.min(1, dt * (pace < w.pace ? 4 : 1.5));
+    w.aside += (aside - w.aside) * Math.min(1, dt * 2);
+  }
+
+  /** Notes which cars near the car you drive are slowing, stopped or knocked, as of last frame. */
+  private findBlockers(shown: number): void {
+    this.blockers.length = 0;
+    const player = this.player;
+    if (!player) return;
+    for (let i = 0; i < shown; i++) {
+      const w = this.walkers[i], o = i * 5;
+      if ((w.shove || w.pace < 0.9) && Math.hypot(this.spots[o] - player.x, this.spots[o + 2] - player.z) < QUEUE_WITHIN) this.blockers.push(i);
+    }
+  }
+
+  private honk(w: Walker, x: number, z: number, long: boolean): void {
+    if (!this.player || this.clock < w.honkAfter || (!long && this.clock < this.nextHonk)) return;
+    w.honkAfter = this.clock + HONK_EVERY;
+    this.nextHonk = this.clock + ANY_HONK_EVERY;
+    this.honks.push({ x, z, pitch: w.pitch, long });
+  }
+
+  /** Knocks car number `i` with a crash: it slides and spins, then sits shaken for a moment. */
+  shove(i: number, crash: Crash): void {
+    const w = this.walkers[i];
+    if (!w) return;
+    const s = w.shove ?? freshShove();
+    w.shove = { ...s, vx: s.vx + crash.vx, vz: s.vz + crash.vz, spin: s.spin + crash.spin, age: 0 };
+    w.honkedAboutShove = false;
+    w.pace = 0;
+  }
+
+  /** The honks since last asked. */
+  takeHonks(): Honk[] {
+    const honks = this.honks;
+    this.honks = [];
+    return honks;
   }
 }
 
@@ -241,8 +378,11 @@ class CarLights {
 const CAR_COLOURS = ['#d9d9d9', '#f4f4f4', '#2f3338', '#7d8590', '#a8323e', '#2d5fa8', '#6d7f56', '#c9a24b', '#4a4f57'];
 const CLOTHES = ['#3c6e9f', '#b84a4a', '#4f8a5b', '#d1a43a', '#6b5b95', '#2f3338', '#9fb3c8', '#c46f3c', '#981e32'];
 
-/** Cars on the streets and people on the paths, coming and going with the time of day. */
-export class AmbientLife {
+/**
+ * Cars on the streets and people on the paths, coming and going with the
+ * time of day. While you drive, the cars react to you (see `drive/traffic.ts`).
+ */
+export class AmbientLife implements ReactiveTraffic {
   readonly group = new THREE.Group();
   private readonly cars: Wanderers;
   private readonly people: Wanderers;
@@ -281,6 +421,18 @@ export class AmbientLife {
     this.cars.update(dt, target.x, target.z, reach);
     this.people.update(dt, target.x, target.z, reach * 0.7);
     if (this.lights.points.visible) this.lights.update(this.cars.spots);
+  }
+
+  watch(player: PlayerCar | null): void {
+    this.cars.player = player;
+  }
+
+  shove(car: number, crash: Crash): void {
+    this.cars.shove(car, crash);
+  }
+
+  takeHonks(): Honk[] {
+    return this.cars.takeHonks();
   }
 
   /** Where the made-up cars are: x, y, z, heading and size (0 when hidden) for each, five numbers a car. */

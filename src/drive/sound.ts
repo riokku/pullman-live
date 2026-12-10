@@ -220,6 +220,34 @@ export class DriveSound {
     this.screechTone!.frequency.setTargetAtTime(1600 + amount * 700, t, 0.06);
   }
 
+  /**
+   * A car horn: two buzzy notes together, held, a quick toot or a long cross
+   * blast. `pitch` is 1 for a car, lower for a bus; `loudness` 0 to 1 (further away is quieter).
+   */
+  honk(pitch: number, loudness: number, long: boolean): void {
+    const ctx = this.ctx;
+    if (!ctx || loudness < 0.03) return;
+    const t = ctx.currentTime;
+    const length = long ? 0.85 : 0.28;
+    const mellow = ctx.createBiquadFilter();
+    mellow.type = 'lowpass';
+    mellow.frequency.value = 1700 * pitch;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.16 * loudness, t + 0.015);
+    gain.gain.setValueAtTime(0.16 * loudness, t + length);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + length + 0.06);
+    mellow.connect(gain).connect(this.master!);
+    for (const hz of [405, 510]) {
+      const note = ctx.createOscillator();
+      note.type = 'square';
+      note.frequency.value = hz * pitch;
+      note.connect(mellow);
+      note.start(t);
+      note.stop(t + length + 0.1);
+    }
+  }
+
   /** A soft thud, louder for a harder bump (`strength` 0 to 1). */
   bump(strength: number): void {
     const ctx = this.ctx;
