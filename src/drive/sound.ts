@@ -1,27 +1,82 @@
 /**
  * Drive mode's sounds, all made in the browser (no sound files): a soft,
- * toy-like engine hum that rises with speed, a tyre squeal in a drift, a
+ * toy-like engine hum that rises with speed (each car has its own: the
+ * tractor putt-putts, the hatchback buzzes), a rush of wind at speed, a tyre squeal in a drift, a
  * thud when you bump into something, a crunch, clang or thunk when you knock
  * something over, chimes for pick-ups and drop-offs, ticks when time is
  * nearly up and a "time's up" tune. Sound is on unless you mute it; the
  * choice is kept on this device only.
  */
 
+import type { CarKind } from './cars';
 import type { PropKind } from './smashables';
 
 const MUTED_KEY = 'pullman.drive.muted';
 /** Overall loudness: kept gentle. */
 const MASTER = 0.6;
 
-/** The engine's pitch (Hz) and loudness (0 to 1) at a speed (m/s), with the pedal down or not. */
-export function engineNote(speed: number, pedal: number): { pitch: number; volume: number } {
-  const pace = Math.min(1, Math.abs(speed) / 24.5);
-  // Up through a "gear" or two, like a toy car: the pitch climbs, dips a little, climbs again.
-  const gear = pace < 0.45 ? pace / 0.45 : (pace - 0.45) / 0.55;
-  const pitch = 48 + pace * 40 + gear * 22 + (pedal > 0 ? 6 : 0);
-  const volume = 0.35 + pace * 0.35 + (pedal !== 0 ? 0.15 : 0);
-  return { pitch, volume };
+/** How a car's engine sounds. */
+export interface EngineVoice {
+  /** pitch when idling (Hz) */
+  idle: number;
+  /** how far the pitch climbs from idle to top speed (Hz)... */
+  climb: number;
+  /** ...plus this much within each gear, dropping back at each gear change (Hz) */
+  gearRise: number;
+  /** where the gears change, as shares of top speed (none: one long climb) */
+  shifts: readonly number[];
+  /** how much of a brighter, buzzier tone is mixed in (0 to 1) */
+  buzz: number;
+  /** how bright the engine sounds: how far its filter opens (Hz) */
+  bright: number;
+  /** a putt-putt in the engine, 0 for a smooth hum up to 1 for a tractor */
+  chug: number;
+  /** how loud, compared with the taxi */
+  loud: number;
 }
+
+/** Each car's engine. The taxi sounds like the original car. */
+export const ENGINES: Record<CarKind, EngineVoice> = {
+  taxi: { idle: 48, climb: 40, gearRise: 22, shifts: [0.45], buzz: 0.35, bright: 700, chug: 0, loud: 1 },
+  hatchback: { idle: 62, climb: 55, gearRise: 34, shifts: [0.28, 0.55, 0.8], buzz: 0.6, bright: 1100, chug: 0, loud: 0.9 },
+  pickup: { idle: 36, climb: 30, gearRise: 18, shifts: [0.5], buzz: 0.2, bright: 450, chug: 0.3, loud: 1.1 },
+  tractor: { idle: 30, climb: 16, gearRise: 0, shifts: [], buzz: 0.15, bright: 380, chug: 0.75, loud: 1.15 },
+};
+
+export interface EngineNote {
+  /** Hz */
+  pitch: number;
+  /** 0 to 1 */
+  volume: number;
+  /** putt-putts per second */
+  chugRate: number;
+}
+
+/**
+ * The engine's note at a speed (m/s), with the pedal down or not, for a car
+ * that tops out at `topSpeed`: it revs through its gears as it gets up to
+ * its own top speed, so the slow tractor still sounds flat out at 25 mph.
+ */
+export function engineNote(speed: number, pedal: number, voice: EngineVoice = ENGINES.taxi, topSpeed = 24.5): EngineNote {
+  const pace = Math.min(1, Math.abs(speed) / topSpeed);
+  // Up through the gears, like a toy car: the pitch climbs, dips a little at each change, climbs again.
+  const edges = [0, ...voice.shifts, 1];
+  const top = edges.findIndex((edge) => edge >= pace);
+  const lo = edges[Math.max(0, top - 1)], hi = edges[Math.max(1, top)];
+  const gear = hi > lo ? (pace - lo) / (hi - lo) : 0;
+  const pitch = voice.idle + pace * voice.climb + gear * voice.gearRise + (pedal > 0 ? 6 : 0);
+  const volume = Math.min(1, (0.35 + pace * 0.35 + (pedal !== 0 ? 0.15 : 0)) * voice.loud);
+  return { pitch, volume, chugRate: pitch / 4 };
+}
+
+/** Wind rushing past (0 to 1) at a speed (m/s): it only really starts at speed, whatever the car. */
+export function windLoudness(speed: number): number {
+  const pace = Math.min(1, Math.abs(speed) / WIND_FULL);
+  return pace * pace;
+}
+
+/** The wind is loudest at this speed (m/s, about 60 mph). */
+const WIND_FULL = 27;
 
 export class DriveSound {
   muted = readMuted();
@@ -31,6 +86,18 @@ export class DriveSound {
   private engineLow: OscillatorNode | null = null;
   private engineHigh: OscillatorNode | null = null;
   private engineTone: BiquadFilterNode | null = null;
+  private engineBuzz: GainNode | null = null;
+  /** The putt-putt: the engine's loudness wobbles with this, faster as it revs. */
+  private chugGain: GainNode | null = null;
+  private chugDepth: GainNode | null = null;
+  private chugBeat: OscillatorNode | null = null;
+  private windGain: GainNode | null = null;
+  private windSource: AudioBufferSourceNode | null = null;
+  /** Tyres hissing through water on a wet road. */
+  private hissGain: GainNode | null = null;
+  private hissSource: AudioBufferSourceNode | null = null;
+  private voice: EngineVoice = ENGINES.taxi;
+  private topSpeed = 24.5;
   private noise: AudioBuffer | null = null;
   /** When the last thud played, so pushing against a wall doesn't rattle every frame. */
   private lastBump = -Infinity;
@@ -40,6 +107,8 @@ export class DriveSound {
   private screechSource: AudioBufferSourceNode | null = null;
   /** When the last crunch played, so a row of fence panels clatters rather than roars. */
   private lastSmash = -Infinity;
+  /** When metal last crumpled, so one crash doesn't crunch twice. */
+  private lastCrumple = -Infinity;
 
   /** Starts the engine (quietly, if the browser hasn't allowed sound yet: `wake` lets it in). */
   start(): void {
@@ -57,13 +126,40 @@ export class DriveSound {
     this.engineLow.type = 'sawtooth';
     this.engineHigh = ctx.createOscillator();
     this.engineHigh.type = 'square';
-    const highMix = ctx.createGain();
-    highMix.gain.value = 0.35;
+    this.engineBuzz = ctx.createGain();
+    this.engineBuzz.gain.value = this.voice.buzz;
+    this.chugGain = ctx.createGain();
+    this.chugDepth = ctx.createGain();
+    this.chugBeat = ctx.createOscillator();
+    this.chugBeat.type = 'square';
+    this.chugBeat.connect(this.chugDepth).connect(this.chugGain.gain);
     this.engineLow.connect(this.engineTone);
-    this.engineHigh.connect(highMix).connect(this.engineTone);
-    this.engineTone.connect(this.engineGain).connect(this.master!);
+    this.engineHigh.connect(this.engineBuzz).connect(this.engineTone);
+    this.engineTone.connect(this.chugGain).connect(this.engineGain).connect(this.master!);
     this.engineLow.start();
     this.engineHigh.start();
+    this.chugBeat.start();
+    this.windSource = ctx.createBufferSource();
+    this.windSource.buffer = this.noiseBuffer(ctx);
+    this.windSource.loop = true;
+    const windTone = ctx.createBiquadFilter();
+    windTone.type = 'lowpass';
+    windTone.frequency.value = 700;
+    this.windGain = ctx.createGain();
+    this.windGain.gain.value = 0;
+    this.windSource.connect(windTone).connect(this.windGain).connect(this.master!);
+    this.windSource.start();
+    this.hissSource = ctx.createBufferSource();
+    this.hissSource.buffer = this.noiseBuffer(ctx);
+    this.hissSource.loop = true;
+    const hissTone = ctx.createBiquadFilter();
+    hissTone.type = 'bandpass';
+    hissTone.frequency.value = 2600;
+    hissTone.Q.value = 0.6;
+    this.hissGain = ctx.createGain();
+    this.hissGain.gain.value = 0;
+    this.hissSource.connect(hissTone).connect(this.hissGain).connect(this.master!);
+    this.hissSource.start();
     this.screechSource = ctx.createBufferSource();
     this.screechSource.buffer = this.noiseBuffer(ctx);
     this.screechSource.loop = true;
@@ -85,8 +181,15 @@ export class DriveSound {
     engineGain.gain.setTargetAtTime(0, ctx.currentTime, 0.08);
     engineLow!.stop(ctx.currentTime + 0.5);
     engineHigh!.stop(ctx.currentTime + 0.5);
+    this.chugBeat?.stop(ctx.currentTime + 0.5);
+    this.windSource?.stop(ctx.currentTime + 0.5);
+    this.windGain?.gain.setTargetAtTime(0, ctx.currentTime, 0.08);
+    this.hissSource?.stop(ctx.currentTime + 0.5);
+    this.hissGain?.gain.setTargetAtTime(0, ctx.currentTime, 0.08);
+    this.hissSource = this.hissGain = null;
     this.screechSource?.stop(ctx.currentTime + 0.5);
     this.engineGain = this.engineLow = this.engineHigh = this.engineTone = null;
+    this.engineBuzz = this.chugGain = this.chugDepth = this.chugBeat = this.windGain = this.windSource = null;
     this.screechGain = this.screechTone = this.screechSource = null;
     setTimeout(() => { if (!this.engineGain) void ctx.suspend(); }, 600);
   }
@@ -102,25 +205,73 @@ export class DriveSound {
     if (this.ctx && this.master) this.master.gain.setTargetAtTime(muted ? 0 : MASTER, this.ctx.currentTime, 0.03);
   }
 
-  /** Every frame: the engine follows the car's speed and the pedal. */
+  /** Switches to a car's engine sound (it can change while driving). */
+  useCar(kind: CarKind, topSpeed: number): void {
+    this.voice = ENGINES[kind];
+    this.topSpeed = topSpeed;
+    if (this.ctx && this.engineBuzz) this.engineBuzz.gain.setTargetAtTime(this.voice.buzz, this.ctx.currentTime, 0.05);
+  }
+
+  /** Every frame: the engine follows the car's speed and the pedal, and the wind rises with speed. */
   engine(speed: number, pedal: number): void {
     const ctx = this.ctx;
     if (!ctx || !this.engineGain) return;
-    const { pitch, volume } = engineNote(speed, pedal);
+    const { pitch, volume, chugRate } = engineNote(speed, pedal, this.voice, this.topSpeed);
+    const { chug, bright } = this.voice;
     const t = ctx.currentTime;
     this.engineLow!.frequency.setTargetAtTime(pitch, t, 0.05);
     this.engineHigh!.frequency.setTargetAtTime(pitch * 2.01, t, 0.05);
-    this.engineTone!.frequency.setTargetAtTime(300 + volume * 700, t, 0.05);
+    this.engineTone!.frequency.setTargetAtTime(300 + volume * bright, t, 0.05);
     this.engineGain.gain.setTargetAtTime(volume * 0.22, t, 0.05);
+    // The putt-putt: loudness swings between full and (1 - chug), faster as the engine revs.
+    this.chugGain!.gain.setTargetAtTime(1 - chug / 2, t, 0.05);
+    this.chugDepth!.gain.setTargetAtTime(chug / 2, t, 0.05);
+    this.chugBeat!.frequency.setTargetAtTime(chugRate, t, 0.05);
+    this.windGain!.gain.setTargetAtTime(windLoudness(speed) * 0.26, t, 0.1);
   }
 
   /** Every frame: the tyres squeal while the car drifts (`amount` 0 for none, up to 1 for a big slide). */
+  /** Every frame: tyres hissing through water, louder for a wetter road and a faster car (`amount` 0 to 1). */
+  hiss(amount: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.hissGain) return;
+    this.hissGain.gain.setTargetAtTime(amount * 0.14, ctx.currentTime, 0.1);
+  }
+
   screech(amount: number): void {
     const ctx = this.ctx;
     if (!ctx || !this.screechGain) return;
     const t = ctx.currentTime;
     this.screechGain.gain.setTargetAtTime(amount * 0.7, t, 0.06);
     this.screechTone!.frequency.setTargetAtTime(1600 + amount * 700, t, 0.06);
+  }
+
+  /**
+   * A car horn: two buzzy notes together, held, a quick toot or a long cross
+   * blast. `pitch` is 1 for a car, lower for a bus; `loudness` 0 to 1 (further away is quieter).
+   */
+  honk(pitch: number, loudness: number, long: boolean): void {
+    const ctx = this.ctx;
+    if (!ctx || loudness < 0.03) return;
+    const t = ctx.currentTime;
+    const length = long ? 0.85 : 0.28;
+    const mellow = ctx.createBiquadFilter();
+    mellow.type = 'lowpass';
+    mellow.frequency.value = 1700 * pitch;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.16 * loudness, t + 0.015);
+    gain.gain.setValueAtTime(0.16 * loudness, t + length);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + length + 0.06);
+    mellow.connect(gain).connect(this.master!);
+    for (const hz of [405, 510]) {
+      const note = ctx.createOscillator();
+      note.type = 'square';
+      note.frequency.value = hz * pitch;
+      note.connect(mellow);
+      note.start(t);
+      note.stop(t + length + 0.1);
+    }
   }
 
   /** A soft thud, louder for a harder bump (`strength` 0 to 1). */
@@ -189,6 +340,38 @@ export class DriveSound {
     thump.frequency.setValueAtTime(80, t + 0.55);
     thump.frequency.exponentialRampToValueAtTime(40, t + 0.8);
     this.envelope(thump, t + 0.55, 0.25, 0.4);
+  }
+
+  /** The car's body bending in a hard knock: a low crunch and a dull ring, louder for a harder knock (`strength` 0 to 1). */
+  crumple(strength: number): void {
+    const ctx = this.ctx;
+    if (!ctx || strength <= 0) return;
+    const t = ctx.currentTime;
+    if (t - this.lastCrumple < 0.2) return;
+    this.lastCrumple = t;
+    this.noiseBurst(ctx, t, 'bandpass', 650, 0.25, 0.3 + 0.35 * strength);
+    const ring = ctx.createOscillator();
+    ring.type = 'square';
+    ring.frequency.setValueAtTime(200, t);
+    ring.frequency.exponentialRampToValueAtTime(115, t + 0.3);
+    const dull = ctx.createBiquadFilter();
+    dull.type = 'lowpass';
+    dull.frequency.value = 900;
+    ring.connect(dull);
+    this.envelope(ring, t, 0.32, 0.08 + 0.1 * strength, dull);
+  }
+
+  /** A window cracking: a sharp snap, then a few glassy tinkles. */
+  glass(): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    this.noiseBurst(ctx, t, 'highpass', 3500, 0.07, 0.3);
+    [[0.04, 3100], [0.1, 4300], [0.17, 3650], [0.26, 4900]].forEach(([delay, hz]) => {
+      const tinkle = ctx.createOscillator();
+      tinkle.frequency.value = hz;
+      this.envelope(tinkle, t + delay, 0.14, 0.06);
+    });
   }
 
   /** Metal: a ringing clang, lower for a bigger thing (`pitch` below 1). */

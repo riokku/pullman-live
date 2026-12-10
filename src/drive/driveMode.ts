@@ -4,7 +4,11 @@ import type { Terrain } from '../terrain';
 import { bump, DRIFT_SPEED, glide, mph, stepCar, type CarInput, type CarState } from './car';
 import { grounded, stepAir, type Air } from './air';
 import { SkidMarks } from './skidMarks';
-import { pushOutOfCircle, type BuildingIndex, type Circle, type Push } from './obstacles';
+import { Puffs } from './puffs';
+import { Headlights } from './headlights';
+import { DRY, surfaceTip, type Surface } from './roadSurface';
+import { pushOutOfCircle, type BuildingIndex, type Push } from './obstacles';
+import { crashInto, honkLoudness, type ReactiveTraffic, type VehicleCircle } from './traffic';
 import type { RoadIndex } from './roads';
 import { seededRandom } from '../random';
 import { SLOW_ENOUGH, STOP_RADIUS, Shift, type Spot } from './passengers';
@@ -14,8 +18,10 @@ import { DriveSound } from './sound';
 import { BestScore, bestKeyFor } from './best';
 import { keptAfter, meet, PROPS } from './smashables';
 import { carOf, CARS, type CarInfo, type CarKind } from './cars';
-import { carShape } from './carShapes';
-import { loadCarModel } from './carModels';
+import { carParts, carShape, type CarParts } from './carShapes';
+import { CAR_MODELS, loadCarModel } from './carModels';
+import { CarDamage, smokiness, type Hurt } from './damage';
+import { Debris } from './debris';
 import type { Scenery, Thing } from './scenery';
 
 /** The chase camera sits this far behind the car and this high above it. */
@@ -48,6 +54,38 @@ const CLEARS = 1;
 const NOTICEABLE_AIR = 0.25;
 /** ...and after this long, a "big air" message. */
 const BIG_AIR = 0.6;
+/** At full speed the view widens by this much (degrees), for a sense of speed... */
+const SPEED_FOV = 9;
+/** ...reached at this speed (m/s, about 60 mph), whichever car you're in. */
+const FOV_FULL = 27;
+/** Tyre smoke puffs per second at a full slide... */
+const SMOKE_RATE = 40;
+/** ...dust puffs per second, kicked up when driving fast off the road... */
+const DUST_RATE = 24;
+/** ...from this speed (m/s, about 9 mph)... */
+const DUST_FROM = 4;
+/** ...in this colour. */
+const DUST = '#d8ccae';
+/** On a wet or snowy road the wheels throw up spray above this speed (m/s)... */
+const SPRAY_FROM = 6;
+/** ...this many a second at most... */
+const SPRAY_RATE = 55;
+/** ...of water or snow. */
+const WATER_SPRAY = '#e6eef3';
+const SNOW_SPRAY = '#f6f8fb';
+const NIGHT_SPRAY = new THREE.Color('#3a4250');
+/** Spray leaves the wheels at this share of the car's speed (counting the puffs' own 0.2), so it trails close behind. */
+const CARRIED = 3.2;
+/** Knocking something over is a smaller knock for the car than hitting a wall: this share of its shake. */
+const SMASH_KNOCK = 0.7;
+/** A battered car's bonnet smokes this many puffs a second, a little to a lot (see `smokiness`). */
+const BONNET_SMOKE = [3, 10] as const;
+/** Bonnet smoke goes from pale grey to dark as the car gets more battered. */
+const LIGHT_SMOKE = new THREE.Color('#d6d6d6');
+const DARK_SMOKE = new THREE.Color('#3b3b3b');
+/** Bits that fly off in a knock: chips of paint, dark trim and glass. */
+const TRIM = '#2b2b2b';
+const GLASS = '#cfe3ee';
 /** How much of a jump's height the chase camera rises with. */
 const CAMERA_RISES = 0.35;
 /** The chase camera looks this share of the way from the car's nose to where it's actually going in a drift. */
@@ -67,12 +105,45 @@ export class DriveMode {
   /** Real places passengers wait at and want to go to (set before driving starts). */
   places: Spot[] = [];
   /** Other cars and buses near a spot, as circles to bump into. */
-  traffic?: (x: number, z: number, within: number) => Circle[];
+  traffic?: (x: number, z: number, within: number) => VehicleCircle[];
+  /** The made-up traffic, if there is any yet: it reacts to you, gets shoved and honks. */
+  reactive?: () => ReactiveTraffic | null;
+  /** Half the drawing height in device pixels, so the car's lamps stay the right size. */
+  set lightScale(value: number) {
+    this.lights.scale.value = value;
+  }
+
+  /** How dark it is: 0 by day, 1 at full night (set each frame). The headlights come on after dusk. */
+  night = 0;
+  /** What the weather has done to the road (set each frame): snow and rain make it slippery. */
+  surface: Surface = DRY;
+  private readonly lights = new Headlights();
+  /** Whether the headlight beam has been put in the scene yet (it then stays, dark, so materials don't rebuild). */
+  private beamAdded = false;
+  /** How far the car's nose and tail reach from its middle (metres), for placing its lamps. */
+  private ends = { front: 2.2, back: 2.2 };
+  /** When a bus may next honk at you (on the drive's clock). */
+  private busHonkAfter = 0;
   /** Trees and garden fences: small ones get knocked over, big trees are bumped off. */
   scenery?: Scenery;
   private car: CarState = { x: 0, z: 0, heading: 0, speed: 0 };
   private readonly held: Held = { gas: false, brake: false, left: false, right: false, handbrake: false };
   private readonly skids = new SkidMarks();
+  private readonly puffs = new Puffs();
+  /** Water or snow thrown up by the wheels, and smoke from a battered bonnet: see-through mist. */
+  private readonly spray = new Puffs({ mist: true });
+  private readonly sprayTint = new THREE.Color();
+  /** Dents, cracked windows and wear: just for fun, and put right each round. */
+  private readonly damage = new CarDamage();
+  /** Bits thrown off the car in a hard knock. */
+  private readonly debris = new Debris();
+  private smokeDue = 0;
+  private readonly smokeTint = new THREE.Color();
+  private readonly onCar = new THREE.Vector3();
+  /** Puffs owed but not yet made (they come a whole one at a time). */
+  private puffsDue = 0;
+  /** The camera's usual view angle, put back when driving stops. */
+  private usualFov = 45;
   /** Where the back wheels were last frame, while leaving tyre marks. */
   private wheels: [number, number, number, number] | null = null;
   private readonly mesh: THREE.Mesh;
@@ -105,6 +176,8 @@ export class DriveMode {
   private readonly sightFrom = new THREE.Vector3();
   /** A little camera shake after a bump, fading out. */
   private shake = 0;
+  /** Whether the car you're in is drawn with its Blender model (true) or its stand-in shape. */
+  private modelShown = false;
   /** How high the car sat last frame (it starts up on a bridge if it starts on one). */
   private height = Infinity;
   /** How high the car is, and whether it's flying off a jump. */
@@ -122,6 +195,9 @@ export class DriveMode {
     private readonly buildings: BuildingIndex,
   ) {
     this.mesh = new THREE.Mesh(carShape(this.carInfo.kind), new THREE.MeshLambertMaterial({ vertexColors: true }));
+    this.measureCar();
+    this.mesh.add(this.damage.cracks);
+    this.damage.use(this.mesh.geometry, this.parts());
     this.mesh.name = 'drive-car';
     this.mesh.castShadow = true;
 
@@ -192,8 +268,14 @@ export class DriveMode {
     this.active = true;
     this.controls.enabled = false;
     this.controls.autoRotate = false;
-    this.scene.add(this.mesh, this.markers.group, this.skids.mesh);
+    this.scene.add(this.mesh, this.markers.group, this.skids.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.lights.lamps);
+    if (!this.beamAdded) {
+      this.scene.add(this.lights.beam, this.lights.beam.target);
+      this.beamAdded = true;
+    }
+    this.usualFov = this.camera.fov;
     this.showModel(this.carInfo.kind);
+    this.sound.useCar(this.carInfo.kind, this.carInfo.handling.topSpeed);
     if (this.scenery) this.scene.add(this.scenery.group);
     this.newRound();
     this.sound.start();
@@ -209,10 +291,17 @@ export class DriveMode {
     if (!this.active) return;
     this.active = false;
     this.releaseAll();
-    this.scene.remove(this.mesh, this.markers.group, this.skids.mesh);
+    this.scene.remove(this.mesh, this.markers.group, this.skids.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.lights.lamps);
+    this.lights.off();
     this.skids.clear();
+    this.puffs.clear();
+    this.spray.clear();
+    this.debris.clear();
+    this.camera.fov = this.usualFov;
+    this.camera.updateProjectionMatrix();
     this.wheels = null;
     this.sound.screech(0);
+    this.reactive?.()?.watch(null);
     if (this.scenery) {
       this.scene.remove(this.scenery.group);
       this.scenery.putEverythingBack();
@@ -230,10 +319,14 @@ export class DriveMode {
   private newRound(): void {
     this.shift = this.places.length ? new Shift(this.places, seededRandom(Date.now())) : null;
     this.round = new Round();
+    this.damage.repair();
+    this.smokeDue = 0;
     this.news = '';
     this.again.hidden = true;
     this.lastTick = Infinity;
     const tips: string[] = [this.carWords()];
+    const road = surfaceTip(this.surface);
+    if (road) tips.push(road);
     // Touch screens have no space bar: tell them how to drift.
     if (matchMedia('(pointer: coarse)').matches) tips.push('💨 Hold Brake while steering to drift');
     if (tips.length) {
@@ -259,23 +352,36 @@ export class DriveMode {
     };
     // In the air the pedals do nothing and steering only twists the car.
     const onRoad = this.roads.onRoad(this.car.x, this.car.z);
-    const next = this.air.flying ? glide(this.car, steer, dt) : stepCar(this.car, input, dt, onRoad, this.carInfo.handling);
+    const next = this.air.flying ? glide(this.car, steer, dt) : stepCar(this.car, input, dt, onRoad, this.carInfo.handling, this.surface.grip);
     // The edge of the map is a wall.
     const t = this.terrain;
     const x = THREE.MathUtils.clamp(next.x, t.minX + 20, t.maxX - 20);
     const z = THREE.MathUtils.clamp(next.z, t.minZ + 20, t.maxZ - 20);
     this.car = this.bumpIntoThings({ ...next, x, z, speed: x !== next.x || z !== next.z ? 0 : next.speed });
+    this.hearTraffic();
     this.shake = Math.max(0, this.shake - dt * 3);
     this.scenery?.update(dt, this.car.x, this.car.z);
     this.fly(dt);
     this.placeCar();
+    this.lights.update(this.car.x, this.height, this.car.z, this.car.heading, this.ends.front, this.ends.back, this.night,
+      input.pedal < 0 || !!input.handbrake, (gx, gz) => this.groundAt(gx, gz));
     this.leaveTyreMarks();
+    this.kickUpPuffs(dt, onRoad);
+    this.smokeFromBonnet(dt);
+    this.puffs.update(dt);
+    this.spray.update(dt);
+    this.debris.update(dt, (gx, gz) => this.groundAt(gx, gz));
+    this.damage.dimCracks(this.night);
+    this.widenView(dt);
     // The rest of the map (detail, traffic, shadows) centres on the view's target, so keep it on the car.
     this.controls.target.copy(this.mesh.position);
     this.chase(1 - Math.exp(-dt * 5));
     this.speedo.textContent = String(mph(this.car.speed));
     this.sound.engine(this.car.speed, input.pedal);
-    this.sound.screech(this.car.speed > DRIFT_SPEED && !this.air.flying ? Math.min(1, Math.abs(this.car.drift ?? 0) / 0.6) : 0);
+    // Tyres hardly squeal on snow, and less on a wet road.
+    const squeal = this.surface.snowy ? 0.2 : 1 - 0.4 * this.surface.wet;
+    this.sound.screech(this.car.speed > DRIFT_SPEED && !this.air.flying ? Math.min(1, Math.abs(this.car.drift ?? 0) / 0.6) * squeal : 0);
+    this.sound.hiss(this.air.flying ? 0 : this.surface.wet * Math.min(1, Math.abs(this.car.speed) / 20));
     this.clock += dt;
     if (this.round.tick(dt)) this.timeUp();
     this.tickLastSeconds();
@@ -386,10 +492,21 @@ export class DriveMode {
     return `🙋 Find a passenger: follow the arrow · ${distanceWords(away)}`;
   }
 
+  /** Tells the traffic where you are, so it reacts, and plays its honks. */
+  private hearTraffic(): void {
+    const traffic = this.reactive?.();
+    if (!traffic) return;
+    traffic.watch(this.car);
+    for (const honk of traffic.takeHonks()) {
+      this.sound.honk(honk.pitch, honkLoudness(Math.hypot(honk.x - this.car.x, honk.z - this.car.z)), honk.long);
+    }
+  }
+
   /**
    * Keeps the car out of buildings, big trees, other cars and buses: moves it
    * back to just touching, then bounces it off (see `bump`). It never gets
    * stuck. Small trees and fences driven into fast enough get knocked over.
+   * Made-up traffic gets shoved instead (see `traffic.ts`); buses honk.
    */
   private bumpIntoThings(car: CarState): CarState {
     // Flying high enough, the car sails over low things.
@@ -403,14 +520,23 @@ export class DriveMode {
       for (const along of [bodyOffset, -bodyOffset]) {
         const cx = car.x + Math.sin(car.heading) * along, cz = car.z + Math.cos(car.heading) * along;
         let push = this.buildings.push(cx, cz, bodyRadius);
-        for (const other of traffic) push ??= pushOutOfCircle(cx, cz, bodyRadius, other);
+        let vehicle: VehicleCircle | null = null;
+        for (const other of traffic) {
+          if (push) break;
+          push = pushOutOfCircle(cx, cz, bodyRadius, other);
+          if (push) vehicle = other;
+        }
         for (const thing of push || !low ? [] : this.scenery?.near(cx, cz) ?? []) {
           const met = meet(cx, cz, bodyRadius, car.speed, thing, strength);
           if (met && met !== 'smash') { push = met; tree = thing; break; }
         }
         if (!push) continue;
         car = { ...car, x: car.x + push.dx, z: car.z + push.dz };
-        hit = push;
+        if (vehicle?.car !== undefined) car = this.shove(car, push, vehicle, vehicle.car);
+        else {
+          hit = push;
+          if (vehicle) this.honkFromBus(vehicle);
+        }
       }
     }
     if (!hit) return car;
@@ -418,8 +544,28 @@ export class DriveMode {
     const jolt = Math.min(1, Math.abs(car.speed - after.speed) / 12);
     this.shake = Math.max(this.shake, jolt);
     this.sound.bump(jolt);
+    this.hurt(hit.nx, hit.nz, car.heading, jolt);
     if (tree) this.scenery?.sway(tree, Math.sin(car.heading) * Math.sign(car.speed), Math.cos(car.heading) * Math.sign(car.speed), jolt);
     return after;
+  }
+
+  /** You hit a made-up traffic car: it's shoved and spun; you lose some speed, less in a heavier car. */
+  private shove(car: CarState, push: Push, vehicle: VehicleCircle, which: number): CarState {
+    const crash = crashInto(car, this.carInfo.weight, push.nx, push.nz, vehicle.mx, vehicle.mz);
+    if (crash.vx === 0 && crash.vz === 0) return car;
+    this.reactive?.()?.shove(which, crash);
+    const jolt = Math.min(1, Math.abs(car.speed - crash.speed) / 12);
+    this.shake = Math.max(this.shake, jolt);
+    this.sound.bump(jolt);
+    this.hurt(push.nx, push.nz, car.heading, jolt);
+    return { ...car, speed: crash.speed };
+  }
+
+  /** Buses don't budge, but they let you know about it. */
+  private honkFromBus(bus: VehicleCircle): void {
+    if (this.clock < this.busHonkAfter) return;
+    this.busHonkAfter = this.clock + 4;
+    this.sound.honk(0.62, honkLoudness(Math.hypot(bus.mx - this.car.x, bus.mz - this.car.z)), true);
   }
 
   /** Knocks over the small trees and street things the car is driving into fast enough, taking a little speed off for each. */
@@ -436,6 +582,8 @@ export class DriveMode {
         car = { ...car, speed: car.speed * keptAfter(thing, strength) };
         this.shake = Math.max(this.shake, thing.kind === 'tree' ? 0.5 : PROPS[thing.prop].shake);
         this.sound.smash(thing.kind === 'tree' ? 'tree' : thing.prop);
+        const away = Math.hypot(cx - thing.x, cz - thing.z) || 1;
+        this.hurt((cx - thing.x) / away, (cz - thing.z) / away, car.heading, (thing.kind === 'tree' ? 0.5 : PROPS[thing.prop].shake) * SMASH_KNOCK);
       }
     }
     return car;
@@ -452,6 +600,7 @@ export class DriveMode {
     this.shake = Math.max(this.shake, 0.25 + strength * 0.5);
     this.sound.bump(0.3 + strength * 0.7);
     this.car = { ...this.car, speed: this.car.speed * (1 - 0.15 * strength) };
+    this.landingDust(strength);
     if (landed.airtime >= BIG_AIR && this.clock >= this.newsUntil) {
       this.news = `🛫 Big air! ${landed.airtime.toFixed(1)} s`;
       this.newsUntil = this.clock + 2;
@@ -464,6 +613,38 @@ export class DriveMode {
   }
 
   /** Sits the car on the ground, tilted to follow the slope under it (or in the air, tilted the way it's flying). */
+  /** Where damage shows on the car you're in: on its Blender model once that's showing, else on its stand-in. */
+  private parts(): CarParts {
+    const model = CAR_MODELS[this.carInfo.kind];
+    return this.modelShown && model ? model.parts : carParts(this.carInfo.kind);
+  }
+
+  /**
+   * Swaps the stand-in shape for the car's Blender model once it has loaded, if you're still in
+   * that car. Only the picture changes: bumping still uses the car's two circles. Any dents so far
+   * carry over, pressed into the model at the next knock.
+   */
+  private showModel(kind: CarKind): void {
+    if (this.modelShown) return;
+    loadCarModel(kind).then((model) => {
+      if (!model) return;
+      if (this.carInfo.kind !== kind || this.modelShown) { model.dispose(); return; }
+      this.mesh.geometry.dispose();
+      this.mesh.geometry = model;
+      this.modelShown = true;
+      this.measureCar();
+      this.damage.use(model, this.parts());
+    }).catch((err: unknown) => console.error('The car model could not load; keeping the simple shape', err));
+  }
+
+  /** Measures how far the car's nose and tail reach, for its lamps. */
+  private measureCar(): void {
+    const geometry = this.mesh.geometry;
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!;
+    this.ends = { front: box.max.z, back: -box.min.z };
+  }
+
   private placeCar(): void {
     const { x, z, heading } = this.car;
     if (this.air.flying) {
@@ -499,6 +680,148 @@ export class DriveMode {
       for (const i of [0, 2]) this.skids.add(was[i], was[i + 1], now[i], now[i + 1], this.groundAt((was[i] + now[i]) / 2, (was[i + 1] + now[i + 1]) / 2));
     }
     this.wheels = now;
+  }
+
+  /** Tyre smoke from the back wheels in a drift, and dust when driving fast off the road. */
+  private kickUpPuffs(dt: number, onRoad: boolean): void {
+    if (this.air.flying) return;
+    const { x, z, heading, drift = 0, speed } = this.car;
+    const fast = Math.abs(speed);
+    const smoke = fast > DRIFT_SPEED && Math.abs(drift) >= MARKS_FROM ? Math.min(1, Math.abs(drift) / 0.6) : 0;
+    const { wet, snowy } = this.surface;
+    // Dry grass throws up dust; in rain or snow everything throws up spray instead.
+    const dust = !onRoad && !snowy && wet === 0 && fast > DUST_FROM ? Math.min(1, fast / 12) : 0;
+    const spray = fast > SPRAY_FROM ? (snowy ? 0.6 : wet) * Math.min(1, fast / 20) : 0;
+    // Never a burst of catch-up puffs after a slow frame.
+    this.puffsDue = Math.min(4, this.puffsDue + (smoke * SMOKE_RATE + dust * DUST_RATE + spray * SPRAY_RATE) * dt);
+    if (this.puffsDue < 1) return;
+    const fx = Math.sin(heading), fz = Math.cos(heading);
+    const bx = x - fx * REAR_AXLE, bz = z - fz * REAR_AXLE;
+    // Puffs are flung a little along the way the car is moving, then hang in the air behind it.
+    const moving = heading - drift;
+    const mx = Math.sin(moving) * speed * 0.2, mz = Math.cos(moving) * speed * 0.2;
+    for (; this.puffsDue >= 1; this.puffsDue--) {
+      const side = Math.random() < 0.5 ? 1 : -1;
+      const wx = bx + fz * WHEEL_TRACK * side, wz = bz - fx * WHEEL_TRACK * side;
+      const pick = Math.random() * (smoke + dust + spray);
+      const y = this.groundAt(wx, wz);
+      if (pick >= smoke + dust) {
+        // Spray: low, quick, thrown up behind the wheel, gone in half a second.
+        this.spray.add({
+          x: wx + (Math.random() - 0.5) * 0.3, y: y + 0.2, z: wz + (Math.random() - 0.5) * 0.3,
+          // Carried along behind the car for a moment, so it trails as a plume rather than flying straight past the camera.
+          vx: mx * CARRIED + (Math.random() - 0.5) * 1.4, vy: 1.1 + Math.random() * 0.9, vz: mz * CARRIED + (Math.random() - 0.5) * 1.4,
+          size: 0.75 + Math.random() * 0.5, life: 0.6, colour: this.sprayColour(snowy),
+        });
+        continue;
+      }
+      const isSmoke = pick < smoke;
+      // Sliding on snow or a wet road throws up spray, smaller and quicker than tyre smoke.
+      const slush = isSmoke && (snowy || wet > 0);
+      (slush ? this.spray : this.puffs).add({
+        x: wx + (Math.random() - 0.5) * 0.4, y: y + 0.3, z: wz + (Math.random() - 0.5) * 0.4,
+        vx: mx + (Math.random() - 0.5) * 1.5, vy: 0.5 + Math.random() * 0.6, vz: mz + (Math.random() - 0.5) * 1.5,
+        size: slush ? 0.8 + Math.random() * 0.4 : (isSmoke ? 1.2 : 1) + Math.random() * 0.6, life: slush ? 0.6 : isSmoke ? 1 : 0.75,
+        colour: !isSmoke ? DUST : slush ? this.sprayColour(snowy) : '#ececec',
+      });
+    }
+  }
+
+  /** Spray is drawn unlit, so it's dimmed by night rather than glowing. */
+  private sprayColour(snowy: boolean): THREE.Color {
+    return this.sprayTint.set(snowy ? SNOW_SPRAY : WATER_SPRAY).lerp(NIGHT_SPRAY, this.night * 0.75);
+  }
+
+  /**
+   * A knock dents the car where it landed (just for fun: see `damage.ts`),
+   * with a crunch, a few bits flying off, maybe a cracked window, and a word
+   * the first time the car starts to smoke.
+   */
+  private hurt(nx: number, nz: number, heading: number, jolt: number): void {
+    const hurt = this.damage.knock(nx, nz, heading, jolt, this.carInfo.weight);
+    if (!hurt) return;
+    this.sound.crumple(hurt.hard);
+    if (hurt.cracked) this.sound.glass();
+    this.throwBits(hurt);
+    if (hurt.smoking) {
+      this.news = `💨 Your ${this.carInfo.name.toLowerCase()} is smoking! It's fixed up each new round`;
+      this.newsUntil = this.clock + 3;
+    }
+  }
+
+  /** Chips of paint, trim and glass thrown off where a knock landed, more for a harder knock. */
+  private throwBits(hurt: Hurt): void {
+    this.mesh.updateMatrixWorld();
+    const at = this.mesh.localToWorld(this.onCar.set(hurt.x, hurt.y, hurt.z));
+    // Out from the middle of the car, carried along with it.
+    const outX = at.x - this.mesh.position.x, outZ = at.z - this.mesh.position.z;
+    const out = Math.hypot(outX, outZ) || 1;
+    const carX = Math.sin(this.car.heading) * this.car.speed * 0.5, carZ = Math.cos(this.car.heading) * this.car.speed * 0.5;
+    const count = 4 + Math.round(hurt.hard * 9) + (hurt.cracked ? 5 : 0);
+    const paint = this.parts().paint;
+    for (let i = 0; i < count; i++) {
+      const glass = hurt.cracked && i >= count - 5;
+      const flung = 1.5 + Math.random() * 2.5;
+      this.debris.add({
+        x: at.x, y: at.y + 0.2, z: at.z,
+        vx: carX + (outX / out) * flung + (Math.random() - 0.5) * 3,
+        vy: 3 + Math.random() * 4,
+        vz: carZ + (outZ / out) * flung + (Math.random() - 0.5) * 3,
+        size: glass ? 0.14 + Math.random() * 0.1 : 0.18 + Math.random() * 0.16,
+        life: 2.5 + Math.random(),
+        colour: glass ? GLASS : Math.random() < 0.7 ? paint : TRIM,
+      });
+    }
+  }
+
+  /** A battered car smokes from under its bonnet: a few pale wisps at first, thick and dark once it's a wreck. */
+  private smokeFromBonnet(dt: number): void {
+    const smoke = smokiness(this.damage.wear);
+    if (smoke === 0) return;
+    // Never a burst of catch-up puffs after a slow frame.
+    this.smokeDue = Math.min(3, this.smokeDue + (BONNET_SMOKE[0] + (BONNET_SMOKE[1] - BONNET_SMOKE[0]) * smoke) * dt);
+    if (this.smokeDue < 1) return;
+    this.mesh.updateMatrixWorld();
+    const [bx, by, bz] = this.parts().bonnet;
+    const at = this.mesh.localToWorld(this.onCar.set(bx, by, bz));
+    // Drawn see-through and unlit, like the spray, so it reads as smoke and is dimmed by night rather than glowing.
+    const colour = this.smokeTint.copy(LIGHT_SMOKE).lerp(DARK_SMOKE, smoke).lerp(NIGHT_SPRAY, this.night * 0.5);
+    for (; this.smokeDue >= 1; this.smokeDue--) {
+      this.spray.add({
+        x: at.x + (Math.random() - 0.5) * 0.4, y: at.y + 0.05, z: at.z + (Math.random() - 0.5) * 0.4,
+        vx: (Math.random() - 0.5) * 0.5, vy: 2.6 + Math.random() * 1.2, vz: (Math.random() - 0.5) * 0.5,
+        size: 0.45 + 0.4 * smoke + Math.random() * 0.25, life: 1.1 + 0.4 * smoke, colour,
+      });
+    }
+  }
+
+  /** A ring of dust (or spray, in rain and snow) where the car lands a jump, bigger for a harder landing (`strength` 0 to 1). */
+  private landingDust(strength: number): void {
+    const { x, z } = this.car;
+    const ground = this.groundAt(x, z);
+    const count = 8 + Math.round(strength * 8);
+    // On a wet or snowy road, a splash of spray instead of dust.
+    const { wet, snowy } = this.surface;
+    const splash = wet > 0 || snowy;
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+      const out = 2.5 + strength * 3 + Math.random();
+      (splash ? this.spray : this.puffs).add({
+        x: x + Math.sin(angle) * 1.4, y: ground + 0.25, z: z + Math.cos(angle) * 1.4,
+        vx: Math.sin(angle) * out, vy: 0.4 + Math.random() * 0.5, vz: Math.cos(angle) * out,
+        size: 1.1 + strength + Math.random() * 0.5, life: 0.9, colour: splash ? this.sprayColour(snowy) : DUST,
+      });
+    }
+  }
+
+  /** The view widens a little as the car goes faster, so speed feels like speed. */
+  private widenView(dt: number): void {
+    const pace = Math.min(1, Math.abs(this.car.speed) / FOV_FULL);
+    const wanted = this.usualFov + SPEED_FOV * pace ** 1.5;
+    const fov = this.camera.fov + (wanted - this.camera.fov) * (1 - Math.exp(-dt * 3));
+    if (Math.abs(fov - this.camera.fov) < 0.01) return;
+    this.camera.fov = fov;
+    this.camera.updateProjectionMatrix();
   }
 
   /** Moves the chase camera `amount` of the way towards its spot behind the car. */
@@ -569,25 +892,16 @@ export class DriveMode {
       this.bestScore = new BestScore(undefined, bestKeyFor(kind));
       this.mesh.geometry.dispose();
       this.mesh.geometry = carShape(kind);
+      this.modelShown = false;
+      this.measureCar();
+      this.damage.use(this.mesh.geometry, this.parts());
       this.showModel(kind);
+      this.sound.useCar(kind, info.handling.topSpeed);
       saveChoice(kind);
     }
     this.news = this.carWords();
     this.newsUntil = this.clock + 4;
     this.showCarButtons();
-  }
-
-  /**
-   * Swaps the stand-in shape for the car's Blender model once it has loaded, if you're still in
-   * that car. Only the picture changes: bumping still uses the car's two circles.
-   */
-  private showModel(kind: CarKind): void {
-    loadCarModel(kind).then((model) => {
-      if (!model) return;
-      if (this.carInfo.kind !== kind) { model.dispose(); return; }
-      this.mesh.geometry.dispose();
-      this.mesh.geometry = model;
-    }).catch((err: unknown) => console.error('The car model could not load; keeping the simple shape', err));
   }
 
   /** The car you're in, and its best round so far. */

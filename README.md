@@ -23,7 +23,7 @@ as an app that opens without a connection.
 - **Keyboard:** arrow keys or W A S D move, + and − zoom, Q and E turn, R and F tilt,
   `/` searches, L opens the arrivals list, M opens My stops, P plans a trip, N finds the stops near you, Esc closes a card (or, with no card open, stops following a bus) and ? shows all the keys.
 - **Bus alerts:** tap the 🔔 next to a bus on a stop's card and the map tells you when it's 5 minutes away, with a banner and, if you allow it, a notification. It works while Pullman Live stays open (it can be in the background). One alert at a time; tap the bell again to cancel.
-- **Driving:** press **🚗 Drive** on the map (or open it with `#drive` on the end of the address) to drive a car around town: W A S D or arrow keys, Space to drift (or Brake while steering, on phones), Esc to stop. The car bumps off buildings, big trees, traffic and buses, and smashes through small trees, garden fences, mailboxes, wheelie bins, street signs and traffic cones. Take a sharp hill crest fast and the car flies, then lands with a thump. Before your first passenger, and between rounds, pick a car (or press 1–4): a taxi, a quick hatchback, a heavy pickup, or a slow tractor that flattens almost anything. Each car keeps its own best score. Follow the arrow to a yellow beam to pick up a passenger, then take them where they ask (a green beam): pull up slowly to stop. A clock starts with your first passenger; each drop-off pays a fare, a tip for being quick, and more time. Passengers under an orange beam are in a hurry and pay a rush bonus if you get them there in time. When the clock runs out, press Drive again; your best round is remembered on that device. It has sound, made in the browser; mute it with the 🔊 button or M. It's the groundwork for a driving game (see `docs/decisions/0003-driving-game-groundwork.md`).
+- **Driving:** press **🚗 Drive** on the map (or open it with `#drive` on the end of the address) to drive a car around town: W A S D or arrow keys, Space to drift (or Brake while steering, on phones), Esc to stop. The car bumps off buildings, big trees and buses, shoves other cars out of the way (they spin, sit a moment, honk and drive on), and smashes through small trees, garden fences, mailboxes, wheelie bins, street signs and traffic cones. Take a sharp hill crest fast and the car flies, then lands with a thump. Before your first passenger, and between rounds, pick a car (or press 1–4): a taxi, a quick hatchback, a heavy pickup, or a slow tractor that flattens almost anything. Each car keeps its own best score. Traffic stops for you, pulls over when you come at it fast, and honks. Each car has its own engine sound (the tractor putt-putts); the wind rushes and the view widens as you speed up, drifts trail tyre smoke, and grass and hard landings kick up dust. After dark your headlights light the road ahead, and the brake lights glow red. The road follows the weather: snow makes it slippery (slower to stop, and the car slides wide in turns), and rain takes a little grip and throws up spray. Hard crashes dent and crumple the car where they hit, crack its windows and throw off bits, and a battered car smokes; it's just for looks, and each round starts with a fresh car. Follow the arrow to a yellow beam to pick up a passenger, then take them where they ask (a green beam): pull up slowly to stop. A clock starts with your first passenger; each drop-off pays a fare, a tip for being quick, and more time. Passengers under an orange beam are in a hurry and pay a rush bonus if you get them there in time. When the clock runs out, press Drive again; your best round is remembered on that device. It has sound, made in the browser; mute it with the 🔊 button or M. It's the groundwork for a driving game (see `docs/decisions/0003-driving-game-groundwork.md`).
 - **Screen readers:** the first control on the page skips to a list of every stop and its next buses.
 - **Install:** "Install app" in Chrome or Edge, or "Add to Home Screen" on a phone. After one
   visit the map also opens offline, with buses following the timetable (`public/sw.js`).
@@ -132,7 +132,8 @@ are modelled by hand in Blender, one at a time (Bryan Hall is the first):
 
 1. Run `node tools/landmark-footprint.mjs "<name>"` for the building's centre (the
    `x` and `z` for the table), outline and the ground under it (`--grid 6` prints a
-   height grid to build a ground guide in Blender).
+   height grid to build a ground guide in Blender). If several buildings share the
+   name ("Building B"), it lists them; add `--at <x>,<z>` to pick one.
    Model it in Blender: 1 unit = 1 m, origin at ground level at the centre of the
    building's OpenStreetMap outline, +X east, +Y north, Z up, about 5,000 triangles
    at most, a few flat colours. Let the base reach about 1.5 m below the origin.
@@ -144,7 +145,8 @@ are modelled by hand in Blender, one at a time (Bryan Hall is the first):
    `npx @gltf-transform/cli meshopt in.glb out.glb`.
 3. Add a row for each file to `assets/LICENSES.csv`.
 4. Add the building to `LANDMARKS` in `src/landmarks.ts` (its name must match the map
-   data). Its block disappears and the model takes its place, tappable as before.
+   data, and `x` and `z` must be its centre: that tells apart buildings that share a
+   name). Its block disappears and the model takes its place, tappable as before.
 
 Each `.blend` in `assets/landmarks/` includes the script that built it (Text Editor,
 for example `bryan_hall_build.py`).

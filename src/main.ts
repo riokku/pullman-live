@@ -39,9 +39,11 @@ import { pullmanNow } from './transit/schedule';
 import { KeyboardMap, MAP_KEYS } from './keyboardMap';
 import { WeatherEffects } from './weatherEffects';
 import { DriveMode } from './drive/driveMode';
+import { surfaceFor } from './drive/roadSurface';
 import { BusAlertWatcher } from './busAlertWatcher';
 import { RoadIndex } from './drive/roads';
-import { BuildingIndex, vehicleCircles, type Circle } from './drive/obstacles';
+import { BuildingIndex, vehicleCircles } from './drive/obstacles';
+import type { VehicleCircle } from './drive/traffic';
 import { passengerSpots } from './drive/places';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
@@ -350,6 +352,7 @@ async function start(): Promise<void> {
   const driveRoads = new RoadIndex(map.roads, (x, z) => terrain.heightAt(x, z));
   const driveBuildings = new BuildingIndex(map.buildings);
   const drive = new DriveMode(scene, camera, controls, terrain, driveRoads, driveBuildings);
+  drive.lightScale = lightScale.value;
   drive.places = passengerSpots(map, driveRoads, driveBuildings);
   // Trees and made-up street things (fences, mailboxes, bins, signs, cones) to knock over, placed the first time someone drives.
   let scenery: Scenery | null = null;
@@ -364,24 +367,32 @@ async function start(): Promise<void> {
   // The made-up traffic and the buses are things to bump into too.
   const busFacing = new THREE.Vector3();
   drive.traffic = (x, z, within) => {
-    const near: Circle[] = [];
+    const near: VehicleCircle[] = [];
     const cars = ambient?.carSpots;
     if (cars) {
       for (let i = 0; i < cars.length; i += 5) {
-        if (cars[i + 4] > 0.5 && Math.hypot(cars[i] - x, cars[i + 2] - z) < within) near.push(...vehicleCircles(cars[i], cars[i + 2], cars[i + 3], 4.4, 1.8));
+        const mx = cars[i], mz = cars[i + 2];
+        if (cars[i + 4] > 0.5 && Math.hypot(mx - x, mz - z) < within) {
+          for (const c of vehicleCircles(mx, mz, cars[i + 3], 4.4, 1.8)) near.push({ ...c, mx, mz, car: i / 5 });
+        }
       }
     }
     for (const bus of buses.busObjects) {
-      if (Math.hypot(bus.position.x - x, bus.position.z - z) > within) continue;
+      const mx = bus.position.x, mz = bus.position.z;
+      if (Math.hypot(mx - x, mz - z) > within) continue;
       bus.getWorldDirection(busFacing);
-      near.push(...vehicleCircles(bus.position.x, bus.position.z, Math.atan2(busFacing.x, busFacing.z), 11, 2.6));
+      for (const c of vehicleCircles(mx, mz, Math.atan2(busFacing.x, busFacing.z), 11, 2.6)) near.push({ ...c, mx, mz });
     }
     return near;
   };
+  drive.reactive = () => ambient;
+  /** What the weather has done to the road: snow and rain make it slippery. */
+  const roadNow = () => surfaceFor(weather.look.precipitation, weather.look.intensity, seasons.snow);
   const startDriving = () => {
     follower.stop();
     hud.close();
     drive.scenery = sceneryForDriving();
+    drive.surface = roadNow();
     drive.start();
   };
   document.getElementById('drive-button')!.addEventListener('click', startDriving);
@@ -493,6 +504,7 @@ async function start(): Promise<void> {
     lightScale.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y / 2;
     weather.pixelScale = lightScale.value;
     if (ambient) ambient.lightScale = lightScale.value;
+    drive.lightScale = lightScale.value;
     if (streetNames) (streetNames.material as THREE.ShaderMaterial).uniforms.uPixel.value = 2 / innerHeight;
   });
 
@@ -505,6 +517,8 @@ async function start(): Promise<void> {
     const dt = Math.min(timer.getDelta(), 0.1);
     buses.update(dt, camera);
     if (drive.active) {
+      drive.night = dayNight.night;
+      drive.surface = roadNow();
       drive.update(dt);
     } else {
       keyboard.update(dt);

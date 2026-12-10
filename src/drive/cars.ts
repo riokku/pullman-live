@@ -41,6 +41,8 @@ export interface CarInfo {
   bodyRadius: number;
   /** ...this far in front of and behind its middle */
   bodyOffset: number;
+  /** how heavy it is next to the traffic (the taxi is 1): heavier shoves harder and loses less speed */
+  weight: number;
 }
 
 /** The cars, in the order the picker shows them. The taxi drives like the original car. */
@@ -49,25 +51,25 @@ export const CARS: readonly CarInfo[] = [
     kind: 'taxi', name: 'Taxi', emoji: '🚕', about: 'all-rounder',
     handling: { topSpeed: 24.5, offRoadTopSpeed: 9, acceleration: 9, turnRate: 2.1 },
     strength: { breakAt: 1, slowing: 1, bigTrees: false },
-    bodyRadius: 1.15, bodyOffset: 1.3,
+    bodyRadius: 1.15, bodyOffset: 1.3, weight: 1,
   },
   {
     kind: 'hatchback', name: 'Hatchback', emoji: '🚗', about: 'quick and nimble, but light',
     handling: { topSpeed: 26.5, offRoadTopSpeed: 8, acceleration: 11.5, turnRate: 2.5 },
     strength: { breakAt: 1.4, slowing: 1.3, bigTrees: false },
-    bodyRadius: 1, bodyOffset: 1,
+    bodyRadius: 1, bodyOffset: 1, weight: 0.8,
   },
   {
     kind: 'pickup', name: 'Pickup', emoji: '🛻', about: 'heavy, smashes through more, fine on grass',
     handling: { topSpeed: 23, offRoadTopSpeed: 13, acceleration: 7.5, turnRate: 1.85 },
     strength: { breakAt: 0.6, slowing: 0.5, bigTrees: false },
-    bodyRadius: 1.25, bodyOffset: 1.5,
+    bodyRadius: 1.25, bodyOffset: 1.5, weight: 1.4,
   },
   {
     kind: 'tractor', name: 'Tractor', emoji: '🚜', about: 'slow, but flattens almost anything',
     handling: { topSpeed: 11, offRoadTopSpeed: 10, acceleration: 6, turnRate: 1.9 },
     strength: { breakAt: 0.2, slowing: 0.1, bigTrees: true },
-    bodyRadius: 1.3, bodyOffset: 1.1,
+    bodyRadius: 1.3, bodyOffset: 1.1, weight: 2,
   },
 ];
 
