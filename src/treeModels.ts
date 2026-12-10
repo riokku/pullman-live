@@ -40,7 +40,9 @@ export function treeShapes(root: THREE.Object3D): Partial<Record<TreeKind, TreeS
 export function treeShape(object: THREE.Object3D): TreeShape {
   const parts = { crown: { positions: [] as number[], colours: [] as THREE.Color[] }, trunk: { positions: [] as number[], colours: [] as THREE.Color[] } };
   const v = new THREE.Vector3();
-  const base = new THREE.Matrix4().copy(object.matrixWorld).invert();
+  // The object's own transform is part of its shape: the packed file keeps each tree's size and
+  // height there. Only where the tree sits in the file is left out.
+  const base = object.parent ? new THREE.Matrix4().copy(object.parent.matrixWorld).invert() : new THREE.Matrix4();
   object.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
