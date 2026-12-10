@@ -4,7 +4,7 @@ import type { MapData } from './data';
 import { seededRandom } from './random';
 import { paintByInstance } from './trafficCars';
 import type { Terrain } from './terrain';
-import { freshShove, knockOn, reactTo, settle, settled, shaken, type Crash, type Honk, type PlayerCar, type ReactiveTraffic, type Shove } from './drive/traffic';
+import { freshShove, giveWay, knockOn, reactTo, settle, settled, shaken, type Crash, type Honk, type PlayerCar, type ReactiveTraffic, type Shove } from './drive/traffic';
 
 /** A network of lines to wander along, joined where they share a point. */
 class Network {
@@ -52,12 +52,18 @@ interface Walker {
   honkAfter: number;
   /** a little higher or lower horn than the next car */
   pitch: number;
+  /** not looking, for this stretch of street: drives on regardless of other traffic, and may bump into it */
+  dozy: boolean;
 }
 
 /** Only cars this close to the car you drive react to it (metres)... */
 const REACT_WITHIN = 40;
-/** ...and queue behind cars stopped this close to it, rather than driving through them. */
+/** ...and the cars behind wait for cars stopped this close to it (when cars don't give way to each other). */
 const QUEUE_WITHIN = 70;
+/** On each stretch of street, a car has this chance of not looking (and may bump into another car). */
+const DOZY_CHANCE = 0.1;
+/** Bumps between cars are gentler than the physics alone would make them. */
+const BUMP_SOFTER = 0.6;
 /** A car honks at most this often (seconds)... */
 const HONK_EVERY = 5;
 /** ...and the traffic as a whole no more often than this, so it toots rather than blares. */
@@ -85,6 +91,8 @@ class Wanderers {
   private readonly up = new THREE.Vector3(0, 1, 0);
   /** how many are out right now (fewer at night) */
   active = 1;
+  /** Whether they give way to each other (the cars do; people just walk). */
+  giveWay = false;
   /** where each one is: x, y, z, heading and size (0 when hidden), five numbers each */
   readonly spots: Float32Array;
   /** The car you're driving, while you drive: these react to it. */
@@ -94,6 +102,8 @@ class Wanderers {
   private readonly blockers: number[] = [];
   private clock = 0;
   private nextHonk = 0;
+  /** How many times cars have bumped into each other, for checking. */
+  bumps = 0;
 
   constructor(
     private readonly net: Network,
@@ -117,7 +127,7 @@ class Wanderers {
       const to = net.next[from][Math.floor(this.rand() * net.next[from].length)];
       const w: Walker = {
         from, to, along: 0, length: 0, speed: speed[0] + this.rand() * (speed[1] - speed[0]), heading: 0, age: 1,
-        pace: 1, aside: 0, honkAfter: 0, pitch: 0.85 + this.rand() * 0.3,
+        pace: 1, aside: 0, honkAfter: 0, pitch: 0.85 + this.rand() * 0.3, dozy: false,
       };
       this.startEdge(w, from, to);
       w.along = this.rand() * w.length;
@@ -162,6 +172,7 @@ class Wanderers {
     w.from = from;
     w.to = to;
     w.along = 0;
+    w.dozy = this.giveWay && this.rand() < DOZY_CHANCE;
     w.length = Math.hypot(xz[to * 2] - xz[from * 2], xz[to * 2 + 1] - xz[from * 2 + 1]) || 0.01;
   }
 
@@ -263,8 +274,13 @@ class Wanderers {
       aside = reaction.aside;
       if (reaction.honk) this.honk(w, x, z, false);
     }
+    // Gives way to other traffic (including while easing back into its lane after a knock), or, not looking, may bump into it.
+    if (shown && this.giveWay) {
+      if (w.dozy && !w.shove) this.bumpInto(w, i, x, z);
+      else pace = Math.min(pace, this.giveWayAll(w, i, x, z));
+    }
     // Waits behind a car that has stopped for you, or that you knocked.
-    if (shown && away < QUEUE_WITHIN + 20) {
+    if (shown && !this.giveWay && away < QUEUE_WITHIN + 20) {
       for (const b of this.blockers) {
         if (b === i || pace === 0) continue;
         const o = b * 5;
@@ -287,11 +303,43 @@ class Wanderers {
     w.aside += (aside - w.aside) * Math.min(1, dt * 2);
   }
 
+  /** How much of its usual speed car `i`, in its lane at (x, z), drives at for the other traffic (as of last frame). */
+  private giveWayAll(w: Walker, i: number, x: number, z: number): number {
+    const s = this.spots, me = { x, z, heading: w.heading };
+    let pace = 1;
+    for (let j = 0; j < this.walkers.length && pace > 0; j++) {
+      const o = j * 5;
+      if (j === i || s[o + 4] === 0 || Math.abs(s[o] - x) > 20 || Math.abs(s[o + 2] - z) > 20) continue;
+      const other = this.walkers[j];
+      pace = Math.min(pace, giveWay(me, { x: s[o], z: s[o + 2], heading: s[o + 3], stopped: !!other.shove || other.pace < 0.3, knocked: !!other.shove }, i < j));
+    }
+    return pace;
+  }
+
+  /** A car that isn't looking, touching another car: they bump, spin a little, and both sit a moment and honk. */
+  private bumpInto(w: Walker, i: number, x: number, z: number): void {
+    const s = this.spots;
+    const vx = Math.sin(w.heading) * w.speed * w.pace, vz = Math.cos(w.heading) * w.speed * w.pace;
+    for (let j = 0; j < this.walkers.length; j++) {
+      const o = j * 5;
+      if (j === i || s[o + 4] === 0 || Math.abs(s[o] - x) > 5 || Math.abs(s[o + 2] - z) > 5) continue;
+      const knock = knockOn({ x, z, heading: w.heading }, vx, vz, { x: s[o], z: s[o + 2], heading: s[o + 3] });
+      if (!knock) continue;
+      const { knocked, slider } = knock;
+      this.shove(j, { speed: 0, vx: knocked.vx * BUMP_SOFTER, vz: knocked.vz * BUMP_SOFTER, spin: knocked.spin * BUMP_SOFTER });
+      // It stops dead (its own lane carries it no further), bouncing off what's left of its speed.
+      this.shove(i, { speed: 0, vx: (slider.vx - vx) * BUMP_SOFTER, vz: (slider.vz - vz) * BUMP_SOFTER, spin: -knocked.spin * BUMP_SOFTER * 0.5 });
+      w.dozy = false;
+      this.bumps++;
+      return;
+    }
+  }
+
   /** Notes which cars near the car you drive are slowing, stopped or knocked, as of last frame. */
   private findBlockers(shown: number): void {
     this.blockers.length = 0;
     const player = this.player;
-    if (!player) return;
+    if (!player || this.giveWay) return;
     for (let i = 0; i < shown; i++) {
       const w = this.walkers[i], o = i * 5;
       if ((w.shove || w.pace < 0.9) && Math.hypot(this.spots[o] - player.x, this.spots[o + 2] - player.z) < QUEUE_WITHIN) this.blockers.push(i);
@@ -430,6 +478,7 @@ export class AmbientLife implements ReactiveTraffic {
     const streets = map.roads.filter((r) => r.k === 'major' || r.k === 'minor').map((r) => r.p);
     const paths = map.roads.filter((r) => r.k === 'path').map((r) => r.p);
     this.cars = new Wanderers(new Network(streets), carGeometry(), CAR_COLOURS, carCount, [7, 13], 2.2, 0.3, terrain);
+    this.cars.giveWay = true;
     this.people = new Wanderers(new Network(paths), personGeometry(), CLOTHES, light ? 90 : 220, [1.0, 1.6], 0.6, 0.05, terrain);
     this.group.add(this.cars.group, this.people.group);
     this.lights = new CarLights(carCount);
