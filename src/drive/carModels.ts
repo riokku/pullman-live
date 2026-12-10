@@ -1,0 +1,96 @@
+import * as THREE from 'three';
+import type { CarParts } from './carShapes';
+import type { CarKind } from './cars';
+
+/** A car modelled in Blender. */
+export interface CarModel {
+  url: string;
+  /** Where damage shows on the model: its paint, the middle of each window and the bonnet top. */
+  parts: CarParts;
+}
+
+/**
+ * The cars modelled in Blender so far (docs/decisions/0002-hand-modelled-landmarks.md has how
+ * they're made). The others keep their stand-in shape from `carShapes.ts`.
+ */
+export const CAR_MODELS: Partial<Record<CarKind, CarModel>> = {
+  taxi: {
+    url: 'models/cars/taxi.glb',
+    parts: {
+      paint: '#f2b632',
+      bodyMid: 0.7,
+      bonnet: [0, 1, 1.75],
+      // The windscreen and rear window are raked, so their middles sit further in than the stand-in's box.
+      panes: [
+        { side: 'front', x: 0, y: 1.41, z: 0.62, w: 1.5, h: 0.45 },
+        { side: 'back', x: 0, y: 1.41, z: -1.19, w: 1.5, h: 0.42 },
+        { side: 'left', x: 0.86, y: 1.42, z: -0.2, w: 1.9, h: 0.5 },
+        { side: 'right', x: -0.86, y: 1.42, z: -0.2, w: 1.9, h: 0.5 },
+      ],
+    },
+  },
+};
+
+/** Model parts whose material name ends in one of these keep their shape when the car is knocked about. */
+const RIGID = /_(tyre|hub)$/;
+
+const loading = new Map<CarKind, Promise<THREE.BufferGeometry | null>>();
+
+/**
+ * The car's Blender model as one geometry, ready for the car's white, vertex-coloured material,
+ * or null if it has no model yet. Each car downloads once (with the model loader, the first time
+ * anyone drives); every call gets its own copy, so swapping cars can dispose it freely.
+ */
+export async function loadCarModel(kind: CarKind): Promise<THREE.BufferGeometry | null> {
+  const url = CAR_MODELS[kind]?.url;
+  if (!url) return null;
+  let model = loading.get(kind);
+  if (!model) {
+    model = (async () => {
+      const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
+        import('three/examples/jsm/loaders/GLTFLoader.js'),
+        import('three/examples/jsm/libs/meshopt_decoder.module.js'),
+      ]);
+      const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
+      return flattenCar(gltf.scene);
+    })();
+    // A failed download can be tried again next time.
+    model.catch(() => loading.delete(kind));
+    loading.set(kind, model);
+  }
+  return (await model)?.clone() ?? null;
+}
+
+/**
+ * Every triangle of a model in one geometry, each coloured by its material and lit flat
+ * (one direction per triangle), like the stand-in shapes and the town. Each corner gets a `give`
+ * for denting (see `damage.ts`): 0 on the tyres and hubcaps, 1 everywhere else.
+ */
+export function flattenCar(root: THREE.Object3D): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const colours: number[] = [];
+  const give: number[] = [];
+  const v = new THREE.Vector3();
+  root.updateMatrixWorld(true);
+  root.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    const geometry = object.geometry as THREE.BufferGeometry;
+    const position = geometry.getAttribute('position');
+    const material = (Array.isArray(object.material) ? object.material[0] : object.material) as THREE.MeshStandardMaterial;
+    const colour = material.color ?? new THREE.Color('#ffffff');
+    const dents = RIGID.test(material.name) ? 0 : 1;
+    const count = geometry.index ? geometry.index.count : position.count;
+    for (let i = 0; i < count; i++) {
+      v.fromBufferAttribute(position, geometry.index ? geometry.index.getX(i) : i).applyMatrix4(object.matrixWorld);
+      positions.push(v.x, v.y, v.z);
+      colours.push(colour.r, colour.g, colour.b);
+      give.push(dents);
+    }
+  });
+  const car = new THREE.BufferGeometry();
+  car.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  car.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+  car.setAttribute('give', new THREE.Float32BufferAttribute(give, 1));
+  car.computeVertexNormals();
+  return car;
+}

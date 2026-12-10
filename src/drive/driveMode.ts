@@ -18,7 +18,8 @@ import { DriveSound } from './sound';
 import { BestScore, bestKeyFor } from './best';
 import { keptAfter, meet, PROPS } from './smashables';
 import { carOf, CARS, type CarInfo, type CarKind } from './cars';
-import { carParts, carShape } from './carShapes';
+import { carParts, carShape, type CarParts } from './carShapes';
+import { CAR_MODELS, loadCarModel } from './carModels';
 import { CarDamage, smokiness, type Hurt } from './damage';
 import { Debris } from './debris';
 import type { Scenery, Thing } from './scenery';
@@ -175,6 +176,8 @@ export class DriveMode {
   private readonly sightFrom = new THREE.Vector3();
   /** A little camera shake after a bump, fading out. */
   private shake = 0;
+  /** Whether the car you're in is drawn with its Blender model (true) or its stand-in shape. */
+  private modelShown = false;
   /** How high the car sat last frame (it starts up on a bridge if it starts on one). */
   private height = Infinity;
   /** How high the car is, and whether it's flying off a jump. */
@@ -194,7 +197,7 @@ export class DriveMode {
     this.mesh = new THREE.Mesh(carShape(this.carInfo.kind), new THREE.MeshLambertMaterial({ vertexColors: true }));
     this.measureCar();
     this.mesh.add(this.damage.cracks);
-    this.damage.use(this.mesh.geometry, carParts(this.carInfo.kind));
+    this.damage.use(this.mesh.geometry, this.parts());
     this.mesh.name = 'drive-car';
     this.mesh.castShadow = true;
 
@@ -271,6 +274,7 @@ export class DriveMode {
       this.beamAdded = true;
     }
     this.usualFov = this.camera.fov;
+    this.showModel(this.carInfo.kind);
     this.sound.useCar(this.carInfo.kind, this.carInfo.handling.topSpeed);
     if (this.scenery) this.scene.add(this.scenery.group);
     this.newRound();
@@ -609,6 +613,30 @@ export class DriveMode {
   }
 
   /** Sits the car on the ground, tilted to follow the slope under it (or in the air, tilted the way it's flying). */
+  /** Where damage shows on the car you're in: on its Blender model once that's showing, else on its stand-in. */
+  private parts(): CarParts {
+    const model = CAR_MODELS[this.carInfo.kind];
+    return this.modelShown && model ? model.parts : carParts(this.carInfo.kind);
+  }
+
+  /**
+   * Swaps the stand-in shape for the car's Blender model once it has loaded, if you're still in
+   * that car. Only the picture changes: bumping still uses the car's two circles. Any dents so far
+   * carry over, pressed into the model at the next knock.
+   */
+  private showModel(kind: CarKind): void {
+    if (this.modelShown) return;
+    loadCarModel(kind).then((model) => {
+      if (!model) return;
+      if (this.carInfo.kind !== kind || this.modelShown) { model.dispose(); return; }
+      this.mesh.geometry.dispose();
+      this.mesh.geometry = model;
+      this.modelShown = true;
+      this.measureCar();
+      this.damage.use(model, this.parts());
+    }).catch((err: unknown) => console.error('The car model could not load; keeping the simple shape', err));
+  }
+
   /** Measures how far the car's nose and tail reach, for its lamps. */
   private measureCar(): void {
     const geometry = this.mesh.geometry;
@@ -730,7 +758,7 @@ export class DriveMode {
     const out = Math.hypot(outX, outZ) || 1;
     const carX = Math.sin(this.car.heading) * this.car.speed * 0.5, carZ = Math.cos(this.car.heading) * this.car.speed * 0.5;
     const count = 4 + Math.round(hurt.hard * 9) + (hurt.cracked ? 5 : 0);
-    const paint = carParts(this.carInfo.kind).paint;
+    const paint = this.parts().paint;
     for (let i = 0; i < count; i++) {
       const glass = hurt.cracked && i >= count - 5;
       const flung = 1.5 + Math.random() * 2.5;
@@ -754,7 +782,7 @@ export class DriveMode {
     this.smokeDue = Math.min(3, this.smokeDue + (BONNET_SMOKE[0] + (BONNET_SMOKE[1] - BONNET_SMOKE[0]) * smoke) * dt);
     if (this.smokeDue < 1) return;
     this.mesh.updateMatrixWorld();
-    const [bx, by, bz] = carParts(this.carInfo.kind).bonnet;
+    const [bx, by, bz] = this.parts().bonnet;
     const at = this.mesh.localToWorld(this.onCar.set(bx, by, bz));
     // Drawn see-through and unlit, like the spray, so it reads as smoke and is dimmed by night rather than glowing.
     const colour = this.smokeTint.copy(LIGHT_SMOKE).lerp(DARK_SMOKE, smoke).lerp(NIGHT_SPRAY, this.night * 0.5);
@@ -864,8 +892,10 @@ export class DriveMode {
       this.bestScore = new BestScore(undefined, bestKeyFor(kind));
       this.mesh.geometry.dispose();
       this.mesh.geometry = carShape(kind);
+      this.modelShown = false;
       this.measureCar();
-      this.damage.use(this.mesh.geometry, carParts(kind));
+      this.damage.use(this.mesh.geometry, this.parts());
+      this.showModel(kind);
       this.sound.useCar(kind, info.handling.topSpeed);
       saveChoice(kind);
     }
