@@ -29,6 +29,20 @@ export const CAR_MODELS: Partial<Record<CarKind, CarModel>> = {
       ],
     },
   },
+  hatchback: {
+    url: 'models/cars/hatchback.glb',
+    parts: {
+      paint: '#2a9d8f',
+      bodyMid: 0.64,
+      bonnet: [0, 0.92, 1.3],
+      panes: [
+        { side: 'front', x: 0, y: 1.35, z: 0.43, w: 1.3, h: 0.55 },
+        { side: 'back', x: 0, y: 1.37, z: -1.58, w: 1.28, h: 0.58 },
+        { side: 'left', x: 0.8, y: 1.35, z: -0.45, w: 2.0, h: 0.58 },
+        { side: 'right', x: -0.8, y: 1.35, z: -0.45, w: 2.0, h: 0.58 },
+      ],
+    },
+  },
 };
 
 /** Model parts whose material name ends in one of these keep their shape when the car is knocked about. */
