@@ -40,6 +40,7 @@ import { buildStreetNames } from './streetNames';
 import { AmbientLife } from './ambient';
 import { loadPropModels } from './drive/propModels';
 import { loadTrafficLooks } from './trafficCars';
+import { loadPeopleLooks } from './peopleModels';
 import { addWaterShimmer, Birds, DETAIL_TIME } from './details';
 import { pullmanNow } from './transit/schedule';
 import { KeyboardMap, MAP_KEYS } from './keyboardMap';
@@ -167,6 +168,8 @@ async function start(): Promise<void> {
       const life = ambient;
       loadTrafficLooks().then((looks) => life.dressCars(looks))
         .catch((err: unknown) => console.error('The traffic car models could not load; keeping the simple shapes', err));
+      loadPeopleLooks().then((looks) => life.dressPeople(looks))
+        .catch((err: unknown) => console.error('The people models could not load; keeping the simple shapes', err));
     },
     () => {
       // Birds circling overhead by day.
