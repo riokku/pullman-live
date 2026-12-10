@@ -19,4 +19,8 @@ The map's trees were scattered at random where trees were likely (thick in woods
 - More trees cost more to draw: about 1.2 million more triangles on a computer. Phones get 8,000, the tallest ones.
 - The survey was flown in autumn, when some leafy trees had dropped their leaves, so a few may be missed or read as evergreen.
 - Trees planted or cut down since 2024 aren't reflected until a newer survey is used.
-- Species aren't known. The next step (Chris's choice) gives the trees about five Blender models picked by setting.
+- Species aren't known, so each tree gets one of five Blender models picked by setting (Chris's choice), in `src/treeKinds.ts`:
+  - Evergreens are ponderosa pines in OpenStreetMap woods, more than about 60 m from any building (out on the hills), or 24 m tall and over. Elsewhere, among houses and on campus, they're spruces, with one in five a pine.
+  - Leafy trees within about 30 m of a creek or pond are cottonwoods (standing in for willows too). Tall narrow ones (10 m and up, at least 2.6 times as tall as they're wide) are poplars, like the farm windbreaks. The rest are round street and yard trees, drawn as maples.
+  - Every tree keeps its measured height and crown width; the model is stretched to fit. The models are 42–94 triangles each and load (25 KB) after the map shows. Until then, or if they can't load, the old simple shapes are drawn.
+  - With these rules, the map has about 17,000 maples, 5,800 spruces, 3,800 pines, 1,500 poplars and 1,500 cottonwoods on a computer. It's a best guess by setting: a given tree may be the wrong species.
