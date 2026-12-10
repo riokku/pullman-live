@@ -61,8 +61,9 @@ export class Puffs {
     // A little see-through, so they read as smoke and dust rather than stones.
     const material = options.mist
       ? new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false })
-      : new THREE.MeshLambertMaterial({ flatShading: true, transparent: true, opacity: 0.7, depthWrite: false });
-    this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.5, options.mist ? 1 : 0), material, MOST_PUFFS);
+      : new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.6, depthWrite: false });
+    // Rounded and smoothly shaded, so they read as puffs rather than stones.
+    this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.5, 1), material, MOST_PUFFS);
     this.mesh.name = options.mist ? 'drive-spray' : 'drive-puffs';
     this.mesh.frustumCulled = false;
     for (let i = 0; i < MOST_PUFFS; i++) {

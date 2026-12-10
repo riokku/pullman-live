@@ -64,3 +64,10 @@ Chris wants an arcade driving game inside our 3D Pullman, in the spirit of the "
   - After about two hard crashes the bonnet starts to smoke, and a word says so ("💨 Your taxi is smoking! It's fixed up each new round"). The smoke gets thicker and darker as the car takes more.
   - The stand-in car shapes are cut into a few more pieces so they can dent, and their tyres never dent. A dent moves each corner of the car by an amount that depends only on where that corner started, so the body bends but never splits open. The same dents should work on the Blender models later, as long as they have enough corners to bend and mark their tyres the same way.
   - Cracks are drawn on the glass facing that way. Most knocks are head-on, and the chase camera sees the car from behind, so the cracked windscreen mostly shows when you reverse or turn; the smoke and flying bits show from behind.
+- Driving polish (Chris asked for collisions, sound and driving feel, and left the choice of fixes to me):
+  - **Walls.** A glancing knock used to take speed off every frame the car stayed against the wall, so even brushing one at 10° stopped the car within about half a second. Now a glancing knock (anything short of nearly head-on) loses a little speed and turns the car most of the way to run along the wall, so it slides on. Head-on hits still bounce the car back. The same goes for buses and big trees.
+  - **Scraping** along a wall grinds (a rough metal sound) and throws sparks, with a burst the moment it touches.
+  - **Steering** eases in over about a seventh of a second and back out a little faster, so a quick tap on a key is a small correction rather than a jerk to full lock.
+  - **Weight.** The body leans out of turns and dips its nose under braking (and lifts it a little pulling away), settling smoothly. Knocks don't add to it; they shake the camera instead.
+  - **Brakes** squeal a little when you brake hard at speed, as well as in a drift.
+  - **Dust and tyre smoke** are rounder, softer puffs, and dust is smaller, so it reads as dust rather than a trail of rocks.
