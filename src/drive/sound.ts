@@ -93,6 +93,9 @@ export class DriveSound {
   private chugBeat: OscillatorNode | null = null;
   private windGain: GainNode | null = null;
   private windSource: AudioBufferSourceNode | null = null;
+  /** Tyres hissing through water on a wet road. */
+  private hissGain: GainNode | null = null;
+  private hissSource: AudioBufferSourceNode | null = null;
   private voice: EngineVoice = ENGINES.taxi;
   private topSpeed = 24.5;
   private noise: AudioBuffer | null = null;
@@ -144,6 +147,17 @@ export class DriveSound {
     this.windGain.gain.value = 0;
     this.windSource.connect(windTone).connect(this.windGain).connect(this.master!);
     this.windSource.start();
+    this.hissSource = ctx.createBufferSource();
+    this.hissSource.buffer = this.noiseBuffer(ctx);
+    this.hissSource.loop = true;
+    const hissTone = ctx.createBiquadFilter();
+    hissTone.type = 'bandpass';
+    hissTone.frequency.value = 2600;
+    hissTone.Q.value = 0.6;
+    this.hissGain = ctx.createGain();
+    this.hissGain.gain.value = 0;
+    this.hissSource.connect(hissTone).connect(this.hissGain).connect(this.master!);
+    this.hissSource.start();
     this.screechSource = ctx.createBufferSource();
     this.screechSource.buffer = this.noiseBuffer(ctx);
     this.screechSource.loop = true;
@@ -168,6 +182,9 @@ export class DriveSound {
     this.chugBeat?.stop(ctx.currentTime + 0.5);
     this.windSource?.stop(ctx.currentTime + 0.5);
     this.windGain?.gain.setTargetAtTime(0, ctx.currentTime, 0.08);
+    this.hissSource?.stop(ctx.currentTime + 0.5);
+    this.hissGain?.gain.setTargetAtTime(0, ctx.currentTime, 0.08);
+    this.hissSource = this.hissGain = null;
     this.screechSource?.stop(ctx.currentTime + 0.5);
     this.engineGain = this.engineLow = this.engineHigh = this.engineTone = null;
     this.engineBuzz = this.chugGain = this.chugDepth = this.chugBeat = this.windGain = this.windSource = null;
@@ -212,6 +229,13 @@ export class DriveSound {
   }
 
   /** Every frame: the tyres squeal while the car drifts (`amount` 0 for none, up to 1 for a big slide). */
+  /** Every frame: tyres hissing through water, louder for a wetter road and a faster car (`amount` 0 to 1). */
+  hiss(amount: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.hissGain) return;
+    this.hissGain.gain.setTargetAtTime(amount * 0.14, ctx.currentTime, 0.1);
+  }
+
   screech(amount: number): void {
     const ctx = this.ctx;
     if (!ctx || !this.screechGain) return;

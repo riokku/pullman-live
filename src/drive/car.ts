@@ -36,7 +36,7 @@ export const TOP_SPEED = TAXI.handling.topSpeed;
 /** Off the road (grass, car parks, through hedges) the taxi bogs down. */
 export const OFF_ROAD_TOP_SPEED = TAXI.handling.offRoadTopSpeed;
 export const REVERSE_TOP_SPEED = 7;
-const BRAKING = 18;
+const BRAKES = 18;
 const ROLLING = 1.2;
 /** With the handbrake on, the nose swings round this much faster... */
 const DRIFT_TURN = 1.25;
@@ -52,10 +52,23 @@ export const DRIFT_SPEED = 4;
 const MOST_DRIFT = 1.2;
 /** Sliding sideways scrubs off speed: this much per second at a full sideways slide. */
 const SCRUB = 0.3;
+/**
+ * On a slippery road (grip below 1), part of each turn becomes a slide: the
+ * car carries on the way it was going while the nose turns. It slides fully
+ * this much at this speed (m/s) and above, less when slower, so parking isn't slippery.
+ */
+const SLIPS_FROM = 12;
 
-/** Moves the car on by `dt` seconds, driving like `handling`. Returns a new state; the old one is left alone. */
-export function stepCar(car: CarState, input: CarInput, dt: number, onRoad: boolean, handling: Handling = TAXI.handling): CarState {
-  const { acceleration: ACCELERATION, turnRate: TURN_RATE } = handling;
+/**
+ * Moves the car on by `dt` seconds, driving like `handling`, on a road whose
+ * tyres `grip` (1 dry, less on a slippery road: see `roadSurface.ts`).
+ * Returns a new state; the old one is left alone.
+ */
+export function stepCar(car: CarState, input: CarInput, dt: number, onRoad: boolean, handling: Handling = TAXI.handling, grip = 1): CarState {
+  const TURN_RATE = handling.turnRate;
+  // A slippery road: the brakes bite less and the wheels spin a little pulling away.
+  const BRAKING = BRAKES * grip;
+  const ACCELERATION = handling.acceleration * (0.55 + 0.45 * grip);
   const top = onRoad ? handling.topSpeed : handling.offRoadTopSpeed;
   let speed = car.speed;
   const pedal = clamp(input.pedal, -1, 1);
@@ -78,21 +91,24 @@ export function stepCar(car: CarState, input: CarInput, dt: number, onRoad: bool
 
   // Steering bites harder at low speed and gently at high speed, and does nothing standing still,
   // unless you're on the pedals (e.g. nosed into a wall): then the car can still turn itself away.
-  let grip = Math.min(1, Math.abs(speed) / 5) / (1 + Math.abs(speed) / 20);
-  if (pedal !== 0) grip = Math.max(grip, 0.3);
-  if (sliding) grip = Math.max(grip, 0.75) * DRIFT_TURN;
+  let bite = Math.min(1, Math.abs(speed) / 5) / (1 + Math.abs(speed) / 20);
+  if (pedal !== 0) bite = Math.max(bite, 0.3);
+  if (sliding) bite = Math.max(bite, 0.75) * DRIFT_TURN;
   const direction = Math.abs(speed) > 0.5 ? Math.sign(speed) : Math.sign(pedal);
-  const turn = clamp(input.steer, -1, 1) * TURN_RATE * grip * direction * dt;
+  const turn = clamp(input.steer, -1, 1) * TURN_RATE * bite * direction * dt;
   const heading = car.heading - turn;
 
   // Drifting: while sliding, the way the car moves lags behind its nose; once
   // the tyres grip again it pulls back in line.
   let drift = car.drift ?? 0;
   if (sliding) {
-    drift = clamp((drift - turn) * Math.exp(-DRIFT_FOLLOW * dt), -MOST_DRIFT, MOST_DRIFT);
+    drift = clamp((drift - turn) * Math.exp(-DRIFT_FOLLOW * grip * dt), -MOST_DRIFT, MOST_DRIFT);
   } else {
-    drift *= Math.exp(-REGRIP * dt);
-    if (Math.abs(drift) < 0.02 || Math.abs(speed) < 1) drift = 0;
+    // On a slippery road part of the turn becomes a slide, and the tyres take longer to pull it straight.
+    const slip = (1 - grip) * Math.min(1, Math.abs(speed) / SLIPS_FROM);
+    drift = clamp((drift - turn * slip) * Math.exp(-REGRIP * grip * dt), -MOST_DRIFT, MOST_DRIFT);
+    // A last sliver of slide snaps straight, unless you're steering into a slide right now.
+    if ((Math.abs(drift) < 0.02 && turn * slip === 0) || Math.abs(speed) < 1) drift = 0;
   }
   if (drift !== 0) speed = Math.sign(speed) * Math.max(0, Math.abs(speed) * (1 - SCRUB * Math.abs(Math.sin(drift)) * dt));
   const moving = heading - drift;

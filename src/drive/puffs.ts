@@ -53,11 +53,17 @@ export class Puffs {
   private readonly hidden = new THREE.Matrix4().makeScale(0, 0, 0);
   private readonly stretch = new THREE.Vector3();
 
-  constructor() {
+  /**
+   * `mist` draws pale, see-through spray (water or snow thrown up by the
+   * wheels): unlit and rounder, so it reads as mist rather than stones in grey weather.
+   */
+  constructor(options: { mist?: boolean } = {}) {
     // A little see-through, so they read as smoke and dust rather than stones.
-    const material = new THREE.MeshLambertMaterial({ flatShading: true, transparent: true, opacity: 0.7, depthWrite: false });
-    this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.5, 0), material, MOST_PUFFS);
-    this.mesh.name = 'drive-puffs';
+    const material = options.mist
+      ? new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false })
+      : new THREE.MeshLambertMaterial({ flatShading: true, transparent: true, opacity: 0.7, depthWrite: false });
+    this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.5, options.mist ? 1 : 0), material, MOST_PUFFS);
+    this.mesh.name = options.mist ? 'drive-spray' : 'drive-puffs';
     this.mesh.frustumCulled = false;
     for (let i = 0; i < MOST_PUFFS; i++) {
       this.mesh.setMatrixAt(i, this.hidden);

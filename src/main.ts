@@ -39,6 +39,7 @@ import { pullmanNow } from './transit/schedule';
 import { KeyboardMap, MAP_KEYS } from './keyboardMap';
 import { WeatherEffects } from './weatherEffects';
 import { DriveMode } from './drive/driveMode';
+import { surfaceFor } from './drive/roadSurface';
 import { BusAlertWatcher } from './busAlertWatcher';
 import { RoadIndex } from './drive/roads';
 import { BuildingIndex, vehicleCircles } from './drive/obstacles';
@@ -385,10 +386,13 @@ async function start(): Promise<void> {
     return near;
   };
   drive.reactive = () => ambient;
+  /** What the weather has done to the road: snow and rain make it slippery. */
+  const roadNow = () => surfaceFor(weather.look.precipitation, weather.look.intensity, seasons.snow);
   const startDriving = () => {
     follower.stop();
     hud.close();
     drive.scenery = sceneryForDriving();
+    drive.surface = roadNow();
     drive.start();
   };
   document.getElementById('drive-button')!.addEventListener('click', startDriving);
@@ -514,6 +518,7 @@ async function start(): Promise<void> {
     buses.update(dt, camera);
     if (drive.active) {
       drive.night = dayNight.night;
+      drive.surface = roadNow();
       drive.update(dt);
     } else {
       keyboard.update(dt);

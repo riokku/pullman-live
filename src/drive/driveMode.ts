@@ -6,6 +6,7 @@ import { grounded, stepAir, type Air } from './air';
 import { SkidMarks } from './skidMarks';
 import { Puffs } from './puffs';
 import { Headlights } from './headlights';
+import { DRY, surfaceTip, type Surface } from './roadSurface';
 import { pushOutOfCircle, type BuildingIndex, type Push } from './obstacles';
 import { crashInto, honkLoudness, type ReactiveTraffic, type VehicleCircle } from './traffic';
 import type { RoadIndex } from './roads';
@@ -62,6 +63,16 @@ const DUST_RATE = 24;
 const DUST_FROM = 4;
 /** ...in this colour. */
 const DUST = '#d8ccae';
+/** On a wet or snowy road the wheels throw up spray above this speed (m/s)... */
+const SPRAY_FROM = 6;
+/** ...this many a second at most... */
+const SPRAY_RATE = 55;
+/** ...of water or snow. */
+const WATER_SPRAY = '#e6eef3';
+const SNOW_SPRAY = '#f6f8fb';
+const NIGHT_SPRAY = new THREE.Color('#3a4250');
+/** Spray leaves the wheels at this share of the car's speed (counting the puffs' own 0.2), so it trails close behind. */
+const CARRIED = 3.2;
 /** How much of a jump's height the chase camera rises with. */
 const CAMERA_RISES = 0.35;
 /** The chase camera looks this share of the way from the car's nose to where it's actually going in a drift. */
@@ -91,6 +102,8 @@ export class DriveMode {
 
   /** How dark it is: 0 by day, 1 at full night (set each frame). The headlights come on after dusk. */
   night = 0;
+  /** What the weather has done to the road (set each frame): snow and rain make it slippery. */
+  surface: Surface = DRY;
   private readonly lights = new Headlights();
   /** Whether the headlight beam has been put in the scene yet (it then stays, dark, so materials don't rebuild). */
   private beamAdded = false;
@@ -104,6 +117,9 @@ export class DriveMode {
   private readonly held: Held = { gas: false, brake: false, left: false, right: false, handbrake: false };
   private readonly skids = new SkidMarks();
   private readonly puffs = new Puffs();
+  /** Water or snow thrown up by the wheels: pale, see-through mist. */
+  private readonly spray = new Puffs({ mist: true });
+  private readonly sprayTint = new THREE.Color();
   /** Puffs owed but not yet made (they come a whole one at a time). */
   private puffsDue = 0;
   /** The camera's usual view angle, put back when driving stops. */
@@ -228,7 +244,7 @@ export class DriveMode {
     this.active = true;
     this.controls.enabled = false;
     this.controls.autoRotate = false;
-    this.scene.add(this.mesh, this.markers.group, this.skids.mesh, this.puffs.mesh, this.lights.lamps);
+    this.scene.add(this.mesh, this.markers.group, this.skids.mesh, this.puffs.mesh, this.spray.mesh, this.lights.lamps);
     if (!this.beamAdded) {
       this.scene.add(this.lights.beam, this.lights.beam.target);
       this.beamAdded = true;
@@ -250,10 +266,11 @@ export class DriveMode {
     if (!this.active) return;
     this.active = false;
     this.releaseAll();
-    this.scene.remove(this.mesh, this.markers.group, this.skids.mesh, this.puffs.mesh, this.lights.lamps);
+    this.scene.remove(this.mesh, this.markers.group, this.skids.mesh, this.puffs.mesh, this.spray.mesh, this.lights.lamps);
     this.lights.off();
     this.skids.clear();
     this.puffs.clear();
+    this.spray.clear();
     this.camera.fov = this.usualFov;
     this.camera.updateProjectionMatrix();
     this.wheels = null;
@@ -280,6 +297,8 @@ export class DriveMode {
     this.again.hidden = true;
     this.lastTick = Infinity;
     const tips: string[] = [this.carWords()];
+    const road = surfaceTip(this.surface);
+    if (road) tips.push(road);
     // Touch screens have no space bar: tell them how to drift.
     if (matchMedia('(pointer: coarse)').matches) tips.push('💨 Hold Brake while steering to drift');
     if (tips.length) {
@@ -305,7 +324,7 @@ export class DriveMode {
     };
     // In the air the pedals do nothing and steering only twists the car.
     const onRoad = this.roads.onRoad(this.car.x, this.car.z);
-    const next = this.air.flying ? glide(this.car, steer, dt) : stepCar(this.car, input, dt, onRoad, this.carInfo.handling);
+    const next = this.air.flying ? glide(this.car, steer, dt) : stepCar(this.car, input, dt, onRoad, this.carInfo.handling, this.surface.grip);
     // The edge of the map is a wall.
     const t = this.terrain;
     const x = THREE.MathUtils.clamp(next.x, t.minX + 20, t.maxX - 20);
@@ -321,13 +340,17 @@ export class DriveMode {
     this.leaveTyreMarks();
     this.kickUpPuffs(dt, onRoad);
     this.puffs.update(dt);
+    this.spray.update(dt);
     this.widenView(dt);
     // The rest of the map (detail, traffic, shadows) centres on the view's target, so keep it on the car.
     this.controls.target.copy(this.mesh.position);
     this.chase(1 - Math.exp(-dt * 5));
     this.speedo.textContent = String(mph(this.car.speed));
     this.sound.engine(this.car.speed, input.pedal);
-    this.sound.screech(this.car.speed > DRIFT_SPEED && !this.air.flying ? Math.min(1, Math.abs(this.car.drift ?? 0) / 0.6) : 0);
+    // Tyres hardly squeal on snow, and less on a wet road.
+    const squeal = this.surface.snowy ? 0.2 : 1 - 0.4 * this.surface.wet;
+    this.sound.screech(this.car.speed > DRIFT_SPEED && !this.air.flying ? Math.min(1, Math.abs(this.car.drift ?? 0) / 0.6) * squeal : 0);
+    this.sound.hiss(this.air.flying ? 0 : this.surface.wet * Math.min(1, Math.abs(this.car.speed) / 20));
     this.clock += dt;
     if (this.round.tick(dt)) this.timeUp();
     this.tickLastSeconds();
@@ -606,9 +629,12 @@ export class DriveMode {
     const { x, z, heading, drift = 0, speed } = this.car;
     const fast = Math.abs(speed);
     const smoke = fast > DRIFT_SPEED && Math.abs(drift) >= MARKS_FROM ? Math.min(1, Math.abs(drift) / 0.6) : 0;
-    const dust = !onRoad && fast > DUST_FROM ? Math.min(1, fast / 12) : 0;
+    const { wet, snowy } = this.surface;
+    // Dry grass throws up dust; in rain or snow everything throws up spray instead.
+    const dust = !onRoad && !snowy && wet === 0 && fast > DUST_FROM ? Math.min(1, fast / 12) : 0;
+    const spray = fast > SPRAY_FROM ? (snowy ? 0.6 : wet) * Math.min(1, fast / 20) : 0;
     // Never a burst of catch-up puffs after a slow frame.
-    this.puffsDue = Math.min(4, this.puffsDue + (smoke * SMOKE_RATE + dust * DUST_RATE) * dt);
+    this.puffsDue = Math.min(4, this.puffsDue + (smoke * SMOKE_RATE + dust * DUST_RATE + spray * SPRAY_RATE) * dt);
     if (this.puffsDue < 1) return;
     const fx = Math.sin(heading), fz = Math.cos(heading);
     const bx = x - fx * REAR_AXLE, bz = z - fz * REAR_AXLE;
@@ -618,28 +644,50 @@ export class DriveMode {
     for (; this.puffsDue >= 1; this.puffsDue--) {
       const side = Math.random() < 0.5 ? 1 : -1;
       const wx = bx + fz * WHEEL_TRACK * side, wz = bz - fx * WHEEL_TRACK * side;
-      const isSmoke = Math.random() * (smoke + dust) < smoke;
-      this.puffs.add({
-        x: wx + (Math.random() - 0.5) * 0.4, y: this.groundAt(wx, wz) + 0.3, z: wz + (Math.random() - 0.5) * 0.4,
+      const pick = Math.random() * (smoke + dust + spray);
+      const y = this.groundAt(wx, wz);
+      if (pick >= smoke + dust) {
+        // Spray: low, quick, thrown up behind the wheel, gone in half a second.
+        this.spray.add({
+          x: wx + (Math.random() - 0.5) * 0.3, y: y + 0.2, z: wz + (Math.random() - 0.5) * 0.3,
+          // Carried along behind the car for a moment, so it trails as a plume rather than flying straight past the camera.
+          vx: mx * CARRIED + (Math.random() - 0.5) * 1.4, vy: 1.1 + Math.random() * 0.9, vz: mz * CARRIED + (Math.random() - 0.5) * 1.4,
+          size: 0.75 + Math.random() * 0.5, life: 0.6, colour: this.sprayColour(snowy),
+        });
+        continue;
+      }
+      const isSmoke = pick < smoke;
+      // Sliding on snow or a wet road throws up spray, smaller and quicker than tyre smoke.
+      const slush = isSmoke && (snowy || wet > 0);
+      (slush ? this.spray : this.puffs).add({
+        x: wx + (Math.random() - 0.5) * 0.4, y: y + 0.3, z: wz + (Math.random() - 0.5) * 0.4,
         vx: mx + (Math.random() - 0.5) * 1.5, vy: 0.5 + Math.random() * 0.6, vz: mz + (Math.random() - 0.5) * 1.5,
-        size: (isSmoke ? 1.2 : 1) + Math.random() * 0.6, life: isSmoke ? 1 : 0.75,
-        colour: isSmoke ? '#ececec' : DUST,
+        size: slush ? 0.8 + Math.random() * 0.4 : (isSmoke ? 1.2 : 1) + Math.random() * 0.6, life: slush ? 0.6 : isSmoke ? 1 : 0.75,
+        colour: !isSmoke ? DUST : slush ? this.sprayColour(snowy) : '#ececec',
       });
     }
   }
 
-  /** A ring of dust where the car lands a jump, bigger for a harder landing (`strength` 0 to 1). */
+  /** Spray is drawn unlit, so it's dimmed by night rather than glowing. */
+  private sprayColour(snowy: boolean): THREE.Color {
+    return this.sprayTint.set(snowy ? SNOW_SPRAY : WATER_SPRAY).lerp(NIGHT_SPRAY, this.night * 0.75);
+  }
+
+  /** A ring of dust (or spray, in rain and snow) where the car lands a jump, bigger for a harder landing (`strength` 0 to 1). */
   private landingDust(strength: number): void {
     const { x, z } = this.car;
     const ground = this.groundAt(x, z);
     const count = 8 + Math.round(strength * 8);
+    // On a wet or snowy road, a splash of spray instead of dust.
+    const { wet, snowy } = this.surface;
+    const splash = wet > 0 || snowy;
     for (let i = 0; i < count; i++) {
       const angle = (i / count) * Math.PI * 2 + Math.random() * 0.4;
       const out = 2.5 + strength * 3 + Math.random();
-      this.puffs.add({
+      (splash ? this.spray : this.puffs).add({
         x: x + Math.sin(angle) * 1.4, y: ground + 0.25, z: z + Math.cos(angle) * 1.4,
         vx: Math.sin(angle) * out, vy: 0.4 + Math.random() * 0.5, vz: Math.cos(angle) * out,
-        size: 1.1 + strength + Math.random() * 0.5, life: 0.9, colour: DUST,
+        size: 1.1 + strength + Math.random() * 0.5, life: 0.9, colour: splash ? this.sprayColour(snowy) : DUST,
       });
     }
   }
