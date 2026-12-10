@@ -4,6 +4,9 @@
  * honks when you block it or scrape past, and gets shoved and spun when you
  * hit it, then sits a moment, honks and drives on. Just for fun: it doesn't
  * change your score. The real buses never get shoved, but they do honk.
+ * The cars also give way to each other: they queue behind a slower car and
+ * take turns where streets cross, except now and then when a driver isn't
+ * looking and bumps into another car.
  * The rules live here; `ambient.ts` moves the cars. 1 unit = 1 m, time in seconds.
  */
 
@@ -83,6 +86,59 @@ export function reactTo(car: TrafficCar, player: PlayerCar): Reaction {
   const aside = away < PULL_OVER_WITHIN && closing > FAST_CLOSING ? PULL_OVER : 0;
   if (!honk && away < CLOSE_SHAVE && Math.abs(player.speed) > CLOSE_SHAVE_SPEED) honk = 'close';
   return { pace, aside, honk };
+}
+
+/** Another traffic car, as one giving way sees it. */
+export interface OtherCar extends TrafficCar {
+  /** sitting still (stopped for something, or shaken after a knock), whichever way it faces */
+  stopped: boolean;
+  /** knocked by a crash, so maybe crooked or out of its lane */
+  knocked?: boolean;
+}
+
+/** A traffic car watches this far ahead for other traffic (metres)... */
+const WATCH_AHEAD = 14;
+/** ...in its own path, this far either side of its middle (wider for a knocked car, which may sit crooked)... */
+const PATH_HALF = 1.6;
+const KNOCKED_HALF = 2.6;
+/** ...and keeps this far behind the middle of the car in front (one car length and a gap). */
+const FOLLOW_GAP = 6;
+/** Where streets cross, it waits this far short of the other car's path. */
+const WAIT_SHORT = 4;
+
+/**
+ * How much of its usual speed a traffic car drives at because of `other`: 1 if
+ * the other is no bother, down to 0 to wait. It follows a car ahead going its
+ * way (or one sitting still in its path), keeping a gap. Where their paths cross,
+ * whichever is nearer the crossing goes first, so two cars never both wait for
+ * each other. Cars coming the other way, on their own side, are no bother.
+ * When two cars would still wait for each other (nose to nose on a bend, or
+ * meeting side on), only one waits: the car with `rightOfWay` over the other goes.
+ */
+export function giveWay(car: TrafficCar, other: OtherCar, rightOfWay = false): number {
+  const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
+  const dx = other.x - car.x, dz = other.z - car.z;
+  const ahead = dx * fx + dz * fz;
+  if (ahead <= 0 || ahead > WATCH_AHEAD + FOLLOW_GAP) return 1;
+  // To its right is (-fz, fx).
+  const side = -dx * fz + dz * fx;
+  const ofx = Math.sin(other.heading), ofz = Math.cos(other.heading);
+  const sameWay = fx * ofx + fz * ofz;
+  const slowTo = (gap: number, short: number) => Math.min(1, Math.max(0, (gap - short) / (WATCH_AHEAD - short)));
+  const inPath = Math.abs(side) < (other.knocked ? KNOCKED_HALF : PATH_HALF);
+  // Does the other car have this one ahead of it too? Then they'd wait for each other.
+  const facesMe = dx * ofx + dz * ofz < 0;
+  if (inPath && sameWay <= 0.3 && !other.knocked && facesMe && rightOfWay) return 1;
+  if (inPath && (other.stopped || other.knocked || sameWay > 0.3)) return slowTo(ahead, FOLLOW_GAP);
+  if (Math.abs(sameWay) > 0.7) return 1;
+  // Crossing paths: how far each is from where its path meets the other's.
+  // (The cross product of the two directions is never zero here, as they aren't parallel.)
+  const cross = fx * ofz - fz * ofx;
+  const mine = (dx * ofz - dz * ofx) / cross;
+  const theirs = (dx * fz - dz * fx) / cross;
+  if (mine <= 0 || mine > WATCH_AHEAD) return 1;
+  // They're nearer the crossing (or still on it): wait for them.
+  return theirs > -WAIT_SHORT && theirs < mine ? slowTo(mine, WAIT_SHORT) : 1;
 }
 
 /** A shove from a crash: the traffic car slides and spins, then settles. */
