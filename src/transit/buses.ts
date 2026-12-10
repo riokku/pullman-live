@@ -9,6 +9,8 @@ import { Predictions, type Arrival } from './predictions';
 import { Schedule, pointAlong, stopsAhead, stopsBetween } from './schedule';
 import { ServiceAlerts } from './alerts';
 import { planGlide, projectOntoShape, type ShapeLine } from './track';
+import { shelterSpots } from './shelters';
+import type { StopShapes } from './stopModels';
 import type { BusShape } from './busModel';
 import { tiltOnGround } from '../groundTilt';
 
@@ -228,7 +230,12 @@ const ALERT_STOP_COLOUR = new THREE.Color('#f0a020');
 /** Bus routes drawn on the streets, bus stops, and the buses themselves (live when possible). */
 export class BusLayer {
   readonly group = new THREE.Group();
+  /** Each stop's sign (its panel, once the models load), coloured blue, or amber when an alert names the stop. */
   readonly stopMesh: THREE.InstancedMesh;
+  /** The rest of each stop's sign (its pole and the white bus on it), once the models load. */
+  readonly stopDetails: THREE.InstancedMesh;
+  /** Shelters at the busiest stops, once the models load. */
+  private shelters: THREE.InstancedMesh | null = null;
   status: FeedStatus = { mode: 'loading' };
   onStatus?: (status: FeedStatus) => void;
 
@@ -267,10 +274,13 @@ export class BusLayer {
     this.group.name = 'buses';
     this.buildRouteLines();
     this.stopMesh = this.buildStops();
+    this.stopDetails = new THREE.InstancedMesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), this.data.stops.length);
+    this.stopDetails.name = 'stop-details';
+    this.stopDetails.count = 0;
     this.scaleStops(null);
     this.starRoot.name = 'saved-stops';
     this.tagRoot.name = 'arrival-tags';
-    this.group.add(this.stopMesh, this.trailRoot, this.busRoot, this.starRoot, this.tagRoot);
+    this.group.add(this.stopMesh, this.stopDetails, this.trailRoot, this.busRoot, this.starRoot, this.tagRoot);
   }
 
   get routes(): TransitRoute[] {
@@ -628,6 +638,7 @@ export class BusLayer {
       const scale = (camera ? THREE.MathUtils.clamp(camera.position.distanceTo(p) / 220, 1, 4) : 1) * (this.alertStops.has(i) ? 1.6 : 1);
       if (camera) q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(camera.position.x - p.x, camera.position.z - p.z));
       mesh.setMatrixAt(i, m.compose(p, q, s.setScalar(scale)));
+      if (this.stopDetails.count) this.stopDetails.setMatrixAt(i, m);
       const star = this.savedStars.get(i);
       if (star) {
         // Just above the stop's round sign; the star stays the same size on screen at any zoom.
@@ -636,6 +647,42 @@ export class BusLayer {
     });
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();
+    if (this.stopDetails.count) {
+      this.stopDetails.instanceMatrix.needsUpdate = true;
+      this.stopDetails.computeBoundingSphere();
+    }
+  }
+
+  /**
+   * Draws the stops with the Blender models in place of the simple signs, and
+   * puts shelters at the busiest stops.
+   */
+  useStopModels(shapes: StopShapes): void {
+    this.stopMesh.geometry.dispose();
+    this.stopMesh.geometry = shapes.panel;
+    (this.stopMesh.material as THREE.MeshLambertMaterial).flatShading = true;
+    (this.stopMesh.material as THREE.MeshLambertMaterial).needsUpdate = true;
+    this.stopDetails.geometry.dispose();
+    this.stopDetails.geometry = shapes.sign;
+    this.stopDetails.count = this.data.stops.length;
+    this.scaleStops(this.lastCamera);
+
+    const spots = shelterSpots(this.data);
+    const shelters = new THREE.InstancedMesh(shapes.shelter, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), spots.length);
+    shelters.name = 'shelters';
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+    spots.forEach((spot, i) => {
+      // A little into the ground, so it stands on slopes.
+      const at = new THREE.Vector3(spot.x, this.terrain.heightAt(spot.x, spot.z) - 0.1, spot.z);
+      shelters.setMatrixAt(i, m.compose(at, q.setFromAxisAngle(up, spot.facing), one));
+    });
+    shelters.computeBoundingSphere();
+    if (this.shelters) {
+      this.group.remove(this.shelters);
+      this.shelters.dispose();
+    }
+    this.shelters = shelters;
+    this.group.add(shelters);
   }
 }
 

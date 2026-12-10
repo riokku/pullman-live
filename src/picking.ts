@@ -65,10 +65,10 @@ export class Picker {
     this.pointer.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(this.pointer, this.camera);
     const { places, buses, buildings, map } = this.layers;
-    const hits = this.raycaster.intersectObjects([places.mesh, buses.stopMesh, ...buses.busObjects, buildings.mesh], true);
+    const hits = this.raycaster.intersectObjects([places.mesh, buses.stopMesh, buses.stopDetails, ...buses.busObjects, buildings.mesh], true);
     for (const hit of hits) {
       if (hit.object === places.mesh && hit.instanceId !== undefined) return { kind: 'place', index: hit.instanceId };
-      if (hit.object === buses.stopMesh && hit.instanceId !== undefined) return { kind: 'stop', index: hit.instanceId };
+      if ((hit.object === buses.stopMesh || hit.object === buses.stopDetails) && hit.instanceId !== undefined) return { kind: 'stop', index: hit.instanceId };
       if (hit.object === buildings.mesh && hit.face) {
         const index = buildings.triangleOwner[Math.floor(hit.face.a / 3)];
         // Only buildings with a name have something to show.

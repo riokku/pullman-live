@@ -40,6 +40,7 @@ as an app that opens without a connection.
 | Trees | Found in the USGS 3DEP lidar point cloud, project WA_6County_A24 (flown 2024): each tree where its top was measured, at its measured height and crown width | Public domain (US Government) |
 | Tree models (maple, poplar, cottonwood, spruce and ponderosa pine; each tree's kind picked from where it stands) | Modelled for this project in Blender; source in `assets/trees/`, listed in `assets/LICENSES.csv` | CC0 1.0 |
 | People models (five walkers with different skin tones, hair and clothes; each walker's top in their own colour) | Modelled for this project in Blender; source in `assets/people/`, listed in `assets/LICENSES.csv` | CC0 1.0 |
+| Bus stop models (a stop sign, and a glass shelter at the dozen busiest stops) | Modelled for this project in Blender; source in `assets/stops/`, listed in `assets/LICENSES.csv` | CC0 1.0 |
 | Bus model (a generic low-floor city bus, painted in each route's colour; no transit logos) | Modelled for this project in Blender; source in `assets/buses/`, listed in `assets/LICENSES.csv` | CC0 1.0 |
 | Landmark models (Bryan Hall, Martin Stadium) | Modelled for this project in Blender; sources in `assets/landmarks/`, listed in `assets/LICENSES.csv` | CC0 1.0 |
 | Drive mode car models (taxi, hatchback, pickup and tractor) | Modelled for this project in Blender; sources in `assets/cars/`, listed in `assets/LICENSES.csv` | CC0 1.0 |
