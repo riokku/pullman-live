@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { BuildingLayer } from '../src/buildings';
 import { appendTriangles, lowestGround } from '../src/landmarkModels';
-import { isLandmark, LANDMARKS } from '../src/landmarks';
+import type { MapBuilding } from '../src/data';
+import { landmarkBuildings, LANDMARKS, outlineCentre, type Landmark } from '../src/landmarks';
 
 /** A buildings layer with one triangle for building 0 and nothing yet for building 1 (a landmark). */
 function smallTown(): BuildingLayer {
@@ -20,10 +21,25 @@ function smallTown(): BuildingLayer {
 
 describe('landmarks', () => {
   it('replaces the generated block for buildings named in the landmark table', () => {
-    expect(isLandmark({ p: [], h: 14.6, k: 'university', n: 'Bryan Hall' })).toBe(true);
-    expect(isLandmark({ p: [], h: 14.6, k: 'university', n: 'Example Hall' })).toBe(false);
-    expect(isLandmark({ p: [], h: 5, k: 'house' })).toBe(false);
+    const square = (x: number, z: number, n?: string): MapBuilding => ({ p: [x, z, x + 10, z, x + 10, z + 10, x, z + 10, x, z], h: 10, k: 'yes', n });
+    const town = [square(0, 0, 'Bryan Hall'), square(50, 0, 'Example Hall'), square(100, 0)];
+    const bryan: Landmark = { name: 'Bryan Hall', model: 'bryan.glb', x: 5, z: 5, rotationDegrees: 0 };
+    expect(landmarkBuildings(town, [bryan])).toEqual([0]);
     expect(LANDMARKS.map((l) => l.name)).toContain('Bryan Hall');
+  });
+
+  it('tells buildings that share a name apart by where the landmark stands', () => {
+    const square = (x: number, z: number): MapBuilding => ({ p: [x, z, x + 10, z, x + 10, z + 10, x, z + 10, x, z], h: 10, k: 'apartments', n: 'Building B' });
+    const town = [square(0, 0), square(200, 0), square(400, 0)];
+    const at = (x: number, z: number): Landmark => ({ name: 'Building B', model: 'b.glb', x, z, rotationDegrees: 0 });
+    expect(landmarkBuildings(town, [at(205, 5), at(5, 5)])).toEqual([1, 0]);
+    // Nowhere near any of them (the map data moved or reshaped it): the plain block stays.
+    expect(landmarkBuildings(town, [at(100, 5)])).toEqual([-1]);
+  });
+
+  it("finds an outline's centre the way the footprint tool does, with or without the closing corner", () => {
+    expect(outlineCentre([0, 0, 10, 0, 10, 20, 0, 20, 0, 0])).toEqual([5, 10]);
+    expect(outlineCentre([0, 0, 10, 0, 10, 20, 0, 20])).toEqual([5, 10]);
   });
 
   it('adds a model to the buildings mesh as that building, so tapping and highlighting find it', () => {
@@ -78,11 +94,13 @@ describe('landmarks', () => {
     expect(lowestGround([0, 0, 10, 0, 10, 20, 0, 20], slope)).toBeCloseTo(99);
   });
 
-  it('names each landmark exactly as one building in the map data, and has its model file', () => {
-    const map = JSON.parse(readFileSync(new URL('../public/data/map.json', import.meta.url), 'utf8')) as { buildings: { n?: string }[] };
-    for (const landmark of LANDMARKS) {
-      expect(map.buildings.filter((b) => b.n === landmark.name).length, landmark.name).toBe(1);
+  it("finds each landmark's building in the map data, no two the same, and has its model file", () => {
+    const map = JSON.parse(readFileSync(new URL('../public/data/map.json', import.meta.url), 'utf8')) as { buildings: MapBuilding[] };
+    const replaced = landmarkBuildings(map.buildings);
+    LANDMARKS.forEach((landmark, i) => {
+      expect(replaced[i], landmark.name).toBeGreaterThanOrEqual(0);
       expect(existsSync(new URL(`../public/${landmark.model}`, import.meta.url)), landmark.model).toBe(true);
-    }
+    });
+    expect(new Set(replaced).size).toBe(LANDMARKS.length);
   });
 });

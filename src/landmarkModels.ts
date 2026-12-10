@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { BuildingLayer } from './buildings';
 import type { MapBuilding } from './data';
-import { LANDMARKS } from './landmarks';
+import { landmarkBuildings, LANDMARKS } from './landmarks';
 import type { Terrain } from './terrain';
 
 /**
@@ -14,8 +14,9 @@ import type { Terrain } from './terrain';
  */
 export async function addLandmarks(layer: BuildingLayer, buildings: MapBuilding[], terrain: Terrain): Promise<void> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const parts = await Promise.all(LANDMARKS.map(async (landmark): Promise<LandmarkPart | null> => {
-    const index = buildings.findIndex((b) => b.n === landmark.name);
+  const replaced = landmarkBuildings(buildings);
+  const parts = await Promise.all(LANDMARKS.map(async (landmark, i): Promise<LandmarkPart | null> => {
+    const index = replaced[i];
     if (index < 0) return null;
     const gltf = await loader.loadAsync(landmark.model);
     const model = gltf.scene;

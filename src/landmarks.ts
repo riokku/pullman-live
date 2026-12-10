@@ -1,7 +1,10 @@
 import type { MapBuilding } from './data';
 
 export interface Landmark {
-  /** Must match the building's name in the map data (`n`). */
+  /**
+   * Must match the building's name in the map data (`n`). Some names are shared ("Building B"),
+   * so the building with this name whose outline centre is nearest `x`, `z` is the one replaced.
+   */
   name: string;
   /** glTF model in `public/`, made in Blender: 1 unit = 1 m, origin at ground level at the footprint centre. */
   model: string;
@@ -246,8 +249,35 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Early Learning Services', model: 'models/landmarks/early_learning_services.glb', x: -509.05, z: 34.25, rotationDegrees: 0 },
 ];
 
-const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));
+/** How far a landmark's x and z may be from its building's outline centre, in meters. */
+export const LANDMARK_MATCH_DISTANCE = 1;
 
-export function isLandmark(building: MapBuilding): boolean {
-  return building.n !== undefined && LANDMARK_NAMES.has(building.n);
+/**
+ * Which building each landmark replaces, in `LANDMARKS` order: the one with the landmark's name
+ * whose outline centre is within `LANDMARK_MATCH_DISTANCE` of its x and z, or -1 if none is
+ * (renamed or reshaped in the map data, so the plain block stays).
+ */
+export function landmarkBuildings(buildings: MapBuilding[], landmarks: Landmark[] = LANDMARKS): number[] {
+  const byName = new Map<string, number[]>();
+  buildings.forEach((b, i) => {
+    if (b.n !== undefined) byName.set(b.n, [...(byName.get(b.n) ?? []), i]);
+  });
+  return landmarks.map((landmark) => {
+    let best = -1, bestDistance = LANDMARK_MATCH_DISTANCE;
+    for (const i of byName.get(landmark.name) ?? []) {
+      const [x, z] = outlineCentre(buildings[i].p);
+      const distance = Math.hypot(x - landmark.x, z - landmark.z);
+      if (distance <= bestDistance) [best, bestDistance] = [i, distance];
+    }
+    return best;
+  });
+}
+
+/** The average of an outline's corners, leaving out a repeated closing point (as tools/landmark-footprint.mjs does). */
+export function outlineCentre(outline: number[]): [number, number] {
+  let count = outline.length / 2;
+  if (count > 1 && outline[0] === outline[outline.length - 2] && outline[1] === outline[outline.length - 1]) count--;
+  let x = 0, z = 0;
+  for (let i = 0; i < count; i++) { x += outline[i * 2]; z += outline[i * 2 + 1]; }
+  return [x / count, z / count];
 }
