@@ -440,6 +440,10 @@ export class AmbientLife implements ReactiveTraffic {
     return this.cars.spots;
   }
 
+  get peopleSpots(): Float32Array {
+    return this.people.spots;
+  }
+
   /** Half the drawing height in device pixels, so the car lights stay the right size. */
   set lightScale(value: number) {
     (this.lights.points.material as THREE.ShaderMaterial).uniforms.uScale.value = value;

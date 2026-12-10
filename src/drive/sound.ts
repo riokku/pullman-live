@@ -473,6 +473,31 @@ export class DriveSound {
     this.notes([1047, 1319], 0.12, 0.36, 0.28, 0.6);
   }
 
+  /**
+   * A quick, quiet mumble of made-up syllables for a speech bubble: `words`
+   * blips, wobbling around a voice `pitch` (1 is middling, higher is higher).
+   * Nobody actually talks; it just sounds chatty.
+   */
+  babble(words: number, pitch = 1, loudness = 0.09): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const syllables = Math.max(2, Math.min(8, words));
+    for (let i = 0; i < syllables; i++) {
+      const t = ctx.currentTime + i * 0.075 + Math.random() * 0.015;
+      const blip = ctx.createOscillator();
+      blip.type = 'square';
+      const f = 210 * pitch * (0.85 + Math.random() * 0.35);
+      blip.frequency.setValueAtTime(f, t);
+      blip.frequency.linearRampToValueAtTime(f * (Math.random() < 0.5 ? 0.9 : 1.12), t + 0.06);
+      // Softened through a low "mouth" filter, so it murmurs rather than buzzes.
+      const mouth = ctx.createBiquadFilter();
+      mouth.type = 'lowpass';
+      mouth.frequency.value = 1400 * pitch;
+      blip.connect(mouth);
+      this.envelope(blip, t, 0.07, loudness, mouth);
+    }
+  }
+
   /** Bell-like notes (Hz), `gap` seconds apart, starting `delay` seconds from now. */
   private notes(pitches: number[], gap: number, delay = 0, loudness = 0.3, length = 0.35): void {
     const ctx = this.ctx;
