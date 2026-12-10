@@ -16,5 +16,5 @@ Chris wants the map's layout and hills to match Pullman as closely as possible, 
 
 - The site is static files plus one small proxy: cheap to host, fast to load.
 - Data must be refreshed by re-running the scripts (bus schedule each semester; OpenStreetMap occasionally).
-- Tree positions are estimated, not surveyed. Building heights are estimates where OpenStreetMap has none; landmarks will be hand-modelled later.
+- Tree positions and heights come from the 2024 lidar survey (see 0004); their species are not surveyed. Building heights are estimates where OpenStreetMap has none; landmarks will be hand-modelled later.
 - We're confirming the bus feed's terms of use with the City of Pullman.
