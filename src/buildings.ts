@@ -54,7 +54,7 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain): Buil
       ranges.push({ start: startTriangle, count: 0 });
       return;
     }
-    const family = building.k === 'yes' && footprintArea(ring) > 600 ? 'commercial' : buildingFamily(building.k);
+    const family = familyOf(building, ring);
     const seed = hashString(building.p.slice(0, 4).join(','));
     const wallChoices = BUILDING_COLOURS[family];
     const roofChoices = ROOF_COLOURS[family];
@@ -62,15 +62,8 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain): Buil
     wallDark.copy(wall).multiplyScalar(0.72);
     roof.setStyle(roofChoices[(seed >>> 8) % roofChoices.length]);
 
-    let minGround = Infinity, maxGround = -Infinity;
-    for (const [x, z] of ring) {
-      const g = terrain.heightAt(x, z);
-      minGround = Math.min(minGround, g);
-      maxGround = Math.max(maxGround, g);
-    }
+    const { minGround, gable, eaves } = wallTop(building, ring, family, terrain);
     const base = minGround - 0.6;
-    const gable = family === 'house' && ring.length === 4 && building.h < 12 ? gableShape(ring) : null;
-    const eaves = Math.max(minGround + building.h - (gable ? gable.rise : 0), maxGround + 2.4);
 
     // Walls, wound so they face outward.
     const outward = new THREE.Vector3();
@@ -137,6 +130,36 @@ function footprint(p: number[]): [number, number][] {
   }
   if (sum > 0) ring.reverse();
   return ring;
+}
+
+/** What kind of building it is, for its colours and roof (big unlabelled buildings count as shops and offices). */
+function familyOf(building: MapBuilding, ring: [number, number][]): ReturnType<typeof buildingFamily> {
+  return building.k === 'yes' && footprintArea(ring) > 600 ? 'commercial' : buildingFamily(building.k);
+}
+
+/** Where a building's walls stop: the ground under it, its gable roof (small houses), and the height of its eaves. */
+function wallTop(building: MapBuilding, ring: [number, number][], family: ReturnType<typeof buildingFamily>, terrain: Terrain) {
+  let minGround = Infinity, maxGround = -Infinity;
+  for (const [x, z] of ring) {
+    const g = terrain.heightAt(x, z);
+    minGround = Math.min(minGround, g);
+    maxGround = Math.max(maxGround, g);
+  }
+  const gable = family === 'house' && ring.length === 4 && building.h < 12 ? gableShape(ring) : null;
+  const eaves = Math.max(minGround + building.h - (gable ? gable.rise : 0), maxGround + 2.4);
+  return { minGround, gable, eaves };
+}
+
+/**
+ * A building's outline (anticlockwise from above), what kind it is, and how
+ * high its eaves are: where holiday lights hang (see `holidays.ts`). Null for
+ * one too small to draw.
+ */
+export function eavesOf(building: MapBuilding, terrain: Terrain): { ring: [number, number][]; family: ReturnType<typeof buildingFamily>; eaves: number } | null {
+  const ring = footprint(building.p);
+  if (ring.length < 3) return null;
+  const family = familyOf(building, ring);
+  return { ring, family, eaves: wallTop(building, ring, family, terrain).eaves };
 }
 
 /** For a four-cornered house: where the roof ridge goes and how high it rises. */

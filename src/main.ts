@@ -46,6 +46,7 @@ import { RoadIndex } from './drive/roads';
 import { BuildingIndex, vehicleCircles } from './drive/obstacles';
 import type { VehicleCircle } from './drive/traffic';
 import { passengerSpots } from './drive/places';
+import { HolidayDecorations, holidayPreview } from './holidays';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -139,6 +140,7 @@ async function start(): Promise<void> {
   let streetNames: THREE.Mesh | null = null;
   let ambient: AmbientLife | null = null;
   let birds: Birds | null = null;
+  let holidays: HolidayDecorations | null = null;
   afterFirstView.push(
     // Makes tapping buildings quick. The landmark models rebuild it when they arrive.
     () => { if (!buildings.mesh.geometry.boundsTree) buildings.mesh.geometry.computeBoundsTree(); },
@@ -158,6 +160,13 @@ async function start(): Promise<void> {
       birds = new Birds(terrain);
       scene.add(birds.mesh);
       if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { birds });
+    },
+    () => {
+      // Holiday touches by Pullman's date (December lights, snowmen and a big tree), or as previewed with ?holiday=.
+      holidays = new HolidayDecorations(map.buildings, map.roads, terrain,
+        (x, z) => !driveRoads.onRoad(x, z) && driveBuildings.tallestAt(x, z) === 0, lightScale, holidayPreview(location.search));
+      scene.add(holidays.group);
+      if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { holidays });
     },
   );
 
@@ -541,6 +550,7 @@ async function start(): Promise<void> {
     const viewDistance = camera.position.distanceTo(controls.target);
     ambient?.update(dt, pullmanNow(dayNight.time).seconds / 3600, controls.target, viewDistance, dayNight.night);
     birds?.update(dt, controls.target, viewDistance, 1 - dayNight.night);
+    holidays?.update(dayNight.time, dayNight.night);
     renderer.render(scene, camera);
     if (++frames > 2) afterFirstView.shift()?.();
   });
