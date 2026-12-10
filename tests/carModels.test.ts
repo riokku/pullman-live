@@ -1,7 +1,8 @@
 import { existsSync, statSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { CAR_MODELS, flattenCar, loadCarModel } from '../src/drive/carModels';
+import { CAR_MODELS, flattenCar } from '../src/drive/carModels';
+import { CARS } from '../src/drive/cars';
 
 describe('car models', () => {
   it('has a small model file for every car that lists one', () => {
@@ -14,8 +15,8 @@ describe('car models', () => {
     }
   });
 
-  it('keeps the stand-in for cars without a model', async () => {
-    expect(await loadCarModel('tractor')).toBeNull();
+  it('has a model for every car you can pick', () => {
+    for (const car of CARS) expect(CAR_MODELS[car.kind], car.kind).toBeDefined();
   });
 
   it('flattens a model into one geometry coloured by material, in the model\'s own place', () => {
