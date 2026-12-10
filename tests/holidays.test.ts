@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MapBuilding, MapRoad } from '../src/data';
 import {
-  BULB_GAP, BULBS, HOUSES_LIT, crossing, eavesBulbs, holidayFor, holidayPreview, litBuildings, snowmanSpots, treeBulbs, treeSpot,
+  BULB_GAP, BULBS, HOUSES_LIT, SNOWMAN_RADIUS, crossing, eavesBulbs, snowmenHit, holidayFor, holidayPreview, litBuildings, snowmanSpots, treeBulbs, treeSpot,
 } from '../src/holidays';
 
 const flat = { heightAt: () => 100 };
@@ -109,5 +109,19 @@ describe('snowmen and the big tree', () => {
     const top = bulbs.positions[1], bottom = bulbs.positions[(n - 1) * 3 + 1];
     expect(top).toBeGreaterThan(bottom);
     expect(Math.hypot(bulbs.positions[0], bulbs.positions[2])).toBeLessThan(Math.hypot(bulbs.positions[(n - 1) * 3], bulbs.positions[(n - 1) * 3 + 2]));
+  });
+});
+
+describe('smashing snowmen in drive mode', () => {
+  const spots = [{ x: 0, z: 0 }, { x: 10, z: 0 }, { x: 0.5, z: 0.5 }];
+
+  it('finds the snowmen a car touches', () => {
+    expect(snowmenHit(spots, new Set(), 0, 1, 1)).toEqual([0, 2]);
+    expect(snowmenHit(spots, new Set(), 10, 1 + SNOWMAN_RADIUS - 0.01, 1)).toEqual([1]);
+    expect(snowmenHit(spots, new Set(), 5, 5, 1)).toEqual([]);
+  });
+
+  it('never hits one that is already knocked over', () => {
+    expect(snowmenHit(spots, new Set([0, 2]), 0, 1, 1)).toEqual([]);
   });
 });

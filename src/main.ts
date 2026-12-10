@@ -167,6 +167,8 @@ async function start(): Promise<void> {
       holidays = new HolidayDecorations(map.buildings, map.roads, terrain,
         (x, z) => !driveRoads.onRoad(x, z) && driveBuildings.tallestAt(x, z) === 0, lightScale, holidayPreview(location.search));
       scene.add(holidays.group);
+      const festive = holidays;
+      drive.festive = () => festive;
       if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { holidays });
     },
   );
@@ -559,7 +561,7 @@ async function start(): Promise<void> {
     const viewDistance = camera.position.distanceTo(controls.target);
     ambient?.update(dt, pullmanNow(dayNight.time).seconds / 3600, controls.target, viewDistance, dayNight.night);
     birds?.update(dt, controls.target, viewDistance, 1 - dayNight.night);
-    holidays?.update(dayNight.time, dayNight.night);
+    holidays?.update(dayNight.time, dayNight.night, dt);
     renderer.render(scene, camera);
     if (++frames > 2) afterFirstView.shift()?.();
   });
