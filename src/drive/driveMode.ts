@@ -27,6 +27,7 @@ import type { FestiveThings } from '../holidays';
 import { Chatter, GREET_EVERY, SHOUT_EVERY, streetShout, type Moment } from './chatter';
 import { SpeechBubble } from './speechBubble';
 import { FreeDriveTally } from './freeDrive';
+import { connectedPads, PadReader, type PadState } from './gamepad';
 
 /** The chase camera sits this far behind the car and this high above it. */
 const CAMERA_BACK = 13;
@@ -127,6 +128,11 @@ const SNOW_LUMPS = 14;
 /** ...and the car keeps this share of its speed. */
 const KEPT_AFTER_SNOWMAN = 0.93;
 const SNOW = '#f4f7fb';
+/** What the hint line says once you drive with a controller. */
+const PAD_HINT = '🎮 Stick or D-pad steer · RT/R2 go · LT/L2 brake · B/○ drift · Y/△ free drive · LB/L1 car · View/Create stop';
+/** Pulling the brake trigger past this, while steering past this, at speed, drifts (as Brake + steer does on the keyboard). */
+const PAD_BRAKE_DRIFT = 0.5;
+const PAD_STEER_DRIFT = 0.3;
 /** How much of a jump's height the chase camera rises with. */
 const CAMERA_RISES = 0.35;
 /** The chase camera looks this share of the way from the car's nose to where it's actually going in a drift. */
@@ -204,6 +210,11 @@ export class DriveMode {
   private readonly panel: HTMLElement;
   private readonly pad: HTMLElement;
   private readonly speedo: HTMLElement;
+  private readonly hint: HTMLElement;
+  /** Game controllers (see `gamepad.ts`), and what the one in use says this frame. */
+  private readonly pads = new PadReader();
+  private padNow: PadState | null = null;
+  private usingPad = false;
   private readonly job: HTMLElement;
   private readonly markers: PassengerMarkers;
   private shift: Shift | null = null;
@@ -311,6 +322,12 @@ export class DriveMode {
     }
     this.showCarButtons();
     this.muteButton = this.panel.querySelector('.drive-mute')!;
+    this.hint = this.panel.querySelector('.drive-hint')!;
+    addEventListener('gamepadconnected', () => {
+      if (!this.active) return;
+      this.news = '🎮 Controller ready: RT/R2 to go, LT/L2 to brake, B/○ to drift';
+      this.newsUntil = this.clock + 5;
+    });
     this.muteButton.addEventListener('click', () => this.toggleSound());
     this.showMute();
     // Browsers only allow sound after a tap or key press.
@@ -431,14 +448,21 @@ export class DriveMode {
   /** Called every frame while driving, in place of the map controls. */
   update(dt: number): void {
     if (!this.active) return;
-    const wanted = (this.held.right ? 1 : 0) - (this.held.left ? 1 : 0);
+    const pad = this.padNow = this.readPad();
+    if (!this.active) return;
+    // Keys win when both are in use; otherwise the controller drives.
+    const keySteer = (this.held.right ? 1 : 0) - (this.held.left ? 1 : 0);
+    const wanted = keySteer !== 0 ? keySteer : pad?.steer ?? 0;
     const steer = this.steerNow = easeSteer(this.steerNow, wanted, dt);
     // Brake and steer together at speed: a drift, as if pulling the handbrake.
-    const brakeDrift = this.held.brake && wanted !== 0 && this.car.speed > BRAKE_DRIFT_SPEED;
+    const brakeHeld = this.held.brake || (pad?.pedal ?? 0) < -PAD_BRAKE_DRIFT;
+    const brakeDrift = brakeHeld && Math.abs(wanted) > PAD_STEER_DRIFT && this.car.speed > BRAKE_DRIFT_SPEED;
+    const keyPedal = (this.held.gas ? 1 : 0) - (this.held.brake ? 1 : 0);
+    const pedal = keyPedal !== 0 ? keyPedal : pad?.pedal ?? 0;
     const input: CarInput = {
-      pedal: (this.held.gas ? 1 : 0) - (this.held.brake && !brakeDrift ? 1 : 0),
+      pedal: brakeDrift ? Math.max(0, pedal) : pedal,
       steer,
-      handbrake: this.held.handbrake || brakeDrift,
+      handbrake: this.held.handbrake || brakeDrift || !!pad?.drift,
     };
     // In the air the pedals do nothing and steering only twists the car.
     const onRoad = this.roads.onRoad(this.car.x, this.car.z);
@@ -485,6 +509,36 @@ export class DriveMode {
     if (this.free) this.freeDrive();
     else if (!this.round.over) this.runShift();
     this.showScore();
+  }
+
+  /** Reads the controller (if there is one) and acts on its one-off buttons. */
+  private readPad(): PadState | null {
+    const pad = this.pads.read(connectedPads());
+    if (!pad) return null;
+    if (!this.usingPad && (pad.steer !== 0 || pad.pedal !== 0 || pad.drift || pad.actions.length)) {
+      this.usingPad = true;
+      this.hint.textContent = PAD_HINT;
+    }
+    for (const action of pad.actions) {
+      if (action === 'stop') { this.stop(); return null; }
+      if (action === 'start' && !this.again.hidden) this.newRound();
+      if (action === 'freeDrive' && this.canPickCar()) this.driveFree(!this.free); // like the button: never mid-ride
+      if (action === 'sound') this.toggleSound();
+      if (action === 'nextCar' && this.canPickCar()) {
+        const at = CARS.findIndex((c) => c.kind === this.carInfo.kind);
+        this.pickCar(CARS[(at + 1) % CARS.length].kind);
+      }
+    }
+    return pad;
+  }
+
+  /** A shake of the controller in your hands (if it can), `strength` 0 to 1. */
+  private rumble(strength: number, ms = 120): void {
+    if (!this.padNow || strength <= 0.05) return;
+    const actuator = connectedPads()?.[this.padNow.index]?.vibrationActuator;
+    actuator?.playEffect?.('dual-rumble', {
+      duration: ms, strongMagnitude: Math.min(1, strength), weakMagnitude: Math.min(1, strength * 0.6),
+    }).catch(() => { /* this controller can't rumble: fine */ });
   }
 
   /** Free drive: keeps the tally of your top speed and shows it (or a tip, while one's up). */
@@ -730,6 +784,7 @@ export class DriveMode {
         car = { ...car, speed: car.speed * KEPT_AFTER_SNOWMAN };
         this.shake = Math.max(this.shake, 0.15);
         this.sound.smash('snowman');
+        this.rumble(0.25, 80);
         this.tally.smash();
         this.react('smash');
       }
@@ -768,6 +823,7 @@ export class DriveMode {
     const landed = step.landed;
     if (!landed || landed.airtime < NOTICEABLE_AIR) return;
     const strength = Math.min(1, landed.impact / 9);
+    this.rumble(0.3 + strength * 0.6, 150);
     this.shake = Math.max(this.shake, 0.25 + strength * 0.5);
     this.sound.bump(0.3 + strength * 0.7);
     this.car = { ...this.car, speed: this.car.speed * (1 - 0.15 * strength) };
@@ -1012,6 +1068,7 @@ export class DriveMode {
   }
 
   private hurt(nx: number, nz: number, heading: number, jolt: number, about: Moment = 'crash'): void {
+    this.rumble(jolt, 90 + 160 * jolt);
     const hurt = this.damage.knock(nx, nz, heading, jolt, this.carInfo.weight);
     // The passenger has something to say about it (a first puff of smoke above all).
     if (hurt?.smoking) this.react('smoke');
