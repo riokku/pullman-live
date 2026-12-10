@@ -1,0 +1,87 @@
+import * as THREE from 'three';
+import { patchShader } from './shaderPatch';
+
+/**
+ * The looks the made-up traffic is drawn with, from the drive-mode car models made in Blender
+ * (see `drive/carModels.ts`). Each traffic car keeps its own colour on its body; windows, tyres
+ * and lights keep the model's colours.
+ */
+export const TRAFFIC_LOOKS: readonly { model: string; leaveOut?: RegExp }[] = [
+  // The taxi without its roof sign and chequered band: a plain saloon.
+  { model: 'models/cars/taxi.glb', leaveOut: /_(sign|check_dark|check_light)$/ },
+  { model: 'models/cars/hatchback.glb' },
+  { model: 'models/cars/pickup.glb' },
+];
+
+/**
+ * How long every traffic car is drawn (metres): the size the drive mode bumps into
+ * (`vehicleCircles(..., 4.4, 1.8)` in main.ts), so each look is scaled to fit it.
+ */
+export const TRAFFIC_LENGTH = 4.4;
+
+/** Model parts whose material name ends like this take the traffic car's own colour. */
+const PAINT = /_paint$/;
+
+/** Downloads the traffic looks, one geometry each, ready for `AmbientLife.dressCars`. */
+export async function loadTrafficLooks(): Promise<THREE.BufferGeometry[]> {
+  const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
+    import('three/examples/jsm/loaders/GLTFLoader.js'),
+    import('three/examples/jsm/libs/meshopt_decoder.module.js'),
+  ]);
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  return Promise.all(TRAFFIC_LOOKS.map(async (look) => trafficLook((await loader.loadAsync(look.model)).scene, look.leaveOut)));
+}
+
+/**
+ * A car model as one traffic look: every triangle lit flat, its body marked to take each car's
+ * colour (`paint` 1, drawn white) and everything else in the model's own colours (`paint` 0).
+ * It's scaled to `TRAFFIC_LENGTH` long, centred front to back, and keeps its wheels on the ground.
+ */
+export function trafficLook(root: THREE.Object3D, leaveOut?: RegExp): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const colours: number[] = [];
+  const paint: number[] = [];
+  const v = new THREE.Vector3();
+  const white = new THREE.Color('#ffffff');
+  root.updateMatrixWorld(true);
+  root.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    const material = (Array.isArray(object.material) ? object.material[0] : object.material) as THREE.MeshStandardMaterial;
+    if (leaveOut?.test(material.name)) return;
+    const painted = PAINT.test(material.name);
+    const colour = painted ? white : material.color ?? white;
+    const geometry = object.geometry as THREE.BufferGeometry;
+    const position = geometry.getAttribute('position');
+    const count = geometry.index ? geometry.index.count : position.count;
+    for (let i = 0; i < count; i++) {
+      v.fromBufferAttribute(position, geometry.index ? geometry.index.getX(i) : i).applyMatrix4(object.matrixWorld);
+      positions.push(v.x, v.y, v.z);
+      colours.push(colour.r, colour.g, colour.b);
+      paint.push(painted ? 1 : 0);
+    }
+  });
+  const look = new THREE.BufferGeometry();
+  look.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  look.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+  look.setAttribute('paint', new THREE.Float32BufferAttribute(paint, 1));
+  look.computeBoundingBox();
+  const box = look.boundingBox!;
+  const scale = TRAFFIC_LENGTH / (box.max.z - box.min.z);
+  look.translate(0, 0, -(box.max.z + box.min.z) / 2).scale(scale, scale, scale);
+  look.computeVertexNormals();
+  look.computeBoundingBox();
+  return look;
+}
+
+/**
+ * Lets a vertex-coloured, instanced material colour only the corners marked `paint` 1 with each
+ * instance's colour; the rest keep their own colour. Geometry without `paint` should carry 1s.
+ */
+export function paintByInstance(material: THREE.Material): void {
+  patchShader(material, 'paint-by-instance', (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <color_pars_vertex>', '#include <color_pars_vertex>\nattribute float paint;')
+      .replace('#include <color_vertex>', THREE.ShaderChunk.color_vertex.replace(
+        'vColor.rgb *= instanceColor.rgb;', 'vColor.rgb *= mix(vec3(1.0), instanceColor.rgb, paint);'));
+  });
+}

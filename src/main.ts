@@ -34,6 +34,7 @@ import { Seasons, seasonFor } from './seasons';
 import { SunShadows } from './sunShadows';
 import { buildStreetNames } from './streetNames';
 import { AmbientLife } from './ambient';
+import { loadTrafficLooks } from './trafficCars';
 import { addWaterShimmer, Birds, DETAIL_TIME } from './details';
 import { pullmanNow } from './transit/schedule';
 import { KeyboardMap, MAP_KEYS } from './keyboardMap';
@@ -147,6 +148,10 @@ async function start(): Promise<void> {
       ambient = new AmbientLife(map, terrain, isTouchDevice);
       ambient.lightScale = lightScale.value;
       scene.add(ambient.group);
+      // Then the car models in place of the simple boxes, once they've downloaded.
+      const life = ambient;
+      loadTrafficLooks().then((looks) => life.dressCars(looks))
+        .catch((err: unknown) => console.error('The traffic car models could not load; keeping the simple shapes', err));
     },
     () => {
       // Birds circling overhead by day.
