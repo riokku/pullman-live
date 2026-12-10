@@ -180,6 +180,19 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Chevrolet', model: 'models/landmarks/chevrolet.glb', x: -249.46, z: 1662.49, rotationDegrees: 0 },
   { name: 'Wysup Chrysler Jeep Dodge', model: 'models/landmarks/wysup_chrysler.glb', x: -644.41, z: 1184.39, rotationDegrees: 0 },
   { name: 'Jess Ford', model: 'models/landmarks/jess_ford.glb', x: -1798.38, z: 2329.07, rotationDegrees: 0 },
+  { name: 'SEL Manufacturing Facility', model: 'models/landmarks/sel_manufacturing_facility.glb', x: 1225.65, z: -2147.13, rotationDegrees: 0 },
+  { name: 'SDAC', model: 'models/landmarks/sdac.glb', x: 1243.25, z: -1968.27, rotationDegrees: 0 },
+  { name: 'Solution Delivery Center', model: 'models/landmarks/solution_delivery_center.glb', x: 1004.72, z: -2195.3, rotationDegrees: 0 },
+  { name: 'SEL 2390', model: 'models/landmarks/sel_2390.glb', x: 912.53, z: -2164.05, rotationDegrees: 0 },
+  { name: 'SEL 2350', model: 'models/landmarks/sel_2350.glb', x: 770.56, z: -2117.84, rotationDegrees: 0 },
+  { name: 'SEL University', model: 'models/landmarks/sel_university.glb', x: 712.78, z: -2145.42, rotationDegrees: 0 },
+  { name: 'One Building', model: 'models/landmarks/one_building.glb', x: 688.88, z: -1909.78, rotationDegrees: 0 },
+  { name: 'SEL Event Center', model: 'models/landmarks/sel_event_center.glb', x: 750.48, z: -1815.87, rotationDegrees: 0 },
+  { name: 'Zocholl Building', model: 'models/landmarks/zocholl_building.glb', x: 804.7, z: -1692.38, rotationDegrees: 0 },
+  { name: 'Zocholl 2 Building', model: 'models/landmarks/zocholl_2_building.glb', x: 886.94, z: -1722.28, rotationDegrees: 0 },
+  { name: 'SEL 2535', model: 'models/landmarks/sel_2535.glb', x: 1235.84, z: -2412.4, rotationDegrees: 0 },
+  { name: 'SEL 2545', model: 'models/landmarks/sel_2545.glb', x: 1311.82, z: -2408.25, rotationDegrees: 0 },
+  { name: 'SEL Family Center', model: 'models/landmarks/sel_family_center.glb', x: 1445.76, z: -2305.12, rotationDegrees: 0 },
 ];
 
 const LANDMARK_NAMES = new Set(LANDMARKS.map((l) => l.name));
