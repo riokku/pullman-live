@@ -11,8 +11,13 @@ import { ServiceAlerts } from './alerts';
 import { planGlide, projectOntoShape, type ShapeLine } from './track';
 import { shelterSpots } from './shelters';
 import type { StopShapes } from './stopModels';
+import type { BusShape } from './busModel';
+import { tiltOnGround } from '../groundTilt';
 
 const POLL_SECONDS = 10;
+/** A bus leans with the land this far ahead and behind its middle, and to each side (metres): it's about 11 m long and 2.6 m wide. */
+const BUS_HALF_LENGTH = 4.5;
+const BUS_HALF_WIDTH = 1.1;
 /** A live bus further than this from its route line is on a detour. */
 const OFF_ROUTE_METRES = 45;
 const VEHICLES_URL: string = import.meta.env.VITE_VEHICLES_URL ?? 'api/vehicles';
@@ -49,7 +54,8 @@ class Bus {
   info: BusInfo;
   private readonly target = new THREE.Vector3();
   private targetHeading = 0;
-  private heading = 0;
+  /** Which way it faces (0 = north, clockwise). */
+  heading = 0;
   private placed = false;
   seen = true;
 
@@ -114,11 +120,11 @@ class Bus {
         this.trail.reset();
       } else pos.lerp(this.target, k);
     }
-    pos.y = terrain.heightAt(pos.x, pos.z);
     let diff = this.targetHeading - this.heading;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     this.heading += diff * Math.min(1, dt * 4);
-    this.object.rotation.y = -this.heading;
+    // Facing along (sin, -cos) of its heading, leaning with the land like the other traffic.
+    pos.y = tiltOnGround((x, z) => terrain.heightAt(x, z), pos.x, pos.z, Math.sin(this.heading), -Math.cos(this.heading), BUS_HALF_LENGTH, BUS_HALF_WIDTH, this.object.quaternion, true);
     // Grow when zoomed out so buses stay easy to spot.
     const scale = THREE.MathUtils.clamp(camera.position.distanceTo(pos) / 260, 1, 7);
     this.object.scale.setScalar(scale);
@@ -254,6 +260,8 @@ export class BusLayer {
   private readonly arrivalTags = new Map<Bus, THREE.Sprite>();
   private readonly tagRoot = new THREE.Group();
   private scheduleTimer = 0;
+  /** The Blender bus, once it has downloaded (until then, the simple stand-in). */
+  private busShape: BusShape | null = null;
 
   constructor(data: TransitData, terrain: Terrain) {
     this.data = data;
@@ -436,7 +444,7 @@ export class BusLayer {
         bus.moveAlong(trip!.shape, shape, onLine.distance, POLL_SECONDS * 1.15);
       } else {
         // No route line, or the bus is off it (a detour): head straight for the reported spot.
-        const heading = v.bearing !== undefined ? (v.bearing * Math.PI) / 180 : bus.object.rotation.y * -1;
+        const heading = v.bearing !== undefined ? (v.bearing * Math.PI) / 180 : bus.heading;
         bus.moveTo(p.x, p.z, heading, this.terrain);
       }
       bus.seen = true;
@@ -466,8 +474,8 @@ export class BusLayer {
     let bus = this.buses.get(key);
     if (!bus || bus.info.route?.id !== route?.id) {
       if (bus) this.removeBus(key, bus);
-      const colour = route?.color ?? '#8a8f99';
-      bus = new Bus(busModel(colour), { route, live: false }, colour);
+      const colour = route?.color ?? GREY_BUS;
+      bus = new Bus(busModel(colour, this.busShape), { route, live: false }, colour);
       this.buses.set(key, bus);
       this.busRoot.add(bus.object);
       this.trailRoot.add(bus.trail.mesh);
@@ -483,6 +491,16 @@ export class BusLayer {
     for (const [key, bus] of this.buses) this.removeBus(key, bus);
   }
 
+  /** Draws every bus, now and from now on, with the Blender model in place of the stand-in. */
+  useModel(shape: BusShape): void {
+    this.busShape = shape;
+    for (const bus of this.buses.values()) {
+      disposeMaterials(bus.object);
+      bus.object.clear();
+      bus.object.add(...busModel(bus.info.route?.color ?? GREY_BUS, shape).children);
+    }
+  }
+
   private removeBus(key: string, bus: Bus): void {
     const tag = this.arrivalTags.get(bus);
     if (tag) {
@@ -492,6 +510,7 @@ export class BusLayer {
     this.busRoot.remove(bus.object);
     this.trailRoot.remove(bus.trail.mesh);
     bus.trail.dispose();
+    disposeMaterials(bus.object);
     this.buses.delete(key);
   }
 
@@ -667,9 +686,26 @@ export class BusLayer {
   }
 }
 
-/** A simple placeholder bus: body in the route's colour, dark windows, white roof. */
-function busModel(colour: string): THREE.Group {
+/** A bus whose route isn't known. */
+const GREY_BUS = '#8a8f99';
+
+/**
+ * A bus in its route's colour, with an arrow on the roof showing which way it's
+ * going, even from far away. It's the Blender model once that has downloaded,
+ * and a simple stand-in (body, dark windows, white roof) until then.
+ */
+function busModel(colour: string, shape: BusShape | null): THREE.Group {
   const group = new THREE.Group();
+  const arrow = new THREE.Shape([new THREE.Vector2(0, 4.2), new THREE.Vector2(-1.05, 1.4), new THREE.Vector2(0, 2.2), new THREE.Vector2(1.05, 1.4)]);
+  if (shape) {
+    // The geometry is shared by every bus; only the materials are their own.
+    group.add(
+      new THREE.Mesh(shape.livery, new THREE.MeshLambertMaterial({ color: colour, flatShading: true })),
+      new THREE.Mesh(shape.rest, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })),
+      new THREE.Mesh(new THREE.ShapeGeometry(arrow).rotateX(-Math.PI / 2).translate(0, 3.2, 0), new THREE.MeshBasicMaterial({ color: colour })),
+    );
+    return group;
+  }
   const body = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.4, 11).translate(0, 1.6, 0), new THREE.MeshLambertMaterial({ color: colour }));
   const windows = new THREE.Mesh(new THREE.BoxGeometry(2.66, 0.9, 10.2).translate(0, 2.1, 0), new THREE.MeshLambertMaterial({ color: '#2b3440' }));
   const windscreen = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.1, 0.1).translate(0, 2.05, -5.52), new THREE.MeshLambertMaterial({ color: '#2b3440' }));
@@ -677,14 +713,21 @@ function busModel(colour: string): THREE.Group {
   const wheelGeometry = new THREE.CylinderGeometry(0.5, 0.5, 2.7, 10).rotateZ(Math.PI / 2);
   const wheelMaterial = new THREE.MeshLambertMaterial({ color: '#25272b' });
   for (const z of [-3.6, 3.4]) group.add(new THREE.Mesh(wheelGeometry.clone().translate(0, 0.5, z), wheelMaterial));
-  // An arrow on the roof shows which way the bus is going, even from far away.
-  const arrow = new THREE.Shape([new THREE.Vector2(0, 4.2), new THREE.Vector2(-1.05, 1.4), new THREE.Vector2(0, 2.2), new THREE.Vector2(1.05, 1.4)]);
   const chevron = new THREE.Mesh(
     new THREE.ShapeGeometry(arrow).rotateX(-Math.PI / 2).translate(0, 3.06, 0),
     new THREE.MeshBasicMaterial({ color: colour }),
   );
   group.add(body, windows, windscreen, roof, chevron);
   return group;
+}
+
+/** Frees a bus's own materials (the model's geometry is shared by every bus). */
+function disposeMaterials(object: THREE.Object3D): void {
+  object.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    (mesh.material as THREE.Material).dispose();
+  });
 }
 
 /** Star size as a share of the view's height (about 30 pixels on a laptop screen). */

@@ -79,4 +79,23 @@ describe('tree models', () => {
     expect(colours.getX(71)).toBeLessThan(0.9); // the underside is in shade
     expect(colours.getX(71)).toBe(colours.getY(71)); // grey
   });
+
+  it("keeps each tree's own size and height (the packed file stores them on the tree)", () => {
+    const file = new THREE.Group();
+    file.position.set(50, 0, 0); // where the tree sits in the file is left out
+    const tree = new THREE.Group();
+    // Packed: the shape is squeezed into a 2 m box, and the tree carries its real size and height.
+    tree.scale.setScalar(5.7);
+    tree.position.set(0, 5.7, 0);
+    tree.add(new THREE.Mesh(new THREE.BoxGeometry(2, 0.8, 2).translate(0, 0.6, 0), new THREE.MeshStandardMaterial({ name: 'maple_leaf' })));
+    tree.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.2, 0.1).translate(0, -0.4, 0), new THREE.MeshStandardMaterial({ name: 'maple_bark' })));
+    file.add(tree);
+    file.updateMatrixWorld(true);
+
+    const shape = treeShape(tree);
+    expect(shape.height).toBeCloseTo(5.7 + 1.0 * 5.7); // the crown's top, 11.4 m up
+    expect(shape.radius).toBeCloseTo(Math.hypot(5.7, 5.7));
+    const trunk = new THREE.Box3().setFromBufferAttribute(shape.trunk.getAttribute('position') as THREE.BufferAttribute);
+    expect(trunk.min.y).toBeCloseTo(0); // standing on the ground, not half underground
+  });
 });
