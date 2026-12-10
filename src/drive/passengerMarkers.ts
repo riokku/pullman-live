@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { personGeometry } from '../ambient';
+import { loadPeopleLooks } from '../peopleModels';
 import type { Terrain } from '../terrain';
 import type { Spot } from './passengers';
 import { WAITING } from './passengers';
@@ -37,6 +38,15 @@ export class PassengerMarkers {
       this.people.push(someone);
       this.group.add(beam, someone);
     }
+    // The people models in place of the simple shape, once they've downloaded: each waits as one of them.
+    loadPeopleLooks().then((looks) => {
+      if (!looks.length) return;
+      this.people.forEach((someone, i) => {
+        someone.geometry = looks[i % looks.length];
+        // The model has its own colours; the beam above already marks them out.
+        (someone.material as THREE.MeshLambertMaterial).color.set('#ffffff');
+      });
+    }).catch((err: unknown) => console.error('The people models could not load; keeping the simple shapes', err));
     // The arrow: flat, pointing along +z, with its tip tipped up so the chase camera sees its face.
     const outline = new THREE.Shape();
     outline.moveTo(0, 1.6);

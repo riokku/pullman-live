@@ -525,6 +525,11 @@ export class AmbientLife implements ReactiveTraffic {
     if (shapes.length) this.cars.dress(shapes);
   }
 
+  /** Draws the people with these models (see `peopleModels.ts`) in place of the simple shapes. */
+  dressPeople(shapes: THREE.BufferGeometry[]): void {
+    if (shapes.length) this.people.dress(shapes);
+  }
+
   watch(player: PlayerCar | null): void {
     this.cars.player = player;
   }
