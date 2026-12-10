@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GroundPainter } from './ground';
 import { seededRandom } from './random';
+import { LEAFY, TREE_KINDS, type TreeKind } from './treeKinds';
 
 /** Where one tree stands (x, z on the ground at height y) and how big it is. */
 export interface TreeSpot { x: number; z: number; y: number; height: number; radius: number; conifer: boolean; shade: number }
@@ -8,13 +9,11 @@ export interface TreeSpot { x: number; z: number; y: number; height: number; rad
 /**
  * Pullman's real trees, found in the 2024 USGS lidar survey by
  * `tools/fetch-trees.mjs`: each stands where the laser found its top, as tall
- * and as wide as it measured, and is an evergreen or a leafy tree by the shape
- * of its crown.
+ * and as wide as it measured, drawn as one of five kinds (`treeKinds.ts`).
  */
 export interface Forest {
   group: THREE.Group;
-  broadleaf: TreeCrowns;
-  conifers: TreeCrowns;
+  kinds: TreeCrowns[];
 }
 
 /**
@@ -23,11 +22,27 @@ export interface Forest {
  * drive mode can knock trees over.
  */
 export interface TreeCrowns {
+  kind: TreeKind;
+  leafy: boolean;
   crowns: THREE.InstancedMesh;
   shades: number[];
   matrices: Float32Array;
   trunks: THREE.InstancedMesh;
   spots: TreeSpot[];
+}
+
+/**
+ * How one kind of tree is drawn, at the size it was modelled: its crown, with
+ * its middle at height 0 and the trunk's line at x = z = 0, and its trunk
+ * (with any limbs) standing at the origin. `height` is the whole tree's and
+ * `radius` the crown's widest reach.
+ */
+export interface TreeShape {
+  crown: THREE.BufferGeometry;
+  trunk: THREE.BufferGeometry;
+  height: number;
+  radius: number;
+  crownMiddle: number;
 }
 
 /** `public/data/trees.json`, as written by `tools/fetch-trees.mjs`. */
@@ -51,50 +66,91 @@ export function treeSpots(data: TreeData, groundAt: (x: number, z: number) => nu
   return spots;
 }
 
-export function plantTrees(spots: TreeSpot[], ground: GroundPainter, maxTrees: number): Forest {
+export function plantTrees(spots: TreeSpot[], kindOf: (tree: TreeSpot) => TreeKind, ground: GroundPainter, maxTrees: number): Forest {
   // If there are too many for this device, leave out the smallest first.
   const kept = spots.length <= maxTrees ? spots : [...spots].sort((a, b) => b.height - a.height).slice(0, maxTrees);
   for (const t of kept) ground.shadowAt(t.x, t.z, t.radius * 0.9, t.height);
 
   const group = new THREE.Group();
   group.name = 'trees';
-  const broadleaf = makeInstances(kept.filter((t) => !t.conifer), false);
-  const conifers = makeInstances(kept.filter((t) => t.conifer), true);
-  group.add(broadleaf.crowns, broadleaf.trunks, conifers.crowns, conifers.trunks);
-  return { group, broadleaf, conifers };
+  const crownMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const trunkMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const kinds = TREE_KINDS.map((kind) => {
+    const trees = kept.filter((t) => kindOf(t) === kind);
+    const shape = standInShape(kind);
+    const crowns = new THREE.InstancedMesh(shape.crown, crownMaterial, trees.length);
+    const trunks = new THREE.InstancedMesh(shape.trunk, trunkMaterial, trees.length);
+    crowns.name = `${kind}-crowns`;
+    trunks.name = `${kind}-trunks`;
+    group.add(crowns, trunks);
+    const forKind: TreeCrowns = {
+      kind, leafy: LEAFY[kind], crowns, trunks, spots: trees,
+      shades: trees.map((t) => t.shade), matrices: new Float32Array(trees.length * 16),
+    };
+    placeTrees(forKind, shape);
+    return forKind;
+  });
+  return { group, kinds };
 }
 
-function makeInstances(trees: TreeSpot[], conifer: boolean): TreeCrowns {
-  const crownGeometry = conifer ? new THREE.ConeGeometry(1, 1, 7).translate(0, 0.5, 0) : new THREE.IcosahedronGeometry(1, 0);
-  const trunkGeometry = new THREE.CylinderGeometry(0.12, 0.18, 1, 5).translate(0, 0.5, 0);
-  const crownMaterial = new THREE.MeshLambertMaterial({ flatShading: true });
-  const trunkMaterial = new THREE.MeshLambertMaterial({ color: '#7a5a43', flatShading: true });
-  const crowns = new THREE.InstancedMesh(crownGeometry, crownMaterial, trees.length);
-  const trunks = new THREE.InstancedMesh(trunkGeometry, trunkMaterial, trees.length);
-  const greens = conifer ? ['#4f7f52', '#5a8a5a', '#476f4b', '#5d8f63'] : ['#79a95b', '#8bb862', '#6e9e57', '#9cc06a', '#87ad5e'];
+/**
+ * Draws each kind of tree with its shape from `treeModels.ts` in place of the
+ * stand-in. Where the trees stand, and how drive mode treats them, stay the
+ * same. Apply the seasons again afterwards: this resets the crowns.
+ */
+export function reshapeTrees(forest: Forest, shapes: Partial<Record<TreeKind, TreeShape>>): void {
+  for (const trees of forest.kinds) {
+    const shape = shapes[trees.kind];
+    if (!shape) continue;
+    trees.crowns.geometry.dispose();
+    trees.trunks.geometry.dispose();
+    trees.crowns.geometry = shape.crown;
+    trees.trunks.geometry = shape.trunk;
+    placeTrees(trees, shape);
+  }
+}
+
+/** Sizes each tree's crown and trunk to what the lidar measured. */
+function placeTrees(trees: TreeCrowns, shape: TreeShape): void {
+  const { crowns, trunks } = trees;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
-  const colour = new THREE.Color();
-  trees.forEach((t, i) => {
-    // Crowns reach the measured height and spread as wide as measured.
-    const crownDepth = conifer ? t.height * 0.85 : Math.min(t.radius * 1.8, t.height * 0.75);
-    const trunkHeight = t.height - crownDepth;
-    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), t.shade * Math.PI * 2);
-    if (conifer) {
-      p.set(t.x, t.y + trunkHeight, t.z);
-      s.set(t.radius, crownDepth, t.radius);
-    } else {
-      p.set(t.x, t.y + t.height - crownDepth / 2, t.z);
-      s.set(t.radius, crownDepth / 2, t.radius);
-    }
-    crowns.setMatrixAt(i, m.compose(p, q, s));
-    crowns.setColorAt(i, colour.set(greens[Math.floor(t.shade * greens.length)]));
-    p.set(t.x, t.y - 0.3, t.z);
-    s.set(1.6, trunkHeight + 0.6, 1.6);
-    trunks.setMatrixAt(i, m.compose(p, q, s));
+  const up = new THREE.Vector3(0, 1, 0), green = new THREE.Color('#79a95b');
+  trees.spots.forEach((t, i) => {
+    // As tall as measured, the crown as wide as measured, the trunk as stout as the tree is tall.
+    const tall = t.height / shape.height;
+    const wide = t.radius / shape.radius;
+    const stout = Math.max(0.5, tall);
+    q.setFromAxisAngle(up, t.shade * Math.PI * 2);
+    crowns.setMatrixAt(i, m.compose(p.set(t.x, t.y + shape.crownMiddle * tall, t.z), q, s.set(wide, tall, wide)));
+    crowns.setColorAt(i, green);
+    // A little into the ground, so it stands on slopes.
+    trunks.setMatrixAt(i, m.compose(p.set(t.x, t.y - 0.3, t.z), q, s.set(stout, tall, stout)));
   });
   for (const mesh of [crowns, trunks]) {
     mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
   }
-  return { crowns, trunks, spots: trees, shades: trees.map((t) => t.shade), matrices: crowns.instanceMatrix.array.slice() as Float32Array };
+  trees.matrices.set(crowns.instanceMatrix.array);
+}
+
+/** The simple shapes drawn until the models arrive (or if they can't load). */
+export function standInShape(kind: TreeKind): TreeShape {
+  const conifer = !LEAFY[kind];
+  const height = 12, radius = conifer ? 3 : 4;
+  const depth = conifer ? 10.5 : 6.5;
+  const crown = (conifer ? new THREE.ConeGeometry(radius, depth, 7) : new THREE.IcosahedronGeometry(1, 0).scale(radius, depth / 2, radius)).toNonIndexed();
+  const stem = height - depth + 1;
+  const trunk = new THREE.CylinderGeometry(0.12, 0.18, stem, 5).translate(0, stem / 2, 0).toNonIndexed();
+  paint(crown, '#ffffff');
+  paint(trunk, '#7a5a43');
+  return { crown, trunk, height, radius, crownMiddle: height - depth / 2 };
+}
+
+function paint(geometry: THREE.BufferGeometry, colour: string): void {
+  const c = new THREE.Color(colour);
+  const count = geometry.getAttribute('position').count;
+  const colours = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) c.toArray(colours, i * 3);
+  geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
 }
