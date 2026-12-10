@@ -25,6 +25,7 @@ import { Debris } from './debris';
 import type { Scenery, Thing } from './scenery';
 import { Chatter, GREET_EVERY, SHOUT_EVERY, streetShout, type Moment } from './chatter';
 import { SpeechBubble } from './speechBubble';
+import { FreeDriveTally } from './freeDrive';
 
 /** The chase camera sits this far behind the car and this high above it. */
 const CAMERA_BACK = 13;
@@ -235,6 +236,10 @@ export class DriveMode {
   private driftFor = 0;
   private fastFor = 0;
   private slowFor = 0;
+  /** Free drive: no clock and no passengers, just cruising and smashing (see `freeDrive.ts`). */
+  private free = false;
+  private tally = new FreeDriveTally();
+  private readonly modeButton: HTMLButtonElement;
   /** How high the car sat last frame (it starts up on a bridge if it starts on one). */
   private height = Infinity;
   /** How high the car is, and whether it's flying off a jump. */
@@ -272,6 +277,7 @@ export class DriveMode {
       <div class="drive-cars" role="group" aria-label="Pick a car">${CARS.map((c, i) =>
         `<button type="button" data-car="${c.kind}" title="${c.name}: ${c.about} (key ${i + 1})"><span aria-hidden="true">${c.emoji}</span>${c.name}</button>`).join('')}</div>
       <button type="button" class="drive-again" hidden>Drive again</button>
+      <button type="button" class="drive-mode"></button>
       <div class="drive-hint">W A S D or arrow keys · Space to drift · M for sound · Esc to stop</div>
       <button type="button" class="drive-stop">Stop driving</button>`;
     // On touch screens: pedals and steering along the bottom (kept outside the panel so they can sit there).
@@ -289,6 +295,8 @@ export class DriveMode {
     this.cashShown = this.panel.querySelector('.drive-cash span')!;
     this.again = this.panel.querySelector('.drive-again')!;
     this.again.addEventListener('click', () => this.newRound());
+    this.modeButton = this.panel.querySelector('.drive-mode')!;
+    this.modeButton.addEventListener('click', () => this.driveFree(!this.free));
     this.carButtons = this.panel.querySelector('.drive-cars')!;
     for (const button of this.carButtons.querySelectorAll<HTMLButtonElement>('button')) {
       button.addEventListener('click', () => this.pickCar(button.dataset.car as CarKind));
@@ -378,7 +386,8 @@ export class DriveMode {
 
   /** A fresh round: new passengers waiting, the clock back to full and no money yet. */
   private newRound(): void {
-    this.shift = this.places.length ? new Shift(this.places, seededRandom(Date.now())) : null;
+    this.shift = this.places.length && !this.free ? new Shift(this.places, seededRandom(Date.now())) : null;
+    this.tally = new FreeDriveTally();
     this.round = new Round();
     this.damage.repair();
     this.quiet();
@@ -397,8 +406,17 @@ export class DriveMode {
     }
     this.shift?.fill(this.car.x, this.car.z);
     this.markers.show(this.shift?.waiting ?? [], null, this.shift?.hurried);
+    if (this.free) this.markers.point(this.mesh.position, null, this.clock);
     this.showScore();
     this.showCarButtons();
+  }
+
+  /** Switches between free drive (no clock, no passengers) and taking fares, starting afresh either way. */
+  private driveFree(free: boolean): void {
+    if (free === this.free || !this.canPickCar()) return;
+    this.free = free;
+    this.quiet();
+    this.newRound();
   }
 
   /** Called every frame while driving, in place of the map controls. */
@@ -455,8 +473,15 @@ export class DriveMode {
     this.clock += dt;
     if (this.round.tick(dt)) this.timeUp();
     this.tickLastSeconds();
-    if (!this.round.over) this.runShift();
+    if (this.free) this.freeDrive();
+    else if (!this.round.over) this.runShift();
     this.showScore();
+  }
+
+  /** Free drive: keeps the tally of your top speed and shows it (or a tip, while one's up). */
+  private freeDrive(): void {
+    this.tally.speed(this.car.speed);
+    this.job.textContent = this.clock < this.newsUntil ? this.news : this.tally.words();
   }
 
   /** Picks up and drops off passengers, and keeps the beams, arrow and message up to date. */
@@ -535,6 +560,7 @@ export class DriveMode {
 
   private showScore(): void {
     const { timeLeft, earned, started } = this.round;
+    if (this.clockShown.hidden !== this.free) this.clockShown.hidden = this.cashShown.parentElement!.hidden = this.free;
     this.clockShown.querySelector('span')!.textContent = clockWords(timeLeft);
     this.clockShown.classList.toggle('is-low', started && timeLeft <= LOW_TIME);
     this.clockShown.classList.toggle('is-waiting', !started);
@@ -667,6 +693,7 @@ export class DriveMode {
         car = { ...car, speed: car.speed * keptAfter(thing, strength) };
         this.shake = Math.max(this.shake, thing.kind === 'tree' ? 0.5 : PROPS[thing.prop].shake);
         this.sound.smash(thing.kind === 'tree' ? 'tree' : thing.prop);
+        this.tally.smash();
         const away = Math.hypot(cx - thing.x, cz - thing.z) || 1;
         this.hurt((cx - thing.x) / away, (cz - thing.z) / away, car.heading, (thing.kind === 'tree' ? 0.5 : PROPS[thing.prop].shake) * SMASH_KNOCK, 'smash');
       }
@@ -686,6 +713,7 @@ export class DriveMode {
     this.sound.bump(0.3 + strength * 0.7);
     this.car = { ...this.car, speed: this.car.speed * (1 - 0.15 * strength) };
     this.landingDust(strength);
+    this.tally.jump(landed.airtime);
     if (landed.airtime >= JUMP_TALK) this.react('jump');
     if (landed.airtime >= BIG_AIR && this.clock >= this.newsUntil) {
       this.news = `🛫 Big air! ${landed.airtime.toFixed(1)} s`;
@@ -1068,9 +1096,9 @@ export class DriveMode {
     e.stopImmediatePropagation();
   }
 
-  /** You can change car between rounds, and before your first passenger gets in. */
+  /** You can change car any time in free drive, and otherwise between rounds and before your first passenger gets in. */
   private canPickCar(): boolean {
-    return !this.round.started || this.round.over;
+    return this.free || !this.round.started || this.round.over;
   }
 
   /** Swaps to another car: its shape, how it drives, and its own best score. */
@@ -1105,6 +1133,12 @@ export class DriveMode {
   private showCarButtons(): void {
     const hidden = !this.canPickCar();
     if (this.carButtons.hidden !== hidden) this.carButtons.hidden = hidden;
+    if (this.modeButton.hidden !== hidden) this.modeButton.hidden = hidden;
+    const words = this.free ? '🚕 Take fares' : '🌳 Free drive';
+    if (this.modeButton.textContent !== words) {
+      this.modeButton.textContent = words;
+      this.modeButton.title = this.free ? 'Back to picking up passengers against the clock' : 'No clock, no passengers: just cruise and smash';
+    }
     for (const button of this.carButtons.querySelectorAll<HTMLButtonElement>('button')) {
       button.setAttribute('aria-pressed', String(button.dataset.car === this.carInfo.kind));
     }

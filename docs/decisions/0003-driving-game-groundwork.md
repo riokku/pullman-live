@@ -82,3 +82,8 @@ Chris wants an arcade driving game inside our 3D Pullman, in the spirit of the "
   - They chat rather than babble: at least 3.5 s between lines, 12 s between two lines about the same thing, and never the same line twice running. Hellos, goodbyes and the first puff of smoke always get said.
   - People out walking call out too, in a yellow bubble over them: a shout if you whizz past close and fast ("Slow down! This isn't the Apple Cup!"), or a friendly hello if you roll slowly by ("Go Cougs!"). At most one shout every 6 s and one hello every 14 s, so town doesn't get noisy.
   - Like smashing and crashing, the talk is just for fun and never changes the score.
+- Free drive (Chris's other pick from the same list): no clock and no passengers, just cruising and smashing around town. Chris chose a button in the drive panel over a second button on the map or making free drive the default.
+  - A "🌳 Free drive" button sits under the car buttons, shown when you can change car (before your first passenger and between rounds), so it never cuts a ride short. In free drive it reads "🚕 Take fares" and takes you back to a fresh passenger round.
+  - Free drive hides the clock and the money and has no beams or arrow. You can change car any time. Crashes, damage, smashing, traffic and people out walking all work as usual; with no passenger, only the people out walking talk.
+  - A running tally keeps it going somewhere: things smashed, your best jump and your top speed ("🌳 Free drive · 💥 2 smashed · 🏁 top speed 40 mph"). It's just for fun: never saved, and it starts again each time (`src/drive/freeDrive.ts`).
+  - Each time you start driving, you start in the passenger game.

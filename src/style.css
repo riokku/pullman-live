@@ -469,6 +469,12 @@ body:has(.card:not([hidden])) .time-control { display: none; }
   font: inherit; font-size: 14px; font-weight: 700; background: #ffd23f; color: var(--ink); cursor: pointer;
 }
 .drive-again[hidden] { display: none; }
+.drive-mode {
+  grid-column: 1; justify-self: start; margin-top: 6px; border: 0; border-radius: 999px; padding: 5px 12px;
+  font: inherit; font-size: 13px; font-weight: 600; background: rgba(255, 255, 255, 0.14); color: inherit; cursor: pointer;
+}
+.drive-mode:hover { background: rgba(255, 255, 255, 0.24); }
+.drive-mode[hidden] { display: none; }
 .drive-cars { grid-column: 1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .drive-cars[hidden] { display: none; }
 .drive-cars button {
@@ -478,7 +484,7 @@ body:has(.card:not([hidden])) .time-control { display: none; }
 .drive-cars button span { font-size: 17px; }
 .drive-cars button[aria-pressed="true"] { background: #fff; color: var(--ink); border-color: #ffd23f; }
 .drive-stop {
-  grid-column: 2; grid-row: 1 / span 5; border: 0; border-radius: 999px; padding: 8px 12px;
+  grid-column: 2; grid-row: 1 / span 6; border: 0; border-radius: 999px; padding: 8px 12px;
   font: inherit; font-size: 13px; font-weight: 600; background: #fff; color: var(--ink); cursor: pointer;
 }
 .drive-pad, .drive-pad[hidden] { display: none; }
