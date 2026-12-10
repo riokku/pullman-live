@@ -48,6 +48,7 @@ import { BuildingIndex, vehicleCircles } from './drive/obstacles';
 import type { VehicleCircle } from './drive/traffic';
 import { passengerSpots } from './drive/places';
 import { HolidayDecorations, holidayPreview } from './holidays';
+import { connectedPads, PadReader } from './drive/gamepad';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -421,6 +422,8 @@ async function start(): Promise<void> {
     drive.start();
   };
   document.getElementById('drive-button')!.addEventListener('click', startDriving);
+  // On the map, Menu / Options on a game controller starts driving too (in drive mode, the controller drives: see gamepad.ts).
+  const mapPad = new PadReader();
   drive.onStop = () => {
     if (location.hash === '#drive') history.replaceState(null, '', location.pathname + location.search);
   };
@@ -546,6 +549,7 @@ async function start(): Promise<void> {
       drive.surface = roadNow();
       drive.update(dt);
     } else {
+      if (mapPad.read(connectedPads())?.actions.includes('start')) startDriving();
       keyboard.update(dt);
       follower.beforeControls(dt);
       controls.update();
