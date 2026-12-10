@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { MapData } from './data';
 import { seededRandom } from './random';
+import { tiltOnGround } from './groundTilt';
 import { paintByInstance } from './trafficCars';
 import type { Terrain } from './terrain';
 import { freshShove, giveWay, knockOn, reactTo, settle, settled, shaken, type Crash, type Honk, type PlayerCar, type ReactiveTraffic, type Shove } from './drive/traffic';
@@ -60,6 +61,9 @@ interface Walker {
 const REACT_WITHIN = 40;
 /** ...and the cars behind wait for cars stopped this close to it (when cars don't give way to each other). */
 const QUEUE_WITHIN = 70;
+/** Cars lean with the land this far ahead and behind their middle, and to each side (metres). */
+const CAR_HALF_LENGTH = 1.8;
+const CAR_HALF_WIDTH = 0.8;
 /** On each stretch of street, a car has this chance of not looking (and may bump into another car). */
 const DOZY_CHANCE = 0.1;
 /** Bumps between cars are gentler than the physics alone would make them. */
@@ -93,6 +97,8 @@ class Wanderers {
   active = 1;
   /** Whether they give way to each other (the cars do; people just walk). */
   giveWay = false;
+  /** Whether they lean with the slope of the land (the cars do; people stand up straight). */
+  tilt = false;
   /** where each one is: x, y, z, heading and size (0 when hidden), five numbers each */
   readonly spots: Float32Array;
   /** The car you're driving, while you drive: these react to it. */
@@ -230,8 +236,13 @@ class Wanderers {
       const x = ax + (bx - ax) * t - dz * right + (w.shove?.ox ?? 0);
       const z = az + (bz - az) * t + dx * right + (w.shove?.oz ?? 0);
       const heading = w.heading + (w.shove?.turn ?? 0);
-      this.p.set(x, this.terrain.heightAt(x, z) + this.lift, z);
-      this.q.setFromAxisAngle(this.up, heading);
+      if (this.tilt && i < shown) {
+        const ground = tiltOnGround((gx, gz) => this.terrain.heightAt(gx, gz), x, z, Math.sin(heading), Math.cos(heading), CAR_HALF_LENGTH, CAR_HALF_WIDTH, this.q);
+        this.p.set(x, ground + this.lift, z);
+      } else {
+        this.p.set(x, this.terrain.heightAt(x, z) + this.lift, z);
+        this.q.setFromAxisAngle(this.up, heading);
+      }
       // New arrivals grow in, rather than popping into view.
       this.s.setScalar(i < shown ? Math.min(1, w.age * 1.5) : 0);
       this.spots.set([this.p.x, this.p.y, this.p.z, heading, this.s.x], i * 5);
@@ -447,14 +458,16 @@ class CarLights {
     this.points.frustumCulled = false;
   }
 
-  /** Puts the lights on the front and back of each car (hidden cars get none). */
-  update(spots: Float32Array): void {
+  /** Puts the lights on the front and back of each car, at the height of the land under them, as the cars lean with it (hidden cars get none). */
+  update(spots: Float32Array, heightAt: (x: number, z: number) => number): void {
     const out = this.positions;
     for (let i = 0; i * 5 < spots.length; i++) {
-      const x = spots[i * 5], y = spots[i * 5 + 1] + 0.7, z = spots[i * 5 + 2], heading = spots[i * 5 + 3], size = spots[i * 5 + 4];
+      const x = spots[i * 5], z = spots[i * 5 + 2], heading = spots[i * 5 + 3], size = spots[i * 5 + 4];
       const fx = Math.sin(heading) * 2.3 * size, fz = Math.cos(heading) * 2.3 * size;
       const away = size > 0.5 ? 0 : -1e4; // tuck the lights of a hidden car out of sight
-      out.set([x + fx, y + away, z + fz, x - fx, y + away, z - fz], i * 6);
+      // Each lamp sits as high over the land beneath it as the car's middle does over the land beneath that.
+      const above = spots[i * 5 + 1] - heightAt(x, z) + 0.7 + away;
+      out.set([x + fx, heightAt(x + fx, z + fz) + above, z + fz, x - fx, heightAt(x - fx, z - fz) + above, z - fz], i * 6);
     }
     this.points.geometry.getAttribute('position').needsUpdate = true;
   }
@@ -473,12 +486,13 @@ export class AmbientLife implements ReactiveTraffic {
   private readonly people: Wanderers;
   private readonly lights: CarLights;
 
-  constructor(map: MapData, terrain: Terrain, light: boolean) {
+  constructor(map: MapData, private readonly terrain: Terrain, light: boolean) {
     const carCount = light ? 90 : 200;
     const streets = map.roads.filter((r) => r.k === 'major' || r.k === 'minor').map((r) => r.p);
     const paths = map.roads.filter((r) => r.k === 'path').map((r) => r.p);
     this.cars = new Wanderers(new Network(streets), carGeometry(), CAR_COLOURS, carCount, [7, 13], 2.2, 0.3, terrain);
     this.cars.giveWay = true;
+    this.cars.tilt = true;
     this.people = new Wanderers(new Network(paths), personGeometry(), CLOTHES, light ? 90 : 220, [1.0, 1.6], 0.6, 0.05, terrain);
     this.group.add(this.cars.group, this.people.group);
     this.lights = new CarLights(carCount);
@@ -503,7 +517,7 @@ export class AmbientLife implements ReactiveTraffic {
     const reach = THREE.MathUtils.clamp(cameraDistance * 1.6, 350, 1400);
     this.cars.update(dt, target.x, target.z, reach);
     this.people.update(dt, target.x, target.z, reach * 0.7);
-    if (this.lights.points.visible) this.lights.update(this.cars.spots);
+    if (this.lights.points.visible) this.lights.update(this.cars.spots, (x, z) => this.terrain.heightAt(x, z));
   }
 
   /** Draws the traffic with these car shapes (see `trafficCars.ts`) in place of the simple boxes. */
