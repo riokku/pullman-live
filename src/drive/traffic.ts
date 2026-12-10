@@ -238,4 +238,6 @@ export interface ReactiveTraffic {
   shove(car: number, crash: Crash): void;
   /** Honks since last asked. */
   takeHonks(): Honk[];
+  /** Where the people out walking are: x, y, z, heading and size (0 when hidden), five numbers each, so they can call out to you. */
+  readonly peopleSpots?: Float32Array;
 }

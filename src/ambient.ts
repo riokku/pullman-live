@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { MapData } from './data';
 import { seededRandom } from './random';
+import { paintByInstance } from './trafficCars';
 import type { Terrain } from './terrain';
 import { freshShove, knockOn, reactTo, settle, settled, shaken, type Crash, type Honk, type PlayerCar, type ReactiveTraffic, type Shove } from './drive/traffic';
 
@@ -67,7 +68,14 @@ const ANY_HONK_EVERY = 0.6;
  * streets and people on the paths. They're not clickable and aren't real data.
  */
 class Wanderers {
-  readonly mesh: THREE.InstancedMesh;
+  /** Holds one instanced mesh per shape they're drawn with. */
+  readonly group = new THREE.Group();
+  private meshes: THREE.InstancedMesh[] = [];
+  private readonly material = new THREE.MeshLambertMaterial({ flatShading: true, vertexColors: true });
+  /** each one's colour, which shape it's drawn with, and its place in that shape's mesh */
+  private readonly colours: THREE.Color[] = [];
+  private readonly look: Uint8Array;
+  private readonly slot: Uint32Array;
   private readonly walkers: Walker[] = [];
   private readonly rand = seededRandom(99);
   private readonly m = new THREE.Matrix4();
@@ -98,11 +106,10 @@ class Wanderers {
     private readonly lift: number,
     private readonly terrain: Terrain,
   ) {
-    this.mesh = new THREE.InstancedMesh(geometry, new THREE.MeshLambertMaterial({ flatShading: true }), count);
-    this.mesh.frustumCulled = false;
-    this.mesh.raycast = () => {}; // never picked by taps or clicks
+    paintByInstance(this.material);
     this.spots = new Float32Array(count * 5);
-    const colour = new THREE.Color();
+    this.look = new Uint8Array(count);
+    this.slot = new Uint32Array(count);
     // Start everyone on a random line, spread out along it.
     const linked = net.next.map((n, i) => (n.length ? i : -1)).filter((i) => i >= 0);
     for (let i = 0; i < count; i++) {
@@ -116,8 +123,38 @@ class Wanderers {
       w.along = this.rand() * w.length;
       w.heading = this.edgeHeading(w);
       this.walkers.push(w);
-      this.mesh.setColorAt(i, colour.set(colours[Math.floor(this.rand() * colours.length)]));
+      this.colours.push(new THREE.Color(colours[Math.floor(this.rand() * colours.length)]));
     }
+    this.dress([geometry]);
+  }
+
+  /**
+   * Draws them with these shapes, shared out in turn, each keeping its colour. A shape's corners
+   * marked `paint` 0 keep their own colour (see `paintByInstance`); without `paint`, all of it
+   * takes each one's colour. Shapes no longer used are disposed.
+   */
+  dress(shapes: THREE.BufferGeometry[]): void {
+    for (const old of this.meshes) {
+      this.group.remove(old);
+      if (!shapes.includes(old.geometry)) old.geometry.dispose();
+      old.dispose();
+    }
+    const counts = shapes.map(() => 0);
+    for (let i = 0; i < this.walkers.length; i++) {
+      this.look[i] = i % shapes.length;
+      this.slot[i] = counts[this.look[i]]++;
+    }
+    this.meshes = shapes.map((shape, k) => {
+      if (!shape.getAttribute('paint')) {
+        shape.setAttribute('paint', new THREE.BufferAttribute(new Float32Array(shape.getAttribute('position').count).fill(1), 1));
+      }
+      const mesh = new THREE.InstancedMesh(shape, this.material, counts[k]);
+      mesh.frustumCulled = false;
+      mesh.raycast = () => {}; // never picked by taps or clicks
+      this.group.add(mesh);
+      return mesh;
+    });
+    this.colours.forEach((colour, i) => this.meshes[this.look[i]].setColorAt(this.slot[i], colour));
   }
 
   private startEdge(w: Walker, from: number, to: number): void {
@@ -187,9 +224,9 @@ class Wanderers {
       // New arrivals grow in, rather than popping into view.
       this.s.setScalar(i < shown ? Math.min(1, w.age * 1.5) : 0);
       this.spots.set([this.p.x, this.p.y, this.p.z, heading, this.s.x], i * 5);
-      this.mesh.setMatrixAt(i, this.m.compose(this.p, this.q, this.s));
+      this.meshes[this.look[i]].setMatrixAt(this.slot[i], this.m.compose(this.p, this.q, this.s));
     });
-    this.mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of this.meshes) mesh.instanceMatrix.needsUpdate = true;
     if (this.player) this.knockOnwards(shown);
   }
 
@@ -394,14 +431,11 @@ export class AmbientLife implements ReactiveTraffic {
     const paths = map.roads.filter((r) => r.k === 'path').map((r) => r.p);
     this.cars = new Wanderers(new Network(streets), carGeometry(), CAR_COLOURS, carCount, [7, 13], 2.2, 0.3, terrain);
     this.people = new Wanderers(new Network(paths), personGeometry(), CLOTHES, light ? 90 : 220, [1.0, 1.6], 0.6, 0.05, terrain);
-    for (const w of [this.cars, this.people]) {
-      (w.mesh.material as THREE.MeshLambertMaterial).vertexColors = true;
-      this.group.add(w.mesh);
-    }
+    this.group.add(this.cars.group, this.people.group);
     this.lights = new CarLights(carCount);
     this.group.add(this.lights.points);
-    this.cars.mesh.name = 'ambient-cars';
-    this.people.mesh.name = 'ambient-people';
+    this.cars.group.name = 'ambient-cars';
+    this.people.group.name = 'ambient-people';
   }
 
   /**
@@ -423,6 +457,11 @@ export class AmbientLife implements ReactiveTraffic {
     if (this.lights.points.visible) this.lights.update(this.cars.spots);
   }
 
+  /** Draws the traffic with these car shapes (see `trafficCars.ts`) in place of the simple boxes. */
+  dressCars(shapes: THREE.BufferGeometry[]): void {
+    if (shapes.length) this.cars.dress(shapes);
+  }
+
   watch(player: PlayerCar | null): void {
     this.cars.player = player;
   }
@@ -438,6 +477,10 @@ export class AmbientLife implements ReactiveTraffic {
   /** Where the made-up cars are: x, y, z, heading and size (0 when hidden) for each, five numbers a car. */
   get carSpots(): Float32Array {
     return this.cars.spots;
+  }
+
+  get peopleSpots(): Float32Array {
+    return this.people.spots;
   }
 
   /** Half the drawing height in device pixels, so the car lights stay the right size. */

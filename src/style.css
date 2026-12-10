@@ -469,6 +469,12 @@ body:has(.card:not([hidden])) .time-control { display: none; }
   font: inherit; font-size: 14px; font-weight: 700; background: #ffd23f; color: var(--ink); cursor: pointer;
 }
 .drive-again[hidden] { display: none; }
+.drive-mode {
+  grid-column: 1; justify-self: start; margin-top: 6px; border: 0; border-radius: 999px; padding: 5px 12px;
+  font: inherit; font-size: 13px; font-weight: 600; background: rgba(255, 255, 255, 0.14); color: inherit; cursor: pointer;
+}
+.drive-mode:hover { background: rgba(255, 255, 255, 0.24); }
+.drive-mode[hidden] { display: none; }
 .drive-cars { grid-column: 1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .drive-cars[hidden] { display: none; }
 .drive-cars button {
@@ -478,12 +484,30 @@ body:has(.card:not([hidden])) .time-control { display: none; }
 .drive-cars button span { font-size: 17px; }
 .drive-cars button[aria-pressed="true"] { background: #fff; color: var(--ink); border-color: #ffd23f; }
 .drive-stop {
-  grid-column: 2; grid-row: 1 / span 5; border: 0; border-radius: 999px; padding: 8px 12px;
+  grid-column: 2; grid-row: 1 / span 6; border: 0; border-radius: 999px; padding: 8px 12px;
   font: inherit; font-size: 13px; font-weight: 600; background: #fff; color: var(--ink); cursor: pointer;
 }
 .drive-pad, .drive-pad[hidden] { display: none; }
 /* While driving, the map's own buttons and cards step aside (the data credits stay). */
-body.driving > :not(canvas, .drive-panel, .drive-pad, .loading, .credits, script) { display: none !important; }
+body.driving > :not(canvas, .drive-panel, .drive-pad, .speech-bubble, .loading, .credits, script) { display: none !important; }
+/* What passengers and people out walking say, in a bubble over them (see `speechBubble.ts`). */
+.speech-bubble {
+  position: fixed; left: 0; top: 0; translate: -50% calc(-100% - 12px); z-index: 5; pointer-events: none;
+  display: flex; align-items: center; gap: 7px; max-width: min(300px, 70vw); width: max-content;
+  padding: 8px 13px 8px 9px; border-radius: 16px; background: #fff; color: var(--ink);
+  font-size: 15px; font-weight: 600; line-height: 1.25; box-shadow: 0 3px 12px rgb(0 0 0 / 0.28);
+}
+.speech-bubble[hidden] { display: none; }
+.speech-bubble::after {
+  content: ''; position: absolute; left: 50%; bottom: -9px; translate: -50% 0;
+  border: 10px solid transparent; border-bottom: 0; border-top-color: #fff;
+}
+.speech-bubble--street { background: #fff6d6; font-size: 14px; }
+.speech-bubble--street::after { border-top-color: #fff6d6; }
+.speech-bubble-face { font-size: 22px; line-height: 1; }
+.speech-bubble.is-new { animation: speech-pop 0.18s ease-out; }
+@keyframes speech-pop { from { scale: 0.6; } to { scale: 1; } }
+@media (prefers-reduced-motion: reduce) { .speech-bubble.is-new { animation: none; } }
 @media (pointer: coarse) {
   .drive-hint { display: none; }
   .drive-mute { width: 40px; height: 40px; font-size: 19px; }

@@ -23,6 +23,9 @@ import { CAR_MODELS, loadCarModel } from './carModels';
 import { CarDamage, smokiness, type Hurt } from './damage';
 import { Debris } from './debris';
 import type { Scenery, Thing } from './scenery';
+import { Chatter, GREET_EVERY, SHOUT_EVERY, streetShout, type Moment } from './chatter';
+import { SpeechBubble } from './speechBubble';
+import { FreeDriveTally } from './freeDrive';
 
 /** The chase camera sits this far behind the car and this high above it. */
 const CAMERA_BACK = 13;
@@ -101,6 +104,23 @@ const DARK_SMOKE = new THREE.Color('#3b3b3b');
 /** Bits that fly off in a knock: chips of paint, dark trim and glass. */
 const TRIM = '#2b2b2b';
 const GLASS = '#cfe3ee';
+/** A passenger says something about a jump that kept the car in the air at least this long (seconds). */
+const JUMP_TALK = 0.4;
+/** ...a crash at least this hard (0 to 1, see `damage.ts`)... */
+const CRASH_TALK = 0.15;
+/** ...grinding along a wall at least this much... */
+const SCRAPE_TALK = 0.3;
+/** ...a drift this sideways (radians) held this long (seconds)... */
+const DRIFT_TALK = [0.5, 0.8] as const;
+/** ...going this share of the car's top speed for this long... */
+const FAST_TALK = [0.9, 2.5] as const;
+/** ...or crawling slower than this (m/s) for this long, while not at their stop. */
+const SLOW_TALK = [1.5, 7] as const;
+/** Speech bubbles sit this high over the car's base and over a walker's feet (metres). */
+const BUBBLE_OVER_CAR = 2.6;
+const BUBBLE_OVER_WALKER = 2.3;
+/** People out walking further than this (metres) don't notice you. */
+const NOTICED_WITHIN = 9;
 /** How much of a jump's height the chase camera rises with. */
 const CAMERA_RISES = 0.35;
 /** The chase camera looks this share of the way from the car's nose to where it's actually going in a drift. */
@@ -204,6 +224,22 @@ export class DriveMode {
   private shake = 0;
   /** Whether the car you're in is drawn with its Blender model (true) or its stand-in shape. */
   private modelShown = false;
+  /** Whoever's riding with you, and what they say (see `chatter.ts`). */
+  private readonly chatter = new Chatter();
+  private readonly riderBubble = new SpeechBubble('rider');
+  private readonly streetBubble = new SpeechBubble('street');
+  /** Where the person out walking who last called out is (index into the people spots), or -1. */
+  private caller = -1;
+  private shoutedAt = -Infinity;
+  private greetedAt = -Infinity;
+  /** How long (seconds) the car's been drifting, flat out, and crawling with a passenger. */
+  private driftFor = 0;
+  private fastFor = 0;
+  private slowFor = 0;
+  /** Free drive: no clock and no passengers, just cruising and smashing (see `freeDrive.ts`). */
+  private free = false;
+  private tally = new FreeDriveTally();
+  private readonly modeButton: HTMLButtonElement;
   /** How high the car sat last frame (it starts up on a bridge if it starts on one). */
   private height = Infinity;
   /** How high the car is, and whether it's flying off a jump. */
@@ -241,6 +277,7 @@ export class DriveMode {
       <div class="drive-cars" role="group" aria-label="Pick a car">${CARS.map((c, i) =>
         `<button type="button" data-car="${c.kind}" title="${c.name}: ${c.about} (key ${i + 1})"><span aria-hidden="true">${c.emoji}</span>${c.name}</button>`).join('')}</div>
       <button type="button" class="drive-again" hidden>Drive again</button>
+      <button type="button" class="drive-mode"></button>
       <div class="drive-hint">W A S D or arrow keys · Space to drift · M for sound · Esc to stop</div>
       <button type="button" class="drive-stop">Stop driving</button>`;
     // On touch screens: pedals and steering along the bottom (kept outside the panel so they can sit there).
@@ -258,6 +295,8 @@ export class DriveMode {
     this.cashShown = this.panel.querySelector('.drive-cash span')!;
     this.again = this.panel.querySelector('.drive-again')!;
     this.again.addEventListener('click', () => this.newRound());
+    this.modeButton = this.panel.querySelector('.drive-mode')!;
+    this.modeButton.addEventListener('click', () => this.driveFree(!this.free));
     this.carButtons = this.panel.querySelector('.drive-cars')!;
     for (const button of this.carButtons.querySelectorAll<HTMLButtonElement>('button')) {
       button.addEventListener('click', () => this.pickCar(button.dataset.car as CarKind));
@@ -325,6 +364,7 @@ export class DriveMode {
     this.debris.clear();
     this.sparks.clear();
     this.sound.scrape(0);
+    this.quiet();
     this.steerNow = this.lean = this.dip = 0;
     this.camera.fov = this.usualFov;
     this.camera.updateProjectionMatrix();
@@ -346,9 +386,11 @@ export class DriveMode {
 
   /** A fresh round: new passengers waiting, the clock back to full and no money yet. */
   private newRound(): void {
-    this.shift = this.places.length ? new Shift(this.places, seededRandom(Date.now())) : null;
+    this.shift = this.places.length && !this.free ? new Shift(this.places, seededRandom(Date.now())) : null;
+    this.tally = new FreeDriveTally();
     this.round = new Round();
     this.damage.repair();
+    this.quiet();
     this.smokeDue = 0;
     this.news = '';
     this.again.hidden = true;
@@ -364,8 +406,17 @@ export class DriveMode {
     }
     this.shift?.fill(this.car.x, this.car.z);
     this.markers.show(this.shift?.waiting ?? [], null, this.shift?.hurried);
+    if (this.free) this.markers.point(this.mesh.position, null, this.clock);
     this.showScore();
     this.showCarButtons();
+  }
+
+  /** Switches between free drive (no clock, no passengers) and taking fares, starting afresh either way. */
+  private driveFree(free: boolean): void {
+    if (free === this.free || !this.canPickCar()) return;
+    this.free = free;
+    this.quiet();
+    this.newRound();
   }
 
   /** Called every frame while driving, in place of the map controls. */
@@ -395,6 +446,7 @@ export class DriveMode {
     this.fly(dt);
     this.placeCar();
     this.scrapeAlong(dt);
+    this.chat(dt);
     this.lights.update(this.car.x, this.height, this.car.z, this.car.heading, this.ends.front, this.ends.back, this.night,
       input.pedal < 0 || !!input.handbrake, (gx, gz) => this.groundAt(gx, gz));
     this.leaveTyreMarks();
@@ -421,8 +473,15 @@ export class DriveMode {
     this.clock += dt;
     if (this.round.tick(dt)) this.timeUp();
     this.tickLastSeconds();
-    if (!this.round.over) this.runShift();
+    if (this.free) this.freeDrive();
+    else if (!this.round.over) this.runShift();
     this.showScore();
+  }
+
+  /** Free drive: keeps the tally of your top speed and shows it (or a tip, while one's up). */
+  private freeDrive(): void {
+    this.tally.speed(this.car.speed);
+    this.job.textContent = this.clock < this.newsUntil ? this.news : this.tally.words();
   }
 
   /** Picks up and drops off passengers, and keeps the beams, arrow and message up to date. */
@@ -437,10 +496,14 @@ export class DriveMode {
       this.round.pickedUp(event.from, event.to, event.hurry);
       this.showCarButtons();
       this.sound.pickUp();
+      this.chatter.board();
+      this.slowFor = 0;
+      this.react(event.hurry ? 'hurry' : 'hello', event.to.name);
     }
     if (event?.kind === 'dropped-off') {
       const pay = this.round.droppedOff(event.from, event.at);
       if (pay) {
+        this.react(pay.tip || pay.rush ? 'thanks' : 'late');
         this.sound.dropOff();
         const tip = pay.tip ? ` + $${pay.tip} tip` : '';
         const rush = pay.rush ? ` + $${pay.rush} rush bonus` : '';
@@ -448,6 +511,7 @@ export class DriveMode {
         this.newsUntil = this.clock + 4;
       }
     }
+    if (event?.kind === 'dropped-off') this.chatter.leave();
     if (event || shift.waiting.length !== before) this.markers.show(shift.waiting, shift.riding?.to ?? null, shift.hurried);
     this.missedRush();
     const target = shift.target(x, z);
@@ -461,6 +525,7 @@ export class DriveMode {
     const before = this.bestScore.best;
     const newBest = this.bestScore.record({ earned, delivered });
     this.shift = null;
+    this.chatter.leave();
     this.markers.show([], null);
     this.markers.point(this.mesh.position, null, this.clock);
     const score = delivered ? `⏰ Time's up! ${passengers(delivered)}, $${earned} earned` : "⏰ Time's up!";
@@ -495,6 +560,7 @@ export class DriveMode {
 
   private showScore(): void {
     const { timeLeft, earned, started } = this.round;
+    if (this.clockShown.hidden !== this.free) this.clockShown.hidden = this.cashShown.parentElement!.hidden = this.free;
     this.clockShown.querySelector('span')!.textContent = clockWords(timeLeft);
     this.clockShown.classList.toggle('is-low', started && timeLeft <= LOW_TIME);
     this.clockShown.classList.toggle('is-waiting', !started);
@@ -602,7 +668,7 @@ export class DriveMode {
     const jolt = Math.min(1, Math.abs(car.speed - crash.speed) / 12);
     this.shake = Math.max(this.shake, jolt);
     this.sound.bump(jolt);
-    this.hurt(push.nx, push.nz, car.heading, jolt);
+    this.hurt(push.nx, push.nz, car.heading, jolt, 'bumpCar');
     return { ...car, speed: crash.speed };
   }
 
@@ -627,8 +693,9 @@ export class DriveMode {
         car = { ...car, speed: car.speed * keptAfter(thing, strength) };
         this.shake = Math.max(this.shake, thing.kind === 'tree' ? 0.5 : PROPS[thing.prop].shake);
         this.sound.smash(thing.kind === 'tree' ? 'tree' : thing.prop);
+        this.tally.smash();
         const away = Math.hypot(cx - thing.x, cz - thing.z) || 1;
-        this.hurt((cx - thing.x) / away, (cz - thing.z) / away, car.heading, (thing.kind === 'tree' ? 0.5 : PROPS[thing.prop].shake) * SMASH_KNOCK);
+        this.hurt((cx - thing.x) / away, (cz - thing.z) / away, car.heading, (thing.kind === 'tree' ? 0.5 : PROPS[thing.prop].shake) * SMASH_KNOCK, 'smash');
       }
     }
     return car;
@@ -646,6 +713,8 @@ export class DriveMode {
     this.sound.bump(0.3 + strength * 0.7);
     this.car = { ...this.car, speed: this.car.speed * (1 - 0.15 * strength) };
     this.landingDust(strength);
+    this.tally.jump(landed.airtime);
+    if (landed.airtime >= JUMP_TALK) this.react('jump');
     if (landed.airtime >= BIG_AIR && this.clock >= this.newsUntil) {
       this.news = `🛫 Big air! ${landed.airtime.toFixed(1)} s`;
       this.newsUntil = this.clock + 2;
@@ -792,6 +861,7 @@ export class DriveMode {
   private scrapeAlong(dt: number): void {
     this.sound.scrape(this.scraping);
     if (this.scraping === 0) { this.sparksDue = 0; return; }
+    if (this.scraping >= SCRAPE_TALK) this.react('scrape');
     // A burst the moment it touches, then a steady stream while it keeps grinding.
     this.sparksDue = Math.min(6, Math.max(this.sparksDue, this.sparksDue === 0 ? 3 + 3 * this.scraping : 0) + SPARK_RATE * this.scraping * dt);
     const { x, z, nx, nz } = this.scrapeAt;
@@ -820,8 +890,73 @@ export class DriveMode {
    * with a crunch, a few bits flying off, maybe a cracked window, and a word
    * the first time the car starts to smoke.
    */
-  private hurt(nx: number, nz: number, heading: number, jolt: number): void {
+  /** The passenger says something about `moment` (if they've anything to say just now), in a bubble with a mumble. */
+  private react(moment: Moment, to?: string): void {
+    const rider = this.chatter.rider;
+    const line = this.chatter.say(moment, this.clock, to ?? this.shift?.riding?.to.name);
+    if (!rider || !line) return;
+    this.riderBubble.say(rider.emoji, line, this.clock, this.mesh.position.x, this.mesh.position.y + BUBBLE_OVER_CAR, this.mesh.position.z);
+    this.sound.babble(line.split(/\s+/).length, rider.pitch);
+  }
+
+  /** Talk that comes from how you're driving, people out walking calling out, and keeping the bubbles over who's talking. */
+  private chat(dt: number): void {
+    const { speed, drift = 0 } = this.car;
+    const top = this.carInfo.handling.topSpeed;
+    this.driftFor = Math.abs(drift) > DRIFT_TALK[0] && speed > DRIFT_SPEED && !this.air.flying ? this.driftFor + dt : 0;
+    if (this.driftFor > DRIFT_TALK[1]) this.react('drift');
+    this.fastFor = speed > FAST_TALK[0] * top ? this.fastFor + dt : 0;
+    if (this.fastFor > FAST_TALK[1]) this.react('fast');
+    const to = this.shift?.riding?.to;
+    const atStop = !!to && Math.hypot(to.x - this.car.x, to.z - this.car.z) < STOP_RADIUS * 3;
+    this.slowFor = to && !atStop && Math.abs(speed) < SLOW_TALK[0] ? this.slowFor + dt : 0;
+    if (this.slowFor > SLOW_TALK[1]) { this.react('slow'); this.slowFor = 0; }
+    this.callOut();
+    this.riderBubble.update(this.clock, this.camera, this.mesh.position.x, this.mesh.position.y + BUBBLE_OVER_CAR, this.mesh.position.z);
+    const people = this.reactive?.()?.peopleSpots;
+    const o = this.caller * 5;
+    if (people && this.caller >= 0 && people[o + 4] > 0) this.streetBubble.update(this.clock, this.camera, people[o], people[o + 1] + BUBBLE_OVER_WALKER, people[o + 2]);
+    else this.streetBubble.update(this.clock, this.camera);
+  }
+
+  /** Someone out walking near the car shouts if you whizz past, or says hello if you roll by slowly. */
+  private callOut(): void {
+    const people = this.reactive?.()?.peopleSpots;
+    if (!people) return;
+    const canShout = this.clock - this.shoutedAt >= SHOUT_EVERY;
+    const canGreet = this.clock - this.greetedAt >= GREET_EVERY && this.clock - this.shoutedAt >= SHOUT_EVERY;
+    if (!canShout && !canGreet) return;
+    let nearest = -1, away = NOTICED_WITHIN;
+    for (let i = 0; i * 5 < people.length; i++) {
+      if (people[i * 5 + 4] <= 0) continue;
+      const d = Math.hypot(people[i * 5] - this.car.x, people[i * 5 + 2] - this.car.z);
+      if (d < away) { away = d; nearest = i; }
+    }
+    if (nearest < 0) return;
+    const shout = streetShout(away, this.car.speed);
+    if (!shout || (shout.near ? !canShout : !canGreet)) return;
+    if (shout.near) this.shoutedAt = this.clock;
+    else this.greetedAt = this.clock;
+    this.caller = nearest;
+    const o = nearest * 5;
+    this.streetBubble.say(shout.near ? '😠' : '👋', shout.line, this.clock, people[o], people[o + 1] + BUBBLE_OVER_WALKER, people[o + 2]);
+    this.sound.babble(shout.line.split(/\s+/).length, shout.near ? 1.1 : 1.0, 0.06);
+  }
+
+  /** Nobody's talking: the passenger's gone and the bubbles are down. */
+  private quiet(): void {
+    this.chatter.leave();
+    this.riderBubble.hide();
+    this.streetBubble.hide();
+    this.caller = -1;
+    this.driftFor = this.fastFor = this.slowFor = 0;
+  }
+
+  private hurt(nx: number, nz: number, heading: number, jolt: number, about: Moment = 'crash'): void {
     const hurt = this.damage.knock(nx, nz, heading, jolt, this.carInfo.weight);
+    // The passenger has something to say about it (a first puff of smoke above all).
+    if (hurt?.smoking) this.react('smoke');
+    else if (about !== 'crash' || (hurt && hurt.hard >= CRASH_TALK)) this.react(about);
     if (!hurt) return;
     this.sound.crumple(hurt.hard);
     if (hurt.cracked) this.sound.glass();
@@ -961,9 +1096,9 @@ export class DriveMode {
     e.stopImmediatePropagation();
   }
 
-  /** You can change car between rounds, and before your first passenger gets in. */
+  /** You can change car any time in free drive, and otherwise between rounds and before your first passenger gets in. */
   private canPickCar(): boolean {
-    return !this.round.started || this.round.over;
+    return this.free || !this.round.started || this.round.over;
   }
 
   /** Swaps to another car: its shape, how it drives, and its own best score. */
@@ -998,6 +1133,12 @@ export class DriveMode {
   private showCarButtons(): void {
     const hidden = !this.canPickCar();
     if (this.carButtons.hidden !== hidden) this.carButtons.hidden = hidden;
+    if (this.modeButton.hidden !== hidden) this.modeButton.hidden = hidden;
+    const words = this.free ? '🚕 Take fares' : '🌳 Free drive';
+    if (this.modeButton.textContent !== words) {
+      this.modeButton.textContent = words;
+      this.modeButton.title = this.free ? 'Back to picking up passengers against the clock' : 'No clock, no passengers: just cruise and smash';
+    }
     for (const button of this.carButtons.querySelectorAll<HTMLButtonElement>('button')) {
       button.setAttribute('aria-pressed', String(button.dataset.car === this.carInfo.kind));
     }
