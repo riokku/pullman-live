@@ -4,7 +4,11 @@ import type { Forest, TreeCrowns } from '../trees';
 import { FENCE_BREAK_SPEED, PANEL_LENGTH, PROPS, SmashGrid, treeSmashable, type PropKind, type PropSpot, type Smashable } from './smashables';
 
 interface TreeThing extends Smashable { kind: 'tree'; trees: TreeCrowns; index: number; y: number }
-interface PropThing extends Smashable { kind: 'prop'; prop: PropKind; heading: number; y: number; shade: number; flight?: Flight }
+interface PropThing extends Smashable {
+  kind: 'prop'; prop: PropKind; heading: number; y: number; shade: number; flight?: Flight;
+  /** how much the ground rises along a fence panel (metres per metre), so it follows a slope (0 for other things) */
+  slope: number;
+}
 /** A tree, or a fence panel, mailbox, bin, street sign or cone, that the car can meet. */
 export type Thing = TreeThing | PropThing;
 
@@ -91,7 +95,7 @@ export class Scenery {
     for (const p of props) {
       const { r, keep } = PROPS[p.kind];
       const prop: PropThing = {
-        kind: 'prop', prop: p.kind, x: p.x, z: p.z, heading: p.heading, shade: p.shade, y: groundAt(p.x, p.z),
+        kind: 'prop', prop: p.kind, x: p.x, z: p.z, heading: p.heading, shade: p.shade, ...fenceGround(p, groundAt),
         r, breakAt: FENCE_BREAK_SPEED, keep, standing: true,
       };
       this.props.push(prop);
@@ -314,12 +318,17 @@ export class Scenery {
   }
 
   private drawProps(): void {
-    const p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), colour = new THREE.Color();
+    const p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), colour = new THREE.Color(), shear = new THREE.Matrix4();
     for (const [kind, list] of this.shown) {
       const mesh = this.meshes.get(kind)!;
       list.forEach((prop, i) => {
         if (prop.flight) mesh.setMatrixAt(i, this.m.compose(prop.flight.at, prop.flight.turn, one));
-        else mesh.setMatrixAt(i, this.m.compose(p.set(prop.x, prop.y, prop.z), this.turn.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, prop.heading), one));
+        else {
+          this.m.compose(p.set(prop.x, prop.y, prop.z), this.turn.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, prop.heading), one);
+          // A fence panel on a slope steps up with the ground along its length (+z), its posts still upright.
+          if (prop.slope) this.m.multiply(shear.makeShear(0, 0, 0, 0, 0, prop.slope));
+          mesh.setMatrixAt(i, this.m);
+        }
         if (kind === 'bin') mesh.setColorAt(i, colour.set(BIN_COLOURS[Math.min(BIN_COLOURS.length - 1, Math.floor(prop.shade * BIN_COLOURS.length))]));
       });
       mesh.count = list.length;
@@ -327,6 +336,18 @@ export class Scenery {
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
   }
+}
+
+/**
+ * Where a street thing stands: on the ground under it, and for a fence panel, how much the
+ * ground rises from one end to the other, so the panel follows it rather than hovering at
+ * one end and sinking at the other.
+ */
+export function fenceGround(p: PropSpot, groundAt: (x: number, z: number) => number): { y: number; slope: number } {
+  if (p.kind !== 'fence') return { y: groundAt(p.x, p.z), slope: 0 };
+  const half = PANEL_LENGTH / 2, fx = Math.sin(p.heading) * half, fz = Math.cos(p.heading) * half;
+  const ahead = groundAt(p.x + fx, p.z + fz), behind = groundAt(p.x - fx, p.z - fz);
+  return { y: (ahead + behind) / 2, slope: (ahead - behind) / PANEL_LENGTH };
 }
 
 /** Gives every corner of a shape one colour, so differently coloured parts can share one material. */

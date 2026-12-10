@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { crashInto, freshShove, honkLoudness, knockOn, reactTo, settle, settled, shaken, SHAKEN_FOR, type PlayerCar } from '../src/drive/traffic';
+import { crashInto, freshShove, giveWay, honkLoudness, knockOn, reactTo, settle, settled, shaken, SHAKEN_FOR, type PlayerCar } from '../src/drive/traffic';
 
 // A traffic car at the origin heading south (+z): its right is -x.
 const car = { x: 0, z: 0, heading: 0 };
@@ -125,5 +125,48 @@ describe('how loud a honk is', () => {
     expect(honkLoudness(40)).toBeGreaterThan(0);
     expect(honkLoudness(40)).toBeLessThan(1);
     expect(honkLoudness(80)).toBe(0);
+  });
+});
+
+describe('traffic cars giving way to each other', () => {
+  // Heading 0 faces +z (south); heading π/2 faces +x (east).
+  const south = { x: 0, z: 0, heading: 0 };
+
+  it('slows behind a car ahead going its way, and stops a car length behind it', () => {
+    expect(giveWay(south, { x: 0, z: 30, heading: 0, stopped: false })).toBe(1);
+    const near = giveWay(south, { x: 0, z: 12, heading: 0, stopped: false });
+    expect(near).toBeGreaterThan(0);
+    expect(near).toBeLessThan(1);
+    expect(giveWay(south, { x: 0, z: 5, heading: 0, stopped: false })).toBe(0);
+  });
+
+  it('never minds a car behind it, or one coming the other way on its own side', () => {
+    expect(giveWay(south, { x: 0, z: -5, heading: 0, stopped: false })).toBe(1);
+    expect(giveWay(south, { x: -4.4, z: 8, heading: Math.PI, stopped: false })).toBe(1);
+  });
+
+  it('waits behind a car sitting still in its path, whichever way that car faces', () => {
+    expect(giveWay(south, { x: 0.5, z: 5, heading: 2, stopped: true })).toBe(0);
+    // Even one knocked half out of its lane.
+    expect(giveWay(south, { x: 2.2, z: 5, heading: 1, stopped: true, knocked: true })).toBe(0);
+    // But not one stopped in the lane coming the other way.
+    expect(giveWay(south, { x: -4.4, z: 5, heading: Math.PI, stopped: true })).toBe(1);
+  });
+
+  it('lets only one of two cars nose to nose go first, so they never both wait', () => {
+    const facing = { x: 0.5, z: 5, heading: Math.PI - 0.3, stopped: true };
+    expect(giveWay(south, facing, false)).toBe(0);
+    expect(giveWay(south, facing, true)).toBe(1);
+  });
+
+  it('lets the car nearer a crossing go first, so two cars never both wait', () => {
+    // Coming from the left towards the same crossing at (0, 10): one 3 m away, the other 10 m.
+    const nearer = { x: -3, z: 10, heading: Math.PI / 2 };
+    expect(giveWay(south, { ...nearer, stopped: false })).toBeLessThan(1);
+    expect(giveWay(nearer, { ...south, stopped: false })).toBe(1);
+  });
+
+  it('carries on across once the other car is well past the crossing', () => {
+    expect(giveWay(south, { x: 8, z: 10, heading: Math.PI / 2, stopped: false })).toBe(1);
   });
 });

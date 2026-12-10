@@ -11,8 +11,12 @@ import { ServiceAlerts } from './alerts';
 import { planGlide, projectOntoShape, type ShapeLine } from './track';
 import { shelterSpots } from './shelters';
 import type { StopShapes } from './stopModels';
+import { tiltOnGround } from '../groundTilt';
 
 const POLL_SECONDS = 10;
+/** A bus leans with the land this far ahead and behind its middle, and to each side (metres): it's about 11 m long and 2.6 m wide. */
+const BUS_HALF_LENGTH = 4.5;
+const BUS_HALF_WIDTH = 1.1;
 /** A live bus further than this from its route line is on a detour. */
 const OFF_ROUTE_METRES = 45;
 const VEHICLES_URL: string = import.meta.env.VITE_VEHICLES_URL ?? 'api/vehicles';
@@ -49,7 +53,8 @@ class Bus {
   info: BusInfo;
   private readonly target = new THREE.Vector3();
   private targetHeading = 0;
-  private heading = 0;
+  /** Which way it faces (0 = north, clockwise). */
+  heading = 0;
   private placed = false;
   seen = true;
 
@@ -114,11 +119,11 @@ class Bus {
         this.trail.reset();
       } else pos.lerp(this.target, k);
     }
-    pos.y = terrain.heightAt(pos.x, pos.z);
     let diff = this.targetHeading - this.heading;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     this.heading += diff * Math.min(1, dt * 4);
-    this.object.rotation.y = -this.heading;
+    // Facing along (sin, -cos) of its heading, leaning with the land like the other traffic.
+    pos.y = tiltOnGround((x, z) => terrain.heightAt(x, z), pos.x, pos.z, Math.sin(this.heading), -Math.cos(this.heading), BUS_HALF_LENGTH, BUS_HALF_WIDTH, this.object.quaternion, true);
     // Grow when zoomed out so buses stay easy to spot.
     const scale = THREE.MathUtils.clamp(camera.position.distanceTo(pos) / 260, 1, 7);
     this.object.scale.setScalar(scale);
@@ -436,7 +441,7 @@ export class BusLayer {
         bus.moveAlong(trip!.shape, shape, onLine.distance, POLL_SECONDS * 1.15);
       } else {
         // No route line, or the bus is off it (a detour): head straight for the reported spot.
-        const heading = v.bearing !== undefined ? (v.bearing * Math.PI) / 180 : bus.object.rotation.y * -1;
+        const heading = v.bearing !== undefined ? (v.bearing * Math.PI) / 180 : bus.heading;
         bus.moveTo(p.x, p.z, heading, this.terrain);
       }
       bus.seen = true;
