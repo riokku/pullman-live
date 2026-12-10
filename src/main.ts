@@ -10,7 +10,7 @@ import { PlacePins } from './places';
 import { buildRoads } from './roads';
 import { Terrain } from './terrain';
 import { BusLayer } from './transit/buses';
-import { plantTrees } from './trees';
+import { plantTrees, treeSpots, type TreeData } from './trees';
 import { Scenery } from './drive/scenery';
 import { placeStreetProps } from './drive/smashables';
 import { Picker } from './picking';
@@ -53,8 +53,8 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 /** Phones and tablets get a lighter scene so it stays smooth. */
 const isTouchDevice = matchMedia('(pointer: coarse)').matches;
 const QUALITY = isTouchDevice
-  ? { terrainEvery: 3, texture: 2048, trees: 5000, pixelRatio: 1.5, sunShadows: false }
-  : { terrainEvery: 2, texture: 4096, trees: 14000, pixelRatio: 2, sunShadows: true };
+  ? { terrainEvery: 3, texture: 2048, trees: 8000, pixelRatio: 1.5, sunShadows: false }
+  : { terrainEvery: 2, texture: 4096, trees: 30000, pixelRatio: 2, sunShadows: true };
 
 const loadingText = document.getElementById('loading-text')!;
 const say = (text: string) => { loadingText.textContent = text; };
@@ -77,10 +77,11 @@ async function start(): Promise<void> {
   scene.add(sun);
 
   say('Loading the hills…');
-  const [terrain, map, transit] = await Promise.all([
+  const [terrain, map, transit, treeData] = await Promise.all([
     Terrain.load(QUALITY.terrainEvery),
     loadJson<MapData>('data/map.json'),
     loadJson<TransitData>('data/transit.json'),
+    loadJson<TreeData>('data/trees.json'),
   ]);
 
   say('Laying out streets and parks…');
@@ -90,7 +91,7 @@ async function start(): Promise<void> {
 
   say('Planting trees…');
   await nextFrame();
-  const forest = plantTrees(map, terrain, ground, QUALITY.trees);
+  const forest = plantTrees(treeSpots(treeData, (x, z) => terrain.heightAt(x, z)), ground, QUALITY.trees);
   scene.add(forest.group);
   const terrainMesh = terrain.buildMesh(ground.texture(renderer.capabilities.getMaxAnisotropy()));
   const countryside = terrain.buildApron(PALETTE.countryside);

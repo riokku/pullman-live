@@ -37,7 +37,7 @@ as an app that opens without a connection.
 | Bus routes, stops and timetable | Pullman Transit's published GTFS feed (GMV Syncromatics) | Public feed; we're confirming terms with the city |
 | Live bus positions | Pullman Transit's GTFS Realtime feed (GMV Syncromatics) | As above |
 | Weather | National Weather Service observations at the Pullman–Moscow airport (station KPUW), via api.weather.gov | Public domain (US Government) |
-| Trees | Placed by the map itself where trees are likely (OpenStreetMap doesn't list individual trees) | — |
+| Trees | Found in the USGS 3DEP lidar point cloud, project WA_6County_A24 (flown 2024): each tree where its top was measured, at its measured height and crown width | Public domain (US Government) |
 | Landmark models (Bryan Hall, Martin Stadium) | Modelled for this project in Blender; sources in `assets/landmarks/`, listed in `assets/LICENSES.csv` | CC0 1.0 |
 | Car models (the four drive-mode cars; the made-up traffic uses the taxi without its sign, the hatchback and the pickup) | Modelled for this project in Blender; sources in `assets/cars/`, listed in `assets/LICENSES.csv` | CC0 1.0 |
 
@@ -76,6 +76,7 @@ The data files in `public/data/` are committed, so the site never depends on
 those services being up. To refresh them:
 
 - `pnpm fetch-terrain`: hills, from the USGS lidar scan (downloads a 283 MB tile once into `tools/.cache/`).
+- `pnpm fetch-trees`: trees, from the same lidar survey's raw laser points (downloads 77 tiles, about 2.6 GB, once into `tools/.cache/lidar-points/`; run it after `fetch-map`, as it leaves out buildings and roads). Add `--picture=x,z,metres` to draw a square of the map as `tools/.cache/trees-check.png` for checking by eye.
 - `pnpm fetch-map`: streets, buildings and shops from OpenStreetMap (cached in `tools/.cache/osm/`; delete that folder to get fresh data).
 - `pnpm fetch-transit`: bus routes, stops and timetable. Re-run when Pullman Transit changes its schedule (e.g. each semester).
 

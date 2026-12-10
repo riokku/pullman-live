@@ -1,17 +1,15 @@
 import * as THREE from 'three';
-import type { MapData } from './data';
 import type { GroundPainter } from './ground';
 import { seededRandom } from './random';
-import type { Terrain } from './terrain';
 
 /** Where one tree stands (x, z on the ground at height y) and how big it is. */
 export interface TreeSpot { x: number; z: number; y: number; height: number; radius: number; conifer: boolean; shade: number }
 
 /**
- * OpenStreetMap doesn't list Pullman's individual trees, so we plant them
- * where trees are likely: thick in woods, scattered in parks and between
- * houses, and kept off roads, buildings, fields and water.
- * Placement uses a fixed seed, so every visitor sees the same trees.
+ * Pullman's real trees, found in the 2024 USGS lidar survey by
+ * `tools/fetch-trees.mjs`: each stands where the laser found its top, as tall
+ * and as wide as it measured, and is an evergreen or a leafy tree by the shape
+ * of its crown.
  */
 export interface Forest {
   group: THREE.Group;
@@ -32,26 +30,30 @@ export interface TreeCrowns {
   spots: TreeSpot[];
 }
 
-export function plantTrees(map: MapData, terrain: Terrain, ground: GroundPainter, maxTrees: number): Forest {
+/** `public/data/trees.json`, as written by `tools/fetch-trees.mjs`. */
+export interface TreeData {
+  source: string;
+  /** Five numbers per tree: x, z, height (m), crown radius (m), evergreen (1) or leafy (0). */
+  trees: number[];
+}
+
+/**
+ * The trees in the file, standing on the ground. Each gets a shade from the
+ * seeded generator, so every visitor sees the same colours.
+ */
+export function treeSpots(data: TreeData, groundAt: (x: number, z: number) => number): TreeSpot[] {
   const rand = seededRandom(1234);
-  const nearHomes = buildingDensity(map, terrain);
   const spots: TreeSpot[] = [];
-  const spacing = 7;
-  for (let z = terrain.minZ; z < terrain.maxZ; z += spacing) {
-    for (let x = terrain.minX; x < terrain.maxX; x += spacing) {
-      const px = x + (rand() - 0.5) * spacing, pz = z + (rand() - 0.5) * spacing;
-      const kind = ground.groundAt(px, pz);
-      if (kind === 'blocked') continue;
-      const chance = kind === 'wood' ? 0.6 : kind === 'park' ? 0.16 : nearHomes(px, pz) ? 0.14 : 0.006;
-      if (rand() > chance) continue;
-      const conifer = rand() < (kind === 'wood' ? 0.55 : 0.3);
-      const height = conifer ? 10 + rand() * 10 : 7 + rand() * 7;
-      spots.push({ x: px, z: pz, y: terrain.heightAt(px, pz), height, radius: conifer ? height * 0.2 : 2.2 + rand() * 2.4, conifer, shade: rand() });
-    }
+  for (let i = 0; i + 4 < data.trees.length; i += 5) {
+    const [x, z, height, radius, evergreen] = data.trees.slice(i, i + 5);
+    spots.push({ x, z, y: groundAt(x, z), height, radius, conifer: evergreen === 1, shade: rand() });
   }
-  // If there are too many for this device, thin them out evenly.
-  const keepEvery = Math.max(1, spots.length / maxTrees);
-  const kept = spots.filter((_, i) => Math.floor(i % keepEvery) === 0).slice(0, maxTrees);
+  return spots;
+}
+
+export function plantTrees(spots: TreeSpot[], ground: GroundPainter, maxTrees: number): Forest {
+  // If there are too many for this device, leave out the smallest first.
+  const kept = spots.length <= maxTrees ? spots : [...spots].sort((a, b) => b.height - a.height).slice(0, maxTrees);
   for (const t of kept) ground.shadowAt(t.x, t.z, t.radius * 0.9, t.height);
 
   const group = new THREE.Group();
@@ -73,14 +75,16 @@ function makeInstances(trees: TreeSpot[], conifer: boolean): TreeCrowns {
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
   const colour = new THREE.Color();
   trees.forEach((t, i) => {
-    const trunkHeight = conifer ? t.height * 0.25 : t.height * 0.45;
+    // Crowns reach the measured height and spread as wide as measured.
+    const crownDepth = conifer ? t.height * 0.85 : Math.min(t.radius * 1.8, t.height * 0.75);
+    const trunkHeight = t.height - crownDepth;
     q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), t.shade * Math.PI * 2);
     if (conifer) {
-      p.set(t.x, t.y + trunkHeight * 0.6, t.z);
-      s.set(t.radius, t.height - trunkHeight * 0.6, t.radius);
+      p.set(t.x, t.y + trunkHeight, t.z);
+      s.set(t.radius, crownDepth, t.radius);
     } else {
-      p.set(t.x, t.y + trunkHeight + t.radius * 0.7, t.z);
-      s.set(t.radius, t.radius * 0.9, t.radius);
+      p.set(t.x, t.y + t.height - crownDepth / 2, t.z);
+      s.set(t.radius, crownDepth / 2, t.radius);
     }
     crowns.setMatrixAt(i, m.compose(p, q, s));
     crowns.setColorAt(i, colour.set(greens[Math.floor(t.shade * greens.length)]));
@@ -93,25 +97,4 @@ function makeInstances(trees: TreeSpot[], conifer: boolean): TreeCrowns {
     mesh.computeBoundingSphere();
   }
   return { crowns, trunks, spots: trees, shades: trees.map((t) => t.shade), matrices: crowns.instanceMatrix.array.slice() as Float32Array };
-}
-
-/** True near where people live (has buildings within about 50 m). */
-function buildingDensity(map: MapData, terrain: Terrain): (x: number, z: number) => boolean {
-  const cell = 25;
-  const cols = Math.ceil((terrain.maxX - terrain.minX) / cell) + 1;
-  const rows = Math.ceil((terrain.maxZ - terrain.minZ) / cell) + 1;
-  const near = new Uint8Array(cols * rows);
-  for (const b of map.buildings) {
-    const c = Math.floor((b.p[0] - terrain.minX) / cell), r = Math.floor((b.p[1] - terrain.minZ) / cell);
-    for (let dr = -2; dr <= 2; dr++) {
-      for (let dc = -2; dc <= 2; dc++) {
-        const rr = r + dr, cc = c + dc;
-        if (rr >= 0 && cc >= 0 && rr < rows && cc < cols) near[rr * cols + cc] = 1;
-      }
-    }
-  }
-  return (x, z) => {
-    const c = Math.floor((x - terrain.minX) / cell), r = Math.floor((z - terrain.minZ) / cell);
-    return c >= 0 && r >= 0 && c < cols && r < rows && near[r * cols + c] === 1;
-  };
 }
