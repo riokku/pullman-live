@@ -107,6 +107,8 @@ export class DriveSound {
   private screechSource: AudioBufferSourceNode | null = null;
   /** When the last crunch played, so a row of fence panels clatters rather than roars. */
   private lastSmash = -Infinity;
+  /** When metal last crumpled, so one crash doesn't crunch twice. */
+  private lastCrumple = -Infinity;
 
   /** Starts the engine (quietly, if the browser hasn't allowed sound yet: `wake` lets it in). */
   start(): void {
@@ -338,6 +340,38 @@ export class DriveSound {
     thump.frequency.setValueAtTime(80, t + 0.55);
     thump.frequency.exponentialRampToValueAtTime(40, t + 0.8);
     this.envelope(thump, t + 0.55, 0.25, 0.4);
+  }
+
+  /** The car's body bending in a hard knock: a low crunch and a dull ring, louder for a harder knock (`strength` 0 to 1). */
+  crumple(strength: number): void {
+    const ctx = this.ctx;
+    if (!ctx || strength <= 0) return;
+    const t = ctx.currentTime;
+    if (t - this.lastCrumple < 0.2) return;
+    this.lastCrumple = t;
+    this.noiseBurst(ctx, t, 'bandpass', 650, 0.25, 0.3 + 0.35 * strength);
+    const ring = ctx.createOscillator();
+    ring.type = 'square';
+    ring.frequency.setValueAtTime(200, t);
+    ring.frequency.exponentialRampToValueAtTime(115, t + 0.3);
+    const dull = ctx.createBiquadFilter();
+    dull.type = 'lowpass';
+    dull.frequency.value = 900;
+    ring.connect(dull);
+    this.envelope(ring, t, 0.32, 0.08 + 0.1 * strength, dull);
+  }
+
+  /** A window cracking: a sharp snap, then a few glassy tinkles. */
+  glass(): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    this.noiseBurst(ctx, t, 'highpass', 3500, 0.07, 0.3);
+    [[0.04, 3100], [0.1, 4300], [0.17, 3650], [0.26, 4900]].forEach(([delay, hz]) => {
+      const tinkle = ctx.createOscillator();
+      tinkle.frequency.value = hz;
+      this.envelope(tinkle, t + delay, 0.14, 0.06);
+    });
   }
 
   /** Metal: a ringing clang, lower for a bigger thing (`pitch` below 1). */

@@ -18,7 +18,9 @@ import { DriveSound } from './sound';
 import { BestScore, bestKeyFor } from './best';
 import { keptAfter, meet, PROPS } from './smashables';
 import { carOf, CARS, type CarInfo, type CarKind } from './cars';
-import { carShape } from './carShapes';
+import { carParts, carShape } from './carShapes';
+import { CarDamage, smokiness, type Hurt } from './damage';
+import { Debris } from './debris';
 import type { Scenery, Thing } from './scenery';
 
 /** The chase camera sits this far behind the car and this high above it. */
@@ -73,6 +75,16 @@ const SNOW_SPRAY = '#f6f8fb';
 const NIGHT_SPRAY = new THREE.Color('#3a4250');
 /** Spray leaves the wheels at this share of the car's speed (counting the puffs' own 0.2), so it trails close behind. */
 const CARRIED = 3.2;
+/** Knocking something over is a smaller knock for the car than hitting a wall: this share of its shake. */
+const SMASH_KNOCK = 0.7;
+/** A battered car's bonnet smokes this many puffs a second, a little to a lot (see `smokiness`). */
+const BONNET_SMOKE = [3, 10] as const;
+/** Bonnet smoke goes from pale grey to dark as the car gets more battered. */
+const LIGHT_SMOKE = new THREE.Color('#d6d6d6');
+const DARK_SMOKE = new THREE.Color('#3b3b3b');
+/** Bits that fly off in a knock: chips of paint, dark trim and glass. */
+const TRIM = '#2b2b2b';
+const GLASS = '#cfe3ee';
 /** How much of a jump's height the chase camera rises with. */
 const CAMERA_RISES = 0.35;
 /** The chase camera looks this share of the way from the car's nose to where it's actually going in a drift. */
@@ -117,9 +129,16 @@ export class DriveMode {
   private readonly held: Held = { gas: false, brake: false, left: false, right: false, handbrake: false };
   private readonly skids = new SkidMarks();
   private readonly puffs = new Puffs();
-  /** Water or snow thrown up by the wheels: pale, see-through mist. */
+  /** Water or snow thrown up by the wheels, and smoke from a battered bonnet: see-through mist. */
   private readonly spray = new Puffs({ mist: true });
   private readonly sprayTint = new THREE.Color();
+  /** Dents, cracked windows and wear: just for fun, and put right each round. */
+  private readonly damage = new CarDamage();
+  /** Bits thrown off the car in a hard knock. */
+  private readonly debris = new Debris();
+  private smokeDue = 0;
+  private readonly smokeTint = new THREE.Color();
+  private readonly onCar = new THREE.Vector3();
   /** Puffs owed but not yet made (they come a whole one at a time). */
   private puffsDue = 0;
   /** The camera's usual view angle, put back when driving stops. */
@@ -174,6 +193,8 @@ export class DriveMode {
   ) {
     this.mesh = new THREE.Mesh(carShape(this.carInfo.kind), new THREE.MeshLambertMaterial({ vertexColors: true }));
     this.measureCar();
+    this.mesh.add(this.damage.cracks);
+    this.damage.use(this.mesh.geometry, carParts(this.carInfo.kind));
     this.mesh.name = 'drive-car';
     this.mesh.castShadow = true;
 
@@ -244,7 +265,7 @@ export class DriveMode {
     this.active = true;
     this.controls.enabled = false;
     this.controls.autoRotate = false;
-    this.scene.add(this.mesh, this.markers.group, this.skids.mesh, this.puffs.mesh, this.spray.mesh, this.lights.lamps);
+    this.scene.add(this.mesh, this.markers.group, this.skids.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.lights.lamps);
     if (!this.beamAdded) {
       this.scene.add(this.lights.beam, this.lights.beam.target);
       this.beamAdded = true;
@@ -266,11 +287,12 @@ export class DriveMode {
     if (!this.active) return;
     this.active = false;
     this.releaseAll();
-    this.scene.remove(this.mesh, this.markers.group, this.skids.mesh, this.puffs.mesh, this.spray.mesh, this.lights.lamps);
+    this.scene.remove(this.mesh, this.markers.group, this.skids.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.lights.lamps);
     this.lights.off();
     this.skids.clear();
     this.puffs.clear();
     this.spray.clear();
+    this.debris.clear();
     this.camera.fov = this.usualFov;
     this.camera.updateProjectionMatrix();
     this.wheels = null;
@@ -293,6 +315,8 @@ export class DriveMode {
   private newRound(): void {
     this.shift = this.places.length ? new Shift(this.places, seededRandom(Date.now())) : null;
     this.round = new Round();
+    this.damage.repair();
+    this.smokeDue = 0;
     this.news = '';
     this.again.hidden = true;
     this.lastTick = Infinity;
@@ -339,8 +363,11 @@ export class DriveMode {
       input.pedal < 0 || !!input.handbrake, (gx, gz) => this.groundAt(gx, gz));
     this.leaveTyreMarks();
     this.kickUpPuffs(dt, onRoad);
+    this.smokeFromBonnet(dt);
     this.puffs.update(dt);
     this.spray.update(dt);
+    this.debris.update(dt, (gx, gz) => this.groundAt(gx, gz));
+    this.damage.dimCracks(this.night);
     this.widenView(dt);
     // The rest of the map (detail, traffic, shadows) centres on the view's target, so keep it on the car.
     this.controls.target.copy(this.mesh.position);
@@ -513,6 +540,7 @@ export class DriveMode {
     const jolt = Math.min(1, Math.abs(car.speed - after.speed) / 12);
     this.shake = Math.max(this.shake, jolt);
     this.sound.bump(jolt);
+    this.hurt(hit.nx, hit.nz, car.heading, jolt);
     if (tree) this.scenery?.sway(tree, Math.sin(car.heading) * Math.sign(car.speed), Math.cos(car.heading) * Math.sign(car.speed), jolt);
     return after;
   }
@@ -525,6 +553,7 @@ export class DriveMode {
     const jolt = Math.min(1, Math.abs(car.speed - crash.speed) / 12);
     this.shake = Math.max(this.shake, jolt);
     this.sound.bump(jolt);
+    this.hurt(push.nx, push.nz, car.heading, jolt);
     return { ...car, speed: crash.speed };
   }
 
@@ -549,6 +578,8 @@ export class DriveMode {
         car = { ...car, speed: car.speed * keptAfter(thing, strength) };
         this.shake = Math.max(this.shake, thing.kind === 'tree' ? 0.5 : PROPS[thing.prop].shake);
         this.sound.smash(thing.kind === 'tree' ? 'tree' : thing.prop);
+        const away = Math.hypot(cx - thing.x, cz - thing.z) || 1;
+        this.hurt((cx - thing.x) / away, (cz - thing.z) / away, car.heading, (thing.kind === 'tree' ? 0.5 : PROPS[thing.prop].shake) * SMASH_KNOCK);
       }
     }
     return car;
@@ -673,6 +704,69 @@ export class DriveMode {
     return this.sprayTint.set(snowy ? SNOW_SPRAY : WATER_SPRAY).lerp(NIGHT_SPRAY, this.night * 0.75);
   }
 
+  /**
+   * A knock dents the car where it landed (just for fun: see `damage.ts`),
+   * with a crunch, a few bits flying off, maybe a cracked window, and a word
+   * the first time the car starts to smoke.
+   */
+  private hurt(nx: number, nz: number, heading: number, jolt: number): void {
+    const hurt = this.damage.knock(nx, nz, heading, jolt, this.carInfo.weight);
+    if (!hurt) return;
+    this.sound.crumple(hurt.hard);
+    if (hurt.cracked) this.sound.glass();
+    this.throwBits(hurt);
+    if (hurt.smoking) {
+      this.news = `💨 Your ${this.carInfo.name.toLowerCase()} is smoking! It's fixed up each new round`;
+      this.newsUntil = this.clock + 3;
+    }
+  }
+
+  /** Chips of paint, trim and glass thrown off where a knock landed, more for a harder knock. */
+  private throwBits(hurt: Hurt): void {
+    this.mesh.updateMatrixWorld();
+    const at = this.mesh.localToWorld(this.onCar.set(hurt.x, hurt.y, hurt.z));
+    // Out from the middle of the car, carried along with it.
+    const outX = at.x - this.mesh.position.x, outZ = at.z - this.mesh.position.z;
+    const out = Math.hypot(outX, outZ) || 1;
+    const carX = Math.sin(this.car.heading) * this.car.speed * 0.5, carZ = Math.cos(this.car.heading) * this.car.speed * 0.5;
+    const count = 4 + Math.round(hurt.hard * 9) + (hurt.cracked ? 5 : 0);
+    const paint = carParts(this.carInfo.kind).paint;
+    for (let i = 0; i < count; i++) {
+      const glass = hurt.cracked && i >= count - 5;
+      const flung = 1.5 + Math.random() * 2.5;
+      this.debris.add({
+        x: at.x, y: at.y + 0.2, z: at.z,
+        vx: carX + (outX / out) * flung + (Math.random() - 0.5) * 3,
+        vy: 3 + Math.random() * 4,
+        vz: carZ + (outZ / out) * flung + (Math.random() - 0.5) * 3,
+        size: glass ? 0.14 + Math.random() * 0.1 : 0.18 + Math.random() * 0.16,
+        life: 2.5 + Math.random(),
+        colour: glass ? GLASS : Math.random() < 0.7 ? paint : TRIM,
+      });
+    }
+  }
+
+  /** A battered car smokes from under its bonnet: a few pale wisps at first, thick and dark once it's a wreck. */
+  private smokeFromBonnet(dt: number): void {
+    const smoke = smokiness(this.damage.wear);
+    if (smoke === 0) return;
+    // Never a burst of catch-up puffs after a slow frame.
+    this.smokeDue = Math.min(3, this.smokeDue + (BONNET_SMOKE[0] + (BONNET_SMOKE[1] - BONNET_SMOKE[0]) * smoke) * dt);
+    if (this.smokeDue < 1) return;
+    this.mesh.updateMatrixWorld();
+    const [bx, by, bz] = carParts(this.carInfo.kind).bonnet;
+    const at = this.mesh.localToWorld(this.onCar.set(bx, by, bz));
+    // Drawn see-through and unlit, like the spray, so it reads as smoke and is dimmed by night rather than glowing.
+    const colour = this.smokeTint.copy(LIGHT_SMOKE).lerp(DARK_SMOKE, smoke).lerp(NIGHT_SPRAY, this.night * 0.5);
+    for (; this.smokeDue >= 1; this.smokeDue--) {
+      this.spray.add({
+        x: at.x + (Math.random() - 0.5) * 0.4, y: at.y + 0.05, z: at.z + (Math.random() - 0.5) * 0.4,
+        vx: (Math.random() - 0.5) * 0.5, vy: 2.6 + Math.random() * 1.2, vz: (Math.random() - 0.5) * 0.5,
+        size: 0.45 + 0.4 * smoke + Math.random() * 0.25, life: 1.1 + 0.4 * smoke, colour,
+      });
+    }
+  }
+
   /** A ring of dust (or spray, in rain and snow) where the car lands a jump, bigger for a harder landing (`strength` 0 to 1). */
   private landingDust(strength: number): void {
     const { x, z } = this.car;
@@ -771,6 +865,7 @@ export class DriveMode {
       this.mesh.geometry.dispose();
       this.mesh.geometry = carShape(kind);
       this.measureCar();
+      this.damage.use(this.mesh.geometry, carParts(kind));
       this.sound.useCar(kind, info.handling.topSpeed);
       saveChoice(kind);
     }
