@@ -43,6 +43,20 @@ export const CAR_MODELS: Partial<Record<CarKind, CarModel>> = {
       ],
     },
   },
+  pickup: {
+    url: 'models/cars/pickup.glb',
+    parts: {
+      paint: '#b8402f',
+      bodyMid: 0.8,
+      bonnet: [0, 1.38, 2.2],
+      panes: [
+        { side: 'front', x: 0, y: 1.74, z: 1.36, w: 1.66, h: 0.55 },
+        { side: 'back', x: 0, y: 1.75, z: -0.23, w: 1.3, h: 0.5 },
+        { side: 'left', x: 1.0, y: 1.74, z: 0.65, w: 1.5, h: 0.58 },
+        { side: 'right', x: -1.0, y: 1.74, z: 0.65, w: 1.5, h: 0.58 },
+      ],
+    },
+  },
 };
 
 /** Model parts whose material name ends in one of these keep their shape when the car is knocked about. */

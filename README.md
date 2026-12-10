@@ -39,7 +39,7 @@ as an app that opens without a connection.
 | Weather | National Weather Service observations at the Pullman–Moscow airport (station KPUW), via api.weather.gov | Public domain (US Government) |
 | Trees | Placed by the map itself where trees are likely (OpenStreetMap doesn't list individual trees) | — |
 | Landmark models (Bryan Hall, Martin Stadium) | Modelled for this project in Blender; sources in `assets/landmarks/`, listed in `assets/LICENSES.csv` | CC0 1.0 |
-| Drive mode car models (the taxi and the hatchback so far) | Modelled for this project in Blender; sources in `assets/cars/`, listed in `assets/LICENSES.csv` | CC0 1.0 |
+| Drive mode car models (the taxi, the hatchback and the pickup so far) | Modelled for this project in Blender; sources in `assets/cars/`, listed in `assets/LICENSES.csv` | CC0 1.0 |
 
 The map is unofficial and isn't affiliated with the City of Pullman, Pullman
 Transit or Washington State University.
