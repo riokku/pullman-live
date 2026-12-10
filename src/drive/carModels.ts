@@ -11,7 +11,7 @@ export interface CarModel {
 
 /**
  * The cars modelled in Blender so far (docs/decisions/0002-hand-modelled-landmarks.md has how
- * they're made). The others keep their stand-in shape from `carShapes.ts`.
+ * they're made). Each shows its stand-in shape from `carShapes.ts` until its model has loaded.
  */
 export const CAR_MODELS: Partial<Record<CarKind, CarModel>> = {
   taxi: {
@@ -54,6 +54,21 @@ export const CAR_MODELS: Partial<Record<CarKind, CarModel>> = {
         { side: 'back', x: 0, y: 1.75, z: -0.23, w: 1.3, h: 0.5 },
         { side: 'left', x: 1.0, y: 1.74, z: 0.65, w: 1.5, h: 0.58 },
         { side: 'right', x: -1.0, y: 1.74, z: 0.65, w: 1.5, h: 0.58 },
+      ],
+    },
+  },
+  tractor: {
+    url: 'models/cars/tractor.glb',
+    parts: {
+      paint: '#c8372d',
+      bodyMid: 1.0,
+      bonnet: [0, 1.42, 0.9],
+      // The cab sits between the rear wheels, narrower than the stand-in's; a red panel covers the bottom of its front glass.
+      panes: [
+        { side: 'front', x: 0, y: 1.89, z: -0.03, w: 1.0, h: 0.85 },
+        { side: 'back', x: 0, y: 1.67, z: -1.35, w: 1.0, h: 1.3 },
+        { side: 'left', x: 0.54, y: 1.67, z: -0.7, w: 1.2, h: 1.3 },
+        { side: 'right', x: -0.54, y: 1.67, z: -0.7, w: 1.2, h: 1.3 },
       ],
     },
   },
