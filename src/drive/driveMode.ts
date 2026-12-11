@@ -16,6 +16,8 @@ import { distanceWords, PassengerMarkers } from './passengerMarkers';
 import { clockWords, LOW_TIME, Round } from './round';
 import { DriveSound } from './sound';
 import { BestScore, bestKeyFor } from './best';
+import { BestLap, DOWNTOWN, gapWords, lapWords, TimeTrial, type TrialEvent } from './timeTrial';
+import { TrialGates } from './trialGates';
 import { keptAfter, meet, PROPS } from './smashables';
 import { carOf, CARS, type CarInfo, type CarKind } from './cars';
 import { carParts, carShape, type CarParts } from './carShapes';
@@ -138,7 +140,16 @@ const SNOW_LUMPS = 14;
 const KEPT_AFTER_SNOWMAN = 0.93;
 const SNOW = '#f4f7fb';
 /** What the hint line says once you drive with a controller. */
-const PAD_HINT = '🎮 Stick or D-pad steer · RT/R2 go · LT/L2 brake · B/○ drift · Y/△ free drive · LB/L1 car · View/Create stop';
+/** The games to play: taking fares against the clock, free drive, or a timed run round a loop. */
+type Game = 'fares' | 'free' | 'trial';
+const GAMES: Game[] = ['fares', 'free', 'trial'];
+/** Each game's button, shown while you're playing one of the others. */
+const GAME_BUTTONS: Record<Game, { words: string; title: string }> = {
+  fares: { words: '🚕 Take fares', title: 'Pick up passengers against the clock' },
+  free: { words: '🌳 Free drive', title: 'No clock, no passengers: just cruise and smash' },
+  trial: { words: '🏁 Time trial', title: `One lap of the ${DOWNTOWN.name.toLowerCase()} against the clock, through the gates in order` },
+};
+const PAD_HINT = '🎮 Stick or D-pad steer · RT/R2 go · LT/L2 brake · B/○ drift · Y/△ next game · LB/L1 car · View/Create stop';
 /** Pulling the brake trigger past this, while steering past this, at speed, drifts (as Brake + steer does on the keyboard). */
 const PAD_BRAKE_DRIFT = 0.5;
 const PAD_STEER_DRIFT = 0.3;
@@ -283,10 +294,20 @@ export class DriveMode {
   private driftFor = 0;
   private fastFor = 0;
   private slowFor = 0;
-  /** Free drive: no clock and no passengers, just cruising and smashing (see `freeDrive.ts`). */
-  private free = false;
+  /**
+   * Which game: taking fares against the clock, free drive (no clock and no passengers, just
+   * cruising and smashing: see `freeDrive.ts`), or a timed run round a loop (see `timeTrial.ts`).
+   */
+  private game: Game = 'fares';
   private tally = new FreeDriveTally();
-  private readonly modeButton: HTMLButtonElement;
+  /** The buttons for the other two games. */
+  private readonly modeButtons: HTMLButtonElement[];
+  /** The timed run under way, if that's the game, with this car's best lap and the gates on the road. */
+  private trial: TimeTrial | null = null;
+  private bestLap: BestLap | null = null;
+  private gates: TrialGates | null = null;
+  /** What the last timed run came to, shown once it's over. */
+  private trialResult = '';
   /** How high the car sat last frame (it starts up on a bridge if it starts on one). */
   private height = Infinity;
   /** How high the car is, and whether it's flying off a jump. */
@@ -324,7 +345,7 @@ export class DriveMode {
       <div class="drive-cars" role="group" aria-label="Pick a car">${CARS.map((c, i) =>
         `<button type="button" data-car="${c.kind}" title="${c.name}: ${c.about} (key ${i + 1})"><span aria-hidden="true">${c.emoji}</span>${c.name}</button>`).join('')}</div>
       <button type="button" class="drive-again" hidden>Drive again</button>
-      <button type="button" class="drive-mode"></button>
+      <div class="drive-modes"><button type="button" class="drive-mode"></button><button type="button" class="drive-mode"></button></div>
       <div class="drive-hint">W A S D or arrow keys · Space to drift · M for sound · Esc to stop</div>
       <button type="button" class="drive-stop">Stop driving</button>`;
     // On touch screens: pedals and steering along the bottom (kept outside the panel so they can sit there).
@@ -342,8 +363,8 @@ export class DriveMode {
     this.cashShown = this.panel.querySelector('.drive-cash span')!;
     this.again = this.panel.querySelector('.drive-again')!;
     this.again.addEventListener('click', () => this.newRound());
-    this.modeButton = this.panel.querySelector('.drive-mode')!;
-    this.modeButton.addEventListener('click', () => this.driveFree(!this.free));
+    this.modeButtons = [...this.panel.querySelectorAll<HTMLButtonElement>('.drive-mode')];
+    for (const button of this.modeButtons) button.addEventListener('click', () => this.play(button.dataset.game as Game));
     this.carButtons = this.panel.querySelector('.drive-cars')!;
     for (const button of this.carButtons.querySelectorAll<HTMLButtonElement>('button')) {
       button.addEventListener('click', () => this.pickCar(button.dataset.car as CarKind));
@@ -413,6 +434,7 @@ export class DriveMode {
     this.releaseAll();
     this.scene.remove(this.mesh, this.wheelRig, this.markers.group, this.skids.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.sparks.mesh, this.lights.lamps);
     this.lights.off();
+    if (this.gates) this.scene.remove(this.gates.group);
     this.skids.clear();
     this.puffs.clear();
     this.spray.clear();
@@ -443,7 +465,8 @@ export class DriveMode {
 
   /** A fresh round: new passengers waiting, the clock back to full and no money yet. */
   private newRound(): void {
-    this.shift = this.places.length && !this.free ? new Shift(this.places, seededRandom(Date.now())) : null;
+    this.shift = this.places.length && this.game === 'fares' ? new Shift(this.places, seededRandom(Date.now())) : null;
+    this.startTrial();
     this.tally = new FreeDriveTally();
     this.round = new Round();
     this.damage.repair();
@@ -451,6 +474,7 @@ export class DriveMode {
     this.smokeDue = 0;
     this.news = '';
     this.again.hidden = true;
+    this.again.textContent = 'Drive again';
     this.lastTick = Infinity;
     const tips: string[] = [this.carWords()];
     const road = surfaceTip(this.surface);
@@ -463,17 +487,46 @@ export class DriveMode {
     }
     this.shift?.fill(this.car.x, this.car.z);
     this.markers.show(this.shift?.waiting ?? [], null, this.shift?.hurried);
-    if (this.free) this.markers.point(this.mesh.position, null, this.clock);
+    if (this.game !== 'fares') this.markers.point(this.mesh.position, null, this.clock);
     this.showScore();
     this.showCarButtons();
   }
 
-  /** Switches between free drive (no clock, no passengers) and taking fares, starting afresh either way. */
-  private driveFree(free: boolean): void {
-    if (free === this.free || !this.canPickCar()) return;
-    this.free = free;
+  /** Switches to another game (taking fares, free drive or a timed run), starting afresh. */
+  private play(game: Game): void {
+    if (game === this.game || !this.canPickCar()) return;
+    this.game = game;
     this.quiet();
     this.newRound();
+  }
+
+  /**
+   * For a timed run: the car back on the start line, facing the way round, the gates up and the
+   * countdown going. Otherwise the gates come down.
+   */
+  private startTrial(): void {
+    if (this.game !== 'trial') {
+      this.trial = this.bestLap = null;
+      if (this.gates) this.gates.group.visible = false;
+      return;
+    }
+    this.trial = new TimeTrial(DOWNTOWN);
+    this.bestLap = new BestLap(DOWNTOWN, this.carInfo.kind);
+    this.trialResult = '';
+    this.gates ??= new TrialGates(DOWNTOWN, (x, z) => this.groundAt(x, z));
+    if (!this.gates.group.parent) this.scene.add(this.gates.group);
+    this.gates.group.visible = true;
+    this.gates.show(0);
+    const { x, z, heading } = DOWNTOWN.start;
+    this.car = { x, z, heading, speed: 0 };
+    this.height = Infinity;
+    this.air = grounded(0);
+    this.wheels = null;
+    this.steerNow = 0;
+    if (this.active) {
+      this.placeCar();
+      this.chase(1);
+    }
   }
 
   /** Called every frame while driving, in place of the map controls. */
@@ -490,11 +543,14 @@ export class DriveMode {
     const brakeDrift = brakeHeld && Math.abs(wanted) > PAD_STEER_DRIFT && this.car.speed > BRAKE_DRIFT_SPEED;
     const keyPedal = (this.held.gas ? 1 : 0) - (this.held.brake ? 1 : 0);
     const pedal = keyPedal !== 0 ? keyPedal : pad?.pedal ?? 0;
-    const input: CarInput = {
+    // On the start line, the car waits for the countdown.
+    const waiting = !!this.trial && this.trial.countdown > 0;
+    const input: CarInput = waiting ? { pedal: 0, steer } : {
       pedal: brakeDrift ? Math.max(0, pedal) : pedal,
       steer,
       handbrake: this.held.handbrake || brakeDrift || !!pad?.drift,
     };
+    const was = { x: this.car.x, z: this.car.z };
     // In the air the pedals do nothing and steering only twists the car.
     const onRoad = this.roads.onRoad(this.car.x, this.car.z);
     const next = this.air.flying ? glide(this.car, steer, dt) : stepCar(this.car, input, dt, onRoad, this.carInfo.handling, this.surface.grip);
@@ -545,7 +601,8 @@ export class DriveMode {
     this.clock += dt;
     if (this.round.tick(dt)) this.timeUp();
     this.tickLastSeconds();
-    if (this.free) this.freeDrive();
+    if (this.game === 'free') this.freeDrive();
+    else if (this.game === 'trial') this.runTrial(dt, was.x, was.z);
     else if (!this.round.over) this.runShift();
     this.showScore();
   }
@@ -561,7 +618,8 @@ export class DriveMode {
     for (const action of pad.actions) {
       if (action === 'stop') { this.stop(); return null; }
       if (action === 'start' && !this.again.hidden) this.newRound();
-      if (action === 'freeDrive' && this.canPickCar()) this.driveFree(!this.free); // like the button: never mid-ride
+      // Y cycles through the games, like the buttons: never mid-ride or mid-run.
+      if (action === 'freeDrive' && this.canPickCar()) this.play(GAMES[(GAMES.indexOf(this.game) + 1) % GAMES.length]);
       if (action === 'sound') this.toggleSound();
       if (action === 'nextCar' && this.canPickCar()) {
         const at = CARS.findIndex((c) => c.kind === this.carInfo.kind);
@@ -584,6 +642,63 @@ export class DriveMode {
   private freeDrive(): void {
     this.tally.speed(this.car.speed);
     this.job.textContent = this.clock < this.newsUntil ? this.news : this.tally.words();
+  }
+
+  /** A timed run: the countdown, each gate and the finish, the arrow to the next gate and what the panel says. */
+  private runTrial(dt: number, x0: number, z0: number): void {
+    const trial = this.trial;
+    if (!trial) return;
+    const event = trial.update(dt, x0, z0, this.car.x, this.car.z);
+    if (event) this.trialEvent(trial, event);
+    const target = trial.target;
+    this.markers.point(this.mesh.position, target ? { name: 'gate', x: target.x, z: target.z } : null, this.clock);
+    this.job.textContent = this.trialWords(trial);
+  }
+
+  private trialEvent(trial: TimeTrial, event: TrialEvent): void {
+    const gates = trial.course.gates.length;
+    if (event.kind === 'count') this.sound.tick();
+    if (event.kind === 'go') {
+      this.sound.pickUp();
+      this.news = '🏁 Go!';
+      this.newsUntil = this.clock + 1.2;
+      this.again.textContent = '↺ Restart';
+      this.again.hidden = false;
+      this.showCarButtons();
+    }
+    if (event.kind === 'gate') {
+      this.sound.dropOff();
+      const gap = this.bestLap?.gap(event.index, event.time) ?? null;
+      this.news = `🏁 Gate ${event.index + 1} of ${gates} · ${lapWords(event.time)}${gap === null ? '' : ` · ${gapWords(gap)} on your best`}`;
+      this.newsUntil = this.clock + 2.5;
+      this.gates?.show(trial.next);
+    }
+    if (event.kind === 'finish') {
+      const before = this.bestLap?.time ?? null;
+      const newBest = !!this.bestLap?.record(trial.splits);
+      const gap = before === null ? '' : ` (${gapWords(event.time - before)})`;
+      const best = newBest ? ` · 🏆 New best!${gap}` : before === null ? '' : ` · Best: ${lapWords(before)}${gap}`;
+      this.trialResult = `🏁 ${DOWNTOWN.name}: ${lapWords(event.time)}${best}`;
+      this.gates?.show(null);
+      this.again.textContent = 'Drive again';
+      this.showCarButtons();
+      if (newBest) this.sound.newBest();
+      else this.sound.timeUp();
+    }
+  }
+
+  private trialWords(trial: TimeTrial): string {
+    if (trial.finished) return this.trialResult;
+    if (trial.countdown > 0) {
+      const best = this.bestLap?.time ?? null;
+      return `🏁 ${DOWNTOWN.name} · ${Math.ceil(trial.countdown)}…${best === null ? '' : ` · 🏆 Best lap: ${lapWords(best)}`}`;
+    }
+    if (this.clock < this.newsUntil) return this.news;
+    const gate = trial.target!;
+    const away = distanceWords(Math.hypot(gate.x - this.car.x, gate.z - this.car.z));
+    const gates = trial.course.gates.length;
+    if (trial.next === gates - 1) return `🏁 To the finish: follow the arrow · ${away}`;
+    return `🏁 Gate ${trial.next + 1} of ${gates}: follow the arrow · ${away}`;
   }
 
   /** Picks up and drops off passengers, and keeps the beams, arrow and message up to date. */
@@ -633,6 +748,7 @@ export class DriveMode {
     const score = delivered ? `⏰ Time's up! ${passengers(delivered)}, $${earned} earned` : "⏰ Time's up!";
     const best = newBest ? ' · 🏆 New best!' : before ? ` · Best: $${before.earned}` : '';
     this.job.textContent = score + best;
+    this.again.textContent = 'Drive again';
     this.again.hidden = false;
     this.showCarButtons();
     if (newBest) this.sound.newBest();
@@ -662,10 +778,15 @@ export class DriveMode {
 
   private showScore(): void {
     const { timeLeft, earned, started } = this.round;
-    if (this.clockShown.hidden !== this.free) this.clockShown.hidden = this.cashShown.parentElement!.hidden = this.free;
-    this.clockShown.querySelector('span')!.textContent = clockWords(timeLeft);
-    this.clockShown.classList.toggle('is-low', started && timeLeft <= LOW_TIME);
-    this.clockShown.classList.toggle('is-waiting', !started);
+    // Free drive has no clock; a timed run's clock counts up, and there's no money in either.
+    const noClock = this.game === 'free', noCash = this.game !== 'fares';
+    if (this.clockShown.hidden !== noClock) this.clockShown.hidden = noClock;
+    const cash = this.cashShown.parentElement!;
+    if (cash.hidden !== noCash) cash.hidden = noCash;
+    const trial = this.trial;
+    this.clockShown.querySelector('span')!.textContent = trial ? lapWords(trial.time) : clockWords(timeLeft);
+    this.clockShown.classList.toggle('is-low', !trial && started && timeLeft <= LOW_TIME);
+    this.clockShown.classList.toggle('is-waiting', trial ? !trial.running : !started);
     this.cashShown.textContent = String(earned);
   }
 
@@ -1306,9 +1427,14 @@ export class DriveMode {
     e.stopImmediatePropagation();
   }
 
-  /** You can change car any time in free drive, and otherwise between rounds and before your first passenger gets in. */
+  /**
+   * You can change car (or game) any time in free drive, before or after a timed run, and
+   * otherwise between rounds and before your first passenger gets in.
+   */
   private canPickCar(): boolean {
-    return this.free || !this.round.started || this.round.over;
+    if (this.game === 'free') return true;
+    if (this.trial) return !this.trial.running;
+    return !this.round.started || this.round.over;
   }
 
   /** Swaps to another car: its shape, how it drives, and its own best score. */
@@ -1323,6 +1449,8 @@ export class DriveMode {
       this.showModel(kind);
       this.sound.useCar(kind, info.handling.topSpeed);
       saveChoice(kind);
+      // A timed run starts again on the line in the new car, against its own best.
+      if (this.trial) this.newRound();
     }
     this.news = this.carWords();
     this.newsUntil = this.clock + 4;
@@ -1332,6 +1460,10 @@ export class DriveMode {
   /** The car you're in, and its best round so far. */
   private carWords(): string {
     const { emoji, name, about } = this.carInfo;
+    if (this.game === 'trial') {
+      const lap = this.bestLap?.time ?? null;
+      return `${emoji} ${name}: ${about}${lap === null ? '' : ` · 🏆 Best lap: ${lapWords(lap)}`}`;
+    }
     const best = this.bestScore.best;
     return `${emoji} ${name}: ${about}${best ? ` · 🏆 Best: $${best.earned}, ${passengers(best.delivered)}` : ''}`;
   }
@@ -1340,12 +1472,16 @@ export class DriveMode {
   private showCarButtons(): void {
     const hidden = !this.canPickCar();
     if (this.carButtons.hidden !== hidden) this.carButtons.hidden = hidden;
-    if (this.modeButton.hidden !== hidden) this.modeButton.hidden = hidden;
-    const words = this.free ? '🚕 Take fares' : '🌳 Free drive';
-    if (this.modeButton.textContent !== words) {
-      this.modeButton.textContent = words;
-      this.modeButton.title = this.free ? 'Back to picking up passengers against the clock' : 'No clock, no passengers: just cruise and smash';
-    }
+    const modes = this.modeButtons[0].parentElement!;
+    if (modes.hidden !== hidden) modes.hidden = hidden;
+    const others = GAMES.filter((game) => game !== this.game);
+    this.modeButtons.forEach((button, i) => {
+      const game = others[i];
+      if (button.dataset.game === game) return;
+      button.dataset.game = game;
+      button.textContent = GAME_BUTTONS[game].words;
+      button.title = GAME_BUTTONS[game].title;
+    });
     for (const button of this.carButtons.querySelectorAll<HTMLButtonElement>('button')) {
       button.setAttribute('aria-pressed', String(button.dataset.car === this.carInfo.kind));
     }
