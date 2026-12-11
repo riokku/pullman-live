@@ -1,0 +1,120 @@
+import * as THREE from 'three';
+import type { MapData, MapRoad } from './data';
+import { Sweep } from './extrude';
+import { directionAt, distanceToSegment, SpatialGrid, stretchGrid } from './lines';
+import { PALETTE } from './palette';
+import { densify } from './ribbons';
+import type { Terrain } from './terrain';
+
+/**
+ * Curbs and sidewalks along Pullman's streets. In town, aerial photos show a
+ * concrete curb along each side of a street with a sidewalk: right behind the
+ * curb downtown, or past a strip of grass in the neighbourhoods. Out of town,
+ * streets have gravel shoulders and no curb. 1 unit = 1 m.
+ */
+
+/** What's along one side of a street: a sidewalk beside the curb (y), a curb and its own sidewalk path past the grass (s), or neither (n). */
+export type Side = 'y' | 's' | 'n';
+export interface StreetSides { left: Side; right: Side }
+
+/** A curb stands this high above the street, and is this wide on top (metres)... */
+export const CURB_HEIGHT = 0.15;
+export const CURB_WIDTH = 0.25;
+/** How high above the land each kind of street's strip floats (as `roads.ts` draws them). */
+const ROAD_LIFT: Record<MapRoad['k'], number> = { path: 0, service: 0.25, minor: 0.29, major: 0.33 };
+/** An untagged side is guessed every this many metres along the street... */
+const SAMPLE_EVERY = 10;
+/** ...a sidewalk path within this range out from the street's middle counts as its own... */
+const ALONGSIDE = [4, 7, 10, 13];
+/** ...if it's near at this share of the points along it. */
+const ALONGSIDE_SHARE = 0.4;
+/** A side with at least one building per this many metres of street, within `HOMES_WITHIN` of its middle, is in town and has a sidewalk. */
+const METRES_PER_HOME = 40;
+const HOMES_WITHIN = 45;
+
+/**
+ * Each street's sides (null for paths and service roads): as OpenStreetMap tags them, and where
+ * it doesn't, guessed. A sidewalk path mapped alongside means a curb and that path; otherwise a
+ * side lined with buildings is in town, with a curb and sidewalk; otherwise it's country road.
+ */
+export function streetSides(map: Pick<MapData, 'roads' | 'buildings'>): (StreetSides | null)[] {
+  const sidewalks = stretchGrid(map.roads.flatMap((r, owner) => (r.f ? [{ p: r.p, half: 2.5, owner }] : [])), 20);
+  const homes = new SpatialGrid<{ x: number; z: number; id: number }>(HOMES_WITHIN);
+  map.buildings.forEach((b, id) => {
+    let x = 0, z = 0;
+    for (let i = 0; i < b.p.length; i += 2) { x += b.p[i]; z += b.p[i + 1]; }
+    x /= b.p.length / 2; z /= b.p.length / 2;
+    homes.add(x, z, x, z, { x, z, id });
+  });
+  return map.roads.map((road) => {
+    if (road.k !== 'minor' && road.k !== 'major') return null;
+    const tagged = road.sw ?? '??';
+    const guess = (side: -1 | 1, letter: string): Side => (letter === 'y' || letter === 's' || letter === 'n' ? letter : guessSide(road, side, sidewalks, homes));
+    return { left: guess(-1, tagged[0]), right: guess(1, tagged[1]) };
+  });
+}
+
+function guessSide(road: MapRoad, side: -1 | 1, sidewalks: SpatialGrid<{ x0: number; z0: number; x1: number; z1: number; half: number }>, homes: SpatialGrid<{ x: number; z: number; id: number }>): Side {
+  const line = densify(road.p, SAMPLE_EVERY);
+  const n = line.length / 2;
+  let alongside = 0, length = 0;
+  const seen = new Set<number>();
+  for (let i = 0; i < n; i++) {
+    const x = line[i * 2], z = line[i * 2 + 1];
+    if (i > 0) length += Math.hypot(x - line[i * 2 - 2], z - line[i * 2 - 1]);
+    const { dx, dz } = directionAt(line, i);
+    const ox = -dz * side, oz = dx * side;
+    const near = ALONGSIDE.some((d) => {
+      const px = x + ox * d, pz = z + oz * d;
+      return sidewalks.at(px, pz).some((s) => distanceToSegment(px, pz, s.x0, s.z0, s.x1, s.z1) < s.half);
+    });
+    if (near) alongside++;
+    for (const h of homes.at(x, z).concat(homes.at(x + ox * HOMES_WITHIN * 0.6, z + oz * HOMES_WITHIN * 0.6))) {
+      const away = (h.x - x) * ox + (h.z - z) * oz;
+      if (away > 0 && Math.hypot(h.x - x, h.z - z) < HOMES_WITHIN) seen.add(h.id);
+    }
+  }
+  if (alongside >= Math.max(1, n * ALONGSIDE_SHARE)) return 's';
+  return seen.size >= Math.max(1, length / METRES_PER_HOME) ? 'y' : 'n';
+}
+
+/**
+ * Curbs along the streets' edges (not on bridges, whose railings `bridges.ts` draws), broken
+ * where another street, a driveway or an alley meets them.
+ */
+export function buildCurbs(map: Pick<MapData, 'roads'>, terrain: Terrain, sides: readonly (StreetSides | null)[]): THREE.Mesh {
+  const streets = stretchGrid(map.roads.flatMap((r, owner) => (r.k === 'path' ? [] : [{ p: r.p, half: r.w / 2, owner }])));
+  // Inside another street's surface (not just touching its edge, as where one stretch of a street meets the next).
+  const onOtherStreet = (x: number, z: number, owner: number) =>
+    streets.at(x, z).some((s) => s.owner !== owner && distanceToSegment(x, z, s.x0, s.z0, s.x1, s.z1) < s.half - 0.2);
+  const sweep = new Sweep();
+  map.roads.forEach((road, owner) => {
+    const s = sides[owner];
+    if (!s || road.b === 1) return;
+    const line = densify(road.p, terrain.step / 2);
+    const half = road.w / 2;
+    const lift = ROAD_LIFT[road.k];
+    for (const side of [-1, 1] as const) {
+      if ((side < 0 ? s.left : s.right) === 'n') continue;
+      const sections: (number[][] | null)[] = [];
+      for (let i = 0; i < line.length / 2; i++) {
+        const x = line[i * 2], z = line[i * 2 + 1];
+        const { dx, dz } = directionAt(line, i);
+        const nx = -dz * side, nz = dx * side;
+        const ex = x + nx * half, ez = z + nz * half;
+        const ox = x + nx * (half + CURB_WIDTH), oz = z + nz * (half + CURB_WIDTH);
+        if (onOtherStreet(ex, ez, owner) || onOtherStreet(ox, oz, owner)) {
+          sections.push(null);
+          continue;
+        }
+        const street = terrain.heightAt(ex, ez) + lift;
+        const top = Math.max(street + CURB_HEIGHT, terrain.heightAt(ox, oz) + 0.05);
+        // Street side, top, and the back down into the ground.
+        sections.push([[ex, street - 0.02, ez], [ex, top, ez], [ox, top, oz], [ox, terrain.heightAt(ox, oz) - 0.05, oz]]);
+      }
+      sweep.add(sections);
+    }
+  });
+  const mesh = sweep.build(new THREE.MeshLambertMaterial({ color: PALETTE.curb, flatShading: true, side: THREE.DoubleSide }), 'curbs');
+  return mesh;
+}

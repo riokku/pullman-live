@@ -44,6 +44,8 @@ import { loadTrafficLooks } from './trafficCars';
 import { loadPeopleLooks } from './peopleModels';
 import { Birds, DETAIL_TIME } from './details';
 import { buildWaterways } from './water';
+import { buildCurbs, streetSides } from './curbs';
+import { buildWalls } from './walls';
 import { pullmanNow } from './transit/schedule';
 import { KeyboardMap, MAP_KEYS } from './keyboardMap';
 import { WeatherEffects } from './weatherEffects';
@@ -97,7 +99,8 @@ async function start(): Promise<void> {
   say('Laying out streets and parks…');
   await nextFrame();
   const ground = new GroundPainter(terrain, Math.min(QUALITY.texture, renderer.capabilities.maxTextureSize), QUALITY.sunShadows);
-  ground.paint(map);
+  const sides = streetSides(map);
+  ground.paint(map, sides);
 
   say('Planting trees…');
   await nextFrame();
@@ -123,6 +126,12 @@ async function start(): Promise<void> {
   const roads = buildRoads(map, terrain);
   roads.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
   scene.add(roads);
+  // Curbs where streets have sidewalks, and the walls, fences and hedges on the map.
+  const curbs = buildCurbs(map, terrain, sides);
+  const walls = buildWalls(map, terrain);
+  curbs.receiveShadow = QUALITY.sunShadows;
+  walls.traverse((o) => { o.castShadow = o.receiveShadow = QUALITY.sunShadows && o.name !== 'fence-mesh'; });
+  scene.add(curbs, walls);
   // The bridges' Blender parts laid along every bridge, once they've downloaded.
   const bridges = bridgeSpans(map, (x, z) => terrain.heightAt(x, z));
   const bridgesBuilt = loadBridgePieces().then((pieces) => {

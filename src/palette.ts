@@ -23,6 +23,15 @@ export const PALETTE = {
   /** A small creek that only runs in wet months: a grassy dip. */
   dryCreek: '#7fa262',
   sidewalk: '#e7dfcf',
+  /** Concrete curbs, a little brighter than the sidewalk so their edge shows. */
+  curb: '#ece6da',
+  /** The gravel shoulder of a street with no curb (out of town). */
+  shoulder: '#c9c0aa',
+  /** Walls and fences from OpenStreetMap. */
+  wall: '#c4bcae',
+  chainLink: '#9aa1a4',
+  fence: '#b59c7b',
+  hedge: '#5f8a4c',
   path: '#e3d3b3',
   roadMajor: '#6b6f78',
   roadMinor: '#7d818a',

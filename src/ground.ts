@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { FlatPoints, MapData } from './data';
+import type { StreetSides } from './curbs';
+import { offsetLine } from './lines';
 import { PALETTE } from './palette';
 import { seededRandom } from './random';
 import type { Terrain } from './terrain';
@@ -56,7 +58,8 @@ export class GroundPainter {
     }
   }
 
-  paint(map: MapData): void {
+  /** @param sides each street's sides, from `streetSides` (all with sidewalks if not given) */
+  paint(map: MapData, sides?: readonly (StreetSides | null)[]): void {
     const { ctx, mask } = this;
     ctx.fillStyle = PALETTE.ground;
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
@@ -78,16 +81,17 @@ export class GroundPainter {
     }
     this.paintBanks(map);
     for (const river of map.waterways) this.strokeLine(mask, this.maskScale, river.p, river.w + 4, '#000');
-    for (const road of map.roads) {
+    map.roads.forEach((road, i) => {
       if (road.k === 'path') {
-        this.strokeLine(ctx, this.scale, road.p, road.w, PALETTE.path);
+        // A sidewalk mapped as its own path is concrete; other paths are paler, sandy.
+        this.strokeLine(ctx, this.scale, road.p, road.f ? 1.8 : road.w, road.f ? PALETTE.sidewalk : PALETTE.path);
         this.strokeLine(mask, this.maskScale, road.p, road.w + 2, '#000');
       } else {
         const sidewalk = road.k === 'service' ? 1.5 : 4.5;
-        this.strokeLine(ctx, this.scale, road.p, road.w + sidewalk, PALETTE.sidewalk);
+        this.paintVerge(road, road.k === 'service' ? null : sides?.[i] ?? null);
         this.strokeLine(mask, this.maskScale, road.p, road.w + sidewalk + 3, '#000');
       }
-    }
+    });
     for (const rail of map.rails) this.strokeLine(ctx, this.scale, rail.p, 3, PALETTE.rail);
 
     // Soft shadows: each footprint swept away from the sun.
@@ -122,6 +126,29 @@ export class GroundPainter {
     for (const pond of map.areas) if (pond.k === 'water') this.strokeLine(ctx, scale, pond.p, 2.5, PALETTE.mud, true);
     for (const river of map.waterways) if (!river.d) this.strokeLine(ctx, scale, river.p, river.w, PALETTE.water);
     for (const pond of map.areas) if (pond.k === 'water') this.fillPolygon(ctx, scale, pond.p, PALETTE.water);
+  }
+
+  /**
+   * What's along a street's edges: a sidewalk right behind the curb, nothing but grass (where
+   * the sidewalk is its own path, past a grass strip), or a gravel shoulder out of town.
+   * Service roads (alleys, car parks) keep a thin pale edge.
+   */
+  private paintVerge(road: MapData['roads'][number], sides: StreetSides | null): void {
+    const { ctx, scale } = this;
+    if (!sides) {
+      this.strokeLine(ctx, scale, road.p, road.w + (road.k === 'service' ? 1.5 : 4.5), PALETTE.sidewalk);
+      return;
+    }
+    if (sides.left === 'y' && sides.right === 'y') {
+      this.strokeLine(ctx, scale, road.p, road.w + 4.5, PALETTE.sidewalk);
+      return;
+    }
+    this.strokeLine(ctx, scale, road.p, road.w + 0.6, PALETTE.shoulder);
+    for (const side of [-1, 1] as const) {
+      const kind = side < 0 ? sides.left : sides.right;
+      if (kind === 'y') this.strokeLine(ctx, scale, offsetLine(road.p, road.w / 2 + 1.125, side), 2.25, PALETTE.sidewalk);
+      if (kind === 'n') this.strokeLine(ctx, scale, offsetLine(road.p, road.w / 2 + 0.5, side), 1, PALETTE.shoulder);
+    }
   }
 
   /** Adds a soft round shadow, e.g. under a tree. */
