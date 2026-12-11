@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { crashInto, freshShove, giveWay, honkLoudness, knockOn, reactTo, settle, settled, shaken, SHAKEN_FOR, type PlayerCar } from '../src/drive/traffic';
+import { crashInto, driverFrom, freshShove, giveWay, honkLoudness, knockOn, press, reactTo, settle, settled, shaken, SHAKEN_FOR, type Driver, type Pedals, type PlayerCar } from '../src/drive/traffic';
 
 // A traffic car at the origin heading south (+z): its right is -x.
 const car = { x: 0, z: 0, heading: 0 };
@@ -168,5 +168,80 @@ describe('traffic cars giving way to each other', () => {
 
   it('carries on across once the other car is well past the crossing', () => {
     expect(giveWay(south, { x: 8, z: 10, heading: Math.PI / 2, stopped: false })).toBe(1);
+  });
+});
+
+describe('traffic drivers on the pedals', () => {
+  const quick = driverFrom(0), slow = driverFrom(1);
+  const at = (speed: number): Pedals => ({ speed, noticing: 0, braking: false });
+  /** Seconds of pedals, wanting `forTraffic` and `forYou`; and when the brake lights first came on. */
+  const run = (driver: Driver, forTraffic: number, forYou: number | null, seconds: number, speed = 12) => {
+    let p = at(speed);
+    let lightsOn: number | null = null;
+    for (let step = 0; step < Math.round(seconds * 60); step++) {
+      const t = step / 60;
+      p = press(p, forTraffic, forYou, driver, 1 / 60);
+      if (p.braking && lightsOn === null) lightsOn = t;
+    }
+    return { p, lightsOn };
+  };
+
+  it('notices quickly or slowly, and the slow ones brake firmer', () => {
+    expect(quick.reaction).toBeLessThan(slow.reaction);
+    expect(slow.reaction).toBeLessThanOrEqual(0.5);
+    expect(slow.braking).toBeGreaterThan(quick.braking);
+    expect(quick.pullAway).toBeGreaterThan(slow.pullAway);
+  });
+
+  it('brakes at a steady rate, not easing off, to a stop', () => {
+    // Slowing a little: its own steady rate.
+    expect(run(quick, 11, null, 0.1).p.speed).toBeCloseTo(12 - 0.4, 2);
+    // Well short: harder, but still to a stop, not past it.
+    expect(run(quick, 0, null, 0.1).p.speed).toBeLessThan(12 - 0.4 * 2);
+    expect(run(quick, 0, null, 4).p.speed).toBe(0);
+  });
+
+  it('slows for you only once it notices you, with its brake lights coming on then', () => {
+    expect(run(quick, 12, 0, 1).lightsOn!).toBeCloseTo(0.1, 1);
+    expect(run(slow, 12, 0, 1).lightsOn!).toBeCloseTo(0.5, 1);
+    // Other traffic it has been watching all along: at once.
+    expect(run(slow, 0, null, 1).lightsOn!).toBeLessThan(0.05);
+    // You leaving its way, it forgets you.
+    expect(press({ speed: 12, noticing: 3, braking: true }, 12, null, slow, 1 / 60).noticing).toBe(0);
+  });
+
+  it('keeps its brake lights on while it waits, and off as it pulls away or cruises', () => {
+    expect(run(quick, 0, null, 5).p.braking).toBe(true);
+    expect(run(quick, 0, 12, 5).p.braking).toBe(true);
+    expect(run(quick, 12, null, 2, 0).p.braking).toBe(false);
+    expect(run(quick, 12, null, 2).p.braking).toBe(false);
+    // Easing off the brakes a little doesn't flicker them off.
+    expect(press({ speed: 12, noticing: 0, braking: true }, 11.99, null, quick, 1 / 60).braking).toBe(true);
+    // Lifting off the gas a touch doesn't light them.
+    expect(press(at(12), 11.99, null, quick, 1 / 60).braking).toBe(false);
+  });
+
+  it('pulls away gently', () => {
+    expect(run(quick, 12, null, 1, 0).p.speed).toBeCloseTo(3.2, 1);
+    expect(run(slow, 12, null, 1, 0).p.speed).toBeCloseTo(2, 1);
+  });
+
+  it('stops short of you when you sit in its lane, even if slow to notice', () => {
+    for (const driver of [quick, slow]) {
+      for (const speed of [7, 13]) {
+        let p = at(speed), z = 0;
+        const you = { x: 0, z: 30, heading: 0, speed: 0 };
+        for (let t = 0; t < 10; t += 1 / 60) {
+          const pace = reactTo({ x: 0, z, heading: 0 }, you).pace;
+          p = press(p, speed, pace < 1 ? pace * speed : null, driver, 1 / 60);
+          z += p.speed / 60;
+        }
+        // Sitting still, or as near as matters (the brake lights say it's waiting).
+        expect(p.speed).toBeLessThan(0.3);
+        expect(p.braking).toBe(true);
+        // Two car lengths' middles apart, less a little: never touching.
+        expect(you.z - z).toBeGreaterThan(4.6);
+      }
+    }
   });
 });
