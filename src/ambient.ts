@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BridgeDecks, type Span } from './bridges';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { MapData } from './data';
 import { seededRandom } from './random';
@@ -123,6 +124,8 @@ class Wanderers {
   active = 1;
   /** Whether they give way to each other (the cars do; people just walk). */
   giveWay = false;
+  /** The bridges they cross, so they go over on the deck (set once the bridges are built). */
+  decks: BridgeDecks | null = null;
   /** Whether they lean with the slope of the land (the cars do; people stand up straight). */
   tilt = false;
   /** where each one is: x, y, z, heading and size (0 when hidden), five numbers each */
@@ -204,6 +207,11 @@ class Wanderers {
       return mesh;
     });
     this.colours.forEach((colour, i) => this.meshes[this.look[i]].setColorAt(this.slot[i], colour));
+  }
+
+  /** The ground under them: a bridge deck if they're crossing one, otherwise the land. */
+  private groundAt(x: number, z: number, was: number): number {
+    return this.decks?.at(x, z, was) ?? this.terrain.heightAt(x, z);
   }
 
   private startEdge(w: Walker, from: number, to: number): void {
@@ -316,11 +324,13 @@ class Wanderers {
       const x = ax + (bx - ax) * t - dz * right + (w.shove?.ox ?? 0);
       const z = az + (bz - az) * t + dx * right + (w.shove?.oz ?? 0);
       const heading = w.heading + (w.shove?.turn ?? 0);
+      // Where they were, to tell crossing a bridge from passing under it.
+      const was = this.spots[i * 5 + 1] - this.lift;
       if (this.tilt && i < shown) {
-        const ground = tiltOnGround((gx, gz) => this.terrain.heightAt(gx, gz), x, z, Math.sin(heading), Math.cos(heading), CAR_HALF_LENGTH, CAR_HALF_WIDTH, this.q);
+        const ground = tiltOnGround((gx, gz) => this.groundAt(gx, gz, was), x, z, Math.sin(heading), Math.cos(heading), CAR_HALF_LENGTH, CAR_HALF_WIDTH, this.q);
         this.p.set(x, ground + this.lift, z);
       } else {
-        this.p.set(x, this.terrain.heightAt(x, z) + this.lift, z);
+        this.p.set(x, this.groundAt(x, z, was) + this.lift, z);
         this.q.setFromAxisAngle(this.up, heading);
       }
       // New arrivals grow in, rather than popping into view.
@@ -568,6 +578,10 @@ class CarLights {
 const MAIN_ROAD_PREFERRED = 2;
 
 const CAR_COLOURS = ['#d9d9d9', '#f4f4f4', '#2f3338', '#7d8590', '#a8323e', '#2d5fa8', '#6d7f56', '#c9a24b', '#4a4f57'];
+/** How far above the ground cars and people are drawn. */
+const CAR_LIFT = 0.3;
+const PERSON_LIFT = 0.05;
+
 const CLOTHES = ['#3c6e9f', '#b84a4a', '#4f8a5b', '#d1a43a', '#6b5b95', '#2f3338', '#9fb3c8', '#c46f3c', '#981e32'];
 
 /**
@@ -590,10 +604,10 @@ export class AmbientLife implements ReactiveTraffic {
     const pathNet = new Network(paths);
     streetNet.measure(busyness);
     pathNet.measure(busyness);
-    this.cars = new Wanderers(streetNet, carGeometry(), CAR_COLOURS, carCount, [7, 13], 2.2, 0.3, terrain);
+    this.cars = new Wanderers(streetNet, carGeometry(), CAR_COLOURS, carCount, [7, 13], 2.2, CAR_LIFT, terrain);
     this.cars.giveWay = true;
     this.cars.tilt = true;
-    this.people = new Wanderers(pathNet, personGeometry(), CLOTHES, light ? 80 : 190, [1.0, 1.6], 0.6, 0.05, terrain);
+    this.people = new Wanderers(pathNet, personGeometry(), CLOTHES, light ? 80 : 190, [1.0, 1.6], 0.6, PERSON_LIFT, terrain);
     this.group.add(this.cars.group, this.people.group);
     this.lights = new CarLights(carCount);
     this.group.add(this.lights.points);
@@ -628,6 +642,12 @@ export class AmbientLife implements ReactiveTraffic {
   /** Draws the people with these models (see `peopleModels.ts`) in place of the simple shapes. */
   dressPeople(shapes: THREE.BufferGeometry[]): void {
     if (shapes.length) this.people.dress(shapes);
+  }
+
+  /** Lets the cars and people cross these bridges on their decks (see `bridges.ts`). */
+  useBridges(spans: Span[]): void {
+    this.cars.decks = new BridgeDecks(spans.filter((s) => !s.foot), CAR_LIFT);
+    this.people.decks = new BridgeDecks(spans.filter((s) => s.foot), PERSON_LIFT);
   }
 
   watch(player: PlayerCar | null): void {
