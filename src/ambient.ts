@@ -765,7 +765,8 @@ export function carGeometry(): THREE.BufferGeometry {
 export function personGeometry(): THREE.BufferGeometry {
   const body = new THREE.CylinderGeometry(0.22, 0.28, 1.35, 6).translate(0, 0.68, 0);
   const head = new THREE.IcosahedronGeometry(0.2, 0).translate(0, 1.55, 0);
-  const merged = mergeGeometries([body.toNonIndexed(), head.toNonIndexed()])!;
+  // (The icosahedron head comes without an index already; asking again only logs a warning.)
+  const merged = mergeGeometries([body.toNonIndexed(), head.index ? head.toNonIndexed() : head])!;
   const count = merged.getAttribute('position').count;
   const shade = new Float32Array(count * 3).fill(1);
   const bodyCount = body.toNonIndexed().getAttribute('position').count;

@@ -139,7 +139,9 @@ export function standInShape(kind: TreeKind): TreeShape {
   const conifer = !LEAFY[kind];
   const height = 12, radius = conifer ? 3 : 4;
   const depth = conifer ? 10.5 : 6.5;
-  const crown = (conifer ? new THREE.ConeGeometry(radius, depth, 7) : new THREE.IcosahedronGeometry(1, 0).scale(radius, depth / 2, radius)).toNonIndexed();
+  const shape = conifer ? new THREE.ConeGeometry(radius, depth, 7) : new THREE.IcosahedronGeometry(1, 0).scale(radius, depth / 2, radius);
+  // (The icosahedron comes without an index already; asking again only logs a warning.)
+  const crown = shape.index ? shape.toNonIndexed() : shape;
   const stem = height - depth + 1;
   const trunk = new THREE.CylinderGeometry(0.12, 0.18, stem, 5).translate(0, stem / 2, 0).toNonIndexed();
   paint(crown, '#ffffff');

@@ -359,7 +359,7 @@ function boulderShape(): THREE.BufferGeometry {
 function mergeAll(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const positions: number[] = [];
   for (const part of parts) {
-    const flat = part.toNonIndexed();
+    const flat = part.index ? part.toNonIndexed() : part; // some shapes come without an index already
     positions.push(...(flat.getAttribute('position').array as Float32Array));
   }
   const geometry = new THREE.BufferGeometry();
