@@ -117,7 +117,8 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain): Buil
 }
 
 /** Footprint corners without the repeated closing point, anticlockwise seen from above (north up). */
-function footprint(p: number[]): [number, number][] {
+/** A building's outline as corners, anticlockwise from above, without a repeated closing corner. */
+export function footprint(p: number[]): [number, number][] {
   const ring: [number, number][] = [];
   for (let i = 0; i < p.length; i += 2) ring.push([p[i], p[i + 1]]);
   const [fx, fz] = ring[0], [lx, lz] = ring[ring.length - 1];

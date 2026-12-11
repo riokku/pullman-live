@@ -185,6 +185,8 @@ async function start(): Promise<void> {
   let ambient: AmbientLife | null = null;
   let birds: Birds | null = null;
   let holidays: HolidayDecorations | null = null;
+  /** Each landmark model's roof-edge height by building, once the models have loaded. */
+  let landmarkRoofs: Map<number, number> | null = null;
   afterFirstView.push(
     // Makes tapping buildings quick. The landmark models rebuild it when they arrive.
     () => { if (!buildings.mesh.geometry.boundsTree) buildings.mesh.geometry.computeBoundsTree(); },
@@ -214,6 +216,8 @@ async function start(): Promise<void> {
       holidays = new HolidayDecorations(map.buildings, map.roads, terrain,
         (x, z) => !driveRoads.onRoad(x, z) && driveBuildings.tallestAt(x, z) === 0, lightScale, holidayPreview(location.search));
       scene.add(holidays.group);
+      // If the landmark models are already in, their roofs get lights too (else they follow when the models arrive).
+      if (landmarkRoofs) holidays.lightLandmarks(landmarkRoofs);
       const festive = holidays;
       drive.festive = () => festive;
       if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { holidays });
@@ -673,6 +677,7 @@ async function start(): Promise<void> {
   // Hand-made landmark models load once the map is showing, so they never hold it up.
   import('./landmarkModels')
     .then(({ addLandmarks }) => addLandmarks(buildings, map.buildings, terrain))
+    .then((roofs) => { landmarkRoofs = roofs; holidays?.lightLandmarks(roofs); })
     .catch((err: unknown) => console.error('Landmarks could not load', err));
 }
 

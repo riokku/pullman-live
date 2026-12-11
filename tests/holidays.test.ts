@@ -49,6 +49,16 @@ describe('string lights', () => {
     expect(litBuildings(all, flat, new Set(all.map((_, i) => i)))).toEqual([]);
   });
 
+  it('go on landmark models too once their roof is measured, at the roof edge of the model', () => {
+    const all = Array.from({ length: 40 }, (_, i) => house(i * 30, 0));
+    const roofs = new Map(all.map((_, i) => [i, 111.5]));
+    const lit = litBuildings(all, flat, new Set(all.map((_, i) => i)), roofs);
+    expect(lit.length).toBeGreaterThan(0);
+    expect(lit.every((b) => b.eaves === 111.5)).toBe(true);
+    // The same houses light up as if they were plain blocks: a model doesn't change who decorates.
+    expect(lit.map((b) => b.ring)).toEqual(litBuildings(all, flat).map((b) => b.ring));
+  });
+
   it('hang along the eaves, just outside the walls, sagging a little between hooks', () => {
     const lit = { ring: [[0, 0], [0, 10], [10, 10], [10, 0]] as [number, number][], eaves: 106 };
     const bulbs = eavesBulbs([lit]);
