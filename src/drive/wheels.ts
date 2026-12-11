@@ -28,10 +28,45 @@ export interface Wheel {
  */
 export function takeWheels(car: THREE.BufferGeometry): { body: THREE.BufferGeometry; wheels: Wheel[] } {
   const flat = car.index ? car.toNonIndexed() : car;
+  const found = findWheels(flat);
+  if (found.length === 0) return { body: car, wheels: [] };
+  const taken = new Set(found.flatMap((w) => w.tris));
+  const bodyTris: number[] = [];
+  for (let t = 0; t < flat.getAttribute('position').count / 3; t++) if (!taken.has(t)) bodyTris.push(t);
+  const body = pick(flat, bodyTris, new THREE.Vector3(), true);
+  body.userData = { ...car.userData };
+  const colour = !!flat.getAttribute('color');
+  return {
+    body,
+    wheels: found.map(({ tris, axle, radius, front }) => ({ geometry: pick(flat, tris, axle, colour), x: axle.x, y: axle.y, z: axle.z, radius, front })),
+  };
+}
+
+/**
+ * Marks the wheels of a car drawn as one piece, for the traffic (see `trafficCars.ts`), whose
+ * wheels turn in the graphics card rather than as separate parts: each corner gets `wheelAxle`,
+ * the middle of its wheel's axle and 1 (or all 0s, for the body). Gives the wheels' radius, or 0
+ * if it has none marked (`give` 0 on the tyres and hubcaps).
+ */
+export function markWheelAxles(car: THREE.BufferGeometry): number {
+  const found = car.index ? [] : findWheels(car);
+  const axles = new Float32Array(car.getAttribute('position').count * 4);
+  for (const { tris, axle } of found) {
+    for (const t of tris) for (let k = 0; k < 3; k++) axles.set([axle.x, axle.y, axle.z, 1], (t * 3 + k) * 4);
+  }
+  car.setAttribute('wheelAxle', new THREE.BufferAttribute(axles, 4));
+  return found.length ? found.reduce((sum, w) => sum + w.radius, 0) / found.length : 0;
+}
+
+/**
+ * The wheels of a car (with no index: three corners a triangle), from its triangles marked as
+ * never denting (`give` 0): touching triangles make one piece, and a piece inside a bigger one's
+ * outline (a hubcap in its tyre) joins it.
+ */
+function findWheels(flat: THREE.BufferGeometry): { tris: number[]; axle: THREE.Vector3; radius: number; front: boolean }[] {
   const position = flat.getAttribute('position');
-  const colour = flat.getAttribute('color');
   const give = flat.getAttribute('give');
-  if (!give) return { body: car, wheels: [] };
+  if (!give) return [];
   const triangles = position.count / 3;
   const isWheel = (t: number) => give.getX(t * 3) === 0 && give.getX(t * 3 + 1) === 0 && give.getX(t * 3 + 2) === 0;
 
@@ -58,23 +93,12 @@ export function takeWheels(car: THREE.BufferGeometry): { body: THREE.BufferGeome
     const round = wheels.find((w) => w.box.clone().expandByScalar(0.05).containsPoint(middle));
     if (round) { round.tris.push(...group.tris); round.box.union(group.box); } else wheels.push(group);
   }
-  if (wheels.length === 0) return { body: car, wheels: [] };
-
-  const middleZ = wheels.reduce((sum, w) => sum + (w.box.min.z + w.box.max.z) / 2, 0) / wheels.length;
-  const taken = new Set(wheels.flatMap((w) => w.tris));
-  const bodyTris: number[] = [];
-  for (let t = 0; t < triangles; t++) if (!taken.has(t)) bodyTris.push(t);
-  const body = pick(flat, bodyTris, new THREE.Vector3(), true);
-  body.userData = { ...car.userData };
-  return {
-    body,
-    wheels: wheels.map(({ tris, box }) => {
-      const axle = box.getCenter(new THREE.Vector3());
-      // The axle is level with the tyre's middle, half its height up.
-      const radius = (box.max.y - box.min.y) / 2;
-      return { geometry: pick(flat, tris, axle, !!colour), x: axle.x, y: axle.y, z: axle.z, radius, front: axle.z > middleZ };
-    }),
-  };
+  const middleZ = wheels.reduce((sum, w) => sum + (w.box.min.z + w.box.max.z) / 2, 0) / (wheels.length || 1);
+  return wheels.map(({ tris, box }) => {
+    const axle = box.getCenter(new THREE.Vector3());
+    // The axle is level with the tyre's middle, half its height up.
+    return { tris, axle, radius: (box.max.y - box.min.y) / 2, front: axle.z > middleZ };
+  });
 }
 
 /** A wheel's steering lock: how far (radians, about 30°) the front wheels turn at full steer, standing still... */

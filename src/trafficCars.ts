@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { markWheelAxles } from './drive/wheels';
 import { patchShader } from './shaderPatch';
 
 /**
@@ -21,6 +22,8 @@ export const TRAFFIC_LENGTH = 4.4;
 
 /** Model parts whose material name ends like this take the traffic car's own colour. */
 const PAINT = /_paint$/;
+/** ...and these are the tyres and hubcaps, which turn as the car drives (the same parts `drive/carModels.ts` keeps from denting). */
+const WHEEL = /_(tyre|hub)$/;
 
 /** Downloads the traffic looks, one geometry each, ready for `AmbientLife.dressCars`. */
 export async function loadTrafficLooks(): Promise<THREE.BufferGeometry[]> {
@@ -41,6 +44,7 @@ export function trafficLook(root: THREE.Object3D, leaveOut?: RegExp): THREE.Buff
   const positions: number[] = [];
   const colours: number[] = [];
   const paint: number[] = [];
+  const give: number[] = [];
   const v = new THREE.Vector3();
   const white = new THREE.Color('#ffffff');
   root.updateMatrixWorld(true);
@@ -58,19 +62,43 @@ export function trafficLook(root: THREE.Object3D, leaveOut?: RegExp): THREE.Buff
       positions.push(v.x, v.y, v.z);
       colours.push(colour.r, colour.g, colour.b);
       paint.push(painted ? 1 : 0);
+      give.push(WHEEL.test(material.name) ? 0 : 1);
     }
   });
   const look = new THREE.BufferGeometry();
   look.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   look.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
   look.setAttribute('paint', new THREE.Float32BufferAttribute(paint, 1));
+  look.setAttribute('give', new THREE.Float32BufferAttribute(give, 1));
   look.computeBoundingBox();
   const box = look.boundingBox!;
   const scale = TRAFFIC_LENGTH / (box.max.z - box.min.z);
   look.translate(0, 0, -(box.max.z + box.min.z) / 2).scale(scale, scale, scale);
   look.computeVertexNormals();
   look.computeBoundingBox();
+  // Where each wheel's axle is, so the wheels can turn (see `rollWheels`).
+  look.userData.wheelRadius = markWheelAxles(look);
+  look.deleteAttribute('give');
   return look;
+}
+
+/**
+ * Lets an instanced material turn each instance's wheels: corners with a `wheelAxle` (its wheel's
+ * axle middle, and 1) turn about that axle by the instance's `wheelSpin` (radians, forward is
+ * positive), so all of a car's wheels roll together without being separate parts. Geometry
+ * without wheels should carry `wheelAxle` 0s.
+ */
+export function rollWheels(material: THREE.Material): void {
+  patchShader(material, 'roll-wheels', (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 wheelAxle;\nattribute float wheelSpin;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        if (wheelAxle.w > 0.5) {
+          vec3 fromAxle = transformed - wheelAxle.xyz;
+          float c = cos(wheelSpin), s = sin(wheelSpin);
+          transformed = wheelAxle.xyz + vec3(fromAxle.x, fromAxle.y * c - fromAxle.z * s, fromAxle.y * s + fromAxle.z * c);
+        }`);
+  });
 }
 
 /**

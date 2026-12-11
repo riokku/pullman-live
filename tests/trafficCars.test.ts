@@ -1,5 +1,7 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { describe, expect, it } from 'vitest';
 import { TRAFFIC_LENGTH, TRAFFIC_LOOKS, trafficLook } from '../src/trafficCars';
 
@@ -40,5 +42,44 @@ describe('traffic cars', () => {
     expect(box.max.z - box.min.z).toBeCloseTo(TRAFFIC_LENGTH);
     expect(box.max.z + box.min.z).toBeCloseTo(0); // centred front to back
     expect(box.min.y).toBeCloseTo(0); // wheels still on the ground
+  });
+
+  it('marks each wheel\'s axle on every traffic model, so its wheels can turn', async () => {
+    await MeshoptDecoder.ready;
+    for (const { model: url, leaveOut } of TRAFFIC_LOOKS) {
+      const file = readFileSync(`public/${url}`);
+      const data = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
+      const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) =>
+        new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(data, '', resolve, reject));
+      const look = trafficLook(gltf.scene, leaveOut);
+      const axles = look.getAttribute('wheelAxle');
+      const position = look.getAttribute('position');
+      // Four different axles, each a wheel's radius up, and every wheel corner within a wheel of its axle.
+      const found = new Set<string>();
+      let wheelCorners = 0;
+      for (let v = 0; v < axles.count; v++) {
+        if (axles.getW(v) === 0) continue;
+        wheelCorners++;
+        found.add(`${axles.getX(v).toFixed(3)},${axles.getY(v).toFixed(3)},${axles.getZ(v).toFixed(3)}`);
+        const away = Math.hypot(position.getY(v) - axles.getY(v), position.getZ(v) - axles.getZ(v));
+        expect(away, url).toBeLessThanOrEqual(look.userData.wheelRadius * 1.15);
+      }
+      expect(found.size, url).toBe(4);
+      expect(wheelCorners, url).toBeGreaterThan(100);
+      expect(wheelCorners, url).toBeLessThan(axles.count / 2);
+      for (const axle of found) expect(Number(axle.split(',')[1]), url).toBeCloseTo(look.userData.wheelRadius, 1);
+      expect(look.userData.wheelRadius, url).toBeGreaterThan(0.25);
+      expect(look.userData.wheelRadius, url).toBeLessThan(0.5);
+      // The marking used to find them isn't kept.
+      expect(look.getAttribute('give'), url).toBeUndefined();
+    }
+  });
+
+  it('gives a model with no tyres no wheels to turn', () => {
+    const plain = new THREE.Group();
+    plain.add(new THREE.Mesh(new THREE.BoxGeometry(2, 1, 5), new THREE.MeshStandardMaterial({ name: 'van_paint' })));
+    const look = trafficLook(plain);
+    expect(look.userData.wheelRadius).toBe(0);
+    expect(Array.from(look.getAttribute('wheelAxle').array as ArrayLike<number>).every((a) => a === 0)).toBe(true);
   });
 });
