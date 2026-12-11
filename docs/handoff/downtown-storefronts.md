@@ -1,7 +1,7 @@
 # Hand-off: downtown storefronts (December 2026)
 
 Notes for picking this work up in a new Claude Code session, on any PC. To start one, open the repo and say:
-"Read docs/handoff/downtown-storefronts.md and carry on with the next downtown block."
+"Read docs/handoff/downtown-storefronts.md and carry on with the downtown work."
 
 ## Where things stand
 
@@ -9,10 +9,11 @@ Two PCs work on this. **Before starting a block, `git fetch` and check `main` an
 
 - **Merged:** blocks 1 (#205), 2 (#206), 3 (#212), 4 (#213) and 5 (#215, the first with real shop signs).
 - **Merged:** block 6a (#227) and block 6b (#229).
-- **On the map:** blocks 1 to 6a (list PR #230) and block 6b (`claude/downtown-block-6b-rows`). String lights hang on the models in December (#231).
+- **On the map:** blocks 1 to 6a (list PR #230) and block 6b (#232). String lights hang on the models in December (#231).
 - **Chris's choice:** hand-model *every* downtown building individually. He turned down one kit for all of them, and he turned down doing only the named ones.
-- **Still to do, in this order:**
-  1. Real signs for blocks 1–4 (Chris, 11 December: "later, after block 6").
+- **Signs for blocks 1–4 (11 December):** done in four sign PRs: #234 (Neill's, Chérie Amour, DREGS), #235 (Rico's, Hi-Tek, Shiki, RTOP), #236 (Grand's west side: Mini Hot Pot, Poppy Salon, O-Ramen, the Cordova) and #237 (south side of Main: B&L Bicycles, J&H Printing, Saunders, Northwest Engraving, Brused Books, Black Cypress). Signs that couldn't be read in the photos were left off, and changing marquee messages are left blank.
+- **Some model names are one building off.** The sign PRs put each sign where the photos show it: Hi-Tek's sign is on `grand_buff_brick_shop`, Shiki's on `hitek_nails`, and `main_grey_shop` is really Northwest Engraving Service.
+- **Still to do:** nothing for downtown. Ask Chris what comes next.
 - The stems and map positions of blocks 3–5 are in their PRs. Each `.blend` also holds its script, whose header line gives the map position (`map x, z = ...`).
 
 ## How the downtown PRs work (Chris's rules)
