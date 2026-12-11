@@ -42,6 +42,7 @@ as an app that opens without a connection.
 | People models (five walkers with different skin tones, hair and clothes; each walker's top in their own colour) | Modelled for this project in Blender; source in `assets/people/`, listed in `assets/LICENSES.csv` | CC0 1.0 |
 | Bus stop models (a stop sign, and a glass shelter at the dozen busiest stops) | Modelled for this project in Blender; source in `assets/stops/`, listed in `assets/LICENSES.csv` | CC0 1.0 |
 | Bus model (a generic low-floor city bus, painted in each route's colour; no transit logos) | Modelled for this project in Blender; source in `assets/buses/`, listed in `assets/LICENSES.csv` | CC0 1.0 |
+| Bridge parts (railings, decks, end blocks and piers, laid along every bridge in the map data) | Modelled for this project in Blender; source in `assets/bridges/`, listed in `assets/LICENSES.csv` | CC0 1.0 |
 | Landmark models (Bryan Hall, Martin Stadium) | Modelled for this project in Blender; sources in `assets/landmarks/`, listed in `assets/LICENSES.csv` | CC0 1.0 |
 | Drive mode car models (taxi, hatchback, pickup and tractor) | Modelled for this project in Blender; sources in `assets/cars/`, listed in `assets/LICENSES.csv` | CC0 1.0 |
 | Drive mode street things (fence, mailbox, wheelie bin, street sign and cone) | Modelled for this project in Blender; source in `assets/street/`, listed in `assets/LICENSES.csv` | CC0 1.0 |

@@ -8,6 +8,7 @@ import { GroundPainter } from './ground';
 import { PALETTE } from './palette';
 import { PlacePins } from './places';
 import { buildRoads } from './roads';
+import { bridgeSpans, buildBridges, loadBridgePieces, withRoadBridges } from './bridges';
 import { Terrain } from './terrain';
 import { BusLayer } from './transit/buses';
 import { plantTrees, reshapeTrees, treeSpots, type TreeData } from './trees';
@@ -118,6 +119,14 @@ async function start(): Promise<void> {
   const roads = buildRoads(map, terrain);
   roads.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
   scene.add(roads);
+  // The bridges' Blender parts laid along every bridge, once they've downloaded.
+  const bridges = bridgeSpans(map, (x, z) => terrain.heightAt(x, z));
+  const bridgesBuilt = loadBridgePieces().then((pieces) => {
+    const mesh = buildBridges(bridges, pieces, (x, z) => terrain.heightAt(x, z));
+    mesh.castShadow = mesh.receiveShadow = QUALITY.sunShadows;
+    scene.add(mesh);
+  });
+  bridgesBuilt.catch((err: unknown) => console.error('The bridge models could not load; keeping the flat bridges', err));
   const buildings = buildBuildings(map.buildings, terrain);
   scene.add(buildings.mesh);
 
@@ -166,6 +175,8 @@ async function start(): Promise<void> {
       scene.add(ambient.group);
       // Then the car models in place of the simple boxes, once they've downloaded.
       const life = ambient;
+      // Once the bridges are there, cars and people cross on their decks.
+      bridgesBuilt.then(() => life.useBridges(bridges)).catch(() => {});
       loadTrafficLooks().then((looks) => life.dressCars(looks))
         .catch((err: unknown) => console.error('The traffic car models could not load; keeping the simple shapes', err));
       loadPeopleLooks().then((looks) => life.dressPeople(looks))
@@ -191,7 +202,8 @@ async function start(): Promise<void> {
   const places = new PlacePins(map.places, terrain);
   scene.add(places.mesh);
 
-  const buses = new BusLayer(transit, terrain);
+  // Buses and their route lines go over the road bridges on the deck.
+  const buses = new BusLayer(transit, withRoadBridges(terrain, bridges));
   scene.add(buses.group);
 
   // Start looking over downtown toward the WSU campus.
