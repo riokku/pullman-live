@@ -5,7 +5,6 @@ import type { MapData } from './data';
 import { seededRandom } from './random';
 import { tiltOnGround } from './groundTilt';
 import { Busyness, crowdShare, drawsOf, pickWeighted } from './busyness';
-import { DRIFT_NEAR, driftLasts, driftOffset, driftTurn, newDrift, startsDrift, type Drift } from './drive/wander';
 import { lightBrakes, paintByInstance, rollWheels } from './trafficCars';
 import { ALONGSIDE, BACK_IN_AHEAD, GIVE_UP_WITHIN, HURRIED_SHARE, HURRIED_SPEED, meetHeadOn, passOffset, passSpeed, ROOM_AHEAD, STILL_MOVING, sidewaysTurn, startPass, stepPass, wantsToPass, type Pass } from './drive/overtake';
 import { DRIFT_NEAR, driftLasts, driftOffset, driftTurn, newDrift, startsDrift, type Drift } from './drive/wander';
@@ -201,7 +200,6 @@ class Wanderers {
       const to = net.next[from][Math.floor(this.rand() * net.next[from].length)];
       const w: Walker = {
         from, to, along: 0, length: 0, speed: speed[0] + this.rand() * (speed[1] - speed[0]), heading: 0, age: 1,
-        pace: 1, aside: 0, drifted: 0, driftTurn: 0, honkAfter: 0, pitch: 0.85 + this.rand() * 0.3, dozy: false, away: true,
         pace: 1, aside: 0, drifted: 0, driftTurn: 0, across: 0, acrossTurn: 0, passLimit: Infinity, honkAfter: 0, pitch: 0.85 + this.rand() * 0.3, dozy: false, away: true,
         driver: driverFrom(this.rand()), noticing: 0, braking: false,
       };
@@ -767,7 +765,8 @@ export function carGeometry(): THREE.BufferGeometry {
 export function personGeometry(): THREE.BufferGeometry {
   const body = new THREE.CylinderGeometry(0.22, 0.28, 1.35, 6).translate(0, 0.68, 0);
   const head = new THREE.IcosahedronGeometry(0.2, 0).translate(0, 1.55, 0);
-  const merged = mergeGeometries([body.toNonIndexed(), head.toNonIndexed()])!;
+  // (The icosahedron head comes without an index already; asking again only logs a warning.)
+  const merged = mergeGeometries([body.toNonIndexed(), head.index ? head.toNonIndexed() : head])!;
   const count = merged.getAttribute('position').count;
   const shade = new Float32Array(count * 3).fill(1);
   const bodyCount = body.toNonIndexed().getAttribute('position').count;
