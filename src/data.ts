@@ -10,6 +10,21 @@ export interface MapRoad {
   p: FlatPoints;
   n?: string;
   b?: 1;
+  /**
+   * Which sides of a street have a sidewalk, as OpenStreetMap tags it, left then right looking
+   * along the way: y (beside the curb), s (its own path, with grass between), n (none), ? (not tagged).
+   */
+  sw?: string;
+  /** 1 for a path that's a sidewalk */
+  f?: 1;
+}
+
+/** A wall, fence or hedge OpenStreetMap lists: chain-link fence, other fence, wall, retaining wall or hedge. */
+export interface MapBarrier {
+  k: 'chain' | 'fence' | 'wall' | 'retaining' | 'hedge';
+  p: FlatPoints;
+  /** height (m), when tagged */
+  h?: number;
 }
 
 export interface MapBuilding {
@@ -54,6 +69,7 @@ export interface MapData {
   waterways: MapWaterway[];
   rails: { p: FlatPoints }[];
   places: MapPlace[];
+  barriers?: MapBarrier[];
 }
 
 export interface TerrainInfo {

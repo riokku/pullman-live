@@ -10,7 +10,7 @@ Runs in any modern browser, on phones and computers. Built with Three.js.
 
 Also: a trip planner, search (shops, buildings, stops and bus routes, showing which shops are open, when each stop's next bus comes and, after Near me, how far a walk each is), "open now" filters, nearby stops (with when to leave to catch the next bus; once Near me has found you, every stop's card says how long the walk is and when to leave too, and shop and building cards say how far a walk they are), a guided tour,
 share links (including a link to the bus you're on, so someone can watch your ride; the browser tab is named after what's open, too), "My stops" (save the stops you use, kept on your device, and marked with a gold star on the map and in each route's list of stops, and listed first in the arrivals list), last-bus times on every stop (and, once they've stopped, when the first bus comes), live next-bus times down each route's stop list, real day and night with the sun in the right place, seasons and
-snow, holiday decorations by date (in December, string lights that glow after dark, snowmen and a big lit tree downtown; preview with `?holiday=december`; in drive mode snowmen burst into snow and the tree rocks when you bump it), the South Fork of the Palouse River, its creeks and ponds drawn to match photos of them (murky grey-green water drifting downstream, willow brush along the banks that changes with the seasons, basalt boulders along the downtown Riverwalk, ice in snowy weather; see `docs/decisions/0006-waterways.md`), street names, made-up traffic and people for atmosphere (busy downtown, on campus and round the shops, quieter on the streets of houses; see `docs/decisions/0005-busy-and-quiet-areas.md`), route buttons that dim when a route isn't running (and open a card listing the route's buses out now, with where each is and whether it's late), keyboard
+snow, holiday decorations by date (in December, string lights that glow after dark, snowmen and a big lit tree downtown; preview with `?holiday=december`; in drive mode snowmen burst into snow and the tree rocks when you bump it), the South Fork of the Palouse River, its creeks and ponds drawn to match photos of them (murky grey-green water drifting downstream, willow brush along the banks that changes with the seasons, basalt boulders along the downtown Riverwalk, ice in snowy weather; see `docs/decisions/0006-waterways.md`), curbs along town streets with sidewalks where they really are and gravel shoulders on country roads, plus the fences, walls, retaining walls and hedges in the map data (see `docs/decisions/0007-curbs-sidewalks-walls.md`), street names, made-up traffic and people for atmosphere (busy downtown, on campus and round the shops, quieter on the streets of houses; see `docs/decisions/0005-busy-and-quiet-areas.md`), route buttons that dim when a route isn't running (and open a card listing the route's buses out now, with where each is and whether it's late), keyboard
 controls, a plain arrivals list for screen readers, live weather (rain, snow,
 fog and clouds from Pullman's airport weather station), and it can be installed
 as an app that opens without a connection.
@@ -101,9 +101,12 @@ create and approve pull requests" (Settings → Actions → General) must be on.
 ```
 src/            The map (runs in the browser)
   terrain.ts      Ground mesh from the height grid
-  ground.ts       Painted ground: fields, parks, river banks, sidewalks, soft shadows
+  ground.ts       Painted ground: fields, parks, river banks, sidewalks, shoulders, soft shadows
   water.ts        The river, creeks and ponds, the willow brush on their banks and the Riverwalk's boulders
   roads.ts        Streets
+  curbs.ts        Curbs, and which side of each street has a sidewalk
+  walls.ts        Fences, walls, retaining walls and hedges
+  lines.ts, extrude.ts   Helpers for things laid along a line (offsets, nearby lookups, swept shapes)
   buildings.ts    Buildings, with pitched roofs on houses
   landmarks.ts    Which buildings use a hand-made model instead of a block
   landmarkModels.ts  Loads those models after the map appears and adds them to the buildings

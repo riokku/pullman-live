@@ -4,6 +4,7 @@
 import { writeFile, mkdir, readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { AREA, toLocal } from './area.mjs';
+import { sidewalkSides } from './sidewalks.mjs';
 
 const CACHE_DIR = 'tools/.cache/osm';
 const TILES_X = 6;
@@ -109,6 +110,13 @@ const ROAD_KINDS = {
   footway: ['path', 2], path: ['path', 2], pedestrian: ['path', 5], cycleway: ['path', 2.5], steps: ['path', 2], track: ['path', 3],
 };
 
+/**
+ * Walls, fences and hedges OpenStreetMap lists. Pullman's mapped fences are round sports fields,
+ * yards and utility sites; most say nothing about their type, so they're drawn as chain-link,
+ * the commonest kind there (a fence that names another type is drawn as a plain fence).
+ */
+const BARRIER_KINDS = { fence: 'chain', wall: 'wall', retaining_wall: 'retaining', hedge: 'hedge' };
+
 function footprintArea(geometry) {
   let sum = 0;
   const pts = geometry.map((g) => toLocal(g.lat, g.lon));
@@ -185,7 +193,7 @@ function centroid(geometry) {
 }
 
 const osm = await loadOsm();
-const roads = [], buildings = [], areas = [], waterways = [], rails = [], places = [];
+const roads = [], buildings = [], areas = [], waterways = [], rails = [], places = [], barriers = [];
 
 for (const el of osm.elements) {
   const tags = el.tags ?? {};
@@ -203,6 +211,12 @@ for (const el of osm.elements) {
     continue;
   }
   if (!el.geometry) continue;
+  // A wall, fence or hedge (a fence can also be the edge of a mapped area, so this doesn't stop here).
+  if (BARRIER_KINDS[tags.barrier] && el.geometry.length >= 2) {
+    const kind = tags.barrier === 'fence' && tags.fence_type && tags.fence_type !== 'chain_link' ? 'fence' : BARRIER_KINDS[tags.barrier];
+    const height = parseFloat(tags.height);
+    barriers.push({ k: kind, p: flatPoints(el.geometry), ...(height > 0 && height < 6 && { h: height }) });
+  }
   if (tags.building) {
     const b = { p: flatPoints(el.geometry), h: round(buildingHeight(tags, footprintArea(el.geometry))), k: tags.building };
     if (tags.name) b.n = tags.name;
@@ -218,7 +232,12 @@ for (const el of osm.elements) {
   } else if (tags.highway && ROAD_KINDS[tags.highway]) {
     const [kind, width] = ROAD_KINDS[tags.highway];
     if (tags.area === 'yes') continue;
-    roads.push({ k: kind, w: tags.lanes ? Math.max(width, parseFloat(tags.lanes) * 3.4) : width, p: flatPoints(el.geometry), ...(tags.name && { n: tags.name }), ...(tags.bridge === 'yes' && { b: 1 }) });
+    const sides = kind === 'major' || kind === 'minor' ? sidewalkSides(tags) : undefined;
+    roads.push({
+      k: kind, w: tags.lanes ? Math.max(width, parseFloat(tags.lanes) * 3.4) : width, p: flatPoints(el.geometry),
+      ...(tags.name && { n: tags.name }), ...(tags.bridge === 'yes' && { b: 1 }),
+      ...(sides && { sw: sides }), ...(tags.footway === 'sidewalk' && { f: 1 }),
+    });
   } else if (tags.waterway === 'river' || tags.waterway === 'stream') {
     // Stretches piped under roads and car parks (culverts) can't be seen.
     if (tags.tunnel && tags.tunnel !== 'no') continue;
@@ -236,6 +255,6 @@ for (const el of osm.elements) {
 }
 
 await mkdir('public/data', { recursive: true });
-const out = { attribution: '© OpenStreetMap contributors', roads, buildings, areas, waterways, rails, places };
+const out = { attribution: '© OpenStreetMap contributors', roads, buildings, areas, waterways, rails, places, barriers };
 await writeFile('public/data/map.json', JSON.stringify(out));
-console.log(`roads ${roads.length}, buildings ${buildings.length}, areas ${areas.length}, waterways ${waterways.length}, rails ${rails.length}, places ${places.length}`);
+console.log(`roads ${roads.length}, buildings ${buildings.length}, areas ${areas.length}, waterways ${waterways.length}, rails ${rails.length}, places ${places.length}, barriers ${barriers.length}`);
