@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import type { BuildingLayer } from './buildings';
+import { footprint, type BuildingLayer } from './buildings';
 import type { MapBuilding } from './data';
 import { landmarkBuildings, LANDMARKS } from './landmarks';
 import type { Terrain } from './terrain';
@@ -12,7 +12,7 @@ import type { Terrain } from './terrain';
  * `buildBuildings` left out. Joining them to that mesh keeps the town one draw call, and tapping
  * and highlighting a landmark work exactly as they do for any other building.
  */
-export async function addLandmarks(layer: BuildingLayer, buildings: MapBuilding[], terrain: Terrain): Promise<void> {
+export async function addLandmarks(layer: BuildingLayer, buildings: MapBuilding[], terrain: Terrain): Promise<Map<number, number>> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const replaced = landmarkBuildings(buildings);
   const parts = await Promise.all(LANDMARKS.map(async (landmark, i): Promise<LandmarkPart | null> => {
@@ -26,8 +26,49 @@ export async function addLandmarks(layer: BuildingLayer, buildings: MapBuilding[
     return { index, ...flattenModel(model) };
   }));
   // All at once: each addition copies the whole town's buildings, so one copy instead of one per landmark.
-  appendTriangles(layer, parts.filter((p): p is LandmarkPart => p !== null));
+  const placed = parts.filter((p): p is LandmarkPart => p !== null);
+  appendTriangles(layer, placed);
   layer.mesh.geometry.computeBoundsTree();
+  // Where each model's roof edge is, for the December string lights.
+  const roofs = new Map<number, number>();
+  for (const part of placed) {
+    const roof = roofEdge(part.positions, footprint(buildings[part.index].p));
+    if (roof !== null) roofs.set(part.index, roof);
+  }
+  return roofs;
+}
+
+/** A vertex counts as on a wall's top edge within this distance of the outline, sideways (metres). */
+const ROOF_EDGE_REACH = 0.6;
+
+/**
+ * How high a model's roof edge is: along each wall of the outline, the top of the model there,
+ * then the middle of those by wall length (a weighted median). So a tower, a chimney or a sign
+ * on one wall doesn't lift the whole roof line. Null if no part of the model reaches the outline.
+ */
+export function roofEdge(positions: ArrayLike<number>, ring: [number, number][]): number | null {
+  const walls: { top: number; length: number }[] = [];
+  for (let i = 0; i < ring.length; i++) {
+    const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
+    const length = Math.hypot(x1 - x0, z1 - z0);
+    if (length < 0.01) continue;
+    let top = -Infinity;
+    for (let v = 0; v < positions.length; v += 3) {
+      const x = positions[v], y = positions[v + 1], z = positions[v + 2];
+      const t = Math.min(Math.max(((x - x0) * (x1 - x0) + (z - z0) * (z1 - z0)) / (length * length), 0), 1);
+      if (y > top && Math.hypot(x - (x0 + (x1 - x0) * t), z - (z0 + (z1 - z0) * t)) <= ROOF_EDGE_REACH) top = y;
+    }
+    if (top > -Infinity) walls.push({ top, length });
+  }
+  if (walls.length === 0) return null;
+  walls.sort((a, b) => a.top - b.top);
+  const half = walls.reduce((sum, w) => sum + w.length, 0) / 2;
+  let along = 0;
+  for (const wall of walls) {
+    along += wall.length;
+    if (along >= half) return wall.top;
+  }
+  return walls[walls.length - 1].top;
 }
 
 /** The lowest ground under a footprint's corners, so the model never floats on a slope. */

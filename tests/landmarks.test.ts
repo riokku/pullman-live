@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { BuildingLayer } from '../src/buildings';
-import { appendTriangles, lowestGround } from '../src/landmarkModels';
+import { appendTriangles, lowestGround, roofEdge } from '../src/landmarkModels';
 import type { MapBuilding } from '../src/data';
 import { landmarkBuildings, LANDMARKS, outlineCentre, type Landmark } from '../src/landmarks';
 
@@ -110,5 +110,30 @@ describe('landmarks', () => {
       expect(existsSync(new URL(`../public/${landmark.model}`, import.meta.url)), landmark.model).toBe(true);
     });
     expect(new Set(replaced).size).toBe(LANDMARKS.length);
+  });
+});
+
+describe("a landmark model's roof edge", () => {
+  const square: [number, number][] = [[0, 0], [0, 10], [10, 10], [10, 0]];
+  /** A box model over the square, its top at `top`, as corner points. */
+  const box = (top: number) => [0, 0, 0, 10, 0, 0, 10, 0, 10, 0, 0, 10, 0, top, 0, 10, top, 0, 10, top, 10, 0, top, 10];
+
+  it('is the top of the walls', () => {
+    expect(roofEdge(box(8), square)).toBe(8);
+  });
+
+  it('is not lifted by a tower on one corner', () => {
+    const long: [number, number][] = [[0, 0], [0, 10], [30, 10], [30, 0]];
+    const body = [0, 8, 0, 0, 8, 10, 30, 8, 10, 30, 8, 0];
+    const tower = [0, 14, 0, 3, 14, 0, 0, 14, 3];
+    expect(roofEdge([...body, ...tower], long)).toBe(8);
+  });
+
+  it('leaves out roof units in the middle, away from the walls', () => {
+    expect(roofEdge([...box(8), 5, 12, 5], square)).toBe(8);
+  });
+
+  it('is unknown when no part of the model reaches the outline', () => {
+    expect(roofEdge([50, 3, 50], square)).toBeNull();
   });
 });

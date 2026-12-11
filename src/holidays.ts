@@ -77,17 +77,22 @@ export interface LitBuilding {
   eaves: number;
 }
 
-/** Which buildings put lights up: about half the houses and most downtown shops, the same ones every year. Landmark models are left alone. */
-export function litBuildings(buildings: readonly MapBuilding[], terrain: Pick<Terrain, 'heightAt'>, skip: ReadonlySet<number> = new Set()): LitBuilding[] {
+/**
+ * Which buildings put lights up: about half the houses and most downtown shops, the same ones every year.
+ * Buildings in `skip` (landmark models) are left out unless `roofs` gives the height of their model's
+ * roof edge, so the lights hang on the model's own roof line rather than the plain block's.
+ */
+export function litBuildings(buildings: readonly MapBuilding[], terrain: Pick<Terrain, 'heightAt'>, skip: ReadonlySet<number> = new Set(),
+  roofs: ReadonlyMap<number, number> = new Map()): LitBuilding[] {
   const lit: LitBuilding[] = [];
   buildings.forEach((building, index) => {
-    if (skip.has(index)) return;
+    if (skip.has(index) && !roofs.has(index)) return;
     const shop = building.k === 'retail';
     if (!shop && building.k !== 'house' && building.k !== 'detached' && building.k !== 'semidetached_house' && building.k !== 'residential') return;
     const chance = (hashString(`lights:${building.p.slice(0, 4).join(',')}`) % 1000) / 1000;
     if (chance >= (shop ? SHOPS_LIT : HOUSES_LIT)) return;
     const shape = eavesOf(building, terrain as Terrain);
-    if (shape) lit.push({ ring: shape.ring, eaves: shape.eaves });
+    if (shape) lit.push({ ring: shape.ring, eaves: roofs.get(index) ?? shape.eaves });
   });
   return lit;
 }
@@ -325,6 +330,9 @@ export class HolidayDecorations implements FestiveThings {
   private built = false;
   private holiday: Holiday | null = null;
   private checkedAt = -Infinity;
+  /** Landmark models' roof-edge heights, by building, once the models have loaded. */
+  private roofs: ReadonlyMap<number, number> = new Map();
+  private eavesLights: THREE.Points | null = null;
 
   /**
    * `clear(x, z)` says if a spot is open ground (no road, no building), for snowmen and the tree.
@@ -375,6 +383,15 @@ export class HolidayDecorations implements FestiveThings {
     this.leanRate -= 0.15 + 0.4 * strength;
   }
 
+  /**
+   * The landmark models have loaded: string lights go on them too, along each model's roof edge.
+   * The snowmen stay where they were, so they never jump about.
+   */
+  lightLandmarks(roofs: ReadonlyMap<number, number>): void {
+    this.roofs = roofs;
+    if (this.built) this.hangEavesLights();
+  }
+
   putBack(): void {
     if (!this.snowmen) return;
     for (const i of this.down) this.placeSnowman(i);
@@ -406,6 +423,19 @@ export class HolidayDecorations implements FestiveThings {
     tree.quaternion.setFromAxisAngle(this.leanAxis, this.lean);
   }
 
+  /** The string lights on every lit building, landmark models included once their roofs are known. */
+  private hangEavesLights(): void {
+    if (this.eavesLights) {
+      this.group.remove(this.eavesLights);
+      this.eavesLights.geometry.dispose();
+      (this.eavesLights.material as THREE.Material).dispose();
+    }
+    const lit = litBuildings(this.buildings, this.terrain, new Set(landmarkBuildings([...this.buildings])), this.roofs);
+    const eaves = this.eavesLights = bulbPoints(eavesBulbs(lit), this.night, this.scale, 0.22);
+    eaves.name = 'holiday-lights';
+    this.group.add(eaves);
+  }
+
   private placeSnowman(i: number): void {
     const s = this.spots[i];
     this.snowmen!.setMatrixAt(i, this.m.compose(
@@ -418,9 +448,7 @@ export class HolidayDecorations implements FestiveThings {
   private build(): void {
     this.built = true;
     const lit = litBuildings(this.buildings, this.terrain, new Set(landmarkBuildings([...this.buildings])));
-    const eaves = bulbPoints(eavesBulbs(lit), this.night, this.scale, 0.22);
-    eaves.name = 'holiday-lights';
-    this.group.add(eaves);
+    this.hangEavesLights();
 
     const spots = this.spots = snowmanSpots(lit, this.clear);
     const snowmen = this.snowmen = new THREE.InstancedMesh(snowmanShape(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), Math.max(1, spots.length));
