@@ -116,3 +116,20 @@ Chris wants an arcade driving game inside our 3D Pullman, in the spirit of the "
   - Brakes are per car and a bit softer, as Chris chose (`braking` in `cars.ts`): from 30 mph the hatchback stops in about 6 m, the taxi 7 m and the pickup 8.5 m; the tractor has the softest brakes, about 6.5 m from its 25 mph top speed. Snow still halves them.
   - Measured after: full-lock circles at 30 mph are 28 m across in the hatchback, 32 m in the taxi and 37 m in the pickup (the tractor never reaches 30 mph; at 20 mph its circle is 26 m across), and twice as wide on snow. The taxi no longer drives exactly like the very first car, as its corners and brakes changed too.
   - Seeing a car run wide (Chris's next pick). Until now you could only hear it. Well past its grip (`scrubbing` in `car.ts`: from 15% past, fully from 50% past), the **front** tyres, the ones that give up first, leave lighter scuff marks on the road (a second, fainter set of tyre marks), puff small wisps of tyre smoke (dust on grass, spray on a wet or snowy road), and the body leans up to about 1.5° further out of the turn. A gentle bend taken a touch too fast shows nothing, so the marks mean "too fast for this corner". A drift's dark marks and billowing smoke from the back tyres are unchanged.
+- Faster drivers (Chris's third pick from "smarter traffic near you", after brake lights and lane wanderers): some traffic drives quicker and overtakes slower cars, so the roads feel busier and less orderly.
+  - The rules are in `src/drive/overtake.ts`. About 1 in 7 cars (`HURRIED_SHARE`) is in a hurry, driving at 30 to 37 mph where the rest drive at 16 to 29 mph.
+  - A hurried car passes a car in front of it (or you) only when:
+    - it is at least 2 m/s faster;
+    - the car in front is still moving (not queueing);
+    - it is 5 to 22 m behind;
+    - there's room in front of the slower car to pull back into;
+    - there's enough straight road before a junction or bend for the whole pass (`straightAhead` in `ambient.ts` follows the road through its bends of under about 12°);
+    - the other side of the road is clear for the pass plus however far a car coming the other way would cover meanwhile.
+  - It pulls out across to the other side of the road over 1.6 s, passes, and pulls back in once 9 m past and with its lane clear, turning slightly as it moves across. If an oncoming car comes within 70 m, the straight runs out, or the car it's passing slows to a crawl, it gives up and pulls back in. If a car is alongside, it brakes to drop back behind it first.
+  - Two cars that meet head-on in a lane (one out passing) both brake to a stop 9 m apart rather than drive through each other. A car stuck out there for 4 s with no way back in squeezes back in anyway, so traffic never jams for good.
+  - Hurried drivers are always looking, never the ones who don't look and bump into other cars (see above), so bumps are a little rarer than before.
+  - Measured over 10 minutes of traffic, sped through:
+    - At midday: about 50 passes, 1 in 6 given up.
+    - At rush hour: 110 to 160 passes. No jams: the longest any car waited was 7 s, against 8 s before. Cars bunched within 3 m of each other no more than before.
+    - A passing car came within about 3 m of another car about twice in 10 minutes, both times pulling back in behind a car it had given up passing, never head-on.
+  - Screenshot: `docs/screenshots/faster-drivers/pair.jpg`.
