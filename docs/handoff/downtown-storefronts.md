@@ -1,0 +1,120 @@
+# Hand-off: downtown storefronts (December 2026)
+
+Notes for picking this work up in a new Claude Code session, on any PC. To start one, open the repo and say:
+"Read docs/handoff/downtown-storefronts.md and carry on with the next downtown block."
+
+## Where things stand
+
+- **Done and merged:** buses, bus stops, people, bridges (#202). Landmarks can now stand in for buildings with no name, found by where they stand (#203).
+- **Open, waiting for Chris to merge:**
+  - #205: block 1, the north side of Main from Grand to Kamiaken (7 buildings).
+  - #206: block 2, the north-west corner of Grand and Main (7 buildings).
+- **Chris's choice:** hand-model *every* downtown building individually. He turned down one kit for all of them, and he turned down doing only the named ones.
+- **Still to do:** blocks 3–6 below. After them comes one **list PR** that puts every downtown building on the map.
+
+## How the downtown PRs work (Chris's rules)
+
+- Each block PR carries only `assets/landmarks/<stem>.blend`, `public/models/landmarks/<stem>.glb` and `docs/screenshots/<folder>/`. **No** rows in `src/landmarks.ts` or `assets/LICENSES.csv`; those all go in the final list PR, so the block PRs never conflict with each other.
+- Every PR is based on `main`, never on another open branch. Chris merges as-is and doesn't check the base.
+- Never merge anything; Chris merges.
+- No shop signs, names or logos on buildings.
+- Detail scales with size.
+- Each PR body has before/after pictures and ends with **How to test**.
+- Blender scripts in `tools/blender/` are never committed (that folder isn't in git). See "Getting the Blender scripts back" below.
+
+## The final list PR
+
+For each building, add one row to `LANDMARKS` in `src/landmarks.ts`:
+
+```ts
+{ note: 'Neill\'s Coffee & Ice Cream', model: 'models/landmarks/neills_coffee.glb', x: -287.63, z: 119.38, rotationDegrees: 0 },
+```
+
+- Unnamed buildings use `note` instead of `name`. The landmark then finds its building by standing within 1 m of the outline's centre.
+- Named ones (Hinrichs Trading Company, Market on Main, Porchlight Pizza, Subway, Beasley Realty, Esser Sandberg & Boyd, Market Square, Via Family Chiropractic) use `name`.
+- Add the matching two rows per model to `assets/LICENSES.csv`, copying the pattern of earlier landmark rows.
+
+Buildings modelled so far (stem, map x, z):
+
+| Stem | x | z | Note |
+| --- | --- | --- | --- |
+| main_grand_corner_shop | -313.27 | 126.32 | Corner shop at Main and Grand |
+| creative_image_studio | -305.25 | 126.75 | Creative Image Portrait Design |
+| main_red_brick_block | -297.84 | 119.08 | Red-brick block on Main |
+| neills_coffee | -287.63 | 119.38 | Neill's Coffee & Ice Cream |
+| neills_flowers | -273.25 | 120.13 | Neill's Flowers and Pullman Vision Source |
+| main_north_shop | -257.66 | 117.88 | Shop on Main by Kamiaken |
+| dregs_block | -249.96 | 106.7 | DREGS, Pups & Cups and Helen's Rental |
+| shiki_corner | -335.21 | 119.21 | Shiki Sushi |
+| hitek_nails | -328.4 | 110.1 | Hi-Tek Nails & Tanning |
+| grand_buff_brick_shop | -325.03 | 105 | Buff-brick shop on Grand |
+| ricos | -319.54 | 116.92 | Rico's |
+| regional_theatre_palouse | -317.22 | 99.7 | Regional Theatre of the Palouse |
+| grand_false_front_shop | -311.57 | 89.57 | False-front shop on Grand |
+| grand_brick_offices | -299.06 | 88.81 | Brick offices on Grand |
+
+## Blocks still to do (map x, z, tenants from map data)
+
+**Block 3: Grand Avenue north of Main (west side, up to Olsen)**
+-389.42,113.1 (Palouse Country Candy) · -380.6,110.57 (Mandarin House) · -377.32,105.42 · -376.35,95.95 · -371.65,88.45 (Poppy Salon) · -369.98,81.56 · -362.8,76.68 · -359.8,60.45 · -346.23,68.13
+
+**Block 4: the south side of Main, Grand to Kamiaken**
+-329,166.56 · -312.4,178.51 (Etsi Bravo; The Black Cypress) · -299.25,170.5 (B & L Bicycles) · -293.2,170.88 (J & H Printing) · -287.92,177.45 (Saunders Interiors) · -281.63,178.2 (Pizza Perfection; Northwest Engraving) · -269.48,182.87 (Brused Books) · -261,180.93
+
+**Block 5: Grand Avenue south of Main, and Paradise Street**
+-376.18,195.95 · -371.75,183.18 (Palouse Hills Computing) · -364.58,166.48 · -383.36,208.24 (Rancho Viejo) · -400.98,236.26 (Northwest Auto Parts) · -424.75,191.93 (Larissa's Apron etc.) · -434.75,207.27 (My Office Bar & Grill) · -442.2,218.75 (JJ's Garage) · -448.38,228.22 · -454.45,239.1 · -410.65,156.97 (named "Market Square") · -458.58,131.1
+
+**Block 6: east of Kamiaken**
+-247.49,200.31 (Glassphemy; Noshies) · -247.05,215.38 ("Hinrichs Trading Company") · -202.08,129.23 ("Market on Main") · -191.3,124 · -186.7,84.86 ("Porchlight Pizza") · -178.8,118.53 · -168.42,186.67 (Sugar Babe Bakery; Scusi) · -161.92,116.56 (Identity Salon) · -152.22,130.9 (Mela) · plus the named Subway (-31,141), Beasley Realty (-1,192) and Esser, Sandberg & Boyd (13,138) further east.
+
+Already modelled earlier and not to be redone: Town Centre, U.S. Bank, Muse on Main, BellTower, Brelsford Visitor Center, Old City Hall, Paradise Creek, Neill Public Library and the police station.
+
+## How each building is made
+
+1. **Outline and ground:** `node tools/landmark-footprint.mjs --at x,z --json` gives the outline in Blender coordinates (X east, Y north, metres from the centre). `--grid 4` gives the ground grid as `{"step","x0","y0","rows"}`.
+2. **Per-building script** `tools/blender/<stem>_part.py`. It starts with `OUTLINE = ...`, `GROUND = ...` and `NAME = '<stem>'`, then builds the model with `Builder` `b` (body) and `w` (windows), and ends:
+   ```python
+   body = b.build(NAME, coll, M)
+   windows = w.build(NAME + '_windows', coll, M)
+   add_guides(OUTLINE, NAME, GROUND)
+   ```
+   Find which wall faces the street by number. Walls are edges of `ccw(OUTLINE)`, edge i runs from point i to i+1, and "out" is to the right.
+3. **Build:** in Blender, run the text of `landmark_helpers.py + common_part.py + storefront_kit.py + <stem>_part.py` joined together. Store it in the .blend as a Text named `<stem>.py`, and **remove other buildings' texts first**.
+4. **Export:** select the building's collection and export a GLB (Y up, no normals or UVs, apply modifiers) to `public/models/landmarks/<stem>.raw.glb`. Save a copy of the scene to `assets/landmarks/<stem>.blend`. Then run `npx -y @gltf-transform/cli meshopt <stem>.raw.glb <stem>.glb` and delete the raw file.
+5. **Check on the map:** add the rows to `src/landmarks.ts` locally (don't commit them), then run the dev server (`pullman-live` in `.claude/launch.json`, port 5173; the first load takes 3–4 minutes).
+   - Wait for `window.pullman`. Set the time to midday with `pullman.timeControl.slider` (value 750, then dispatch `input`).
+   - Move the camera with `pullman.camera` / `pullman.controls` and `pullman.terrain.heightAt(x, z)`.
+   - Take before/after screenshots, then `git checkout src/landmarks.ts`.
+
+### The storefront kit (`storefront_kit.py`)
+
+The kit's functions, all working on wall `i` of the ring:
+- `wall`
+- `quad`
+- `stick` (a box hugging the wall)
+- `shopfront` (windows between piers, doors)
+- `awning` (fabric, or `flat=True` metal canopy)
+- `cornice`
+- `band` (sign board without words, painted strip)
+- `upper_windows`
+- `parapet`
+- `rooftop_box`
+- `mullions`
+- `back_wall` (alley door, step, hood, vent)
+- `corbels`
+- `pilasters`
+- `zigzag`
+- `downspout`
+
+### Getting the Blender scripts back on a new PC
+
+`tools/blender/` is not in git. Every storefront `.blend` in `assets/landmarks/` (from #205 and #206) holds its complete build script in Blender's Text Editor: helpers, kit and the building's part, joined together.
+
+To get the kit back, open one of those `.blend` files (for example `ricos.blend`). Copy the text between the line `# --- downtown storefront kit` and the building's `# --- <title> ---` header into a new `tools/blender/storefront_kit.py`.
+
+`landmark_helpers.py` and `common_part.py` can be recovered the same way: they are the first two parts of that text.
+
+## Small known things
+
+- The `.blend` files in #205 also carry the other six block-1 scripts as extra texts. This is harmless; just clean them up if one of those buildings is ever rebuilt.
+- Google Street View links opened by code often come up black. The satellite view at about 150 m is reliable for roofs and layout. A Street View panorama opened via `maps.google.com/maps?layer=c&cbll=LAT,LON` usually works once.
