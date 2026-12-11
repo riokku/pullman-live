@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { CAR_MODELS, flattenCar } from '../src/drive/carModels';
 import { carShape } from '../src/drive/carShapes';
 import { CARS, type CarKind } from '../src/drive/cars';
-import { STILL_WHEELS, takeWheels, turnWheels, type WheelDriving } from '../src/drive/wheels';
+import { settleOnWheels, STILL_WHEELS, takeWheels, turnWheels, type Contact, type WheelDriving } from '../src/drive/wheels';
 
 async function model(kind: CarKind): Promise<THREE.BufferGeometry> {
   await MeshoptDecoder.ready;
@@ -120,5 +120,54 @@ describe('turning the wheels', () => {
     expect(slow.steer).toBeLessThan(-0.4);
     expect(fast.steer).toBeCloseTo(slow.steer * (1 + 1 / 25) / 2, 2);
     expect(turnWheels(STILL_WHEELS, { ...driving, steer: -1 }, 0.4, 0.4, 0.1).steer).toBeGreaterThan(0);
+  });
+});
+
+describe('sitting the car on its wheels', () => {
+  // A taxi's wheels: 0.9 m either side, 1.55 m in front of and behind its middle.
+  const taxi: Contact[] = [
+    { x: 0.9, z: 1.55, front: true }, { x: -0.9, z: 1.55, front: true },
+    { x: 0.9, z: -1.55, front: false }, { x: -0.9, z: -1.55, front: false },
+  ];
+  /** Where a wheel at `c` touches the ground, if the car sits as `s` says (small tilts). */
+  const wheelBottom = (s: ReturnType<typeof settleOnWheels>, c: Contact, i: number) =>
+    s.height - c.z * Math.tan(s.pitch) + c.x * Math.tan(s.roll) + s.springs[i];
+
+  it('sits level on level ground, at the ground\'s height', () => {
+    const s = settleOnWheels(() => 3.3, 10, 20, 0.7, taxi);
+    expect(s.height).toBeCloseTo(3.3);
+    expect(s.pitch).toBeCloseTo(0);
+    expect(s.roll).toBeCloseTo(0);
+    for (const spring of s.springs) expect(spring).toBeCloseTo(0);
+  });
+
+  it('tilts nose up on a hill with every wheel on the ground', () => {
+    // Facing +z, up a 10% slope.
+    const s = settleOnWheels((_, z) => z * 0.1, 0, 0, 0, taxi);
+    expect(s.height).toBeCloseTo(0);
+    expect(s.pitch).toBeCloseTo(-Math.atan(0.1));
+    taxi.forEach((c, i) => expect(wheelBottom(s, c, i)).toBeCloseTo(c.z * 0.1, 2));
+  });
+
+  it('sits its wheels on the ground over a crest, rather than sinking its middle to an average', () => {
+    // A ridge across the road: the middle is 0.3 m higher than where the wheels are.
+    const crest = (_: number, z: number) => -0.3 * (z / 1.55) ** 2;
+    const s = settleOnWheels(crest, 0, 0, 0, taxi);
+    expect(s.height).toBeCloseTo(-0.3);
+    for (const spring of s.springs) expect(spring).toBeCloseTo(0);
+  });
+
+  it('lets each wheel\'s spring reach a bump under it', () => {
+    // A 10 cm kerb under the front left wheel only.
+    const kerb = (x: number, z: number) => (x > 0.5 && z > 1 ? 0.1 : 0);
+    const s = settleOnWheels(kerb, 0, 0, 0, taxi);
+    taxi.forEach((c, i) => expect(wheelBottom(s, c, i)).toBeCloseTo(kerb(c.x, c.z), 2));
+  });
+
+  it('turns with the car: a wheel\'s spot follows the heading', () => {
+    // Facing +x (heading 90°), a slope rising towards +x lifts the nose.
+    const s = settleOnWheels((x) => x * 0.2, 0, 0, Math.PI / 2, taxi);
+    expect(s.pitch).toBeCloseTo(-Math.atan(0.2));
+    expect(s.roll).toBeCloseTo(0);
   });
 });

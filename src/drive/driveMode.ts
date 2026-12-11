@@ -20,7 +20,8 @@ import { keptAfter, meet, PROPS } from './smashables';
 import { carOf, CARS, type CarInfo, type CarKind } from './cars';
 import { carParts, carShape, type CarParts } from './carShapes';
 import { CAR_MODELS, loadCarModel } from './carModels';
-import { STILL_WHEELS, takeWheels, turnWheels, type Wheel, type WheelTurn } from './wheels';
+import { RoadTops } from './roadTops';
+import { settleOnWheels, STILL_WHEELS, takeWheels, turnWheels, type Contact, type Wheel, type WheelTurn } from './wheels';
 import { CarDamage, smokiness, type Hurt } from './damage';
 import { Debris } from './debris';
 import type { Scenery, Thing } from './scenery';
@@ -90,6 +91,11 @@ const MOST_LEAN = 0.07;
 const MOST_DIP = 0.055;
 /** ...and settles this quickly (per second). */
 const SETTLE = 9;
+/** Where a car with no wheels found sits on the ground: four corners, a little in from a car's (metres; left and front are +). */
+const STAND_IN_CONTACTS: Contact[] = [
+  { x: 0.9, z: 1.5, front: true }, { x: -0.9, z: 1.5, front: true },
+  { x: 0.9, z: -1.5, front: false }, { x: -0.9, z: -1.5, front: false },
+];
 /** In a jump the wheels hang this far (metres) below where they sit on the ground. */
 const WHEEL_DROOP = 0.1;
 /** Scraping along a wall faster than this (m/s) throws sparks and grinds. */
@@ -219,10 +225,16 @@ export class DriveMode {
   private readonly wheelRig = new THREE.Group();
   private wheelParts: { wheel: Wheel; mesh: THREE.Mesh }[] = [];
   private wheelTurn: WheelTurn = STILL_WHEELS;
+  /** The streets as drawn (set by the map), and the top of them for the wheels, worked out the first time someone drives. */
+  drawnRoads: THREE.Object3D | null = null;
+  private roadTops: RoadTops | null = null;
   /** Where the back wheels are on the car you're in: how far behind its middle, and how far either side. Tyre marks and smoke come from there. */
   private backWheels = { axle: REAR_AXLE, track: WHEEL_TRACK };
   /** How far the wheels hang below the body (metres): they drop a little in a jump and settle back on landing. */
   private droop = 0;
+  /** Where the wheels touch the ground, and how far each one's spring is stretched (+) or squashed (-) to reach it. */
+  private contacts: Contact[] = STAND_IN_CONTACTS;
+  private springs: number[] = [];
   private readonly panel: HTMLElement;
   private readonly pad: HTMLElement;
   private readonly speedo: HTMLElement;
@@ -370,6 +382,8 @@ export class DriveMode {
     if (!spot) return false;
     this.car = { x: spot.x, z: spot.z, heading: spot.heading, speed: 0 };
     this.height = Infinity;
+    const asphalt = this.drawnRoads?.getObjectByName('asphalt');
+    if (!this.roadTops && asphalt instanceof THREE.Mesh) this.roadTops = new RoadTops(asphalt.geometry);
     this.air = grounded(0);
     this.active = true;
     this.controls.enabled = false;
@@ -841,7 +855,10 @@ export class DriveMode {
   /** Takes off over crests, flies and lands (see `air.ts`), with a thump, a shake and a little lost speed on landing. */
   private fly(dt: number): void {
     const { x, z, heading, speed } = this.car;
-    const step = stepAir(this.air, x, z, Math.sin(heading), Math.cos(heading), speed, dt, (gx, gz) => this.groundAt(gx, gz));
+    // Jumps follow the shape of the land, at the height of the road surface where the car is, so
+    // rolling off the edge of a road's strip (which floats a little above the land) is never a take-off.
+    const lift = this.groundAt(x, z) - this.landAt(x, z);
+    const step = stepAir(this.air, x, z, Math.sin(heading), Math.cos(heading), speed, dt, (gx, gz) => this.landAt(gx, gz) + lift);
     this.air = step.air;
     const landed = step.landed;
     if (!landed || landed.airtime < NOTICEABLE_AIR) return;
@@ -860,7 +877,13 @@ export class DriveMode {
   }
 
   /** The ground under the car: a bridge deck if it's driving over one, otherwise the land. */
+  /** The height of whatever the car drives on here: the top of the road as drawn (which floats a little above the land), or the land itself. */
   private groundAt(x: number, z: number): number {
+    return this.roadTops?.at(x, z, this.height) ?? this.landAt(x, z);
+  }
+
+  /** The land here, or the slope of a bridge deck, without the road's strip on top. */
+  private landAt(x: number, z: number): number {
     return this.roads.bridgeDeckAt(x, z, this.height) ?? this.terrain.heightAt(x, z);
   }
 
@@ -908,6 +931,8 @@ export class DriveMode {
       this.wheelRig.add(mesh);
       return { wheel, mesh };
     });
+    this.contacts = wheels.length === 0 ? STAND_IN_CONTACTS : wheels.map((w) => ({ x: w.x, z: w.z, front: w.front }));
+    this.springs = [];
     const back = wheels.filter((w) => !w.front);
     this.backWheels = back.length === 0 ? { axle: REAR_AXLE, track: WHEEL_TRACK } : {
       axle: -back.reduce((sum, w) => sum + w.z, 0) / back.length,
@@ -924,8 +949,8 @@ export class DriveMode {
   /** Rolls and steers each wheel, hanging it `droop` below where it sits on the ground. */
   private placeWheels(): void {
     const { front, back, steer } = this.wheelTurn;
-    for (const { wheel, mesh } of this.wheelParts) {
-      mesh.position.set(wheel.x, wheel.y - this.droop, wheel.z);
+    for (const [i, { wheel, mesh }] of this.wheelParts.entries()) {
+      mesh.position.set(wheel.x, wheel.y + (this.springs[i] ?? 0) - this.droop, wheel.z);
       mesh.rotation.set(wheel.front ? front : back, wheel.front ? steer : 0, 0);
     }
   }
@@ -942,16 +967,17 @@ export class DriveMode {
       this.mesh.rotation.copy(this.euler);
       this.wheelRig.position.copy(this.mesh.position);
       this.wheelRig.rotation.copy(this.euler);
+      this.springs = [];
       this.placeWheels();
       return;
     }
-    const fx = Math.sin(heading), fz = Math.cos(heading);
-    const h = (along: number, across: number) => this.groundAt(x + fx * along + fz * across, z + fz * along - fx * across);
-    const front = h(2, 0), back = h(-2, 0), left = h(0, 1), right = h(0, -1);
-    this.height = (front + back + left + right) / 4;
-    this.pitch = Math.atan2(back - front, 4);
+    // Each wheel sits on the road (or grass) under it.
+    const settled = settleOnWheels((gx, gz) => this.groundAt(gx, gz), x, z, heading, this.contacts);
+    this.height = settled.height;
+    this.pitch = settled.pitch;
+    this.springs = settled.springs;
     this.mesh.position.set(x, this.height, z);
-    const roll = Math.atan2(left - right, 2);
+    const roll = settled.roll;
     // The wheels follow the ground; the body leans and dips on top of them.
     this.wheelRig.position.copy(this.mesh.position);
     this.wheelRig.rotation.set(this.pitch, heading, roll, 'YXZ');

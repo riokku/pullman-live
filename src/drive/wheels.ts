@@ -142,6 +142,53 @@ export function turnWheels(was: WheelTurn, car: WheelDriving, frontRadius: numbe
   };
 }
 
+/** A wheel's spring lets it reach this far (metres) up or down to touch the ground under it. */
+const SPRING = 0.15;
+
+/** Where the car's wheels touch the ground, `x` across (left +) and `z` along (front +) from its middle. */
+export interface Contact { x: number; z: number; front: boolean }
+
+/** How the car sits on its wheels: its middle's height, its tilt, and how far each wheel's spring is stretched (+) or squashed (-). */
+export interface Settled {
+  height: number;
+  /** nose up is negative (the car's rotation about its across axis) */
+  pitch: number;
+  /** left side up is positive */
+  roll: number;
+  springs: number[];
+}
+
+/**
+ * Sits a car at (`x`, `z`), facing `heading`, on its wheels: the ground is
+ * found under each wheel, the car tilts to the front and back pair's average
+ * and the left and right side's, and each wheel's spring takes up what's left
+ * (a twisted road, a kerb under one wheel), so every wheel touches the ground.
+ */
+export function settleOnWheels(groundAt: (x: number, z: number) => number, x: number, z: number, heading: number, contacts: readonly Contact[]): Settled {
+  const fx = Math.sin(heading), fz = Math.cos(heading);
+  const heights = contacts.map((c) => groundAt(x + c.z * fx + c.x * fz, z + c.z * fz - c.x * fx));
+  const mean = (pick: (c: Contact) => boolean, of: (c: Contact, i: number) => number) => {
+    let sum = 0, n = 0;
+    contacts.forEach((c, i) => { if (pick(c)) { sum += of(c, i); n++; } });
+    return n ? sum / n : 0;
+  };
+  const front = (c: Contact) => c.front, back = (c: Contact) => !c.front;
+  const left = (c: Contact) => c.x > 0, right = (c: Contact) => c.x <= 0;
+  const zf = mean(front, (c) => c.z), zb = mean(back, (c) => c.z);
+  const xl = mean(left, (c) => c.x), xr = mean(right, (c) => c.x);
+  const hf = mean(front, (_, i) => heights[i]), hb = mean(back, (_, i) => heights[i]);
+  const hl = mean(left, (_, i) => heights[i]), hr = mean(right, (_, i) => heights[i]);
+  const slopeAlong = zf > zb ? (hf - hb) / (zf - zb) : 0;
+  const slopeAcross = xl > xr ? (hl - hr) / (xl - xr) : 0;
+  // The middle's height, on the plane through the wheels.
+  const height = mean(() => true, (c, i) => heights[i] - c.z * slopeAlong - c.x * slopeAcross);
+  const springs = contacts.map((c, i) => {
+    const plane = height + c.z * slopeAlong + c.x * slopeAcross;
+    return Math.min(SPRING, Math.max(-SPRING, heights[i] - plane));
+  });
+  return { height, pitch: -Math.atan(slopeAlong), roll: Math.atan(slopeAcross), springs };
+}
+
 /** The triangles `tris` of `from`, moved so `centre` is the origin, with their colours (and their `give`, for the body). */
 function pick(from: THREE.BufferGeometry, tris: number[], centre: THREE.Vector3, keepGive: boolean): THREE.BufferGeometry {
   const out = new THREE.BufferGeometry();
