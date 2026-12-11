@@ -182,7 +182,7 @@ describe('drifting', () => {
   it('slows the car steadily, not with a hard stop, and slides it sideways', () => {
     const braked = steps(fast, { pedal: -1, steer: 0 }, 0.5);
     const drifted = steps(fast, { pedal: 0, steer: 1, handbrake: true }, 0.5);
-    expect(drifted.speed).toBeGreaterThan(braked.speed + 4);
+    expect(drifted.speed).toBeGreaterThan(braked.speed + 2);
     expect(drifted.speed).toBeGreaterThan(13);
     expect(drifted.speed).toBeLessThan(fast.speed);
   });

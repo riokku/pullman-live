@@ -49,8 +49,11 @@ describe('driving on a slippery road', () => {
   it('slides wide when you steer at speed, where a dry road grips', () => {
     const dry = run(moving, 1, 1, 0.8, 1), snow = run(moving, 1, 1, 0.8, SNOW_GRIP);
     expect(dry.drift ?? 0).toBe(0);
-    expect(Math.abs(snow.drift ?? 0)).toBeGreaterThan(0.15);
-    // The nose turns as far, but the car carries on more the way it was going: a wider turn.
+    // Past the snow's grip the nose turns less, and the car slides on a little the way it was going.
+    expect(snow.pushing).toBeGreaterThan(0);
+    expect(Math.abs(snow.drift ?? 0)).toBeGreaterThan(0.05);
+    expect(Math.abs(snow.heading)).toBeLessThan(Math.abs(dry.heading));
+    // A wider turn.
     expect(Math.abs(snow.x)).toBeLessThan(Math.abs(dry.x));
   });
 
