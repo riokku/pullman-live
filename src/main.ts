@@ -395,6 +395,8 @@ async function start(): Promise<void> {
     // The same as tapping Near me (it asks for your location the first time).
     n: () => nearButton.click(),
     N: () => nearButton.click(),
+    b: () => hud.toggleRouteLines(),
+    B: () => hud.toggleRouteLines(),
     '?': () => hud.openKeyboardHelp(MAP_KEYS),
   });
   keyboard.onMove = () => follower.stop();
