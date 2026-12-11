@@ -58,6 +58,7 @@ import type { VehicleCircle } from './drive/traffic';
 import { passengerSpots } from './drive/places';
 import { HolidayDecorations, holidayPreview } from './holidays';
 import { connectedPads, PadReader } from './drive/gamepad';
+import { modeForLink, StartScreen } from './startScreen';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -72,6 +73,8 @@ const loadingText = document.getElementById('loading-text')!;
 const say = (text: string) => { loadingText.textContent = text; };
 
 async function start(): Promise<void> {
+  // The start screen: shown first (its choices work while the town loads), and again whenever someone leaves the map or the game.
+  const startScreen = new StartScreen(document.getElementById('loading')!);
   const canvas = document.getElementById('scene') as HTMLCanvasElement;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY.pixelRatio));
@@ -385,7 +388,7 @@ async function start(): Promise<void> {
   // Keyboard: move the map with keys, plus a list of every stop's arrivals for screen readers.
   const openArrivals = () => hud.openArrivalsList();
   const openMyStops = () => hud.openMyStops();
-  const keyboard = new KeyboardMap(controls, camera, () => tour.running, {
+  const mapShortcuts: Record<string, () => void> = {
     l: openArrivals,
     L: openArrivals,
     m: openMyStops,
@@ -396,7 +399,10 @@ async function start(): Promise<void> {
     n: () => nearButton.click(),
     N: () => nearButton.click(),
     '?': () => hud.openKeyboardHelp(MAP_KEYS),
-  });
+  };
+  // The map's keys do nothing while the start screen is up.
+  for (const [key, action] of Object.entries(mapShortcuts)) mapShortcuts[key] = () => { if (!startScreen.open) action(); };
+  const keyboard = new KeyboardMap(controls, camera, () => tour.running || startScreen.open, mapShortcuts);
   keyboard.onMove = () => follower.stop();
   document.getElementById('skip-arrivals')!.addEventListener('click', openArrivals);
   document.getElementById('list-button')!.addEventListener('click', openArrivals);
@@ -410,7 +416,7 @@ async function start(): Promise<void> {
   hud.myStops.onChange = showMyStopsButton;
   showMyStopsButton();
   myStopsButton.addEventListener('click', openMyStops);
-  // Drive mode, the driving game: opened by the Drive button or the #drive link.
+  // Drive mode, the driving game: opened from the start screen or the #drive link.
   const driveRoads = new RoadIndex(map.roads, (x, z) => terrain.heightAt(x, z));
   const driveBuildings = new BuildingIndex(map.buildings);
   const drive = new DriveMode(scene, camera, controls, terrain, driveRoads, driveBuildings);
@@ -458,25 +464,49 @@ async function start(): Promise<void> {
   drive.reactive = () => ambient;
   /** What the weather has done to the road: snow and rain make it slippery. */
   const roadNow = () => surfaceFor(weather.look.precipitation, weather.look.intensity, seasons.snow);
+  // The driving game and the live map are kept apart: the game hides the map's own marks
+  // (shop pins, route lines, saved stars, arrival tags), and the map has no way into the game
+  // but the start screen.
+  const showMapMarks = (shown: boolean) => {
+    places.mesh.visible = shown;
+    planLayer.group.visible = shown;
+    buses.showMapMarks(shown);
+  };
   const startDriving = () => {
     follower.stop();
     hud.close();
+    showMapMarks(false);
     drive.scenery = sceneryForDriving();
     drive.surface = roadNow();
-    drive.start();
+    if (!drive.start()) showMapMarks(true);
   };
-  document.getElementById('drive-button')!.addEventListener('click', startDriving);
-  // On the map, Menu / Options on a game controller starts driving too (in drive mode, the controller drives: see gamepad.ts).
-  const mapPad = new PadReader();
+  startScreen.onChoose = (mode) => {
+    if (mode === 'drive') startDriving();
+  };
+  const backToStart = () => {
+    follower.stop();
+    hud.close();
+    startScreen.show();
+  };
+  document.getElementById('home-button')!.addEventListener('click', backToStart);
+  // On the start screen, Menu / Options on a game controller starts the driving game (in drive mode, the controller drives: see gamepad.ts).
+  const startPad = new PadReader();
+  // Leaving for a link (say, someone opens a shared stop mid-game) goes to that link, not the start screen.
+  let leavingForLink = false;
   drive.onStop = () => {
     if (location.hash === '#drive') history.replaceState(null, '', location.pathname + location.search);
+    showMapMarks(true);
+    if (!leavingForLink) startScreen.show();
   };
   const openLink = () => {
     if (location.hash === '#drive') {
+      startScreen.hide();
       startDriving();
       return;
     }
+    leavingForLink = true;
     drive.stop();
+    leavingForLink = false;
     const shared = links.parse(location.hash);
     if (!shared) return;
     if (shared.kind === 'tour') { tour.start(); return; }
@@ -593,7 +623,7 @@ async function start(): Promise<void> {
       drive.surface = roadNow();
       drive.update(dt);
     } else {
-      if (mapPad.read(connectedPads())?.actions.includes('start')) startDriving();
+      if (startPad.read(connectedPads())?.actions.includes('start') && startScreen.open) startScreen.choose('drive');
       keyboard.update(dt);
       follower.beforeControls(dt);
       controls.update();
@@ -623,8 +653,13 @@ async function start(): Promise<void> {
   // off the main thread).
   say('Almost there…');
   await renderer.compileAsync(scene, camera).catch(() => undefined);
-  document.getElementById('loading')!.classList.add('done');
-  openLink();
+  // A shared link (or #drive) goes straight where it points; otherwise the start screen offers the way in.
+  if (modeForLink(location.hash)) {
+    startScreen.hide();
+    openLink();
+  } else {
+    startScreen.ready();
+  }
 
   // Hand-made landmark models load once the map is showing, so they never hold it up.
   import('./landmarkModels')

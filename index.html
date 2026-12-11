@@ -32,7 +32,7 @@
       <button class="action-pill" id="plan-button" type="button" title="Plan a trip by bus (P)">Plan a trip</button>
       <button class="action-pill secondary" id="near-button" type="button" title="The bus stops closest to you (N)">Near me</button>
       <button class="action-pill plain" id="tour-button" type="button">Take a tour</button>
-      <button class="action-pill plain" id="drive-button" type="button" title="Drive a car around Pullman and pick up passengers (or press Menu / Options on a game controller)">🚗 Drive</button>
+      <button class="action-pill plain" id="home-button" type="button" title="Back to the start screen, to switch to the driving game">☰ Menu</button>
       <button class="action-pill plain" id="my-stops-button" type="button" title="Your saved stops and their next buses (M)" hidden>★ My stops</button>
       <button class="action-pill plain" id="list-button" type="button" title="Every stop and its next buses, as a list (L)">Arrivals list</button>
       <button class="alerts-pill" id="alerts-pill" type="button" hidden></button>
@@ -54,10 +54,23 @@
       Elevation: USGS 3DEP lidar · Weather: National Weather Service
     </footer>
 
-    <div class="loading" id="loading">
+    <div class="loading" id="loading" role="dialog" aria-labelledby="start-title">
       <div class="loading-box">
-        <h1>Pullman Live</h1>
-        <p id="loading-text">Loading the hills…</p>
+        <h1 id="start-title">Pullman Live</h1>
+        <p class="start-tagline">An unofficial 3D Pullman. Where to?</p>
+        <div class="start-choices">
+          <button class="start-choice" type="button" data-mode="map">
+            <span class="start-icon" aria-hidden="true">🚌</span>
+            <span class="start-name">Live map</span>
+            <span class="start-what">Buses in real time, arrivals, trip planning, shops and places</span>
+          </button>
+          <button class="start-choice" type="button" data-mode="drive">
+            <span class="start-icon" aria-hidden="true">🚗</span>
+            <span class="start-name">Driving game</span>
+            <span class="start-what">Drive around town, pick up passengers, smash a few fences</span>
+          </button>
+        </div>
+        <p id="loading-text" role="status">Loading the hills…</p>
       </div>
     </div>
 

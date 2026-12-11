@@ -247,6 +247,8 @@ export class BusLayer {
   private readonly routeById = new Map<string, TransitRoute>();
   private readonly tripById = new Map<string, number>();
   private readonly routeMeshes = new Map<string, THREE.Mesh>();
+  /** The coloured route lines, together, so the driving game can hide them all at once. */
+  private readonly routeLineRoot = new THREE.Group();
   private readonly buses = new Map<string, Bus>();
   private readonly busRoot = new THREE.Group();
   private readonly trailRoot = new THREE.Group();
@@ -280,7 +282,16 @@ export class BusLayer {
     this.scaleStops(null);
     this.starRoot.name = 'saved-stops';
     this.tagRoot.name = 'arrival-tags';
-    this.group.add(this.stopMesh, this.stopDetails, this.trailRoot, this.busRoot, this.starRoot, this.tagRoot);
+    this.routeLineRoot.name = 'route-lines';
+    this.group.add(this.routeLineRoot, this.stopMesh, this.stopDetails, this.trailRoot, this.busRoot, this.starRoot, this.tagRoot);
+  }
+
+  /**
+   * Shows or hides what only belongs on the live map: the route lines, saved-stop stars and arrival
+   * tags. The buses, stop signs and shelters stay, as they're really there.
+   */
+  showMapMarks(shown: boolean): void {
+    this.routeLineRoot.visible = this.starRoot.visible = this.tagRoot.visible = shown;
   }
 
   get routes(): TransitRoute[] {
@@ -562,7 +573,7 @@ export class BusLayer {
       mesh.name = `route:${route.id}`;
       mesh.renderOrder = 1;
       this.routeMeshes.set(route.id, mesh);
-      this.group.add(mesh);
+      this.routeLineRoot.add(mesh);
     }
   }
 
