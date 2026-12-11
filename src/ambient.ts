@@ -5,10 +5,9 @@ import type { MapData } from './data';
 import { seededRandom } from './random';
 import { tiltOnGround } from './groundTilt';
 import { Busyness, crowdShare, drawsOf, pickWeighted } from './busyness';
-import { paintByInstance, rollWheels } from './trafficCars';
+import { lightBrakes, paintByInstance, rollWheels } from './trafficCars';
 import { ALONGSIDE, BACK_IN_AHEAD, GIVE_UP_WITHIN, HURRIED_SHARE, HURRIED_SPEED, meetHeadOn, passOffset, passSpeed, ROOM_AHEAD, STILL_MOVING, sidewaysTurn, startPass, stepPass, wantsToPass, type Pass } from './drive/overtake';
 import { DRIFT_NEAR, driftLasts, driftOffset, driftTurn, newDrift, startsDrift, type Drift } from './drive/wander';
-import { lightBrakes, paintByInstance, rollWheels } from './trafficCars';
 import type { Terrain } from './terrain';
 import { driverFrom, freshShove, giveWay, knockOn, press, reactTo, settle, settled, shaken, type Crash, type Driver, type Honk, type PlayerCar, type ReactiveTraffic, type Shove } from './drive/traffic';
 
@@ -201,9 +200,7 @@ class Wanderers {
       const to = net.next[from][Math.floor(this.rand() * net.next[from].length)];
       const w: Walker = {
         from, to, along: 0, length: 0, speed: speed[0] + this.rand() * (speed[1] - speed[0]), heading: 0, age: 1,
-        pace: 1, aside: 0, across: 0, acrossTurn: 0, passLimit: Infinity, honkAfter: 0, pitch: 0.85 + this.rand() * 0.3, dozy: false, away: true,
-        pace: 1, aside: 0, drifted: 0, driftTurn: 0, honkAfter: 0, pitch: 0.85 + this.rand() * 0.3, dozy: false, away: true,
-        pace: 1, aside: 0, honkAfter: 0, pitch: 0.85 + this.rand() * 0.3, dozy: false, away: true,
+        pace: 1, aside: 0, drifted: 0, driftTurn: 0, across: 0, acrossTurn: 0, passLimit: Infinity, honkAfter: 0, pitch: 0.85 + this.rand() * 0.3, dozy: false, away: true,
         driver: driverFrom(this.rand()), noticing: 0, braking: false,
       };
       this.startEdge(w, from, to);
@@ -377,8 +374,7 @@ class Wanderers {
       const ax = xz[w.from * 2], az = xz[w.from * 2 + 1], bx = xz[w.to * 2], bz = xz[w.to * 2 + 1];
       const dx = (bx - ax) / w.length, dz = (bz - az) / w.length;
       // Right-hand side of the direction of travel (x east, z south), pulled over to the kerb if it's making way.
-      const right = this.keepRight + w.aside + this.overtake(w, i, i < shown, dt);
-      const right = this.keepRight + w.aside + this.wander(w, i, i < shown, dt);
+      const right = this.keepRight + w.aside + this.wander(w, i, i < shown, dt) + this.overtake(w, i, i < shown, dt);
       const laneX = ax + (bx - ax) * t - dz * this.keepRight, laneZ = az + (bz - az) * t + dx * this.keepRight;
       // Wandered out of the area around the view: gone, until it's needed again.
       if (Math.abs(laneX - cx) > radius || Math.abs(laneZ - cz) > radius) {
@@ -395,8 +391,7 @@ class Wanderers {
       if (this.brakeLamps) this.showBraking(i, w.braking);
       const x = ax + (bx - ax) * t - dz * right + (w.shove?.ox ?? 0);
       const z = az + (bz - az) * t + dx * right + (w.shove?.oz ?? 0);
-      const heading = w.heading + (w.shove?.turn ?? 0) + w.acrossTurn;
-      const heading = w.heading + (w.shove?.turn ?? 0) + w.driftTurn;
+      const heading = w.heading + (w.shove?.turn ?? 0) + w.driftTurn + w.acrossTurn;
       // Where they were, to tell crossing a bridge from passing under it.
       const was = this.spots[i * 5 + 1] - this.lift;
       if (this.tilt && i < shown) {
@@ -614,7 +609,7 @@ class Wanderers {
    */
   private wander(w: Walker, i: number, shown: boolean, dt: number): number {
     const player = this.player;
-    if (!w.drift && player && shown && !w.shove && w.pace > 0.6
+    if (!w.drift && player && shown && !w.shove && !w.pass && w.pace > 0.6
       && Math.hypot(this.spots[i * 5] - player.x, this.spots[i * 5 + 2] - player.z) < DRIFT_NEAR
       && startsDrift(dt, this.rand())) {
       w.drift = newDrift(this.rand(), this.rand(), this.rand());
@@ -898,8 +893,8 @@ export class AmbientLife implements ReactiveTraffic {
     this.cars.giveWay = true;
     this.cars.tilt = true;
     this.cars.rollWheels();
-    this.cars.hurry(HURRIED_SHARE, HURRIED_SPEED);
     this.cars.lightBrakes();
+    this.cars.hurry(HURRIED_SHARE, HURRIED_SPEED);
     this.people = new Wanderers(pathNet, personGeometry(), CLOTHES, light ? 80 : 190, [1.0, 1.6], 0.6, PERSON_LIFT, terrain);
     this.group.add(this.cars.group, this.people.group);
     this.lights = new CarLights(carCount);
