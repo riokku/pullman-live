@@ -509,7 +509,9 @@ body:has(.card:not([hidden])) .time-control { display: none; }
   font: inherit; font-size: 13px; font-weight: 600; background: rgba(255, 255, 255, 0.14); color: inherit; cursor: pointer;
 }
 .drive-mode:hover { background: rgba(255, 255, 255, 0.24); }
-.drive-mode[hidden] { display: none; }
+.drive-modes { grid-column: 1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.drive-modes[hidden] { display: none; }
+.drive-modes .drive-mode { margin-top: 0; }
 .drive-cars { grid-column: 1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .drive-cars[hidden] { display: none; }
 .drive-cars button {
