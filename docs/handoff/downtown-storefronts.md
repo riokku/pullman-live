@@ -8,12 +8,12 @@ Notes for picking this work up in a new Claude Code session, on any PC. To start
 Two PCs work on this. **Before starting a block, `git fetch` and check `main` and the open PRs**: the other PC may already have done it.
 
 - **Merged:** blocks 1 (#205), 2 (#206), 3 (#212), 4 (#213) and 5 (#215, the first with real shop signs).
-- **Block 6a** (Main Street east of Kamiaken, 7 buildings, with signs): its own PR, `claude/downtown-kamiaken-east`.
+- **Merged:** block 6a (#227).
+- **Block 6b** (the last five, with signs): its own PR, `claude/downtown-block-6b`.
 - **Chris's choice:** hand-model *every* downtown building individually. He turned down one kit for all of them, and he turned down doing only the named ones.
 - **Still to do, in this order:**
-  1. Block 6b below: the last five buildings.
-  2. The **list PR** that puts every downtown building on the map.
-  3. Real signs for blocks 1–4 (Chris, 11 December: "later, after block 6").
+  1. The **list PR** that puts every downtown building on the map.
+  2. Real signs for blocks 1–4 (Chris, 11 December: "later, after block 6").
 - The stems and map positions of blocks 3–5 are in their PRs. Each `.blend` also holds its script, whose header line gives the map position (`map x, z = ...`).
 
 ## How the downtown PRs work (Chris's rules)
@@ -63,14 +63,17 @@ Buildings modelled so far (stem, map x, z):
 | bridgeway_centre_corner | -152.22 | 130.9 | Bridgeway Centre corner tower (Mela) |
 | audian_theater | -168.42 | 186.67 | Audian Theater, Sugar Babe Bakery and Scusi |
 | porch_light_pizza | -186.7 | 84.86 | Named "Porchlight Pizza" (use `name`) |
+| kamiaken_paradise_shops | -247.49 | 200.31 | Glassphemy, on Kamiaken by Paradise (unnamed: use `note`) |
+| hinrichs_trading | -247.05 | 215.38 | Named "Hinrichs Trading Company": the stone building (use `name`) |
+| subway_main | -28.67 | 143.03 | Named "Subway": Subway and Smoke City (use `name`) |
+| beasley_realty | 2.4 | 193.48 | Named "Beasley Realty": now Hotel McCoy's motel block (use `name`) |
+| esser_sandberg_boyd | 11.37 | 138.45 | Named "Esser, Sandberg & Boyd": dark low office (use `name`) |
 
 ## Blocks still to do (map x, z, tenants from map data)
 
 Blocks 1–5 and 6a are done (see above).
 
-**Block 6b: the last five**
-- Kamiaken south of Main, by Paradise: -247.49,200.31 (Glassphemy; Noshies in the map data, but Google now shows other tenants here, so check the photos) and "Hinrichs Trading Company" (-247.05,215.38, use the name). Google's Street View there is from May 2026.
-- Further east: the named Subway (-31,141), Beasley Realty (-1,192) and Esser, Sandberg & Boyd (13,138).
+All downtown blocks are modelled (block 6b is its own PR, `claude/downtown-block-6b`). Next is the list PR.
 
 Already modelled earlier and not to be redone: Town Centre, U.S. Bank, Muse on Main, BellTower, Brelsford Visitor Center, Old City Hall, Paradise Creek, Neill Public Library and the police station.
 
