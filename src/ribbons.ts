@@ -21,38 +21,14 @@ export class RibbonBuilder {
    * @param flat for bridges: run in a straight slope from end to end instead of hugging the ground
    */
   add(points: FlatPoints, width: number, colour: THREE.Color, lift: number, flat = false): void {
-    const line = densify(points, this.terrain.step / 2);
-    if (line.length < 4) return;
-    const n = line.length / 2;
-    const half = width / 2;
+    const strip = flat ? straightStrip(this.terrain, densify(points, this.terrain.step / 2), width) : streetStrip(this.terrain, points, width);
+    if (strip.xs.length < strip.rows * 2) return;
     const start = this.positions.length / 3;
-    const h0 = this.terrain.heightAt(line[0], line[1]);
-    const h1 = this.terrain.heightAt(line[line.length - 2], line[line.length - 1]);
-    let travelled = 0;
-    let total = 0;
-    for (let i = 1; i < n; i++) total += Math.hypot(line[i * 2] - line[i * 2 - 2], line[i * 2 + 1] - line[i * 2 - 1]);
-
-    for (let i = 0; i < n; i++) {
-      const x = line[i * 2], z = line[i * 2 + 1];
-      if (i > 0) travelled += Math.hypot(x - line[i * 2 - 2], z - line[i * 2 - 1]);
-      // Direction: average of the segments either side of this point.
-      const px = line[Math.max(i - 1, 0) * 2], pz = line[Math.max(i - 1, 0) * 2 + 1];
-      const nx = line[Math.min(i + 1, n - 1) * 2], nz = line[Math.min(i + 1, n - 1) * 2 + 1];
-      let dx = nx - px, dz = nz - pz;
-      const len = Math.hypot(dx, dz) || 1;
-      dx /= len; dz /= len;
-      const ox = -dz * half, oz = dx * half;
-      for (const side of [-1, 1]) {
-        const vx = x + ox * side, vz = z + oz * side;
-        const y = flat ? h0 + (h1 - h0) * (total ? travelled / total : 0) : this.terrain.heightAt(vx, vz);
-        this.positions.push(vx, y + lift, vz);
-        this.colours.push(colour.r, colour.g, colour.b);
-      }
+    for (let v = 0; v < strip.xs.length; v++) {
+      this.positions.push(strip.xs[v], strip.ys[v] + lift, strip.zs[v]);
+      this.colours.push(colour.r, colour.g, colour.b);
     }
-    for (let i = 0; i < n - 1; i++) {
-      const a = start + i * 2;
-      this.indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-    }
+    for (const t of strip.triangles) this.indices.push(start + t);
   }
 
   build(material: THREE.Material): THREE.Mesh {
@@ -64,6 +40,119 @@ export class RibbonBuilder {
     return new THREE.Mesh(geometry, material);
   }
 }
+
+/**
+ * A strip's points: `rows` across (left edge first, looking along the line) at each point of the line,
+ * and the triangles joining them (as indices into the points).
+ */
+export interface Strip {
+  rows: number;
+  xs: number[];
+  ys: number[];
+  zs: number[];
+  triangles: number[];
+}
+
+/**
+ * A strip along a (densified) line, hugging the ground. Wider strips get rows of points across too,
+ * so a fold in the ground between their edges can't poke through, and the ground's folds that fall
+ * inside one of its triangles (over a crest, say) lift that triangle clear (see `clearFolds`).
+ * Curbs use it too, so they stand at the street's own edge.
+ */
+export function stripOnGround(terrain: Terrain, line: number[], width: number): Strip {
+  const rows = Math.max(2, Math.ceil(width / terrain.step) + 1);
+  const strip = stripShape(line, width, rows, (x, z) => terrain.heightAt(x, z));
+  clearFolds(terrain, strip);
+  return strip;
+}
+
+let strips = new WeakMap<FlatPoints, Map<number, Strip>>();
+
+/**
+ * `stripOnGround` along a street's line, densified to every half grid square, as roads draw it.
+ * Kept, so the curbs along the same street use its very edges without working them out again.
+ */
+export function streetStrip(terrain: Terrain, points: FlatPoints, width: number): Strip {
+  let byWidth = strips.get(points);
+  if (!byWidth) strips.set(points, (byWidth = new Map()));
+  let strip = byWidth.get(width);
+  if (!strip) byWidth.set(width, (strip = stripOnGround(terrain, densify(points, terrain.step / 2), width)));
+  return strip;
+}
+
+/** Lets go of the kept strips once the roads and curbs are built. */
+export function forgetStreetStrips(): void {
+  strips = new WeakMap();
+}
+
+/** For bridges: a strip in a straight slope from the ground at one end to the ground at the other. */
+function straightStrip(terrain: Terrain, line: number[], width: number): Strip {
+  const n = line.length / 2;
+  const h0 = terrain.heightAt(line[0], line[1]);
+  const h1 = terrain.heightAt(line[line.length - 2], line[line.length - 1]);
+  let total = 0;
+  for (let i = 1; i < n; i++) total += Math.hypot(line[i * 2] - line[i * 2 - 2], line[i * 2 + 1] - line[i * 2 - 1]);
+  let travelled = 0, last = 0;
+  return stripShape(line, width, 2, (_x, _z, i) => {
+    if (i !== last) {
+      travelled += Math.hypot(line[i * 2] - line[last * 2], line[i * 2 + 1] - line[last * 2 + 1]);
+      last = i;
+    }
+    return h0 + (h1 - h0) * (total ? travelled / total : 0);
+  });
+}
+
+function stripShape(line: number[], width: number, rows: number, heightAt: (x: number, z: number, i: number) => number): Strip {
+  const n = line.length / 2;
+  const strip: Strip = { rows, xs: [], ys: [], zs: [], triangles: [] };
+  for (let i = 0; i < n; i++) {
+    const x = line[i * 2], z = line[i * 2 + 1];
+    // Direction: average of the segments either side of this point.
+    const px = line[Math.max(i - 1, 0) * 2], pz = line[Math.max(i - 1, 0) * 2 + 1];
+    const nx = line[Math.min(i + 1, n - 1) * 2], nz = line[Math.min(i + 1, n - 1) * 2 + 1];
+    let dx = nx - px, dz = nz - pz;
+    const len = Math.hypot(dx, dz) || 1;
+    dx /= len; dz /= len;
+    for (let r = 0; r < rows; r++) {
+      const across = width * (r / (rows - 1) - 0.5);
+      const vx = x - dz * across, vz = z + dx * across;
+      strip.xs.push(vx);
+      strip.zs.push(vz);
+      strip.ys.push(heightAt(vx, vz, i));
+    }
+  }
+  for (let i = 0; i < n - 1; i++) {
+    for (let r = 0; r < rows - 1; r++) {
+      const a = i * rows + r, b = a + 1, c = a + rows, d = c + 1;
+      strip.triangles.push(a, b, c, b, d, c);
+    }
+  }
+  return strip;
+}
+
+/**
+ * The ground is made of flat triangles too, so where its folds fall inside one of the strip's
+ * triangles the strip would cut through the ground there. Raises each such triangle's corners
+ * by as much as the ground stands above it.
+ */
+function clearFolds(terrain: Terrain, { xs, ys, zs, triangles }: Strip): void {
+  const raise = new Float32Array(xs.length);
+  for (let t = 0; t < triangles.length; t += 3) {
+    const a = triangles[t], b = triangles[t + 1], c = triangles[t + 2];
+    let worst = 0;
+    for (const [u, w] of FOLD_SAMPLES) {
+      const x = xs[a] + (xs[b] - xs[a]) * u + (xs[c] - xs[a]) * w;
+      const z = zs[a] + (zs[b] - zs[a]) * u + (zs[c] - zs[a]) * w;
+      const y = ys[a] + (ys[b] - ys[a]) * u + (ys[c] - ys[a]) * w;
+      worst = Math.max(worst, terrain.heightAt(x, z) - y);
+    }
+    for (const v of [a, b, c]) raise[v] = Math.max(raise[v], worst);
+  }
+  for (let v = 0; v < ys.length; v++) ys[v] += raise[v];
+}
+
+/** Spots inside a triangle (as fractions along two of its sides) where `clearFolds` checks the ground. */
+const FOLD_SAMPLES = [[0.5, 0], [0, 0.5], [0.5, 0.5], [1 / 3, 1 / 3], [0.25, 0.25], [0.6, 0.2], [0.2, 0.6], [0.25, 0], [0.75, 0], [0, 0.25], [0, 0.75], [0.25, 0.75], [0.75, 0.25]] as const;
 
 /** Adds points so no segment is longer than `maxStep`, so a strip follows the hills. */
 export function densify(points: FlatPoints, maxStep: number): number[] {

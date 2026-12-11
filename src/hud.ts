@@ -17,6 +17,7 @@ import { friendlyHours, openingLine } from './hours';
 import type { ResultStatus } from './searchBox';
 import type { Shared, ShareLinks } from './share';
 import { MyStops, savedFirst } from './myStops';
+import { RouteLinesSetting } from './routeLines';
 import { closeStops, stopsNear } from './transit/closeStops';
 import { WALK_SPEED } from './plan/streets';
 import type { BusAlertWatcher } from './busAlertWatcher';
@@ -69,6 +70,7 @@ export class Hud {
   readonly myStops = new MyStops();
   private readonly highlight: THREE.Mesh;
   private focusedRoute: string | null = null;
+  private readonly routeLines = new RouteLinesSetting();
   private refreshTimer = 0;
   /** Where keyboard focus was before the card opened, to go back to when it closes. */
   private returnFocus: HTMLElement | null = null;
@@ -92,6 +94,7 @@ export class Hud {
     );
     this.highlight.visible = false;
     scene.add(this.highlight);
+    buses.showRouteLines(this.routeLines.shown);
     document.getElementById('card-close')!.addEventListener('click', () => this.close());
     this.alertsPill.addEventListener('click', () => this.openAlerts());
     buses.alerts.onChange = () => this.alertsChanged();
@@ -153,9 +156,38 @@ export class Hud {
       });
       nav.append(b);
     };
+    nav.append(this.routeLinesButton());
     add('All routes', null, null);
     for (const r of this.buses.routes) add(r.name, r.color, r.id);
     this.markRunningRoutes();
+  }
+
+  /** Switches the coloured route lines on or off (buses and stops stay), and remembers it on this device. */
+  toggleRouteLines(): void {
+    const shown = !this.buses.routeLinesShown;
+    this.routeLines.shown = shown;
+    this.buses.showRouteLines(shown);
+    const button = this.routesNav.querySelector<HTMLButtonElement>('.route-lines-toggle');
+    if (button) this.markRouteLinesButton(button);
+  }
+
+  private routeLinesButton(): HTMLButtonElement {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'route-lines-toggle';
+    const icon = document.createElement('span');
+    icon.className = 'line-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    b.append(icon, 'Route lines');
+    b.addEventListener('click', () => this.toggleRouteLines());
+    this.markRouteLinesButton(b);
+    return b;
+  }
+
+  private markRouteLinesButton(b: HTMLButtonElement): void {
+    const shown = this.buses.routeLinesShown;
+    b.setAttribute('aria-pressed', String(shown));
+    b.title = shown ? 'Hide the coloured route lines (B). Buses and stops stay.' : 'Show the coloured route lines (B)';
   }
 
   /**

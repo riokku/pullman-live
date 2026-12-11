@@ -249,6 +249,8 @@ export class BusLayer {
   private readonly routeMeshes = new Map<string, THREE.Mesh>();
   /** The coloured route lines, together, so the driving game can hide them all at once. */
   private readonly routeLineRoot = new THREE.Group();
+  private linesShown = true;
+  private focusedRoute: string | null = null;
   private readonly buses = new Map<string, Bus>();
   private readonly busRoot = new THREE.Group();
   private readonly trailRoot = new THREE.Group();
@@ -300,14 +302,34 @@ export class BusLayer {
 
   /** Highlights one route (or all, with null): others fade back. */
   focusRoute(routeId: string | null): void {
+    this.focusedRoute = routeId;
     for (const [id, mesh] of this.routeMeshes) {
       const material = mesh.material as THREE.MeshBasicMaterial;
       material.opacity = routeId === null || routeId === id ? 0.92 : 0.12;
       mesh.renderOrder = routeId === id ? 2 : 1;
     }
+    this.showLines();
     for (const bus of this.buses.values()) {
       bus.object.visible = routeId === null || bus.info.route?.id === routeId;
     }
+  }
+
+  /** Whether the coloured route lines are drawn. */
+  get routeLinesShown(): boolean {
+    return this.linesShown;
+  }
+
+  /**
+   * Shows or hides the coloured route lines. Buses and stops stay either way. With the lines
+   * hidden, a route picked on its own (its chip, a search or a link) still shows its line.
+   */
+  showRouteLines(shown: boolean): void {
+    this.linesShown = shown;
+    this.showLines();
+  }
+
+  private showLines(): void {
+    for (const [id, mesh] of this.routeMeshes) mesh.visible = this.linesShown || this.focusedRoute === id;
   }
 
   start(): void {

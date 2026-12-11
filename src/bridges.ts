@@ -24,6 +24,11 @@ const ROAD_LIFT = { service: 0.25, minor: 0.29, major: 0.33 };
 const PIER_EVERY = 14;
 /** How far beside a road bridge buses and route lines still count as on it (metres). */
 const ROUTE_MARGIN = 5;
+/**
+ * Some of Pullman Transit's route lines cut a corner across a creek beside a bridge. Within this far
+ * beyond that margin they ease down from the deck to the land, rather than dropping into the creek bed (metres).
+ */
+const ROUTE_FADE = 12;
 /** How deep each part reaches below the deck's top. */
 const DECK_DEPTH = { road: 0.95, foot: 0.5 };
 
@@ -290,19 +295,45 @@ export class BridgeDecks {
    * otherwise null.
    */
   at(x: number, z: number, nearHeight?: number, reach = 1.5): number | null {
-    const list = this.cells.get(`${Math.floor(x / DECK_CELL)},${Math.floor(z / DECK_CELL)}`);
-    if (!list) return null;
     let best: number | null = null;
-    for (const d of list) {
-      const dx = d.bx - d.ax, dz = d.bz - d.az;
-      const lengthSq = dx * dx + dz * dz || 1;
-      const t = Math.max(0, Math.min(1, ((x - d.ax) * dx + (z - d.az) * dz) / lengthSq));
-      if (Math.hypot(x - d.ax - dx * t, z - d.az - dz * t) > d.half) continue;
-      const y = d.ya + (d.yb - d.ya) * t;
-      if (nearHeight !== undefined && Math.abs(y - nearHeight) > reach) continue;
+    this.each(x, z, 0, (y) => {
+      if (nearHeight !== undefined && Math.abs(y - nearHeight) > reach) return;
       if (best === null || y > best) best = y;
-    }
+    });
     return best;
+  }
+
+  /**
+   * The highest deck within `extra` metres beyond a deck's edge (its margin included): its height
+   * there, and how far beyond the edge this spot is (0 when on it). Null if none is that close.
+   */
+  near(x: number, z: number, extra: number): { y: number; beyond: number } | null {
+    let best: { y: number; beyond: number } | null = null;
+    this.each(x, z, extra, (y, beyond) => {
+      if (best === null || y > best.y) best = { y, beyond };
+    });
+    return best;
+  }
+
+  /** Calls `visit` with the deck height and the distance beyond its edge, for each deck within `extra` of here. */
+  private each(x: number, z: number, extra: number, visit: (y: number, beyond: number) => void): void {
+    const seen = new Set<DeckPiece>();
+    const reach = Math.ceil(extra / DECK_CELL);
+    const cx = Math.floor(x / DECK_CELL), cz = Math.floor(z / DECK_CELL);
+    for (let i = -reach; i <= reach; i++) {
+      for (let j = -reach; j <= reach; j++) {
+        for (const d of this.cells.get(`${cx + i},${cz + j}`) ?? []) {
+          if (seen.has(d)) continue;
+          seen.add(d);
+          const dx = d.bx - d.ax, dz = d.bz - d.az;
+          const lengthSq = dx * dx + dz * dz || 1;
+          const t = Math.max(0, Math.min(1, ((x - d.ax) * dx + (z - d.az) * dz) / lengthSq));
+          const beyond = Math.max(0, Math.hypot(x - d.ax - dx * t, z - d.az - dz * t) - d.half);
+          if (beyond > extra) continue;
+          visit(d.ya + (d.yb - d.ya) * t, beyond);
+        }
+      }
+    }
   }
 }
 
@@ -315,6 +346,12 @@ export class BridgeDecks {
 export function withRoadBridges(terrain: Terrain, spans: Span[]): Terrain {
   const decks = new BridgeDecks(spans.filter((s) => !s.foot), 0, ROUTE_MARGIN);
   const ground = Object.create(terrain) as Terrain;
-  ground.heightAt = (x: number, z: number) => decks.at(x, z) ?? terrain.heightAt(x, z);
+  ground.heightAt = (x: number, z: number) => {
+    const land = terrain.heightAt(x, z);
+    const deck = decks.near(x, z, ROUTE_FADE);
+    if (!deck) return land;
+    // Further off the deck than that, ease down to the land, never below it.
+    return Math.max(land, deck.y + (land - deck.y) * (deck.beyond / ROUTE_FADE));
+  };
   return ground;
 }

@@ -3,7 +3,7 @@ import type { MapData, MapRoad } from './data';
 import { Sweep } from './extrude';
 import { directionAt, distanceToSegment, SpatialGrid, stretchGrid } from './lines';
 import { PALETTE } from './palette';
-import { densify } from './ribbons';
+import { densify, streetStrip } from './ribbons';
 import type { Terrain } from './terrain';
 
 /**
@@ -94,6 +94,8 @@ export function buildCurbs(map: Pick<MapData, 'roads'>, terrain: Terrain, sides:
     const line = densify(road.p, terrain.step / 2);
     const half = road.w / 2;
     const lift = ROAD_LIFT[road.k];
+    // The street's own edges, as roads.ts draws it (lifted clear of folds in the ground).
+    const strip = streetStrip(terrain, road.p, road.w);
     for (const side of [-1, 1] as const) {
       if ((side < 0 ? s.left : s.right) === 'n') continue;
       const sections: (number[][] | null)[] = [];
@@ -107,7 +109,7 @@ export function buildCurbs(map: Pick<MapData, 'roads'>, terrain: Terrain, sides:
           sections.push(null);
           continue;
         }
-        const street = terrain.heightAt(ex, ez) + lift;
+        const street = strip.ys[i * strip.rows + (side < 0 ? 0 : strip.rows - 1)] + lift;
         const top = Math.max(street + CURB_HEIGHT, terrain.heightAt(ox, oz) + 0.05);
         // Street side, top, and the back down into the ground.
         sections.push([[ex, street - 0.02, ez], [ex, top, ez], [ox, top, oz], [ox, terrain.heightAt(ox, oz) - 0.05, oz]]);
