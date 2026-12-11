@@ -7,8 +7,9 @@ import { tiltOnGround } from './groundTilt';
 import { Busyness, crowdShare, drawsOf, pickWeighted } from './busyness';
 import { paintByInstance, rollWheels } from './trafficCars';
 import { DRIFT_NEAR, driftLasts, driftOffset, driftTurn, newDrift, startsDrift, type Drift } from './drive/wander';
+import { lightBrakes, paintByInstance, rollWheels } from './trafficCars';
 import type { Terrain } from './terrain';
-import { freshShove, giveWay, knockOn, reactTo, settle, settled, shaken, type Crash, type Honk, type PlayerCar, type ReactiveTraffic, type Shove } from './drive/traffic';
+import { driverFrom, freshShove, giveWay, knockOn, press, reactTo, settle, settled, shaken, type Crash, type Driver, type Honk, type PlayerCar, type ReactiveTraffic, type Shove } from './drive/traffic';
 
 /** A network of lines to wander along, joined where they share a point. */
 class Network {
@@ -61,6 +62,12 @@ interface Walker {
   from: number; to: number; along: number; length: number; speed: number; heading: number; age: number;
   /** share of its usual speed it's driving at (it slows and stops for the car you drive) */
   pace: number;
+  /** how its driver handles the pedals (see `press`) */
+  driver: Driver;
+  /** how long the car you drive has been in its way (seconds) */
+  noticing: number;
+  /** whether it's braking, or sitting waiting, so its brake lights are on */
+  braking: boolean;
   /** how far it has pulled over towards the kerb (metres) */
   aside: number;
   /** wandering in its lane, now and then, near the car you drive (see `wander.ts`) */
@@ -130,6 +137,8 @@ class Wanderers {
   private wheels = false;
   private roll: Float32Array;
   private wheelRadius: number[] = [];
+  /** Whether their tail lamps light up as they brake (the cars'; see `lightBrakes`). */
+  private brakeLamps = false;
   /** how many are out right now (fewer at night) */
   active = 1;
   /** Whether they give way to each other (the cars do; people just walk). */
@@ -140,6 +149,8 @@ class Wanderers {
   tilt = false;
   /** where each one is: x, y, z, heading and size (0 when hidden), five numbers each */
   readonly spots: Float32Array;
+  /** whether each one is braking (1) or not (0), for its brake lights */
+  readonly brakes: Float32Array;
   /** The car you're driving, while you drive: these react to it. */
   player: PlayerCar | null = null;
   private honks: Honk[] = [];
@@ -170,6 +181,7 @@ class Wanderers {
   ) {
     paintByInstance(this.material);
     this.spots = new Float32Array(count * 5);
+    this.brakes = new Float32Array(count);
     this.look = new Uint8Array(count);
     this.slot = new Uint32Array(count);
     this.roll = new Float32Array(count);
@@ -181,6 +193,8 @@ class Wanderers {
       const w: Walker = {
         from, to, along: 0, length: 0, speed: speed[0] + this.rand() * (speed[1] - speed[0]), heading: 0, age: 1,
         pace: 1, aside: 0, drifted: 0, driftTurn: 0, honkAfter: 0, pitch: 0.85 + this.rand() * 0.3, dozy: false, away: true,
+        pace: 1, aside: 0, honkAfter: 0, pitch: 0.85 + this.rand() * 0.3, dozy: false, away: true,
+        driver: driverFrom(this.rand()), noticing: 0, braking: false,
       };
       this.startEdge(w, from, to);
       w.along = this.rand() * w.length;
@@ -216,6 +230,10 @@ class Wanderers {
         if (!shape.getAttribute('wheelAxle')) shape.setAttribute('wheelAxle', new THREE.BufferAttribute(new Float32Array(shape.getAttribute('position').count * 4), 4));
         shape.setAttribute('wheelSpin', new THREE.InstancedBufferAttribute(new Float32Array(counts[k]), 1));
       }
+      if (this.brakeLamps) {
+        if (!shape.getAttribute('tail')) shape.setAttribute('tail', new THREE.BufferAttribute(new Float32Array(shape.getAttribute('position').count), 1));
+        shape.setAttribute('braking', new THREE.InstancedBufferAttribute(new Float32Array(counts[k]), 1));
+      }
       const mesh = new THREE.InstancedMesh(shape, this.material, counts[k]);
       mesh.frustumCulled = false;
       mesh.raycast = () => {}; // never picked by taps or clicks
@@ -230,6 +248,14 @@ class Wanderers {
     if (this.wheels) return;
     this.wheels = true;
     rollWheels(this.material);
+    this.dress(this.meshes.map((mesh) => mesh.geometry));
+  }
+
+  /** Lights their tail lamps as they brake (for the cars: see `lightBrakes`). */
+  lightBrakes(): void {
+    if (this.brakeLamps) return;
+    this.brakeLamps = true;
+    lightBrakes(this.material);
     this.dress(this.meshes.map((mesh) => mesh.geometry));
   }
 
@@ -284,6 +310,8 @@ class Wanderers {
     w.heading = this.edgeHeading(w);
     w.age = 0;
     w.pace = 1;
+    w.noticing = 0;
+    w.braking = false;
     w.aside = 0;
     w.drift = undefined;
     w.drifted = 0;
@@ -349,6 +377,7 @@ class Wanderers {
       turn = Math.atan2(Math.sin(turn), Math.cos(turn));
       w.heading += turn * Math.min(1, dt * 6);
       this.react(w, i, i < shown, ax + (bx - ax) * t - dz * right, az + (bz - az) * t + dx * right, dt);
+      if (this.brakeLamps) this.showBraking(i, w.braking);
       const x = ax + (bx - ax) * t - dz * right + (w.shove?.ox ?? 0);
       const z = az + (bz - az) * t + dx * right + (w.shove?.oz ?? 0);
       const heading = w.heading + (w.shove?.turn ?? 0) + w.driftTurn;
@@ -370,6 +399,8 @@ class Wanderers {
       mesh.instanceMatrix.needsUpdate = true;
       const spin = mesh.geometry.getAttribute('wheelSpin');
       if (spin) spin.needsUpdate = true;
+      const braking = mesh.geometry.getAttribute('braking');
+      if (braking) braking.needsUpdate = true;
     }
     if (this.player) this.knockOnwards(shown);
   }
@@ -382,9 +413,16 @@ class Wanderers {
     (this.meshes[this.look[i]].geometry.getAttribute('wheelSpin') as THREE.InstancedBufferAttribute).setX(this.slot[i], this.roll[i]);
   }
 
+  /** Lights car `i`'s tail lamps, or not. */
+  private showBraking(i: number, on: boolean): void {
+    this.brakes[i] = on ? 1 : 0;
+    (this.meshes[this.look[i]].geometry.getAttribute('braking') as THREE.InstancedBufferAttribute).setX(this.slot[i], this.brakes[i]);
+  }
+
   /** Hides number `i` (gone, or not out at this time of day), where it was. */
   private hide(i: number): void {
     this.spots[i * 5 + 4] = 0;
+    this.brakes[i] = 0;
     this.meshes[this.look[i]].setMatrixAt(this.slot[i], this.m.makeScale(0, 0, 0));
   }
 
@@ -439,12 +477,12 @@ class Wanderers {
    * and drives on.
    */
   private react(w: Walker, i: number, shown: boolean, x: number, z: number, dt: number): void {
-    let pace = 1, aside = 0;
+    let pace = 1, aside = 0, forYou: number | null = null;
     const player = this.player;
     const away = player ? Math.hypot(player.x - x, player.z - z) : Infinity;
     if (player && shown && away < REACT_WITHIN) {
       const reaction = reactTo({ x, z, heading: w.heading }, player);
-      pace = reaction.pace;
+      if (reaction.pace < 1) forYou = reaction.pace;
       aside = reaction.aside;
       if (reaction.honk) this.honk(w, x, z, false);
     }
@@ -472,8 +510,11 @@ class Wanderers {
       }
       if (settled(w.shove)) w.shove = undefined;
     }
-    // Brakes quickly, pulls away gently.
-    w.pace += (pace - w.pace) * Math.min(1, dt * (pace < w.pace ? 4 : 1.5));
+    // Brakes steadily (for you, once it notices you), pulls away gently; a knock stops it dead.
+    const pedals = press({ speed: w.speed * w.pace, noticing: w.noticing, braking: w.braking }, w.speed * pace, forYou === null ? null : w.speed * forYou, w.driver, dt);
+    w.pace = pedals.speed / w.speed;
+    w.noticing = pedals.noticing;
+    w.braking = pedals.braking;
     w.aside += (aside - w.aside) * Math.min(1, dt * 2);
   }
 
@@ -576,41 +617,53 @@ export function personGeometry(): THREE.BufferGeometry {
  * Headlights and tail lights for the cars, shown after dark: a warm white
  * glow at the front of each car and a red one at the back.
  */
+/** The brake lights sit this far either side of a car's middle (metres). */
+const TAIL_LAMP_SIDE = 0.6;
+
 class CarLights {
   readonly points: THREE.Points;
   private readonly positions: Float32Array;
+  /** how brightly each light shows besides at night: 0 off, 1 a lit brake light */
+  private readonly lit: Float32Array;
   readonly night = { value: 0 };
 
+  /** Three lights a car: a headlight glow in front, and two tail lights behind. */
   constructor(count: number) {
-    this.positions = new Float32Array(count * 2 * 3);
-    const colours = new Float32Array(count * 2 * 3);
+    this.positions = new Float32Array(count * 3 * 3);
+    this.lit = new Float32Array(count * 3);
+    const colours = new Float32Array(count * 3 * 3);
     for (let i = 0; i < count; i++) {
-      colours.set([1, 0.93, 0.75], i * 6);
-      colours.set([1, 0.12, 0.08], i * 6 + 3);
+      colours.set([1, 0.93, 0.75, 1, 0.12, 0.08, 1, 0.12, 0.08], i * 9);
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3).setUsage(THREE.DynamicDrawUsage));
     geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+    geometry.setAttribute('lit', new THREE.BufferAttribute(this.lit, 1).setUsage(THREE.DynamicDrawUsage));
     const material = new THREE.ShaderMaterial({
       uniforms: { uNight: this.night, uScale: { value: innerHeight / 2 } },
       vertexShader: `
         uniform float uScale;
         attribute vec3 color;
+        attribute float lit;
         varying vec3 vColour;
+        varying float vLit;
         void main() {
           vColour = color;
+          vLit = lit;
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
           gl_Position = projectionMatrix * mv;
-          gl_PointSize = max(2.0, 3.2 * projectionMatrix[1][1] * uScale / -mv.z);
+          gl_PointSize = max(2.0, (2.4 + lit * 0.8) * projectionMatrix[1][1] * uScale / -mv.z);
         }`,
       fragmentShader: `
         uniform float uNight;
         varying vec3 vColour;
+        varying float vLit;
         void main() {
           float d = length(gl_PointCoord - 0.5) * 2.0;
           float glow = smoothstep(1.0, 0.0, d);
           float core = smoothstep(0.45, 0.1, d);
-          gl_FragColor = vec4(vColour * (glow * 0.6 + core), (glow * 0.6 + core) * uNight);
+          float shine = max(uNight, vLit * 0.75);
+          gl_FragColor = vec4(vColour * (glow * 0.6 + core) * (1.0 + vLit * uNight), (glow * 0.6 + core) * shine);
         }`,
       transparent: true,
       depthWrite: false,
@@ -621,18 +674,27 @@ class CarLights {
     this.points.frustumCulled = false;
   }
 
-  /** Puts the lights on the front and back of each car, at the height of the land under them, as the cars lean with it (hidden cars get none). */
-  update(spots: Float32Array, heightAt: (x: number, z: number) => number): void {
+  /**
+   * Puts the lights on the front and back of each car, at the height of the land under them, as
+   * the cars lean with it (hidden cars get none), and lights the brake lights of those braking
+   * (`brakes`, one number a car).
+   */
+  update(spots: Float32Array, brakes: Float32Array, heightAt: (x: number, z: number) => number): void {
     const out = this.positions;
     for (let i = 0; i * 5 < spots.length; i++) {
       const x = spots[i * 5], z = spots[i * 5 + 2], heading = spots[i * 5 + 3], size = spots[i * 5 + 4];
       const fx = Math.sin(heading) * 2.3 * size, fz = Math.cos(heading) * 2.3 * size;
+      // To its right is (-fz, fx).
+      const sx = -Math.cos(heading) * TAIL_LAMP_SIDE * size, sz = Math.sin(heading) * TAIL_LAMP_SIDE * size;
       const away = size > 0.5 ? 0 : -1e4; // tuck the lights of a hidden car out of sight
       // Each lamp sits as high over the land beneath it as the car's middle does over the land beneath that.
       const above = spots[i * 5 + 1] - heightAt(x, z) + 0.7 + away;
-      out.set([x + fx, heightAt(x + fx, z + fz) + above, z + fz, x - fx, heightAt(x - fx, z - fz) + above, z - fz], i * 6);
+      const bx = x - fx, bz = z - fz, back = heightAt(bx, bz) + above;
+      out.set([x + fx, heightAt(x + fx, z + fz) + above, z + fz, bx + sx, back, bz + sz, bx - sx, back, bz - sz], i * 9);
+      this.lit[i * 3 + 1] = this.lit[i * 3 + 2] = brakes[i];
     }
     this.points.geometry.getAttribute('position').needsUpdate = true;
+    this.points.geometry.getAttribute('lit').needsUpdate = true;
   }
 }
 
@@ -670,6 +732,7 @@ export class AmbientLife implements ReactiveTraffic {
     this.cars.giveWay = true;
     this.cars.tilt = true;
     this.cars.rollWheels();
+    this.cars.lightBrakes();
     this.people = new Wanderers(pathNet, personGeometry(), CLOTHES, light ? 80 : 190, [1.0, 1.6], 0.6, PERSON_LIFT, terrain);
     this.group.add(this.cars.group, this.people.group);
     this.lights = new CarLights(carCount);
@@ -687,14 +750,14 @@ export class AmbientLife implements ReactiveTraffic {
     this.group.visible = cameraDistance < 1800;
     if (!this.group.visible) return;
     this.lights.night.value = night;
-    this.lights.points.visible = night > 0.02;
     const busy = trafficAt(hour);
     this.cars.active = busy;
     this.people.active = Math.min(1, busy * 1.1);
     const reach = THREE.MathUtils.clamp(cameraDistance * 1.6, 350, 1400);
     this.cars.update(dt, target.x, target.z, reach);
     this.people.update(dt, target.x, target.z, reach * 0.7);
-    if (this.lights.points.visible) this.lights.update(this.cars.spots, (x, z) => this.terrain.heightAt(x, z));
+    // (Shown by day too, for the brake lights.)
+    this.lights.update(this.cars.spots, this.cars.brakes, (x, z) => this.terrain.heightAt(x, z));
   }
 
   /** Draws the traffic with these car shapes (see `trafficCars.ts`) in place of the simple boxes. */
