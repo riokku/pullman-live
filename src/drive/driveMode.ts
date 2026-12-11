@@ -20,6 +20,7 @@ import { keptAfter, meet, PROPS } from './smashables';
 import { carOf, CARS, type CarInfo, type CarKind } from './cars';
 import { carParts, carShape, type CarParts } from './carShapes';
 import { CAR_MODELS, loadCarModel } from './carModels';
+import { STILL_WHEELS, takeWheels, turnWheels, type Wheel, type WheelTurn } from './wheels';
 import { CarDamage, smokiness, type Hurt } from './damage';
 import { Debris } from './debris';
 import type { Scenery, Thing } from './scenery';
@@ -50,7 +51,7 @@ const CAR_CHOICE_KEY = 'pullman-live:drive-car';
 const BRAKE_DRIFT_SPEED = 8;
 /** Tyre marks are left while the car slides more than this (radians)... */
 const MARKS_FROM = 0.15;
-/** ...from the back wheels, this far behind the middle and either side of it (metres). */
+/** ...from the back wheels, this far behind the middle and either side of it (metres), on a car whose wheels are not found. */
 const REAR_AXLE = 1.4;
 const WHEEL_TRACK = 0.8;
 /** Flying higher than this over the ground (metres), the car sails over fences, bins and small trees. */
@@ -89,6 +90,8 @@ const MOST_LEAN = 0.07;
 const MOST_DIP = 0.055;
 /** ...and settles this quickly (per second). */
 const SETTLE = 9;
+/** In a jump the wheels hang this far (metres) below where they sit on the ground. */
+const WHEEL_DROOP = 0.1;
 /** Scraping along a wall faster than this (m/s) throws sparks and grinds. */
 const SCRAPES_FROM = 3;
 /** The brakes squeal above this speed (m/s, about 18 mph). */
@@ -209,6 +212,17 @@ export class DriveMode {
   /** Where the back wheels were last frame, while leaving tyre marks. */
   private wheels: [number, number, number, number] | null = null;
   private readonly mesh: THREE.Mesh;
+  /**
+   * The wheels sit in their own group, which follows the ground but not the body's lean and nose
+   * dip, so the body rocks on its wheels (see `wheels.ts`).
+   */
+  private readonly wheelRig = new THREE.Group();
+  private wheelParts: { wheel: Wheel; mesh: THREE.Mesh }[] = [];
+  private wheelTurn: WheelTurn = STILL_WHEELS;
+  /** Where the back wheels are on the car you're in: how far behind its middle, and how far either side. Tyre marks and smoke come from there. */
+  private backWheels = { axle: REAR_AXLE, track: WHEEL_TRACK };
+  /** How far the wheels hang below the body (metres): they drop a little in a jump and settle back on landing. */
+  private droop = 0;
   private readonly panel: HTMLElement;
   private readonly pad: HTMLElement;
   private readonly speedo: HTMLElement;
@@ -277,12 +291,12 @@ export class DriveMode {
     private readonly roads: RoadIndex,
     private readonly buildings: BuildingIndex,
   ) {
-    this.mesh = new THREE.Mesh(carShape(this.carInfo.kind), new THREE.MeshLambertMaterial({ vertexColors: true }));
-    this.measureCar();
+    this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true }));
     this.mesh.add(this.damage.cracks);
-    this.damage.use(this.mesh.geometry, this.parts());
     this.mesh.name = 'drive-car';
     this.mesh.castShadow = true;
+    this.wheelRig.name = 'drive-car-wheels';
+    this.useShape(carShape(this.carInfo.kind));
 
     this.panel = document.createElement('div');
     this.panel.className = 'drive-panel';
@@ -360,7 +374,7 @@ export class DriveMode {
     this.active = true;
     this.controls.enabled = false;
     this.controls.autoRotate = false;
-    this.scene.add(this.mesh, this.markers.group, this.skids.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.sparks.mesh, this.lights.lamps);
+    this.scene.add(this.mesh, this.wheelRig, this.markers.group, this.skids.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.sparks.mesh, this.lights.lamps);
     if (!this.beamAdded) {
       this.scene.add(this.lights.beam, this.lights.beam.target);
       this.beamAdded = true;
@@ -383,7 +397,7 @@ export class DriveMode {
     if (!this.active) return;
     this.active = false;
     this.releaseAll();
-    this.scene.remove(this.mesh, this.markers.group, this.skids.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.sparks.mesh, this.lights.lamps);
+    this.scene.remove(this.mesh, this.wheelRig, this.markers.group, this.skids.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.sparks.mesh, this.lights.lamps);
     this.lights.off();
     this.skids.clear();
     this.puffs.clear();
@@ -392,7 +406,8 @@ export class DriveMode {
     this.sparks.clear();
     this.sound.scrape(0);
     this.quiet();
-    this.steerNow = this.lean = this.dip = 0;
+    this.steerNow = this.lean = this.dip = this.droop = 0;
+    this.wheelTurn = STILL_WHEELS;
     this.camera.fov = this.usualFov;
     this.camera.updateProjectionMatrix();
     this.wheels = null;
@@ -479,6 +494,12 @@ export class DriveMode {
     this.shake = Math.max(0, this.shake - dt * 3);
     this.scenery?.update(dt, this.car.x, this.car.z);
     this.fly(dt);
+    this.wheelTurn = turnWheels(this.wheelTurn, {
+      speed: this.car.speed, steer, pedal: input.pedal, flying: this.air.flying, grip: this.surface.grip,
+      locked: !!input.handbrake && this.car.speed > DRIFT_SPEED,
+    }, this.wheelRadius(true), this.wheelRadius(false), dt);
+    // In a jump the wheels drop to the end of their springs; on landing they settle back.
+    this.droop += ((this.air.flying ? WHEEL_DROOP : 0) - this.droop) * (1 - Math.exp(-dt * (this.air.flying ? 6 : 14)));
     this.placeCar();
     this.scrapeAlong(dt);
     this.chat(dt);
@@ -860,21 +881,53 @@ export class DriveMode {
     loadCarModel(kind).then((model) => {
       if (!model) return;
       if (this.carInfo.kind !== kind || this.modelShown) { model.dispose(); return; }
-      this.mesh.geometry.dispose();
-      this.mesh.geometry = model;
       this.modelShown = true;
-      this.measureCar();
-      this.damage.use(model, this.parts());
+      this.useShape(model);
     }).catch((err: unknown) => console.error('The car model could not load; keeping the simple shape', err));
   }
 
-  /** Measures how far the car's nose and tail reach, and finds its lamps. */
-  private measureCar(): void {
-    const geometry = this.mesh.geometry;
-    geometry.computeBoundingBox();
-    const box = geometry.boundingBox!;
+  /**
+   * Shows the car as `shape` (its stand-in or its Blender model): measures how far its nose and
+   * tail reach, finds its lamps, and lifts its wheels out so they can roll and steer.
+   */
+  private useShape(shape: THREE.BufferGeometry): void {
+    shape.computeBoundingBox();
+    const box = shape.boundingBox!;
     this.ends = { front: box.max.z, back: -box.min.z };
-    this.lamps = (geometry.userData.lamps as LampSpots | undefined) ?? standInLamps(this.ends.front, this.ends.back);
+    const { body, wheels } = takeWheels(shape);
+    if (body !== shape) shape.dispose();
+    this.mesh.geometry.dispose();
+    this.mesh.geometry = body;
+    this.lamps = (body.userData.lamps as LampSpots | undefined) ?? standInLamps(this.ends.front, this.ends.back);
+    for (const { mesh } of this.wheelParts) { mesh.geometry.dispose(); this.wheelRig.remove(mesh); }
+    this.wheelParts = wheels.map((wheel) => {
+      const mesh = new THREE.Mesh(wheel.geometry, this.mesh.material);
+      mesh.name = wheel.front ? 'front-wheel' : 'back-wheel';
+      mesh.castShadow = true;
+      mesh.rotation.order = 'YXZ';
+      this.wheelRig.add(mesh);
+      return { wheel, mesh };
+    });
+    const back = wheels.filter((w) => !w.front);
+    this.backWheels = back.length === 0 ? { axle: REAR_AXLE, track: WHEEL_TRACK } : {
+      axle: -back.reduce((sum, w) => sum + w.z, 0) / back.length,
+      track: back.reduce((sum, w) => sum + Math.abs(w.x), 0) / back.length,
+    };
+    this.damage.use(body, this.parts());
+  }
+
+  /** The radius of the front or back wheels (metres), for how fast they roll. */
+  private wheelRadius(front: boolean): number {
+    return this.wheelParts.find((p) => p.wheel.front === front)?.wheel.radius ?? 0.4;
+  }
+
+  /** Rolls and steers each wheel, hanging it `droop` below where it sits on the ground. */
+  private placeWheels(): void {
+    const { front, back, steer } = this.wheelTurn;
+    for (const { wheel, mesh } of this.wheelParts) {
+      mesh.position.set(wheel.x, wheel.y - this.droop, wheel.z);
+      mesh.rotation.set(wheel.front ? front : back, wheel.front ? steer : 0, 0);
+    }
   }
 
   private placeCar(): void {
@@ -887,6 +940,9 @@ export class DriveMode {
       this.mesh.position.set(x, this.height, z);
       this.euler.set(this.pitch, heading, 0);
       this.mesh.rotation.copy(this.euler);
+      this.wheelRig.position.copy(this.mesh.position);
+      this.wheelRig.rotation.copy(this.euler);
+      this.placeWheels();
       return;
     }
     const fx = Math.sin(heading), fz = Math.cos(heading);
@@ -895,8 +951,13 @@ export class DriveMode {
     this.height = (front + back + left + right) / 4;
     this.pitch = Math.atan2(back - front, 4);
     this.mesh.position.set(x, this.height, z);
-    this.euler.set(this.pitch + this.dip, heading, Math.atan2(left - right, 2) + this.lean);
+    const roll = Math.atan2(left - right, 2);
+    // The wheels follow the ground; the body leans and dips on top of them.
+    this.wheelRig.position.copy(this.mesh.position);
+    this.wheelRig.rotation.set(this.pitch, heading, roll, 'YXZ');
+    this.euler.set(this.pitch + this.dip, heading, roll + this.lean);
     this.mesh.rotation.copy(this.euler);
+    this.placeWheels();
   }
 
   /** While the car slides, the back wheels leave dark marks on the ground. */
@@ -904,8 +965,9 @@ export class DriveMode {
     const { x, z, heading, drift = 0, speed } = this.car;
     if (Math.abs(drift) < MARKS_FROM || speed < DRIFT_SPEED || this.air.flying) { this.wheels = null; return; }
     const fx = Math.sin(heading), fz = Math.cos(heading);
-    const bx = x - fx * REAR_AXLE, bz = z - fz * REAR_AXLE;
-    const now: [number, number, number, number] = [bx + fz * WHEEL_TRACK, bz - fx * WHEEL_TRACK, bx - fz * WHEEL_TRACK, bz + fx * WHEEL_TRACK];
+    const { axle, track } = this.backWheels;
+    const bx = x - fx * axle, bz = z - fz * axle;
+    const now: [number, number, number, number] = [bx + fz * track, bz - fx * track, bx - fz * track, bz + fx * track];
     const was = this.wheels;
     if (was && Math.hypot(now[0] - was[0], now[1] - was[1]) < 0.4) return;
     if (was) {
@@ -928,13 +990,14 @@ export class DriveMode {
     this.puffsDue = Math.min(4, this.puffsDue + (smoke * SMOKE_RATE + dust * DUST_RATE + spray * SPRAY_RATE) * dt);
     if (this.puffsDue < 1) return;
     const fx = Math.sin(heading), fz = Math.cos(heading);
-    const bx = x - fx * REAR_AXLE, bz = z - fz * REAR_AXLE;
+    const { axle, track } = this.backWheels;
+    const bx = x - fx * axle, bz = z - fz * axle;
     // Puffs are flung a little along the way the car is moving, then hang in the air behind it.
     const moving = heading - drift;
     const mx = Math.sin(moving) * speed * 0.2, mz = Math.cos(moving) * speed * 0.2;
     for (; this.puffsDue >= 1; this.puffsDue--) {
       const side = Math.random() < 0.5 ? 1 : -1;
-      const wx = bx + fz * WHEEL_TRACK * side, wz = bz - fx * WHEEL_TRACK * side;
+      const wx = bx + fz * track * side, wz = bz - fx * track * side;
       const pick = Math.random() * (smoke + dust + spray);
       const y = this.groundAt(wx, wz);
       if (pick >= smoke + dust) {
@@ -1227,11 +1290,8 @@ export class DriveMode {
     if (info !== this.carInfo) {
       this.carInfo = info;
       this.bestScore = new BestScore(undefined, bestKeyFor(kind));
-      this.mesh.geometry.dispose();
-      this.mesh.geometry = carShape(kind);
       this.modelShown = false;
-      this.measureCar();
-      this.damage.use(this.mesh.geometry, this.parts());
+      this.useShape(carShape(kind));
       this.showModel(kind);
       this.sound.useCar(kind, info.handling.topSpeed);
       saveChoice(kind);
