@@ -25,6 +25,11 @@ export interface CarState {
    * while it runs wide in a fast corner.
    */
   pushing?: number;
+  /**
+   * How fast the car is swinging round (radians per second, + to the right), for a car with weight
+   * to get turning (see `steerLag`): it catches up with the steering rather than snapping to it.
+   */
+  yawRate?: number;
 }
 
 export interface CarInput {
@@ -115,6 +120,15 @@ export function stepCar(car: CarState, input: CarInput, dt: number, onRoad: bool
       speed = Math.sign(speed) * Math.abs(speed) * (1 - PUSH_SCRUB * pushing * dt);
     }
   }
+  // A heavy car takes a moment to swing into a turn and to settle out of it. A handbrake drift
+  // flings the nose round regardless, so it's left alone (and the car carries on swinging after).
+  let yawRate = 0;
+  if (handling.steerLag > 0 && dt > 0) {
+    const was = car.yawRate ?? 0;
+    yawRate = sliding ? turn / dt : was + (turn / dt - was) * (1 - Math.exp(-dt / handling.steerLag));
+    if (Math.abs(yawRate) < 1e-4) yawRate = 0;
+    turn = yawRate * dt;
+  }
   const heading = car.heading - turn;
 
   // Drifting: while sliding, the way the car moves lags behind its nose; once
@@ -140,6 +154,7 @@ export function stepCar(car: CarState, input: CarInput, dt: number, onRoad: bool
   };
   if (drift !== 0) next.drift = drift;
   if (pushing > 0) next.pushing = pushing;
+  if (yawRate !== 0) next.yawRate = yawRate;
   return next;
 }
 
