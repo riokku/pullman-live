@@ -538,7 +538,9 @@ export class DriveMode {
     const sliding = this.car.speed > DRIFT_SPEED ? Math.min(1, Math.abs(this.car.drift ?? 0) / 0.6) : 0;
     // Stamping on the brakes at speed makes the tyres squeal a little too.
     const braking = input.pedal < 0 && this.car.speed > BRAKE_SQUEAL_FROM ? 0.3 * Math.min(1, (this.car.speed - BRAKE_SQUEAL_FROM) / 12) : 0;
-    this.sound.screech(this.air.flying ? 0 : Math.max(sliding, braking) * squeal);
+    // Running wide in a fast corner, past the tyres' grip, they squeal too.
+    const pushing = 0.6 * Math.min(1, (this.car.pushing ?? 0) * 2);
+    this.sound.screech(this.air.flying ? 0 : Math.max(sliding, braking, pushing) * squeal);
     this.sound.hiss(this.air.flying ? 0 : this.surface.wet * Math.min(1, Math.abs(this.car.speed) / 20));
     this.clock += dt;
     if (this.round.tick(dt)) this.timeUp();

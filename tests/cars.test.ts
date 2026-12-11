@@ -23,6 +23,31 @@ function turnIn(info: CarInfo, speed: number): number {
   return -state.heading;
 }
 
+/**
+ * The sideways pull (in g) the car turns with at full lock, held at `speed` for a second
+ * (the speed is put back each frame, as if the gas just held it there).
+ */
+function pullAt(info: CarInfo, speed: number, grip = 1): number {
+  let state: CarState = { ...still, speed };
+  let yaw = 0;
+  for (let t = 0; t < 1; t += 1 / 60) {
+    const next = stepCar({ ...state, speed }, { pedal: 0, steer: 1 }, 1 / 60, true, info.handling, grip);
+    yaw = (state.heading - next.heading) * 60;
+    state = next;
+  }
+  return (yaw * speed) / 9.81;
+}
+
+/** How far (m) the car takes to stop from `speed` with the brake down. */
+function stoppingFrom(info: CarInfo, speed: number, grip = 1): number {
+  let state: CarState = { ...still, speed };
+  while (state.speed > 0.3) state = stepCar(state, { pedal: -1, steer: 0 }, 1 / 60, true, info.handling, grip);
+  return state.z;
+}
+
+/** 30 mph, in m/s. */
+const MPH_30 = 13.41;
+
 const smallTree = (): Smashable => ({ x: 0, z: 0, r: 0.5, breakAt: TREE_BREAK_SPEED, keep: 0.72, standing: true });
 const bigTree = (): Smashable => treeSmashable({ x: 0, z: 0, y: 0, height: 16, radius: 4, conifer: false, shade: 0.5 });
 
@@ -62,6 +87,53 @@ describe('how each car drives', () => {
   it('turns the hatchback tightest and the pickup widest', () => {
     expect(turnIn(car('hatchback'), 6)).toBeGreaterThan(turnIn(car('taxi'), 6));
     expect(turnIn(car('taxi'), 6)).toBeGreaterThan(turnIn(car('pickup'), 6));
+  });
+
+  it('holds each car to its own grip in a fast corner: the hatchback most, the tractor least', () => {
+    const grip = { taxi: 1.1, hatchback: 1.25, pickup: 0.95, tractor: 0.6 };
+    for (const info of CARS) {
+      const speed = info.kind === 'tractor' ? 10 : 20;
+      expect(pullAt(info, speed)).toBeCloseTo(grip[info.kind], 1);
+    }
+  });
+
+  it('runs wide, scrubbing off speed, when steered harder than its grip, and says so', () => {
+    const fast = stepCar({ ...still, speed: 20 }, { pedal: 0, steer: 1 }, 1 / 60, true, TAXI.handling);
+    expect(fast.pushing).toBeGreaterThan(0.3);
+    const coasting = stepCar({ ...still, speed: 20 }, { pedal: 0, steer: 0 }, 1 / 60, true, TAXI.handling);
+    expect(fast.speed).toBeLessThan(coasting.speed);
+    // A gentle bend at the same speed is well within the grip.
+    expect(stepCar({ ...still, speed: 20 }, { pedal: 0, steer: 0.1 }, 1 / 60, true, TAXI.handling).pushing).toBeUndefined();
+  });
+
+  it('steers just as nimbly as before at parking speeds', () => {
+    const creep = (info: CarInfo) => stepCar({ ...still, speed: 3 }, { pedal: 0, steer: 1 }, 1 / 60, true, info.handling);
+    for (const info of CARS) {
+      const loose = { ...info, handling: { ...info.handling, cornering: 100 } };
+      expect(creep(info)).toEqual(creep(loose));
+    }
+  });
+
+  it('halves the grip on snow, so the same corner needs to be taken slower', () => {
+    expect(pullAt(TAXI, 20, 0.5)).toBeCloseTo(0.55, 2);
+    expect(pullAt(car('hatchback'), 20, 0.5)).toBeCloseTo(0.625, 2);
+  });
+
+  it('stops the hatchback shortest and the pickup longest, from 30 mph', () => {
+    expect(stoppingFrom(car('hatchback'), MPH_30)).toBeCloseTo(6, 0);
+    expect(stoppingFrom(TAXI, MPH_30)).toBeCloseTo(7, 0);
+    expect(stoppingFrom(car('pickup'), MPH_30)).toBeCloseTo(8.5, 0);
+  });
+
+  it('gives the tractor the softest brakes, from a speed it can reach', () => {
+    const metres = Object.fromEntries(CARS.map((c) => [c.kind, stoppingFrom(c, 10)]));
+    expect(metres.hatchback).toBeLessThan(metres.taxi);
+    expect(metres.taxi).toBeLessThan(metres.pickup);
+    expect(metres.pickup).toBeLessThan(metres.tractor);
+  });
+
+  it('takes about twice as far to stop on snow', () => {
+    expect(stoppingFrom(TAXI, MPH_30, 0.5)).toBeGreaterThan(stoppingFrom(TAXI, MPH_30) * 1.7);
   });
 
   it('lets the pickup and tractor keep going on grass, where the others bog down', () => {

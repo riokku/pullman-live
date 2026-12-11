@@ -20,6 +20,11 @@ export interface CarState {
    * moving: 0 when it has grip, more while it slides in a drift.
    */
   drift?: number;
+  /**
+   * How far past its tyres' grip the steering asked it to turn (0 within it, towards 1 far past),
+   * while it runs wide in a fast corner.
+   */
+  pushing?: number;
 }
 
 export interface CarInput {
@@ -36,7 +41,10 @@ export const TOP_SPEED = TAXI.handling.topSpeed;
 /** Off the road (grass, car parks, through hedges) the taxi bogs down. */
 export const OFF_ROAD_TOP_SPEED = TAXI.handling.offRoadTopSpeed;
 export const REVERSE_TOP_SPEED = 7;
-const BRAKES = 18;
+/** Gravity (m/s per second), to turn a car's grip in g into a sideways pull. */
+const G = 9.81;
+/** Running wide past its grip scrubs off speed: this share per second, when far past it. */
+const PUSH_SCRUB = 0.5;
 const ROLLING = 1.2;
 /** With the handbrake on, the nose swings round this much faster... */
 const DRIFT_TURN = 1.25;
@@ -67,7 +75,7 @@ const SLIPS_FROM = 12;
 export function stepCar(car: CarState, input: CarInput, dt: number, onRoad: boolean, handling: Handling = TAXI.handling, grip = 1): CarState {
   const TURN_RATE = handling.turnRate;
   // A slippery road: the brakes bite less and the wheels spin a little pulling away.
-  const BRAKING = BRAKES * grip;
+  const BRAKING = handling.braking * grip;
   const ACCELERATION = handling.acceleration * (0.55 + 0.45 * grip);
   const top = onRoad ? handling.topSpeed : handling.offRoadTopSpeed;
   let speed = car.speed;
@@ -95,7 +103,18 @@ export function stepCar(car: CarState, input: CarInput, dt: number, onRoad: bool
   if (pedal !== 0) bite = Math.max(bite, 0.3);
   if (sliding) bite = Math.max(bite, 0.75) * DRIFT_TURN;
   const direction = Math.abs(speed) > 0.5 ? Math.sign(speed) : Math.sign(pedal);
-  const turn = clamp(input.steer, -1, 1) * TURN_RATE * bite * direction * dt;
+  let turn = clamp(input.steer, -1, 1) * TURN_RATE * bite * direction * dt;
+  // The tyres only hold so much sideways pull: asked to turn harder at speed, the car runs wide
+  // and scrubs off speed. A handbrake drift is already sliding, so it can swing the nose round.
+  let pushing = 0;
+  if (!sliding && Math.abs(speed) > 1) {
+    const most = (handling.cornering * G * grip / Math.abs(speed)) * dt;
+    if (Math.abs(turn) > most) {
+      pushing = 1 - most / Math.abs(turn);
+      turn = Math.sign(turn) * most;
+      speed = Math.sign(speed) * Math.abs(speed) * (1 - PUSH_SCRUB * pushing * dt);
+    }
+  }
   const heading = car.heading - turn;
 
   // Drifting: while sliding, the way the car moves lags behind its nose; once
@@ -120,6 +139,7 @@ export function stepCar(car: CarState, input: CarInput, dt: number, onRoad: bool
     speed,
   };
   if (drift !== 0) next.drift = drift;
+  if (pushing > 0) next.pushing = pushing;
   return next;
 }
 

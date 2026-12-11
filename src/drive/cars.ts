@@ -17,6 +17,13 @@ export interface Handling {
   acceleration: number;
   /** full-lock turn rate at low speed (radians per second) */
   turnRate: number;
+  /**
+   * The most sideways pull its tyres hold in a turn (in g, on a dry road): turn harder than that
+   * and it runs wide, so a fast corner wants braking for, or a drift. Slow turns are well within it.
+   */
+  cornering: number;
+  /** how hard its brakes stop it (m/s per second, on a dry road): heavier cars take longer */
+  braking: number;
 }
 
 /** How hard a car smashes through small trees and street things. */
@@ -49,25 +56,29 @@ export interface CarInfo {
 export const CARS: readonly CarInfo[] = [
   {
     kind: 'taxi', name: 'Taxi', emoji: '🚕', about: 'all-rounder',
-    handling: { topSpeed: 24.5, offRoadTopSpeed: 9, acceleration: 9, turnRate: 2.1 },
+    // Stops from 30 mph in about 7 m.
+    handling: { topSpeed: 24.5, offRoadTopSpeed: 9, acceleration: 9, turnRate: 2.1, cornering: 1.1, braking: 12.8 },
     strength: { breakAt: 1, slowing: 1, bigTrees: false },
     bodyRadius: 1.15, bodyOffset: 1.3, weight: 1,
   },
   {
     kind: 'hatchback', name: 'Hatchback', emoji: '🚗', about: 'quick and nimble, but light',
-    handling: { topSpeed: 26.5, offRoadTopSpeed: 8, acceleration: 11.5, turnRate: 2.5 },
+    // About 6 m.
+    handling: { topSpeed: 26.5, offRoadTopSpeed: 8, acceleration: 11.5, turnRate: 2.5, cornering: 1.25, braking: 15 },
     strength: { breakAt: 1.4, slowing: 1.3, bigTrees: false },
     bodyRadius: 1, bodyOffset: 1, weight: 0.8,
   },
   {
     kind: 'pickup', name: 'Pickup', emoji: '🛻', about: 'heavy, smashes through more, fine on grass',
-    handling: { topSpeed: 23, offRoadTopSpeed: 13, acceleration: 7.5, turnRate: 1.85 },
+    // About 8.5 m.
+    handling: { topSpeed: 23, offRoadTopSpeed: 13, acceleration: 7.5, turnRate: 1.85, cornering: 0.95, braking: 10.6 },
     strength: { breakAt: 0.6, slowing: 0.5, bigTrees: false },
     bodyRadius: 1.25, bodyOffset: 1.5, weight: 1.4,
   },
   {
     kind: 'tractor', name: 'Tractor', emoji: '🚜', about: 'slow, but flattens almost anything',
-    handling: { topSpeed: 11, offRoadTopSpeed: 10, acceleration: 6, turnRate: 1.9 },
+    // The softest brakes: about 6.5 m from its top speed of 25 mph.
+    handling: { topSpeed: 11, offRoadTopSpeed: 10, acceleration: 6, turnRate: 1.9, cornering: 0.6, braking: 9 },
     strength: { breakAt: 0.2, slowing: 0.1, bigTrees: true },
     bodyRadius: 1.3, bodyOffset: 1.1, weight: 2,
   },
