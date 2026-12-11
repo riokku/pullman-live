@@ -7,6 +7,8 @@ import { tiltOnGround } from './groundTilt';
 import { Busyness, crowdShare, drawsOf, pickWeighted } from './busyness';
 import { DRIFT_NEAR, driftLasts, driftOffset, driftTurn, newDrift, startsDrift, type Drift } from './drive/wander';
 import { lightBrakes, paintByInstance, rollWheels } from './trafficCars';
+import { ALONGSIDE, BACK_IN_AHEAD, GIVE_UP_WITHIN, HURRIED_SHARE, HURRIED_SPEED, meetHeadOn, passOffset, passSpeed, ROOM_AHEAD, STILL_MOVING, sidewaysTurn, startPass, stepPass, wantsToPass, type Pass } from './drive/overtake';
+import { DRIFT_NEAR, driftLasts, driftOffset, driftTurn, newDrift, startsDrift, type Drift } from './drive/wander';
 import type { Terrain } from './terrain';
 import { driverFrom, freshShove, giveWay, knockOn, press, reactTo, settle, settled, shaken, type Crash, type Driver, type Honk, type PlayerCar, type ReactiveTraffic, type Shove } from './drive/traffic';
 
@@ -69,6 +71,14 @@ interface Walker {
   braking: boolean;
   /** how far it has pulled over towards the kerb (metres) */
   aside: number;
+  /** in a hurry: drives quicker, and passes slower cars on a clear straight (see `overtake.ts`) */
+  hurried?: boolean;
+  pass?: Pass;
+  /** how far across the road passing had taken it last frame (metres towards the kerb), and how much it's turned to follow (radians) */
+  across: number;
+  acrossTurn: number;
+  /** how fast passing lets it go (m/s): slower while dropping back behind a car to pull in */
+  passLimit: number;
   /** wandering in its lane, now and then, near the car you drive (see `wander.ts`) */
   drift?: Drift;
   /** how far its wandering had taken it last frame (metres towards the kerb), and how much it's turned to follow it (radians) */
@@ -192,6 +202,7 @@ class Wanderers {
       const w: Walker = {
         from, to, along: 0, length: 0, speed: speed[0] + this.rand() * (speed[1] - speed[0]), heading: 0, age: 1,
         pace: 1, aside: 0, drifted: 0, driftTurn: 0, honkAfter: 0, pitch: 0.85 + this.rand() * 0.3, dozy: false, away: true,
+        pace: 1, aside: 0, drifted: 0, driftTurn: 0, across: 0, acrossTurn: 0, passLimit: Infinity, honkAfter: 0, pitch: 0.85 + this.rand() * 0.3, dozy: false, away: true,
         driver: driverFrom(this.rand()), noticing: 0, braking: false,
       };
       this.startEdge(w, from, to);
@@ -267,7 +278,8 @@ class Wanderers {
     w.from = from;
     w.to = to;
     w.along = 0;
-    w.dozy = this.giveWay && this.rand() < DOZY_CHANCE;
+    // (Hurried drivers are always looking, for a chance to pass.)
+    w.dozy = this.giveWay && this.rand() < DOZY_CHANCE && !w.hurried;
     w.length = Math.hypot(xz[to * 2] - xz[from * 2], xz[to * 2 + 1] - xz[from * 2 + 1]) || 0.01;
   }
 
@@ -311,6 +323,9 @@ class Wanderers {
     w.noticing = 0;
     w.braking = false;
     w.aside = 0;
+    w.pass = undefined;
+    w.across = 0;
+    w.acrossTurn = 0;
     w.drift = undefined;
     w.drifted = 0;
     w.driftTurn = 0;
@@ -361,7 +376,7 @@ class Wanderers {
       const ax = xz[w.from * 2], az = xz[w.from * 2 + 1], bx = xz[w.to * 2], bz = xz[w.to * 2 + 1];
       const dx = (bx - ax) / w.length, dz = (bz - az) / w.length;
       // Right-hand side of the direction of travel (x east, z south), pulled over to the kerb if it's making way.
-      const right = this.keepRight + w.aside + this.wander(w, i, i < shown, dt);
+      const right = this.keepRight + w.aside + this.wander(w, i, i < shown, dt) + this.overtake(w, i, i < shown, dt);
       const laneX = ax + (bx - ax) * t - dz * this.keepRight, laneZ = az + (bz - az) * t + dx * this.keepRight;
       // Wandered out of the area around the view: gone, until it's needed again.
       if (Math.abs(laneX - cx) > radius || Math.abs(laneZ - cz) > radius) {
@@ -378,7 +393,7 @@ class Wanderers {
       if (this.brakeLamps) this.showBraking(i, w.braking);
       const x = ax + (bx - ax) * t - dz * right + (w.shove?.ox ?? 0);
       const z = az + (bz - az) * t + dx * right + (w.shove?.oz ?? 0);
-      const heading = w.heading + (w.shove?.turn ?? 0) + w.driftTurn;
+      const heading = w.heading + (w.shove?.turn ?? 0) + w.driftTurn + w.acrossTurn;
       // Where they were, to tell crossing a bridge from passing under it.
       const was = this.spots[i * 5 + 1] - this.lift;
       if (this.tilt && i < shown) {
@@ -447,13 +462,156 @@ class Wanderers {
     }
   }
 
+  /** Makes this share of them hurried, driving at this speed range instead (the cars: see `overtake.ts`). */
+  hurry(share: number, speed: [number, number]): void {
+    for (const w of this.walkers) {
+      if (this.rand() >= share) continue;
+      w.hurried = true;
+      w.speed = speed[0] + this.rand() * (speed[1] - speed[0]);
+    }
+  }
+
+  /**
+   * A hurried car, on a clear straight, pulls out round a slower car in front (or you), passes it
+   * and pulls back in (see `overtake.ts`). How far across the road that has it (metres towards the kerb).
+   */
+  private overtake(w: Walker, i: number, shown: boolean, dt: number): number {
+    w.passLimit = Infinity;
+    if (!w.hurried || !shown || !this.giveWay || w.shove) {
+      w.pass = undefined;
+    } else if (w.pass) {
+      const them = this.whereIs(w.pass.other);
+      if (!them) {
+        w.pass = undefined;
+      } else {
+        const ahead = this.along(i, w.heading, them.x, them.z);
+        const blocked = this.oncomingWithin(w, i, GIVE_UP_WITHIN) < GIVE_UP_WITHIN || this.straightAhead(w, 30) < 30
+          || (ahead > 0 && them.speed < STILL_MOVING - 1);
+        const lane = this.inLane(w, i, -ALONGSIDE, ROOM_AHEAD);
+        w.pass = stepPass(w.pass, { ahead, blocked, laneFree: lane.free, still: w.speed * w.pace < 0.5 }, dt) ?? undefined;
+        if (w.pass) w.passLimit = passSpeed(w.pass, blocked, lane.free, lane.slowest, w.speed);
+      }
+    } else if (w.pace > 0.3) {
+      const slower = this.slowerAhead(w, i);
+      if (slower && wantsToPass(w.speed, slower.speed, slower.gap, this.straightAhead(w, 200), this.oncomingWithin(w, i, 400))
+        // ...with room in front of it to pull back in.
+        && this.inLane(w, i, slower.gap + 1, slower.gap + BACK_IN_AHEAD + ROOM_AHEAD + 4).free) {
+        w.pass = startPass(slower.other);
+      }
+    }
+    const across = w.pass ? passOffset(w.pass, this.keepRight * 2) : 0;
+    w.acrossTurn = dt > 0 ? sidewaysTurn((across - w.across) / dt, w.speed * w.pace) : 0;
+    w.across = across;
+    return across;
+  }
+
+  /**
+   * Whether car `i`'s own lane (wherever across the road it is now) is free of cars and you from
+   * `from` to `to` metres ahead of it, and if not, the slowest of those there (m/s).
+   */
+  private inLane(w: Walker, i: number, from: number, to: number): { free: boolean; slowest: number } {
+    const s = this.spots, x = s[i * 5], z = s[i * 5 + 2];
+    const fx = Math.sin(w.heading), fz = Math.cos(w.heading);
+    const lane = -w.across;
+    let free = true, slowest = Infinity;
+    const check = (ox: number, oz: number, speed: number) => {
+      const ahead = (ox - x) * fx + (oz - z) * fz, side = -(ox - x) * fz + (oz - z) * fx;
+      if (ahead < from || ahead > to || Math.abs(side - lane) > 1.8) return;
+      free = false;
+      slowest = Math.min(slowest, speed);
+    };
+    const reach = Math.max(Math.abs(from), Math.abs(to)) + 8;
+    for (let j = 0; j < this.walkers.length; j++) {
+      if (j === i || s[j * 5 + 4] === 0 || Math.abs(s[j * 5] - x) > reach || Math.abs(s[j * 5 + 2] - z) > reach) continue;
+      const other = this.walkers[j];
+      check(s[j * 5], s[j * 5 + 2], other.shove ? 0 : other.speed * other.pace);
+    }
+    if (this.player) check(this.player.x, this.player.z, Math.abs(this.player.speed));
+    return { free, slowest };
+  }
+
+  /** Where car `j` is (as of last frame), or the car you drive for -1; null if gone. */
+  private whereIs(j: number): { x: number; z: number; speed: number } | null {
+    if (j === -1) return this.player ? { x: this.player.x, z: this.player.z, speed: this.player.speed } : null;
+    const w = this.walkers[j];
+    if (!w || w.away || this.spots[j * 5 + 4] === 0) return null;
+    return { x: this.spots[j * 5], z: this.spots[j * 5 + 2], speed: w.shove ? 0 : w.speed * w.pace };
+  }
+
+  /** How far (x, z) is in front of car `i` (as of last frame), along `heading` (metres; negative behind). */
+  private along(i: number, heading: number, x: number, z: number): number {
+    return (x - this.spots[i * 5]) * Math.sin(heading) + (z - this.spots[i * 5 + 2]) * Math.cos(heading);
+  }
+
+  /** The nearest car (or you) in front of car `i` in its own lane, going its way, if any: which, how far and how fast. */
+  private slowerAhead(w: Walker, i: number): { other: number; gap: number; speed: number } | null {
+    const s = this.spots, x = s[i * 5], z = s[i * 5 + 2];
+    const fx = Math.sin(w.heading), fz = Math.cos(w.heading);
+    let best: { other: number; gap: number; speed: number } | null = null;
+    const consider = (other: number, ox: number, oz: number, heading: number, speed: number) => {
+      const gap = (ox - x) * fx + (oz - z) * fz, side = -(ox - x) * fz + (oz - z) * fx;
+      if (gap <= 0 || gap > 30 || Math.abs(side) > 1.4 || Math.cos(heading - w.heading) < 0.8) return;
+      if (!best || gap < best.gap) best = { other, gap, speed };
+    };
+    for (let j = 0; j < this.walkers.length; j++) {
+      if (j === i || s[j * 5 + 4] === 0 || Math.abs(s[j * 5] - x) > 30 || Math.abs(s[j * 5 + 2] - z) > 30) continue;
+      const other = this.walkers[j];
+      consider(j, s[j * 5], s[j * 5 + 2], s[j * 5 + 3], other.shove ? 0 : other.speed * other.pace);
+    }
+    const you = this.player;
+    if (you && Math.abs(you.speed) > 2) consider(-1, you.x, you.z, you.heading, Math.abs(you.speed));
+    return best;
+  }
+
+  /**
+   * How far ahead of car `i` the other side of the road is clear (metres, up to `max`): the nearest
+   * car on it in front, whichever way it faces, or you anywhere on it.
+   */
+  private oncomingWithin(w: Walker, i: number, max: number): number {
+    const s = this.spots, x = s[i * 5], z = s[i * 5 + 2];
+    const fx = Math.sin(w.heading), fz = Math.cos(w.heading);
+    // The other side's middle, from where this car is drawn now (it may be part way across already).
+    const otherSide = -this.keepRight * 2 - w.across;
+    let clear = max;
+    const check = (ox: number, oz: number) => {
+      const ahead = (ox - x) * fx + (oz - z) * fz, side = -(ox - x) * fz + (oz - z) * fx;
+      if (ahead > -6 && ahead < clear && Math.abs(side - otherSide) < 2.6) clear = Math.max(0, ahead);
+    };
+    for (let j = 0; j < this.walkers.length; j++) {
+      if (j === i || s[j * 5 + 4] === 0 || Math.abs(s[j * 5] - x) > max || Math.abs(s[j * 5 + 2] - z) > max) continue;
+      check(s[j * 5], s[j * 5 + 2]);
+    }
+    if (this.player) check(this.player.x, this.player.z);
+    return clear;
+  }
+
+  /** How far car `w` can go before a junction or a bend (metres, up to `max`). */
+  private straightAhead(w: Walker, max: number): number {
+    const xz = this.net.xz;
+    let run = w.length - w.along, from = w.from, at = w.to;
+    while (run < max) {
+      const ways = this.net.next[at];
+      if (ways.length !== 2) break;
+      const on = ways[0] === from ? ways[1] : ways[0];
+      const ix = xz[at * 2] - xz[from * 2], iz = xz[at * 2 + 1] - xz[from * 2 + 1];
+      const ox = xz[on * 2] - xz[at * 2], oz = xz[on * 2 + 1] - xz[at * 2 + 1];
+      const length = Math.hypot(ox, oz);
+      // A bend of more than about 12°.
+      if ((ix * ox + iz * oz) / (Math.hypot(ix, iz) * length || 1) < 0.978) break;
+      run += length;
+      from = at;
+      at = on;
+    }
+    return Math.min(run, max);
+  }
+
   /**
    * Now and then, near the car you drive, drifts towards the middle of the road or the kerb and
    * back (see `wander.ts`). How far it is from its lane's middle for that (metres towards the kerb).
    */
   private wander(w: Walker, i: number, shown: boolean, dt: number): number {
     const player = this.player;
-    if (!w.drift && player && shown && !w.shove && w.pace > 0.6
+    if (!w.drift && player && shown && !w.shove && !w.pass && w.pace > 0.6
       && Math.hypot(this.spots[i * 5] - player.x, this.spots[i * 5 + 2] - player.z) < DRIFT_NEAR
       && startsDrift(dt, this.rand())) {
       w.drift = newDrift(this.rand(), this.rand(), this.rand());
@@ -498,6 +656,8 @@ class Wanderers {
         pace = Math.min(pace, reactTo({ x, z, heading: w.heading }, ahead).pace);
       }
     }
+    // Dropping back behind a car to pull back in after a pass.
+    if (w.passLimit < w.speed) pace = Math.min(pace, w.passLimit / w.speed);
     if (w.shove) {
       w.shove = settle(w.shove, dt);
       if (shaken(w.shove)) pace = 0;
@@ -522,9 +682,14 @@ class Wanderers {
     let pace = 1;
     for (let j = 0; j < this.walkers.length && pace > 0; j++) {
       const o = j * 5;
-      if (j === i || s[o + 4] === 0 || Math.abs(s[o] - x) > 20 || Math.abs(s[o + 2] - z) > 20) continue;
+      if (j === i || s[o + 4] === 0) continue;
       const other = this.walkers[j];
+      // (Further, for a car out passing, or one meeting it.)
+      const near = w.across < -1 || other.across < -1 ? 60 : 20;
+      if (Math.abs(s[o] - x) > near || Math.abs(s[o + 2] - z) > near) continue;
       pace = Math.min(pace, giveWay(me, { x: s[o], z: s[o + 2], heading: s[o + 3], stopped: !!other.shove || other.pace < 0.3, knocked: !!other.shove }, i < j));
+      // Out passing, or met by a car that is: both brake rather than meet head-on.
+      if (w.across < -1 || other.across < -1) pace = Math.min(pace, meetHeadOn(me, { x: s[o], z: s[o + 2], heading: s[o + 3] }));
     }
     return pace;
   }
@@ -731,6 +896,7 @@ export class AmbientLife implements ReactiveTraffic {
     this.cars.tilt = true;
     this.cars.rollWheels();
     this.cars.lightBrakes();
+    this.cars.hurry(HURRIED_SHARE, HURRIED_SPEED);
     this.people = new Wanderers(pathNet, personGeometry(), CLOTHES, light ? 80 : 190, [1.0, 1.6], 0.6, PERSON_LIFT, terrain);
     this.group.add(this.cars.group, this.people.group);
     this.lights = new CarLights(carCount);

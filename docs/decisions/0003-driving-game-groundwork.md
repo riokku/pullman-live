@@ -134,3 +134,20 @@ Chris wants an arcade driving game inside our 3D Pullman, in the spirit of the "
   - Two in three drifts go towards the middle of the road, 0.8 to 1.6 m (at the most, the car's wheels are just over the centre line). The rest go towards the kerb, 0.4 to 0.8 m. A drift goes out slowly (1.4 to 3 s), holds a moment (0.3 to 1.2 s) as the driver hasn't noticed, then steers back quicker (about 1 s), a little past the lane's middle, and settles. The car turns slightly to follow its drift (`driftTurn`), so it looks steered rather than slid.
   - The drift moves the car for everything: other traffic gives way to it where it is, and you can hit it. Measured in a browser, a drifting car's wheels sit on the yellow line at its widest.
   - Screenshot: `docs/screenshots/lane-wanderers/pair.jpg`. The same car can't be caught on both versions, as the traffic is never quite the same twice, so the picture pairs a car on main with one sent wandering on this branch, both on a main road.
+- Faster drivers (Chris's third pick from "smarter traffic near you", after brake lights and lane wanderers): some traffic drives quicker and overtakes slower cars, so the roads feel busier and less orderly.
+  - The rules are in `src/drive/overtake.ts`. About 1 in 7 cars (`HURRIED_SHARE`) is in a hurry, driving at 30 to 37 mph where the rest drive at 16 to 29 mph.
+  - A hurried car passes a car in front of it (or you) only when:
+    - it is at least 2 m/s faster;
+    - the car in front is still moving (not queueing);
+    - it is 5 to 22 m behind;
+    - there's room in front of the slower car to pull back into;
+    - there's enough straight road before a junction or bend for the whole pass (`straightAhead` in `ambient.ts` follows the road through its bends of under about 12°);
+    - the other side of the road is clear for the pass plus however far a car coming the other way would cover meanwhile.
+  - It pulls out across to the other side of the road over 1.6 s, passes, and pulls back in once 9 m past and with its lane clear, turning slightly as it moves across. If an oncoming car comes within 70 m, the straight runs out, or the car it's passing slows to a crawl, it gives up and pulls back in. If a car is alongside, it brakes to drop back behind it first.
+  - Two cars that meet head-on in a lane (one out passing) both brake to a stop 9 m apart rather than drive through each other. A car stuck out there for 4 s with no way back in squeezes back in anyway, so traffic never jams for good.
+  - Hurried drivers are always looking, never the ones who don't look and bump into other cars (see above), so bumps are a little rarer than before.
+  - Measured over 10 minutes of traffic, sped through:
+    - At midday: about 50 passes, 1 in 6 given up.
+    - At rush hour: 110 to 160 passes. No jams: the longest any car waited was 7 s, against 8 s before. Cars bunched within 3 m of each other no more than before.
+    - A passing car came within about 3 m of another car about twice in 10 minutes, both times pulling back in behind a car it had given up passing, never head-on.
+  - Screenshot: `docs/screenshots/faster-drivers/pair.jpg`.
