@@ -6,6 +6,7 @@ import { seededRandom } from './random';
 import { tiltOnGround } from './groundTilt';
 import { Busyness, crowdShare, drawsOf, pickWeighted } from './busyness';
 import { paintByInstance, rollWheels } from './trafficCars';
+import { DRIFT_NEAR, driftLasts, driftOffset, driftTurn, newDrift, startsDrift, type Drift } from './drive/wander';
 import type { Terrain } from './terrain';
 import { freshShove, giveWay, knockOn, reactTo, settle, settled, shaken, type Crash, type Honk, type PlayerCar, type ReactiveTraffic, type Shove } from './drive/traffic';
 
@@ -62,6 +63,11 @@ interface Walker {
   pace: number;
   /** how far it has pulled over towards the kerb (metres) */
   aside: number;
+  /** wandering in its lane, now and then, near the car you drive (see `wander.ts`) */
+  drift?: Drift;
+  /** how far its wandering had taken it last frame (metres towards the kerb), and how much it's turned to follow it (radians) */
+  drifted: number;
+  driftTurn: number;
   /** knocked by the car you drive: sliding, spinning, then easing back into its lane */
   shove?: Shove;
   /** whether it has honked about the latest knock yet */
@@ -174,7 +180,7 @@ class Wanderers {
       const to = net.next[from][Math.floor(this.rand() * net.next[from].length)];
       const w: Walker = {
         from, to, along: 0, length: 0, speed: speed[0] + this.rand() * (speed[1] - speed[0]), heading: 0, age: 1,
-        pace: 1, aside: 0, honkAfter: 0, pitch: 0.85 + this.rand() * 0.3, dozy: false, away: true,
+        pace: 1, aside: 0, drifted: 0, driftTurn: 0, honkAfter: 0, pitch: 0.85 + this.rand() * 0.3, dozy: false, away: true,
       };
       this.startEdge(w, from, to);
       w.along = this.rand() * w.length;
@@ -279,6 +285,9 @@ class Wanderers {
     w.age = 0;
     w.pace = 1;
     w.aside = 0;
+    w.drift = undefined;
+    w.drifted = 0;
+    w.driftTurn = 0;
     w.shove = undefined;
     w.away = false;
   }
@@ -326,7 +335,7 @@ class Wanderers {
       const ax = xz[w.from * 2], az = xz[w.from * 2 + 1], bx = xz[w.to * 2], bz = xz[w.to * 2 + 1];
       const dx = (bx - ax) / w.length, dz = (bz - az) / w.length;
       // Right-hand side of the direction of travel (x east, z south), pulled over to the kerb if it's making way.
-      const right = this.keepRight + w.aside;
+      const right = this.keepRight + w.aside + this.wander(w, i, i < shown, dt);
       const laneX = ax + (bx - ax) * t - dz * this.keepRight, laneZ = az + (bz - az) * t + dx * this.keepRight;
       // Wandered out of the area around the view: gone, until it's needed again.
       if (Math.abs(laneX - cx) > radius || Math.abs(laneZ - cz) > radius) {
@@ -342,7 +351,7 @@ class Wanderers {
       this.react(w, i, i < shown, ax + (bx - ax) * t - dz * right, az + (bz - az) * t + dx * right, dt);
       const x = ax + (bx - ax) * t - dz * right + (w.shove?.ox ?? 0);
       const z = az + (bz - az) * t + dx * right + (w.shove?.oz ?? 0);
-      const heading = w.heading + (w.shove?.turn ?? 0);
+      const heading = w.heading + (w.shove?.turn ?? 0) + w.driftTurn;
       // Where they were, to tell crossing a bridge from passing under it.
       const was = this.spots[i * 5 + 1] - this.lift;
       if (this.tilt && i < shown) {
@@ -400,6 +409,28 @@ class Wanderers {
         this.shove(j, { speed: 0, ...knock.knocked });
       }
     }
+  }
+
+  /**
+   * Now and then, near the car you drive, drifts towards the middle of the road or the kerb and
+   * back (see `wander.ts`). How far it is from its lane's middle for that (metres towards the kerb).
+   */
+  private wander(w: Walker, i: number, shown: boolean, dt: number): number {
+    const player = this.player;
+    if (!w.drift && player && shown && !w.shove && w.pace > 0.6
+      && Math.hypot(this.spots[i * 5] - player.x, this.spots[i * 5 + 2] - player.z) < DRIFT_NEAR
+      && startsDrift(dt, this.rand())) {
+      w.drift = newDrift(this.rand(), this.rand(), this.rand());
+    }
+    let drifted = 0;
+    if (w.drift) {
+      w.drift.age += dt;
+      drifted = driftOffset(w.drift);
+      if (w.drift.age >= driftLasts(w.drift)) w.drift = undefined;
+    }
+    w.driftTurn = dt > 0 ? driftTurn((drifted - w.drifted) / dt, w.speed * w.pace) : 0;
+    w.drifted = drifted;
+    return drifted;
   }
 
   /**
