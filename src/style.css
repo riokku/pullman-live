@@ -42,6 +42,18 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3f2; }
 }
 .routes button .chip { width: 12px; height: 12px; border-radius: 50%; }
 .routes button[aria-pressed='true'] { outline: 2px solid var(--ink); }
+/* The route lines switch: a little striped line, crossed out while the lines are off. */
+.routes .route-lines-toggle[aria-pressed] { outline: none; }
+.routes .route-lines-toggle .line-icon {
+  position: relative; width: 16px; height: 5px; border-radius: 3px;
+  background: linear-gradient(90deg, #273695 0 33%, #1aff1a 33% 66%, #ec00ec 66%);
+}
+.routes .route-lines-toggle[aria-pressed='false'] { color: var(--muted); background: #e7e4dc; box-shadow: none; }
+.routes .route-lines-toggle[aria-pressed='false'] .line-icon { opacity: 0.45; }
+.routes .route-lines-toggle[aria-pressed='false'] .line-icon::after {
+  content: ''; position: absolute; left: 50%; top: -5px; width: 2px; height: 15px; background: var(--ink);
+  transform: translateX(-50%) rotate(45deg);
+}
 
 .card {
   position: fixed; right: 12px; top: 64px; width: 320px; max-height: calc(100% - 140px); overflow-y: auto;
