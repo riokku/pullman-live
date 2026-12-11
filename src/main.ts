@@ -428,6 +428,7 @@ async function start(): Promise<void> {
   const driveRoads = new RoadIndex(map.roads, (x, z) => terrain.heightAt(x, z));
   const driveBuildings = new BuildingIndex(map.buildings);
   const drive = new DriveMode(scene, camera, controls, terrain, driveRoads, driveBuildings);
+  drive.drawnRoads = roads;
   drive.lightScale = lightScale.value;
   drive.places = passengerSpots(map, driveRoads, driveBuildings);
   // Trees and made-up street things (fences, mailboxes, bins, signs, cones) to knock over, placed the first time someone drives.

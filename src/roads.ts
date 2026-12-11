@@ -30,6 +30,9 @@ export function buildRoads(map: MapData, terrain: Terrain): THREE.Object3D {
   });
   const group = new THREE.Group();
   group.name = 'roads';
-  group.add(asphalt.build(material), markings.build(material));
+  const surface = asphalt.build(material);
+  // Drive mode's wheels roll on this (see `drive/roadTops.ts`).
+  surface.name = 'asphalt';
+  group.add(surface, markings.build(material));
   return group;
 }
