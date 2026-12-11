@@ -41,7 +41,8 @@ import { AmbientLife } from './ambient';
 import { loadPropModels } from './drive/propModels';
 import { loadTrafficLooks } from './trafficCars';
 import { loadPeopleLooks } from './peopleModels';
-import { addWaterShimmer, Birds, DETAIL_TIME } from './details';
+import { Birds, DETAIL_TIME } from './details';
+import { buildWaterways } from './water';
 import { pullmanNow } from './transit/schedule';
 import { KeyboardMap, MAP_KEYS } from './keyboardMap';
 import { WeatherEffects } from './weatherEffects';
@@ -61,8 +62,8 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 /** Phones and tablets get a lighter scene so it stays smooth. */
 const isTouchDevice = matchMedia('(pointer: coarse)').matches;
 const QUALITY = isTouchDevice
-  ? { terrainEvery: 3, texture: 2048, trees: 8000, pixelRatio: 1.5, sunShadows: false }
-  : { terrainEvery: 2, texture: 4096, trees: 30000, pixelRatio: 2, sunShadows: true };
+  ? { terrainEvery: 3, texture: 2048, trees: 8000, brush: 3000, pixelRatio: 1.5, sunShadows: false }
+  : { terrainEvery: 2, texture: 4096, trees: 30000, brush: 14000, pixelRatio: 2, sunShadows: true };
 
 const loadingText = document.getElementById('loading-text')!;
 const say = (text: string) => { loadingText.textContent = text; };
@@ -105,7 +106,10 @@ async function start(): Promise<void> {
   const terrainMesh = terrain.buildMesh(ground.texture(renderer.capabilities.getMaxAnisotropy()));
   const countryside = terrain.buildApron(PALETTE.countryside);
   scene.add(terrainMesh, countryside);
-  const seasons = new Seasons(forest.kinds, terrainMesh.material as THREE.MeshLambertMaterial, countryside.material as THREE.MeshLambertMaterial);
+  // The river, creeks and ponds, with willow brush along the banks.
+  const water = buildWaterways(map, terrain, QUALITY.brush);
+  scene.add(water.group);
+  const seasons = new Seasons([...forest.kinds, water.brush], terrainMesh.material as THREE.MeshLambertMaterial, countryside.material as THREE.MeshLambertMaterial);
   seasons.apply(seasonFor(new Date()), false);
   // The trees' Blender models in place of the simple shapes, once they've downloaded.
   loadTreeModels().then((shapes) => {
@@ -139,14 +143,13 @@ async function start(): Promise<void> {
     buildings.mesh.castShadow = buildings.mesh.receiveShadow = true;
     terrainMesh.receiveShadow = true;
     forest.group.traverse((o) => { o.castShadow = true; });
+    water.group.traverse((o) => { o.castShadow = o.name !== 'water'; o.receiveShadow = true; });
   }
   document.body.append(timeControl.root);
   const lightScale = (streetLights.material as THREE.ShaderMaterial).uniforms.uScale;
   lightScale.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y / 2;
   weather.pixelScale = lightScale.value;
 
-  // Sparkling water (cheap, and part of the ground's look from the start).
-  addWaterShimmer(terrainMesh.material as THREE.MeshLambertMaterial);
 
   // Things that can wait until the map is showing are added one per frame
   // afterwards, so the first view comes sooner (most of all on phones).
@@ -592,7 +595,7 @@ async function start(): Promise<void> {
 
   if (import.meta.env.DEV) {
     // Lets automated screenshots move the camera while developing.
-    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive } });
+    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive, water } });
   }
   // Prepare the scene's shaders before lifting the loading screen, so the
   // first moments on the map don't stutter (on most browsers this happens

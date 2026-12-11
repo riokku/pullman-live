@@ -1,0 +1,422 @@
+import * as THREE from 'three';
+import type { FlatPoints, MapBuilding, MapData, MapRoad, MapWaterway } from './data';
+import { DETAIL_TIME } from './details';
+import { PALETTE } from './palette';
+import { seededRandom } from './random';
+import { densify } from './ribbons';
+import { SNOW_UNIFORM, type Season } from './seasons';
+import { patchShader } from './shaderPatch';
+import type { Terrain } from './terrain';
+
+/**
+ * The South Fork of the Palouse River, its creeks and the ponds, matched to
+ * photos of them: murky grey-green water that drifts downstream, low in a
+ * channel lined with willow brush, and dark basalt boulders along the
+ * downtown Riverwalk. The banks' grass and mud are painted on the ground
+ * (`ground.ts`). 1 unit = 1 m.
+ */
+
+/** The water fills this share of the channel's width; the rest is muddy bank. */
+export const WATER_SHARE = 0.75;
+/** How far the water floats above the ground it follows (m); roads sit higher. */
+const WATER_LIFT = 0.12;
+/** How fast the ripples drift downstream (m/s). */
+const FLOW_SPEED = 0.5;
+/** Willow brush is tried this often along each bank (m)... */
+const BRUSH_EVERY = 3.5;
+/** ...and kept at this share of the tries, so it grows in clumps with gaps. */
+const BRUSH_CHANCE = 0.78;
+/** Brush and boulders keep this far clear of roads, paths and buildings (m). */
+const CLEARANCE = 1.5;
+/** Boulders line the river where it's this close to the downtown Riverwalk (m)... */
+const RIVERWALK_REACH = 35;
+/** ...one tried this often along each bank (m). */
+const BOULDER_EVERY = 2.2;
+const RIVERWALK = 'Downtown Riverwalk';
+
+/** Willow and red-osier dogwood along the banks, through the year (bare red stems in winter, as in photos). */
+export const BRUSH_COLOURS: Record<Season, string[]> = {
+  spring: ['#93c463', '#a3cf6f', '#86b85a', '#b3c95f'],
+  summer: ['#6f9b50', '#7da858', '#668f4a', '#8aa85c'],
+  fall: ['#d9b23f', '#c99a3a', '#b8873a', '#a8a04a'],
+  winter: ['#8e4f3f', '#9a6046', '#7d5a48', '#a0704f'],
+};
+/** Basalt boulders, dark grey-brown. */
+const BOULDER_COLOURS = ['#5f5b56', '#6c665e', '#55534f', '#736b62'];
+
+/** One clump of brush or one boulder: where, how big (m across) and a random shade and turn. */
+export interface BankSpot { x: number; z: number; size: number; shade: number; turn: number }
+
+/** Finds roads, paths and buildings near a point quickly. */
+class Obstacles {
+  private readonly cells = new Map<string, { segments: number[]; buildings: FlatPoints[] }>();
+  private static readonly CELL = 25;
+
+  constructor(roads: readonly MapRoad[], buildings: readonly MapBuilding[]) {
+    for (const road of roads) {
+      for (let i = 2; i < road.p.length; i += 2) {
+        const x0 = road.p[i - 2], z0 = road.p[i - 1], x1 = road.p[i], z1 = road.p[i + 1];
+        const reach = road.w / 2 + CLEARANCE;
+        this.each(Math.min(x0, x1) - reach, Math.min(z0, z1) - reach, Math.max(x0, x1) + reach, Math.max(z0, z1) + reach,
+          (cell) => cell.segments.push(x0, z0, x1, z1, reach));
+      }
+    }
+    for (const b of buildings) {
+      let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+      for (let i = 0; i < b.p.length; i += 2) {
+        minX = Math.min(minX, b.p[i]); maxX = Math.max(maxX, b.p[i]);
+        minZ = Math.min(minZ, b.p[i + 1]); maxZ = Math.max(maxZ, b.p[i + 1]);
+      }
+      this.each(minX - CLEARANCE, minZ - CLEARANCE, maxX + CLEARANCE, maxZ + CLEARANCE, (cell) => cell.buildings.push(b.p));
+    }
+  }
+
+  /** Whether something of radius `r` at (x, z) would sit on a road, path or building. */
+  blocked(x: number, z: number, r: number): boolean {
+    const cell = this.cells.get(Obstacles.key(x, z));
+    if (!cell) return false;
+    const s = cell.segments;
+    for (let i = 0; i < s.length; i += 5) {
+      if (distanceToSegment(x, z, s[i], s[i + 1], s[i + 2], s[i + 3]) < s[i + 4] + r) return true;
+    }
+    return cell.buildings.some((p) => inside(p, x, z) || distanceToOutline(p, x, z) < CLEARANCE + r);
+  }
+
+  private each(minX: number, minZ: number, maxX: number, maxZ: number, add: (cell: { segments: number[]; buildings: FlatPoints[] }) => void): void {
+    const c = Obstacles.CELL;
+    for (let i = Math.floor(minX / c); i <= Math.floor(maxX / c); i++) {
+      for (let k = Math.floor(minZ / c); k <= Math.floor(maxZ / c); k++) {
+        const key = `${i},${k}`;
+        let cell = this.cells.get(key);
+        if (!cell) this.cells.set(key, cell = { segments: [], buildings: [] });
+        add(cell);
+      }
+    }
+  }
+
+  private static key(x: number, z: number): string {
+    return `${Math.floor(x / Obstacles.CELL)},${Math.floor(z / Obstacles.CELL)}`;
+  }
+}
+
+function distanceToSegment(x: number, z: number, x0: number, z0: number, x1: number, z1: number): number {
+  const dx = x1 - x0, dz = z1 - z0;
+  const len2 = dx * dx + dz * dz;
+  const t = len2 ? Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / len2)) : 0;
+  return Math.hypot(x - (x0 + dx * t), z - (z0 + dz * t));
+}
+
+function distanceToOutline(p: FlatPoints, x: number, z: number): number {
+  let best = Infinity;
+  for (let i = 0; i < p.length; i += 2) {
+    const j = (i + 2) % p.length;
+    best = Math.min(best, distanceToSegment(x, z, p[i], p[i + 1], p[j], p[j + 1]));
+  }
+  return best;
+}
+
+function inside(p: FlatPoints, x: number, z: number): boolean {
+  let hit = false;
+  for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
+    if ((p[i + 1] > z) !== (p[j + 1] > z) && x < ((p[j] - p[i]) * (z - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) hit = !hit;
+  }
+  return hit;
+}
+
+/**
+ * Walks along both banks of each waterway, every `every` metres, calling
+ * `place` with a spot `from` to `to` metres out from the middle of the channel.
+ */
+function alongBanks(
+  waterways: readonly MapWaterway[], every: number,
+  place: (river: MapWaterway, x: number, z: number, outX: number, outZ: number, along: number) => void,
+): void {
+  for (const river of waterways) {
+    const line = densify(river.p, every);
+    let along = 0;
+    for (let i = 2; i < line.length; i += 2) {
+      const dx = line[i] - line[i - 2], dz = line[i + 1] - line[i - 1];
+      const len = Math.hypot(dx, dz);
+      if (len < 0.01) continue;
+      along += len;
+      for (const side of [-1, 1]) place(river, line[i], line[i + 1], (-dz / len) * side, (dx / len) * side, along);
+    }
+  }
+}
+
+/**
+ * Where willow brush grows: in clumps along both banks of the river and the
+ * creeks that run all year, just back from the water and clear of roads,
+ * paths and buildings. Seasonal creeks are grassy, with none.
+ */
+export function bankBrush(map: Pick<MapData, 'waterways' | 'roads' | 'buildings'>, seed = 11): BankSpot[] {
+  const rand = seededRandom(seed);
+  const obstacles = new Obstacles(map.roads, map.buildings);
+  const spots: BankSpot[] = [];
+  alongBanks(map.waterways.filter((w) => !w.d), BRUSH_EVERY, (river, x, z, ox, oz) => {
+    const roll = rand(), out = rand(), grow = rand(), shade = rand(), turn = rand();
+    if (roll > BRUSH_CHANCE) return;
+    const big = river.w >= 6;
+    const size = big ? 3 + grow * 3 : 2 + grow * 1.8;
+    const from = (river.w * WATER_SHARE) / 2 + size * 0.35;
+    const d = from + out * (big ? 4 : 2.5);
+    const bx = x + ox * d, bz = z + oz * d;
+    if (obstacles.blocked(bx, bz, size / 2)) return;
+    spots.push({ x: bx, z: bz, size, shade, turn: turn * Math.PI * 2 });
+  });
+  return spots;
+}
+
+/**
+ * Basalt boulders at the water's edge along the river where the downtown
+ * Riverwalk follows it, as in photos of it.
+ */
+export function riverwalkBoulders(map: Pick<MapData, 'waterways' | 'roads' | 'buildings'>, seed = 23): BankSpot[] {
+  const walk: number[] = [];
+  for (const r of map.roads) if (r.n === RIVERWALK) walk.push(...densify(r.p, 5));
+  if (!walk.length) return [];
+  const nearWalk = (x: number, z: number) => {
+    for (let i = 0; i < walk.length; i += 2) if (Math.hypot(walk[i] - x, walk[i + 1] - z) < RIVERWALK_REACH) return true;
+    return false;
+  };
+  const rand = seededRandom(seed);
+  const obstacles = new Obstacles(map.roads, map.buildings);
+  const spots: BankSpot[] = [];
+  alongBanks(map.waterways.filter((w) => w.w >= 6), BOULDER_EVERY, (river, x, z, ox, oz) => {
+    const out = rand(), grow = rand(), shade = rand(), turn = rand();
+    if (!nearWalk(x, z)) return;
+    const size = 0.7 + grow * 0.9;
+    const d = (river.w * WATER_SHARE) / 2 + 0.1 + out * 1.4;
+    const bx = x + ox * d, bz = z + oz * d;
+    if (obstacles.blocked(bx, bz, size / 2)) return;
+    spots.push({ x: bx, z: bz, size, shade, turn: turn * Math.PI * 2 });
+  });
+  return spots;
+}
+
+/** Keeps at most `max` of `items`, spread evenly through them (so brush thins out evenly on slower devices). */
+export function evenlyThinned<T>(items: readonly T[], max: number): T[] {
+  if (items.length <= max) return [...items];
+  return items.filter((_, i) => Math.floor(((i + 1) * max) / items.length) > Math.floor((i * max) / items.length));
+}
+
+/** The water's surface: a strip along each river and creek, and a flat sheet on each pond. */
+export class WaterSurface {
+  private readonly positions: number[] = [];
+  /** across the channel from its middle (m, + to the right looking downstream) and along it, downstream (m) */
+  private readonly flow: number[] = [];
+  /** half the water's width (m); 0 on ponds, which are still */
+  private readonly half: number[] = [];
+  private readonly indices: number[] = [];
+
+  constructor(private readonly terrain: Terrain) {}
+
+  /** A river or creek: a strip `width` wide following the ground, its ripples drifting the way the line runs. */
+  addStream(points: FlatPoints, width: number): void {
+    const line = densify(points, this.terrain.step / 2);
+    const n = line.length / 2;
+    if (n < 2) return;
+    const half = width / 2;
+    const start = this.positions.length / 3;
+    let along = 0;
+    for (let i = 0; i < n; i++) {
+      const x = line[i * 2], z = line[i * 2 + 1];
+      if (i > 0) along += Math.hypot(x - line[i * 2 - 2], z - line[i * 2 - 1]);
+      const p = Math.max(i - 1, 0) * 2, q = Math.min(i + 1, n - 1) * 2;
+      let dx = line[q] - line[p], dz = line[q + 1] - line[p + 1];
+      const len = Math.hypot(dx, dz) || 1;
+      dx /= len; dz /= len;
+      for (const side of [-1, 1]) {
+        const vx = x - dz * half * side, vz = z + dx * half * side;
+        this.positions.push(vx, this.terrain.heightAt(vx, vz) + WATER_LIFT, vz);
+        this.flow.push(half * side, along);
+        this.half.push(half);
+      }
+    }
+    for (let i = 0; i < n - 1; i++) {
+      const a = start + i * 2;
+      this.indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+  }
+
+  /** A pond: a level sheet over its outline. */
+  addPond(outline: FlatPoints): void {
+    const ring: THREE.Vector2[] = [];
+    for (let i = 0; i < outline.length; i += 2) ring.push(new THREE.Vector2(outline[i], outline[i + 1]));
+    if (ring.length > 2 && ring[0].equals(ring[ring.length - 1])) ring.pop();
+    if (ring.length < 3) return;
+    const level = pondLevel(ring.map((v) => this.terrain.heightAt(v.x, v.y))) + WATER_LIFT;
+    const start = this.positions.length / 3;
+    for (const v of ring) {
+      this.positions.push(v.x, level, v.y);
+      this.flow.push(0, 0);
+      this.half.push(0);
+    }
+    for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(ring, [])) this.indices.push(start + a, start + c, start + b);
+  }
+
+  build(): THREE.Mesh {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
+    geometry.setAttribute('aFlow', new THREE.Float32BufferAttribute(this.flow, 2));
+    geometry.setAttribute('aHalf', new THREE.Float32BufferAttribute(this.half, 1));
+    geometry.setIndex(this.indices);
+    geometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(geometry, waterMaterial());
+    mesh.name = 'water';
+    mesh.renderOrder = 1;
+    return mesh;
+  }
+}
+
+/**
+ * How high a pond's water stands, from the ground's height round its edge:
+ * a little above the lowest of them, so the water meets the low shore
+ * without floating over it.
+ */
+export function pondLevel(edgeHeights: readonly number[]): number {
+  const sorted = [...edgeHeights].sort((a, b) => a - b);
+  return sorted[Math.floor((sorted.length - 1) * 0.15)];
+}
+
+function waterMaterial(): THREE.MeshLambertMaterial {
+  const material = new THREE.MeshLambertMaterial({
+    side: THREE.DoubleSide,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  const colour = (c: string) => ({ value: new THREE.Color(c) });
+  const uniforms = {
+    uDetailTime: DETAIL_TIME, uSnow: SNOW_UNIFORM, uFlowSpeed: { value: FLOW_SPEED },
+    uDeep: colour(PALETTE.waterDeep), uShallow: colour(PALETTE.waterShallow),
+    uIce: colour('#d3dde2'), uIceDeep: colour('#8697a0'),
+  };
+  patchShader(material, 'water', (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+attribute vec2 aFlow;
+attribute float aHalf;
+varying vec2 vFlow;
+varying float vHalf;
+varying vec2 vWaterXZ;`)
+      .replace('#include <project_vertex>', `#include <project_vertex>
+vFlow = aFlow;
+vHalf = aHalf;
+vWaterXZ = (modelMatrix * vec4(transformed, 1.0)).xz;`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec2 vFlow;
+varying float vHalf;
+varying vec2 vWaterXZ;
+uniform float uDetailTime;
+uniform float uSnow;
+uniform float uFlowSpeed;
+uniform vec3 uDeep;
+uniform vec3 uShallow;
+uniform vec3 uIce;
+uniform vec3 uIceDeep;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  // 0 at the bank, 1 mid-stream (ponds are all "mid-stream").
+  float middle = vHalf > 0.0 ? clamp(1.0 - abs(vFlow.x) / vHalf, 0.0, 1.0) : 1.0;
+  float t = uDetailTime;
+  vec3 c = mix(uShallow, uDeep, smoothstep(0.05, 0.8, middle));
+  // Ripples drifting downstream; still ponds just shimmer.
+  vec2 q = vHalf > 0.0 ? vec2(vFlow.x * 1.6, vFlow.y * 0.55 - t * uFlowSpeed) : vWaterXZ * 0.5 + vec2(t * 0.08, -t * 0.05);
+  float ripple = sin(q.y * 2.3 + sin(q.x * 1.9 + q.y * 0.5) * 0.8) * (0.6 + 0.4 * sin(q.x * 0.8 - q.y * 0.45 + 1.3));
+  // Fine detail fades out when zoomed far out, where it would only flicker.
+  float near = 1.0 - smoothstep(0.35, 1.2, fwidth(vWaterXZ.x) + fwidth(vWaterXZ.y));
+  c = mix(c, c * 1.18 + vec3(0.03, 0.045, 0.045), smoothstep(0.45, 0.95, ripple) * (0.25 + 0.45 * near));
+  // Glints of sun.
+  float glint = sin(vWaterXZ.x * 2.1 + t * 1.7) * sin(vWaterXZ.y * 1.9 - t * 1.3) + sin((vWaterXZ.x - vWaterXZ.y) * 1.3 + t * 2.3) * 0.7;
+  c += vec3(0.2, 0.21, 0.2) * smoothstep(1.25, 1.6, glint) * near * middle;
+  // Iced over at the edges in snowy weather.
+  c = mix(c, mix(uIce, uIceDeep, smoothstep(0.25, 0.95, middle)), uSnow * 0.9);
+  diffuseColor.rgb = c;
+  // Soft edges, so the water meets its muddy bank gently.
+  diffuseColor.a = smoothstep(0.0, 0.3, middle);
+}`);
+  });
+  return material;
+}
+
+/** A clump of brush: two squashed, faceted blobs, about 1 m across, sitting on the ground. */
+function brushShape(): THREE.BufferGeometry {
+  const a = new THREE.IcosahedronGeometry(0.5, 0).scale(1, 0.75, 1).translate(0, 0.3, 0);
+  const b = new THREE.IcosahedronGeometry(0.36, 0).scale(1, 0.8, 1).translate(0.3, 0.24, 0.12);
+  return mergeAll([a, b]);
+}
+
+/** A boulder: a squashed, faceted rock about 1 m across, a little sunk into the ground. */
+function boulderShape(): THREE.BufferGeometry {
+  return new THREE.DodecahedronGeometry(0.5, 0).scale(1.1, 0.62, 0.9).translate(0, 0.12, 0);
+}
+
+function mergeAll(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const positions: number[] = [];
+  for (const part of parts) {
+    const flat = part.toNonIndexed();
+    positions.push(...(flat.getAttribute('position').array as Float32Array));
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** Instanced clumps (brush or boulders) at their spots, standing on the ground. */
+function plantSpots(shape: THREE.BufferGeometry, spots: readonly BankSpot[], terrain: Terrain, colours: readonly string[], name: string): THREE.InstancedMesh {
+  const mesh = new THREE.InstancedMesh(shape, new THREE.MeshLambertMaterial({ flatShading: true }), spots.length);
+  mesh.name = name;
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), colour = new THREE.Color();
+  spots.forEach((s, i) => {
+    q.setFromAxisAngle(up, s.turn);
+    const squash = 0.8 + s.shade * 0.4;
+    m.compose(new THREE.Vector3(s.x, terrain.heightAt(s.x, s.z), s.z), q, new THREE.Vector3(s.size, s.size * squash, s.size));
+    mesh.setMatrixAt(i, m);
+    mesh.setColorAt(i, colour.set(colours[Math.floor(((s.shade * 7.31) % 1) * colours.length)]));
+  });
+  mesh.instanceMatrix.needsUpdate = true;
+  return mesh;
+}
+
+/** The plants by the water, coloured by the seasons like the trees (see `Seasons`). */
+export interface BankPlants {
+  leafy: true;
+  crowns: THREE.InstancedMesh;
+  shades: number[];
+  matrices: Float32Array;
+  colours: Record<Season, string[]>;
+}
+
+export interface Waterways {
+  group: THREE.Group;
+  /** the willow brush, for the seasons to colour */
+  brush: BankPlants;
+}
+
+/** Builds the water, the brush along the banks and the Riverwalk's boulders. `maxBrush` limits the brush on slower devices. */
+export function buildWaterways(map: MapData, terrain: Terrain, maxBrush: number): Waterways {
+  const surface = new WaterSurface(terrain);
+  for (const river of map.waterways) if (!river.d) surface.addStream(river.p, river.w * WATER_SHARE);
+  for (const area of map.areas) if (area.k === 'water') surface.addPond(area.p);
+
+  const spots = evenlyThinned(bankBrush(map), maxBrush);
+  const brush = plantSpots(brushShape(), spots, terrain, BRUSH_COLOURS.summer, 'bank-brush');
+  const boulders = plantSpots(boulderShape(), riverwalkBoulders(map), terrain, BOULDER_COLOURS, 'riverwalk-boulders');
+
+  const group = new THREE.Group();
+  group.name = 'waterways';
+  group.add(surface.build(), brush, boulders);
+  return {
+    group,
+    brush: {
+      leafy: true, crowns: brush, shades: spots.map((s) => s.shade),
+      matrices: new Float32Array(brush.instanceMatrix.array), colours: BRUSH_COLOURS,
+    },
+  };
+}

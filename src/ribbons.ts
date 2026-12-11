@@ -21,7 +21,7 @@ export class RibbonBuilder {
    * @param flat for bridges: run in a straight slope from end to end instead of hugging the ground
    */
   add(points: FlatPoints, width: number, colour: THREE.Color, lift: number, flat = false): void {
-    const line = this.densify(points, this.terrain.step / 2);
+    const line = densify(points, this.terrain.step / 2);
     if (line.length < 4) return;
     const n = line.length / 2;
     const half = width / 2;
@@ -63,17 +63,17 @@ export class RibbonBuilder {
     geometry.computeVertexNormals();
     return new THREE.Mesh(geometry, material);
   }
+}
 
-  /** Adds points so no segment is longer than `maxStep`, so the strip follows the hills. */
-  private densify(points: FlatPoints, maxStep: number): number[] {
-    const out: number[] = [points[0], points[1]];
-    for (let i = 2; i < points.length; i += 2) {
-      const x0 = points[i - 2], z0 = points[i - 1], x1 = points[i], z1 = points[i + 1];
-      const len = Math.hypot(x1 - x0, z1 - z0);
-      if (len < 0.01) continue;
-      const parts = Math.ceil(len / maxStep);
-      for (let s = 1; s <= parts; s++) out.push(x0 + ((x1 - x0) * s) / parts, z0 + ((z1 - z0) * s) / parts);
-    }
-    return out;
+/** Adds points so no segment is longer than `maxStep`, so a strip follows the hills. */
+export function densify(points: FlatPoints, maxStep: number): number[] {
+  const out: number[] = [points[0], points[1]];
+  for (let i = 2; i < points.length; i += 2) {
+    const x0 = points[i - 2], z0 = points[i - 1], x1 = points[i], z1 = points[i + 1];
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    if (len < 0.01) continue;
+    const parts = Math.ceil(len / maxStep);
+    for (let s = 1; s <= parts; s++) out.push(x0 + ((x1 - x0) * s) / parts, z0 + ((z1 - z0) * s) / parts);
   }
+  return out;
 }

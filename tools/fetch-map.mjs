@@ -220,7 +220,11 @@ for (const el of osm.elements) {
     if (tags.area === 'yes') continue;
     roads.push({ k: kind, w: tags.lanes ? Math.max(width, parseFloat(tags.lanes) * 3.4) : width, p: flatPoints(el.geometry), ...(tags.name && { n: tags.name }), ...(tags.bridge === 'yes' && { b: 1 }) });
   } else if (tags.waterway === 'river' || tags.waterway === 'stream') {
-    waterways.push({ w: tags.waterway === 'river' ? 9 : 3, p: flatPoints(el.geometry) });
+    // Stretches piped under roads and car parks (culverts) can't be seen.
+    if (tags.tunnel && tags.tunnel !== 'no') continue;
+    const river = tags.waterway === 'river';
+    // Small creeks marked intermittent run only in wet months: drawn as a grassy dip.
+    waterways.push({ w: river ? 9 : 3, p: flatPoints(el.geometry), ...(!river && tags.intermittent === 'yes' && { d: 1 }) });
   } else if (tags.railway === 'rail' || tags.railway === 'abandoned') {
     if (tags.railway === 'rail') rails.push({ p: flatPoints(el.geometry) });
   } else {
