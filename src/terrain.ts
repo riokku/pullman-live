@@ -56,6 +56,22 @@ export class Terrain {
     return h11 + (h01 - h11) * (1 - tx) + (h10 - h11) * (1 - tz);
   }
 
+  /**
+   * Raises every grid point in the box to at least `target` there (leaving it where `target` is null).
+   * Only for shaping the ground as the map loads, before anything is placed on it.
+   */
+  raiseTo(minX: number, minZ: number, maxX: number, maxZ: number, target: (x: number, z: number) => number | null): void {
+    const c0 = Math.max(0, Math.ceil((minX - this.minX) / this.step)), c1 = Math.min(this.cols - 1, Math.floor((maxX - this.minX) / this.step));
+    const r0 = Math.max(0, Math.ceil((minZ - this.minZ) / this.step)), r1 = Math.min(this.rows - 1, Math.floor((maxZ - this.minZ) / this.step));
+    for (let r = r0; r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) {
+        const y = target(this.minX + c * this.step, this.minZ + r * this.step);
+        const i = r * this.cols + c;
+        if (y !== null && y > this.grid[i]) this.grid[i] = y;
+      }
+    }
+  }
+
   buildMesh(groundTexture: THREE.Texture): THREE.Mesh {
     const { cols, rows, step } = this;
     const positions = new Float32Array(cols * rows * 3);

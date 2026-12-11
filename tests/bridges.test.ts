@@ -88,7 +88,10 @@ describe('withRoadBridges', () => {
     const terrain = { step: 2, heightAt: (x: number) => creek(x) } as unknown as Terrain;
     const ground = withRoadBridges(terrain, bridgeSpans(mapWith(road, path), heightAt));
     expect(ground.heightAt(30, 0)).toBeCloseTo(10);
-    expect(ground.heightAt(30, 20)).toBe(4); // a footbridge: not for buses
+    // Up to 12 m beyond the margin (5 m beside the deck) a route line eases down to the land, rather than dropping.
+    expect(ground.heightAt(30, 13)).toBeCloseTo(8.5); // 3 m beyond: a quarter of the way down
+    expect(ground.heightAt(30, 20)).toBeCloseTo(5); // also by a footbridge, which isn't for buses
+    expect(ground.heightAt(30, 22.5)).toBe(4);
     expect(ground.heightAt(30, 50)).toBe(4);
     expect(ground.step).toBe(2);
   });

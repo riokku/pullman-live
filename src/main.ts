@@ -8,8 +8,10 @@ import { GroundPainter } from './ground';
 import { PALETTE } from './palette';
 import { PlacePins } from './places';
 import { buildRoads } from './roads';
+import { forgetStreetStrips } from './ribbons';
 import { bridgeSpans, buildBridges, loadBridgePieces, withRoadBridges } from './bridges';
 import { Terrain } from './terrain';
+import { levelBridgeApproaches } from './bridgeApproaches';
 import { BusLayer } from './transit/buses';
 import { plantTrees, reshapeTrees, treeSpots, type TreeData } from './trees';
 import { treeKind, treeSetting } from './treeKinds';
@@ -96,6 +98,9 @@ async function start(): Promise<void> {
     loadJson<TreeData>('data/trees.json'),
   ]);
 
+  // Build the streets' embankments back up at each end of every bridge, before anything is placed on the ground.
+  levelBridgeApproaches(map.roads, terrain);
+
   say('Laying out streets and parks…');
   await nextFrame();
   const ground = new GroundPainter(terrain, Math.min(QUALITY.texture, renderer.capabilities.maxTextureSize), QUALITY.sunShadows);
@@ -129,6 +134,7 @@ async function start(): Promise<void> {
   // Curbs where streets have sidewalks, and the walls, fences and hedges on the map.
   const curbs = buildCurbs(map, terrain, sides);
   const walls = buildWalls(map, terrain);
+  forgetStreetStrips();
   curbs.receiveShadow = QUALITY.sunShadows;
   walls.traverse((o) => { o.castShadow = o.receiveShadow = QUALITY.sunShadows && o.name !== 'fence-mesh'; });
   scene.add(curbs, walls);

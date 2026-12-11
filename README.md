@@ -103,7 +103,8 @@ src/            The map (runs in the browser)
   terrain.ts      Ground mesh from the height grid
   ground.ts       Painted ground: fields, parks, river banks, sidewalks, shoulders, soft shadows
   water.ts        The river, creeks and ponds, the willow brush on their banks and the Riverwalk's boulders
-  roads.ts        Streets
+  roads.ts        Streets (ribbons.ts lays them on the ground, clear of its folds)
+  bridgeApproaches.ts  Builds the ground back up at each end of a bridge, so streets run level onto it (see docs/decisions/0008-smooth-roads-and-bridge-ends.md)
   curbs.ts        Curbs, and which side of each street has a sidewalk
   walls.ts        Fences, walls, retaining walls and hedges
   lines.ts, extrude.ts   Helpers for things laid along a line (offsets, nearby lookups, swept shapes)
