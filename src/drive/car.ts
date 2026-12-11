@@ -158,6 +158,21 @@ export function stepCar(car: CarState, input: CarInput, dt: number, onRoad: bool
   return next;
 }
 
+/** Running wide only shows (front tyre marks, smoke, extra lean) from this far past the grip... */
+const SCRUB_FROM = 0.15;
+/** ...fully from this far. */
+const SCRUB_FULL = 0.5;
+
+/**
+ * How hard the front tyres are scrubbing as the car runs wide past its grip: 0 within it or
+ * barely past, up to 1 well past it. Drives the front tyre marks, smoke and extra body lean.
+ */
+export function scrubbing(car: CarState): number {
+  const pushing = car.pushing ?? 0;
+  if (pushing < SCRUB_FROM || Math.abs(car.speed) < DRIFT_SPEED) return 0;
+  return Math.min(1, (pushing - SCRUB_FROM) / (SCRUB_FULL - SCRUB_FROM));
+}
+
 /** In the air the wheels can't steer the car, but you can still twist it a little for style. */
 const AIR_TURN = 0.8;
 

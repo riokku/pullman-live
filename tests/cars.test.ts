@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BestScore, bestKeyFor } from '../src/drive/best';
-import { stepCar, type CarInput, type CarState } from '../src/drive/car';
+import { scrubbing, stepCar, type CarInput, type CarState } from '../src/drive/car';
 import { carOf, CARS, TAXI, type CarInfo } from '../src/drive/cars';
 import { carShape } from '../src/drive/carShapes';
 import { keptAfter, meet, TREE_BREAK_SPEED, treeSmashable, type Smashable } from '../src/drive/smashables';
@@ -104,6 +104,25 @@ describe('how each car drives', () => {
     expect(fast.speed).toBeLessThan(coasting.speed);
     // A gentle bend at the same speed is well within the grip.
     expect(stepCar({ ...still, speed: 20 }, { pedal: 0, steer: 0.1 }, 1 / 60, true, TAXI.handling).pushing).toBeUndefined();
+  });
+
+  it('scrubs the front tyres (marks, smoke, more lean) only when well past the grip', () => {
+    const at = (speed: number, steer: number) => scrubbing(stepCar({ ...still, speed }, { pedal: 0, steer }, 1 / 60, true, TAXI.handling));
+    // Full lock at 45 mph: well past it.
+    expect(at(20, 1)).toBeGreaterThan(0.5);
+    // A bend taken with a little too much steering hardly shows.
+    expect(at(20, 0.5)).toBeLessThan(at(20, 1));
+    // A gentle bend, or full lock at parking speeds: nothing.
+    expect(at(20, 0.1)).toBe(0);
+    expect(at(3, 1)).toBe(0);
+    // It never goes past 1.
+    expect(scrubbing({ ...still, speed: 20, pushing: 0.99 })).toBe(1);
+  });
+
+  it('scrubs sooner on snow, where the grip is half', () => {
+    const at = (grip: number) => scrubbing(stepCar({ ...still, speed: 12 }, { pedal: 0, steer: 0.6 }, 1 / 60, true, TAXI.handling, grip));
+    expect(at(1)).toBe(0);
+    expect(at(0.5)).toBeGreaterThan(0);
   });
 
   it('swings the hatchback into a turn at once, and the heavy pickup and tractor only after a moment', () => {
