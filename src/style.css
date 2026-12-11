@@ -523,8 +523,27 @@ body:has(.card:not([hidden])) .time-control { display: none; }
   font: inherit; font-size: 13px; font-weight: 600; background: #fff; color: var(--ink); cursor: pointer;
 }
 .drive-pad, .drive-pad[hidden] { display: none; }
+/* The speed dial in the bottom corner (see `speedDial.ts`). */
+.drive-dial {
+  position: fixed; right: 16px; bottom: calc(34px + env(safe-area-inset-bottom)); width: 132px; height: 132px;
+  pointer-events: none; filter: drop-shadow(0 3px 8px rgb(0 0 0 / 0.3));
+}
+.drive-dial[hidden] { display: none; }
+.drive-dial svg { width: 100%; height: 100%; display: block; }
+.drive-dial-face { fill: var(--ink); stroke: rgb(255 255 255 / 0.14); stroke-width: 2; }
+.drive-dial-scale line { stroke: #fff; stroke-linecap: round; }
+.drive-dial-scale line.major { stroke-width: 2; }
+.drive-dial-scale line.minor { stroke-width: 1; opacity: 0.6; }
+.drive-dial-scale text { fill: #fff; font-size: 10px; font-weight: 600; text-anchor: middle; opacity: 0.85; }
+.drive-dial-revs-track, .drive-dial-revs { fill: none; stroke-width: 5; stroke-linecap: butt; }
+.drive-dial-revs-track { stroke: rgb(255 255 255 / 0.1); }
+.drive-dial-revs { stroke: #ffd23f; }
+.drive-dial-gear { fill: #ffd23f; font-size: 17px; font-weight: 800; text-anchor: middle; }
+.drive-dial-unit { fill: #fff; font-size: 7.5px; font-weight: 600; text-anchor: middle; opacity: 0.6; letter-spacing: 0.06em; text-transform: uppercase; }
+.drive-dial-needle { stroke: #ff6b4a; stroke-width: 3; stroke-linecap: round; }
+.drive-dial-hub { fill: #ff6b4a; }
 /* While driving, the map's own buttons and cards step aside (the data credits stay). */
-body.driving > :not(canvas, .drive-panel, .drive-pad, .speech-bubble, .loading, .credits, script) { display: none !important; }
+body.driving > :not(canvas, .drive-panel, .drive-pad, .drive-dial, .speech-bubble, .loading, .credits, script) { display: none !important; }
 /* What passengers and people out walking say, in a bubble over them (see `speechBubble.ts`). */
 .speech-bubble {
   position: fixed; left: 0; top: 0; translate: -50% calc(-100% - 12px); z-index: 5; pointer-events: none;
@@ -550,6 +569,8 @@ body.driving > :not(canvas, .drive-panel, .drive-pad, .speech-bubble, .loading, 
     display: flex; justify-content: space-between; gap: 10px;
     position: fixed; left: 12px; right: 12px; bottom: calc(44px + env(safe-area-inset-bottom));
   }
+  /* Above the steering and pedal buttons, at the right. */
+  .drive-dial { width: 96px; height: 96px; right: 12px; bottom: calc(128px + env(safe-area-inset-bottom)); }
   .drive-pad button {
     flex: 1; height: 72px; border: 0; border-radius: 18px; font: inherit; font-size: 20px; font-weight: 700;
     background: rgb(20 24 30 / 0.7); color: #fff; touch-action: none; user-select: none; -webkit-user-select: none;
