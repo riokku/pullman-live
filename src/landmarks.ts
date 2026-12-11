@@ -4,8 +4,12 @@ export interface Landmark {
   /**
    * Must match the building's name in the map data (`n`). Some names are shared ("Building B"),
    * so the building with this name whose outline centre is nearest `x`, `z` is the one replaced.
+   * Left out for a building with no name (most of downtown): then the unnamed building centred
+   * at `x`, `z` is the one replaced.
    */
-  name: string;
+  name?: string;
+  /** For a building with no name, what it is, for people reading this table (the map doesn't show it). */
+  note?: string;
   /** glTF model in `public/`, made in Blender: 1 unit = 1 m, origin at ground level at the footprint centre. */
   model: string;
   /** Where the model's origin goes, in map meters. */
@@ -254,17 +258,20 @@ export const LANDMARK_MATCH_DISTANCE = 1;
 
 /**
  * Which building each landmark replaces, in `LANDMARKS` order: the one with the landmark's name
- * whose outline centre is within `LANDMARK_MATCH_DISTANCE` of its x and z, or -1 if none is
- * (renamed or reshaped in the map data, so the plain block stays).
+ * (or with no name, if the landmark has none) whose outline centre is within
+ * `LANDMARK_MATCH_DISTANCE` of its x and z, or -1 if none is (renamed or reshaped in the map
+ * data, so the plain block stays).
  */
 export function landmarkBuildings(buildings: MapBuilding[], landmarks: Landmark[] = LANDMARKS): number[] {
   const byName = new Map<string, number[]>();
+  // Buildings with no name are filed together under '', told apart by where they stand.
   buildings.forEach((b, i) => {
-    if (b.n !== undefined) byName.set(b.n, [...(byName.get(b.n) ?? []), i]);
+    const name = b.n ?? '';
+    byName.set(name, [...(byName.get(name) ?? []), i]);
   });
   return landmarks.map((landmark) => {
     let best = -1, bestDistance = LANDMARK_MATCH_DISTANCE;
-    for (const i of byName.get(landmark.name) ?? []) {
+    for (const i of byName.get(landmark.name ?? '') ?? []) {
       const [x, z] = outlineCentre(buildings[i].p);
       const distance = Math.hypot(x - landmark.x, z - landmark.z);
       if (distance <= bestDistance) [best, bestDistance] = [i, distance];

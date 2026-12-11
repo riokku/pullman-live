@@ -1,5 +1,7 @@
 // Prints a building's outline and centre, for modelling it as a landmark in Blender.
 // Usage: node tools/landmark-footprint.mjs "Martin Stadium" [--json] [--grid <metres>] [--at <x>,<z>]
+//        node tools/landmark-footprint.mjs --at <x>,<z> [--json] [--grid <metres>]
+//   With no name, picks the building with no name nearest that map point (most of downtown has none).
 //   --grid 5 prints only a 5 m height grid of the ground around it, for a ground guide in Blender.
 //   --at x,z picks, when several buildings share the name ("Building B"), the one nearest that
 //   map point. Without it, a shared name lists each building's centre to choose from.
@@ -15,14 +17,15 @@ const json = args.includes('--json');
 const name = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--grid' && args[i - 1] !== '--at');
 const atIndex = args.indexOf('--at');
 const at = atIndex >= 0 ? args[atIndex + 1].split(',').map(Number) : null;
-if (!name) {
+if (!name && !at) {
   console.error('Usage: node tools/landmark-footprint.mjs "<building name>" [--json]');
+  console.error('   or: node tools/landmark-footprint.mjs --at <x>,<z> [--json]   (a building with no name)');
   process.exit(1);
 }
 
 const map = JSON.parse(readFileSync(new URL('../public/data/map.json', import.meta.url), 'utf8'));
 const round = (v) => Math.round(v * 100) / 100;
-const matches = map.buildings.filter((b) => b.n === name).map(withCentre);
+const matches = map.buildings.filter((b) => (name ? b.n === name : b.n === undefined)).map(withCentre);
 if (matches.length === 0) {
   console.error(`"${name}" isn't in the map data.`);
   process.exit(1);
@@ -47,6 +50,7 @@ function withCentre(building) {
   const z = round(corners.reduce((s, c) => s + c[1], 0) / corners.length);
   return { building, corners, x, z };
 }
+if (at && Math.hypot(x - at[0], z - at[1]) > 10) console.error(`Note: the nearest match is centred ${Math.round(Math.hypot(x - at[0], z - at[1]))} m from --at.`);
 const outline = corners.map(([cx, cz]) => [round(cx - x), round(z - cz)]);
 const xs = outline.map((c) => c[0]);
 const ys = outline.map((c) => c[1]);
@@ -61,9 +65,9 @@ if (gridIndex >= 0) {
   // A finer height grid in Blender coordinates, to build a guide of the ground in Blender.
   console.log(JSON.stringify(ground.fine));
 } else if (json) {
-  console.log(JSON.stringify({ name, centre: { x, z }, size, height: building.h, outline, ground }));
+  console.log(JSON.stringify({ name: name ?? null, centre: { x, z }, size, height: building.h, outline, ground }));
 } else {
-  console.log(`${name}`);
+  console.log(name ?? '(no name)');
   console.log(`  centre (map):  x: ${x}, z: ${z}`);
   console.log(`  size:          ${size.eastWest} m east–west × ${size.northSouth} m north–south`);
   console.log(`  height (data): ${building.h ?? 'none'} m`);
