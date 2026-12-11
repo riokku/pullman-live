@@ -14,7 +14,8 @@ import { seededRandom } from '../random';
 import { SLOW_ENOUGH, STOP_RADIUS, Shift, type Spot } from './passengers';
 import { distanceWords, PassengerMarkers } from './passengerMarkers';
 import { clockWords, LOW_TIME, Round } from './round';
-import { DriveSound } from './sound';
+import { DriveSound, ENGINES, gearAt } from './sound';
+import { SpeedDial } from './speedDial';
 import { BestScore, bestKeyFor } from './best';
 import { keptAfter, meet, PROPS } from './smashables';
 import { carOf, CARS, type CarInfo, type CarKind } from './cars';
@@ -252,6 +253,8 @@ export class DriveMode {
   private readonly panel: HTMLElement;
   private readonly pad: HTMLElement;
   private readonly speedo: HTMLElement;
+  /** The speed dial in the corner, with the gear and a rev counter. */
+  private readonly dial = new SpeedDial();
   private readonly hint: HTMLElement;
   /** Game controllers (see `gamepad.ts`), and what the one in use says this frame. */
   private readonly pads = new PadReader();
@@ -349,7 +352,7 @@ export class DriveMode {
     this.pad.innerHTML = `
       <button type="button" data-key="left">◀</button><button type="button" data-key="right">▶</button>
       <button type="button" data-key="brake">Brake</button><button type="button" data-key="gas">Go</button>`;
-    document.body.append(this.panel, this.pad);
+    document.body.append(this.panel, this.pad, this.dial.el);
     this.speedo = this.panel.querySelector('.drive-speed span')!;
     this.job = this.panel.querySelector('.drive-job')!;
     this.clockShown = this.panel.querySelector('.drive-clock')!;
@@ -410,10 +413,11 @@ export class DriveMode {
     this.usualFov = this.camera.fov;
     this.showModel(this.carInfo.kind);
     this.sound.useCar(this.carInfo.kind, this.carInfo.handling.topSpeed);
+    this.dial.useCar(mph(this.carInfo.handling.topSpeed));
     if (this.scenery) this.scene.add(this.scenery.group);
     this.newRound();
     this.sound.start();
-    this.panel.hidden = this.pad.hidden = false;
+    this.panel.hidden = this.pad.hidden = this.dial.el.hidden = false;
     document.body.classList.add('driving');
     this.placeCar();
     // Start the camera right behind the car rather than swooping in from the map view.
@@ -448,7 +452,7 @@ export class DriveMode {
     }
     this.festive?.()?.putBack();
     this.sound.stop();
-    this.panel.hidden = this.pad.hidden = true;
+    this.panel.hidden = this.pad.hidden = this.dial.el.hidden = true;
     document.body.classList.remove('driving');
     this.controls.target.copy(this.mesh.position);
     this.controls.enabled = true;
@@ -547,6 +551,7 @@ export class DriveMode {
     this.controls.target.copy(this.mesh.position);
     this.chase(1 - Math.exp(-dt * 5));
     this.speedo.textContent = String(mph(this.car.speed));
+    this.dial.update(this.car.speed, gearAt(this.car.speed, ENGINES[this.carInfo.kind], this.carInfo.handling.topSpeed));
     this.sound.engine(this.car.speed, input.pedal);
     // Tyres hardly squeal on snow, and less on a wet road.
     const squeal = this.surface.snowy ? 0.2 : 1 - 0.4 * this.surface.wet;
@@ -1369,6 +1374,7 @@ export class DriveMode {
       this.useShape(carShape(kind));
       this.showModel(kind);
       this.sound.useCar(kind, info.handling.topSpeed);
+      this.dial.useCar(mph(info.handling.topSpeed));
       saveChoice(kind);
     }
     this.news = this.carWords();

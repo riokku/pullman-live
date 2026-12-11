@@ -52,6 +52,25 @@ export interface EngineNote {
   chugRate: number;
 }
 
+/** Which gear a car is in at a speed (m/s): 1 up to its number of gears, and how far up that gear it's revved (0 to 1). */
+export interface Gear {
+  gear: number;
+  revs: number;
+}
+
+/**
+ * The gear the engine sound is in at a speed (m/s), for a car that tops out at `topSpeed`, and
+ * how far through it: the rev counter climbs within each gear and drops back at each change,
+ * just as the engine's note does. Reversing counts as first gear.
+ */
+export function gearAt(speed: number, voice: EngineVoice, topSpeed: number): Gear {
+  const pace = Math.min(1, Math.abs(speed) / topSpeed);
+  const edges = [0, ...voice.shifts, 1];
+  const top = Math.max(1, edges.findIndex((edge) => edge >= pace));
+  const lo = edges[top - 1], hi = edges[top];
+  return { gear: top, revs: hi > lo ? (pace - lo) / (hi - lo) : 0 };
+}
+
 /**
  * The engine's note at a speed (m/s), with the pedal down or not, for a car
  * that tops out at `topSpeed`: it revs through its gears as it gets up to
@@ -60,11 +79,8 @@ export interface EngineNote {
 export function engineNote(speed: number, pedal: number, voice: EngineVoice = ENGINES.taxi, topSpeed = 24.5): EngineNote {
   const pace = Math.min(1, Math.abs(speed) / topSpeed);
   // Up through the gears, like a toy car: the pitch climbs, dips a little at each change, climbs again.
-  const edges = [0, ...voice.shifts, 1];
-  const top = edges.findIndex((edge) => edge >= pace);
-  const lo = edges[Math.max(0, top - 1)], hi = edges[Math.max(1, top)];
-  const gear = hi > lo ? (pace - lo) / (hi - lo) : 0;
-  const pitch = voice.idle + pace * voice.climb + gear * voice.gearRise + (pedal > 0 ? 6 : 0);
+  const { revs } = gearAt(speed, voice, topSpeed);
+  const pitch = voice.idle + pace * voice.climb + revs * voice.gearRise + (pedal > 0 ? 6 : 0);
   const volume = Math.min(1, (0.35 + pace * 0.35 + (pedal !== 0 ? 0.15 : 0)) * voice.loud);
   return { pitch, volume, chugRate: pitch / 4 };
 }
