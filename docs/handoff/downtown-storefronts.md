@@ -5,19 +5,23 @@ Notes for picking this work up in a new Claude Code session, on any PC. To start
 
 ## Where things stand
 
-- **Done and merged:** buses, bus stops, people, bridges (#202). Landmarks can now stand in for buildings with no name, found by where they stand (#203).
-- **Open, waiting for Chris to merge:**
-  - #205: block 1, the north side of Main from Grand to Kamiaken (7 buildings).
-  - #206: block 2, the north-west corner of Grand and Main (7 buildings).
+Two PCs work on this. **Before starting a block, `git fetch` and check `main` and the open PRs**: the other PC may already have done it.
+
+- **Merged:** blocks 1 (#205), 2 (#206), 3 (#212), 4 (#213) and 5 (#215, the first with real shop signs).
+- **Block 6a** (Main Street east of Kamiaken, 7 buildings, with signs): its own PR, `claude/downtown-kamiaken-east`.
 - **Chris's choice:** hand-model *every* downtown building individually. He turned down one kit for all of them, and he turned down doing only the named ones.
-- **Still to do:** blocks 3–6 below. After them comes one **list PR** that puts every downtown building on the map.
+- **Still to do, in this order:**
+  1. Block 6b below: the last five buildings.
+  2. The **list PR** that puts every downtown building on the map.
+  3. Real signs for blocks 1–4 (Chris, 11 December: "later, after block 6").
+- The stems and map positions of blocks 3–5 are in their PRs. Each `.blend` also holds its script, whose header line gives the map position (`map x, z = ...`).
 
 ## How the downtown PRs work (Chris's rules)
 
 - Each block PR carries only `assets/landmarks/<stem>.blend`, `public/models/landmarks/<stem>.glb` and `docs/screenshots/<folder>/`. **No** rows in `src/landmarks.ts` or `assets/LICENSES.csv`; those all go in the final list PR, so the block PRs never conflict with each other.
 - Every PR is based on `main`, never on another open branch. Chris merges as-is and doesn't check the base.
 - Never merge anything; Chris merges.
-- No shop signs, names or logos on buildings.
+- **Signs (changed 11 December):** from block 5 on, buildings carry their real shop signs. Words, colours and simple logos are copied by hand from Google's street-level photos and built from shapes and Blender's own lettering. Nothing from Google goes into the app. Where a sign can't be read in the photos, leave it off rather than guess.
 - Detail scales with size.
 - Each PR body has before/after pictures and ends with **How to test**.
 - Blender scripts in `tools/blender/` are never committed (that folder isn't in git). See "Getting the Blender scripts back" below.
@@ -52,20 +56,21 @@ Buildings modelled so far (stem, map x, z):
 | regional_theatre_palouse | -317.22 | 99.7 | Regional Theatre of the Palouse |
 | grand_false_front_shop | -311.57 | 89.57 | False-front shop on Grand |
 | grand_brick_offices | -299.06 | 88.81 | Brick offices on Grand |
+| market_on_main | -202.07 | 129.23 | Named "Market on Main": tan block on the corner of Main and Kamiaken (use `name`) |
+| main_tan_medallion | -191.3 | 124 | Taller tan block with the medallion |
+| plasma_center | -178.8 | 118.53 | Plasma Center |
+| bridgeway_centre_west | -161.92 | 116.56 | Bridgeway Centre, west part (Identity Salon) |
+| bridgeway_centre_corner | -152.22 | 130.9 | Bridgeway Centre corner tower (Mela) |
+| audian_theater | -168.42 | 186.67 | Audian Theater, Sugar Babe Bakery and Scusi |
+| porch_light_pizza | -186.7 | 84.86 | Named "Porchlight Pizza" (use `name`) |
 
 ## Blocks still to do (map x, z, tenants from map data)
 
-**Block 3: Grand Avenue north of Main (west side, up to Olsen)**
--389.42,113.1 (Palouse Country Candy) · -380.6,110.57 (Mandarin House) · -377.32,105.42 · -376.35,95.95 · -371.65,88.45 (Poppy Salon) · -369.98,81.56 · -362.8,76.68 · -359.8,60.45 · -346.23,68.13
+Blocks 1–5 and 6a are done (see above).
 
-**Block 4: the south side of Main, Grand to Kamiaken**
--329,166.56 · -312.4,178.51 (Etsi Bravo; The Black Cypress) · -299.25,170.5 (B & L Bicycles) · -293.2,170.88 (J & H Printing) · -287.92,177.45 (Saunders Interiors) · -281.63,178.2 (Pizza Perfection; Northwest Engraving) · -269.48,182.87 (Brused Books) · -261,180.93
-
-**Block 5: Grand Avenue south of Main, and Paradise Street**
--376.18,195.95 · -371.75,183.18 (Palouse Hills Computing) · -364.58,166.48 · -383.36,208.24 (Rancho Viejo) · -400.98,236.26 (Northwest Auto Parts) · -424.75,191.93 (Larissa's Apron etc.) · -434.75,207.27 (My Office Bar & Grill) · -442.2,218.75 (JJ's Garage) · -448.38,228.22 · -454.45,239.1 · -410.65,156.97 (named "Market Square") · -458.58,131.1
-
-**Block 6: east of Kamiaken**
--247.49,200.31 (Glassphemy; Noshies) · -247.05,215.38 ("Hinrichs Trading Company") · -202.08,129.23 ("Market on Main") · -191.3,124 · -186.7,84.86 ("Porchlight Pizza") · -178.8,118.53 · -168.42,186.67 (Sugar Babe Bakery; Scusi) · -161.92,116.56 (Identity Salon) · -152.22,130.9 (Mela) · plus the named Subway (-31,141), Beasley Realty (-1,192) and Esser, Sandberg & Boyd (13,138) further east.
+**Block 6b: the last five**
+- Kamiaken south of Main, by Paradise: -247.49,200.31 (Glassphemy; Noshies in the map data, but Google now shows other tenants here, so check the photos) and "Hinrichs Trading Company" (-247.05,215.38, use the name). Google's Street View there is from May 2026.
+- Further east: the named Subway (-31,141), Beasley Realty (-1,192) and Esser, Sandberg & Boyd (13,138).
 
 Already modelled earlier and not to be redone: Town Centre, U.S. Bank, Muse on Main, BellTower, Brelsford Visitor Center, Old City Hall, Paradise Creek, Neill Public Library and the police station.
 
@@ -79,7 +84,7 @@ Already modelled earlier and not to be redone: Town Centre, U.S. Bank, Muse on M
    add_guides(OUTLINE, NAME, GROUND)
    ```
    Find which wall faces the street by number. Walls are edges of `ccw(OUTLINE)`, edge i runs from point i to i+1, and "out" is to the right.
-3. **Build:** in Blender, run the text of `landmark_helpers.py + common_part.py + storefront_kit.py + <stem>_part.py` joined together. Store it in the .blend as a Text named `<stem>.py`, and **remove other buildings' texts first**.
+3. **Build:** in Blender, run the text of `landmark_helpers.py + common_part.py + storefront_kit.py + sign_kit.py + <stem>_part.py` joined together. Store it in the .blend as a Text named `<stem>.py`, and **remove other buildings' texts first**.
 4. **Export:** select the building's collection and export a GLB (Y up, no normals or UVs, apply modifiers) to `public/models/landmarks/<stem>.raw.glb`. Save a copy of the scene to `assets/landmarks/<stem>.blend`. Then run `npx -y @gltf-transform/cli meshopt <stem>.raw.glb <stem>.glb` and delete the raw file.
 5. **Check on the map:** add the rows to `src/landmarks.ts` locally (don't commit them), then run the dev server (`pullman-live` in `.claude/launch.json`, port 5173; the first load takes 3–4 minutes).
    - Wait for `window.pullman`. Set the time to midday with `pullman.timeControl.slider` (value 750, then dispatch `input`).
@@ -112,9 +117,11 @@ The kit's functions, all working on wall `i` of the ring:
 
 To get the kit back, open one of those `.blend` files (for example `ricos.blend`). Copy the text between the line `# --- downtown storefront kit` and the building's `# --- <title> ---` header into a new `tools/blender/storefront_kit.py`.
 
-`landmark_helpers.py` and `common_part.py` can be recovered the same way: they are the first two parts of that text.
+`landmark_helpers.py` and `common_part.py` can be recovered the same way: they are the first two parts of that text. The sign kit (`sign_kit.py`: `lettering`, `wall_text`, `board`, `disc`, `ring_band`, `arc_text`, `blade`, `barrel`) is in every block 5 and 6a `.blend`, from `# --- shop sign kit` to the building header. Blender can run headless to pull the texts out: `blender -b file.blend --factory-startup -P script.py`, with a script that writes each `bpy.data.texts` item into `tools/blender/`.
 
 ## Small known things
 
 - The `.blend` files in #205 also carry the other six block-1 scripts as extra texts. This is harmless; just clean them up if one of those buildings is ever rebuilt.
-- Google Street View links opened by code often come up black. The satellite view at about 150 m is reliable for roofs and layout. A Street View panorama opened via `maps.google.com/maps?layer=c&cbll=LAT,LON` usually works once.
+- Street View URLs typed in directly come up black, or snap to visitors' photos. What works: open a shop's place page (for example `google.com/maps/search/Mela+Pullman`), click the Street View thumbnail at the bottom right, then drag to turn and click the road to step along. Satellite view at about 80 m sorts out which outline is which shop.
+- The `edges.js` helper and `landmark-footprint.mjs --at` both find a named building's outline only by its name: `--at` picks the nearest *unnamed* one. Use the name for Market on Main, Porchlight Pizza and other named buildings.
+- When testing on the map, rows for unnamed buildings need `note`, not `name`, or they quietly don't show.
