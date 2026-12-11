@@ -8,12 +8,11 @@ Notes for picking this work up in a new Claude Code session, on any PC. To start
 Two PCs work on this. **Before starting a block, `git fetch` and check `main` and the open PRs**: the other PC may already have done it.
 
 - **Merged:** blocks 1 (#205), 2 (#206), 3 (#212), 4 (#213) and 5 (#215, the first with real shop signs).
-- **Merged:** block 6a (#227).
-- **Block 6b** (the last five, with signs): its own PR, `claude/downtown-block-6b`.
+- **Merged:** block 6a (#227) and block 6b (#229).
+- **On the map:** blocks 1 to 6a (list PR #230) and block 6b (`claude/downtown-block-6b-rows`). String lights hang on the models in December (#231).
 - **Chris's choice:** hand-model *every* downtown building individually. He turned down one kit for all of them, and he turned down doing only the named ones.
 - **Still to do, in this order:**
-  1. The **list PR** that puts every downtown building on the map.
-  2. Real signs for blocks 1–4 (Chris, 11 December: "later, after block 6").
+  1. Real signs for blocks 1–4 (Chris, 11 December: "later, after block 6").
 - The stems and map positions of blocks 3–5 are in their PRs. Each `.blend` also holds its script, whose header line gives the map position (`map x, z = ...`).
 
 ## How the downtown PRs work (Chris's rules)
@@ -26,7 +25,7 @@ Two PCs work on this. **Before starting a block, `git fetch` and check `main` an
 - Each PR body has before/after pictures and ends with **How to test**.
 - Blender scripts in `tools/blender/` are never committed (that folder isn't in git). See "Getting the Blender scripts back" below.
 
-## The final list PR
+## The list PR (done, kept as the recipe for adding rows)
 
 For each building, add one row to `LANDMARKS` in `src/landmarks.ts`:
 
@@ -73,7 +72,7 @@ Buildings modelled so far (stem, map x, z):
 
 Blocks 1–5 and 6a are done (see above).
 
-All downtown blocks are modelled (block 6b is its own PR, `claude/downtown-block-6b`). Next is the list PR.
+All downtown blocks are modelled and on the map. Next: real signs for blocks 1–4.
 
 Already modelled earlier and not to be redone: Town Centre, U.S. Bank, Muse on Main, BellTower, Brelsford Visitor Center, Old City Hall, Paradise Creek, Neill Public Library and the police station.
 
