@@ -297,3 +297,56 @@ export interface ReactiveTraffic {
   /** Where the people out walking are: x, y, z, heading and size (0 when hidden), five numbers each, so they can call out to you. */
   readonly peopleSpots?: Float32Array;
 }
+
+/**
+ * How a traffic driver handles the pedals: how long they take to notice they must slow for you,
+ * how firmly they brake, and how briskly they pull away. Drivers who notice late brake firmer,
+ * so their brake lights come on a beat later and the car dips harder.
+ */
+export interface Driver {
+  /** seconds before slowing for you */
+  reaction: number;
+  /** m/s per second when braking steadily */
+  braking: number;
+  /** m/s per second when pulling away */
+  pullAway: number;
+}
+
+/** A driver from `r` (0 to 1, drawn at random once per car): 0 quick to notice and gentle, 1 slow to notice and firm. */
+export function driverFrom(r: number): Driver {
+  return { reaction: 0.1 + 0.4 * r, braking: 4 + 3 * r, pullAway: 3.2 - 1.2 * r };
+}
+
+/** A driver well short of the speed they want brakes harder still: this much per second per m/s too fast. */
+const CATCH_UP = 4;
+/** Braking harder than this (m/s per second), or sitting still waiting, lights the brake lights... */
+const BRAKE_LIGHTS_FROM = 1;
+/** ...which stay on until it's braking less than this, so they don't flicker as it eases off. */
+const BRAKE_LIGHTS_UNTIL = 0.3;
+
+/** A traffic car's speed, how long you've been in its way, and whether its brake lights are on. */
+export interface Pedals {
+  /** m/s */
+  speed: number;
+  /** seconds you've been in its way (it slows for you once this passes its driver's reaction) */
+  noticing: number;
+  braking: boolean;
+}
+
+/**
+ * Moves a traffic car's speed over `dt` seconds towards the speed it wants: `forTraffic` for other
+ * traffic and corners, which it has been watching all along, and `forYou` for the car you drive
+ * (`null` while you're not in its way), which it slows for only once it notices you. It brakes at its
+ * driver's steady rate, harder when well short, and pulls away gently. The brake lights come on
+ * while it brakes, and while it sits still waiting to go.
+ */
+export function press(was: Pedals, forTraffic: number, forYou: number | null, driver: Driver, dt: number): Pedals {
+  const noticing = forYou === null ? 0 : was.noticing + dt;
+  const wanted = forYou !== null && noticing >= driver.reaction ? Math.min(forTraffic, forYou) : forTraffic;
+  let speed = was.speed;
+  if (wanted < speed) speed = Math.max(wanted, speed - Math.max(driver.braking, CATCH_UP * (speed - wanted)) * dt);
+  else speed = Math.min(wanted, speed + driver.pullAway * dt);
+  const slowing = dt > 0 ? (was.speed - speed) / dt : 0;
+  const braking = slowing > (was.braking ? BRAKE_LIGHTS_UNTIL : BRAKE_LIGHTS_FROM) || (speed < 0.3 && wanted < 0.3);
+  return { speed, noticing, braking };
+}
