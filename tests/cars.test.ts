@@ -125,6 +125,49 @@ describe('how each car drives', () => {
     expect(at(0.5)).toBeGreaterThan(0);
   });
 
+  it('swings the hatchback into a turn at once, and the heavy pickup and tractor only after a moment', () => {
+    /** Seconds from full lock at 9 mph until the car turns at 90% of its steady rate. */
+    const respond = (info: CarInfo) => {
+      let state: CarState = { ...still, speed: 4 };
+      const steady = pullAt(info, 4);
+      for (let t = 0; t < 3; t += 1 / 60) {
+        const next = stepCar({ ...state, speed: 4 }, { pedal: 0, steer: 1 }, 1 / 60, true, info.handling);
+        if (((state.heading - next.heading) * 60 * 4) / 9.81 >= steady * 0.9) return t;
+        state = next;
+      }
+      return Infinity;
+    };
+    const time = Object.fromEntries(CARS.map((c) => [c.kind, respond(c)]));
+    expect(time.hatchback).toBe(0);
+    expect(time.taxi).toBeLessThan(0.15);
+    expect(time.pickup).toBeGreaterThan(0.3);
+    expect(time.tractor).toBeGreaterThan(time.pickup);
+    expect(time.tractor).toBeLessThan(0.6);
+  });
+
+  it('keeps a heavy car swinging round a moment after you straighten the wheel', () => {
+    const afterLettingGo = (info: CarInfo) => {
+      let state: CarState = { ...still, speed: 8 };
+      for (let t = 0; t < 1; t += 1 / 60) state = stepCar(state, { pedal: 0, steer: 1 }, 1 / 60, true, info.handling);
+      const next = stepCar(state, { pedal: 0, steer: 0 }, 0.1, true, info.handling);
+      return state.heading - next.heading;
+    };
+    expect(afterLettingGo(car('hatchback'))).toBe(0);
+    expect(afterLettingGo(car('pickup'))).toBeGreaterThan(0.02);
+  });
+
+  it('still turns as tightly once it gets going, and drifts just the same', () => {
+    const pickup = car('pickup');
+    const light = { ...pickup, handling: { ...pickup.handling, steerLag: 0 } };
+    expect(pullAt(pickup, 10)).toBeCloseTo(pullAt(light, 10), 2);
+    const drift = (info: CarInfo) => {
+      let state: CarState = { ...still, speed: 13 };
+      for (let t = 0; t < 1; t += 1 / 60) state = stepCar(state, { pedal: 0, steer: 1, handbrake: true }, 1 / 60, true, info.handling);
+      return state.heading;
+    };
+    expect(drift(pickup)).toBeCloseTo(drift(light), 6);
+  });
+
   it('steers just as nimbly as before at parking speeds', () => {
     const creep = (info: CarInfo) => stepCar({ ...still, speed: 3 }, { pedal: 0, steer: 1 }, 1 / 60, true, info.handling);
     for (const info of CARS) {
