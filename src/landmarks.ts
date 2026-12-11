@@ -251,8 +251,8 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Town Centre', model: 'models/landmarks/town_centre.glb', x: -243.3, z: 184.2, rotationDegrees: 0 },
   { name: 'Community Action Center', model: 'models/landmarks/community_action_center.glb', x: -209.81, z: 2083.93, rotationDegrees: 0 },
   { name: 'Early Learning Services', model: 'models/landmarks/early_learning_services.glb', x: -509.05, z: 34.25, rotationDegrees: 0 },
-  // Downtown storefronts, each hand-modelled from street-level photos (blocks 1 to 6a).
-{ note: 'Audian Theater (Sugar Babe Bakery, Scusi)', model: 'models/landmarks/audian_theater.glb', x: -168.42, z: 186.67, rotationDegrees: 0 },
+  // Downtown storefronts, each hand-modelled from street-level photos (blocks 1 to 6b).
+  { note: 'Audian Theater (Sugar Babe Bakery, Scusi)', model: 'models/landmarks/audian_theater.glb', x: -168.42, z: 186.67, rotationDegrees: 0 },
   { note: 'B & L Bicycles', model: 'models/landmarks/bl_bicycles.glb', x: -299.25, z: 170.5, rotationDegrees: 0 },
   { note: 'The Black Cypress and Etsi Bravo\'s brick neighbour', model: 'models/landmarks/black_cypress_block.glb', x: -312.4, z: 178.51, rotationDegrees: 0 },
   { note: 'Bridgeway Centre, corner tower (Mela)', model: 'models/landmarks/bridgeway_centre_corner.glb', x: -152.22, z: 130.9, rotationDegrees: 0 },
@@ -302,6 +302,11 @@ export const LANDMARKS: Landmark[] = [
   { note: 'Shiki Sushi, on the corner of Grand and Main', model: 'models/landmarks/shiki_corner.glb', x: -335.21, z: 119.21, rotationDegrees: 0 },
   { note: 'Sims Glass', model: 'models/landmarks/sims_glass.glb', x: -434.75, z: 207.27, rotationDegrees: 0 },
   { note: 'House on State Street', model: 'models/landmarks/state_street_house.glb', x: -458.58, z: 131.1, rotationDegrees: 0 },
+  { note: 'Glassphemy, on Kamiaken by Paradise', model: 'models/landmarks/kamiaken_paradise_shops.glb', x: -247.49, z: 200.31, rotationDegrees: 0 },
+  { name: 'Hinrichs Trading Company', model: 'models/landmarks/hinrichs_trading.glb', x: -247.05, z: 215.38, rotationDegrees: 0 },
+  { name: 'Subway', model: 'models/landmarks/subway_main.glb', x: -28.67, z: 143.03, rotationDegrees: 0 },
+  { name: 'Beasley Realty', model: 'models/landmarks/beasley_realty.glb', x: 2.4, z: 193.48, rotationDegrees: 0 },
+  { name: 'Esser, Sandberg & Boyd', model: 'models/landmarks/esser_sandberg_boyd.glb', x: 11.37, z: 138.45, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */
