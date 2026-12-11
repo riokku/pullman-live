@@ -6,34 +6,6 @@ import type { Terrain } from './terrain';
 /** Seconds since the map opened, shared by the small moving details. */
 export const DETAIL_TIME = { value: 0 };
 
-/**
- * Gentle moving sparkles on the river and creeks. They fade away when zoomed
- * far out, where they would only flicker.
- */
-export function addWaterShimmer(terrainMaterial: THREE.MeshLambertMaterial): void {
-  patchShader(terrainMaterial, 'water-shimmer', (shader) => {
-    shader.uniforms.uDetailTime = DETAIL_TIME;
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vWaterXZ;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvWaterXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vWaterXZ;\nuniform float uDetailTime;')
-      .replace('#include <map_fragment>', `#include <map_fragment>
-{
-  vec3 c = diffuseColor.rgb;
-  float water = clamp((c.b - c.g) * 8.0, 0.0, 1.0) * step(0.6, c.b);
-  vec2 p = vWaterXZ;
-  float t = uDetailTime;
-  float wave = sin(p.x * 0.9 + t * 1.3) * sin(p.y * 0.8 - t * 1.1) + sin((p.x - p.y) * 0.55 + t * 1.9) * 0.7;
-  float sparkle = smoothstep(0.95, 1.55, wave);
-  // Fade out when one pixel covers more than about a metre and a half of ground.
-  float near = 1.0 - smoothstep(0.6, 1.6, fwidth(p.x) + fwidth(p.y));
-  diffuseColor.rgb = mix(c, c * 0.9, water * near * 0.5 * (0.5 + 0.5 * sin(wave * 2.0)));
-  diffuseColor.rgb += vec3(0.16, 0.17, 0.16) * sparkle * water * near;
-}`);
-  });
-}
-
 interface Flock { x: number; z: number; height: number; radius: number; speed: number; drift: number; age: number }
 
 const FLOCKS = 5;

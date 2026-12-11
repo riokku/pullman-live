@@ -4,6 +4,11 @@ import { PALETTE } from './palette';
 import { seededRandom } from './random';
 import type { Terrain } from './terrain';
 
+/** How much wider than its channel the strip of tall bank grass along a river or creek is (m, both sides together). */
+function bankGrassWidth(channel: number): number {
+  return channel >= 6 ? 12 : 7;
+}
+
 /** Direction shadows fall in (map meters per meter of height): toward the north-east. */
 export const SHADOW_DIRECTION = { x: 0.45, z: -0.55 };
 
@@ -60,6 +65,7 @@ export class GroundPainter {
     this.speckle();
 
     const order: MapData['areas'][number]['k'][] = ['farm', 'grass', 'wood', 'park', 'pitch', 'parking', 'water'];
+    // (Water is painted again in paintBanks, after its banks.)
     for (const kind of order) {
       for (const area of map.areas) {
         if (area.k !== kind) continue;
@@ -70,10 +76,8 @@ export class GroundPainter {
         if (kind === 'park') this.fillPolygon(mask, this.maskScale, area.p, '#ff0');
       }
     }
-    for (const river of map.waterways) {
-      this.strokeLine(ctx, this.scale, river.p, river.w, PALETTE.water);
-      this.strokeLine(mask, this.maskScale, river.p, river.w + 4, '#000');
-    }
+    this.paintBanks(map);
+    for (const river of map.waterways) this.strokeLine(mask, this.maskScale, river.p, river.w + 4, '#000');
     for (const road of map.roads) {
       if (road.k === 'path') {
         this.strokeLine(ctx, this.scale, road.p, road.w, PALETTE.path);
@@ -98,6 +102,26 @@ export class GroundPainter {
       }
       this.fillPolygon(mask, this.maskScale, b.p, '#000', 4);
     }
+  }
+
+  /**
+   * The river and creeks' channels, as in photos of them: a strip of tall
+   * grass along each bank, a muddy edge and the bed under the water (the
+   * water itself is drawn on top, in `water.ts`). Ponds get a muddy edge too.
+   * Small creeks that run only in wet months are a grassy dip.
+   */
+  private paintBanks(map: MapData): void {
+    const { ctx, scale } = this;
+    // Each layer for every waterway before the next, so one creek's grass doesn't cover another's bed.
+    for (const river of map.waterways) this.strokeLine(ctx, scale, river.p, river.w + bankGrassWidth(river.w), PALETTE.bankGrass);
+    for (const pond of map.areas) if (pond.k === 'water') this.strokeLine(ctx, scale, pond.p, 5, PALETTE.bankGrass, true);
+    for (const river of map.waterways) {
+      if (river.d) this.strokeLine(ctx, scale, river.p, river.w * 0.6, PALETTE.dryCreek);
+      else this.strokeLine(ctx, scale, river.p, river.w + 1.5, PALETTE.mud);
+    }
+    for (const pond of map.areas) if (pond.k === 'water') this.strokeLine(ctx, scale, pond.p, 2.5, PALETTE.mud, true);
+    for (const river of map.waterways) if (!river.d) this.strokeLine(ctx, scale, river.p, river.w, PALETTE.water);
+    for (const pond of map.areas) if (pond.k === 'water') this.fillPolygon(ctx, scale, pond.p, PALETTE.water);
   }
 
   /** Adds a soft round shadow, e.g. under a tree. */

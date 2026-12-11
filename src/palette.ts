@@ -11,7 +11,17 @@ export const PALETTE = {
   wood: '#6f9e5c',
   pitch: '#7fbf6a',
   parking: '#c9c4bb',
-  water: '#7cc0da',
+  /** The river and creeks, from photos: murky grey-green, darker mid-stream, muddier at the edges. */
+  waterDeep: '#5a8079',
+  waterShallow: '#8d9c7c',
+  /** Painted on the ground under the water (ponds and channels). */
+  water: '#76806a',
+  /** The muddy edge of each bank. */
+  mud: '#9b9174',
+  /** The strip of tall grass along each bank (it turns golden in summer, like the rest). */
+  bankGrass: '#97ad66',
+  /** A small creek that only runs in wet months: a grassy dip. */
+  dryCreek: '#7fa262',
   sidewalk: '#e7dfcf',
   path: '#e3d3b3',
   roadMajor: '#6b6f78',

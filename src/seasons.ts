@@ -38,7 +38,14 @@ const GROUND: Record<Season, { tint: [number, number, number]; grey: number; fie
   winter: { tint: [1.04, 0.96, 0.88], grey: 0.4, fields: '#b3a993' },
 };
 
-interface TreeMeshes { leafy: boolean; crowns: THREE.InstancedMesh; shades: number[]; matrices: Float32Array }
+interface TreeMeshes {
+  leafy: boolean;
+  crowns: THREE.InstancedMesh;
+  shades: number[];
+  matrices: Float32Array;
+  /** Its own colours for each season, in place of the usual leaves or needles. */
+  colours?: Record<Season, string[]>;
+}
 
 /** Colours the trees, grass and countryside for the season, and can blanket the town in snow. */
 export class Seasons {
@@ -64,10 +71,9 @@ export class Seasons {
   float lum = dot(c, vec3(0.299, 0.587, 0.114));
   vec3 seasonal = mix(c * uTint, vec3(lum) * vec3(1.08, 1.0, 0.86), uGrey);
   c = mix(c, seasonal, plant);
-  // Snow covers everything but water (roads are drawn on top and stay clear).
-  float water = clamp((c.b - c.g) * 8.0, 0.0, 1.0);
+  // Snow covers the ground (roads, and the water with its own ice, are drawn on top).
   vec3 snow = vec3(0.93, 0.95, 0.99) * (0.8 + 0.25 * lum);
-  diffuseColor.rgb = mix(c, snow, uSnow * (1.0 - water));
+  diffuseColor.rgb = mix(c, snow, uSnow);
 }`);
     });
   }
@@ -81,8 +87,8 @@ export class Seasons {
     this.groundUniforms.uGrey.value = ground.grey;
     this.countryside.color.set(snow ? '#e9edf2' : ground.fields);
     for (const kind of this.trees) {
-      if (kind.leafy) this.paint(kind, LEAVES[season], snow ? 0.45 : 0, season === 'winter' ? 0.55 : 1);
-      else this.paint(kind, NEEDLES, snow ? 0.35 : 0, 1);
+      if (kind.leafy) this.paint(kind, kind.colours?.[season] ?? LEAVES[season], snow ? 0.45 : 0, season === 'winter' ? 0.55 : 1);
+      else this.paint(kind, kind.colours?.[season] ?? NEEDLES, snow ? 0.35 : 0, 1);
     }
   }
 

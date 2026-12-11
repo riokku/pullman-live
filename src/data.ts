@@ -37,12 +37,21 @@ export interface MapPlace {
   t?: string;
 }
 
+/** A river or creek, along its flow (OpenStreetMap draws them downstream). */
+export interface MapWaterway {
+  /** width of the channel, bank to bank (m): 9 for the river, 3 for creeks */
+  w: number;
+  p: FlatPoints;
+  /** 1 for a small creek that runs only in wet months (dry most of the year) */
+  d?: 1;
+}
+
 export interface MapData {
   attribution: string;
   roads: MapRoad[];
   buildings: MapBuilding[];
   areas: MapArea[];
-  waterways: { w: number; p: FlatPoints }[];
+  waterways: MapWaterway[];
   rails: { p: FlatPoints }[];
   places: MapPlace[];
 }
