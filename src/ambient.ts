@@ -5,6 +5,7 @@ import type { MapData } from './data';
 import { seededRandom } from './random';
 import { tiltOnGround } from './groundTilt';
 import { Busyness, crowdShare, drawsOf, pickWeighted } from './busyness';
+import { DRIFT_NEAR, driftLasts, driftOffset, driftTurn, newDrift, startsDrift, type Drift } from './drive/wander';
 import { lightBrakes, paintByInstance, rollWheels } from './trafficCars';
 import { ALONGSIDE, BACK_IN_AHEAD, GIVE_UP_WITHIN, HURRIED_SHARE, HURRIED_SPEED, meetHeadOn, passOffset, passSpeed, ROOM_AHEAD, STILL_MOVING, sidewaysTurn, startPass, stepPass, wantsToPass, type Pass } from './drive/overtake';
 import type { Terrain } from './terrain';
