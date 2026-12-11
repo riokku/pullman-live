@@ -37,6 +37,14 @@ describe('landmarks', () => {
     expect(landmarkBuildings(town, [at(100, 5)])).toEqual([-1]);
   });
 
+  it('finds a building with no name by where the landmark stands, never a named one there', () => {
+    const square = (x: number) => [x, 0, x + 10, 0, x + 10, 10, x, 10];
+    const town: MapBuilding[] = [{ p: square(0), h: 8, k: 'yes', n: 'Subway' }, { p: square(0), h: 8, k: 'yes' }, { p: square(20), h: 8, k: 'yes' }];
+    const unnamed = (x: number): Landmark => ({ model: 'shop.glb', x, z: 5, rotationDegrees: 0 });
+    expect(landmarkBuildings(town, [unnamed(25), unnamed(5)])).toEqual([2, 1]);
+    expect(landmarkBuildings(town, [unnamed(50)])).toEqual([-1]);
+  });
+
   it("finds an outline's centre the way the footprint tool does, with or without the closing corner", () => {
     expect(outlineCentre([0, 0, 10, 0, 10, 20, 0, 20, 0, 0])).toEqual([5, 10]);
     expect(outlineCentre([0, 0, 10, 0, 10, 20, 0, 20])).toEqual([5, 10]);
