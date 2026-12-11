@@ -18,13 +18,14 @@ export class SkidMarks {
   private readonly turn = new THREE.Quaternion();
   private readonly size = new THREE.Vector3();
 
-  constructor() {
+  /** `opacity`: how dark the marks are (a drift's are 0.6; the lighter scuffs of running wide, less). */
+  constructor(opacity = 0.6, name = 'drive-skid-marks') {
     const material = new THREE.MeshBasicMaterial({
-      color: '#1e1e1e', transparent: true, opacity: 0.6, depthWrite: false,
+      color: '#1e1e1e', transparent: true, opacity, depthWrite: false,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     });
     this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), material, MOST_MARKS);
-    this.mesh.name = 'drive-skid-marks';
+    this.mesh.name = name;
     this.mesh.count = 0;
     this.mesh.frustumCulled = false;
   }
