@@ -5,7 +5,7 @@ import type { MapData } from './data';
 import { seededRandom } from './random';
 import { tiltOnGround } from './groundTilt';
 import { Busyness, crowdShare, drawsOf, pickWeighted } from './busyness';
-import { paintByInstance } from './trafficCars';
+import { paintByInstance, rollWheels } from './trafficCars';
 import type { Terrain } from './terrain';
 import { freshShove, giveWay, knockOn, reactTo, settle, settled, shaken, type Crash, type Honk, type PlayerCar, type ReactiveTraffic, type Shove } from './drive/traffic';
 
@@ -120,6 +120,10 @@ class Wanderers {
   private readonly p = new THREE.Vector3();
   private readonly s = new THREE.Vector3(1, 1, 1);
   private readonly up = new THREE.Vector3(0, 1, 0);
+  /** Whether their wheels turn as they go (the cars'; see `rollWheels`), how far each one's have turned, and each shape's wheel size. */
+  private wheels = false;
+  private roll: Float32Array;
+  private wheelRadius: number[] = [];
   /** how many are out right now (fewer at night) */
   active = 1;
   /** Whether they give way to each other (the cars do; people just walk). */
@@ -162,6 +166,7 @@ class Wanderers {
     this.spots = new Float32Array(count * 5);
     this.look = new Uint8Array(count);
     this.slot = new Uint32Array(count);
+    this.roll = new Float32Array(count);
     // Start everyone on a random line, spread out along it.
     const linked = net.next.map((n, i) => (n.length ? i : -1)).filter((i) => i >= 0);
     for (let i = 0; i < count; i++) {
@@ -196,9 +201,14 @@ class Wanderers {
       this.look[i] = i % shapes.length;
       this.slot[i] = counts[this.look[i]]++;
     }
+    this.wheelRadius = shapes.map((shape) => (shape.userData.wheelRadius as number | undefined) ?? 0);
     this.meshes = shapes.map((shape, k) => {
       if (!shape.getAttribute('paint')) {
         shape.setAttribute('paint', new THREE.BufferAttribute(new Float32Array(shape.getAttribute('position').count).fill(1), 1));
+      }
+      if (this.wheels) {
+        if (!shape.getAttribute('wheelAxle')) shape.setAttribute('wheelAxle', new THREE.BufferAttribute(new Float32Array(shape.getAttribute('position').count * 4), 4));
+        shape.setAttribute('wheelSpin', new THREE.InstancedBufferAttribute(new Float32Array(counts[k]), 1));
       }
       const mesh = new THREE.InstancedMesh(shape, this.material, counts[k]);
       mesh.frustumCulled = false;
@@ -207,6 +217,14 @@ class Wanderers {
       return mesh;
     });
     this.colours.forEach((colour, i) => this.meshes[this.look[i]].setColorAt(this.slot[i], colour));
+  }
+
+  /** Turns their wheels as they go (for the cars: see `rollWheels`). */
+  rollWheels(): void {
+    if (this.wheels) return;
+    this.wheels = true;
+    rollWheels(this.material);
+    this.dress(this.meshes.map((mesh) => mesh.geometry));
   }
 
   /** The ground under them: a bridge deck if they're crossing one, otherwise the land. */
@@ -290,6 +308,7 @@ class Wanderers {
       if (w.away || i >= shown) { this.hide(i); return; }
       w.age += dt;
       w.along += w.speed * w.pace * dt;
+      if (this.wheels) this.turnWheels(i, w.speed * w.pace * dt);
       while (w.along >= w.length) {
         const left = w.along - w.length;
         // Over the number wanted around the view, one well out from the middle leaves at a quiet corner.
@@ -338,8 +357,20 @@ class Wanderers {
       this.spots.set([this.p.x, this.p.y, this.p.z, heading, this.s.x], i * 5);
       this.meshes[this.look[i]].setMatrixAt(this.slot[i], this.m.compose(this.p, this.q, this.s));
     });
-    for (const mesh of this.meshes) mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of this.meshes) {
+      mesh.instanceMatrix.needsUpdate = true;
+      const spin = mesh.geometry.getAttribute('wheelSpin');
+      if (spin) spin.needsUpdate = true;
+    }
     if (this.player) this.knockOnwards(shown);
+  }
+
+  /** Rolls car `i`'s wheels on by `metres` driven. */
+  private turnWheels(i: number, metres: number): void {
+    const radius = this.wheelRadius[this.look[i]];
+    if (!radius) return;
+    this.roll[i] = (this.roll[i] + metres / radius) % (Math.PI * 2);
+    (this.meshes[this.look[i]].geometry.getAttribute('wheelSpin') as THREE.InstancedBufferAttribute).setX(this.slot[i], this.roll[i]);
   }
 
   /** Hides number `i` (gone, or not out at this time of day), where it was. */
@@ -607,6 +638,7 @@ export class AmbientLife implements ReactiveTraffic {
     this.cars = new Wanderers(streetNet, carGeometry(), CAR_COLOURS, carCount, [7, 13], 2.2, CAR_LIFT, terrain);
     this.cars.giveWay = true;
     this.cars.tilt = true;
+    this.cars.rollWheels();
     this.people = new Wanderers(pathNet, personGeometry(), CLOTHES, light ? 80 : 190, [1.0, 1.6], 0.6, PERSON_LIFT, terrain);
     this.group.add(this.cars.group, this.people.group);
     this.lights = new CarLights(carCount);
