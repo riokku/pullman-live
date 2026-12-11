@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import type { Terrain } from '../terrain';
-import { bump, DRIFT_SPEED, easeSteer, glide, mph, stepCar, type CarInput, type CarState } from './car';
+import { bump, DRIFT_SPEED, easeSteer, glide, mph, scrubbing, stepCar, type CarInput, type CarState } from './car';
 import { grounded, stepAir, type Air } from './air';
 import { SkidMarks } from './skidMarks';
 import { Puffs } from './puffs';
@@ -57,6 +57,8 @@ const MARKS_FROM = 0.15;
 /** ...from the back wheels, this far behind the middle and either side of it (metres), on a car whose wheels are not found. */
 const REAR_AXLE = 1.4;
 const WHEEL_TRACK = 0.8;
+/** The front axle of a car with no wheels found, this far ahead of its middle (metres). */
+const FRONT_AXLE = 1.4;
 /** Flying higher than this over the ground (metres), the car sails over fences, bins and small trees. */
 const CLEARS = 1;
 /** Landings after at least this long in the air (seconds) get a thump and a shake... */
@@ -69,6 +71,12 @@ const SPEED_FOV = 9;
 const FOV_FULL = 27;
 /** Tyre smoke puffs per second at a full slide... */
 const SMOKE_RATE = 40;
+/** ...and from the front tyres when running wide past their grip, fully. */
+const SCRUB_SMOKE_RATE = 10;
+/** The front tyres' scuffs when running wide are lighter than a drift's marks. */
+const SCRUB_MARKS = 0.35;
+/** Running wide, the body leans this much further out of the turn (radians), fully. */
+const SCRUB_LEAN = 0.025;
 /** ...dust puffs per second, kicked up when driving fast off the road... */
 const DUST_RATE = 24;
 /** ...from this speed (m/s, about 9 mph)... */
@@ -200,6 +208,8 @@ export class DriveMode {
   private car: CarState = { x: 0, z: 0, heading: 0, speed: 0 };
   private readonly held: Held = { gas: false, brake: false, left: false, right: false, handbrake: false };
   private readonly skids = new SkidMarks();
+  /** Lighter scuffs from the front tyres while the car runs wide. */
+  private readonly scuffs = new SkidMarks(SCRUB_MARKS, 'drive-scuff-marks');
   private readonly puffs = new Puffs();
   /** Water or snow thrown up by the wheels, and smoke from a battered bonnet: see-through mist. */
   private readonly spray = new Puffs({ mist: true });
@@ -228,6 +238,8 @@ export class DriveMode {
   private usualFov = 45;
   /** Where the back wheels were last frame, while leaving tyre marks. */
   private wheels: [number, number, number, number] | null = null;
+  /** Where the front wheels were last frame, while they scuff the road running wide. */
+  private fronts: [number, number, number, number] | null = null;
   private readonly mesh: THREE.Mesh;
   /**
    * The wheels sit in their own group, which follows the ground but not the body's lean and nose
@@ -241,6 +253,8 @@ export class DriveMode {
   private roadTops: RoadTops | null = null;
   /** Where the back wheels are on the car you're in: how far behind its middle, and how far either side. Tyre marks and smoke come from there. */
   private backWheels = { axle: REAR_AXLE, track: WHEEL_TRACK };
+  /** The same for the front wheels (how far ahead of its middle): running wide, they scuff the road. */
+  private frontWheels = { axle: FRONT_AXLE, track: WHEEL_TRACK };
   /** How far the wheels hang below the body (metres): they drop a little in a jump and settle back on landing. */
   private droop = 0;
   /** Where the wheels touch the ground, and how far each one's spring is stretched (+) or squashed (-) to reach it. */
@@ -409,7 +423,7 @@ export class DriveMode {
     this.active = true;
     this.controls.enabled = false;
     this.controls.autoRotate = false;
-    this.scene.add(this.mesh, this.wheelRig, this.markers.group, this.skids.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.sparks.mesh, this.lights.lamps);
+    this.scene.add(this.mesh, this.wheelRig, this.markers.group, this.skids.mesh, this.scuffs.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.sparks.mesh, this.lights.lamps);
     if (!this.beamAdded) {
       this.scene.add(this.lights.beam, this.lights.beam.target);
       this.beamAdded = true;
@@ -432,10 +446,11 @@ export class DriveMode {
     if (!this.active) return;
     this.active = false;
     this.releaseAll();
-    this.scene.remove(this.mesh, this.wheelRig, this.markers.group, this.skids.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.sparks.mesh, this.lights.lamps);
+    this.scene.remove(this.mesh, this.wheelRig, this.markers.group, this.skids.mesh, this.scuffs.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.sparks.mesh, this.lights.lamps);
     this.lights.off();
     if (this.gates) this.scene.remove(this.gates.group);
     this.skids.clear();
+    this.scuffs.clear();
     this.puffs.clear();
     this.spray.clear();
     this.debris.clear();
@@ -446,7 +461,7 @@ export class DriveMode {
     this.wheelTurn = STILL_WHEELS;
     this.camera.fov = this.usualFov;
     this.camera.updateProjectionMatrix();
-    this.wheels = null;
+    this.wheels = this.fronts = null;
     this.sound.screech(0);
     this.reactive?.()?.watch(null);
     if (this.scenery) {
@@ -1061,6 +1076,11 @@ export class DriveMode {
       axle: -back.reduce((sum, w) => sum + w.z, 0) / back.length,
       track: back.reduce((sum, w) => sum + Math.abs(w.x), 0) / back.length,
     };
+    const front = wheels.filter((w) => w.front);
+    this.frontWheels = front.length === 0 ? { axle: FRONT_AXLE, track: WHEEL_TRACK } : {
+      axle: front.reduce((sum, w) => sum + w.z, 0) / front.length,
+      track: front.reduce((sum, w) => sum + Math.abs(w.x), 0) / front.length,
+    };
     this.damage.use(body, this.parts());
   }
 
@@ -1109,20 +1129,33 @@ export class DriveMode {
     this.placeWheels();
   }
 
-  /** While the car slides, the back wheels leave dark marks on the ground. */
+  /**
+   * While the car slides, the back wheels leave dark marks on the ground; while it runs wide
+   * past its grip, the front wheels leave lighter scuffs.
+   */
   private leaveTyreMarks(): void {
-    const { x, z, heading, drift = 0, speed } = this.car;
-    if (Math.abs(drift) < MARKS_FROM || speed < DRIFT_SPEED || this.air.flying) { this.wheels = null; return; }
+    const { drift = 0, speed } = this.car;
+    const sliding = Math.abs(drift) >= MARKS_FROM && speed >= DRIFT_SPEED && !this.air.flying;
+    this.wheels = sliding ? this.markFrom(this.backWheels, -1, this.wheels, this.skids) : null;
+    const scuffing = scrubbing(this.car) > 0 && !sliding && !this.air.flying;
+    this.fronts = scuffing ? this.markFrom(this.frontWheels, 1, this.fronts, this.scuffs) : null;
+  }
+
+  /**
+   * Lays a strip of mark from where a pair of wheels (`ahead` 1 for the front, -1 for the back)
+   * was to where it is now, every 40 cm. Returns where the wheels are counted from next time.
+   */
+  private markFrom(pair: { axle: number; track: number }, ahead: number, was: [number, number, number, number] | null, marks: SkidMarks): [number, number, number, number] {
+    const { x, z, heading } = this.car;
     const fx = Math.sin(heading), fz = Math.cos(heading);
-    const { axle, track } = this.backWheels;
-    const bx = x - fx * axle, bz = z - fz * axle;
-    const now: [number, number, number, number] = [bx + fz * track, bz - fx * track, bx - fz * track, bz + fx * track];
-    const was = this.wheels;
-    if (was && Math.hypot(now[0] - was[0], now[1] - was[1]) < 0.4) return;
+    const { axle, track } = pair;
+    const ax = x + fx * axle * ahead, az = z + fz * axle * ahead;
+    const now: [number, number, number, number] = [ax + fz * track, az - fx * track, ax - fz * track, az + fx * track];
+    if (was && Math.hypot(now[0] - was[0], now[1] - was[1]) < 0.4) return was;
     if (was) {
-      for (const i of [0, 2]) this.skids.add(was[i], was[i + 1], now[i], now[i + 1], this.groundAt((was[i] + now[i]) / 2, (was[i + 1] + now[i + 1]) / 2));
+      for (const i of [0, 2]) marks.add(was[i], was[i + 1], now[i], now[i + 1], this.groundAt((was[i] + now[i]) / 2, (was[i + 1] + now[i + 1]) / 2));
     }
-    this.wheels = now;
+    return now;
   }
 
   /** Tyre smoke from the back wheels in a drift, and dust when driving fast off the road. */
@@ -1131,25 +1164,32 @@ export class DriveMode {
     const { x, z, heading, drift = 0, speed } = this.car;
     const fast = Math.abs(speed);
     const smoke = fast > DRIFT_SPEED && Math.abs(drift) >= MARKS_FROM ? Math.min(1, Math.abs(drift) / 0.6) : 0;
+    // Running wide, the front tyres smoke a little (less than a drift does).
+    const scrub = smoke > 0 ? 0 : scrubbing(this.car) * SCRUB_SMOKE_RATE / SMOKE_RATE;
     const { wet, snowy } = this.surface;
     // Dry grass throws up dust; in rain or snow everything throws up spray instead.
     const dust = !onRoad && !snowy && wet === 0 && fast > DUST_FROM ? Math.min(1, fast / 12) : 0;
     const spray = fast > SPRAY_FROM ? (snowy ? 0.6 : wet) * Math.min(1, fast / 20) : 0;
     // Never a burst of catch-up puffs after a slow frame.
-    this.puffsDue = Math.min(4, this.puffsDue + (smoke * SMOKE_RATE + dust * DUST_RATE + spray * SPRAY_RATE) * dt);
+    this.puffsDue = Math.min(4, this.puffsDue + ((smoke + scrub) * SMOKE_RATE + dust * DUST_RATE + spray * SPRAY_RATE) * dt);
     if (this.puffsDue < 1) return;
     const fx = Math.sin(heading), fz = Math.cos(heading);
     const { axle, track } = this.backWheels;
     const bx = x - fx * axle, bz = z - fz * axle;
+    const front = this.frontWheels;
+    const fwx = x + fx * front.axle, fwz = z + fz * front.axle;
     // Puffs are flung a little along the way the car is moving, then hang in the air behind it.
     const moving = heading - drift;
     const mx = Math.sin(moving) * speed * 0.2, mz = Math.cos(moving) * speed * 0.2;
     for (; this.puffsDue >= 1; this.puffsDue--) {
       const side = Math.random() < 0.5 ? 1 : -1;
-      const wx = bx + fz * track * side, wz = bz - fx * track * side;
-      const pick = Math.random() * (smoke + dust + spray);
+      const pick = Math.random() * (smoke + scrub + dust + spray);
+      // Smoke from scrubbing comes off the front tyres; everything else off the back ones.
+      const fromFront = pick >= smoke && pick < smoke + scrub;
+      const wx = fromFront ? fwx + fz * front.track * side : bx + fz * track * side;
+      const wz = fromFront ? fwz - fx * front.track * side : bz - fx * track * side;
       const y = this.groundAt(wx, wz);
-      if (pick >= smoke + dust) {
+      if (pick >= smoke + scrub + dust) {
         // Spray: low, quick, thrown up behind the wheel, gone in half a second.
         this.spray.add({
           x: wx + (Math.random() - 0.5) * 0.3, y: y + 0.2, z: wz + (Math.random() - 0.5) * 0.3,
@@ -1159,13 +1199,17 @@ export class DriveMode {
         });
         continue;
       }
-      const isSmoke = pick < smoke;
+      // Scrubbing on grass kicks up dust rather than tyre smoke.
+      const isSmoke = pick < smoke || (fromFront && onRoad);
       // Sliding on snow or a wet road throws up spray, smaller and quicker than tyre smoke.
       const slush = isSmoke && (snowy || wet > 0);
+      // The front tyres' scrubbing is a light wisp next to a drift's billowing smoke.
+      const shrink = fromFront ? 0.55 : 1;
       (slush ? this.spray : this.puffs).add({
         x: wx + (Math.random() - 0.5) * 0.4, y: y + 0.3, z: wz + (Math.random() - 0.5) * 0.4,
         vx: mx + (Math.random() - 0.5) * 1.5, vy: 0.5 + Math.random() * 0.6, vz: mz + (Math.random() - 0.5) * 1.5,
-        size: slush ? 0.8 + Math.random() * 0.4 : isSmoke ? 1.2 + Math.random() * 0.6 : 0.7 + Math.random() * 0.5, life: slush ? 0.6 : isSmoke ? 1 : 0.75,
+        size: shrink * (slush ? 0.8 + Math.random() * 0.4 : isSmoke ? 1.2 + Math.random() * 0.6 : 0.7 + Math.random() * 0.5),
+        life: shrink * (slush ? 0.6 : isSmoke ? 1 : 0.75),
         colour: !isSmoke ? DUST : slush ? this.sprayColour(snowy) : '#ececec',
       });
     }
@@ -1180,7 +1224,10 @@ export class DriveMode {
     }
     const turning = Math.atan2(Math.sin(next.heading - this.car.heading), Math.cos(next.heading - this.car.heading)) / dt;
     const pulling = (next.speed - this.car.speed) / dt;
-    const lean = THREE.MathUtils.clamp(turning * next.speed * LEAN, -MOST_LEAN, MOST_LEAN);
+    // Running wide past its grip, the body leans a little further out of the turn, the tyres
+    // squashed at their limit.
+    const overLimit = Math.sign(turning) * scrubbing(next) * SCRUB_LEAN;
+    const lean = THREE.MathUtils.clamp(turning * next.speed * LEAN + overLimit, -MOST_LEAN, MOST_LEAN);
     const dip = THREE.MathUtils.clamp(-pulling * Math.sign(next.speed || 1) * DIP, -MOST_DIP, MOST_DIP);
     const settle = 1 - Math.exp(-SETTLE * dt);
     this.lean += (lean - this.lean) * settle;
