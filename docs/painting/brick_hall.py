@@ -22,6 +22,7 @@ src, out_blend, out_gltf, STEM = ARGS[:4]
 # Optional: a coarser bending grid (metres across, metres up) for big halls with hundreds of
 # windows, to stay near the triangle budget. The first halls used the default, 7 and 4.
 GRID_XY, GRID_Z = (float(ARGS[4]), float(ARGS[5])) if len(ARGS) >= 6 else (7.0, 4.0)
+WOBBLE_XY, WOBBLE_Z = 22 * max(1.0, GRID_XY / 7), 30 * max(1.0, GRID_Z / 4)
 bpy.ops.wm.open_mainfile(filepath=src)
 rand = random.Random(sum(map(ord, STEM)))
 Z = Vector((0, 0, 1))
@@ -400,7 +401,8 @@ def bend(p, on_roof=False):
     q.x = CENTRE.x + (q.x - CENTRE.x) * (1 - 0.02 * h)
     q.y = CENTRE.y + (q.y - CENTRE.y) * (1 - 0.02 * h)
     # wonky, puffed walls: a slow wobble that grows from the ground up
-    w = noise.noise_vector(Vector((q.x / 22, q.y / 22, q.z / 30 + 7.3)))
+    # (on a coarser grid the wobble is wider too, so the windows stay on the walls between cuts)
+    w = noise.noise_vector(Vector((q.x / WOBBLE_XY, q.y / WOBBLE_XY, q.z / WOBBLE_Z + 7.3)))
     q.x += w.x * 0.45 * min(1, h * 2.5)
     q.y += w.y * 0.45 * min(1, h * 2.5)
     # roof sag: most along the middle of the building, most at the ridge
