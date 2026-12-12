@@ -11,7 +11,7 @@ Pullman Live has moved to a hand-painted storybook look (decision 0010, [storybo
 
 **Before starting shop batch C, the apartment complexes or the houses, ask Chris which family goes first.** The theater has its own picture and about 10,200 triangles, which doesn't scale: the map's atlas holds about four 1024 pictures. The rest of the town gets the look through one shared painted sheet per family (brick, stone, siding, roof, glass and trim patches) plus the same reshaping steps, staying near the usual budgets. The tables below stay as the plan for the batches.
 
-How the theater was made (headless Blender, `pip install bpy` works), for the batches after it:
+How the theater was made (headless Blender, `pip install bpy` works), for the batches after it. The script itself is [docs/painting/audian_theater.py](../painting/audian_theater.py):
 
 1. Open the landmark's `.blend`, join its parts into one object, and delete faces nobody sees (the floor) and old trim bands the new cornice replaces.
 2. Work in the building's own frame: take the direction of the front wall from the roof outline (buildings sit a few degrees off north), and use the outline's box centre, not the average of its corners.
