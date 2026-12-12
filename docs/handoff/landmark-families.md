@@ -9,14 +9,34 @@ Downtown is finished (see [downtown-storefronts.md](downtown-storefronts.md) for
 
 Pullman Live has moved to a hand-painted storybook look (decision 0010, [storybook style guide](../storybook-style.md)). **The test building, the Audian Theater (`audian_theater`), was approved in its second version, and Chris wants that style for everything.** Its pictures are in `docs/screenshots/painted-audian/`.
 
-**Chris chose the WSU buildings first.** The first five brick halls (Bryan, Thompson, Stevens, College and Van Doren) are painted with the town's one shared painted sheet (decision 0011) by `docs/painting/brick_hall.py`. The second five, the old halls just west of them (Elmina White Honors, McCroskey, Community/Duncan Dunn, Wilmer-Davis and Morrill), were painted the same way. Carry on with more WSU brick halls the same way (Carpenter, Avery, Stimson and Troy are next door), then ask Chris which family is next. Shop batch C, the apartment complexes and the houses wait until then. The tables below stay as the plan for the batches.
+**Chris chose the WSU buildings first.** The first five brick halls (Bryan, Thompson, Stevens, College and Van Doren) are painted with the town's one shared painted sheet (decision 0011) by `docs/painting/brick_hall.py`. The second five, the old halls just west of them (Elmina White Honors, McCroskey, Community/Duncan Dunn, Wilmer-Davis and Morrill), were painted the same way.
+
+**Overnight on 12 December, the rest of the WSU brick buildings were painted the same way**, in batches of five or six, one pull request each (batches 3 to 16, pull requests #250 to #263, about 70 buildings). Each batch has its pictures in `docs/screenshots/painted-wsu-<batch>/`. Every batch branch starts from `main` and carries the same script fixes, so they merge in any order; only the credits list (`assets/LICENSES.csv`) can conflict, where two batches change neighbouring lines.
+
+These WSU buildings were left as they are, and why:
+
+| Building | Why it was left out |
+| --- | --- |
+| Compton Union Building | The script took bites out of its long strip windows. |
+| Terrell Library | It is underground, under the lawn. |
+| Stephenson East, North and South | Concrete towers, not brick. |
+| Information Technology Building | Red brick patches showed through its grey panel front. |
+| Allen Center | Mostly grey panels and glass; about 8,400 triangles. |
+| Webster Hall | A concrete tower. |
+| Indoor Practice Facility | Its white metal walls came out looking like wood. |
+| The Spark, Student Recreation Center | Mostly glass and concrete. |
+
+Ask Chris which family is next. Shop batch C, the apartment complexes and the houses wait until then. The tables below stay as the plan for the batches.
 
 How a WSU brick hall is painted:
 
-1. Take its flat-coloured `.blend` (from `main`, or from git history if it has already been painted) and run `brick_hall.py <flat .blend> <out.blend> <out.glb> <name>`. A big hall with a couple of hundred windows goes over the triangle budget: add `12 5` at the end for a coarser bending grid (Elmina White, Community/Duncan Dunn and Wilmer-Davis use it). Then `gltf-transform meshopt` the glTF into `public/models/landmarks/<name>.glb`, and copy the painted `.blend` to `assets/landmarks/`.
+1. Take its flat-coloured `.blend` (from `main`, or from git history if it has already been painted) and run `brick_hall.py <flat .blend> <out.blend> <out.glb> <name>`. A big hall with a couple of hundred windows goes over the triangle budget: add `12 5` at the end for a coarser bending grid (Elmina White, Community/Duncan Dunn and Wilmer-Davis use it; the very biggest use `14 5` or `18 7`, such as the Veterinary Teaching Hospital). The walls' wobble grows with the grid, so a coarse grid still looks hand-made. Then `gltf-transform meshopt` the glTF into `public/models/landmarks/<name>.glb`, and copy the painted `.blend` to `assets/landmarks/`.
 2. The script needs: windows in an object with "window" in its name, towers in an object with "tower" in its name, and material names that say what they are (brick, stone, roof, glass, door, iron; anything else is trim).
 3. Look at it with `preview.py` (the tiles come from `painted_sheet.py <folder>`) from the front, the side and the corner, then on the map by day and at night.
 4. Watch for: windows that already have trim keep their own frames; only spires (roofs that narrow to a point) get taller; a tower leans as one piece. Look at each hall from above too: a flat roof with courtyards cut out of it must still leave the courtyards open. Materials named `flat` or `light_flat` are a wing's flat roof and get the flat-roof tile.
+5. Tan or buff brick (more yellow than red: green above 0.4 times red) keeps its own colour; red brick gets the shared brick red. Check pale-brick halls such as Cleveland, Clark and Food Quality after any change to the colours.
+6. Check that no window glass ends up hidden behind a thickened wall or roof: compare a count of hidden windows before and after painting. A few at an inside corner are fine; say so in the pull request.
+7. Before starting a building, check `git log main -- public/models/landmarks/<name>.glb`: if it was already painted, don't paint it again.
 
 The theater has its own picture and about 10,200 triangles; that stays the one exception.
 
