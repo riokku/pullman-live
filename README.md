@@ -115,6 +115,7 @@ src/            The map (runs in the browser)
   storybook.ts    The painted finish on buildings, trees, traffic and people (see docs/decisions/0010-storybook-look.md)
   landmarks.ts    Which buildings use a hand-made model instead of a block
   landmarkModels.ts  Loads those models after the map appears and adds them to the buildings
+  paintedAtlas.ts  Hand-painted landmarks: their pictures in one shared atlas, glass that glows at night
   trees.ts        Trees (treeKinds.ts picks each one's kind, treeModels.ts loads the models)
   places.ts       Shop and restaurant pins
   transit/        Bus routes, stops, live buses, timetable

@@ -9,6 +9,25 @@ Downtown is finished (see [downtown-storefronts.md](downtown-storefronts.md) for
 
 **Don't start shop batch C, the apartment complexes or the houses yet.** Pullman Live is moving to a hand-painted storybook look (decision 0010, [storybook style guide](../storybook-style.md)). Chris wants new models to wait until one hand-painted test building has been made and he has approved it, so nothing has to be made twice. Once he approves it, batch C carries on in the new style, with painted textures. The tables below stay as the plan for that.
 
+**The test building is the Audian Theater** (`audian_theater`), made on 12 December 2026 and waiting for Chris's verdict. How it was painted, for the batches after approval:
+
+1. Open the landmark's `.blend` headless (Blender as a Python module works too: `pip install bpy`). Join its parts into one object, and remove big faces nobody sees, such as the floor.
+2. Storybook shapes:
+   - bevel the long sharp edges by about 7 cm (never letters or thin parts);
+   - let the parapet top sag about 14 cm between corners, with a few cm of wobble;
+   - scale up sign letters by about 15%.
+3. Give each material an emission-only painted shader. Brick materials get chunky bricks (0.62 × 0.26 m) that fade in and out in patches. Every material gets:
+   - long brush-stroke noise;
+   - warm light at the top and cool blue-violet near the ground;
+   - cool ambient occlusion;
+   - a warm highlight where the bevel turns;
+   - broad warm and cool washes.
+
+   Glass is teal (about 0.06, 0.16, 0.2) with a diagonal painted shine. Keep it teal, because the map makes teal glass glow at night.
+4. Unwrap with Smart UV Project, then shrink the flat roof's island to about 0.55 and pack.
+5. Bake EMIT to a 1024 × 1024 image and give the object one material using that image.
+6. Export the glTF with a JPEG texture (quality 88), then `gltf-transform meshopt` it.
+
 ## Where things stand
 
 Two PCs work on this. **Before starting, `git fetch` and check `main` and the open PRs**: the other PC may already have done the next batch.

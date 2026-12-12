@@ -5,6 +5,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { footprint, type BuildingLayer } from './buildings';
 import type { MapBuilding } from './data';
 import { landmarkBuildings, LANDMARKS } from './landmarks';
+import { atlasUv, paintAtlas, showPaintedSurfaces, stackBands } from './paintedAtlas';
 import type { Terrain } from './terrain';
 
 /**
@@ -26,8 +27,10 @@ export async function addLandmarks(layer: BuildingLayer, buildings: MapBuilding[
     return { index, ...flattenModel(model) };
   }));
   // All at once: each addition copies the whole town's buildings, so one copy instead of one per landmark.
-  const placed = parts.filter((p): p is LandmarkPart => p !== null);
+  const placed = parts.filter((p): p is LandmarkPart & FlatModel => p !== null);
+  const atlas = placePictures(placed);
   appendTriangles(layer, placed);
+  if (atlas) showPaintedSurfaces(layer.mesh.material as THREE.Material, atlas);
   layer.mesh.geometry.computeBoundsTree();
   // Where each model's roof edge is, for the December string lights.
   const roofs = new Map<number, number>();
@@ -84,18 +87,60 @@ export function lowestGround(footprint: number[], terrain: Pick<Terrain, 'height
  */
 export const WINDOWLESS_SUFFIX = '_windowless';
 
-/** Every triangle of a placed model in map coordinates, coloured by its material. */
-function flattenModel(root: THREE.Object3D): { positions: number[]; colours: number[]; windowless: number[] } {
+/** A placed model's triangles, and its hand-painted picture if it has one. */
+interface FlatModel {
+  positions: number[];
+  colours: number[];
+  windowless: number[];
+  /** 1 for each vertex on a hand-painted surface, else 0. */
+  painted: number[];
+  /** Each vertex's place in the model's own picture; turned into its place in the atlas by `placePictures`. */
+  paintedUv: number[];
+  picture: CanvasImageSource | null;
+}
+
+/**
+ * Copies the hand-painted landmarks' pictures into one shared atlas (a picture used by several
+ * models only once), and moves each model's picture positions into its band. Null if none is painted.
+ */
+function placePictures(models: FlatModel[]): THREE.Texture | null {
+  const pictures = [...new Set(models.map((m) => m.picture).filter((p): p is CanvasImageSource => p !== null))];
+  if (pictures.length === 0) return null;
+  const { height, bands } = stackBands(pictures.map(pictureSize));
+  for (const model of models) {
+    if (!model.picture) continue;
+    const band = bands[pictures.indexOf(model.picture)];
+    for (let i = 0; i < model.paintedUv.length; i += 2) {
+      [model.paintedUv[i], model.paintedUv[i + 1]] = atlasUv(model.paintedUv[i], model.paintedUv[i + 1], band);
+    }
+  }
+  return paintAtlas(pictures, height, bands);
+}
+
+function pictureSize(picture: CanvasImageSource): { width: number; height: number } {
+  const p = picture as { width: number | SVGAnimatedLength; height: number | SVGAnimatedLength };
+  return typeof p.width === 'number' && typeof p.height === 'number' ? { width: p.width, height: p.height } : { width: 1024, height: 1024 };
+}
+
+/** Every triangle of a placed model in map coordinates, coloured by its material (or marked painted, if it has a picture). */
+function flattenModel(root: THREE.Object3D): FlatModel {
   const positions: number[] = [];
   const colours: number[] = [];
   const windowless: number[] = [];
+  const painted: number[] = [];
+  const paintedUv: number[] = [];
+  let picture: CanvasImageSource | null = null;
   const v = new THREE.Vector3();
   root.traverse((object) => {
     if (!(object instanceof THREE.Mesh)) return;
     const geometry = object.geometry as THREE.BufferGeometry;
     const position = geometry.getAttribute('position');
     const material = (Array.isArray(object.material) ? object.material[0] : object.material) as THREE.MeshStandardMaterial;
-    const colour = material.color ?? new THREE.Color('#ffffff');
+    const uv = geometry.getAttribute('uv');
+    const map = material.map && uv ? (material.map.image as CanvasImageSource) : null;
+    if (map) picture = map;
+    // A painted surface takes all its colour from the picture.
+    const colour = map ? new THREE.Color(1, 1, 1) : material.color ?? new THREE.Color('#ffffff');
     const plain = material.name.endsWith(WINDOWLESS_SUFFIX) ? 1 : 0;
     const count = geometry.index ? geometry.index.count : position.count;
     for (let i = 0; i < count; i++) {
@@ -103,10 +148,14 @@ function flattenModel(root: THREE.Object3D): { positions: number[]; colours: num
       v.fromBufferAttribute(position, vertex).applyMatrix4(object.matrixWorld);
       positions.push(v.x, v.y, v.z);
       colours.push(colour.r, colour.g, colour.b);
-      windowless.push(plain);
+      // A painted surface has its own painted windows: no made-up lit windows on top.
+      windowless.push(map ? 1 : plain);
+      painted.push(map ? 1 : 0);
+      if (map) paintedUv.push(uv.getX(vertex), uv.getY(vertex));
+      else paintedUv.push(0, 0);
     }
   });
-  return { positions, colours, windowless };
+  return { positions, colours, windowless, painted, paintedUv, picture };
 }
 
 /** A placed model's triangles, to become building `index`'s shape. */
@@ -116,6 +165,10 @@ export interface LandmarkPart {
   colours: ArrayLike<number>;
   /** 1 for each vertex on a surface with no windows, else 0 (left out: all have windows). */
   windowless?: ArrayLike<number>;
+  /** 1 for each vertex on a hand-painted surface, else 0 (left out: none is). */
+  painted?: ArrayLike<number>;
+  /** Each vertex's place in the painted atlas, two numbers each (left out: none is painted). */
+  paintedUv?: ArrayLike<number>;
 }
 
 /**
@@ -129,6 +182,8 @@ export function appendTriangles(layer: BuildingLayer, parts: LandmarkPart[]): vo
   const oldColours = old.getAttribute('color').array as Float32Array;
   const oldNormals = old.getAttribute('normal')?.array as Float32Array | undefined;
   const oldWindowless = old.getAttribute('windowless')?.array as Float32Array | undefined;
+  const oldPainted = old.getAttribute('painted')?.array as Float32Array | undefined;
+  const oldPaintedUv = old.getAttribute('paintedUv')?.array as Float32Array | undefined;
   const added = parts.reduce((sum, p) => sum + p.positions.length, 0);
 
   const positions = new Float32Array(oldPositions.length + added);
@@ -136,6 +191,10 @@ export function appendTriangles(layer: BuildingLayer, parts: LandmarkPart[]): vo
   const normals = new Float32Array(oldPositions.length + added);
   const windowless = new Float32Array((oldPositions.length + added) / 3);
   if (oldWindowless) windowless.set(oldWindowless);
+  const painted = new Float32Array((oldPositions.length + added) / 3);
+  const paintedUv = new Float32Array(((oldPositions.length + added) / 3) * 2);
+  if (oldPainted) painted.set(oldPainted);
+  if (oldPaintedUv) paintedUv.set(oldPaintedUv);
   positions.set(oldPositions);
   colours.set(oldColours);
   if (oldNormals) normals.set(oldNormals);
@@ -147,6 +206,8 @@ export function appendTriangles(layer: BuildingLayer, parts: LandmarkPart[]): vo
     positions.set(part.positions, at);
     colours.set(part.colours, at);
     if (part.windowless) windowless.set(part.windowless, at / 3);
+    if (part.painted) painted.set(part.painted, at / 3);
+    if (part.paintedUv) paintedUv.set(part.paintedUv, (at / 3) * 2);
     const start = at / 9;
     const count = part.positions.length / 9;
     owners.fill(part.index, start, start + count);
@@ -160,6 +221,8 @@ export function appendTriangles(layer: BuildingLayer, parts: LandmarkPart[]): vo
   geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
   geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
   geometry.setAttribute('windowless', new THREE.BufferAttribute(windowless, 1));
+  geometry.setAttribute('painted', new THREE.BufferAttribute(painted, 1));
+  geometry.setAttribute('paintedUv', new THREE.BufferAttribute(paintedUv, 2));
   layer.mesh.geometry = geometry;
   old.dispose();
   layer.triangleOwner = owners;

@@ -6,6 +6,9 @@ import { patchShader } from './shaderPatch';
 import { sunDirection, sunPosition } from './sun';
 import type { Terrain } from './terrain';
 
+/** How dark it is, 0 in daylight to 1 at full night, for shaders that light up after dark. */
+export const NIGHT_UNIFORM = { value: 0 };
+
 /** Sky and fog colours as the sun goes down: [sun altitude in degrees, sky, fog]. */
 const SKY_STOPS: [number, string, string][] = [
   [-14, '#0c1530', '#141d38'],
@@ -35,7 +38,7 @@ export class DayNight {
   private readonly moon = new THREE.DirectionalLight('#9fb4ff', 0);
   private readonly sky = new THREE.Color();
   private readonly fog = new THREE.Color();
-  private readonly nightUniform = { value: 0 };
+  private readonly nightUniform = NIGHT_UNIFORM;
   /** The painted sky (decision 0010): golden haze at the horizon, deepening to blue overhead. */
   private readonly skyDome = paintedSky();
 

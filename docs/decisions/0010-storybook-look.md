@@ -33,4 +33,10 @@ The change happens in layers, cheapest first, so every step shows on the map str
 - The finish costs a little more on each drawn pixel of the models. The tests, build and a full play-through pass, but it should be checked on an older phone.
 - Night still works: windows glow and the sky dome follows the dark sky colours. So do mist and snow.
 - The "Look" row in `CLAUDE.md` changes from "stylized model town" to the storybook look.
+- **The first painted landmark is the Audian Theater**, the test building Chris chose:
+  - Its picture is one 1024 × 1024 painted texture, baked in Blender, with painted bricks, brush strokes, warm tops, cool shade and light-catching edges.
+  - On the map, `paintedAtlas.ts` copies each painted landmark's picture into one shared atlas and marks the landmark's corners as painted. The town stays one mesh drawn in one go, and buildings that aren't painted never read the picture.
+  - Painted glass glows warm at night instead of getting the made-up lit-window pattern.
+  - The model is 207 KB, against about 17 KB for a flat-coloured one.
+  - The atlas holds about four 1024 pictures before each has to shrink. A family of landmarks should share one picture, as the style guide says.
 - Models made before the painted-texture test (step 3) keep flat colours but should follow the shapes and colours in the style guide, so they need less work when their family is painted.
