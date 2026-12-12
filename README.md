@@ -115,6 +115,7 @@ src/            The map (runs in the browser)
   storybook.ts    The painted finish on buildings, trees, traffic and people (see docs/decisions/0010-storybook-look.md)
   landmarks.ts    Which buildings use a hand-made model instead of a block
   landmarkModels.ts  Loads those models after the map appears and adds them to the buildings
+  paintedAtlas.ts  Hand-painted landmarks: their pictures in one shared atlas, glass and lamps that glow at night
   trees.ts        Trees (treeKinds.ts picks each one's kind, treeModels.ts loads the models)
   places.ts       Shop and restaurant pins
   transit/        Bus routes, stops, live buses, timetable
@@ -159,7 +160,9 @@ are modelled by hand in Blender, one at a time (Bryan Hall is the first):
    at most, a few flat colours. Let the base reach about 1.5 m below the origin.
    At night the map draws lit windows on every wall; end a material's name in
    `_windowless` (for example `water_tower_tank_windowless`) for surfaces that
-   have none, such as tanks and smokestacks.
+   have none, such as tanks and smokestacks. End it in `_lamp` (for example
+   `audian_theater_lamp`) for light bulbs and lanterns: they keep their colour by day
+   and glow warm at night.
 2. Save the `.blend` in `assets/landmarks/` and export glTF binary (Y up) to
    `public/models/landmarks/`, then compress it:
    `npx @gltf-transform/cli meshopt in.glb out.glb`.

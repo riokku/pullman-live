@@ -1,0 +1,99 @@
+import * as THREE from 'three';
+import { NIGHT_UNIFORM } from './dayNight';
+import { patchShader } from './shaderPatch';
+
+/**
+ * Hand-painted landmarks (decision 0010, step 3).
+ *
+ * The town's buildings are one mesh with one material, so they draw in one go on phones. A painted
+ * landmark keeps that: its picture is copied into one shared "painted atlas" (each picture a band,
+ * one under the other), and its corners are marked `painted` with where they fall in that atlas.
+ * Every other building is unmarked and draws in its flat colour exactly as before.
+ */
+
+/** How a vertex is marked in the `painted` attribute: on a hand-painted surface, or on a lamp. Else 0. */
+export const PAINTED = 1;
+export const LAMP = 2;
+
+/** Pictures are stored this wide in the atlas (they are drawn 1024 wide in Blender). */
+export const ATLAS_WIDTH = 1024;
+/** No taller than this, the size every phone can hold; past it, every band shrinks to fit. */
+export const ATLAS_MAX_HEIGHT = 4096;
+
+/** Where one picture sits in the atlas, as fractions of the atlas height (0 is the top). */
+export interface AtlasBand {
+  top: number;
+  height: number;
+}
+
+/**
+ * Stacks pictures one under the other, each scaled to the atlas width. Returns the atlas height in
+ * pixels and each picture's band. Identical sources should be passed once and their band shared.
+ */
+export function stackBands(sizes: readonly { width: number; height: number }[]): { height: number; bands: AtlasBand[] } {
+  const scaled = sizes.map((s) => (s.height * ATLAS_WIDTH) / s.width);
+  const total = scaled.reduce((sum, h) => sum + h, 0);
+  const shrink = Math.min(1, ATLAS_MAX_HEIGHT / Math.max(total, 1));
+  const heights = scaled.map((h) => Math.max(1, Math.floor(h * shrink)));
+  const height = Math.max(1, heights.reduce((sum, h) => sum + h, 0));
+  let at = 0;
+  const bands = heights.map((h) => {
+    const band = { top: at / height, height: h / height };
+    at += h;
+    return band;
+  });
+  return { height, bands };
+}
+
+/** A model's own texture position (glTF: v = 0 at the top of its picture) in the atlas. */
+export function atlasUv(u: number, v: number, band: AtlasBand): [number, number] {
+  return [u, band.top + v * band.height];
+}
+
+/** Draws the pictures into one atlas texture, in the bands `stackBands` gave them. */
+export function paintAtlas(pictures: readonly CanvasImageSource[], height: number, bands: readonly AtlasBand[]): THREE.Texture {
+  const canvas = document.createElement('canvas');
+  canvas.width = ATLAS_WIDTH;
+  canvas.height = height;
+  const context = canvas.getContext('2d')!;
+  pictures.forEach((picture, i) => context.drawImage(picture, 0, bands[i].top * height, ATLAS_WIDTH, bands[i].height * height));
+  const atlas = new THREE.CanvasTexture(canvas);
+  atlas.flipY = false; // Like glTF: the top row of the picture is v = 0.
+  atlas.colorSpace = THREE.SRGBColorSpace;
+  atlas.anisotropy = 4;
+  atlas.needsUpdate = true;
+  return atlas;
+}
+
+/**
+ * Lets the buildings' material show painted pictures: where a corner is marked PAINTED, the
+ * atlas picture replaces its flat colour. Unmarked buildings never read the atlas.
+ * After dark the painted glass (teal-blue in the pictures) glows a warm amber, and corners marked
+ * LAMP (light bulbs, lanterns) glow brightly.
+ */
+export function showPaintedSurfaces(material: THREE.Material, atlas: THREE.Texture): void {
+  const uniform = { value: atlas };
+  patchShader(material, 'painted-atlas', (shader) => {
+    shader.uniforms.uPaintedAtlas = uniform;
+    shader.uniforms.uPaintedNight = NIGHT_UNIFORM;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float painted;\nattribute vec2 paintedUv;\nvarying float vPainted;\nvarying vec2 vPaintedUv;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPainted = painted;\nvPaintedUv = paintedUv;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uPaintedAtlas;\nuniform float uPaintedNight;\nvarying float vPainted;\nvarying vec2 vPaintedUv;\nfloat paintedGlass = 0.0;\nfloat paintedLamp = 0.0;\nvec3 picture = vec3(1.0);')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+if (vPainted > ${((PAINTED + LAMP) / 2).toFixed(1)}) {
+  paintedLamp = 1.0;
+} else if (vPainted > ${(PAINTED / 2).toFixed(1)}) {
+  picture = texture2D(uPaintedAtlas, vPaintedUv).rgb;
+  diffuseColor.rgb *= picture;
+  // Glass is painted teal-blue: much more blue and green than red, and not bright.
+  paintedGlass = step(picture.r * 1.3, picture.b) * step(picture.r * 1.15, picture.g) * step(max(picture.g, picture.b), 0.8);
+}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+// Warm light from inside, a little uneven, like lamplight behind the panes.
+totalEmissiveRadiance += paintedGlass * uPaintedNight * vec3(1.0, 0.7, 0.38) * (0.35 + 0.5 * picture.g);
+// Bulbs and lanterns: bright and warm.
+totalEmissiveRadiance += paintedLamp * uPaintedNight * vec3(1.0, 0.8, 0.45) * 1.3;`);
+  });
+}

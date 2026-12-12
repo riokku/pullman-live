@@ -5,9 +5,23 @@ Notes for picking this work up in a new Claude Code session, on any PC. To start
 
 Downtown is finished (see [downtown-storefronts.md](downtown-storefronts.md) for how those were built). Since then the work has moved on family by family: groups of named buildings around town, each replaced by a hand-made model.
 
-## Paused (12 December 2026)
+## Storybook look approved (12 December 2026)
 
-**Don't start shop batch C, the apartment complexes or the houses yet.** Pullman Live is moving to a hand-painted storybook look (decision 0010, [storybook style guide](../storybook-style.md)). Chris wants new models to wait until one hand-painted test building has been made and he has approved it, so nothing has to be made twice. Once he approves it, batch C carries on in the new style, with painted textures. The tables below stay as the plan for that.
+Pullman Live has moved to a hand-painted storybook look (decision 0010, [storybook style guide](../storybook-style.md)). **The test building, the Audian Theater (`audian_theater`), was approved in its second version, and Chris wants that style for everything.** Its pictures are in `docs/screenshots/painted-audian/`.
+
+**Before starting shop batch C, the apartment complexes or the houses, ask Chris which family goes first.** The theater has its own picture and about 10,200 triangles, which doesn't scale: the map's atlas holds about four 1024 pictures. The rest of the town gets the look through one shared painted sheet per family (brick, stone, siding, roof, glass and trim patches) plus the same reshaping steps, staying near the usual budgets. The tables below stay as the plan for the batches.
+
+How the theater was made (headless Blender, `pip install bpy` works), for the batches after it:
+
+1. Open the landmark's `.blend`, join its parts into one object, and delete faces nobody sees (the floor) and old trim bands the new cornice replaces.
+2. Work in the building's own frame: take the direction of the front wall from the roof outline (buildings sit a few degrees off north), and use the outline's box centre, not the average of its corners.
+3. Tag each face with a part: the body, which bends, and each attached piece (sign, crown, every roof prop), which only moves as a solid.
+4. Add the storybook pieces: a stepped cornice and corbels, bigger tipsy sign letters resting on the sign, bulbs (`_lamp`) and real letter-board tiles on a marquee, and roof props sitting upright and sunk 0.4 m into the roof.
+5. Cut the body into a grid and bend it: taper and lean a few percent, puff walls out up to 0.4 m between corners above the shopfronts only, sag the parapet top about 0.38 m between corners, and dome the roof. Bevel the sharp edges by about 0.1 m in two steps.
+6. Give each material an emission-only painted shader: chunky bricks, brush strokes, warm tops and cool blue-violet bottoms, ambient occlusion, light-catching bevels and broad washes, plus weathering (rain streaks, damp and moss at the base, cracks on brick only, ragged-edged ivy on side and back walls). Glass stays teal (about 0.06, 0.16, 0.2), so the map makes it glow at night.
+7. Unwrap everything except lamps and letter tiles, shrink the flat roof's island to about 0.55 and pack. Bake EMIT to a 1024 × 1024 image (48 samples, margin 10) and give the object one material using it. Keep `_lamp` and `_windowless` materials as they are.
+8. Export the glTF with a JPEG texture (quality 88), then `gltf-transform meshopt` it.
+9. Check it against the clean line work rules in the style guide (nothing overlapping, cutting in or floating), from the front, the side and the corner, by day and at night.
 
 ## Where things stand
 
@@ -62,7 +76,7 @@ The families still left are the apartment complexes (about 150 names, about 260 
 
 ## Chris's rules for these families
 
-- **Storybook style (from 12 December 2026).** New models follow [the storybook style guide](../storybook-style.md) (decision 0010): bigger doors, windows and signs, chunky trim, soft bevelled edges, a little hand-made wonkiness and the new colours. No new models until the first hand-painted landmark has been approved (see Paused, above).
+- **Storybook style (from 12 December 2026).** New models follow [the storybook style guide](../storybook-style.md) (decision 0010): bigger doors, windows and signs, chunky trim, soft bevelled edges, a little hand-made wonkiness and the new colours. The look was approved on the Audian Theater; ask Chris which family to paint first (see above).
 
 - **One PR per batch.** Each PR holds the models, their `LANDMARKS` rows, their `LICENSES.csv` rows and the screenshots. This is unlike downtown, where rows went in a separate list PR.
 - **Never add a row without its `.glb` in the same PR.** `landmarkModels.ts` loads every model at once, and one missing file breaks them all.

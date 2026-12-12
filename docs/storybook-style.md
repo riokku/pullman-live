@@ -1,6 +1,6 @@
 # Storybook style guide
 
-How every new or remade model for Pullman Live should look, from December 2026 on (decision 0010). The goal is an illustrated storybook version of the real Pullman: the real streets, hills and buildings, drawn as if painted for a fairy-tale book. The style is our own. Don't copy art, characters or places from any game or film.
+How every new or remade model for Pullman Live should look, from December 2026 on (decision 0010). **The reference is the Audian Theater, version 2**, which Chris approved for everything on 12 December 2026 (screenshots in `docs/screenshots/painted-audian/`). When in doubt, match it. The goal is an illustrated storybook version of the real Pullman: the real streets, hills and buildings, drawn as if painted for a fairy-tale book. The style is our own. Don't copy art, characters or places from any game or film.
 
 ## The feel
 
@@ -17,6 +17,13 @@ How every new or remade model for Pullman Live should look, from December 2026 o
   - Roof ridges sag slightly, chimneys and posts lean a degree or two, and window frames aren't all perfectly square.
   - Keep it subtle: a building should look loved and lived-in, not broken.
 - **Soft edges.** Bevel or chamfer the big edges (roof eaves, wall corners, trim), so light catches them like a painted highlight.
+- **Lean in hard, as the theater does:**
+  - walls taper and lean a little, and puff out gently between corners above the shopfronts (never across the shop windows, which must stay straight);
+  - the parapet top sags between corners and flat roofs dome up like a cushion;
+  - one chunky, stepped cornice;
+  - roof clutter: a leaning chimney, air-conditioning boxes, vents, skylights;
+  - an invented flourish is fine if it suits the building (the theater's rounded crown), as long as the real building still reads first;
+  - signs get bigger, slightly tipsy letters; a marquee gets a ring of bulbs.
 - **Trees** have full, rounded, clumpy crowns with clear masses of leaves, and trunks that thicken and flare at the base.
 - **People** are stocky, with:
   - heads about 1/5 of their height (real people are about 1/7.5);
@@ -26,11 +33,23 @@ How every new or remade model for Pullman Live should look, from December 2026 o
   - clothing that is one bold colour shape each (top, trousers, hat).
 - **Cars and buses** are a little rounder and shorter, with big wheels and chunky bumpers, like toys. The bus keeps its route colour and stays clearly a city bus.
 
+## Polish: clean line work
+
+Chris's rule for version 2 was "no overlapping shapes". Every model is checked for these before it is called done:
+
+- **Line up with the building's own walls.** Real buildings sit a few degrees off north. Place trim, signs and roof parts along the walls' real direction, not the map's axes.
+- **Attached parts stay solid.** Signs, letters, crowns, chimneys and roof boxes move with the wall they sit on, but are never bent themselves.
+- **Nothing cuts in or floats.** Letters rest on top of their sign, roof boxes sit upright and slightly sunk into the roof, and where two pieces meet there is a pier, cap or ledge to finish the join.
+- **One clean ledge, not a stack.** Remove old trim bands that the new cornice replaces.
+- **Small words and patterns are shapes, not paint.** A letter board gets real little tiles; a painted texture at 1024 smudges them.
+- **Weathering where it belongs.** Cracks on brick only, never on stone trim; ivy has ragged edges; rain streaks run down from ledges.
+
 ## Surfaces: hand-painted
 
 - **Paint, don't photograph.** Never use photo textures. Each family of models shares one small painted texture.
   - Each surface type has its own patch of that texture: brick, siding, shingle, stone, wood, glass and metal.
-  - Painted textures are the next step (decision 0010, step 3). Until the first textured landmark has been approved, models keep flat colours and follow everything else here.
+  - Painted textures are approved (decision 0010, step 3). The Audian Theater has its own picture as the showpiece; everything else shares a family sheet.
+- **Lights.** Bulbs and lanterns use a material whose name ends in `_lamp`: a plain colour by day that glows warm at night. Glass stays teal so it glows at night too.
 - **Paint the light into the texture.**
   - Tops and upper edges are lighter and warmer.
   - Bottoms and inner corners are darker and cooler (blue-violet, never black).
@@ -60,9 +79,9 @@ How every new or remade model for Pullman Live should look, from December 2026 o
 - **Trees** sway gently in the wind.
 - Movement is gentle and cheerful, never jittery. It respects "reduce motion" settings.
 
-## Budgets (unchanged)
+## Budgets
 
-- About 5,000 triangles at most for a landmark, and 250 for a walker.
+- About 5,000 triangles at most for a landmark, and 250 for a walker. The Audian Theater is the one exception (about 10,200 triangles and its own picture), as the showpiece that set the style.
 - One shared painted texture per family: 1024 × 1024 at most, compressed.
 - Origin at ground level at the outline's centre, 1 unit = 1 m.
 - Every file gets its `assets/LICENSES.csv` row.

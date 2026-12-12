@@ -2,7 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { BuildingLayer } from '../src/buildings';
-import { appendTriangles, lowestGround, roofEdge } from '../src/landmarkModels';
+import { appendTriangles, lowestGround, roofEdge, surfaceMarks } from '../src/landmarkModels';
+import { LAMP, PAINTED } from '../src/paintedAtlas';
 import type { MapBuilding } from '../src/data';
 import { landmarkBuildings, LANDMARKS, outlineCentre, type Landmark } from '../src/landmarks';
 
@@ -95,6 +96,31 @@ describe('landmarks', () => {
     // A later addition keeps the earlier marks.
     appendTriangles(town, [{ index: 2, positions: hall, colours: new Array(9).fill(0.2), windowless: [1, 1, 1] }]);
     expect(Array.from(town.mesh.geometry.getAttribute('windowless').array as Float32Array)).toEqual([0, 0, 0, 1, 1, 1, 0, 0, 0, 1, 1, 1]);
+  });
+
+  it('marks hand-painted surfaces with where they are in the painted atlas, and leaves the rest of the town unpainted', () => {
+    const town = smallTown();
+    const painted = [0, 0, 3, 1, 0, 3, 0, 1, 3];
+    const plain = [0, 5, 0, 0, 5, 1, 1, 5, 0];
+    appendTriangles(town, [
+      { index: 1, positions: painted, colours: new Array(9).fill(1), painted: [1, 1, 1], paintedUv: [0, 0.5, 1, 0.5, 0, 1] },
+      { index: 2, positions: plain, colours: new Array(9).fill(0.2) },
+    ]);
+    const geometry = town.mesh.geometry;
+    expect(Array.from(geometry.getAttribute('painted').array as Float32Array)).toEqual([0, 0, 0, 1, 1, 1, 0, 0, 0]);
+    expect(Array.from(geometry.getAttribute('paintedUv').array as Float32Array)).toEqual([0, 0, 0, 0, 0, 0, 0, 0.5, 1, 0.5, 0, 1, 0, 0, 0, 0, 0, 0]);
+
+    // A later addition keeps the earlier marks.
+    appendTriangles(town, [{ index: 2, positions: plain, colours: new Array(9).fill(0.2) }]);
+    expect(Array.from(town.mesh.geometry.getAttribute('painted').array as Float32Array).slice(3, 6)).toEqual([1, 1, 1]);
+    expect(Array.from(town.mesh.geometry.getAttribute('paintedUv').array as Float32Array).slice(6, 12)).toEqual([0, 0.5, 1, 0.5, 0, 1]);
+  });
+
+  it('marks lamps (light bulbs, lanterns) to glow at night, and keeps made-up lit windows off them and off painted surfaces', () => {
+    expect(surfaceMarks('audian_theater_lamp', false)).toEqual({ surface: LAMP, windowless: 1 });
+    expect(surfaceMarks('audian_theater_painted', true)).toEqual({ surface: PAINTED, windowless: 1 });
+    expect(surfaceMarks('silo_windowless', false)).toEqual({ surface: 0, windowless: 1 });
+    expect(surfaceMarks('city_hall_brick', false)).toEqual({ surface: 0, windowless: 0 });
   });
 
   it('seats a model on the lowest ground under its footprint', () => {
