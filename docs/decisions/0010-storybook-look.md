@@ -38,6 +38,6 @@ The change happens in layers, cheapest first, so every step shows on the map str
   - Its second version leans harder into the style while staying recognisable: a rounded crown over the entrance (our addition), a marquee ringed with bulbs, bigger tipsy letters, leaning and puffed walls, a stepped cornice, roof clutter and weathering (ivy, streaks, cracks).
   - On the map, `paintedAtlas.ts` copies each painted landmark's picture into one shared atlas and marks the landmark's corners as painted. The town stays one mesh drawn in one go, and buildings that aren't painted never read the picture.
   - Painted glass glows warm at night instead of getting the made-up lit-window pattern. Parts whose material ends in `_lamp` (bulbs, lanterns) keep a plain colour and glow brightly at night.
-  - The model is 453 KB and about 8,700 triangles (the first version: 207 KB, about 1,000), against about 17 KB for a flat-coloured one.
+  - The model is 437 KB and about 10,200 triangles (the first version: 207 KB, about 1,000), against about 17 KB for a flat-coloured one.
   - The atlas holds about four 1024 pictures before each has to shrink. A family of landmarks should share one picture, as the style guide says.
 - Models made before the painted-texture test (step 3) keep flat colours but should follow the shapes and colours in the style guide, so they need less work when their family is painted.
