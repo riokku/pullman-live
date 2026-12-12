@@ -39,6 +39,7 @@ ROLES = [  # (word in the old material's name, tile, colour)
     ('glass', 'glass', GLASS), ('window', 'glass', GLASS),
     ('door', 'wood', (0.2, 0.08, 0.035)),
     ('iron', 'iron', (0.05, 0.05, 0.06)),
+    ('tile', 'slate', None),   # roof tiles: slate shapes in their own colour
     ('roof_dark', 'slate', (0.13, 0.14, 0.19)),
     ('roof', 'slate', (0.2, 0.22, 0.29)),
     ('brick_dark', 'brick', (0.24, 0.06, 0.035)), ('brick', 'brick', (0.33, 0.085, 0.05)),
@@ -56,6 +57,12 @@ def role_of(name):
         if word in name:
             return tile, colour
     return FALLBACK
+
+
+def tinted(c):
+    """Clearly coloured rather than grey: the channels differ by more than a third of their mean."""
+    mean = sum(c[:3]) / 3
+    return mean > 0 and (max(c[:3]) - min(c[:3])) / mean > 0.35
 
 
 def richer(c):
@@ -116,7 +123,9 @@ for o in objects:
             base = old.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value
         except Exception:
             pass
-        if colour is None:
+        if tile == 'slate' and (colour is None or tinted(base)):   # a green, brown or red roof keeps its colour, a little lighter
+            colour = tuple(min(1.0, x * 1.15) for x in base[:3])
+        elif colour is None:
             colour = richer(base)
         elif tile == 'brick' and base[1] > 0.4 * base[0]:   # tan or buff brick (more yellow than red) keeps its own colour
             if base[2] < 0.2 * base[0]:   # a strong orange: calm it a quarter of the way to grey first, or it glares
