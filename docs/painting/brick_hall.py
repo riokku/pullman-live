@@ -107,12 +107,14 @@ for o in objects:
             tile, colour = 'slate', ROLES[[r[0] for r in ROLES].index('roof')][2]
         if tile == 'slate' and f.normal.z > 0.97 and not HAS_SLOPES:
             tile, colour = 'flat_roof', (0.42, 0.39, 0.35)
+        base = old.diffuse_color if old else (0.8, 0.75, 0.65, 1)
+        try:
+            base = old.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value
+        except Exception:
+            pass
         if colour is None:
-            base = old.diffuse_color if old else (0.8, 0.75, 0.65, 1)
-            try:
-                base = old.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value
-            except Exception:
-                pass
+            colour = richer(base)
+        elif tile == 'brick' and base[1] > 0.4 * base[0]:   # tan or buff brick (more yellow than red) keeps its own colour
             colour = richer(base)
         key = (tile, tuple(round(x, 3) for x in colour))
         if key not in new_materials:
