@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { BuildingLayer } from '../src/buildings';
 import { appendTriangles, lowestGround, roofEdge, surfaceMarks } from '../src/landmarkModels';
 import { LAMP, PAINTED } from '../src/paintedAtlas';
+import { SWATCH_BASE, SWATCHES } from '../src/paintedSheet';
 import type { MapBuilding } from '../src/data';
 import { landmarkBuildings, LANDMARKS, outlineCentre, type Landmark } from '../src/landmarks';
 
@@ -121,6 +122,13 @@ describe('landmarks', () => {
     expect(surfaceMarks('audian_theater_painted', true)).toEqual({ surface: PAINTED, windowless: 1 });
     expect(surfaceMarks('silo_windowless', false)).toEqual({ surface: 0, windowless: 1 });
     expect(surfaceMarks('city_hall_brick', false)).toEqual({ surface: 0, windowless: 0 });
+  });
+
+  it('marks surfaces painted with a tile of the shared sheet, with no made-up lit windows on them', () => {
+    expect(surfaceMarks('thompson_hall_wall_paint_brick', false)).toEqual({ surface: SWATCH_BASE + SWATCHES.indexOf('brick'), windowless: 1 });
+    expect(surfaceMarks('thompson_hall_window_paint_glass', false)).toEqual({ surface: SWATCH_BASE + SWATCHES.indexOf('glass'), windowless: 1 });
+    // An unknown tile name is an ordinary material.
+    expect(surfaceMarks('thompson_hall_wall_paint_marble', false)).toEqual({ surface: 0, windowless: 0 });
   });
 
   it('seats a model on the lowest ground under its footprint', () => {

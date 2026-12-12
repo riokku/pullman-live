@@ -6,6 +6,7 @@ import { footprint, type BuildingLayer } from './buildings';
 import type { MapBuilding } from './data';
 import { landmarkBuildings, LANDMARKS } from './landmarks';
 import { atlasUv, LAMP, PAINTED, paintAtlas, showPaintedSurfaces, stackBands } from './paintedAtlas';
+import { SHEET_URL, SWATCH_BASE, swatchOf } from './paintedSheet';
 import type { Terrain } from './terrain';
 
 /**
@@ -29,9 +30,10 @@ export async function addLandmarks(layer: BuildingLayer, buildings: MapBuilding[
   // All at once: each addition copies the whole town's buildings, so one copy instead of one per landmark.
   const placed = parts.filter((p): p is LandmarkPart & FlatModel => p !== null);
   const atlas = placePictures(placed);
+  const sheet = placed.some((part) => part.painted.some((mark) => mark >= SWATCH_BASE)) ? await loadSheet() : null;
   appendTriangles(layer, placed);
-  if (atlas || placed.some((part) => part.painted.includes(LAMP))) {
-    showPaintedSurfaces(layer.mesh.material as THREE.Material, atlas ?? new THREE.Texture());
+  if (atlas || sheet || placed.some((part) => part.painted.includes(LAMP))) {
+    showPaintedSurfaces(layer.mesh.material as THREE.Material, atlas ?? new THREE.Texture(), sheet ?? new THREE.Texture());
   }
   layer.mesh.geometry.computeBoundsTree();
   // Where each model's roof edge is, for the December string lights.
@@ -41,6 +43,15 @@ export async function addLandmarks(layer: BuildingLayer, buildings: MapBuilding[
     if (roof !== null) roofs.set(part.index, roof);
   }
   return roofs;
+}
+
+/** The shared painted sheet (paintedSheet.ts). Its tiles are brightness, not colour, so it is read as plain numbers. */
+async function loadSheet(): Promise<THREE.Texture> {
+  const sheet = await new THREE.TextureLoader().loadAsync(SHEET_URL);
+  sheet.flipY = false; // Like glTF: the top row of the picture is v = 0.
+  sheet.colorSpace = THREE.NoColorSpace;
+  sheet.anisotropy = 4;
+  return sheet;
 }
 
 /** A vertex counts as on a wall's top edge within this distance of the outline, sideways (metres). */
@@ -95,10 +106,15 @@ export const WINDOWLESS_SUFFIX = '_windowless';
  */
 export const LAMP_SUFFIX = '_lamp';
 
-/** How the map draws a model's surface: painted, a lamp or plain, and whether it gets made-up lit windows. */
+/**
+ * How the map draws a model's surface: painted with its own picture, painted with a tile of the
+ * shared sheet, a lamp or plain, and whether it gets made-up lit windows.
+ */
 export function surfaceMarks(materialName: string, hasPicture: boolean): { surface: number; windowless: number } {
   // A painted surface has its own painted windows: no made-up lit windows on top.
   if (hasPicture) return { surface: PAINTED, windowless: 1 };
+  const swatch = swatchOf(materialName);
+  if (swatch !== null) return { surface: SWATCH_BASE + swatch, windowless: 1 };
   if (materialName.endsWith(LAMP_SUFFIX)) return { surface: LAMP, windowless: 1 };
   return { surface: 0, windowless: materialName.endsWith(WINDOWLESS_SUFFIX) ? 1 : 0 };
 }
@@ -108,7 +124,7 @@ interface FlatModel {
   positions: number[];
   colours: number[];
   windowless: number[];
-  /** For each vertex: PAINTED on a hand-painted surface, LAMP on a lamp, else 0. */
+  /** For each vertex: PAINTED on a hand-painted surface, LAMP on a lamp, SWATCH_BASE + a tile's number on a tiled one, else 0. */
   painted: number[];
   /** Each vertex's place in the model's own picture; turned into its place in the atlas by `placePictures`. */
   paintedUv: number[];
@@ -138,7 +154,10 @@ function pictureSize(picture: CanvasImageSource): { width: number; height: numbe
   return typeof p.width === 'number' && typeof p.height === 'number' ? { width: p.width, height: p.height } : { width: 1024, height: 1024 };
 }
 
-/** Every triangle of a placed model in map coordinates, coloured by its material (or marked painted, if it has a picture). */
+/**
+ * Every triangle of a placed model in map coordinates, coloured by its material and its vertex
+ * colours (the painted light on a tiled surface), or marked painted if it has a picture.
+ */
 function flattenModel(root: THREE.Object3D): FlatModel {
   const positions: number[] = [];
   const colours: number[] = [];
@@ -158,15 +177,18 @@ function flattenModel(root: THREE.Object3D): FlatModel {
     // A painted surface takes all its colour from the picture.
     const colour = map ? new THREE.Color(1, 1, 1) : material.color ?? new THREE.Color('#ffffff');
     const marks = surfaceMarks(material.name, map !== null);
+    const tiled = marks.surface >= SWATCH_BASE && uv !== undefined;
+    const shade = geometry.getAttribute('color');
     const count = geometry.index ? geometry.index.count : position.count;
     for (let i = 0; i < count; i++) {
       const vertex = geometry.index ? geometry.index.getX(i) : i;
       v.fromBufferAttribute(position, vertex).applyMatrix4(object.matrixWorld);
       positions.push(v.x, v.y, v.z);
-      colours.push(colour.r, colour.g, colour.b);
+      if (shade) colours.push(colour.r * shade.getX(vertex), colour.g * shade.getY(vertex), colour.b * shade.getZ(vertex));
+      else colours.push(colour.r, colour.g, colour.b);
       windowless.push(marks.windowless);
       painted.push(marks.surface);
-      if (map) paintedUv.push(uv.getX(vertex), uv.getY(vertex));
+      if (map || tiled) paintedUv.push(uv.getX(vertex), uv.getY(vertex));
       else paintedUv.push(0, 0);
     }
   });

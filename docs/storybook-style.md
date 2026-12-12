@@ -48,7 +48,10 @@ Chris's rule for version 2 was "no overlapping shapes". Every model is checked f
 
 - **Paint, don't photograph.** Never use photo textures. Each family of models shares one small painted texture.
   - Each surface type has its own patch of that texture: brick, siding, shingle, stone, wood, glass and metal.
-  - Painted textures are approved (decision 0010, step 3). The Audian Theater has its own picture as the showpiece; everything else shares a family sheet.
+  - Painted textures are approved (decision 0010, step 3). The Audian Theater has its own picture as the showpiece; everything else is painted with the town's one shared painted sheet (decision 0011).
+  - A surface picks a tile of the sheet with its material name, ending in `_paint_<tile>` (for example `_paint_brick`), and repeats it. The painted light (warm tops, cool shade, damp at the base) goes in the model's vertex colours.
+  - `docs/painting/brick_hall.py` does all of this for a brick building. The first WSU halls (Bryan, Thompson, Stevens, College and Van Doren) are the reference for brick buildings.
+- **Lived-in.** Ivy climbs a wall or two in leafy clumps (never over windows), and some windows stay dark at night (darker teal glass).
 - **Lights.** Bulbs and lanterns use a material whose name ends in `_lamp`: a plain colour by day that glows warm at night. Glass stays teal so it glows at night too.
 - **Paint the light into the texture.**
   - Tops and upper edges are lighter and warmer.
@@ -81,7 +84,7 @@ Chris's rule for version 2 was "no overlapping shapes". Every model is checked f
 
 ## Budgets
 
-- About 5,000 triangles at most for a landmark, and 250 for a walker. The Audian Theater is the one exception (about 10,200 triangles and its own picture), as the showpiece that set the style.
-- One shared painted texture per family: 1024 × 1024 at most, compressed.
+- About 5,000 triangles at most for a landmark, and 250 for a walker. The Audian Theater is the one exception (about 10,200 triangles and its own picture), as the showpiece that set the style. Bryan Hall, with its clock tower and detailed trim, is about 7,700.
+- Painted surfaces use the shared painted sheet, not a texture of their own.
 - Origin at ground level at the outline's centre, 1 unit = 1 m.
 - Every file gets its `assets/LICENSES.csv` row.

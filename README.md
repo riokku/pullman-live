@@ -116,6 +116,7 @@ src/            The map (runs in the browser)
   landmarks.ts    Which buildings use a hand-made model instead of a block
   landmarkModels.ts  Loads those models after the map appears and adds them to the buildings
   paintedAtlas.ts  Hand-painted landmarks: their pictures in one shared atlas, glass and lamps that glow at night
+  paintedSheet.ts  The shared painted sheet: seamless tiles (brick, stone, slate...) any model can repeat
   trees.ts        Trees (treeKinds.ts picks each one's kind, treeModels.ts loads the models)
   places.ts       Shop and restaurant pins
   transit/        Bus routes, stops, live buses, timetable
@@ -162,7 +163,11 @@ are modelled by hand in Blender, one at a time (Bryan Hall is the first):
    `_windowless` (for example `water_tower_tank_windowless`) for surfaces that
    have none, such as tanks and smokestacks. End it in `_lamp` (for example
    `audian_theater_lamp`) for light bulbs and lanterns: they keep their colour by day
-   and glow warm at night.
+   and glow warm at night. End it in `_paint_<tile>` (for example
+   `bryan_hall_0_paint_brick`) to paint it with a tile of the shared painted sheet
+   (`public/models/painted_sheet.jpg`, decision 0011); its texture positions then
+   count tiles and its vertex colours carry the painted light. The scripts in
+   `docs/painting/` do this for you.
 2. Save the `.blend` in `assets/landmarks/` and export glTF binary (Y up) to
    `public/models/landmarks/`, then compress it:
    `npx @gltf-transform/cli meshopt in.glb out.glb`.

@@ -9,7 +9,16 @@ Downtown is finished (see [downtown-storefronts.md](downtown-storefronts.md) for
 
 Pullman Live has moved to a hand-painted storybook look (decision 0010, [storybook style guide](../storybook-style.md)). **The test building, the Audian Theater (`audian_theater`), was approved in its second version, and Chris wants that style for everything.** Its pictures are in `docs/screenshots/painted-audian/`.
 
-**Before starting shop batch C, the apartment complexes or the houses, ask Chris which family goes first.** The theater has its own picture and about 10,200 triangles, which doesn't scale: the map's atlas holds about four 1024 pictures. The rest of the town gets the look through one shared painted sheet per family (brick, stone, siding, roof, glass and trim patches) plus the same reshaping steps, staying near the usual budgets. The tables below stay as the plan for the batches.
+**Chris chose the WSU buildings first.** The first five brick halls (Bryan, Thompson, Stevens, College and Van Doren) are painted with the town's one shared painted sheet (decision 0011) by `docs/painting/brick_hall.py`. Carry on with more WSU brick halls the same way, then ask Chris which family is next. Shop batch C, the apartment complexes and the houses wait until then. The tables below stay as the plan for the batches.
+
+How a WSU brick hall is painted:
+
+1. Take its flat-coloured `.blend` (from `main`, or from git history if it has already been painted) and run `brick_hall.py <flat .blend> <out.blend> <out.glb> <name>`. Then `gltf-transform meshopt` the glTF into `public/models/landmarks/<name>.glb`, and copy the painted `.blend` to `assets/landmarks/`.
+2. The script needs: windows in an object with "window" in its name, towers in an object with "tower" in its name, and material names that say what they are (brick, stone, roof, glass, door, iron; anything else is trim).
+3. Look at it with `preview.py` (the tiles come from `painted_sheet.py <folder>`) from the front, the side and the corner, then on the map by day and at night.
+4. Watch for: windows that already have trim keep their own frames; only spires (roofs that narrow to a point) get taller; a tower leans as one piece.
+
+The theater has its own picture and about 10,200 triangles; that stays the one exception.
 
 How the theater was made (headless Blender, `pip install bpy` works), for the batches after it. The script itself is [docs/painting/audian_theater.py](../painting/audian_theater.py):
 
