@@ -114,7 +114,7 @@ for o in objects:
             pass
         if colour is None:
             colour = richer(base)
-        elif tile == 'brick' and base[1] > 0.45 * base[0]:   # tan or buff brick (more yellow than red) keeps its own colour
+        elif tile == 'brick' and base[1] > 0.4 * base[0]:   # tan or buff brick (more yellow than red) keeps its own colour
             colour = richer(base)
         key = (tile, tuple(round(x, 3) for x in colour))
         if key not in new_materials:
