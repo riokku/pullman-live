@@ -84,13 +84,24 @@ bpy.context.view_layer.objects.active = objects[0]
 bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
 
 # A roof with slopes keeps its flat top in slate too; only a wholly flat roof gets the flat-roof tile.
-HAS_SLOPES = False
+# Sloped tile awnings over a shop's windows don't count when the building's own roof is flat (Rancho Viejo).
+def roof_word(name):
+    name = name.replace('_windowless', '')
+    if name.startswith(STEM + '_'):
+        name = name[len(STEM) + 1:]
+    return next((w for w, t, c in ROLES if w in name), None)
+
+
+roof_words, sloped_words = set(), set()
 for o in objects:
     o.data.calc_loop_triangles()
     for t in o.data.loop_triangles:
         m = o.data.materials[t.material_index] if o.data.materials else None
-        if m and role_of(m.name)[0] == 'slate' and t.normal.z < 0.97:
-            HAS_SLOPES = True
+        if m and role_of(m.name)[0] == 'slate':
+            roof_words.add(roof_word(m.name))
+            if t.normal.z < 0.97:
+                sloped_words.add(roof_word(m.name))
+HAS_SLOPES = bool(sloped_words - {'tile'}) or (bool(sloped_words) and roof_words <= {'tile'})
 # The lowest roof edge of the main building (not its towers): flat caps above it are part of the roof.
 ROOF_EAVE = 1e9
 for o in objects:
@@ -529,6 +540,10 @@ walls = [f for f in bm.faces if f[part] == 0 and f[rigid] == 0 and tile_of(f) ==
 bm.faces.ensure_lookup_table()
 faces_then = list(bm.faces)
 tree = BVHTree.FromBMesh(bm)
+# The windows and their frames, so a leafy lump never spills over a window's edge.
+bm.verts.index_update()
+window_faces = [f for f in faces_then if f[part] == 1 or tile_of(f) == 'glass']
+window_tree = BVHTree.FromPolygons([v.co.copy() for v in bm.verts], [[v.index for v in f.verts] for f in window_faces]) if window_faces else None
 lumps = 0
 seeds = []
 if walls:
@@ -562,6 +577,8 @@ for base, n in seeds:
         if face is None or face[part] == 1 or tile_of(face) != 'brick':
             continue
         r = rand.uniform(0.4, 0.75)
+        if window_tree and window_tree.find_nearest(hit, r + 0.2)[0] is not None:
+            continue
         t2 = normal.cross(Z).normalized() if abs(normal.z) < 0.9 else Vector((1, 0, 0))
         b2 = normal.cross(t2)
         centre = hit + normal * 0.08
