@@ -12,13 +12,16 @@
 #
 # It reads the building's parts by name: objects with "window" in their name are windows, with
 # "tower" towers; materials are read by the words in their names (brick, stone, roof, glass...).
-# usage: python -I brick_hall.py <flat model .blend> <out.blend> <out.gltf> <stem>
+# usage: python -I brick_hall.py <flat model .blend> <out.blend> <out.gltf> <stem> [grid across grid up]
 import bpy, bmesh, sys, math, random
 from mathutils import Vector, Matrix, noise
 from mathutils.bvhtree import BVHTree
 
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
 src, out_blend, out_gltf, STEM = ARGS[:4]
+# Optional: a coarser bending grid (metres across, metres up) for big halls with hundreds of
+# windows, to stay near the triangle budget. The first halls used the default, 7 and 4.
+GRID_XY, GRID_Z = (float(ARGS[4]), float(ARGS[5])) if len(ARGS) >= 6 else (7.0, 4.0)
 bpy.ops.wm.open_mainfile(filepath=src)
 rand = random.Random(sum(map(ord, STEM)))
 Z = Vector((0, 0, 1))
@@ -37,6 +40,7 @@ ROLES = [  # (word in the old material's name, tile, colour)
     ('roof', 'slate', (0.2, 0.22, 0.29)),
     ('brick_dark', 'brick', (0.24, 0.06, 0.035)), ('brick', 'brick', (0.33, 0.085, 0.05)),
     ('plinth', 'stone', (0.62, 0.52, 0.36)), ('stone', 'stone', (0.62, 0.52, 0.36)),
+    ('light_flat', 'flat_roof', (0.56, 0.52, 0.45)), ('flat', 'flat_roof', (0.42, 0.39, 0.35)),   # a wing's flat roof
 ]
 FALLBACK = ('trim', None)
 
@@ -128,6 +132,28 @@ for o in objects:
     bpy.data.objects.remove(o)
 
 bm = bm_all
+
+
+# A many-sided face that bends inwards (a flat roof with the courtyards cut out of it) would fold
+# the wrong way once it is cut and bent below, so split those into triangles first.
+def is_concave(f):
+    n = f.normal
+    vs = [v.co for v in f.verts]
+    return any((vs[i] - vs[i - 1]).cross(vs[(i + 1) % len(vs)] - vs[i]).dot(n) < -1e-6 for i in range(len(vs)))
+
+
+bm.normal_update()
+if any(len(f.verts) > 4 and is_concave(f) for f in bm.faces):
+    KINDS = ['body', 'window', 'tower']
+    kind_layer = bm.faces.layers.int.new('kind')   # the new triangles keep their face's kind
+    bm.faces.ensure_lookup_table()
+    for f, k in zip(bm.faces, part_of_face):
+        f[kind_layer] = KINDS.index(k)
+    concave = [f for f in bm.faces if len(f.verts) > 4 and is_concave(f)]
+    bmesh.ops.triangulate(bm, faces=concave, quad_method='BEAUTY', ngon_method='EAR_CLIP')
+    bm.faces.ensure_lookup_table()
+    part_of_face = [KINDS[f[kind_layer]] for f in bm.faces]
+bm.faces.ensure_lookup_table()
 part = bm.faces.layers.int.new('part')   # 0 body, 1 window bits
 rigid = bm.faces.layers.int.new('rigid') # 0 bends with the walls, i + 1: tower i, moved as a solid
 bm.faces.ensure_lookup_table()
@@ -344,11 +370,11 @@ def cut(co, no):
     r = bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=no)
     geom = [g for g in geom if g.is_valid] + [g for g in r['geom'] if g.is_valid]
     geom = list(set(geom))
-step_z = 4.0
+step_z = GRID_Z
 for k in range(1, int(HI.z / step_z) + 1):
     cut(Vector((0, 0, k * step_z)), Z)
 for axis, size in ((Vector((1, 0, 0)), SIZE.x), (Vector((0, 1, 0)), SIZE.y)):
-    n = max(2, int(size / 7.0))
+    n = max(2, int(size / GRID_XY))
     for k in range(1, n):
         co = LO + axis * (size * k / n)
         cut(co, axis)
