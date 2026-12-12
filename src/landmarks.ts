@@ -307,6 +307,23 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Subway', model: 'models/landmarks/subway_main.glb', x: -28.67, z: 143.03, rotationDegrees: 0 },
   { name: 'Beasley Realty', model: 'models/landmarks/beasley_realty.glb', x: 2.4, z: 193.48, rotationDegrees: 0 },
   { name: 'Esser, Sandberg & Boyd', model: 'models/landmarks/esser_sandberg_boyd.glb', x: 11.37, z: 138.45, rotationDegrees: 0 },
+  { name: 'The Church in Pullman', model: 'models/landmarks/church_in_pullman.glb', x: -1327.97, z: 2192.38, rotationDegrees: 0 },
+  { name: 'Resonate Church', model: 'models/landmarks/resonate_church.glb', x: -436.1, z: 990.33, rotationDegrees: 0 },
+  { name: 'Sacred Heart Catholic Church', model: 'models/landmarks/sacred_heart_house.glb', x: 38.38, z: -223.15, rotationDegrees: 0 },
+  { name: 'Parish Office', model: 'models/landmarks/parish_office.glb', x: 183.37, z: -188.97, rotationDegrees: 0 },
+  { name: "President's House", model: 'models/landmarks/presidents_house.glb', x: 563.03, z: -108.66, rotationDegrees: 0 },
+  { name: 'The Church of Jesus Christ of Latter-day Saints', model: 'models/landmarks/lds_chapel_b_street.glb', x: 664.47, z: -152.4, rotationDegrees: 0 },
+  { name: 'Church of Christ Pullman', model: 'models/landmarks/church_of_christ_pullman.glb', x: 832.4, z: -683.33, rotationDegrees: 0 },
+  { name: 'Pullman Islamic Center', model: 'models/landmarks/pullman_islamic_center.glb', x: 869.2, z: -665.9, rotationDegrees: 0 },
+  { name: 'The Church of Jesus Christ of Latter-day Saints', model: 'models/landmarks/lds_chapel_orchard.glb', x: 1461.3, z: -619.67, rotationDegrees: 0 },
+  { name: 'City of Pullman Fire Station 2', model: 'models/landmarks/fire_station_2.glb', x: 357.8, z: -2124.75, rotationDegrees: 0 },
+  { name: 'Whitman County Fire District 12', model: 'models/landmarks/fire_district_12.glb', x: -1146.78, z: -20.1, rotationDegrees: 0 },
+  { name: 'Whitcom 911', model: 'models/landmarks/whitcom_911.glb', x: 711.8, z: -2222.86, rotationDegrees: 0 },
+  { name: 'Pullman Chamber of Commerce', model: 'models/landmarks/pullman_chamber.glb', x: -210.17, z: -186.75, rotationDegrees: 0 },
+  { name: 'Whitman County Humane Society', model: 'models/landmarks/humane_society.glb', x: 1151.92, z: 1663.68, rotationDegrees: 0 },
+  { name: 'Whitman County Humane Society dog building', model: 'models/landmarks/humane_society_dogs.glb', x: 1143.26, z: 1690.77, rotationDegrees: 0 },
+  { name: "Mary's Park picnic shielter", model: 'models/landmarks/marys_park_shelter.glb', x: 1131.08, z: 1880.44, rotationDegrees: 0 },
+  { name: 'KQQQ Radio Station', model: 'models/landmarks/kqqq_radio.glb', x: -2130.5, z: 505.05, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */
