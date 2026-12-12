@@ -13,7 +13,7 @@ Two PCs work on this. **Before starting a block, `git fetch` and check `main` an
 - **Chris's choice:** hand-model *every* downtown building individually. He turned down one kit for all of them, and he turned down doing only the named ones.
 - **Signs for blocks 1–4 (11 December):** done in four sign PRs: #234 (Neill's, Chérie Amour, DREGS), #235 (Rico's, Hi-Tek, Shiki, RTOP), #236 (Grand's west side: Mini Hot Pot, Poppy Salon, O-Ramen, the Cordova) and #237 (south side of Main: B&L Bicycles, J&H Printing, Saunders, Northwest Engraving, Brused Books, Black Cypress). Signs that couldn't be read in the photos were left off, and changing marquee messages are left blank.
 - **Some model names are one building off.** The sign PRs put each sign where the photos show it: Hi-Tek's sign is on `grand_buff_brick_shop`, Shiki's on `hitek_nails`, and `main_grey_shop` is really Northwest Engraving Service.
-- **Still to do:** nothing for downtown. Ask Chris what comes next.
+- **Still to do:** nothing for downtown. The work has moved on to other landmark families: see [landmark-families.md](landmark-families.md).
 - The stems and map positions of blocks 3–5 are in their PRs. Each `.blend` also holds its script, whose header line gives the map position (`map x, z = ...`).
 
 ## How the downtown PRs work (Chris's rules)
@@ -73,7 +73,7 @@ Buildings modelled so far (stem, map x, z):
 
 Blocks 1–5 and 6a are done (see above).
 
-All downtown blocks are modelled and on the map. Next: real signs for blocks 1–4.
+All downtown blocks are modelled, on the map and signed. Next work is in [landmark-families.md](landmark-families.md).
 
 Already modelled earlier and not to be redone: Town Centre, U.S. Bank, Muse on Main, BellTower, Brelsford Visitor Center, Old City Hall, Paradise Creek, Neill Public Library and the police station.
 
