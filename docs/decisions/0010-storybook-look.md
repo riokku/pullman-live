@@ -22,7 +22,7 @@ The change happens in layers, cheapest first, so every step shows on the map str
    - The ground, roads, water and live buses keep their own look, so routes and streets stay easy to read.
 3. **Hand-painted textures and new shapes (next, one family at a time).**
    - New and remade models follow [the storybook style guide](../storybook-style.md).
-   - Painted textures need texture coordinates, and a shared texture for each family of models, so the town can still draw its buildings in one go on phones. The test landmark, the Audian Theater, was approved in its second version on 12 December 2026: Chris chose that look for everything on the map.
+   - Painted textures need texture coordinates, and a shared texture for each family of models, so the town can still draw its buildings in one go on phones. The test landmark, the Audian Theater, was approved in its second version on 12 December 2026: Chris chose that look for everything on the map. Everything else is painted with one shared painted sheet (decision 0011).
 4. **Storybook people and movement (after that).**
    - Walkers are remade with exaggerated proportions.
    - The walking and driving get bouncier.

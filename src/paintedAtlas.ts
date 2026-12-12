@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { NIGHT_UNIFORM } from './dayNight';
 import { patchShader } from './shaderPatch';
+import { SWATCH_BASE, swatchShader } from './paintedSheet';
 
 /**
  * Hand-painted landmarks (decision 0010, step 3).
@@ -11,7 +12,10 @@ import { patchShader } from './shaderPatch';
  * Every other building is unmarked and draws in its flat colour exactly as before.
  */
 
-/** How a vertex is marked in the `painted` attribute: on a hand-painted surface, or on a lamp. Else 0. */
+/**
+ * How a vertex is marked in the `painted` attribute: on a hand-painted surface, or on a lamp. Else 0.
+ * Surfaces painted with a tile of the shared sheet are marked from SWATCH_BASE up (paintedSheet.ts).
+ */
 export const PAINTED = 1;
 export const LAMP = 2;
 
@@ -67,22 +71,26 @@ export function paintAtlas(pictures: readonly CanvasImageSource[], height: numbe
 
 /**
  * Lets the buildings' material show painted pictures: where a corner is marked PAINTED, the
- * atlas picture replaces its flat colour. Unmarked buildings never read the atlas.
- * After dark the painted glass (teal-blue in the pictures) glows a warm amber, and corners marked
- * LAMP (light bulbs, lanterns) glow brightly.
+ * atlas picture replaces its flat colour, and where it is marked with a tile of the shared sheet,
+ * that tile repeats over its colour. Unmarked buildings never read either.
+ * After dark the painted glass (teal-blue in the pictures, or the sheet's glass tile) glows a
+ * warm amber, and corners marked LAMP (light bulbs, lanterns) glow brightly.
  */
-export function showPaintedSurfaces(material: THREE.Material, atlas: THREE.Texture): void {
+export function showPaintedSurfaces(material: THREE.Material, atlas: THREE.Texture, sheet: THREE.Texture): void {
   const uniform = { value: atlas };
+  const sheetUniform = { value: sheet };
   patchShader(material, 'painted-atlas', (shader) => {
     shader.uniforms.uPaintedAtlas = uniform;
+    shader.uniforms.uPaintedSheet = sheetUniform;
     shader.uniforms.uPaintedNight = NIGHT_UNIFORM;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float painted;\nattribute vec2 paintedUv;\nvarying float vPainted;\nvarying vec2 vPaintedUv;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPainted = painted;\nvPaintedUv = paintedUv;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uPaintedAtlas;\nuniform float uPaintedNight;\nvarying float vPainted;\nvarying vec2 vPaintedUv;\nfloat paintedGlass = 0.0;\nfloat paintedLamp = 0.0;\nvec3 picture = vec3(1.0);')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uPaintedAtlas;\nuniform sampler2D uPaintedSheet;\nuniform float uPaintedNight;\nvarying float vPainted;\nvarying vec2 vPaintedUv;\nfloat paintedGlass = 0.0;\nfloat paintedLamp = 0.0;\nvec3 picture = vec3(1.0);')
       .replace('#include <color_fragment>', `#include <color_fragment>
-if (vPainted > ${((PAINTED + LAMP) / 2).toFixed(1)}) {
+if (vPainted > ${(SWATCH_BASE - 0.5).toFixed(1)}) {${swatchShader()}
+} else if (vPainted > ${((PAINTED + LAMP) / 2).toFixed(1)}) {
   paintedLamp = 1.0;
 } else if (vPainted > ${(PAINTED / 2).toFixed(1)}) {
   picture = texture2D(uPaintedAtlas, vPaintedUv).rgb;
