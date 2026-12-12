@@ -22,6 +22,8 @@ src, out_blend, out_gltf, STEM = ARGS[:4]
 # Optional: a coarser bending grid (metres across, metres up) for big halls with hundreds of
 # windows, to stay near the triangle budget. The first halls used the default, 7 and 4.
 GRID_XY, GRID_Z = (float(ARGS[4]), float(ARGS[5])) if len(ARGS) >= 6 else (7.0, 4.0)
+# SHOPFRONTS=1 in the environment: downtown shops, where ivy keeps off any wall with ground-floor windows.
+SHOPFRONTS = __import__('os').environ.get('SHOPFRONTS') == '1'
 WOBBLE_XY, WOBBLE_Z = 22 * max(1.0, GRID_XY / 7), 30 * max(1.0, GRID_Z / 4)
 bpy.ops.wm.open_mainfile(filepath=src)
 rand = random.Random(sum(map(ord, STEM)))
@@ -115,6 +117,9 @@ for o in objects:
         if colour is None:
             colour = richer(base)
         elif tile == 'brick' and base[1] > 0.4 * base[0]:   # tan or buff brick (more yellow than red) keeps its own colour
+            if base[2] < 0.2 * base[0]:   # a strong orange: calm it a quarter of the way to grey first, or it glares
+                grey = sum(base[:3]) / 3
+                base = [x + (grey - x) * 0.25 for x in base[:3]]
             colour = richer(base)
         key = (tile, tuple(round(x, 3) for x in colour))
         if key not in new_materials:
@@ -515,6 +520,9 @@ lumps = 0
 seeds = []
 if walls:
     big = sorted(walls, key=lambda f: -f.calc_area())
+    if SHOPFRONTS:   # a shop's street walls keep their windows clear: ivy only on blind and back walls
+        low_glass = [f for f in bm.faces if tile_of(f) == 'glass' and f.calc_center_median().z < 4 and abs(f.normal.z) < 0.2]
+        big = [f for f in big if not any(g.normal.dot(f.normal) > 0.9 and abs((g.calc_center_median() - f.calc_center_median()).dot(f.normal)) < 1.5 for g in low_glass)]
     for f in big:
         c = f.calc_center_median()
         if c.z < 4 and all((c - s_).length > 12 for s_, _ in seeds):
