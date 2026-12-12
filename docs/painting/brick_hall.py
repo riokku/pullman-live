@@ -50,6 +50,8 @@ FALLBACK = ('trim', None)
 
 def role_of(name):
     name = name.replace('_windowless', '')
+    if name.startswith(STEM + '_'):   # only the part after the building's own name says what it is ("grand_arched_brick_trim" is trim)
+        name = name[len(STEM) + 1:]
     for word, tile, colour in ROLES:
         if word in name:
             return tile, colour
