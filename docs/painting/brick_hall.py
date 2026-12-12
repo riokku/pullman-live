@@ -84,13 +84,24 @@ bpy.context.view_layer.objects.active = objects[0]
 bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
 
 # A roof with slopes keeps its flat top in slate too; only a wholly flat roof gets the flat-roof tile.
-HAS_SLOPES = False
+# Sloped tile awnings over a shop's windows don't count when the building's own roof is flat (Rancho Viejo).
+def roof_word(name):
+    name = name.replace('_windowless', '')
+    if name.startswith(STEM + '_'):
+        name = name[len(STEM) + 1:]
+    return next((w for w, t, c in ROLES if w in name), None)
+
+
+roof_words, sloped_words = set(), set()
 for o in objects:
     o.data.calc_loop_triangles()
     for t in o.data.loop_triangles:
         m = o.data.materials[t.material_index] if o.data.materials else None
-        if m and role_of(m.name)[0] == 'slate' and t.normal.z < 0.97:
-            HAS_SLOPES = True
+        if m and role_of(m.name)[0] == 'slate':
+            roof_words.add(roof_word(m.name))
+            if t.normal.z < 0.97:
+                sloped_words.add(roof_word(m.name))
+HAS_SLOPES = bool(sloped_words - {'tile'}) or (bool(sloped_words) and roof_words <= {'tile'})
 # The lowest roof edge of the main building (not its towers): flat caps above it are part of the roof.
 ROOF_EAVE = 1e9
 for o in objects:
