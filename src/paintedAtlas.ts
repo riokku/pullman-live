@@ -11,6 +11,10 @@ import { patchShader } from './shaderPatch';
  * Every other building is unmarked and draws in its flat colour exactly as before.
  */
 
+/** How a vertex is marked in the `painted` attribute: on a hand-painted surface, or on a lamp. Else 0. */
+export const PAINTED = 1;
+export const LAMP = 2;
+
 /** Pictures are stored this wide in the atlas (they are drawn 1024 wide in Blender). */
 export const ATLAS_WIDTH = 1024;
 /** No taller than this, the size every phone can hold; past it, every band shrinks to fit. */
@@ -62,9 +66,10 @@ export function paintAtlas(pictures: readonly CanvasImageSource[], height: numbe
 }
 
 /**
- * Lets the buildings' material show painted pictures: where a corner is marked `painted`, the
+ * Lets the buildings' material show painted pictures: where a corner is marked PAINTED, the
  * atlas picture replaces its flat colour. Unmarked buildings never read the atlas.
- * After dark the painted glass (teal-blue in the pictures) glows a warm amber.
+ * After dark the painted glass (teal-blue in the pictures) glows a warm amber, and corners marked
+ * LAMP (light bulbs, lanterns) glow brightly.
  */
 export function showPaintedSurfaces(material: THREE.Material, atlas: THREE.Texture): void {
   const uniform = { value: atlas };
@@ -75,9 +80,11 @@ export function showPaintedSurfaces(material: THREE.Material, atlas: THREE.Textu
       .replace('#include <common>', '#include <common>\nattribute float painted;\nattribute vec2 paintedUv;\nvarying float vPainted;\nvarying vec2 vPaintedUv;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPainted = painted;\nvPaintedUv = paintedUv;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uPaintedAtlas;\nuniform float uPaintedNight;\nvarying float vPainted;\nvarying vec2 vPaintedUv;\nfloat paintedGlass = 0.0;\nvec3 picture = vec3(1.0);')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uPaintedAtlas;\nuniform float uPaintedNight;\nvarying float vPainted;\nvarying vec2 vPaintedUv;\nfloat paintedGlass = 0.0;\nfloat paintedLamp = 0.0;\nvec3 picture = vec3(1.0);')
       .replace('#include <color_fragment>', `#include <color_fragment>
-if (vPainted > 0.5) {
+if (vPainted > ${((PAINTED + LAMP) / 2).toFixed(1)}) {
+  paintedLamp = 1.0;
+} else if (vPainted > ${(PAINTED / 2).toFixed(1)}) {
   picture = texture2D(uPaintedAtlas, vPaintedUv).rgb;
   diffuseColor.rgb *= picture;
   // Glass is painted teal-blue: much more blue and green than red, and not bright.
@@ -85,6 +92,8 @@ if (vPainted > 0.5) {
 }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 // Warm light from inside, a little uneven, like lamplight behind the panes.
-totalEmissiveRadiance += paintedGlass * uPaintedNight * vec3(1.0, 0.7, 0.38) * (0.35 + 0.5 * picture.g);`);
+totalEmissiveRadiance += paintedGlass * uPaintedNight * vec3(1.0, 0.7, 0.38) * (0.35 + 0.5 * picture.g);
+// Bulbs and lanterns: bright and warm.
+totalEmissiveRadiance += paintedLamp * uPaintedNight * vec3(1.0, 0.8, 0.45) * 1.3;`);
   });
 }

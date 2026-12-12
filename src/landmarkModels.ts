@@ -5,7 +5,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { footprint, type BuildingLayer } from './buildings';
 import type { MapBuilding } from './data';
 import { landmarkBuildings, LANDMARKS } from './landmarks';
-import { atlasUv, paintAtlas, showPaintedSurfaces, stackBands } from './paintedAtlas';
+import { atlasUv, LAMP, PAINTED, paintAtlas, showPaintedSurfaces, stackBands } from './paintedAtlas';
 import type { Terrain } from './terrain';
 
 /**
@@ -30,7 +30,9 @@ export async function addLandmarks(layer: BuildingLayer, buildings: MapBuilding[
   const placed = parts.filter((p): p is LandmarkPart & FlatModel => p !== null);
   const atlas = placePictures(placed);
   appendTriangles(layer, placed);
-  if (atlas) showPaintedSurfaces(layer.mesh.material as THREE.Material, atlas);
+  if (atlas || placed.some((part) => part.painted.includes(LAMP))) {
+    showPaintedSurfaces(layer.mesh.material as THREE.Material, atlas ?? new THREE.Texture());
+  }
   layer.mesh.geometry.computeBoundsTree();
   // Where each model's roof edge is, for the December string lights.
   const roofs = new Map<number, number>();
@@ -87,12 +89,26 @@ export function lowestGround(footprint: number[], terrain: Pick<Terrain, 'height
  */
 export const WINDOWLESS_SUFFIX = '_windowless';
 
+/**
+ * A model's material whose name ends in this is a lamp (a marquee's light bulbs, a lantern): its
+ * own plain colour by day, glowing warm at night, with no lit windows drawn on it.
+ */
+export const LAMP_SUFFIX = '_lamp';
+
+/** How the map draws a model's surface: painted, a lamp or plain, and whether it gets made-up lit windows. */
+export function surfaceMarks(materialName: string, hasPicture: boolean): { surface: number; windowless: number } {
+  // A painted surface has its own painted windows: no made-up lit windows on top.
+  if (hasPicture) return { surface: PAINTED, windowless: 1 };
+  if (materialName.endsWith(LAMP_SUFFIX)) return { surface: LAMP, windowless: 1 };
+  return { surface: 0, windowless: materialName.endsWith(WINDOWLESS_SUFFIX) ? 1 : 0 };
+}
+
 /** A placed model's triangles, and its hand-painted picture if it has one. */
 interface FlatModel {
   positions: number[];
   colours: number[];
   windowless: number[];
-  /** 1 for each vertex on a hand-painted surface, else 0. */
+  /** For each vertex: PAINTED on a hand-painted surface, LAMP on a lamp, else 0. */
   painted: number[];
   /** Each vertex's place in the model's own picture; turned into its place in the atlas by `placePictures`. */
   paintedUv: number[];
@@ -141,16 +157,15 @@ function flattenModel(root: THREE.Object3D): FlatModel {
     if (map) picture = map;
     // A painted surface takes all its colour from the picture.
     const colour = map ? new THREE.Color(1, 1, 1) : material.color ?? new THREE.Color('#ffffff');
-    const plain = material.name.endsWith(WINDOWLESS_SUFFIX) ? 1 : 0;
+    const marks = surfaceMarks(material.name, map !== null);
     const count = geometry.index ? geometry.index.count : position.count;
     for (let i = 0; i < count; i++) {
       const vertex = geometry.index ? geometry.index.getX(i) : i;
       v.fromBufferAttribute(position, vertex).applyMatrix4(object.matrixWorld);
       positions.push(v.x, v.y, v.z);
       colours.push(colour.r, colour.g, colour.b);
-      // A painted surface has its own painted windows: no made-up lit windows on top.
-      windowless.push(map ? 1 : plain);
-      painted.push(map ? 1 : 0);
+      windowless.push(marks.windowless);
+      painted.push(marks.surface);
       if (map) paintedUv.push(uv.getX(vertex), uv.getY(vertex));
       else paintedUv.push(0, 0);
     }
@@ -165,7 +180,7 @@ export interface LandmarkPart {
   colours: ArrayLike<number>;
   /** 1 for each vertex on a surface with no windows, else 0 (left out: all have windows). */
   windowless?: ArrayLike<number>;
-  /** 1 for each vertex on a hand-painted surface, else 0 (left out: none is). */
+  /** For each vertex: PAINTED on a hand-painted surface, LAMP on a lamp, else 0 (left out: none is either). */
   painted?: ArrayLike<number>;
   /** Each vertex's place in the painted atlas, two numbers each (left out: none is painted). */
   paintedUv?: ArrayLike<number>;
