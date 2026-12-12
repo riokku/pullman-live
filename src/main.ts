@@ -84,12 +84,12 @@ async function start(): Promise<void> {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(PALETTE.sky);
-  scene.fog = new THREE.Fog(PALETTE.fog, 2500, 9000);
+  scene.fog = new THREE.Fog(PALETTE.fog, 1500, 8500);
   const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 2, 12000);
 
-  const hemisphere = new THREE.HemisphereLight('#f4f9ff', '#7f8f62', 1.7);
+  const hemisphere = new THREE.HemisphereLight('#c4d6ff', '#a08f5e', 1.7);
   scene.add(hemisphere);
-  const sun = new THREE.DirectionalLight('#fff4e0', 2.1);
+  const sun = new THREE.DirectionalLight('#ffe3b3', 2.1);
   sun.position.set(-0.45, 1, 0.55).multiplyScalar(1000); // from the south-west, matching the painted shadows
   scene.add(sun);
 

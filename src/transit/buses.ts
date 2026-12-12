@@ -13,6 +13,7 @@ import { shelterSpots } from './shelters';
 import type { StopShapes } from './stopModels';
 import type { BusShape } from './busModel';
 import { tiltOnGround } from '../groundTilt';
+import { paintedFinish } from '../storybook';
 
 const POLL_SECONDS = 10;
 /** A bus leans with the land this far ahead and behind its middle, and to each side (metres): it's about 11 m long and 2.6 m wide. */
@@ -701,7 +702,9 @@ export class BusLayer {
     this.scaleStops(this.lastCamera);
 
     const spots = shelterSpots(this.data);
-    const shelters = new THREE.InstancedMesh(shapes.shelter, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), spots.length);
+    const shelterMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    paintedFinish(shelterMaterial);
+    const shelters = new THREE.InstancedMesh(shapes.shelter, shelterMaterial, spots.length);
     shelters.name = 'shelters';
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
     spots.forEach((spot, i) => {

@@ -32,6 +32,7 @@ as an app that opens without a connection.
 - **Screen readers:** the first control on the page skips to a list of every stop and its next buses.
 - **Install:** "Install app" in Chrome or Edge, or "Add to Home Screen" on a phone. After one
   visit the map also opens offline, with buses following the timetable (`public/sw.js`).
+- **Look:** a storybook version of Pullman: golden light, a painted sky with a warm haze at the horizon, and soft brush strokes on the buildings, trees, traffic and people. New models follow the [storybook style guide](docs/storybook-style.md) (see `docs/decisions/0010-storybook-look.md`).
 
 ## Where the data comes from
 
@@ -114,6 +115,7 @@ src/            The map (runs in the browser)
   walls.ts        Fences, walls, retaining walls and hedges
   lines.ts, extrude.ts   Helpers for things laid along a line (offsets, nearby lookups, swept shapes)
   buildings.ts    Buildings, with pitched roofs on houses
+  storybook.ts    The painted finish on buildings, trees, traffic and people (see docs/decisions/0010-storybook-look.md)
   landmarks.ts    Which buildings use a hand-made model instead of a block
   landmarkModels.ts  Loads those models after the map appears and adds them to the buildings
   trees.ts        Trees (treeKinds.ts picks each one's kind, treeModels.ts loads the models)

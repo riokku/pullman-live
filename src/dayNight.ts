@@ -36,6 +36,8 @@ export class DayNight {
   private readonly sky = new THREE.Color();
   private readonly fog = new THREE.Color();
   private readonly nightUniform = { value: 0 };
+  /** The painted sky (decision 0010): golden haze at the horizon, deepening to blue overhead. */
+  private readonly skyDome = paintedSky();
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -45,6 +47,7 @@ export class DayNight {
   ) {
     this.moon.position.set(0.5, 1, 0.3).multiplyScalar(1000);
     scene.add(this.moon);
+    scene.add(this.skyDome);
     (streetLights.material as THREE.ShaderMaterial).uniforms.uNight = this.nightUniform;
   }
 
@@ -103,26 +106,30 @@ if (uNight > 0.01 && vWindowless < 0.5) {
     greyed(this.sky, grey, 0.9);
     greyed(this.fog, Math.max(grey, this.haze), 0.95);
     (this.scene.background as THREE.Color).copy(this.haze > 0.3 ? this.fog : this.sky);
+    const dome = (this.skyDome.material as THREE.ShaderMaterial).uniforms;
+    (dome.uTop.value as THREE.Color).copy(this.haze > 0.3 ? this.fog : this.sky);
+    (dome.uHorizon.value as THREE.Color).copy(this.fog);
     const fog = this.scene.fog as THREE.Fog;
     fog.color.copy(this.fog);
-    fog.near = THREE.MathUtils.lerp(2500, 80, this.haze);
-    fog.far = THREE.MathUtils.lerp(9000, 750, this.haze);
+    fog.near = THREE.MathUtils.lerp(1500, 80, this.haze);
+    fog.far = THREE.MathUtils.lerp(8500, 750, this.haze);
 
     const day = 1 - this.night;
     const dir = sunDirection(Math.max(altitude, 4), azimuth);
     this.altitude = altitude;
     this.sunDirection.set(dir.x, dir.y, dir.z);
     this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunDirection, 1500);
-    // Low sun is warmer and weaker.
+    // Low sun is warmer and weaker. Even at noon it is a storybook gold (decision 0010).
     const low = THREE.MathUtils.smoothstep(altitude, 0, 25);
-    this.sun.color.set('#ffb070').lerp(new THREE.Color('#fff4e0'), low);
+    this.sun.color.set('#ffa865').lerp(new THREE.Color('#ffe3b3'), low);
     // Under cloud the sun is mostly hidden and the light comes evenly from the whole sky.
     const clouded = Math.max(this.cloudiness, this.haze);
-    this.sun.intensity = 2.5 * day * (0.5 + 0.5 * low) * (1 - 0.8 * clouded);
+    this.sun.intensity = 2.8 * day * (0.5 + 0.5 * low) * (1 - 0.8 * clouded);
     // Overall a little dimmer and cooler than a sunny day.
     this.hemisphere.intensity = THREE.MathUtils.lerp(1.4, 0.7, this.night) * (1 + 0.08 * clouded * day);
-    this.hemisphere.color.set('#f4f9ff').lerp(new THREE.Color('#7d93d6'), this.night);
-    this.hemisphere.groundColor.set('#7f8f62').lerp(new THREE.Color('#2a3448'), this.night);
+    // A cool blue sky fills the shade and the warm ground bounces back up, so shadows read as painted blue, not grey.
+    this.hemisphere.color.set('#c4d6ff').lerp(new THREE.Color('#7d93d6'), this.night);
+    this.hemisphere.groundColor.set('#a08f5e').lerp(new THREE.Color('#2a3448'), this.night);
     this.hemisphere.color.lerp(new THREE.Color('#dfe6ee'), clouded * day * 0.6);
     this.moon.intensity = 0.55 * this.night;
   }
@@ -213,4 +220,42 @@ export function buildStreetLights(map: MapData, terrain: Terrain): THREE.Points 
   points.frustumCulled = false;
   points.visible = false;
   return points;
+}
+
+/**
+ * A sky dome that always surrounds the camera: the haze colour at the horizon,
+ * blending up into the sky colour, like a painted backdrop. Drawn first, behind everything.
+ */
+function paintedSky(): THREE.Mesh {
+  const material = new THREE.ShaderMaterial({
+    uniforms: { uTop: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() } },
+    vertexShader: `
+      varying vec3 vDirection;
+      void main() {
+        vDirection = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      uniform vec3 uTop;
+      uniform vec3 uHorizon;
+      varying vec3 vDirection;
+      void main() {
+        float up = clamp(normalize(vDirection).y, 0.0, 1.0);
+        gl_FragColor = vec4(mix(uHorizon, uTop, smoothstep(0.0, 0.45, pow(up, 0.7))), 1.0);
+        #include <colorspace_fragment>
+      }`,
+    side: THREE.BackSide,
+    depthWrite: false,
+    depthTest: false,
+  });
+  // Inside the camera's far limit (12 km), and moved with the camera so it never gets nearer.
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(10000, 32, 16), material);
+  dome.name = 'painted-sky';
+  dome.renderOrder = -1;
+  dome.frustumCulled = false;
+  dome.onBeforeRender = (_renderer, _scene, camera) => {
+    dome.position.copy(camera.position);
+    dome.updateMatrixWorld();
+  };
+  return dome;
 }

@@ -1,13 +1,14 @@
 // The map's colours, in one place so the look can be tuned easily.
 export const PALETTE = {
-  sky: '#bfe3f2',
-  fog: '#d9ecf2',
-  ground: '#a9c98a',
+  sky: '#9ccbea',
+  /** A warm haze, so the far hills soften to gold like a painted backdrop. */
+  fog: '#efe2c6',
+  ground: '#9fc777',
   farm: '#dcc98f',
   /** Fields beyond the edge of the map (the Palouse hills). */
   countryside: '#c9cc8e',
-  park: '#93c47d',
-  grass: '#a3cc85',
+  park: '#86bd62',
+  grass: '#98c76f',
   wood: '#6f9e5c',
   pitch: '#7fbf6a',
   parking: '#c9c4bb',
@@ -33,9 +34,10 @@ export const PALETTE = {
   fence: '#b59c7b',
   hedge: '#5f8a4c',
   path: '#e3d3b3',
-  roadMajor: '#6b6f78',
-  roadMinor: '#7d818a',
-  roadService: '#8d9098',
+  /** Warm stone greys rather than blue asphalt, like a painted street (decision 0010). */
+  roadMajor: '#76706c',
+  roadMinor: '#857e78',
+  roadService: '#958d85',
   roadLine: '#f2d36b',
   rail: '#8a7a6a',
 };
@@ -51,7 +53,8 @@ export const BUILDING_COLOURS: Record<string, string[]> = {
 };
 
 export const ROOF_COLOURS: Record<string, string[]> = {
-  house: ['#9c6f5c', '#86746b', '#75848a', '#a87d60', '#8a7d72', '#6f7f74'],
+  // Bolder storybook roofs: terracotta, slate blue, moss and brown (decision 0010).
+  house: ['#a8604a', '#7d6a62', '#5f7a8c', '#b4744f', '#86705f', '#5c7a66'],
   apartments: ['#a29b93', '#958f88', '#aca49a', '#8f8a86'],
   university: ['#c4bdb2', '#b7b0a6', '#cdc6bb', '#aea79e'],
   commercial: ['#c1bbb3', '#b3ada6', '#cac4bb', '#a9a39c'],

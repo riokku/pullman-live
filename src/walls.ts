@@ -5,6 +5,7 @@ import { directionAt } from './lines';
 import { PALETTE } from './palette';
 import { densify } from './ribbons';
 import type { Terrain } from './terrain';
+import { paintedFinish } from './storybook';
 
 /**
  * The walls, fences and hedges OpenStreetMap lists in Pullman: chain-link fences
@@ -75,7 +76,9 @@ export function buildWalls(map: Pick<MapData, 'barriers'>, terrain: Terrain): TH
     chain: PALETTE.chainLink, fence: PALETTE.fence, wall: PALETTE.wall, retaining: PALETTE.wall, hedge: PALETTE.hedge,
   };
   for (const [kind, sweep] of solids) {
-    group.add(sweep.build(new THREE.MeshLambertMaterial({ color: colour[kind], flatShading: true, side: THREE.DoubleSide }), `${kind}-walls`));
+    const material = new THREE.MeshLambertMaterial({ color: colour[kind], flatShading: true, side: THREE.DoubleSide });
+    paintedFinish(material);
+    group.add(sweep.build(material, `${kind}-walls`));
   }
   const steel = new THREE.MeshLambertMaterial({ color: PALETTE.chainLink, flatShading: true });
   if (!rails.empty) group.add(rails.build(new THREE.MeshLambertMaterial({ color: PALETTE.chainLink, flatShading: true, side: THREE.DoubleSide }), 'fence-rails'));

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { MapData, MapRoad } from './data';
 import type { Terrain } from './terrain';
+import { paintedFinish } from './storybook';
 
 /** The bridge parts modelled in Blender (`assets/bridges/bridges.blend`). */
 export const BRIDGE_MODELS_URL = 'models/bridges/bridges.glb';
@@ -185,7 +186,9 @@ export function buildBridges(spans: Span[], pieces: BridgePieces, heightAt: (x: 
   const geometry = parts.length ? mergeGeometries(parts)! : new THREE.BufferGeometry();
   parts.forEach((g) => g.dispose());
   geometry.computeVertexNormals();
-  const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  paintedFinish(material);
+  const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'bridges';
   return mesh;
 }
