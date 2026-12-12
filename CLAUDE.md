@@ -15,7 +15,7 @@ An unofficial live 3D map of Pullman, Washington: real hills, streets and buildi
 
 | Area | Decision |
 | --- | --- |
-| Look | Stylized model town (soft low-poly), not photorealistic |
+| Look | Storybook: an illustrated, hand-painted version of the real town, warm and golden, not photorealistic. New and remade models follow `docs/storybook-style.md` (decision 0010) |
 | Accuracy | Layout and hills as accurate as possible: USGS lidar for terrain, OpenStreetMap for streets and buildings, Pullman Transit's own feeds for buses |
 | Area | Every Pullman Transit bus route (downtown, WSU campus and the surrounding neighbourhoods); grows from there |
 | Devices | Phones from day one (touch: drag, pinch, rotate) and computers |

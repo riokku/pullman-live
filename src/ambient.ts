@@ -10,6 +10,7 @@ import { lightBrakes, paintByInstance, rollWheels } from './trafficCars';
 import { ALONGSIDE, BACK_IN_AHEAD, GIVE_UP_WITHIN, HURRIED_SHARE, HURRIED_SPEED, meetHeadOn, passOffset, passSpeed, ROOM_AHEAD, STILL_MOVING, sidewaysTurn, startPass, stepPass, wantsToPass, type Pass } from './drive/overtake';
 import type { Terrain } from './terrain';
 import { driverFrom, freshShove, giveWay, knockOn, press, reactTo, settle, settled, shaken, type Crash, type Driver, type Honk, type PlayerCar, type ReactiveTraffic, type Shove } from './drive/traffic';
+import { paintedFinish } from './storybook';
 
 /** A network of lines to wander along, joined where they share a point. */
 class Network {
@@ -188,6 +189,7 @@ class Wanderers {
     private readonly terrain: Terrain,
   ) {
     paintByInstance(this.material);
+    paintedFinish(this.material);
     this.spots = new Float32Array(count * 5);
     this.brakes = new Float32Array(count);
     this.look = new Uint8Array(count);

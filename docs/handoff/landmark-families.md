@@ -58,6 +58,8 @@ The families still left are the apartment complexes (about 150 names, about 260 
 
 ## Chris's rules for these families
 
+- **Storybook style (from 12 December 2026).** New models follow [the storybook style guide](../storybook-style.md) (decision 0010): bigger doors, windows and signs, chunky trim, soft bevelled edges, a little hand-made wonkiness and the new colours. Keep flat colours until the first hand-painted landmark has been approved.
+
 - **One PR per batch.** Each PR holds the models, their `LANDMARKS` rows, their `LICENSES.csv` rows and the screenshots. This is unlike downtown, where rows went in a separate list PR.
 - **Never add a row without its `.glb` in the same PR.** `landmarkModels.ts` loads every model at once, and one missing file breaks them all.
 - **Don't add rows at the very end of a list.** Two open PRs that both append at the end conflict. Insert each batch's rows a different number of lines above the closing `];` in `src/landmarks.ts`, and above the last line of `assets/LICENSES.csv`. So far #239 used the very end, #240 12 lines up and #241 30 lines up. Pick a new distance, such as 50, and check with `git merge-tree --write-tree HEAD origin/<other-branch>`. Both files use Windows line endings (`\r\n`), so scripts must keep them.

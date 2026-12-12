@@ -1,0 +1,36 @@
+# 0010: The storybook look
+
+## Context
+
+The map was a clean, soft low-poly "model town": flat colours, plain white daylight and a plain blue sky. Chris wants Pullman to feel like a storybook fantasy game instead, and is happy to change the whole art direction to get there. What he likes most is the storybook feel, the exaggerated proportions of the characters, and the painted art, models and movement. He chose hand-painted textures for the models.
+
+The style is our own. It aims for the feel of an illustrated storybook town. It copies no game's art, characters or places, and Pullman stays recognisably Pullman: the layout, hills and buildings are as accurate as before (decision 0001). Only how they're drawn changes.
+
+## Decision
+
+The change happens in layers, cheapest first, so every step shows on the map straight away:
+
+1. **Light and colour (this change).**
+   - Sunlight is gold even at noon.
+   - Shade is filled by a cool blue sky with warm light bounced up from the ground, so shadows read as painted blue rather than grey.
+   - Distance fades into a warm haze, and a painted sky dome (`dayNight.ts`) runs from that haze at the horizon up to blue overhead.
+   - Grass is richer, streets are warm stone greys rather than blue asphalt, and house roofs are bolder (terracotta, slate blue, moss).
+2. **A painted finish on every model (this change).**
+   - `storybook.ts` adds soft brush strokes to the buildings, landmarks, trees, walls, bridges, bus shelters, traffic and people: long strokes along a wall or roof, short ones across it.
+   - It also adds broad patches of warmer and cooler colour, a little more colour overall, and warmer sunlit tops.
+   - The strokes fade out where a pixel covers more than about a metre, so the far town doesn't shimmer.
+   - The ground, roads, water and live buses keep their own look, so routes and streets stay easy to read.
+3. **Hand-painted textures and new shapes (next, one family at a time).**
+   - New and remade models follow [the storybook style guide](../storybook-style.md).
+   - Painted textures need texture coordinates, and a shared texture for each family of models, so the town can still draw its buildings in one go on phones. That needs a test with one landmark first.
+4. **Storybook people and movement (after that).**
+   - Walkers are remade with exaggerated proportions.
+   - The walking and driving get bouncier.
+
+## Consequences
+
+- Everything already on the map, about 340 models, looks more painted without being remade, and nothing is lost if a family is redone later.
+- The finish costs a little more on each drawn pixel of the models. The tests, build and a full play-through pass, but it should be checked on an older phone.
+- Night still works: windows glow and the sky dome follows the dark sky colours. So do mist and snow.
+- The "Look" row in `CLAUDE.md` changes from "stylized model town" to the storybook look.
+- Models made before the painted-texture test (step 3) keep flat colours but should follow the shapes and colours in the style guide, so they need less work when their family is painted.

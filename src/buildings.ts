@@ -4,6 +4,7 @@ import { landmarkBuildings } from './landmarks';
 import { BUILDING_COLOURS, ROOF_COLOURS, buildingFamily } from './palette';
 import { hashString } from './random';
 import type { Terrain } from './terrain';
+import { paintedFinish } from './storybook';
 
 export interface BuildingLayer {
   mesh: THREE.Mesh;
@@ -111,6 +112,7 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain): Buil
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
   geometry.computeVertexNormals();
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  paintedFinish(material);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'buildings';
   return { mesh, triangleOwner: new Uint32Array(owners), ranges };

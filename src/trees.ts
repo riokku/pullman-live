@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GroundPainter } from './ground';
 import { seededRandom } from './random';
 import { LEAFY, TREE_KINDS, type TreeKind } from './treeKinds';
+import { paintedFinish } from './storybook';
 
 /** Where one tree stands (x, z on the ground at height y) and how big it is. */
 export interface TreeSpot { x: number; z: number; y: number; height: number; radius: number; conifer: boolean; shade: number }
@@ -75,6 +76,8 @@ export function plantTrees(spots: TreeSpot[], kindOf: (tree: TreeSpot) => TreeKi
   group.name = 'trees';
   const crownMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const trunkMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  paintedFinish(crownMaterial);
+  paintedFinish(trunkMaterial);
   const kinds = TREE_KINDS.map((kind) => {
     const trees = kept.filter((t) => kindOf(t) === kind);
     const shape = standInShape(kind);
