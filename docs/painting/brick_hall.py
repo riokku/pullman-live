@@ -123,6 +123,8 @@ for o in objects:
                 grey = sum(base[:3]) / 3
                 base = [x + (grey - x) * 0.25 for x in base[:3]]
             colour = richer(base)
+        elif tile == 'wood' and sum(base[:3]) / 3 > 0.6:   # a white-painted door stays white
+            colour = richer(base)
         key = (tile, tuple(round(x, 3) for x in colour))
         if key not in new_materials:
             new_materials[key] = len(mat_list)
