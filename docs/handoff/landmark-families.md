@@ -5,6 +5,10 @@ Notes for picking this work up in a new Claude Code session, on any PC. To start
 
 Downtown is finished (see [downtown-storefronts.md](downtown-storefronts.md) for how those were built). Since then the work has moved on family by family: groups of named buildings around town, each replaced by a hand-made model.
 
+## Paused (12 December 2026)
+
+**Don't start shop batch C, the apartment complexes or the houses yet.** Pullman Live is moving to a hand-painted storybook look (decision 0010, [storybook style guide](../storybook-style.md)). Chris wants new models to wait until one hand-painted test building has been made and he has approved it, so nothing has to be made twice. Once he approves it, batch C carries on in the new style, with painted textures. The tables below stay as the plan for that.
+
 ## Where things stand
 
 Two PCs work on this. **Before starting, `git fetch` and check `main` and the open PRs**: the other PC may already have done the next batch.
@@ -58,7 +62,7 @@ The families still left are the apartment complexes (about 150 names, about 260 
 
 ## Chris's rules for these families
 
-- **Storybook style (from 12 December 2026).** New models follow [the storybook style guide](../storybook-style.md) (decision 0010): bigger doors, windows and signs, chunky trim, soft bevelled edges, a little hand-made wonkiness and the new colours. Keep flat colours until the first hand-painted landmark has been approved.
+- **Storybook style (from 12 December 2026).** New models follow [the storybook style guide](../storybook-style.md) (decision 0010): bigger doors, windows and signs, chunky trim, soft bevelled edges, a little hand-made wonkiness and the new colours. No new models until the first hand-painted landmark has been approved (see Paused, above).
 
 - **One PR per batch.** Each PR holds the models, their `LANDMARKS` rows, their `LICENSES.csv` rows and the screenshots. This is unlike downtown, where rows went in a separate list PR.
 - **Never add a row without its `.glb` in the same PR.** `landmarkModels.ts` loads every model at once, and one missing file breaks them all.
