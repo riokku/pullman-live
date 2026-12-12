@@ -14,7 +14,7 @@
 # "tower" towers; materials are read by the words in their names (brick, stone, roof, glass...).
 # usage: python -I brick_hall.py <flat model .blend> <out.blend> <out.gltf> <stem> [grid across grid up]
 import bpy, bmesh, sys, math, random
-from mathutils import Vector, Matrix, noise
+from mathutils import Vector, Matrix, noise, kdtree
 from mathutils.bvhtree import BVHTree
 
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
@@ -355,7 +355,20 @@ for piece in loose_pieces(roof_faces):
         hn = sum((Vector((f.normal.x, f.normal.y, 0)) for f in v.link_faces if f in roof_set), Vector())
         if hn.length > 0.2:
             v.co += hn.normalized() * 0.5 - Z * 0.12
+roof_before = {v: v.co.copy() for f in roof_faces for v in f.verts}
 made = bmesh.ops.solidify(bm, geom=roof_faces, thickness=0.3)
+# The tip of a cone roof can be thrown far out by the thickening: keep every new corner within
+# the roof's thickness of the roof it came from.
+kd = kdtree.KDTree(len(roof_before))
+for i, co in enumerate(roof_before.values()):
+    kd.insert(co, i)
+kd.balance()
+for v in {v for g in made['geom'] if isinstance(g, bmesh.types.BMFace) for v in g.verts}:
+    if v in roof_before:
+        continue
+    near, _, dist = kd.find(v.co)
+    if dist > 0.45:
+        v.co = near + (v.co - near).normalized() * 0.3
 for f in [g for g in made['geom'] if isinstance(g, bmesh.types.BMFace)]:
     if f not in roof_set:
         f[part] = 0
