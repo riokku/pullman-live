@@ -540,6 +540,10 @@ walls = [f for f in bm.faces if f[part] == 0 and f[rigid] == 0 and tile_of(f) ==
 bm.faces.ensure_lookup_table()
 faces_then = list(bm.faces)
 tree = BVHTree.FromBMesh(bm)
+# The windows and their frames, so a leafy lump never spills over a window's edge.
+bm.verts.index_update()
+window_faces = [f for f in faces_then if f[part] == 1 or tile_of(f) == 'glass']
+window_tree = BVHTree.FromPolygons([v.co.copy() for v in bm.verts], [[v.index for v in f.verts] for f in window_faces]) if window_faces else None
 lumps = 0
 seeds = []
 if walls:
@@ -573,6 +577,8 @@ for base, n in seeds:
         if face is None or face[part] == 1 or tile_of(face) != 'brick':
             continue
         r = rand.uniform(0.4, 0.75)
+        if window_tree and window_tree.find_nearest(hit, r + 0.2)[0] is not None:
+            continue
         t2 = normal.cross(Z).normalized() if abs(normal.z) < 0.9 else Vector((1, 0, 0))
         b2 = normal.cross(t2)
         centre = hit + normal * 0.08
