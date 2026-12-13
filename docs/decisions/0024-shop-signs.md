@@ -36,7 +36,11 @@ words. Two shop fronts were also wrong:
   4.5 m long, so a cut corner that happens to face the street doesn't get it.
 - Where a shop faces neither street (a shopping centre facing its parking lot, as Dollar Tree and
   Pets are People Too do), its front is set by hand in `SURVEYED_FRONTS` in `src/buildingSurvey.ts`,
-  checked by eye from the air.
+  checked by eye from the air. All 74 code-built shops were checked this way against aerial
+  photos; 11 faced a grass bank, a creek, a loading yard or the wall next door, and now face their
+  parking lot instead. The rest already faced their street or their parking lot. Drive-ins, shops
+  with parking on two sides and shops whose door can't be seen from the air were left as the rules
+  set them.
 - Via Family Chiropractic is surveyed as a shop. A business tagged `commercial` with a shop pin
   inside (Domino's, Merry Cellars) gets a shop front too.
 
