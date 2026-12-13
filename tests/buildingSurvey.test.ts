@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { MapBuilding } from '../src/data';
 import { footprint } from '../src/buildings';
-import { fillSurveyedTags, surveyedTag } from '../src/buildingSurvey';
+import { fillSurveyedTags, surveyedFront, surveyedTag } from '../src/buildingSurvey';
+import { frontWall } from '../src/houseKit';
 import { buildOutbuilding, outbuildingKind } from '../src/outbuildingKit';
 
 const map = JSON.parse(readFileSync(new URL('../public/data/map.json', import.meta.url), 'utf8')) as { buildings: MapBuilding[] };
@@ -27,6 +28,19 @@ describe('surveyed buildings', () => {
     const square = (x: number, z: number): [number, number][] => [[x - 5, z - 5], [x + 5, z - 5], [x + 5, z + 5], [x - 5, z + 5]];
     expect(surveyedTag(square(-1724, -1132))).toBe('barn');
     expect(surveyedTag(square(-1724, -1140))).toBeNull();
+  });
+});
+
+describe('surveyed shop fronts', () => {
+  it('turns Dollar Tree to its parking lot on the west, not the service road behind it', () => {
+    const store = map.buildings.find((b) => surveyedFront(footprint(b.p)))!;
+    const ring = footprint(store.p);
+    const wall = frontWall(ring, surveyedFront(ring), 4.5);
+    const [[x0, z0], [x1, z1]] = [ring[wall], ring[(wall + 1) % ring.length]];
+    // The front's outside faces west, and it is the store's long side.
+    expect(-(z1 - z0) / Math.hypot(x1 - x0, z1 - z0)).toBeLessThan(-0.9);
+    expect(Math.hypot(x1 - x0, z1 - z0)).toBeGreaterThan(40);
+    expect(surveyedFront([[0, 0], [0, 10], [10, 10], [10, 0]])).toBeNull();
   });
 });
 

@@ -4,6 +4,7 @@ import { buildHouse, type HouseMesh, distanceToRing, EAVES_OVERHANG, SIDING_COLO
 import { buildOutbuilding, inStorageYard, outbuildingKind } from './outbuildingKit';
 import { blockLights, blockStyle, buildBlock } from './shopKit';
 import { shortStreetName } from './streetNames';
+import { surveyedFront } from './buildingSurvey';
 import { landmarkBuildings } from './landmarks';
 import { BUILDING_COLOURS, ROOF_COLOURS, buildingFamily } from './palette';
 import { hashString } from './random';
@@ -110,8 +111,9 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
     if (style) {
       const centre = ring.reduce<[number, number]>((sum, [x, z]) => [sum[0] + x / ring.length, sum[1] + z / ring.length], [0, 0]);
       const inside = pins.get(index) ?? [];
-      // A shop faces the street of its address, where its pins have one (decision 0024).
-      const street = (style === 'shop' ? firstOf(inside, (place) => addressStreet(place.a, centre)) : null) ?? nearestStreet(centre);
+      // A shop faces the way it was checked by eye to face, or the street of its address where its
+      // pins have one, or else the nearest street (decision 0024).
+      const street = (style === 'shop' ? surveyedFront(ring) ?? firstOf(inside, (place) => addressStreet(place.a, centre)) : null) ?? nearestStreet(centre);
       // Its name board: the names of the shops in it, or its own name.
       const names = style !== 'shop' ? [] : inside.length > 0 ? inside.map((place) => ({ text: place.n, at: [place.x, place.z] as [number, number] }))
         : building.n ? [{ text: building.n, at: null }] : [];
