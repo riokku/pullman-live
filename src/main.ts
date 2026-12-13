@@ -46,6 +46,7 @@ import { loadTrafficLooks } from './trafficCars';
 import { loadPeopleLooks } from './peopleModels';
 import { Birds, DETAIL_TIME } from './details';
 import { buildWaterways } from './water';
+import { bushSpots, plantBushes, type BushData } from './bushes';
 import { buildCurbs, streetSides } from './curbs';
 import { buildWalls } from './walls';
 import { pullmanNow } from './transit/schedule';
@@ -70,8 +71,8 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 /** Phones and tablets get a lighter scene so it stays smooth. */
 const isTouchDevice = matchMedia('(pointer: coarse)').matches;
 const QUALITY = isTouchDevice
-  ? { terrainEvery: 3, texture: 2048, trees: 8000, brush: 3000, pixelRatio: 1.5, sunShadows: false }
-  : { terrainEvery: 2, texture: 4096, trees: 30000, brush: 14000, pixelRatio: 2, sunShadows: true };
+  ? { terrainEvery: 3, texture: 2048, trees: 8000, brush: 3000, bushes: 10000, pixelRatio: 1.5, sunShadows: false }
+  : { terrainEvery: 2, texture: 4096, trees: 30000, brush: 14000, bushes: 60000, pixelRatio: 2, sunShadows: true };
 
 const loadingText = document.getElementById('loading-text')!;
 const say = (text: string) => { loadingText.textContent = text; };
@@ -96,11 +97,12 @@ async function start(): Promise<void> {
   scene.add(sun);
 
   say('Loading the hills…');
-  const [terrain, map, transit, treeData] = await Promise.all([
+  const [terrain, map, transit, treeData, bushData] = await Promise.all([
     Terrain.load(QUALITY.terrainEvery),
     loadJson<MapData>('data/map.json'),
     loadJson<TransitData>('data/transit.json'),
     loadJson<TreeData>('data/trees.json'),
+    loadJson<BushData>('data/bushes.json'),
   ]);
   // Fill in what the unlabelled buildings really are, before anything reads their tags.
   fillSurveyedTags(map.buildings);
@@ -125,7 +127,10 @@ async function start(): Promise<void> {
   // The river, creeks and ponds, with willow brush along the banks.
   const water = buildWaterways(map, terrain, QUALITY.brush);
   scene.add(water.group);
-  const seasons = new Seasons([...forest.kinds, water.brush], terrainMesh.material as THREE.MeshLambertMaterial, countryside.material as THREE.MeshLambertMaterial);
+  // The bushes and hedges the survey found in yards, parks and along the draws.
+  const bushes = plantBushes(bushSpots(bushData, (x, z) => terrain.heightAt(x, z)), ground, QUALITY.bushes);
+  scene.add(bushes.group);
+  const seasons = new Seasons([...forest.kinds, water.brush, ...bushes.kinds], terrainMesh.material as THREE.MeshLambertMaterial, countryside.material as THREE.MeshLambertMaterial);
   seasons.apply(seasonFor(new Date()), false);
   // The trees' Blender models in place of the simple shapes, once they've downloaded.
   loadTreeModels().then((models) => {
@@ -175,6 +180,7 @@ async function start(): Promise<void> {
     terrainMesh.receiveShadow = true;
     forest.group.traverse((o) => { o.castShadow = true; });
     water.group.traverse((o) => { o.castShadow = o.name !== 'water'; o.receiveShadow = true; });
+    bushes.group.traverse((o) => { o.castShadow = o.receiveShadow = true; });
   }
   document.body.append(timeControl.root);
   const lightScale = (streetLights.material as THREE.ShaderMaterial).uniforms.uScale;
