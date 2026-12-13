@@ -50,8 +50,8 @@ export const WSU_FARMS: readonly Point[] = [
   [1750, -200], [2500, -200], [2500, 720], [2080, 720], [1750, 450],
 ];
 
-/** Tags for farm buildings, sheds and garages, built as steel barns and sheds wherever they are. */
-const BARN_TAGS = new Set(['barn', 'farm_auxiliary', 'shed', 'garage', 'garages']);
+/** Tags for farm buildings, sheds, garages and warehouses, built as steel barns and sheds wherever they are. */
+const BARN_TAGS = new Set(['barn', 'farm_auxiliary', 'shed', 'garage', 'garages', 'industrial', 'warehouse']);
 
 /**
  * Which outbuilding a building is, if any: carports, roofs, greenhouses, barns and sheds by their
