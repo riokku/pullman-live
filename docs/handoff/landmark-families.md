@@ -105,6 +105,8 @@ Map x, z are the outline's rough centre. The exact centre for the `LANDMARKS` ro
 - **For the apartment family:** Emerald Downs (Maintenance, Office, Mailboxes), Pimlico (Maintenance Building, Office & Mailboxes), Pine Ridge AA–EE, "Leasing Office", "Office" and Pullman Guest Suite.
 - **Not sorted yet, ask Chris:** Farm House, Washington State Crop Improvement Association, Greenhouse, Scott-Coman Hall and "The Land".
 
+**The shops and hotels are painted** in the storybook style (13 December): Walmart, Safeway, Rosauers, Planet Fitness, Village Centre Cinemas, Les Schwab, Gesa Credit Union, Beasley Realty, Esser Sandberg Boyd, the Chevrolet, Jess Ford and Wysup Chrysler dealers, Birch & Barley, South Fork Public House, Zeppoz and the Courtyard, Nendels Inn, Pullman Garden Inn, Quality Inn and Residence Inn hotels, with `brick_hall.py` and `SHOPFRONTS=1`. Residence Inn uses a coarser 12 × 5 grid to stay near the budget. Pictures are in `docs/screenshots/painted-shops-hotels/`.
+
 ### After the shops
 
 The apartment complexes don't get models: the house kit builds every building tagged as apartments, about 690 of them, with a row of windows on each floor (decision 0013). The families still left are about 6,800 unnamed houses. Ask Chris which comes next and how he'd like them batched. Houses don't get models: the map builds them from their outlines with `src/houseKit.ts` (decision 0012). Pioneer, Sunnyside, College and Military Hills, West Pullman, the houses north of College Hill and the homes beyond Bishop are done, which covers nearly every street of houses in town; another neighbourhood is one more outline in `STORYBOOK_STREETS`, so ask Chris which is next.
