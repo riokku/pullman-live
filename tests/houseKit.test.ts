@@ -122,6 +122,14 @@ describe('the storybook neighbourhoods', () => {
     expect(inStorybookStreets(around([-185, 120]))).toBe(false); // downtown, north of Main
     expect(inStorybookStreets(around([900, -300]))).toBe(false); // campus
   });
+
+  it('covers Sunnyside Hill, across Grand Avenue', () => {
+    const around = ([x, z]: Point): Point[] => [[x - 5, z - 5], [x - 5, z + 5], [x + 5, z + 5], [x + 5, z - 5]];
+    expect(inStorybookStreets(around([-800, 600]))).toBe(true); // by SW Center Street
+    expect(inStorybookStreets(around([-1300, 1000]))).toBe(true); // the newer streets further west
+    expect(inStorybookStreets(around([-900, -150]))).toBe(false); // north of the river, on Davis Way
+    expect(inStorybookStreets(around([-2600, 1200]))).toBe(false); // the fields west of town
+  });
 });
 
 describe('tile sizes', () => {

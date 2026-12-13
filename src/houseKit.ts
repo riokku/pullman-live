@@ -643,8 +643,21 @@ export const PIONEER_HILL: readonly Point[] = [
   [244, 167], [187, 151], [55, 167],
 ];
 
+/**
+ * Sunnyside Hill, Pioneer Hill's neighbour across Grand Avenue: south of West Main Street and
+ * SW Old Wawawai Road, inside Grand Avenue as it curves round the south and west of town.
+ * The west edge is a straight line from the end of Old Wawawai Road to the end of Grand.
+ */
+export const SUNNYSIDE_HILL: readonly Point[] = [
+  [-370, 141], [-553, 29], [-707, 58], [-770, 57], [-846, 67], [-867, 59], [-912, 24], [-979, -4], [-1047, 22],
+  [-1105, 32], [-1247, 32], [-1262, 26], [-1308, 98], [-1355, 154], [-1422, 215], [-1498, 266], [-2057, 493], [-2293, 617],
+  [-2370, 641], [-2009, 2513], [-1922, 2374], [-1830, 2275], [-1703, 2180], [-1569, 2115], [-1431, 2077], [-1299, 2064], [-785, 2092],
+  [-714, 2091], [-631, 2070], [-574, 2042], [-521, 2001], [-468, 1939], [-441, 1891], [-418, 1822], [-410, 1755], [-413, 1689],
+  [-437, 1590], [-577, 1116], [-639, 843], [-674, 645], [-667, 603], [-650, 571],
+];
+
 /** The neighbourhoods whose houses are built as storybook houses. */
-const STORYBOOK_STREETS: readonly (readonly Point[])[] = [PIONEER_HILL];
+const STORYBOOK_STREETS: readonly (readonly Point[])[] = [PIONEER_HILL, SUNNYSIDE_HILL];
 
 /** Each neighbourhood's bounds (west, north, east, south), to rule out most of the town quickly. */
 const STREET_BOUNDS = STORYBOOK_STREETS.map((area) => [
