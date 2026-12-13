@@ -29,7 +29,7 @@ as an app that opens without a connection.
 - **Screen readers:** the first control on the page skips to a list of every stop and its next buses.
 - **Install:** "Install app" in Chrome or Edge, or "Add to Home Screen" on a phone. After one
   visit the map also opens offline, with buses following the timetable (`public/sw.js`).
-- **Look:** a storybook version of Pullman: golden light, a painted sky with a warm haze at the horizon, and soft brush strokes on the buildings, trees, traffic and people. New models follow the [storybook style guide](docs/storybook-style.md) (see `docs/decisions/0010-storybook-look.md`). The houses on Pioneer Hill (east of Grand Avenue, south of Main Street, up to Bishop Boulevard) Sunnyside Hill (west of Grand Avenue, south of West Main Street and Old Wawawai Road), College Hill (between downtown and the WSU campus, Greek houses included) Military Hill (north of Davis Way, west of North Grand Avenue) and West Pullman (the newer streets on the west side of town, either side of Davis Way and Old Wawawai Road) are storybook houses built by the map from their real outlines: painted siding and shingle roofs, deep eaves, framed windows that light up at night, a front door facing the street, and shutters or a chimney on some (see `docs/decisions/0012-storybook-houses-built-in-code.md`).
+- **Look:** a storybook version of Pullman: golden light, a painted sky with a warm haze at the horizon, and soft brush strokes on the buildings, trees, traffic and people. New models follow the [storybook style guide](docs/storybook-style.md) (see `docs/decisions/0010-storybook-look.md`). The houses on Pioneer Hill (east of Grand Avenue, south of Main Street, up to Bishop Boulevard) Sunnyside Hill (west of Grand Avenue, south of West Main Street and Old Wawawai Road), College Hill (between downtown and the WSU campus, Greek houses included) Military Hill (north of Davis Way, west of North Grand Avenue) West Pullman (the newer streets on the west side of town, either side of Davis Way and Old Wawawai Road) and the houses north of College Hill (Valley Road, Upper and Lower Drive, and Skyview Drive off Terre View) are storybook houses built by the map from their real outlines: painted siding and shingle roofs, deep eaves, framed windows that light up at night, a front door facing the street, and shutters or a chimney on some (see `docs/decisions/0012-storybook-houses-built-in-code.md`).
 
 ## Where the data comes from
 
@@ -112,7 +112,7 @@ src/            The map (runs in the browser)
   walls.ts        Fences, walls, retaining walls and hedges
   lines.ts, extrude.ts   Helpers for things laid along a line (offsets, nearby lookups, swept shapes)
   buildings.ts    Buildings, with pitched roofs on houses
-  houseKit.ts     Storybook houses built from their real outlines (Pioneer, Sunnyside, College and Military Hills and West Pullman so far; see docs/decisions/0012-storybook-houses-built-in-code.md)
+  houseKit.ts     Storybook houses built from their real outlines (Pioneer, Sunnyside, College and Military Hills, West Pullman and north of College Hill so far; see docs/decisions/0012-storybook-houses-built-in-code.md)
   storybook.ts    The painted finish on buildings, trees, traffic and people (see docs/decisions/0010-storybook-look.md)
   landmarks.ts    Which buildings use a hand-made model instead of a block
   landmarkModels.ts  Loads those models after the map appears and adds them to the buildings

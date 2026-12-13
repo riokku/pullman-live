@@ -696,8 +696,26 @@ export const WEST_PULLMAN: readonly Point[] = [
   [-1498, 266], [-2057, 493], [-2293, 617], [-2370, 641], [-2282, 1100], [-2800, 1100],
 ];
 
+/**
+ * North of College Hill, two pockets of houses east of North Grand Avenue. The first is across
+ * NE Stadium Way from College Hill: Valley Road, Upper and Lower Drive, Hillside, Wheatland,
+ * Orchard and Juniper. The apartment complexes beside it (Emerald Downs, Providence Court,
+ * Pimlico) and the shops along Grand stay out.
+ */
+export const VALLEY_ROAD: readonly Point[] = [
+  [930, -1045], [1700, -1045], [1700, -640], [1350, -620], [1286, -537], [1233, -567], [1192, -580], [1071, -606], [1012, -625],
+  [700, -786], [700, -880], [930, -880],
+];
+
+/** The second pocket, further north off Terre View Drive: NE Skyview Drive, Andrus Drive, Henley Court and NE Merman Drive. */
+export const SKYVIEW_DRIVE: readonly Point[] = [
+  [1360, -2060], [1910, -2060], [1910, -1790], [1360, -1790],
+];
+
 /** The neighbourhoods whose houses are built as storybook houses. */
-const STORYBOOK_STREETS: readonly (readonly Point[])[] = [PIONEER_HILL, SUNNYSIDE_HILL, COLLEGE_HILL, MILITARY_HILL, WEST_PULLMAN];
+const STORYBOOK_STREETS: readonly (readonly Point[])[] = [
+  PIONEER_HILL, SUNNYSIDE_HILL, COLLEGE_HILL, MILITARY_HILL, WEST_PULLMAN, VALLEY_ROAD, SKYVIEW_DRIVE,
+];
 
 /** Each neighbourhood's bounds (west, north, east, south), to rule out most of the town quickly. */
 const STREET_BOUNDS = STORYBOOK_STREETS.map((area) => [
