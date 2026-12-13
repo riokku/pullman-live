@@ -211,6 +211,13 @@ const LIT_GLASS: RGB = [0.06, 0.16, 0.2];
 const DARK_GLASS: RGB = [0.04, 0.09, 0.1];
 /** How many rooms have their lights on after dark. */
 const LIT_SHARE = 0.6;
+/** Painted wooden decks for apartment walkways, stairs and balconies. */
+const DECK = linear('#9a7652');
+/** How far an apartment walkway reaches out from its wall, and how wide its stairs are (metres). */
+const WALKWAY_DEPTH = 1.5;
+const STAIR_WIDTH = 1.0;
+/** How high a railing stands above its deck (metres). */
+const RAIL_HEIGHT = 0.95;
 
 const scale = (c: RGB, k: number, warm = 0): RGB => [c[0] * k * (1 + warm), c[1] * k, c[2] * k * (1 - warm)];
 
@@ -371,6 +378,11 @@ export function buildHouse(site: HouseSite): HouseMesh {
       const y = floor + k * room;
       mesh.panel(mid, dir, outward, 0.02, length / 2, y - 0.09, y + 0.09, scale(trim, 0.92), 'trim');
     }
+    // An apartment building's street side: walkways along the upper floors, reached by outside stairs.
+    const wall = new WallFrame(mesh, [x0, z0], dir, outward);
+    const walkways = i === doorWall && storeys > 1 && addWalkways(wall, length, base, floor, room, storeys, trim);
+    // Its other long walls: balconies on the upper floors, at every third window.
+    const balconies = i !== doorWall && storeys > 1 && length >= 8;
     for (let k = 0; k < slots; k++) {
       const t = ((k + 0.5) * length) / slots + (random() - 0.5) * 0.12;
       let windowSills = sills;
@@ -379,14 +391,25 @@ export function buildHouse(site: HouseSite): HouseMesh {
         const height = Math.min(2.1, room - 0.3);
         if (height < 1.6) continue;
         const centre: Point = [x0 + dir[0] * t, z0 + dir[1] * t];
-        mesh.panel(centre, dir, outward, 0.03, 0.62, floor, Math.min(floor + height + 0.22, eaves - 0.06), trim, 'trim');
-        mesh.panel(centre, dir, outward, 0.055, 0.48, floor, floor + height, door, 'wood');
-        if (storeys === 1) continue;
+        for (let f = 0; f < (walkways ? storeys : 1); f++) {   // with walkways, a front door on every floor
+          const y = floor + f * room;
+          mesh.panel(centre, dir, outward, 0.03, 0.62, y, Math.min(y + height + 0.22, floor + (f + 1) * room - 0.06), trim, 'trim');
+          mesh.panel(centre, dir, outward, 0.055, 0.48, y, y + height, door, 'wood');
+        }
+        if (storeys === 1 || walkways) continue;
         windowSills = sills.slice(1); // the stairs' landings above an entry still have windows
       }
       if (t < 0.8 || length - t < 0.8) continue;
       const width = length / slots < 2 ? 0.75 : 1.05;
+      const balcony = balconies && k % 3 === 1 && t > 1.6 && length - t > 1.6;
       for (const sill of windowSills) {
+        const level = sill - 0.8;   // the floor this window is on
+        if (balcony && level > floor + 0.1) {
+          // A glass door out onto a little balcony with a railing.
+          wall.balcony(t, level, trim);
+          mesh.window([x0 + dir[0] * t, z0 + dir[1] * t], dir, outward, 1.05, level + 0.1, Math.min(2.0, room - 0.45), trim, random() < LIT_SHARE);
+          continue;
+        }
         const height = Math.min(1.35, (storeys > 1 ? sill - 0.8 + room : eaves) - 0.3 - sill);
         if (height < 0.7) continue;
         const wobble = (random() - 0.5) * 0.06;
@@ -421,6 +444,126 @@ export function buildHouse(site: HouseSite): HouseMesh {
     mesh.chimney([cx, cz], main.along, main.across, roofY + 0.9 + random() * 0.3, eaves, lean, CHIMNEYS[Math.floor(random() * CHIMNEYS.length)]);
   }
   return out;
+}
+
+/**
+ * Walkways along the upper floors of an apartment building's street side, each with a railing,
+ * on posts down to the ground, and a flight of outside stairs up to each, climbing along the wall
+ * just outside the walkways. False (nothing built) if the wall is too short for the stairs.
+ */
+function addWalkways(wall: WallFrame, length: number, base: number, floor: number, room: number, storeys: number, trim: RGB): boolean {
+  const run = room * 1.25;   // each flight's length along the wall: a comfortable slope
+  const gap = 0.4;
+  const start = 0.6;
+  if (length < 10 || start + (storeys - 1) * (run + gap) > length - 0.6) return false;
+  const top = floor + (storeys - 1) * room;
+  for (let k = 1; k < storeys; k++) {
+    const y = floor + k * room;
+    wall.ledge([0.15, length - 0.15], [0, WALKWAY_DEPTH], [y - 0.22, y], DECK);
+    // The flight that arrives here and the next one up leave a gap in the railing.
+    const arrive = start + (k - 1) * (run + gap) + run;
+    const gapEnd = k < storeys - 1 ? arrive + gap + 1.0 : arrive + 0.2;
+    wall.railing(0.15, arrive - 1.0, WALKWAY_DEPTH - 0.06, y, trim);
+    wall.railing(gapEnd, length - 0.15, WALKWAY_DEPTH - 0.06, y, trim);
+    wall.flight(arrive - run, arrive, k === 1 ? floor : y - room, y, trim);
+  }
+  // Posts under the walkways' outer edge, about every 6 metres.
+  const posts = Math.max(2, Math.round(length / 6) + 1);
+  for (let p = 0; p < posts; p++) {
+    const u = 0.35 + ((length - 0.7) * p) / (posts - 1);
+    wall.post(u, WALKWAY_DEPTH - 0.2, base, top - 0.22, trim);
+  }
+  return true;
+}
+
+/** Draws pieces standing out from one wall: `u` metres along it, `n` out from it, `y` up. */
+class WallFrame {
+  constructor(private readonly mesh: Painter, private readonly origin: Point, private readonly dir: Point, private readonly outward: Point) {}
+
+  at(u: number, n: number, y: number): V3 {
+    return [this.origin[0] + this.dir[0] * u + this.outward[0] * n, y, this.origin[1] + this.dir[1] * u + this.outward[1] * n];
+  }
+
+  /** A deck slab from the wall out to `n[1]`: top, front, ends and underside (not the side against the wall). */
+  ledge([u0, u1]: [number, number], [n0, n1]: [number, number], [y0, y1]: [number, number], colour: RGB): void {
+    const p = (u: number, n: number, y: number) => this.at(u, n, y);
+    const out: V3 = [this.outward[0], 0, this.outward[1]], along: V3 = [this.dir[0], 0, this.dir[1]];
+    const side = scale(colour, 0.85), under = scale(colour, 0.55);
+    this.mesh.quad([p(u0, n0, y1), p(u1, n0, y1), p(u1, n1, y1), p(u0, n1, y1)], [colour, colour, colour, colour], 'wood',
+      [[u0, n0], [u1, n0], [u1, n1], [u0, n1]], UP);
+    this.mesh.quad([p(u0, n1, y0), p(u1, n1, y0), p(u1, n1, y1), p(u0, n1, y1)], [side, side, side, side], 'wood',
+      [[u0, -y0], [u1, -y0], [u1, -y1], [u0, -y1]], out);
+    this.mesh.quad([p(u0, n0, y0), p(u1, n0, y0), p(u1, n1, y0), p(u0, n1, y0)], [under, under, under, under], 'wood',
+      [[u0, n0], [u1, n0], [u1, n1], [u0, n1]], DOWN);
+    for (const [u, sign] of [[u0, -1], [u1, 1]] as const) {
+      this.mesh.quad([p(u, n0, y0), p(u, n1, y0), p(u, n1, y1), p(u, n0, y1)], [side, side, side, side], 'wood',
+        [[n0, -y0], [n1, -y0], [n1, -y1], [n0, -y1]], [along[0] * sign, 0, along[2] * sign]);
+    }
+  }
+
+  /** A railing along the wall, `n` metres out, from `u0` to `u1`, standing on a deck at `y`: seen from both sides. */
+  railing(u0: number, u1: number, n: number, y: number, colour: RGB): void {
+    if (u1 - u0 < 0.3) return;
+    const low = scale(colour, 0.88);
+    for (const [off, sign] of [[0, 1], [-0.05, -1]] as const) {
+      const p = (u: number, h: number) => this.at(u, n + off, h);
+      this.mesh.quad([p(u0, y), p(u1, y), p(u1, y + RAIL_HEIGHT), p(u0, y + RAIL_HEIGHT)], [low, low, colour, colour], 'trim',
+        [[u0, -y], [u1, -y], [u1, -y - RAIL_HEIGHT], [u0, -y - RAIL_HEIGHT]], [this.outward[0] * sign, 0, this.outward[1] * sign]);
+    }
+  }
+
+  /** A flight of outside stairs just beyond the walkways, climbing along the wall from `y0` at `u0` to `y1` at `u1`, with a railing on its outer side. */
+  flight(u0: number, u1: number, y0: number, y1: number, colour: RGB): void {
+    const n0 = WALKWAY_DEPTH, n1 = WALKWAY_DEPTH + STAIR_WIDTH, thick = 0.25;
+    const p = (u: number, n: number, y: number) => this.at(u, n, y);
+    const slope = Math.hypot(u1 - u0, y1 - y0);
+    const out: V3 = [this.outward[0], 0, this.outward[1]], back: V3 = [-out[0], 0, -out[2]];
+    const side = scale(DECK, 0.85), under = scale(DECK, 0.55);
+    this.mesh.quad([p(u0, n0, y0), p(u1, n0, y1), p(u1, n1, y1), p(u0, n1, y0)], [DECK, DECK, DECK, DECK], 'wood',
+      [[n0, 0], [n0, slope], [n1, slope], [n1, 0]], UP);
+    this.mesh.quad([p(u0, n0, y0 - thick), p(u1, n0, y1 - thick), p(u1, n1, y1 - thick), p(u0, n1, y0 - thick)], [under, under, under, under], 'wood',
+      [[n0, 0], [n0, slope], [n1, slope], [n1, 0]], DOWN);
+    for (const [n, facing] of [[n1, out], [n0, back]] as const) {
+      this.mesh.quad([p(u0, n, y0 - thick), p(u1, n, y1 - thick), p(u1, n, y1), p(u0, n, y0)], [side, side, side, side], 'wood',
+        [[u0, -y0 + thick], [u1, -y1 + thick], [u1, -y1], [u0, -y0]], facing);
+    }
+    const low = scale(colour, 0.88);
+    for (const [off, facing] of [[0, out], [-0.05, back]] as const) {
+      const n = n1 - 0.03 + off;
+      this.mesh.quad([p(u0, n, y0), p(u1, n, y1), p(u1, n, y1 + RAIL_HEIGHT), p(u0, n, y0 + RAIL_HEIGHT)], [low, low, colour, colour], 'trim',
+        [[u0, -y0], [u1, -y1], [u1, -y1 - RAIL_HEIGHT], [u0, -y0 - RAIL_HEIGHT]], facing);
+    }
+  }
+
+  /** A square post `n` metres out from the wall, from `y0` up to `y1`. */
+  post(u: number, n: number, y0: number, y1: number, colour: RGB): void {
+    const h = 0.1;
+    const p = (du: number, dn: number, y: number) => this.at(u + du, n + dn, y);
+    const low = scale(colour, 0.7);
+    const faces: [[number, number], [number, number], V3][] = [
+      [[-h, h], [h, h], [this.outward[0], 0, this.outward[1]]],
+      [[h, -h], [-h, -h], [-this.outward[0], 0, -this.outward[1]]],
+      [[-h, -h], [-h, h], [-this.dir[0], 0, -this.dir[1]]],
+      [[h, h], [h, -h], [this.dir[0], 0, this.dir[1]]],
+    ];
+    for (const [[ua, na], [ub, nb], facing] of faces) {
+      this.mesh.quad([p(ua, na, y0), p(ub, nb, y0), p(ub, nb, y1), p(ua, na, y1)], [low, low, colour, colour], 'trim',
+        [[0, -y0], [0.2, -y0], [0.2, -y1], [0, -y1]], facing);
+    }
+  }
+
+  /** A little balcony on the floor at `y`, centred `u` metres along the wall: a deck and a railing round its three open sides. */
+  balcony(u: number, y: number, trim: RGB): void {
+    const half = 1.15, depth = 1.15;
+    this.ledge([u - half, u + half], [0, depth], [y - 0.2, y], DECK);
+    this.railing(u - half, u + half, depth - 0.04, y, trim);
+    const low = scale(trim, 0.88);
+    for (const sign of [-1, 1]) {
+      const p = (n: number, h: number) => this.at(u + sign * (half - 0.02), n, h);
+      this.mesh.quad([p(0, y), p(depth, y), p(depth, y + RAIL_HEIGHT), p(0, y + RAIL_HEIGHT)], [low, low, trim, trim], 'trim',
+        [[0, -y], [depth, -y], [depth, -y - RAIL_HEIGHT], [0, -y - RAIL_HEIGHT]], [this.dir[0] * sign, 0, this.dir[1] * sign]);
+    }
+  }
 }
 
 /** Lowered by `by` metres. */
