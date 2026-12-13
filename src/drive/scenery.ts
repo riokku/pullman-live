@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Forest, TreeCrowns } from '../trees';
+import { buildStreetThing } from './streetKit';
 import { FENCE_BREAK_SPEED, PANEL_LENGTH, PROPS, SmashGrid, treeSmashable, type PropKind, type PropSpot, type Smashable } from './smashables';
 
 interface TreeThing extends Smashable { kind: 'tree'; trees: TreeCrowns; index: number; y: number }
@@ -103,7 +104,9 @@ export class Scenery {
     }
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     for (const kind of Object.keys(PROPS) as PropKind[]) {
-      const mesh = new THREE.InstancedMesh(PROP_SHAPES[kind](), material, MOST_SHOWN[kind]);
+      // The storybook street things (see `streetKit.ts`); small ones drawn bigger, to be seen from the chase camera.
+      const size = DRAWN_BIGGER.has(kind) ? BIGGER : 1;
+      const mesh = new THREE.InstancedMesh(buildStreetThing(kind).scale(size, size, size), material, MOST_SHOWN[kind]);
       mesh.name = `drive-${kind}s`;
       mesh.count = 0;
       mesh.castShadow = true;
@@ -113,21 +116,6 @@ export class Scenery {
       this.group.add(mesh);
     }
     this.group.name = 'drive-scenery';
-  }
-
-  /**
-   * Draws the street things with their Blender models (see `propModels.ts`) in place of the
-   * stand-in shapes. The models are life-size; mailboxes, bins and cones are drawn bigger, like the
-   * stand-ins. Only the picture changes: what the car meets, and how, stays the same.
-   */
-  useModels(models: Partial<Record<PropKind, THREE.BufferGeometry>>): void {
-    for (const [kind, model] of Object.entries(models) as [PropKind, THREE.BufferGeometry][]) {
-      const mesh = this.meshes.get(kind);
-      if (!mesh) continue;
-      const size = DRAWN_BIGGER.has(kind) ? BIGGER : 1;
-      mesh.geometry.dispose();
-      mesh.geometry = model.scale(size, size, size);
-    }
   }
 
   /** How many of each kind of street thing there are in all (for tests and the docs). */
@@ -365,50 +353,4 @@ export function merged(parts: THREE.BufferGeometry[], scale = 1): THREE.BufferGe
   const geometry = mergeGeometries(parts)!.scale(scale, scale, scale);
   geometry.computeVertexNormals();
   return geometry;
-}
-
-/**
- * The shapes of the street things, each standing on its base at the origin,
- * facing +z (towards the road, for mailboxes and bins). Plain low-poly
- * stand-ins until their Blender models (`propModels.ts`) arrive. Mailboxes, bins and
- * cones are drawn a third bigger than life, so they're easy to spot from
- * the chase camera.
- */
-const PROP_SHAPES: Record<PropKind, () => THREE.BufferGeometry> = {
-  fence: fenceGeometry,
-  mailbox: () => merged([
-    painted(new THREE.BoxGeometry(0.1, 1.0, 0.1).translate(0, 0.5, -0.1), '#6b4b33'),
-    painted(new THREE.BoxGeometry(0.24, 0.22, 0.48).translate(0, 1.1, 0), '#2e3135'),
-    painted(new THREE.BoxGeometry(0.03, 0.2, 0.05).translate(0.14, 1.2, -0.12), '#d8402f'),
-  ], BIGGER),
-  // The body is white so each bin's own colour shows; the lid is a darker shade of it.
-  bin: () => merged([
-    painted(new THREE.CylinderGeometry(0.33, 0.28, 0.95, 4).rotateY(Math.PI / 4).translate(0, 0.475, 0), '#ffffff'),
-    painted(new THREE.BoxGeometry(0.62, 0.06, 0.66).translate(0, 0.98, 0.02), '#9a9a9a'),
-    painted(new THREE.CylinderGeometry(0.09, 0.09, 0.62, 8).rotateZ(Math.PI / 2).translate(0, 0.09, -0.28), '#222222'),
-  ], BIGGER),
-  sign: () => merged([
-    painted(new THREE.CylinderGeometry(0.045, 0.045, 2.6, 6).translate(0, 1.3, 0), '#9aa1a8'),
-    painted(new THREE.BoxGeometry(0.03, 0.22, 0.95).translate(0, 2.42, 0), '#2e7d4f'),
-    painted(new THREE.BoxGeometry(0.95, 0.22, 0.03).translate(0, 2.66, 0), '#2e7d4f'),
-  ]),
-  cone: () => merged([
-    painted(new THREE.BoxGeometry(0.42, 0.04, 0.42).translate(0, 0.02, 0), '#ff6a1a'),
-    painted(new THREE.ConeGeometry(0.17, 0.62, 8).translate(0, 0.35, 0), '#ff6a1a'),
-    painted(new THREE.CylinderGeometry(0.105, 0.125, 0.1, 8).translate(0, 0.33, 0), '#f4f4f4'),
-  ], BIGGER),
-};
-
-/** A white picket fence panel, 2.4 m long and about 1 m tall, standing on its base with its length along +z. */
-function fenceGeometry(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  for (const y of [0.3, 0.72]) parts.push(new THREE.BoxGeometry(0.04, 0.08, PANEL_LENGTH).translate(0, y, 0));
-  const pickets = 7;
-  for (let i = 0; i < pickets; i++) {
-    const z = -PANEL_LENGTH / 2 + 0.12 + (i * (PANEL_LENGTH - 0.24)) / (pickets - 1);
-    parts.push(new THREE.BoxGeometry(0.03, 0.95, 0.1).translate(0.035, 0.475, z));
-    // A pointed top.
-    parts.push(new THREE.ConeGeometry(0.07, 0.12, 4, 1).rotateY(Math.PI / 4).scale(0.45, 1, 1).translate(0.035, 1.01, z));
-  }
-  return merged(parts.map((g) => painted(g, '#f2ede2')));
 }
