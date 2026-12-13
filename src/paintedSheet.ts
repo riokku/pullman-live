@@ -13,7 +13,7 @@
  */
 
 /** The tiles, in their order on the sheet. Must match SWATCHES in docs/painting/painted_sheet.py. Only add to the end. */
-export const SWATCHES = ['brick', 'stone', 'trim', 'slate', 'flat_roof', 'glass', 'iron', 'wood'] as const;
+export const SWATCHES = ['brick', 'stone', 'trim', 'slate', 'flat_roof', 'glass', 'iron', 'wood', 'siding', 'shingle'] as const;
 export type Swatch = (typeof SWATCHES)[number];
 
 /** A material whose name has this, then a tile's name, at its end is painted with that tile. */

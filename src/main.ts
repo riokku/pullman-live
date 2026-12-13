@@ -149,7 +149,7 @@ async function start(): Promise<void> {
     scene.add(mesh);
   });
   bridgesBuilt.catch((err: unknown) => console.error('The bridge models could not load; keeping the flat bridges', err));
-  const buildings = buildBuildings(map.buildings, terrain);
+  const buildings = buildBuildings(map.buildings, terrain, map.roads);
   scene.add(buildings.mesh);
 
   // Real day and night: the sun follows Pullman's clock, and windows and street lights glow after dark.

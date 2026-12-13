@@ -21,6 +21,8 @@ SWATCHES = [
     ('glass', 2.0, 2.0),
     ('iron', 2.0, 2.0),
     ('wood', 1.6, 1.6),
+    ('siding', 2.4, 2.4),
+    ('shingle', 2.4, 2.4),
 ]
 SHEET = 1024          # the sheet is SHEET x SHEET pixels
 GRID = 4              # GRID x GRID tiles
@@ -141,8 +143,35 @@ def wood():
     return finish(v, warm=0.02)
 
 
+def siding():
+    # Lap siding: twelve boards a tile, each overlapping the one below, so its foot catches the
+    # light and throws a thin shadow on the next board down.
+    boards = 12
+    bh = N / boards
+    wob = noise(40, 40, 51) * 0.6
+    y = (yy + wob) % N
+    row = np.floor(y / bh).astype(int) % boards
+    in_y = (y - row * bh) / bh            # 0 at the board's top, 1 at its foot
+    tone = np.random.default_rng(52).normal(0, 1, boards)[row]
+    v = 0.5 + tone * 0.025 + strokes(30, 0.8, 53) * 0.03 + noise(3, 3, 54) * 0.01
+    v += (in_y - 0.5) * 0.08               # each board lighter towards its lapped foot
+    shadow = np.clip(1 - in_y / 0.12, 0, 1)  # the thin shadow under the board above
+    v = v * (1 - 0.35 * shadow)
+    return finish(v, warm=0.015)
+
+
+def shingle():
+    # Asphalt shingles: small staggered tabs, gritty, each row shaded at its foot by the next.
+    top, edge, tone, gap = courses(14, 7, 0.5, 1.2, 0.4, 61)
+    v = 0.5 + tone * 0.045 + noise(1.0, 1.0, 62) * 0.03 + strokes(8, 1.0, 63) * 0.015
+    v += (0.5 - top) * 0.12
+    joint = np.clip((gap - edge) / 1.0, 0, 1)
+    v = v * (1 - joint) + 0.34 * joint
+    return finish(v, warm=-0.005)
+
+
 PAINTERS = {'brick': brick, 'stone': stone, 'trim': trim, 'slate': slate, 'flat_roof': flat_roof,
-            'glass': glass, 'iron': iron, 'wood': wood}
+            'glass': glass, 'iron': iron, 'wood': wood, 'siding': siding, 'shingle': shingle}
 
 
 def main(out):

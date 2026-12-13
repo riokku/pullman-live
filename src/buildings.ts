@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import type { MapBuilding } from './data';
+import type { MapBuilding, MapRoad } from './data';
+import { buildHouse, EAVES_OVERHANG, SIDING_COLOURS, FASCIA, inStorybookStreets, planRoof, streetFinder, type RoofPlan } from './houseKit';
 import { landmarkBuildings } from './landmarks';
 import { BUILDING_COLOURS, ROOF_COLOURS, buildingFamily } from './palette';
 import { hashString } from './random';
@@ -12,18 +13,25 @@ export interface BuildingLayer {
   triangleOwner: Uint32Array;
   /** For each building, its first triangle and how many it has. */
   ranges: { start: number; count: number }[];
+  /** Whether any building is painted with tiles of the shared sheet (the storybook houses), so the sheet must be loaded. */
+  usesSheet: boolean;
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
 
 /**
  * Extrudes every building footprint into a simple block sitting on the hills.
- * Small houses get pitched (gable) roofs. All buildings share one mesh, so the
- * whole town is a single draw call.
+ * Small houses get pitched (gable) roofs, and the houses in the storybook
+ * neighbourhoods are built as storybook houses (see houseKit.ts). All buildings
+ * share one mesh, so the whole town is a single draw call.
  */
-export function buildBuildings(buildings: MapBuilding[], terrain: Terrain): BuildingLayer {
+export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads: readonly MapRoad[] = []): BuildingLayer {
   const positions: number[] = [];
   const colours: number[] = [];
+  const windowless: number[] = [];
+  const painted: number[] = [];
+  const paintedUv: number[] = [];
+  const nearestStreet = streetFinder(roads.filter((r) => r.k === 'minor' || r.k === 'major').map((r) => r.p));
   const owners: number[] = [];
   const ranges: BuildingLayer['ranges'] = [];
   const wall = new THREE.Color(), wallDark = new THREE.Color(), roof = new THREE.Color();
@@ -42,6 +50,9 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain): Buil
     for (let i = 0; i < 3; i++) {
       positions.push(verts[i].x, verts[i].y, verts[i].z);
       colours.push(cols[i].r, cols[i].g, cols[i].b);
+      windowless.push(0);
+      painted.push(0);
+      paintedUv.push(0, 0);
     }
     owners.push(owner);
   };
@@ -63,8 +74,26 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain): Buil
     wallDark.copy(wall).multiplyScalar(0.72);
     roof.setStyle(roofChoices[(seed >>> 8) % roofChoices.length]);
 
-    const { minGround, gable, eaves } = wallTop(building, ring, family, terrain);
+    const { minGround, maxGround, gable, eaves, plan } = wallTop(building, ring, family, terrain);
     const base = minGround - 0.6;
+
+    if (plan) {
+      if (!validColour(building.c)) wall.setStyle(SIDING_COLOURS[(seed >>> 4) % SIDING_COLOURS.length]);
+      const centre = ring.reduce<[number, number]>((sum, [x, z]) => [sum[0] + x / ring.length, sum[1] + z / ring.length], [0, 0]);
+      const house = buildHouse({
+        ring, plan, base, floor: maxGround + HOUSE_FLOOR, eaves, seed,
+        wall: [wall.r, wall.g, wall.b], roof: [roof.r, roof.g, roof.b],
+        street: nearestStreet(centre),
+      });
+      positions.push(...house.positions);
+      colours.push(...house.colours);
+      painted.push(...house.painted);
+      paintedUv.push(...house.paintedUv);
+      for (let i = 0; i < house.painted.length; i++) windowless.push(1);
+      for (let i = 0; i < house.painted.length; i += 3) owners.push(owner);
+      ranges.push({ start: startTriangle, count: owners.length - startTriangle });
+      return;
+    }
 
     // Walls, wound so they face outward.
     const outward = new THREE.Vector3();
@@ -110,13 +139,22 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain): Buil
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+  // Storybook houses have their own painted windows, so no made-up lit windows (dayNight.ts) on them.
+  geometry.setAttribute('windowless', new THREE.Float32BufferAttribute(windowless, 1));
+  geometry.setAttribute('painted', new THREE.Float32BufferAttribute(painted, 1));
+  geometry.setAttribute('paintedUv', new THREE.Float32BufferAttribute(paintedUv, 2));
   geometry.computeVertexNormals();
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   paintedFinish(material);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'buildings';
-  return { mesh, triangleOwner: new Uint32Array(owners), ranges };
+  return { mesh, triangleOwner: new Uint32Array(owners), ranges, usesSheet: painted.some((mark) => mark > 0) };
 }
+
+/** How high a storybook house's ground floor stands above the highest ground under it (metres). */
+const HOUSE_FLOOR = 0.25;
+/** A storybook house's walls are at least this tall above the highest ground under it (metres). */
+const HOUSE_MIN_EAVES = 2.8;
 
 /** Footprint corners without the repeated closing point, anticlockwise seen from above (north up). */
 /** A building's outline as corners, anticlockwise from above, without a repeated closing corner. */
@@ -140,17 +178,28 @@ function familyOf(building: MapBuilding, ring: [number, number][]): ReturnType<t
   return building.k === 'yes' && footprintArea(ring) > 600 ? 'commercial' : buildingFamily(building.k);
 }
 
-/** Where a building's walls stop: the ground under it, its gable roof (small houses), and the height of its eaves. */
-function wallTop(building: MapBuilding, ring: [number, number][], family: ReturnType<typeof buildingFamily>, terrain: Terrain) {
+/**
+ * Where a building's walls stop: the ground under it, its gable roof (small houses), and the
+ * height of its eaves. A house in a storybook neighbourhood gets its storybook roofs (`plan`) instead.
+ */
+function wallTop(building: MapBuilding, ring: [number, number][], family: ReturnType<typeof buildingFamily>, terrain: Terrain): {
+  minGround: number; maxGround: number; gable: ReturnType<typeof gableShape>; eaves: number; plan: RoofPlan | null;
+} {
   let minGround = Infinity, maxGround = -Infinity;
   for (const [x, z] of ring) {
     const g = terrain.heightAt(x, z);
     minGround = Math.min(minGround, g);
     maxGround = Math.max(maxGround, g);
   }
+  if (family === 'house' && building.h < 12 && inStorybookStreets(ring)) {
+    // About one in five has a hipped roof all round.
+    const plan = planRoof(ring, hashString(`hip:${building.p.slice(0, 4).join(',')}`) % 5 === 0);
+    const eaves = Math.max(minGround + building.h - plan.rise, maxGround + HOUSE_MIN_EAVES);
+    return { minGround, maxGround, gable: null, eaves, plan };
+  }
   const gable = family === 'house' && ring.length === 4 && building.h < 12 ? gableShape(ring) : null;
   const eaves = Math.max(minGround + building.h - (gable ? gable.rise : 0), maxGround + 2.4);
-  return { minGround, gable, eaves };
+  return { minGround, maxGround, gable, eaves, plan: null };
 }
 
 /**
@@ -162,7 +211,10 @@ export function eavesOf(building: MapBuilding, terrain: Terrain): { ring: [numbe
   const ring = footprint(building.p);
   if (ring.length < 3) return null;
   const family = familyOf(building, ring);
-  return { ring, family, eaves: wallTop(building, ring, family, terrain).eaves };
+  const { eaves, plan } = wallTop(building, ring, family, terrain);
+  // A storybook house's lights hang under its deep eaves, below the board along the roof's edge.
+  const block = plan?.blocks[0];
+  return { ring, family, eaves: block ? eaves - (block.rise * EAVES_OVERHANG) / block.halfWidth - FASCIA : eaves };
 }
 
 /** For a four-cornered house: where the roof ridge goes and how high it rises. */

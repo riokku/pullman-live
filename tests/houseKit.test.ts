@@ -1,0 +1,133 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { buildHouse, frontWall, inStorybookStreets, planRoof, streetFinder, TILE_METRES, type HouseSite, type Point } from '../src/houseKit';
+import { LIT_GLASS_BLUE, SWATCH_BASE, SWATCHES } from '../src/paintedSheet';
+
+/** A 12 × 8 m house, anticlockwise seen from above (x east, z south). */
+const BOX: Point[] = [[0, 0], [0, 8], [12, 8], [12, 0]];
+/** An L: a 14 × 7 m main part with a 6 × 6 m wing at its east end. */
+const ELL: Point[] = [[0, 0], [0, 7], [8, 7], [8, 13], [14, 13], [14, 0]];
+
+function site(ring: Point[], over: Partial<HouseSite> = {}): HouseSite {
+  return { ring, plan: planRoof(ring), base: -0.6, floor: 0.25, eaves: 3.4, seed: 7, wall: [0.8, 0.7, 0.5], roof: [0.3, 0.2, 0.2], street: null, ...over };
+}
+
+describe('storybook house roofs', () => {
+  it('gives a plain rectangle one gabled roof along its length', () => {
+    const plan = planRoof(BOX);
+    expect(plan.blocks).toHaveLength(1);
+    const [block] = plan.blocks;
+    expect(block.halfLength).toBeCloseTo(6);
+    expect(block.halfWidth).toBeCloseTo(4);
+    expect(Math.abs(block.along[0])).toBeCloseTo(1); // the ridge runs east-west, along the long walls
+    expect(block.ends).toEqual(['gable', 'gable']);
+    expect(plan.rise).toBeGreaterThan(2);
+    expect(plan.rise).toBeLessThanOrEqual(3.4);
+  });
+
+  it('can hip every end instead', () => {
+    expect(planRoof(BOX, true).blocks[0].ends).toEqual(['hip', 'hip']);
+  });
+
+  it('splits an L into two overlapping roofs that meet with a hip, not a gable wall poking out', () => {
+    const plan = planRoof(ELL);
+    expect(plan.blocks).toHaveLength(2);
+    for (const block of plan.blocks) {
+      expect(block.ends.filter((end) => end === 'gable')).toHaveLength(1);
+      expect(block.ends.filter((end) => end === 'hip')).toHaveLength(1);
+    }
+  });
+
+  it('gives an odd convex outline a pyramid roof, and an odd hollow one a flat roof', () => {
+    const kite: Point[] = [[0, 0], [-3, 6], [4, 10], [9, 3]];
+    expect(planRoof(kite)).toMatchObject({ blocks: [], pyramid: true });
+    const dart: Point[] = [[0, 0], [5, 9], [10, 0], [5, 3]];
+    expect(planRoof(dart.slice().reverse())).toMatchObject({ blocks: [], pyramid: false, rise: 0 });
+  });
+});
+
+describe('storybook houses', () => {
+  it('is whole triangles, every corner painted with a tile of the shared sheet', () => {
+    const house = buildHouse(site(ELL));
+    const corners = house.positions.length / 3;
+    expect(house.positions.length % 9).toBe(0);
+    expect(house.colours).toHaveLength(corners * 3);
+    expect(house.painted).toHaveLength(corners);
+    expect(house.paintedUv).toHaveLength(corners * 2);
+    for (const mark of house.painted) {
+      expect(mark).toBeGreaterThanOrEqual(SWATCH_BASE);
+      expect(mark).toBeLessThan(SWATCH_BASE + SWATCHES.length);
+    }
+    expect(house.paintedUv.every(Number.isFinite)).toBe(true);
+  });
+
+  it('uses siding walls, shingle roofs and glass windows, some lit at night and some dark', () => {
+    const house = buildHouse(site(BOX));
+    const used = new Set(house.painted.map((mark) => SWATCHES[mark - SWATCH_BASE]));
+    for (const tile of ['siding', 'shingle', 'glass', 'trim', 'stone'] as const) expect(used.has(tile)).toBe(true);
+    const glass = SWATCH_BASE + SWATCHES.indexOf('glass');
+    const blues = new Set<boolean>();
+    for (let i = 0; i < house.painted.length; i++) if (house.painted[i] === glass) blues.add(house.colours[i * 3 + 2] >= LIT_GLASS_BLUE);
+    expect(blues).toEqual(new Set([true, false]));
+  });
+
+  it('stays inside its outline, its eaves and its chimney, and is the same on every visit', () => {
+    const house = buildHouse(site(BOX));
+    for (let i = 0; i < house.positions.length; i += 3) {
+      const [x, y, z] = house.positions.slice(i, i + 3);
+      expect(x).toBeGreaterThan(-1);
+      expect(x).toBeLessThan(13);
+      expect(z).toBeGreaterThan(-1);
+      expect(z).toBeLessThan(9);
+      expect(y).toBeGreaterThanOrEqual(-0.6);
+      expect(y).toBeLessThan(3.4 + 3.4 + 1.5);
+    }
+    expect(buildHouse(site(BOX))).toEqual(house);
+  });
+
+  it('keeps a modest triangle budget', () => {
+    expect(buildHouse(site(BOX)).positions.length / 9).toBeLessThan(200);
+    expect(buildHouse(site(ELL)).positions.length / 9).toBeLessThan(260);
+  });
+
+  it('puts the front door on the wall facing the street', () => {
+    // BOX's walls: 0 faces west, 1 south, 2 east, 3 north.
+    expect(frontWall(BOX, [6, 30])).toBe(1);
+    expect(frontWall(BOX, [6, -30])).toBe(3);
+    expect(frontWall(BOX, [-30, 4])).toBe(0);
+    const door = SWATCH_BASE + SWATCHES.indexOf('wood');
+    const south = buildHouse(site(BOX, { street: [6, 30], seed: 3 }));
+    // The door is the wooden panel standing on the floor (shutters, also wood, start higher up).
+    const doorZ: number[] = [];
+    for (let v = 0; v < south.painted.length; v++) {
+      if (south.painted[v] === door && south.positions[v * 3 + 1] < 0.3) doorZ.push(south.positions[v * 3 + 2]);
+    }
+    expect(doorZ.length).toBeGreaterThan(0);
+    expect(Math.min(...doorZ)).toBeGreaterThan(8); // on the south wall, a little out from it
+  });
+
+  it('finds the nearest street point within reach', () => {
+    const near = streetFinder([[0, 0, 100, 0]]);
+    const found = near([40, 12]);
+    expect(found?.[1]).toBe(0);
+    expect(Math.abs((found?.[0] ?? 0) - 40)).toBeLessThan(2);
+    expect(near([40, 200])).toBeNull();
+  });
+});
+
+describe('the storybook neighbourhoods', () => {
+  it('covers Pioneer Hill and not downtown or the campus', () => {
+    const around = ([x, z]: Point): Point[] => [[x - 5, z - 5], [x - 5, z + 5], [x + 5, z + 5], [x + 5, z - 5]];
+    expect(inStorybookStreets(around([-30, 390]))).toBe(true); // by SE Pioneer Way
+    expect(inStorybookStreets(around([-185, 120]))).toBe(false); // downtown, north of Main
+    expect(inStorybookStreets(around([900, -300]))).toBe(false); // campus
+  });
+});
+
+describe('tile sizes', () => {
+  it('match the sizes the sheet painter paints', () => {
+    const script = readFileSync(new URL('../docs/painting/painted_sheet.py', import.meta.url), 'utf8');
+    const listed = new Map([...script.matchAll(/\('(\w+)', ([\d.]+), ([\d.]+)\)/g)].map((m) => [m[1], [Number(m[2]), Number(m[3])]]));
+    for (const [tile, size] of Object.entries(TILE_METRES)) expect(listed.get(tile)).toEqual(size);
+  });
+});

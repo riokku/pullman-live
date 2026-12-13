@@ -1,0 +1,662 @@
+import * as THREE from 'three';
+import { SWATCH_BASE, SWATCHES, type Swatch } from './paintedSheet';
+import { seededRandom } from './random';
+
+/**
+ * Storybook houses built in code from their real outlines (decision 0012).
+ *
+ * Every house keeps its true shape and place. Its outline is split into a few overlapping
+ * rectangles, and each gets its own pitched roof, so an L-shaped house gets a cross-gabled
+ * roof and a T-shaped one a wing. The walls are lap siding on a stone foundation, the roofs
+ * are shingles with deep eaves and a cream edge, and each house gets framed windows (some lit
+ * at night), a front door facing the street, shutters or a chimney on some, and a little
+ * wonkiness. Everything is painted with tiles of the shared sheet (decision 0011), with the
+ * painted light carried in the vertex colours, like the hand-made landmarks.
+ */
+
+export type Point = [number, number];
+type V3 = [number, number, number];
+/** A colour in the renderer's working (linear) space, as THREE.Color holds it. */
+export type RGB = [number, number, number];
+
+/**
+ * Each tile's real size in metres (across, up), as `docs/painting/painted_sheet.py` paints it,
+ * so a board or a shingle is the same size on every house.
+ */
+export const TILE_METRES: Record<'brick' | 'stone' | 'trim' | 'glass' | 'wood' | 'siding' | 'shingle' | 'flat_roof', [number, number]> = {
+  brick: [2.7, 2.88],
+  stone: [3.0, 1.5],
+  trim: [3.0, 3.0],
+  flat_roof: [6.0, 6.0],
+  glass: [2.0, 2.0],
+  wood: [1.6, 1.6],
+  siding: [2.4, 2.4],
+  shingle: [2.4, 2.4],
+};
+type KitTile = keyof typeof TILE_METRES;
+
+/** How far the roof reaches past the long walls, and past a gable end (metres). */
+export const EAVES_OVERHANG = 0.45;
+export const GABLE_OVERHANG = 0.32;
+/** How deep the painted board along the roof's edge is (metres). */
+export const FASCIA = 0.16;
+/** How steep the roofs are: rise for each metre of the house's width, and the highest rise. */
+const PITCH = 0.42;
+const MAX_RISE = 3.4;
+
+/** One rectangle of a house, with its own pitched roof running along its length. */
+export interface RoofBlock {
+  centre: Point;
+  /** Unit direction of the ridge, and across it. */
+  along: Point;
+  across: Point;
+  halfLength: number;
+  halfWidth: number;
+  rise: number;
+  /** The roof's two ends (the -along end, then the +along end): a gable wall or a sloped hip. */
+  ends: ['gable' | 'hip', 'gable' | 'hip'];
+}
+
+/** A house's roofs. With no blocks the house has a flat roof (an outline that isn't square-cornered and isn't convex). */
+export interface RoofPlan {
+  blocks: RoofBlock[];
+  /** For an odd outline with no blocks: a pyramid roof up to its middle, if it is convex. */
+  pyramid: boolean;
+  /** The highest rise of any roof above the eaves. */
+  rise: number;
+}
+
+/** Outline corners closer than this are treated as lined up (metres). */
+const SNAP = 0.4;
+/** A wall is square-cornered if it turns from the house's main direction by less than about 10°. */
+const SQUARE_TOLERANCE = 0.17;
+/** At most this many roof rectangles per house; smaller pieces left over get the flat ceiling. */
+const MAX_BLOCKS = 4;
+const MIN_BLOCK_AREA = 5;
+
+/**
+ * Splits a house's outline into a few overlapping rectangles, each to get its own pitched roof.
+ * Each rectangle is the largest that still covers some of the house no roof covers yet. A roof
+ * end gets a gable wall where it lies along an outside wall, and a hip (a sloped end) where it
+ * runs into another rectangle's roof, so roofs meet without gable walls poking out of them.
+ * `hipped` turns every end into a hip, for the houses that have hipped roofs.
+ */
+export function planRoof(ring: Point[], hipped = false): RoofPlan {
+  const frame = mainDirection(ring);
+  const local = ring.map(([x, z]): Point => [x * frame[0] + z * frame[1], -x * frame[1] + z * frame[0]]);
+  if (!squareCornered(local)) {
+    const pyramid = isConvex(ring);
+    return { blocks: [], pyramid, rise: pyramid ? Math.min(narrowest(ring) * PITCH, MAX_RISE) : 0 };
+  }
+  const us = clusters(local.map((p) => p[0]));
+  const ws = clusters(local.map((p) => p[1]));
+  const snapped = local.map(([u, w]): Point => [nearest(us, u), nearest(ws, w)]);
+  const nu = us.length - 1, nw = ws.length - 1;
+  const inside: boolean[][] = [];
+  for (let i = 0; i < nu; i++) {
+    inside.push([]);
+    for (let j = 0; j < nw; j++) inside[i].push(pointInRing([(us[i] + us[i + 1]) / 2, (ws[j] + ws[j + 1]) / 2], snapped));
+  }
+  const covered = inside.map((row) => row.map(() => false));
+  const cellArea = (i: number, j: number) => (us[i + 1] - us[i]) * (ws[j + 1] - ws[j]);
+  const rects: { i0: number; i1: number; j0: number; j1: number }[] = [];
+  while (rects.length < MAX_BLOCKS) {
+    let best: { i0: number; i1: number; j0: number; j1: number; fresh: number; area: number } | null = null;
+    for (let i0 = 0; i0 < nu; i0++) for (let i1 = i0 + 1; i1 <= nu; i1++) {
+      for (let j0 = 0; j0 < nw; j0++) {
+        for (let j1 = j0 + 1; j1 <= nw; j1++) {
+          let full = true, fresh = 0, area = 0;
+          for (let i = i0; i < i1 && full; i++) for (let j = j0; j < j1; j++) {
+            if (!inside[i][j]) { full = false; break; }
+            area += cellArea(i, j);
+            if (!covered[i][j]) fresh += cellArea(i, j);
+          }
+          if (!full) break; // a taller rectangle from the same corner can't be full either
+          if (!best || fresh > best.fresh + 1e-6 || (Math.abs(fresh - best.fresh) <= 1e-6 && area > best.area)) {
+            best = { i0, i1, j0, j1, fresh, area };
+          }
+        }
+      }
+    }
+    if (!best || best.fresh < MIN_BLOCK_AREA) break;
+    for (let i = best.i0; i < best.i1; i++) for (let j = best.j0; j < best.j1; j++) covered[i][j] = true;
+    rects.push(best);
+  }
+
+  const toMap = (u: number, w: number): Point => [u * frame[0] - w * frame[1], u * frame[1] + w * frame[0]];
+  const boxes = rects.map(({ i0, i1, j0, j1 }) => ({ u0: us[i0], u1: us[i1], w0: ws[j0], w1: ws[j1] }));
+  const blocks = boxes.map((box, index): RoofBlock => {
+    const du = box.u1 - box.u0, dw = box.w1 - box.w0;
+    const longU = du >= dw;
+    const halfLength = (longU ? du : dw) / 2, halfWidth = (longU ? dw : du) / 2;
+    const cu = (box.u0 + box.u1) / 2, cw = (box.w0 + box.w1) / 2;
+    const alongLocal: Point = longU ? [1, 0] : [0, 1];
+    const acrossLocal: Point = longU ? [0, 1] : [-1, 0];
+    const ends = ([-1, 1] as const).map((side) => {
+      if (hipped) return 'hip' as const;
+      const endU = cu + alongLocal[0] * halfLength * side, endW = cw + alongLocal[1] * halfLength * side;
+      const corners: Point[] = [-1, 0, 1].map((k) => [endU + acrossLocal[0] * halfWidth * k, endW + acrossLocal[1] * halfWidth * k]);
+      const onWall = corners.every((p) => distanceToRing(p, snapped) < 0.25);
+      const step = Math.min(0.5, halfLength / 2);
+      const within: Point = [endU - alongLocal[0] * step * side, endW - alongLocal[1] * step * side];
+      const underAnother = boxes.some((other, o) => o !== index && within[0] > other.u0 + 0.05 && within[0] < other.u1 - 0.05 && within[1] > other.w0 + 0.05 && within[1] < other.w1 - 0.05);
+      return onWall && !underAnother ? 'gable' as const : 'hip' as const;
+    }) as RoofBlock['ends'];
+    return {
+      centre: toMap(cu, cw),
+      along: toMap(alongLocal[0], alongLocal[1]),
+      across: toMap(acrossLocal[0], acrossLocal[1]),
+      halfLength,
+      halfWidth,
+      rise: Math.min(halfWidth * 2 * PITCH, MAX_RISE),
+      ends,
+    };
+  });
+  return { blocks, pyramid: false, rise: blocks.reduce((most, b) => Math.max(most, b.rise), 0) };
+}
+
+/** Where a house stands and how it is coloured. */
+export interface HouseSite {
+  /** The outline, anticlockwise seen from above (as `footprint` gives it). */
+  ring: Point[];
+  plan: RoofPlan;
+  /** The bottom of the foundation (a little below the lowest ground), the ground floor, and the top of the walls. */
+  base: number;
+  floor: number;
+  eaves: number;
+  seed: number;
+  wall: RGB;
+  roof: RGB;
+  /** The nearest point of a street, so the front door faces it (null: none nearby). */
+  street: Point | null;
+}
+
+/** A house as triangles: three corners each, with colour, tile mark and tile position per corner. */
+export interface HouseMesh {
+  positions: number[];
+  colours: number[];
+  /** SWATCH_BASE plus the tile's number on the shared sheet, per corner. */
+  painted: number[];
+  /** Per corner, its place in the tile, counted in tiles. */
+  paintedUv: number[];
+}
+
+const UP: V3 = [0, 1, 0];
+const DOWN: V3 = [0, -1, 0];
+
+/**
+ * Painted siding colours for the storybook houses: soft but clearly different from one house to
+ * the next (the plain map's house colours are nearly all cream). The siding tile darkens them a
+ * little with its board shadows.
+ */
+export const SIDING_COLOURS = [
+  '#efe3c4', '#cfdcbc', '#bcd2dc', '#f0d295', '#e0ae98', '#aecaa6', '#e2c0b6',
+  '#a9bdd0', '#f6f0e2', '#d2ad86', '#98b498', '#c47e72', '#d9cfe0', '#f2e2a8',
+];
+
+/** sRGB colours as the renderer's vertex colours. */
+function linear(hex: string): RGB {
+  const c = new THREE.Color(hex);
+  return [c.r, c.g, c.b];
+}
+const TRIMS = ['#f4ecd8', '#f4ecd8', '#f4ecd8', '#fbf7ee', '#fbf7ee', '#6b4b36'].map(linear);
+const DOORS = ['#8f3a2c', '#2f5a4c', '#34506e', '#c49a35', '#5b3c2a', '#6f2f45', '#3d6b6b'].map(linear);
+const FOUNDATION = linear('#9c968c');
+const CHIMNEYS = ['#a0523f', '#8c4a3c', '#9b958c'].map(linear);
+const FLUE: RGB = [0.03, 0.03, 0.03];
+/** Lit rooms in the usual teal glass, blue enough to glow at night (LIT_GLASS_BLUE); dark rooms a deeper teal. */
+const LIT_GLASS: RGB = [0.06, 0.16, 0.2];
+const DARK_GLASS: RGB = [0.04, 0.09, 0.1];
+/** How many rooms have their lights on after dark. */
+const LIT_SHARE = 0.6;
+
+const scale = (c: RGB, k: number, warm = 0): RGB => [c[0] * k * (1 + warm), c[1] * k, c[2] * k * (1 - warm)];
+
+/** Builds one storybook house. */
+export function buildHouse(site: HouseSite): HouseMesh {
+  const random = seededRandom(site.seed ^ 0x51f15e);
+  const out: HouseMesh = { positions: [], colours: [], painted: [], paintedUv: [] };
+  const mesh = new Painter(out);
+  const trim = TRIMS[Math.floor(random() * TRIMS.length)];
+  const door = DOORS[Math.floor(random() * DOORS.length)];
+  const shutters = random() < 0.25;
+  const { ring, base, floor, eaves } = site;
+  const area = Math.abs(signedArea(ring));
+  const shed = area < 35;
+
+  // Walls: a stone foundation, then lap siding up to the eaves, darker low down and warm at the top.
+  let around = 0;
+  const wallLow = scale(site.wall, 0.84), wallHigh = scale(site.wall, 1.03, 0.02);
+  for (let i = 0; i < ring.length; i++) {
+    const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
+    const length = Math.hypot(x1 - x0, z1 - z0);
+    if (length < 1e-3) continue;
+    const out3: V3 = [(z1 - z0) * -1, 0, x1 - x0];
+    mesh.quad(
+      [[x0, base, z0], [x1, base, z1], [x1, floor, z1], [x0, floor, z0]],
+      [scale(FOUNDATION, 0.55), scale(FOUNDATION, 0.55), scale(FOUNDATION, 0.85), scale(FOUNDATION, 0.85)],
+      'stone', [[around, -base], [around + length, -base], [around + length, -floor], [around, -floor]], out3,
+    );
+    mesh.quad(
+      [[x0, floor, z0], [x1, floor, z1], [x1, eaves, z1], [x0, eaves, z0]],
+      [wallLow, wallLow, wallHigh, wallHigh],
+      'siding', [[around, -floor], [around + length, -floor], [around + length, -eaves], [around, -eaves]], out3,
+    );
+    around += length;
+  }
+
+  // A flat ceiling at the eaves, under the roofs: it fills any odd corner the roofs don't reach.
+  const contour = ring.map(([x, z]) => new THREE.Vector2(x, z));
+  const ceiling = scale(site.roof, 0.8);
+  for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(contour, [])) {
+    const corner = (k: number): V3 => [contour[k].x, eaves, contour[k].y];
+    mesh.tri(corner(a), corner(b), corner(c), [ceiling, ceiling, ceiling], 'flat_roof',
+      [[contour[a].x, contour[a].y], [contour[b].x, contour[b].y], [contour[c].x, contour[c].y]], UP);
+  }
+
+  const roofLow = scale(site.roof, 0.82), roofHigh = scale(site.roof, 1.06, 0.03);
+  const gableEnds: { centre: Point; outward: Point; across: Point; rise: number }[] = [];
+  site.plan.blocks.forEach((block) => {
+    const wonk = () => (random() - 0.5) * 0.16;
+    const ridgeLift: [number, number] = [wonk(), wonk()];
+    const ridgeSide: [number, number] = [wonk() * 0.7, wonk() * 0.7];
+    const { halfLength: hl, halfWidth: hw, rise } = block;
+    const at = (l: number, s: number, y: number): V3 => [
+      block.centre[0] + block.along[0] * l + block.across[0] * s, y,
+      block.centre[1] + block.along[1] * l + block.across[1] * s,
+    ];
+    const drop = (rise * EAVES_OVERHANG) / hw;
+    const edgeY = eaves - drop;
+    const eaveL = block.ends.map((end, k) => (k === 0 ? -1 : 1) * (hl + (end === 'gable' ? GABLE_OVERHANG : EAVES_OVERHANG)));
+    const ridgeL = block.ends.map((end, k) => (k === 0 ? -1 : 1) * (end === 'gable' ? hl + GABLE_OVERHANG : Math.max(hl - hw, 0)));
+    if (ridgeL[0] > ridgeL[1]) ridgeL[0] = ridgeL[1] = 0;
+    const ridge = (k: number): V3 => at(ridgeL[k], ridgeSide[k], eaves + rise + ridgeLift[k]);
+    const r0 = ridge(0), r1 = ridge(1);
+    const s0 = -hw - EAVES_OVERHANG, s1 = hw + EAVES_OVERHANG;
+    const a0 = at(eaveL[0], s0, edgeY), a1 = at(eaveL[1], s0, edgeY);
+    const b0 = at(eaveL[0], s1, edgeY), b1 = at(eaveL[1], s1, edgeY);
+    const slope = Math.hypot(hw, rise) / rise; // metres along the roof for each metre down
+    const down = (p: V3) => (eaves + rise - p[1]) * slope;
+    const roofColour = (p: V3) => (p[1] > edgeY + 0.05 ? roofHigh : roofLow);
+    const roofUv = (p: V3, l: number): Point => [l, down(p)];
+    // The two long slopes…
+    mesh.quad([a0, a1, r1, r0], [a0, a1, r1, r0].map(roofColour), 'shingle',
+      [roofUv(a0, eaveL[0]), roofUv(a1, eaveL[1]), roofUv(r1, ridgeL[1]), roofUv(r0, ridgeL[0])], UP);
+    mesh.quad([b1, b0, r0, r1], [b1, b0, r0, r1].map(roofColour), 'shingle',
+      [roofUv(b1, eaveL[1]), roofUv(b0, eaveL[0]), roofUv(r0, ridgeL[0]), roofUv(r1, ridgeL[1])], UP);
+    // …the painted boards along their eaves, and the shadowed underside of the overhang.
+    const fasciaColour = scale(trim, 0.95);
+    const soffit = scale(trim, 0.55);
+    for (const [p, q, side] of [[a0, a1, -1], [b1, b0, 1]] as const) {
+      const outward: V3 = [block.across[0] * side, 0, block.across[1] * side];
+      mesh.quad([p, q, lower(q, FASCIA), lower(p, FASCIA)], [fasciaColour, fasciaColour, fasciaColour, fasciaColour], 'trim',
+        [[0, -p[1]], [hl * 2, -q[1]], [hl * 2, -q[1] + FASCIA], [0, -p[1] + FASCIA]], outward);
+      const wallP = at(eaveL[side < 0 ? 0 : 1], side * hw, edgeY - FASCIA), wallQ = at(eaveL[side < 0 ? 1 : 0], side * hw, edgeY - FASCIA);
+      mesh.quad([lower(p, FASCIA), lower(q, FASCIA), wallQ, wallP], [soffit, soffit, soffit, soffit], 'trim',
+        [[0, 0], [hl * 2, 0], [hl * 2, EAVES_OVERHANG], [0, EAVES_OVERHANG]], DOWN);
+    }
+    // The two ends: a gable wall with boards along the roof's edge, or a sloped hip.
+    block.ends.forEach((end, k) => {
+      const sign = k === 0 ? -1 : 1;
+      const [ea, eb, r] = k === 0 ? [a0, b0, r0] : [a1, b1, r1];
+      const outward: V3 = [block.along[0] * sign, 0, block.along[1] * sign];
+      if (end === 'hip') {
+        mesh.tri(ea, eb, r, [roofLow, roofLow, roofHigh], 'shingle', [[s0, down(ea)], [s1, down(eb)], [ridgeSide[k], down(r)]], UP);
+        mesh.quad([ea, eb, lower(eb, FASCIA), lower(ea, FASCIA)], [fasciaColour, fasciaColour, fasciaColour, fasciaColour], 'trim',
+          [[s0, -ea[1]], [s1, -eb[1]], [s1, -eb[1] + FASCIA], [s0, -ea[1] + FASCIA]], outward);
+        const inner = sign * hl;
+        mesh.quad([lower(ea, FASCIA), lower(eb, FASCIA), at(inner, s1, edgeY - FASCIA), at(inner, s0, edgeY - FASCIA)],
+          [soffit, soffit, soffit, soffit], 'trim', [[s0, 0], [s1, 0], [s1, EAVES_OVERHANG], [s0, EAVES_OVERHANG]], DOWN);
+        return;
+      }
+      // Where the ridge crosses the gable wall (the ridge is a little crooked, so worked out along it).
+      const wallL = sign * hl;
+      const t = ridgeL[1] === ridgeL[0] ? 0 : (wallL - ridgeL[0]) / (ridgeL[1] - ridgeL[0]);
+      const peak = at(wallL, ridgeSide[0] + (ridgeSide[1] - ridgeSide[0]) * t, r0[1] + (r1[1] - r0[1]) * t);
+      const left = at(wallL, -hw, eaves), right = at(wallL, hw, eaves);
+      mesh.tri(left, right, peak, [wallHigh, wallHigh, scale(site.wall, 1.06, 0.03)], 'siding',
+        [[-hw, -eaves], [hw, -eaves], [0, -peak[1]]], outward);
+      for (const e of [ea, eb]) {
+        mesh.quad([e, r, lower(r, FASCIA), lower(e, FASCIA)], [fasciaColour, fasciaColour, fasciaColour, fasciaColour], 'trim',
+          [[0, -e[1]], [hw, -r[1]], [hw, -r[1] + FASCIA], [0, -e[1] + FASCIA]], outward);
+      }
+      gableEnds.push({
+        centre: [block.centre[0] + block.along[0] * wallL, block.centre[1] + block.along[1] * wallL],
+        outward: [outward[0], outward[2]],
+        across: block.across,
+        rise: peak[1] - eaves,
+      });
+    });
+  });
+
+  if (site.plan.pyramid) {
+    const [cx, cz] = centroid(ring);
+    const top: V3 = [cx, eaves + site.plan.rise, cz];
+    for (let i = 0; i < ring.length; i++) {
+      const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
+      const length = Math.hypot(x1 - x0, z1 - z0);
+      mesh.tri([x0, eaves, z0], [x1, eaves, z1], top, [roofLow, roofLow, roofHigh], 'shingle',
+        [[0, 0], [length, 0], [length / 2, Math.hypot(site.plan.rise, Math.hypot(cx - x0, cz - z0))]], UP);
+    }
+  }
+
+  // Windows and the front door, on the outside walls.
+  const doorWall = shed ? -1 : frontWall(ring, site.street);
+  const room = eaves - floor;
+  for (let i = 0; i < ring.length; i++) {
+    const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
+    const length = Math.hypot(x1 - x0, z1 - z0);
+    if (length < 1.6) continue;
+    const dir: Point = [(x1 - x0) / length, (z1 - z0) / length];
+    const outward: Point = [-dir[1], dir[0]];
+    if (shed && i !== longestWall(ring)) continue;
+    const slots = shed ? 1 : Math.min(4, Math.max(1, Math.floor(length / 3.4)));
+    const doorSlot = i === doorWall ? nearestSlot(slots, length, 0.42) : -1;
+    for (let k = 0; k < slots; k++) {
+      const t = ((k + 0.5) * length) / slots + (random() - 0.5) * 0.12;
+      if (k === doorSlot) {
+        if (t < 0.75 || length - t < 0.75) continue;
+        const height = Math.min(2.1, room - 0.3);
+        if (height < 1.6) continue;
+        const centre: Point = [x0 + dir[0] * t, z0 + dir[1] * t];
+        mesh.panel(centre, dir, outward, 0.03, 0.62, floor, Math.min(floor + height + 0.22, eaves - 0.06), trim, 'trim');
+        mesh.panel(centre, dir, outward, 0.055, 0.48, floor, floor + height, door, 'wood');
+        continue;
+      }
+      if (t < 0.8 || length - t < 0.8) continue;
+      const width = length / slots < 2 ? 0.75 : 1.05;
+      for (const sill of room >= 5.4 ? [floor + 0.8, floor + 3.6] : [floor + 0.8]) {
+        const height = Math.min(1.35, eaves - 0.3 - sill);
+        if (height < 0.7) continue;
+        const wobble = (random() - 0.5) * 0.06;
+        const centre: Point = [x0 + dir[0] * t, z0 + dir[1] * t];
+        mesh.window(centre, dir, outward, width, sill + wobble, height, trim, random() < LIT_SHARE);
+        if (shutters) {
+          for (const side of [-1, 1]) {
+            const c: Point = [centre[0] + dir[0] * side * (width / 2 + 0.1 + width * 0.22), centre[1] + dir[1] * side * (width / 2 + 0.1 + width * 0.22)];
+            mesh.panel(c, dir, outward, 0.045, width * 0.22, sill + wobble - 0.02, sill + wobble + height + 0.02, door, 'wood');
+          }
+        }
+      }
+    }
+  }
+
+  // A small attic window in the tall gables.
+  for (const gable of gableEnds) {
+    if (gable.rise < 1.9 || shed) continue;
+    const height = Math.min(0.8, gable.rise - 1.1);
+    mesh.window(gable.centre, gable.across, gable.outward, 0.62, eaves + 0.3, height, trim, random() < LIT_SHARE * 0.6);
+  }
+
+  // A brick chimney on some houses, poking up through the roof near one end.
+  const main = site.plan.blocks[0];
+  if (main && !shed && main.halfWidth >= 2 && random() < 0.45) {
+    const l = (random() < 0.5 ? -1 : 1) * main.halfLength * (0.45 + random() * 0.25);
+    const s = (random() < 0.5 ? -1 : 1) * main.halfWidth * (0.1 + random() * 0.3);
+    const roofY = eaves + main.rise * (1 - Math.abs(s) / main.halfWidth);
+    const cx = main.centre[0] + main.along[0] * l + main.across[0] * s;
+    const cz = main.centre[1] + main.along[1] * l + main.across[1] * s;
+    const lean: Point = [(random() - 0.5) * 0.1, (random() - 0.5) * 0.1];
+    mesh.chimney([cx, cz], main.along, main.across, roofY + 0.9 + random() * 0.3, eaves, lean, CHIMNEYS[Math.floor(random() * CHIMNEYS.length)]);
+  }
+  return out;
+}
+
+/** Lowered by `by` metres. */
+function lower(p: V3, by: number): V3 {
+  return [p[0], p[1] - by, p[2]];
+}
+
+/** Writes painted triangles. */
+class Painter {
+  constructor(private readonly out: HouseMesh) {}
+
+  /** A triangle, wound to face `facing`, painted with `tile`; `uv` in metres across and up the tile. */
+  tri(p: V3, q: V3, r: V3, colours: RGB[], tile: KitTile, uv: Point[], facing: V3): void {
+    const e1 = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], e2 = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
+    const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    const size = Math.hypot(n[0], n[1], n[2]);
+    if (size < 1e-6) return; // no area: nothing to draw
+    const order = n[0] * facing[0] + n[1] * facing[1] + n[2] * facing[2] < 0 ? [0, 2, 1] : [0, 1, 2];
+    const corners = [p, q, r];
+    const [tw, th] = TILE_METRES[tile];
+    const mark = SWATCH_BASE + SWATCHES.indexOf(tile as Swatch);
+    for (const k of order) {
+      this.out.positions.push(...corners[k]);
+      this.out.colours.push(...colours[k]);
+      this.out.painted.push(mark);
+      this.out.paintedUv.push(uv[k][0] / tw, uv[k][1] / th);
+    }
+  }
+
+  /** Four corners in order round the edge, as two triangles. */
+  quad(corners: [V3, V3, V3, V3], colours: RGB[], tile: KitTile, uv: Point[], facing: V3): void {
+    this.tri(corners[0], corners[1], corners[2], [colours[0], colours[1], colours[2]], tile, [uv[0], uv[1], uv[2]], facing);
+    this.tri(corners[0], corners[2], corners[3], [colours[0], colours[2], colours[3]], tile, [uv[0], uv[2], uv[3]], facing);
+  }
+
+  /** A flat panel standing `off` metres out from a wall: `half` metres either side of `centre`, from `bottom` to `top`. */
+  panel(centre: Point, dir: Point, outward: Point, off: number, half: number, bottom: number, top: number, colour: RGB, tile: KitTile): void {
+    const x = centre[0] + outward[0] * off, z = centre[1] + outward[1] * off;
+    const a: V3 = [x - dir[0] * half, bottom, z - dir[1] * half];
+    const b: V3 = [x + dir[0] * half, bottom, z + dir[1] * half];
+    const lowColour = scale(colour, 0.9);
+    this.quad([a, b, [b[0], top, b[2]], [a[0], top, a[2]]], [lowColour, lowColour, colour, colour], tile,
+      [[-half, -bottom], [half, -bottom], [half, -top], [-half, -top]], [outward[0], 0, outward[1]]);
+  }
+
+  /** A framed window: a painted frame and sill, and glass in front of it (lit or dark at night). */
+  window(centre: Point, dir: Point, outward: Point, width: number, sill: number, height: number, trim: RGB, lit: boolean): void {
+    this.panel(centre, dir, outward, 0.03, width / 2 + 0.09, sill - 0.12, sill + height + 0.08, trim, 'trim');
+    this.panel(centre, dir, outward, 0.055, width / 2, sill, sill + height, lit ? LIT_GLASS : DARK_GLASS, 'glass');
+  }
+
+  /** A chimney: four brick sides from inside the roof up to `top`, leaning a little, with a dark flue on top. */
+  chimney(centre: Point, along: Point, across: Point, top: number, bottom: number, lean: Point, colour: RGB): void {
+    const half = [0.34, 0.3];
+    const corner = (i: number, y: number, tilt: number): V3 => {
+      const sa = i === 0 || i === 3 ? -1 : 1, sb = i < 2 ? -1 : 1;
+      return [
+        centre[0] + along[0] * sa * half[0] + across[0] * sb * half[1] + lean[0] * tilt, y,
+        centre[1] + along[1] * sa * half[0] + across[1] * sb * half[1] + lean[1] * tilt,
+      ];
+    };
+    const low = scale(colour, 0.8), high = scale(colour, 1.02, 0.02);
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      const p = corner(i, bottom, 0), q = corner(j, bottom, 0);
+      const mid: Point = [(p[0] + q[0]) / 2 - centre[0], (p[2] + q[2]) / 2 - centre[1]];
+      const w = Math.hypot(q[0] - p[0], q[2] - p[2]);
+      this.quad([p, q, corner(j, top, 1), corner(i, top, 1)], [low, low, high, high], 'brick',
+        [[0, -bottom], [w, -bottom], [w, -top], [0, -top]], [mid[0], 0, mid[1]]);
+    }
+    const t = [0, 1, 2, 3].map((i) => corner(i, top, 1));
+    this.quad([t[0], t[1], t[2], t[3]], [FLUE, FLUE, FLUE, FLUE], 'flat_roof', [[0, 0], [0.6, 0], [0.6, 0.6], [0, 0.6]], UP);
+  }
+}
+
+/** The wall whose outside faces the street most squarely (the front door goes there), or the longest wall. */
+export function frontWall(ring: Point[], street: Point | null): number {
+  let best = -1, bestScore = -Infinity;
+  for (let i = 0; i < ring.length; i++) {
+    const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
+    const length = Math.hypot(x1 - x0, z1 - z0);
+    if (length < 2.2) continue;
+    let score = length * 0.01;
+    if (street) {
+      const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+      const toStreet = Math.hypot(street[0] - mx, street[1] - mz) || 1;
+      score += (-(z1 - z0) * (street[0] - mx) + (x1 - x0) * (street[1] - mz)) / length / toStreet;
+    }
+    if (score > bestScore) { bestScore = score; best = i; }
+  }
+  return best;
+}
+
+function longestWall(ring: Point[]): number {
+  let best = 0, longest = -1;
+  ring.forEach(([x0, z0], i) => {
+    const [x1, z1] = ring[(i + 1) % ring.length];
+    const length = Math.hypot(x1 - x0, z1 - z0);
+    if (length > longest) { longest = length; best = i; }
+  });
+  return best;
+}
+
+function nearestSlot(slots: number, length: number, at: number): number {
+  return Math.min(slots - 1, Math.max(0, Math.round((at * length) / (length / slots) - 0.5)));
+}
+
+/** Unit direction of the house's longest wall. */
+function mainDirection(ring: Point[]): Point {
+  let best: Point = [1, 0], longest = -1;
+  ring.forEach(([x0, z0], i) => {
+    const [x1, z1] = ring[(i + 1) % ring.length];
+    const length = Math.hypot(x1 - x0, z1 - z0);
+    if (length > longest) { longest = length; best = [(x1 - x0) / length, (z1 - z0) / length]; }
+  });
+  return best;
+}
+
+/** Whether every wall (longer than a step) runs along or across the house's main direction. */
+function squareCornered(local: Point[]): boolean {
+  return local.every(([u0, w0], i) => {
+    const [u1, w1] = local[(i + 1) % local.length];
+    const length = Math.hypot(u1 - u0, w1 - w0);
+    return length < 0.8 || Math.min(Math.abs(u1 - u0), Math.abs(w1 - w0)) / length < SQUARE_TOLERANCE;
+  });
+}
+
+/** The distinct values, with ones closer than SNAP merged into their average. */
+function clusters(values: number[]): number[] {
+  const sorted = [...values].sort((a, b) => a - b);
+  const groups: number[][] = [];
+  for (const v of sorted) {
+    const last = groups[groups.length - 1];
+    if (last && v - last[last.length - 1] < SNAP) last.push(v);
+    else groups.push([v]);
+  }
+  return groups.map((g) => g.reduce((s, v) => s + v, 0) / g.length);
+}
+
+function nearest(values: number[], v: number): number {
+  return values.reduce((best, x) => (Math.abs(x - v) < Math.abs(best - v) ? x : best), values[0]);
+}
+
+export function pointInRing([x, z]: Point, ring: Point[]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, zi] = ring[i], [xj, zj] = ring[j];
+    if (zi > z !== zj > z && x < xi + ((z - zi) * (xj - xi)) / (zj - zi)) inside = !inside;
+  }
+  return inside;
+}
+
+function distanceToRing([x, z]: Point, ring: Point[]): number {
+  let best = Infinity;
+  for (let i = 0; i < ring.length; i++) {
+    const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
+    const dx = x1 - x0, dz = z1 - z0;
+    const t = Math.min(1, Math.max(0, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1)));
+    best = Math.min(best, Math.hypot(x - (x0 + dx * t), z - (z0 + dz * t)));
+  }
+  return best;
+}
+
+function signedArea(ring: Point[]): number {
+  let sum = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
+    sum += x0 * z1 - x1 * z0;
+  }
+  return sum / 2;
+}
+
+function centroid(ring: Point[]): Point {
+  return [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length];
+}
+
+function isConvex(ring: Point[]): boolean {
+  let sign = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length], [x2, z2] = ring[(i + 2) % ring.length];
+    const cross = (x1 - x0) * (z2 - z1) - (z1 - z0) * (x2 - x1);
+    if (Math.abs(cross) < 1e-6) continue;
+    if (sign === 0) sign = Math.sign(cross);
+    else if (Math.sign(cross) !== sign) return false;
+  }
+  return true;
+}
+
+/** The narrowest the outline is across, roughly: twice its area over its longest span. */
+function narrowest(ring: Point[]): number {
+  let span = 0;
+  for (const p of ring) for (const q of ring) span = Math.max(span, Math.hypot(q[0] - p[0], q[1] - p[1]));
+  return span > 0 ? (2 * Math.abs(signedArea(ring))) / span : 0;
+}
+
+/**
+ * Finds the nearest point of a street to a spot, within `reach` metres (null if none), from the
+ * streets' centre lines (flat x, z lists). Points along them are kept in a coarse grid, so asking
+ * for a thousand houses stays quick.
+ */
+export function streetFinder(lines: readonly (readonly number[])[], reach = 60): (spot: Point) => Point | null {
+  const cell = reach;
+  const grid = new Map<string, Point[]>();
+  const key = (x: number, z: number) => `${Math.floor(x / cell)},${Math.floor(z / cell)}`;
+  for (const line of lines) {
+    for (let i = 0; i + 3 < line.length; i += 2) {
+      const [x0, z0, x1, z1] = [line[i], line[i + 1], line[i + 2], line[i + 3]];
+      const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 3));
+      for (let s = 0; s <= steps; s++) {
+        const p: Point = [x0 + ((x1 - x0) * s) / steps, z0 + ((z1 - z0) * s) / steps];
+        const k = key(p[0], p[1]);
+        const list = grid.get(k);
+        if (list) list.push(p);
+        else grid.set(k, [p]);
+      }
+    }
+  }
+  return ([x, z]) => {
+    let best: Point | null = null, bestDistance = reach;
+    const cx = Math.floor(x / cell), cz = Math.floor(z / cell);
+    for (let i = cx - 1; i <= cx + 1; i++) for (let j = cz - 1; j <= cz + 1; j++) {
+      for (const p of grid.get(`${i},${j}`) ?? []) {
+        const d = Math.hypot(p[0] - x, p[1] - z);
+        if (d < bestDistance) { bestDistance = d; best = p; }
+      }
+    }
+    return best;
+  };
+}
+
+/**
+ * Pioneer Hill (Chris's pick for the first storybook houses): east of Grand Avenue, south of
+ * Main Street, and inside Bishop Boulevard. Traced along those streets in the map's own
+ * coordinates (x east, z south, metres).
+ */
+export const PIONEER_HILL: readonly Point[] = [
+  [-370, 141], [-650, 571], [-667, 603], [-674, 645], [-639, 843], [-577, 1116], [-437, 1590], [-413, 1689], [-409, 1732],
+  [-273, 1727], [-240, 1731], [-70, 1802], [103, 1836], [293, 1891], [444, 1922], [757, 1972], [807, 1969], [853, 1950],
+  [898, 1908], [912, 1881], [924, 1838], [921, 1785], [869, 1657], [871, 1611], [927, 1482], [942, 1398], [982, 1319],
+  [993, 1257], [984, 1137], [952, 985], [894, 892], [906, 866], [930, 858], [900, 753], [866, 696], [735, 548], [592, 405],
+  [244, 167], [187, 151], [55, 167],
+];
+
+/** The neighbourhoods whose houses are built as storybook houses. */
+const STORYBOOK_STREETS: readonly (readonly Point[])[] = [PIONEER_HILL];
+
+/** Each neighbourhood's bounds (west, north, east, south), to rule out most of the town quickly. */
+const STREET_BOUNDS = STORYBOOK_STREETS.map((area) => [
+  Math.min(...area.map((p) => p[0])), Math.min(...area.map((p) => p[1])),
+  Math.max(...area.map((p) => p[0])), Math.max(...area.map((p) => p[1])),
+]);
+
+/** Whether a house (by its outline) stands in a neighbourhood that gets storybook houses. */
+export function inStorybookStreets(ring: Point[]): boolean {
+  const [x, z] = centroid(ring);
+  return STORYBOOK_STREETS.some((area, i) => {
+    const [w, n, e, s] = STREET_BOUNDS[i];
+    return x >= w && x <= e && z >= n && z <= s && pointInRing([x, z], area as Point[]);
+  });
+}

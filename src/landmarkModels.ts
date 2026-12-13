@@ -30,7 +30,8 @@ export async function addLandmarks(layer: BuildingLayer, buildings: MapBuilding[
   // All at once: each addition copies the whole town's buildings, so one copy instead of one per landmark.
   const placed = parts.filter((p): p is LandmarkPart & FlatModel => p !== null);
   const atlas = placePictures(placed);
-  const sheet = placed.some((part) => part.painted.some((mark) => mark >= SWATCH_BASE)) ? await loadSheet() : null;
+  // The storybook houses (houseKit.ts) are painted with the sheet too.
+  const sheet = layer.usesSheet || placed.some((part) => part.painted.some((mark) => mark >= SWATCH_BASE)) ? await loadSheet() : null;
   appendTriangles(layer, placed);
   if (atlas || sheet || placed.some((part) => part.painted.includes(LAMP))) {
     showPaintedSurfaces(layer.mesh.material as THREE.Material, atlas ?? new THREE.Texture(), sheet ?? new THREE.Texture());
