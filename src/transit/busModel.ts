@@ -17,12 +17,17 @@ export interface BusShape {
 /**
  * The storybook bus (docs/storybook-style.md: "a little rounder and shorter, with big wheels and
  * chunky bumpers, like toys"), built in code like the houses and shops (decision 0025). It is
- * about 10.7 m long with its bumpers, 2.7 m wide and 3.3 m tall to its roof, which hides the map's
- * chevron (it shows the bus's heading only on the plain stand-in shape).
+ * about 10.7 m long with its bumpers, 2.7 m wide and 3.3 m tall to its roof.
  */
 export async function loadBusModel(): Promise<BusShape> {
   return buildBus();
 }
+
+/**
+ * How high the map's heading arrow lies over the bus: just above the flat of the roof (3.3 m), on
+ * the front half, clear of the air conditioner on the back half, so it shows the bus's heading.
+ */
+export const ARROW_HEIGHT = 3.34;
 
 /** Half the body's width, to the outside of its sides. */
 const HALF = 1.33;

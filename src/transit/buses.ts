@@ -11,7 +11,7 @@ import { ServiceAlerts } from './alerts';
 import { planGlide, projectOntoShape, type ShapeLine } from './track';
 import { shelterSpots } from './shelters';
 import type { StopShapes } from './stopModels';
-import type { BusShape } from './busModel';
+import { ARROW_HEIGHT, type BusShape } from './busModel';
 import { tiltOnGround } from '../groundTilt';
 import { paintedFinish } from '../storybook';
 
@@ -727,9 +727,8 @@ const GREY_BUS = '#8a8f99';
 
 /**
  * A bus in its route's colour, with an arrow on the roof showing which way it's
- * going, even from far away. It's the storybook bus once that's built (whose
- * roof covers the arrow), and a simple stand-in (body, dark windows, white
- * roof) until then.
+ * going, even from far away. It's the storybook bus once that's built, and a
+ * simple stand-in (body, dark windows, white roof) until then.
  */
 function busModel(colour: string, shape: BusShape | null): THREE.Group {
   const group = new THREE.Group();
@@ -744,7 +743,7 @@ function busModel(colour: string, shape: BusShape | null): THREE.Group {
     group.add(
       new THREE.Mesh(shape.livery, livery),
       new THREE.Mesh(shape.rest, rest),
-      new THREE.Mesh(new THREE.ShapeGeometry(arrow).rotateX(-Math.PI / 2).translate(0, 3.2, 0), new THREE.MeshBasicMaterial({ color: colour })),
+      new THREE.Mesh(new THREE.ShapeGeometry(arrow).rotateX(-Math.PI / 2).translate(0, ARROW_HEIGHT, 0), new THREE.MeshBasicMaterial({ color: colour })),
     );
     return group;
   }

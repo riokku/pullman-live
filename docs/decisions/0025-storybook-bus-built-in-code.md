@@ -15,7 +15,7 @@ The live buses are the heart of Pullman Live, but they were still the plain Blen
 - Big wheels (0.66 m) in dark arches, with cream hubcaps, sitting flat on the road.
 - The painted light (warm on top, cool and a little darker underneath) is in the vertex colours. On the livery it is a tint over the route's colour. Both parts also get the town's brush-stroke finish.
 
-It is 10.6 m long with its bumpers (the old one was 11.4 m), 2.7 m wide, and 3.3 m to its roof, about 1,800 triangles. Every bus on the map shares the one geometry. The roof covers the heading arrow at 3.2 m, as the old model's did, so the map looks the same from far away.
+It is 10.6 m long with its bumpers (the old one was 11.4 m), 2.7 m wide, and 3.3 m to its roof, about 1,800 triangles. Every bus on the map shares the one geometry. The route-coloured heading arrow lies on top of the roof, over its front half (Chris asked to see it, 13 December), so each bus shows its route and which way it's going from far away.
 
 The old `assets/buses/bus.blend` and `public/models/buses/bus.glb` are removed, with their rows in `assets/LICENSES.csv`.
 
