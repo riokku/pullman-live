@@ -124,8 +124,8 @@ async function start(): Promise<void> {
   const seasons = new Seasons([...forest.kinds, water.brush], terrainMesh.material as THREE.MeshLambertMaterial, countryside.material as THREE.MeshLambertMaterial);
   seasons.apply(seasonFor(new Date()), false);
   // The trees' Blender models in place of the simple shapes, once they've downloaded.
-  loadTreeModels().then((shapes) => {
-    reshapeTrees(forest, shapes);
+  loadTreeModels().then((models) => {
+    reshapeTrees(forest, models);
     seasons.apply(seasons.season, seasons.snow);
   }).catch((err: unknown) => console.error("The trees' models could not load; keeping the simple shapes", err));
 
@@ -643,6 +643,7 @@ async function start(): Promise<void> {
       follower.afterControls();
       keepCameraInTown(controls, camera, terrain, offset);
     }
+    forest.detail?.update(camera);
     places.update(camera);
     planLayer.update(camera);
     locator.update(camera);

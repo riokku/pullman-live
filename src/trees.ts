@@ -3,6 +3,8 @@ import type { GroundPainter } from './ground';
 import { seededRandom } from './random';
 import { LEAFY, TREE_KINDS, type TreeKind } from './treeKinds';
 import { paintedFinish } from './storybook';
+import { drawTreesOnly, TreeDetail } from './treeDetail';
+import type { TreeModels } from './treeModels';
 
 /** Where one tree stands (x, z on the ground at height y) and how big it is. */
 export interface TreeSpot { x: number; z: number; y: number; height: number; radius: number; conifer: boolean; shade: number }
@@ -15,6 +17,8 @@ export interface TreeSpot { x: number; z: number; y: number; height: number; rad
 export interface Forest {
   group: THREE.Group;
   kinds: TreeCrowns[];
+  /** The full storybook shapes near the camera, once the models are in (call its `update` every frame). */
+  detail?: TreeDetail;
 }
 
 /**
@@ -76,8 +80,11 @@ export function plantTrees(spots: TreeSpot[], kindOf: (tree: TreeSpot) => TreeKi
   group.name = 'trees';
   const crownMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const trunkMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  paintedFinish(crownMaterial);
-  paintedFinish(trunkMaterial);
+  for (const material of [crownMaterial, trunkMaterial]) {
+    paintedFinish(material);
+    // Once the models are in, these draw only the trees far from the camera (`treeDetail.ts`).
+    drawTreesOnly(material, 'far');
+  }
   const kinds = TREE_KINDS.map((kind) => {
     const trees = kept.filter((t) => kindOf(t) === kind);
     const shape = standInShape(kind);
@@ -97,20 +104,28 @@ export function plantTrees(spots: TreeSpot[], kindOf: (tree: TreeSpot) => TreeKi
 }
 
 /**
- * Draws each kind of tree with its shape from `treeModels.ts` in place of the
- * stand-in. Where the trees stand, and how drive mode treats them, stay the
- * same. Apply the seasons again afterwards: this resets the crowns.
+ * Draws each kind of tree with its shapes from `treeModels.ts` in place of the
+ * stand-in: the far shape for every tree, and the full one near the camera.
+ * Where the trees stand, and how drive mode treats them, stay the same. Apply
+ * the seasons again afterwards: this resets the crowns.
  */
-export function reshapeTrees(forest: Forest, shapes: Partial<Record<TreeKind, TreeShape>>): void {
+export function reshapeTrees(forest: Forest, models: TreeModels): void {
   for (const trees of forest.kinds) {
-    const shape = shapes[trees.kind];
+    const shape = models.near[trees.kind];
     if (!shape) continue;
+    // (A far shape is the near one's size, so both are placed the same way.)
+    const drawn = models.far[trees.kind] ?? shape;
     trees.crowns.geometry.dispose();
     trees.trunks.geometry.dispose();
-    trees.crowns.geometry = shape.crown;
-    trees.trunks.geometry = shape.trunk;
+    trees.crowns.geometry = drawn.crown;
+    trees.trunks.geometry = drawn.trunk;
     placeTrees(trees, shape);
   }
+  const withFar = forest.kinds.filter((trees) => models.far[trees.kind]);
+  if (!withFar.length) return;
+  const near = Object.fromEntries(withFar.map((trees) => [trees.kind, models.near[trees.kind]]));
+  forest.detail = new TreeDetail(withFar, near, forest.kinds.some((trees) => trees.crowns.castShadow));
+  forest.group.add(forest.detail.group);
 }
 
 /** Sizes each tree's crown and trunk to what the lidar measured. */
