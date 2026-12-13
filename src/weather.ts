@@ -19,6 +19,9 @@ export interface Weather {
   intensity: number;
   /** 0 for a clear view to 1 for thick fog */
   fog: number;
+  /** Wind speed in km/h (0 when calm or not reported), and the direction it blows from in degrees (0 north, 90 east), null when calm or variable. */
+  windKmh: number;
+  windFromDeg: number | null;
 }
 
 const COVER: Record<string, number> = { SKC: 0, CLR: 0, FEW: 0.2, SCT: 0.45, BKN: 0.75, OVC: 1, VV: 1 };
@@ -34,6 +37,8 @@ interface Observation {
   visibility?: Quantity;
   presentWeather?: { intensity?: string | null; weather?: string | null }[];
   cloudLayers?: { amount?: string }[];
+  windSpeed?: Quantity;
+  windDirection?: Quantity;
 }
 
 /** Reads the station's latest observations (a GeoJSON list from api.weather.gov). */
@@ -82,7 +87,11 @@ export function readObservations(json: unknown, now = new Date()): Weather | nul
   if (/fog/.test(words)) fog = Math.max(fog, 0.7);
   else if (/mist|haze|smoke/.test(words)) fog = Math.max(fog, 0.35);
 
-  return { observed: new Date(latest.timestamp), description, temperatureC, cloudCover, precipitation, intensity, fog };
+  // The station reports wind in km/h; a reading left out is taken from the last one within two hours.
+  const windKmh = Math.max(0, recent.map((o) => o.windSpeed?.value).find((v): v is number => typeof v === 'number') ?? 0);
+  const windFromDeg = windKmh > 0 ? recent.map((o) => o.windDirection?.value).find((v): v is number => typeof v === 'number') ?? null : null;
+
+  return { observed: new Date(latest.timestamp), description, temperatureC, cloudCover, precipitation, intensity, fog, windKmh, windFromDeg };
 }
 
 /** "Light Snow · 28°F" */

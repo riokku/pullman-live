@@ -51,6 +51,7 @@ import { buildWalls } from './walls';
 import { pullmanNow } from './transit/schedule';
 import { KeyboardMap, MAP_KEYS } from './keyboardMap';
 import { WeatherEffects } from './weatherEffects';
+import { updateTreeWind } from './treeSway';
 import { fillSurveyedTags } from './buildingSurvey';
 import { DriveMode } from './drive/driveMode';
 import { surfaceFor } from './drive/roadSurface';
@@ -651,6 +652,7 @@ async function start(): Promise<void> {
     planLayer.update(camera);
     locator.update(camera);
     weather.update(dt, controls.target, camera.position.distanceTo(controls.target));
+    updateTreeWind(dt, weather.look);
     sunShadows?.update(dt, controls.target, camera, dayNight);
     DETAIL_TIME.value += dt;
     const viewDistance = camera.position.distanceTo(controls.target);

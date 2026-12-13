@@ -4,6 +4,7 @@ import { seededRandom } from './random';
 import { LEAFY, TREE_KINDS, type TreeKind } from './treeKinds';
 import { paintedFinish } from './storybook';
 import { drawTreesOnly, TreeDetail } from './treeDetail';
+import { swayTrees } from './treeSway';
 import type { TreeModels } from './treeModels';
 
 /** Where one tree stands (x, z on the ground at height y) and how big it is. */
@@ -84,6 +85,7 @@ export function plantTrees(spots: TreeSpot[], kindOf: (tree: TreeSpot) => TreeKi
     paintedFinish(material);
     // Once the models are in, these draw only the trees far from the camera (`treeDetail.ts`).
     drawTreesOnly(material, 'far');
+    swayTrees(material);
   }
   const kinds = TREE_KINDS.map((kind) => {
     const trees = kept.filter((t) => kindOf(t) === kind);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { patchShader } from './shaderPatch';
+import { swayTrees } from './treeSway';
 import { paintedFinish } from './storybook';
 import type { TreeKind } from './treeKinds';
 import type { TreeCrowns, TreeShape } from './trees';
@@ -67,6 +68,7 @@ export class TreeDetail {
     for (const material of [crownMaterial, trunkMaterial]) {
       paintedFinish(material);
       drawTreesOnly(material, 'near');
+      swayTrees(material);
     }
     for (const trees of forest) {
       const shape = shapes[trees.kind];
