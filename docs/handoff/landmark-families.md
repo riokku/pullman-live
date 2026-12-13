@@ -13,6 +13,8 @@ Pullman Live has moved to a hand-painted storybook look (decision 0010, [storybo
 
 **Overnight on 12 December, the rest of the WSU brick buildings were painted the same way**, in batches of five or six, one pull request each (batches 3 to 16, pull requests #250 to #263, about 70 buildings). Each batch has its pictures in `docs/screenshots/painted-wsu-<batch>/`. Every batch branch starts from `main` and carries the same script fixes, so they merge in any order; only the credits list (`assets/LICENSES.csv`) can conflict, where two batches change neighbouring lines.
 
+**On 13 December, Chris asked for the shops next.** Shops batch A (Bishop Blvd) was painted the same way, with `SHOPFRONTS=1` so ivy keeps off the shop windows: O'Reilly, Palouse Pediatric Dentistry, Planned Parenthood, RPM Express Wash, Chipotle, Safeway Fuel, Starbucks (Brelsford), Family Eye Clinic, Washington Trust, Jiffy Lube, P1FCU and Gypsy Java. Its pictures are in `docs/screenshots/painted-bishop-shops/`. Batch B (north Grand and Stadium Way) is next, then the apartment complexes.
+
 These WSU buildings were left as they are, and why:
 
 | Building | Why it was left out |
