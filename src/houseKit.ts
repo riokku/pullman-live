@@ -208,7 +208,7 @@ const FOUNDATION = linear('#9c968c');
 const CHIMNEYS = ['#a0523f', '#8c4a3c', '#9b958c'].map(linear);
 const FLUE: RGB = [0.03, 0.03, 0.03];
 /** Lit rooms in the usual teal glass, blue enough to glow at night (LIT_GLASS_BLUE); dark rooms a deeper teal. */
-const LIT_GLASS: RGB = [0.06, 0.16, 0.2];
+export const LIT_GLASS: RGB = [0.06, 0.16, 0.2];
 const DARK_GLASS: RGB = [0.04, 0.09, 0.1];
 /** How many rooms have their lights on after dark. */
 const LIT_SHARE = 0.6;

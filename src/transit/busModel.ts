@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { box, paintedLight, roundedSlab } from '../vehicleKit';
 
 /**
  * The bus, split in two: the livery (painted in each route's colour on the
@@ -127,47 +128,6 @@ export function buildBus(): BusShape {
   return { livery, rest };
 }
 
-/** The roundness of each corner of a slab seen from the side, in metres. */
-interface Corners {
-  topFront: number;
-  topBack: number;
-  bottomFront: number;
-  bottomBack: number;
-}
-
-/** How far the edges of a slab are rounded off across its width. */
-const BEVEL = 0.06;
-
-/**
- * A slab running from `z0` to `z1` along the bus and from `y0` to `y1` up, `width` across,
- * with its corners rounded as seen from the side and its edges softened across.
- */
-function roundedSlab(z0: number, z1: number, y0: number, y1: number, width: number, corners: Corners): THREE.BufferGeometry {
-  // The bevel grows the outline, so the outline drawn is that much smaller.
-  const a = z0 + BEVEL, b = z1 - BEVEL, c = y0 + BEVEL, d = y1 - BEVEL;
-  const r = (v: number) => Math.max(0, Math.min(v - BEVEL, (b - a) / 2, (d - c) / 2));
-  const tf = r(corners.topFront), tb = r(corners.topBack), bf = r(corners.bottomFront), bb = r(corners.bottomBack);
-  const shape = new THREE.Shape();
-  shape.moveTo(a + bb, c);
-  shape.lineTo(b - bf, c);
-  if (bf) shape.absarc(b - bf, c + bf, bf, -Math.PI / 2, 0, false);
-  shape.lineTo(b, d - tf);
-  if (tf) shape.absarc(b - tf, d - tf, tf, 0, Math.PI / 2, false);
-  shape.lineTo(a + tb, d);
-  if (tb) shape.absarc(a + tb, d - tb, tb, Math.PI / 2, Math.PI, false);
-  shape.lineTo(a, c + bb);
-  if (bb) shape.absarc(a + bb, c + bb, bb, Math.PI, (3 * Math.PI) / 2, false);
-  const depth = width - 2 * BEVEL;
-  const slab = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: BEVEL, bevelSize: BEVEL, bevelSegments: 1, curveSegments: 4 });
-  // The outline is drawn along the bus (z) and up (y) and pushed out across it (x), centred.
-  return slab.rotateY(-Math.PI / 2).translate(depth / 2, 0, 0);
-}
-
-/** A box `w` wide, `h` tall and `l` long, its bottom `y` up. */
-function box(w: number, h: number, l: number, x: number, y: number, z: number): THREE.BufferGeometry {
-  return new THREE.BoxGeometry(w, h, l).translate(x, y + h / 2, z);
-}
-
 /** A thin panel on one side of the body (`side` 1 for +x, -1 for -x), from `z0` to `z1` and `y0` to `y1`. */
 function sidePanel(side: number, z0: number, z1: number, y0: number, y1: number, thick = 0.05): THREE.BufferGeometry {
   return box(thick, y1 - y0, z1 - z0, side * (HALF + thick / 2 - 0.01), y0, (z0 + z1) / 2);
@@ -181,13 +141,10 @@ function endPanel(end: number, x0: number, x1: number, y0: number, y1: number, a
 
 /** The bus's height, for the painted light. */
 const TALL = 3.3;
-const COOL = new THREE.Color(0.8, 0.84, 0.95);
-const WARM = new THREE.Color(1.06, 1.03, 0.95);
 
 /** The painted light at a height: cool and a little darker underneath, warm on top. */
 export function busLight(y: number, into = new THREE.Color()): THREE.Color {
-  const t = THREE.MathUtils.smoothstep(y / TALL, 0.05, 0.95);
-  return into.copy(COOL).lerp(WARM, t);
+  return paintedLight(y, TALL, into);
 }
 
 /** The pieces as one flat-shaded geometry, each corner coloured by its piece and the painted light. */
