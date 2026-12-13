@@ -1,13 +1,15 @@
 import * as THREE from 'three';
 import { Font, type FontData } from 'three/examples/jsm/loaders/FontLoader.js';
 import { linear, scale, type Painter, type Point, type RGB, type V3 } from './houseKit';
+import { LAMP } from './paintedAtlas';
 import fontData from './fonts/dejavu-sans-bold.json';
 
 /**
  * Name boards over the code-built shops (decision 0024): a painted board on the shop front above
  * its awning, with the shop's name in raised letters on it. The letters are DejaVu Sans Bold (cut
  * down by `tools/make-sign-font.mjs`), the typeface of the hand-made landmark signs, a little big
- * and a little tipsy, as the storybook style asks (`docs/storybook-style.md`).
+ * and a little tipsy, as the storybook style asks (`docs/storybook-style.md`). The letters' faces are
+ * lit from inside: they glow warm after dark, like the lamps on the hand-made landmarks.
  */
 
 /** A name to put up on a shop front, and where along the front its shop is (metres from its start). */
@@ -201,10 +203,10 @@ export function paintSign(mesh: Painter, board: SignBoard, start: Point, dir: Po
         for (let k = 0; k < shape.triangles.length; k += 9) {
           const p = place(k), q = place(k + 3), r = place(k + 6);
           const facing = normalOf(p, q, r);
-          // The letter's face (toward the street) in its colour, its sides a shade darker.
-          const front = facing[0] * outward[0] + facing[2] * outward[1] > 0.9;
-          const colour = front ? face : side;
-          mesh.tri(p, q, r, [colour, colour, colour], 'trim', [[0, p[1]], [0.05, q[1]], [0.1, r[1]]], facing);
+          // The letter's face (toward the street) is lit from inside, so it glows warm after dark;
+          // its sides are painted a shade darker.
+          if (facing[0] * outward[0] + facing[2] * outward[1] > 0.9) mesh.marked(p, q, r, [face, face, face], LAMP, facing);
+          else mesh.tri(p, q, r, [side, side, side], 'trim', [[0, p[1]], [0.05, q[1]], [0.1, r[1]]], facing);
         }
       }
       pen += width;

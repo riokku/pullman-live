@@ -594,6 +594,24 @@ export class Painter {
     }
   }
 
+  /**
+   * A plain triangle in its colours with no tile, marked `mark` in the `painted` attribute (LAMP in
+   * paintedAtlas.ts glows after dark), wound to face `facing`.
+   */
+  marked(p: V3, q: V3, r: V3, colours: RGB[], mark: number, facing: V3): void {
+    const e1 = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], e2 = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
+    const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    if (Math.hypot(n[0], n[1], n[2]) < 1e-6) return;
+    const order = n[0] * facing[0] + n[1] * facing[1] + n[2] * facing[2] < 0 ? [0, 2, 1] : [0, 1, 2];
+    const corners = [p, q, r];
+    for (const k of order) {
+      this.out.positions.push(...corners[k]);
+      this.out.colours.push(...colours[k]);
+      this.out.painted.push(mark);
+      this.out.paintedUv.push(0, 0);
+    }
+  }
+
   /** Four corners in order round the edge, as two triangles. */
   quad(corners: [V3, V3, V3, V3], colours: RGB[], tile: KitTile, uv: Point[], facing: V3): void {
     this.tri(corners[0], corners[1], corners[2], [colours[0], colours[1], colours[2]], tile, [uv[0], uv[1], uv[2]], facing);
