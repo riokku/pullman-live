@@ -75,16 +75,18 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
     wallDark.copy(wall).multiplyScalar(0.72);
     roof.setStyle(roofChoices[(seed >>> 8) % roofChoices.length]);
 
-    const { minGround, maxGround, gable, eaves, plan } = wallTop(building, ring, family, terrain, shops.has(index));
+    const { minGround, maxGround, gable, eaves, plan, storeys } = wallTop(building, ring, family, terrain, shops.has(index));
     const base = minGround - 0.6;
 
     if (plan) {
       if (!validColour(building.c)) wall.setStyle(SIDING_COLOURS[(seed >>> 4) % SIDING_COLOURS.length]);
+      // Storybook apartment buildings take the houses' bolder roofs, not the plain map's greys.
+      if (isStorybookApartments(building, shops.has(index))) roof.setStyle(ROOF_COLOURS.house[(seed >>> 8) % ROOF_COLOURS.house.length]);
       const centre = ring.reduce<[number, number]>((sum, [x, z]) => [sum[0] + x / ring.length, sum[1] + z / ring.length], [0, 0]);
       const house = buildHouse({
         ring, plan, base, floor: maxGround + HOUSE_FLOOR, eaves, seed,
         wall: [wall.r, wall.g, wall.b], roof: [roof.r, roof.g, roof.b],
-        street: nearestStreet(centre),
+        street: nearestStreet(centre), storeys,
       });
       positions.push(...house.positions);
       colours.push(...house.colours);
@@ -156,6 +158,18 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
 const HOUSE_FLOOR = 0.25;
 /** A storybook house's walls are at least this tall above the highest ground under it (metres). */
 const HOUSE_MIN_EAVES = 2.8;
+/** One floor of a storybook apartment building (metres). */
+const STOREY = 2.9;
+/** Below this footprint (square metres), a building tagged as apartments is an outbuilding of one floor. */
+const SMALL_OUTBUILDING = 60;
+
+/**
+ * How many floors a storybook apartment building has, from its height in the map data (which
+ * gives most of them 11 m: three floors under a pitched roof).
+ */
+export function apartmentStoreys(height: number): number {
+  return Math.min(6, Math.max(2, Math.round((height - 2) / STOREY)));
+}
 
 /** Footprint corners without the repeated closing point, anticlockwise seen from above (north up). */
 /** A building's outline as corners, anticlockwise from above, without a repeated closing corner. */
@@ -184,7 +198,7 @@ function familyOf(building: MapBuilding, ring: [number, number][]): ReturnType<t
  * height of its eaves. A house in a storybook neighbourhood gets its storybook roofs (`plan`) instead.
  */
 function wallTop(building: MapBuilding, ring: [number, number][], family: ReturnType<typeof buildingFamily>, terrain: Terrain, shop = false): {
-  minGround: number; maxGround: number; gable: ReturnType<typeof gableShape>; eaves: number; plan: RoofPlan | null;
+  minGround: number; maxGround: number; gable: ReturnType<typeof gableShape>; eaves: number; plan: RoofPlan | null; storeys: number;
 } {
   let minGround = Infinity, maxGround = -Infinity;
   for (const [x, z] of ring) {
@@ -196,11 +210,28 @@ function wallTop(building: MapBuilding, ring: [number, number][], family: Return
     // About one in five has a hipped roof all round.
     const plan = planRoof(ring, hashString(`hip:${building.p.slice(0, 4).join(',')}`) % 5 === 0);
     const eaves = Math.max(minGround + building.h - plan.rise, maxGround + HOUSE_MIN_EAVES);
-    return { minGround, maxGround, gable: null, eaves, plan };
+    return { minGround, maxGround, gable: null, eaves, plan, storeys: 1 };
+  }
+  if (isStorybookApartments(building, shop)) {
+    // About one in three has a hipped roof all round. Its floors stand on the highest ground under it.
+    const plan = planRoof(ring, hashString(`hip:${building.p.slice(0, 4).join(',')}`) % 3 === 0);
+    // Small outbuildings tagged as apartments (mailbox shelters, sheds) get one floor.
+    const storeys = footprintArea(ring) < SMALL_OUTBUILDING ? 1 : apartmentStoreys(building.h);
+    const floors = storeys === 1 ? HOUSE_MIN_EAVES - HOUSE_FLOOR : storeys * STOREY;
+    return { minGround, maxGround, gable: null, eaves: maxGround + HOUSE_FLOOR + floors, plan, storeys };
   }
   const gable = family === 'house' && ring.length === 4 && building.h < 12 ? gableShape(ring) : null;
   const eaves = Math.max(minGround + building.h - (gable ? gable.rise : 0), maxGround + 2.4);
-  return { minGround, maxGround, gable, eaves, plan: null };
+  return { minGround, maxGround, gable, eaves, plan: null, storeys: 1 };
+}
+
+/**
+ * Whether a building is drawn as a storybook apartment building: everything tagged as apartments
+ * in the map data, all over town (not the dormitories or hotels, which share their plain colours),
+ * unless it has a shop pin or a hand-made model. Tall towers stay plain blocks.
+ */
+export function isStorybookApartments(building: MapBuilding, shop = false): boolean {
+  return building.k === 'apartments' && building.h < 22 && !shop;
 }
 
 /**
