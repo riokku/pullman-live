@@ -14,7 +14,7 @@ import { seededRandom } from './random';
  * tiles of the shared sheet, with the painted light in the vertex colours.
  */
 
-export type OutbuildingKind = 'carport' | 'canopy' | 'storage' | 'barn' | 'greenhouse';
+export type OutbuildingKind = 'carport' | 'canopy' | 'storage' | 'barn' | 'greenhouse' | 'tank';
 
 /** Where an outbuilding stands. */
 export interface OutbuildingSite {
@@ -60,6 +60,7 @@ const BARN_TAGS = new Set(['barn', 'farm_auxiliary', 'shed', 'garage', 'garages'
 export function outbuildingKind(kind: string, ring: Point[], shop: boolean, name = ''): OutbuildingKind | null {
   if (kind === 'carport') return 'carport';
   if (kind === 'roof') return 'canopy';
+  if (kind === 'storage_tank') return 'tank';
   if (kind === 'greenhouse' || (kind === 'university' && /^greenhouse/i.test(name))) return 'greenhouse';
   if (BARN_TAGS.has(kind)) return 'barn';
   if (shop || (kind !== 'yes' && kind !== 'industrial')) return null;
@@ -112,8 +113,43 @@ export function buildOutbuilding(kind: OutbuildingKind, site: OutbuildingSite): 
   else if (kind === 'carport') buildCarport(mesh, site, blocks, random);
   else if (kind === 'barn') buildBarn(mesh, site, blocks, random);
   else if (kind === 'greenhouse') buildGreenhouse(mesh, site, blocks);
+  else if (kind === 'tank') buildTank(mesh, site);
   else buildCanopy(mesh, site, blocks, random);
   return out;
+}
+
+/** A round concrete tank: pale concrete walls, a darker rim and a low tan dome of a roof. */
+const TANK_WALL = linear('#cfc8b8');
+const TANK_RIM = linear('#a9a291');
+const TANK_ROOF = linear('#d6c6a4');
+/** The most a tank's walls stand above the ground, its rim, and how far its roof rises to the middle (metres). */
+const TANK_HEIGHT = 7;
+const TANK_RIM_DEPTH = 0.5;
+const TANK_DOME = 1.6;
+
+/** A water tank, or any round tank: walls round its outline, a painted rim, and a shallow dome on top. */
+function buildTank(mesh: Painter, site: OutbuildingSite): void {
+  const ring = site.ring;
+  const top = site.ground + Math.min(Math.max(site.height, 3), TANK_HEIGHT);
+  const cx = ring.reduce((sum, p) => sum + p[0], 0) / ring.length;
+  const cz = ring.reduce((sum, p) => sum + p[1], 0) / ring.length;
+  const low = scale(TANK_WALL, 0.82);
+  let along = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
+    const w = Math.hypot(x1 - x0, z1 - z0);
+    const out: V3 = [(x0 + x1) / 2 - cx, 0, (z0 + z1) / 2 - cz];
+    const rim = top - TANK_RIM_DEPTH;
+    mesh.quad([[x0, site.base, z0], [x1, site.base, z1], [x1, rim, z1], [x0, rim, z0]], [low, low, TANK_WALL, TANK_WALL], 'stone',
+      [[along, site.base], [along + w, site.base], [along + w, rim], [along, rim]], out);
+    mesh.quad([[x0, rim, z0], [x1, rim, z1], [x1, top, z1], [x0, top, z0]], [TANK_RIM, TANK_RIM, TANK_RIM, TANK_RIM], 'trim',
+      [[along, rim], [along + w, rim], [along + w, top], [along, top]], out);
+    // The roof: one slice of the low dome, from the rim up to the middle.
+    const peak: V3 = [cx, top + TANK_DOME, cz];
+    mesh.tri([x0, top, z0], [x1, top, z1], peak, [TANK_ROOF, TANK_ROOF, scale(TANK_ROOF, 1.04, 0.02)], 'flat_roof',
+      [[x0, z0], [x1, z1], [cx, cz]], UP);
+    along += w;
+  }
 }
 
 /** For an odd outline the roof planner can't split: the smallest rectangle round it, lined up with one of its walls. */
