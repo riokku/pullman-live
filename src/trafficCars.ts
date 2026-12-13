@@ -1,18 +1,7 @@
 import * as THREE from 'three';
+import { TRAFFIC_CARS, buildCar } from './carKit';
 import { markWheelAxles } from './drive/wheels';
 import { patchShader } from './shaderPatch';
-
-/**
- * The looks the made-up traffic is drawn with, from the drive-mode car models made in Blender
- * (see `drive/carModels.ts`). Each traffic car keeps its own colour on its body; windows, tyres
- * and lights keep the model's colours.
- */
-export const TRAFFIC_LOOKS: readonly { model: string; leaveOut?: RegExp }[] = [
-  // The taxi without its roof sign and chequered band: a plain saloon.
-  { model: 'models/cars/taxi.glb', leaveOut: /_(sign|check_dark|check_light)$/ },
-  { model: 'models/cars/hatchback.glb' },
-  { model: 'models/cars/pickup.glb' },
-];
 
 /**
  * How long every traffic car is drawn (metres): the size the drive mode bumps into
@@ -27,14 +16,9 @@ const WHEEL = /_(tyre|hub)$/;
 /** ...and these are the tail lamps, which light up red when the car brakes (see `lightBrakes`). */
 const TAIL = /_tail$/;
 
-/** Downloads the traffic looks, one geometry each, ready for `AmbientLife.dressCars`. */
+/** The traffic looks, one geometry each, ready for `AmbientLife.dressCars`: the storybook cars built in code (`carKit.ts`). */
 export async function loadTrafficLooks(): Promise<THREE.BufferGeometry[]> {
-  const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
-    import('three/examples/jsm/loaders/GLTFLoader.js'),
-    import('three/examples/jsm/libs/meshopt_decoder.module.js'),
-  ]);
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  return Promise.all(TRAFFIC_LOOKS.map(async (look) => trafficLook((await loader.loadAsync(look.model)).scene, look.leaveOut)));
+  return TRAFFIC_CARS.map((spec) => trafficLook(buildCar(spec)));
 }
 
 /**
@@ -59,11 +43,15 @@ export function trafficLook(root: THREE.Object3D, leaveOut?: RegExp): THREE.Buff
     const colour = painted ? white : material.color ?? white;
     const geometry = object.geometry as THREE.BufferGeometry;
     const position = geometry.getAttribute('position');
+    // The storybook cars carry their painted light, which tints every part (the car's own colour included).
+    const light = geometry.getAttribute('light');
     const count = geometry.index ? geometry.index.count : position.count;
     for (let i = 0; i < count; i++) {
-      v.fromBufferAttribute(position, geometry.index ? geometry.index.getX(i) : i).applyMatrix4(object.matrixWorld);
+      const at = geometry.index ? geometry.index.getX(i) : i;
+      v.fromBufferAttribute(position, at).applyMatrix4(object.matrixWorld);
       positions.push(v.x, v.y, v.z);
-      colours.push(colour.r, colour.g, colour.b);
+      if (light) colours.push(colour.r * light.getX(at), colour.g * light.getY(at), colour.b * light.getZ(at));
+      else colours.push(colour.r, colour.g, colour.b);
       paint.push(painted ? 1 : 0);
       give.push(WHEEL.test(material.name) ? 0 : 1);
       tail.push(TAIL.test(material.name) ? 1 : 0);

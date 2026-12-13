@@ -1,9 +1,7 @@
-import { existsSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { describe, expect, it } from 'vitest';
-import { TRAFFIC_LENGTH, TRAFFIC_LOOKS, trafficLook } from '../src/trafficCars';
+import { TRAFFIC_CARS, buildCar } from '../src/carKit';
+import { TRAFFIC_LENGTH, loadTrafficLooks, trafficLook } from '../src/trafficCars';
 
 /** A model of a body, a roof sign and a tyre, 5 m long, its tail at z = -2 (off-centre). */
 function model(): THREE.Group {
@@ -16,9 +14,22 @@ function model(): THREE.Group {
 }
 
 describe('traffic cars', () => {
-  it('draws the traffic with car models that exist', () => {
-    expect(TRAFFIC_LOOKS.length).toBeGreaterThan(1);
-    for (const look of TRAFFIC_LOOKS) expect(existsSync(`public/${look.model}`), look.model).toBe(true);
+  it('draws the traffic with the storybook cars built in code', async () => {
+    const looks = await loadTrafficLooks();
+    expect(looks).toHaveLength(TRAFFIC_CARS.length);
+    expect(looks.length).toBeGreaterThan(1);
+    for (const look of looks) {
+      expect(look.getAttribute('position').count / 3).toBeLessThan(2000);
+      // The painted light reaches the body too: its corners are tinted, darker low down than up top.
+      const colour = look.getAttribute('color'), paint = look.getAttribute('paint'), position = look.getAttribute('position');
+      let low = 0, high = 0;
+      for (let v = 0; v < colour.count; v++) {
+        if (!paint.getX(v)) continue;
+        if (position.getY(v) < 0.5) low = Math.max(low, colour.getX(v));
+        if (position.getY(v) > 1.2) high = Math.max(high, colour.getX(v));
+      }
+      expect(high).toBeGreaterThan(low);
+    }
   });
 
   it('paints the body with each car\'s colour and keeps the rest the model\'s own', () => {
@@ -44,14 +55,10 @@ describe('traffic cars', () => {
     expect(box.min.y).toBeCloseTo(0); // wheels still on the ground
   });
 
-  it('marks each wheel\'s axle on every traffic model, so its wheels can turn', async () => {
-    await MeshoptDecoder.ready;
-    for (const { model: url, leaveOut } of TRAFFIC_LOOKS) {
-      const file = readFileSync(`public/${url}`);
-      const data = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
-      const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) =>
-        new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(data, '', resolve, reject));
-      const look = trafficLook(gltf.scene, leaveOut);
+  it('marks each wheel\'s axle on every traffic model, so its wheels can turn', () => {
+    for (const spec of TRAFFIC_CARS) {
+      const url = spec.name;
+      const look = trafficLook(buildCar(spec));
       const axles = look.getAttribute('wheelAxle');
       const position = look.getAttribute('position');
       // Four different axles, each a wheel's radius up, and every wheel corner within a wheel of its axle.
