@@ -15,14 +15,15 @@ export const WEATHER_CHOICES: { choice: WeatherChoice; label: string }[] = [
   { choice: 'fog', label: 'Fog' },
 ];
 
-type Look = Pick<Weather, 'cloudCover' | 'precipitation' | 'intensity' | 'fog'>;
+type Look = Pick<Weather, 'cloudCover' | 'precipitation' | 'intensity' | 'fog' | 'windKmh' | 'windFromDeg'>;
 
+/** The previews blow from the south-west, Pullman's usual wind. */
 const PREVIEWS: Record<Exclude<WeatherChoice, 'live'>, Look> = {
-  clear: { cloudCover: 0, precipitation: null, intensity: 0, fog: 0 },
-  cloudy: { cloudCover: 1, precipitation: null, intensity: 0, fog: 0 },
-  rain: { cloudCover: 1, precipitation: 'rain', intensity: 0.65, fog: 0.15 },
-  snow: { cloudCover: 0.9, precipitation: 'snow', intensity: 0.65, fog: 0.25 },
-  fog: { cloudCover: 0.6, precipitation: null, intensity: 0, fog: 0.85 },
+  clear: { cloudCover: 0, precipitation: null, intensity: 0, fog: 0, windKmh: 8, windFromDeg: 225 },
+  cloudy: { cloudCover: 1, precipitation: null, intensity: 0, fog: 0, windKmh: 16, windFromDeg: 225 },
+  rain: { cloudCover: 1, precipitation: 'rain', intensity: 0.65, fog: 0.15, windKmh: 24, windFromDeg: 225 },
+  snow: { cloudCover: 0.9, precipitation: 'snow', intensity: 0.65, fog: 0.25, windKmh: 12, windFromDeg: 225 },
+  fog: { cloudCover: 0.6, precipitation: null, intensity: 0, fog: 0.85, windKmh: 2, windFromDeg: 225 },
 };
 
 /** How often to ask for new weather. The station reports about once an hour. */
