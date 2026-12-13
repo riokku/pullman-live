@@ -465,8 +465,6 @@ assets/landmarks/early_learning_services.blend,original,Pullman Live,CC0-1.0,202
 public/models/landmarks/early_learning_services.glb,original,Pullman Live,CC0-1.0,2026-12-09,Modelled in Blender with Claude through the Blender MCP; reshaped and repainted in the storybook style with the shared painted sheet (decision 0011),,
 assets/trees/trees.blend,original,Pullman Live,CC0-1.0,2026-12-10,Modelled in Blender with Claude through the Blender MCP; rebuilt in the storybook style (clumped leaf masses with painted light and flared trunks) by docs/painting/storybook_trees.py in Blender with a simpler far version of each tree (decision 0014),,
 public/models/trees/trees.glb,original,Pullman Live,CC0-1.0,2026-12-10,Modelled in Blender with Claude through the Blender MCP; rebuilt in the storybook style (clumped leaf masses with painted light and flared trunks) by docs/painting/storybook_trees.py in Blender with a simpler far version of each tree (decision 0014),,
-assets/people/people.blend,original,Pullman Live,CC0-1.0,2026-12-10,Modelled in Blender with Claude through the Blender MCP,,
-public/models/people/people.glb,original,Pullman Live,CC0-1.0,2026-12-10,Modelled in Blender with Claude through the Blender MCP,,
 assets/stops/stops.blend,original,Pullman Live,CC0-1.0,2026-12-10,Modelled in Blender with Claude through the Blender MCP,,
 public/models/stops/stops.glb,original,Pullman Live,CC0-1.0,2026-12-10,Modelled in Blender with Claude through the Blender MCP,,
 assets/bridges/bridges.blend,original,Pullman Live,CC0-1.0,2026-12-10,Modelled in Blender with Claude through the Blender MCP,,
