@@ -42,7 +42,6 @@ import { Seasons, seasonFor } from './seasons';
 import { SunShadows } from './sunShadows';
 import { buildStreetNames } from './streetNames';
 import { AmbientLife } from './ambient';
-import { loadPropModels } from './drive/propModels';
 import { loadTrafficLooks } from './trafficCars';
 import { Birds, DETAIL_TIME } from './details';
 import { buildWaterways } from './water';
@@ -441,20 +440,12 @@ async function start(): Promise<void> {
   drive.places = passengerSpots(map, driveRoads, driveBuildings);
   // Trees and made-up street things (fences, mailboxes, bins, signs, cones) to knock over, placed the first time someone drives.
   let scenery: Scenery | null = null;
-  let propModelsAsked = false;
   const sceneryForDriving = () => {
     scenery ??= new Scenery(forest, placeStreetProps(
       map.roads,
       (x, z) => !driveRoads.onRoad(x, z) && driveBuildings.tallestAt(x, z) === 0,
       (x, z, nx, nz) => [6, 10, 15, 20].some((d) => driveBuildings.tallestAt(x + nx * d, z + nz * d) > 0),
     ), (x, z) => terrain.heightAt(x, z));
-    if (!propModelsAsked) {
-      // The street things' Blender models in place of the simple shapes, once they've downloaded.
-      propModelsAsked = true;
-      const street = scenery;
-      loadPropModels().then((models) => street.useModels(models))
-        .catch((err: unknown) => console.error("The street things' models could not load; keeping the simple shapes", err));
-    }
     return scenery;
   };
   // The made-up traffic and the buses are things to bump into too.
