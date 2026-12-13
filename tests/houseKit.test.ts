@@ -163,6 +163,15 @@ describe('the storybook neighbourhoods', () => {
     expect(inStorybookStreets(around([612, -2115]))).toBe(false); // an office by the SEL campus
     expect(inStorybookStreets(around([500, -980]))).toBe(false); // by the shops along Grand
   });
+
+  it('covers the homes beyond Bishop Boulevard, but not the shops or apartments along it', () => {
+    const around = ([x, z]: Point): Point[] => [[x - 5, z - 5], [x - 5, z + 5], [x + 5, z + 5], [x + 5, z - 5]];
+    expect(inStorybookStreets(around([1180, 2050]))).toBe(true); // on SE Johnson Road
+    expect(inStorybookStreets(around([1060, 1500]))).toBe(true); // by SE Bleasner Drive
+    expect(inStorybookStreets(around([-260, 2028]))).toBe(false); // the shops south of Bishop, by Walmart
+    expect(inStorybookStreets(around([834, 2371]))).toBe(false); // the Riverview Apartments
+    expect(inStorybookStreets(around([1200, 1200]))).toBe(false); // WSU's Chinook Village
+  });
 });
 
 describe('tile sizes', () => {

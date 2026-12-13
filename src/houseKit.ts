@@ -712,9 +712,20 @@ export const SKYVIEW_DRIVE: readonly Point[] = [
   [1360, -2060], [1910, -2060], [1910, -1790], [1360, -1790],
 ];
 
+/**
+ * Beyond Bishop Boulevard, across it from Pioneer Hill: the scattered homes on SE Johnson Road,
+ * Bleasner Drive and Old Moscow Road. Its west edge is Bishop and then a line just east of the
+ * cinema, so the shops along Bishop (Walmart and its neighbours) and the Riverview Apartments
+ * stay out; its north edge keeps out WSU's Chinook and Yakama Villages.
+ */
+export const BEYOND_BISHOP: readonly Point[] = [
+  [982, 1319], [1600, 1319], [1600, 2450], [1010, 2450], [1010, 1830], [921, 1785], [869, 1657], [871, 1611], [927, 1482],
+  [942, 1398],
+];
+
 /** The neighbourhoods whose houses are built as storybook houses. */
 const STORYBOOK_STREETS: readonly (readonly Point[])[] = [
-  PIONEER_HILL, SUNNYSIDE_HILL, COLLEGE_HILL, MILITARY_HILL, WEST_PULLMAN, VALLEY_ROAD, SKYVIEW_DRIVE,
+  PIONEER_HILL, SUNNYSIDE_HILL, COLLEGE_HILL, MILITARY_HILL, WEST_PULLMAN, VALLEY_ROAD, SKYVIEW_DRIVE, BEYOND_BISHOP,
 ];
 
 /** Each neighbourhood's bounds (west, north, east, south), to rule out most of the town quickly. */
