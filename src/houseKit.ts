@@ -15,7 +15,7 @@ import { seededRandom } from './random';
  */
 
 export type Point = [number, number];
-type V3 = [number, number, number];
+export type V3 = [number, number, number];
 /** A colour in the renderer's working (linear) space, as THREE.Color holds it. */
 export type RGB = [number, number, number];
 
@@ -23,7 +23,7 @@ export type RGB = [number, number, number];
  * Each tile's real size in metres (across, up), as `docs/painting/painted_sheet.py` paints it,
  * so a board or a shingle is the same size on every house.
  */
-export const TILE_METRES: Record<'brick' | 'stone' | 'trim' | 'glass' | 'wood' | 'siding' | 'shingle' | 'flat_roof', [number, number]> = {
+export const TILE_METRES: Record<'brick' | 'stone' | 'trim' | 'glass' | 'wood' | 'siding' | 'shingle' | 'flat_roof' | 'iron', [number, number]> = {
   brick: [2.7, 2.88],
   stone: [3.0, 1.5],
   trim: [3.0, 3.0],
@@ -32,8 +32,9 @@ export const TILE_METRES: Record<'brick' | 'stone' | 'trim' | 'glass' | 'wood' |
   wood: [1.6, 1.6],
   siding: [2.4, 2.4],
   shingle: [2.4, 2.4],
+  iron: [2.0, 2.0],
 };
-type KitTile = keyof typeof TILE_METRES;
+export type KitTile = keyof typeof TILE_METRES;
 
 /** How far the roof reaches past the long walls, and past a gable end (metres). */
 export const EAVES_OVERHANG = 0.45;
@@ -183,8 +184,8 @@ export interface HouseMesh {
   paintedUv: number[];
 }
 
-const UP: V3 = [0, 1, 0];
-const DOWN: V3 = [0, -1, 0];
+export const UP: V3 = [0, 1, 0];
+export const DOWN: V3 = [0, -1, 0];
 
 /**
  * Painted siding colours for the storybook houses: soft but clearly different from one house to
@@ -197,7 +198,7 @@ export const SIDING_COLOURS = [
 ];
 
 /** sRGB colours as the renderer's vertex colours. */
-function linear(hex: string): RGB {
+export function linear(hex: string): RGB {
   const c = new THREE.Color(hex);
   return [c.r, c.g, c.b];
 }
@@ -219,7 +220,7 @@ const STAIR_WIDTH = 1.0;
 /** How high a railing stands above its deck (metres). */
 const RAIL_HEIGHT = 0.95;
 
-const scale = (c: RGB, k: number, warm = 0): RGB => [c[0] * k * (1 + warm), c[1] * k, c[2] * k * (1 - warm)];
+export const scale = (c: RGB, k: number, warm = 0): RGB => [c[0] * k * (1 + warm), c[1] * k, c[2] * k * (1 - warm)];
 
 /** Builds one storybook house. */
 export function buildHouse(site: HouseSite): HouseMesh {
@@ -567,12 +568,12 @@ class WallFrame {
 }
 
 /** Lowered by `by` metres. */
-function lower(p: V3, by: number): V3 {
+export function lower(p: V3, by: number): V3 {
   return [p[0], p[1] - by, p[2]];
 }
 
 /** Writes painted triangles. */
-class Painter {
+export class Painter {
   constructor(private readonly out: HouseMesh) {}
 
   /** A triangle, wound to face `facing`, painted with `tile`; `uv` in metres across and up the tile. */
@@ -716,7 +717,7 @@ export function pointInRing([x, z]: Point, ring: Point[]): boolean {
   return inside;
 }
 
-function distanceToRing([x, z]: Point, ring: Point[]): number {
+export function distanceToRing([x, z]: Point, ring: Point[]): number {
   let best = Infinity;
   for (let i = 0; i < ring.length; i++) {
     const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
@@ -727,7 +728,7 @@ function distanceToRing([x, z]: Point, ring: Point[]): number {
   return best;
 }
 
-function signedArea(ring: Point[]): number {
+export function signedArea(ring: Point[]): number {
   let sum = 0;
   for (let i = 0; i < ring.length; i++) {
     const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
@@ -736,7 +737,7 @@ function signedArea(ring: Point[]): number {
   return sum / 2;
 }
 
-function centroid(ring: Point[]): Point {
+export function centroid(ring: Point[]): Point {
   return [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length];
 }
 

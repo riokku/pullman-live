@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { MapBuilding, MapPlace, MapRoad } from './data';
-import { buildHouse, EAVES_OVERHANG, SIDING_COLOURS, FASCIA, inStorybookStreets, planRoof, pointInRing, streetFinder, type RoofPlan } from './houseKit';
+import { buildHouse, type HouseMesh, distanceToRing, EAVES_OVERHANG, SIDING_COLOURS, FASCIA, inStorybookStreets, planRoof, pointInRing, streetFinder, type RoofPlan } from './houseKit';
+import { buildOutbuilding, inStorageYard, outbuildingKind } from './outbuildingKit';
+import { blockLights, blockStyle, buildBlock } from './shopKit';
 import { landmarkBuildings } from './landmarks';
 import { BUILDING_COLOURS, ROOF_COLOURS, buildingFamily } from './palette';
 import { hashString } from './random';
@@ -40,6 +42,7 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
   const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), normal = new THREE.Vector3();
 
   const landmarks = new Set(landmarkBuildings(buildings));
+  const complexes = complexBuildings(buildings, shops, landmarks);
   let owner = 0;
   const addTriangle = (p: THREE.Vector3, q: THREE.Vector3, r: THREE.Vector3, colourP: THREE.Color, colourQ: THREE.Color, colourR: THREE.Color, facing: THREE.Vector3) => {
     e1.subVectors(q, p);
@@ -56,6 +59,18 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
       paintedUv.push(0, 0);
     }
     owners.push(owner);
+  };
+
+  /** Adds a building built by one of the kits (painted with the shared sheet, with its own windows). */
+  const addPainted = (built: HouseMesh) => {
+    const startTriangle = owners.length;
+    positions.push(...built.positions);
+    colours.push(...built.colours);
+    painted.push(...built.painted);
+    paintedUv.push(...built.paintedUv);
+    for (let i = 0; i < built.painted.length; i++) windowless.push(1);
+    for (let i = 0; i < built.painted.length; i += 3) owners.push(owner);
+    ranges.push({ start: startTriangle, count: owners.length - startTriangle });
   };
 
   buildings.forEach((building, index) => {
@@ -75,26 +90,37 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
     wallDark.copy(wall).multiplyScalar(0.72);
     roof.setStyle(roofChoices[(seed >>> 8) % roofChoices.length]);
 
-    const { minGround, maxGround, gable, eaves, plan, storeys } = wallTop(building, ring, family, terrain, shops.has(index));
+    const inComplex = complexes.has(index);
+    const { minGround, maxGround, gable, eaves, plan, storeys } = wallTop(building, ring, family, terrain, shops.has(index), inComplex);
     const base = minGround - 0.6;
+
+    // Carports, canopies, storage units, barns, sheds and greenhouses are built by the outbuilding kit (decisions 0017 and 0018).
+    const outbuilding = outbuildingKind(building.k, ring, shops.has(index), building.n);
+    if (outbuilding) {
+      const shed = buildOutbuilding(outbuilding, { ring, base, ground: maxGround, seed, height: building.h, tag: building.k });
+      addPainted(shed);
+      return;
+    }
+
+    // Shops, offices, schools, the hospital and the dormitories are built by the shop kit (decision 0019).
+    const style = blockStyle(building.k, family === 'commercial', shops.has(index));
+    if (style) {
+      const centre = ring.reduce<[number, number]>((sum, [x, z]) => [sum[0] + x / ring.length, sum[1] + z / ring.length], [0, 0]);
+      addPainted(buildBlock({ ring, base, ground: maxGround, height: building.h, seed, street: nearestStreet(centre), style }));
+      return;
+    }
 
     if (plan) {
       if (!validColour(building.c)) wall.setStyle(SIDING_COLOURS[(seed >>> 4) % SIDING_COLOURS.length]);
       // Storybook apartment buildings take the houses' bolder roofs, not the plain map's greys.
-      if (isStorybookApartments(building, shops.has(index))) roof.setStyle(ROOF_COLOURS.house[(seed >>> 8) % ROOF_COLOURS.house.length]);
+      if (inComplex || isStorybookApartments(building, shops.has(index))) roof.setStyle(ROOF_COLOURS.house[(seed >>> 8) % ROOF_COLOURS.house.length]);
       const centre = ring.reduce<[number, number]>((sum, [x, z]) => [sum[0] + x / ring.length, sum[1] + z / ring.length], [0, 0]);
       const house = buildHouse({
         ring, plan, base, floor: maxGround + HOUSE_FLOOR, eaves, seed,
         wall: [wall.r, wall.g, wall.b], roof: [roof.r, roof.g, roof.b],
         street: nearestStreet(centre), storeys,
       });
-      positions.push(...house.positions);
-      colours.push(...house.colours);
-      painted.push(...house.painted);
-      paintedUv.push(...house.paintedUv);
-      for (let i = 0; i < house.painted.length; i++) windowless.push(1);
-      for (let i = 0; i < house.painted.length; i += 3) owners.push(owner);
-      ranges.push({ start: startTriangle, count: owners.length - startTriangle });
+      addPainted(house);
       return;
     }
 
@@ -154,6 +180,13 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
   return { mesh, triangleOwner: new Uint32Array(owners), ranges, usesSheet: painted.some((mark) => mark > 0) };
 }
 
+/**
+ * Buildings the map data tags as houses are storybook houses wherever they stand, out in the
+ * country too (decision 0018). Unlabelled ones only in the storybook neighbourhoods, where they are
+ * nearly all houses; elsewhere they might be shops.
+ */
+const TAGGED_HOUSES = new Set(['house', 'detached', 'semidetached_house']);
+
 /** How high a storybook house's ground floor stands above the highest ground under it (metres). */
 const HOUSE_FLOOR = 0.25;
 /** A storybook house's walls are at least this tall above the highest ground under it (metres). */
@@ -197,7 +230,7 @@ function familyOf(building: MapBuilding, ring: [number, number][]): ReturnType<t
  * Where a building's walls stop: the ground under it, its gable roof (small houses), and the
  * height of its eaves. A house in a storybook neighbourhood gets its storybook roofs (`plan`) instead.
  */
-function wallTop(building: MapBuilding, ring: [number, number][], family: ReturnType<typeof buildingFamily>, terrain: Terrain, shop = false): {
+function wallTop(building: MapBuilding, ring: [number, number][], family: ReturnType<typeof buildingFamily>, terrain: Terrain, shop = false, inComplex = false): {
   minGround: number; maxGround: number; gable: ReturnType<typeof gableShape>; eaves: number; plan: RoofPlan | null; storeys: number;
 } {
   let minGround = Infinity, maxGround = -Infinity;
@@ -206,17 +239,18 @@ function wallTop(building: MapBuilding, ring: [number, number][], family: Return
     minGround = Math.min(minGround, g);
     maxGround = Math.max(maxGround, g);
   }
-  if (family === 'house' && building.h < 12 && !shop && inStorybookStreets(ring)) {
+  if (family === 'house' && building.h < 12 && !shop && (inStorybookStreets(ring) || TAGGED_HOUSES.has(building.k))) {
     // About one in five has a hipped roof all round.
     const plan = planRoof(ring, hashString(`hip:${building.p.slice(0, 4).join(',')}`) % 5 === 0);
     const eaves = Math.max(minGround + building.h - plan.rise, maxGround + HOUSE_MIN_EAVES);
     return { minGround, maxGround, gable: null, eaves, plan, storeys: 1 };
   }
-  if (isStorybookApartments(building, shop)) {
+  if (inComplex || isStorybookApartments(building, shop)) {
     // About one in three has a hipped roof all round. Its floors stand on the highest ground under it.
     const plan = planRoof(ring, hashString(`hip:${building.p.slice(0, 4).join(',')}`) % 3 === 0);
-    // Small outbuildings tagged as apartments (mailbox shelters, sheds) get one floor.
-    const storeys = footprintArea(ring) < SMALL_OUTBUILDING ? 1 : apartmentStoreys(building.h);
+    // Small outbuildings tagged as apartments (mailbox shelters, sheds) get one floor, and so do
+    // the low unlabelled buildings of a complex (its office or laundry).
+    const storeys = footprintArea(ring) < SMALL_OUTBUILDING || (inComplex && complexOutbuilding(building, ring)) ? 1 : apartmentStoreys(building.h);
     const floors = storeys === 1 ? HOUSE_MIN_EAVES - HOUSE_FLOOR : storeys * STOREY;
     return { minGround, maxGround, gable: null, eaves: maxGround + HOUSE_FLOOR + floors, plan, storeys };
   }
@@ -232,6 +266,63 @@ function wallTop(building: MapBuilding, ring: [number, number][], family: Return
  */
 export function isStorybookApartments(building: MapBuilding, shop = false): boolean {
   return building.k === 'apartments' && building.h < 22 && !shop;
+}
+
+/** How close (metres) an unlabelled building must stand to a storybook apartment building to count as part of its complex. */
+const COMPLEX_REACH = 25;
+
+/**
+ * The unlabelled buildings of the apartment complexes: buildings the map data only calls
+ * "building" (no shop pin, not a landmark, not a storage unit) that stand within 25 m of a
+ * storybook apartment building, or whose name says they are apartments. They are built as
+ * storybook apartment buildings too (decision 0017).
+ */
+export function complexBuildings(buildings: readonly MapBuilding[], shops: ReadonlySet<number>, landmarks: ReadonlySet<number> = new Set()): Set<number> {
+  type Seed = { ring: [number, number][]; box: [number, number, number, number] };
+  const seedOf = (ring: [number, number][]): Seed => {
+    const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]);
+    return { ring, box: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] };
+  };
+  const seeds: Seed[] = [];
+  const candidates = new Map<number, [number, number][]>();
+  buildings.forEach((building, index) => {
+    if (landmarks.has(index) || shops.has(index)) return;
+    const ring = footprint(building.p);
+    if (ring.length < 3) return;
+    if (isStorybookApartments(building)) seeds.push(seedOf(ring));
+    else if (building.k === 'yes' && building.h < 22 && !inStorageYard(ring) && !inStorybookStreets(ring)) candidates.set(index, ring);
+  });
+  const near = (ring: [number, number][], others: readonly Seed[]) => ring.some(([x, z]) => others.some(({ ring: other, box: [w, n, e, s] }) =>
+    x > w - COMPLEX_REACH && x < e + COMPLEX_REACH && z > n - COMPLEX_REACH && z < s + COMPLEX_REACH
+    && (pointInRing([x, z], other) || distanceToRing([x, z], other) < COMPLEX_REACH)));
+  const members = new Set<number>();
+  // A complex's buildings stand near each other: a building near one already counted counts too
+  // (a few rounds, so the whole complex is found but it can't spread across town).
+  let found = seeds;
+  for (let round = 0; round < 3 && found.length > 0; round++) {
+    const next: Seed[] = [];
+    for (const [index, ring] of candidates) {
+      if (members.has(index)) continue;
+      if ((round === 0 && /apartment/i.test(buildings[index].n ?? '')) || near(ring, found)) {
+        members.add(index);
+        // Only apartment-sized buildings lead on to their neighbours, not garages and sheds.
+        if (footprintArea(ring) >= COMPLEX_SEED_AREA) next.push(seedOf(ring));
+      }
+    }
+    found = next;
+  }
+  return members;
+}
+
+/** An unlabelled complex building smaller than this (square metres) can't lead on to its neighbours. */
+const COMPLEX_SEED_AREA = 120;
+
+/**
+ * Whether a complex's unlabelled building is a one-floor outbuilding (its office, laundry or
+ * maintenance shop, or anything under 120 m²) rather than a building of flats.
+ */
+function complexOutbuilding(building: MapBuilding, ring: [number, number][]): boolean {
+  return footprintArea(ring) < 120 || /office|maintenance|laundry|club|garage/i.test(building.n ?? '');
 }
 
 /**
@@ -266,7 +357,10 @@ export function eavesOf(building: MapBuilding, terrain: Terrain): { ring: [numbe
   const ring = footprint(building.p);
   if (ring.length < 3) return null;
   const family = familyOf(building, ring);
-  const { eaves, plan } = wallTop(building, ring, family, terrain);
+  const { eaves, plan, maxGround } = wallTop(building, ring, family, terrain);
+  // A block built by the shop kit hangs its lights under its cornice.
+  const style = plan || outbuildingKind(building.k, ring, false, building.n) ? null : blockStyle(building.k, family === 'commercial');
+  if (style) return { ring, family, eaves: maxGround + blockLights(style, building.h) };
   // A storybook house's lights hang under its deep eaves, below the board along the roof's edge.
   const block = plan?.blocks[0];
   return { ring, family, eaves: block ? eaves - (block.rise * EAVES_OVERHANG) / block.halfWidth - FASCIA : eaves };

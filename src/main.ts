@@ -52,6 +52,7 @@ import { pullmanNow } from './transit/schedule';
 import { KeyboardMap, MAP_KEYS } from './keyboardMap';
 import { WeatherEffects } from './weatherEffects';
 import { updateTreeWind } from './treeSway';
+import { fillSurveyedTags } from './buildingSurvey';
 import { DriveMode } from './drive/driveMode';
 import { surfaceFor } from './drive/roadSurface';
 import { BusAlertWatcher } from './busAlertWatcher';
@@ -101,6 +102,8 @@ async function start(): Promise<void> {
     loadJson<TransitData>('data/transit.json'),
     loadJson<TreeData>('data/trees.json'),
   ]);
+  // Fill in what the unlabelled buildings really are, before anything reads their tags.
+  fillSurveyedTags(map.buildings);
 
   // Build the streets' embankments back up at each end of every bridge, before anything is placed on the ground.
   levelBridgeApproaches(map.roads, terrain);
