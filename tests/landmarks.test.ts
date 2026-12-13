@@ -18,6 +18,7 @@ function smallTown(): BuildingLayer {
     mesh: new THREE.Mesh(geometry),
     triangleOwner: new Uint32Array([0]),
     ranges: [{ start: 0, count: 1 }, { start: 1, count: 0 }, { start: 1, count: 0 }],
+    usesSheet: false,
   };
 }
 
