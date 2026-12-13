@@ -2,9 +2,15 @@ import * as THREE from 'three';
 import type { MapData } from './data';
 import { PALETTE } from './palette';
 import { RibbonBuilder } from './ribbons';
+import { allMarkings } from './roadMarkings';
+import { patchShader } from './shaderPatch';
+import { paintedFinish } from './storybook';
 import type { Terrain } from './terrain';
 
-/** Streets as dark strips on the ground, with a yellow centre line on the big ones. */
+/**
+ * Streets as painted asphalt on the ground (decision 0015), with their real paint
+ * from OpenStreetMap: centre and lane lines, crosswalks and stop lines (`roadMarkings.ts`).
+ */
 export function buildRoads(map: MapData, terrain: Terrain): THREE.Object3D {
   const asphalt = new RibbonBuilder(terrain);
   const markings = new RibbonBuilder(terrain);
@@ -13,26 +19,110 @@ export function buildRoads(map: MapData, terrain: Terrain): THREE.Object3D {
     minor: new THREE.Color(PALETTE.roadMinor),
     service: new THREE.Color(PALETTE.roadService),
   };
-  const line = new THREE.Color(PALETTE.roadLine);
   // Draw smaller roads first so big roads sit on top where they meet.
   const order = { service: 0, minor: 1, major: 2, path: -1 };
   const roads = map.roads.filter((r) => r.k !== 'path').sort((a, b) => order[a.k] - order[b.k]);
-  for (const road of roads) {
-    const lift = 0.25 + order[road.k] * 0.04;
-    asphalt.add(road.p, road.w, colours[road.k as keyof typeof colours], lift, road.b === 1);
-    if (road.k === 'major' && road.w >= 9) markings.add(road.p, 0.35, line, lift + 0.03, road.b === 1);
-  }
+  for (const road of roads) asphalt.add(road.p, road.w, colours[road.k as keyof typeof colours], 0.25 + order[road.k] * 0.04, road.b === 1);
+  const paint = { white: new THREE.Color(PALETTE.roadPaint), yellow: new THREE.Color(PALETTE.roadLine) };
+  // Above every street, so a crosswalk shows where it runs into the street it crosses.
+  for (const m of allMarkings(map.roads, map.crossings ?? [], map.stops ?? [])) markings.add(m.p, m.w, paint[m.colour], 0.38, m.bridge);
+
   const material = new THREE.MeshLambertMaterial({
     vertexColors: true,
     polygonOffset: true,
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   });
+  paintedAsphalt(material);
+  const paintMaterial = new THREE.MeshLambertMaterial({
+    vertexColors: true,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+  });
+  wornPaint(paintMaterial);
   const group = new THREE.Group();
   group.name = 'roads';
   const surface = asphalt.build(material);
   // Drive mode's wheels roll on this (see `drive/roadTops.ts`).
   surface.name = 'asphalt';
-  group.add(surface, markings.build(material));
+  const lines = markings.build(paintMaterial);
+  lines.name = 'road-markings';
+  group.add(surface, lines);
   return group;
+}
+
+/** Shared by the asphalt and the paint: a smooth noise without sin(), steady far from the middle of town. */
+const NOISE = `
+float roadHash(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+float roadNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(roadHash(i), roadHash(i + vec2(1.0, 0.0)), f.x),
+             mix(roadHash(i + vec2(0.0, 1.0)), roadHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}`;
+
+/** Passes each point's place along and across its strip, and where it is in town, to the picture. */
+function roadVaryings(shader: Parameters<THREE.Material['onBeforeCompile']>[0]): void {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute vec3 roadCoord;\nvarying vec3 vRoad;\nvarying vec3 vRoadWorld;')
+    .replace('#include <project_vertex>', '#include <project_vertex>\nvRoad = roadCoord;\nvRoadWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+}
+
+/**
+ * The storybook asphalt: broad warm and cool patches, brush strokes running along the
+ * street, lighter tracks worn by tyres, a cooler gutter along each edge and a few darker
+ * patched repairs. The fine strokes fade where a pixel covers more than about a metre.
+ */
+export function paintedAsphalt(material: THREE.Material): void {
+  patchShader(material, 'painted-asphalt', (shader) => {
+    roadVaryings(shader);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vRoad;\nvarying vec3 vRoadWorld;\n${NOISE}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  vec3 c = diffuseColor.rgb;
+  float along = vRoad.x, across = vRoad.y;
+  float near = 1.0 - smoothstep(0.25, 1.4, length(fwidth(vRoadWorld)));
+  // Broad patches of warmer and cooler grey across town.
+  float broad = roadNoise(vRoadWorld.xz * 0.025 + vRoad.z * 17.0);
+  c *= mix(vec3(0.93, 0.95, 1.04), vec3(1.06, 1.02, 0.95), broad);
+  // Brush strokes along the street.
+  float stroke = roadNoise(vec2(along * 0.16, across * 3.5 + vRoad.z * 31.0)) * 0.6 + roadNoise(vec2(along * 0.45, across * 8.0 + 3.7)) * 0.4;
+  c *= 1.0 + (stroke - 0.5) * 0.2 * near;
+  // Tyres wear lighter tracks in each lane.
+  float track = smoothstep(0.14, 0.0, abs(abs(across) - 0.62)) + smoothstep(0.1, 0.0, abs(abs(across) - 0.3));
+  c *= 1.0 + 0.05 * track * near;
+  // A cooler, darker gutter along each edge.
+  c *= mix(vec3(1.0), vec3(0.84, 0.86, 0.94), smoothstep(0.8, 1.0, abs(across)));
+  // Now and then a darker patch where the street was mended.
+  vec2 cell = vec2(floor(along / 11.0), floor((across + 1.0) * 1.5));
+  if (roadHash(cell + vRoad.z * 97.0) < 0.07) {
+    vec2 f = vec2(fract(along / 11.0), fract((across + 1.0) * 1.5));
+    float inside = step(0.18, f.x) * step(f.x, 0.72) * step(0.15, f.y) * step(f.y, 0.85);
+    c *= mix(1.0, 0.86, inside * (0.4 + 0.6 * near));
+  }
+  diffuseColor.rgb = c;
+}`);
+  });
+}
+
+/** Road paint, a little worn in places, with the brush strokes of the storybook finish. */
+function wornPaint(material: THREE.Material): void {
+  paintedFinish(material);
+  patchShader(material, 'worn-paint', (shader) => {
+    roadVaryings(shader);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vRoad;\nvarying vec3 vRoadWorld;\n${NOISE}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  float wear = roadNoise(vRoadWorld.xz * 0.9) * roadNoise(vRoadWorld.xz * 0.21 + 5.0);
+  diffuseColor.rgb *= 1.0 - 0.22 * smoothstep(0.25, 0.6, wear);
+}`);
+  });
 }
