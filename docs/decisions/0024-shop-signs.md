@@ -42,4 +42,5 @@ words. Two shop fronts were also wrong:
 - Every named shop can be found by its sign, as it can in town.
 - A sign is only as right as OpenStreetMap's name and address. Fixing a name there fixes the sign
   the next time the map data is fetched.
-- The signs aren't lit at night yet.
+- After dark the letters' faces glow warm, as if lit from inside, the same way the lamps on the
+  hand-made landmarks glow (they are marked LAMP for the painted material). Their sides stay painted.

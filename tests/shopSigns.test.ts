@@ -4,6 +4,7 @@ import type { MapBuilding, MapPlace, MapRoad } from '../src/data';
 import type { Point } from '../src/houseKit';
 import { blockStyle, buildBlock, type BlockSite } from '../src/shopKit';
 import { signBoards, textWidth } from '../src/shopSigns';
+import { LAMP } from '../src/paintedAtlas';
 
 /** A 20 × 12 m shop, anticlockwise seen from above (x east, z south), its street to the south. */
 const SHOP: Point[] = [[0, 0], [0, 12], [20, 12], [20, 0]];
@@ -38,6 +39,20 @@ describe('shop signs', () => {
     const added = triangles(signed).filter((t) => !before.has(t));
     expect(added.length).toBe((signed.positions.length - plain.positions.length) / 9);
     expect(added.every((t) => t.split(',').every((v, k) => k % 3 !== 2 || Number(v) >= 12 - 1e-6))).toBe(true);
+  });
+
+  it("lights the letters' faces from inside, so they glow after dark, and nothing else", () => {
+    const plain = buildBlock(site());
+    expect(plain.painted.includes(LAMP)).toBe(false);
+    const signed = buildBlock(site({ names: [{ text: 'Corner Cafe', at: null }] }));
+    const lit = [];
+    for (let t = 0; t < signed.painted.length; t += 3) {
+      if (signed.painted[t] !== LAMP) continue;
+      lit.push([0, 1, 2].map((k) => signed.positions[(t + k) * 3 + 2]));
+    }
+    expect(lit.length).toBeGreaterThan(20);
+    // Every lit triangle is a letter's face: flat, standing out in front of the board.
+    expect(lit.every((zs) => zs.every((z) => z > 12.1 && Math.abs(z - zs[0]) < 1e-6))).toBe(true);
   });
 
   it('gives each shop in a row its own board over its own stretch of the front', () => {
