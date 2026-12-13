@@ -20,6 +20,7 @@ import { pipeline } from 'node:stream/promises';
 import proj4 from 'proj4';
 import { createLazPerf } from 'laz-perf';
 import { AREA, toLocal } from './area.mjs';
+import { findBushes, MIN_BUSH, MAX_BUSH } from './bushes.mjs';
 
 const CACHE = 'tools/.cache/lidar-points';
 const TILE_LIST =
@@ -33,6 +34,8 @@ const FOOT = 0.3048006096012192;
 
 const CELL = 1; // metres
 const MIN_TREE = 3; // metres: anything shorter is a bush, a car or a fence
+/** Bushes letting less of the laser through to the ground than this are evergreens (tools/bushes.mjs). */
+const EVERGREEN_THROUGH = 0.15;
 const NOISE = new Set([7, 18]);
 const GROUND = 2, WATER = 9, BUILDING = 6, BRIDGE = 17;
 
@@ -47,6 +50,9 @@ const top = new Float32Array(cells).fill(-Infinity);
 const hits = new Uint16Array(cells); // non-ground hits
 const layers = new Uint32Array(cells); // which metres above the ground have hits (bit n: n to n+1 m up)
 const solid = new Uint8Array(cells); // buildings, water and bridges
+const groundHits = new Uint16Array(cells);
+const low = new Uint16Array(cells); // hits low enough for a bush (tools/bushes.mjs)...
+const lowMulti = new Uint16Array(cells); // ...and how many of them came back more than once, as through leaves
 
 // ---- Download the tiles ----
 async function tiles() {
@@ -308,7 +314,7 @@ const laz = await createLazPerf();
 let points = 0;
 // First the ground and the tops...
 const firstLook = (at, h, cls) => {
-  if (cls === GROUND) { if (h < ground[at]) ground[at] = h; return; }
+  if (cls === GROUND) { if (h < ground[at]) ground[at] = h; if (groundHits[at] < 65535) groundHits[at]++; return; }
   if (cls === WATER || cls === BUILDING || cls === BRIDGE) { solid[at] = 1; return; }
   if (h > top[at]) top[at] = h;
   if (hits[at] < 65535) hits[at]++;
@@ -319,10 +325,14 @@ for (const [i, file] of files.entries()) {
 }
 fillGround();
 // ...then, knowing both, what's in between.
-const secondLook = (at, h, cls) => {
+const secondLook = (at, h, cls, returns) => {
   if (cls === GROUND) return;
-  const metre = Math.floor(h - ground[at]);
+  const up = h - ground[at];
+  const metre = Math.floor(up);
   if (metre >= 0) layers[at] |= 1 << Math.min(31, metre);
+  if (cls === WATER || cls === BUILDING || cls === BRIDGE || up < MIN_BUSH / 2 || up >= MAX_BUSH || low[at] === 65535) return;
+  low[at]++;
+  if (returns > 1) lowMulti[at]++;
 };
 for (const [i, file] of files.entries()) {
   await readTile(laz, file, secondLook);
@@ -347,8 +357,29 @@ await writeFile('public/data/trees.json', JSON.stringify({
 const ever = trees.filter(evergreen).length;
 console.log(`${trees.length} trees (${found.length - trees.length} over roads or too thin left out), ${ever} evergreen, ${trees.length - ever} leafy, from ${files.length} tiles`);
 
+// The bushes and hedges (tools/bushes.mjs).
+const bushes = findBushes({ cols, rows, minX, minZ, ground, top, solid, low, lowMulti, groundHits, canopy: chm, road });
+// Evergreen shrubs are dense all year: hardly any of the laser gets through them to the ground.
+const evergreenBush = (b) => b.through < EVERGREEN_THROUGH;
+await writeFile('public/data/bushes.json', JSON.stringify({
+  source: `USGS 3DEP lidar point cloud, project ${PROJECT} (flown Sept–Dec 2024)`,
+  fields: 'x, z (m, as in map.json), height (m), radius (m), evergreen (1) or leafy (0)',
+  bushes: bushes.flatMap((b) => [b.x, b.z, round1(b.height), round1(b.radius), evergreenBush(b) ? 1 : 0]),
+}));
+const everBushes = bushes.filter(evergreenBush).length;
+console.log(`${bushes.length} bushes, ${everBushes} evergreen, ${bushes.length - everBushes} leafy`);
+if (process.argv.includes('--bush-stats')) {
+  const hist = (key, step) => {
+    const counts = new Map();
+    for (const b of bushes) { const k = Math.floor(b[key] / step) * step; counts.set(k, (counts.get(k) ?? 0) + 1); }
+    console.log(key, [...counts].sort((p, q) => p[0] - q[0]).map(([k, n]) => `${k.toFixed(2)}:${n}`).join(' '));
+  };
+  hist('height', 0.25); hist('radius', 0.25); hist('through', 0.05);
+}
+
 // `--picture=x,z,metres` draws a square (400 m unless given) around a spot for checking by eye
-// (tools/.cache/trees-check.png): tree height in grey, buildings dark, each found tree a cross with a ring as wide as its crown (white for evergreens, black for leafy trees).
+// (tools/.cache/trees-check.png): tree height in grey, buildings dark, each found tree a cross with a ring as wide as its crown (white for evergreens, black for leafy trees),
+// and each bush a small ring.
 const picture = process.argv.find((a) => a.startsWith('--picture='));
 if (picture) {
   const { toPng } = await import('./terrain-codec.mjs');
@@ -369,6 +400,14 @@ if (picture) {
     }
     for (let d = -2; d <= 2; d++) for (const [px, py] of [[x + d, y], [x, y + d]]) {
       if (px >= 0 && py >= 0 && px < size && py < size) img[py * size + px] = evergreen(t) ? 255 : 230;
+    }
+  }
+  // Each bush a small ring (white for evergreens, mid grey for leafy ones).
+  for (const b of bushes) {
+    const x = (b.x - cx + metres / 2) / k, y = (b.z - cz + metres / 2) / k;
+    for (let a = 0; a < 24; a++) {
+      const px = Math.round(x + Math.cos(a / 24 * 6.283) * b.radius / k), py = Math.round(y + Math.sin(a / 24 * 6.283) * b.radius / k);
+      if (px >= 0 && py >= 0 && px < size && py < size) img[py * size + px] = evergreenBush(b) ? 255 : 150;
     }
   }
   await writeFile('tools/.cache/trees-check.png', await toPng(img, size));

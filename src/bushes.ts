@@ -1,0 +1,140 @@
+import * as THREE from 'three';
+import type { GroundPainter } from './ground';
+import { seededRandom } from './random';
+import { paintedFinish } from './storybook';
+import { bareInWinter, bareShadows } from './bareTrees';
+import { evenlyThinned } from './water';
+import type { Season } from './seasons';
+
+/**
+ * Pullman's real bushes and hedges (decision 0023), found in the 2024 USGS
+ * lidar survey by `tools/fetch-trees.mjs`: low, leafy things between half a
+ * metre and three metres tall that the laser passed through the way it passes
+ * through leaves (a car or a roof stops it dead). Each is drawn where the
+ * survey found it, as tall and as wide as it measured, as a rounded storybook
+ * clump that the seasons colour like the trees.
+ */
+
+/** `public/data/bushes.json`, as written by `tools/fetch-trees.mjs`. */
+export interface BushData {
+  source: string;
+  /** Five numbers per bush: x, z, height (m), radius (m), evergreen (1) or leafy (0). */
+  bushes: number[];
+}
+
+/** Where one bush stands (x, z on the ground at height y), how big it is, and a random shade and turn. */
+export interface BushSpot { x: number; z: number; y: number; height: number; radius: number; evergreen: boolean; shade: number; turn: number }
+
+/** Leafy shrubs through the year: spring has a few in flower (lilac, spirea); in autumn the burning bushes go red among yellowing snowberry and rose. */
+export const BUSH_COLOURS: Record<Season, string[]> = {
+  spring: ['#8fc462', '#9fcf6c', '#82b85a', '#a9d27a', '#93c068', '#c4a6d8', '#f0e2ea'],
+  summer: ['#5f8f4a', '#6e9c52', '#57844a', '#7aa45a', '#668f4c'],
+  fall: ['#c9402f', '#d65a32', '#d99a3a', '#a88a3c', '#8c9a4a', '#6f9150', '#b8343a', '#c4a046'],
+  // Bare twigs, grey-brown, a few with the red stems of dogwood.
+  winter: ['#7a6a60', '#85746a', '#6f6259', '#8b5a4a'],
+};
+/** Junipers, yews and arborvitae: dark green all year. */
+const EVERGREEN: string[] = ['#3f6b45', '#4a7650', '#386041', '#52805a'];
+export const EVERGREEN_BUSH_COLOURS: Record<Season, string[]> = { spring: EVERGREEN, summer: EVERGREEN, fall: EVERGREEN, winter: EVERGREEN };
+
+/** The bushes in the file, standing on the ground, each with a shade and turn from the seeded generator. */
+export function bushSpots(data: BushData, groundAt: (x: number, z: number) => number): BushSpot[] {
+  const rand = seededRandom(4321);
+  const spots: BushSpot[] = [];
+  for (let i = 0; i + 4 < data.bushes.length; i += 5) {
+    const [x, z, height, radius, evergreen] = data.bushes.slice(i, i + 5);
+    spots.push({ x, z, y: groundAt(x, z), height, radius, evergreen: evergreen === 1, shade: rand(), turn: rand() * Math.PI * 2 });
+  }
+  return spots;
+}
+
+/**
+ * A leafy shrub a metre tall and two across (the bushes are sized from it):
+ * three rounded masses of leaves, the biggest in the middle, painted lighter
+ * on top and cooler underneath.
+ */
+export function shrubShape(): THREE.BufferGeometry {
+  const main = new THREE.IcosahedronGeometry(0.72, 0).scale(1, 0.95, 1).translate(0.05, 0.52, 0);
+  const left = new THREE.IcosahedronGeometry(0.52, 0).scale(1, 0.9, 1).rotateY(0.8).translate(-0.48, 0.4, 0.22);
+  const right = new THREE.IcosahedronGeometry(0.48, 0).scale(1, 0.9, 1).rotateY(2.1).translate(0.42, 0.36, -0.3);
+  return fitAndPaint(merge([main, left, right]));
+}
+
+/** An evergreen shrub, a metre tall and two across: one dense, rounded dome. */
+export function evergreenShape(): THREE.BufferGeometry {
+  return fitAndPaint(merge([new THREE.IcosahedronGeometry(0.8, 1).scale(1, 0.75, 1).translate(0, 0.5, 0)]));
+}
+
+/** The bushes, both kinds, with what the seasons need to recolour them (see `Seasons`). */
+export interface Shrubbery {
+  group: THREE.Group;
+  kinds: { leafy: boolean; crowns: THREE.InstancedMesh; shades: number[]; matrices: Float32Array; colours: Record<Season, string[]> }[];
+}
+
+/** Draws the bushes. `max` limits how many on slower devices: they thin out evenly, not from one side of town. */
+export function plantBushes(spots: readonly BushSpot[], ground: GroundPainter, max: number): Shrubbery {
+  const kept = evenlyThinned(spots, max);
+  for (const b of kept) ground.shadowAt(b.x, b.z, b.radius * 0.9, b.height);
+  const group = new THREE.Group();
+  group.name = 'bushes';
+  const leafyMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const evergreenMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  paintedFinish(leafyMaterial);
+  paintedFinish(evergreenMaterial);
+  // Leafy bushes lose their leaves in winter, as the leafy trees do (decision 0022).
+  bareInWinter(leafyMaterial);
+  const kinds = [
+    { leafy: true, shape: shrubShape(), material: leafyMaterial, colours: BUSH_COLOURS, bushes: kept.filter((b) => !b.evergreen) },
+    { leafy: false, shape: evergreenShape(), material: evergreenMaterial, colours: EVERGREEN_BUSH_COLOURS, bushes: kept.filter((b) => b.evergreen) },
+  ].map(({ leafy, shape, material, colours, bushes }) => {
+    const crowns = new THREE.InstancedMesh(shape, material, bushes.length);
+    crowns.name = leafy ? 'leafy-bushes' : 'evergreen-bushes';
+    if (leafy) bareShadows(crowns);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), colour = new THREE.Color();
+    bushes.forEach((b, i) => {
+      q.setFromAxisAngle(up, b.turn);
+      m.compose(new THREE.Vector3(b.x, b.y, b.z), q, new THREE.Vector3(b.radius, b.height, b.radius));
+      crowns.setMatrixAt(i, m);
+      crowns.setColorAt(i, colour.set(colours.summer[Math.floor(((b.shade * 7.31) % 1) * colours.summer.length)]));
+    });
+    crowns.instanceMatrix.needsUpdate = true;
+    group.add(crowns);
+    return { leafy, crowns, shades: bushes.map((b) => b.shade), matrices: new Float32Array(crowns.instanceMatrix.array), colours };
+  });
+  return { group, kinds };
+}
+
+/** Sizes a shape to stand on the ground (y = 0), a unit tall and a unit out from its middle, then paints its light. */
+function fitAndPaint(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
+  geometry.computeBoundingBox();
+  const box = geometry.boundingBox!;
+  const reach = Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z);
+  geometry.translate(0, -box.min.y, 0).scale(1 / reach, 1 / (box.max.y - box.min.y), 1 / reach);
+  // Lighter on top, level faces as they are, cool and dark underneath.
+  const p = geometry.getAttribute('position');
+  const colours = new Float32Array(p.count * 3);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const top = [1.02, 1, 0.9], side = [0.86, 0.88, 0.88], under = [0.56, 0.62, 0.74];
+  for (let i = 0; i < p.count; i += 3) {
+    a.fromBufferAttribute(p, i);
+    b.fromBufferAttribute(p, i + 1);
+    c.fromBufferAttribute(p, i + 2);
+    const facing = b.clone().sub(a).cross(c.clone().sub(a)).normalize().y;
+    const [from, to, t] = facing >= 0 ? [side, top, facing] : [side, under, -facing];
+    for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) colours[(i + k) * 3 + j] = from[j] + (to[j] - from[j]) * t;
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const positions: number[] = [];
+  for (const part of parts) {
+    const flat = part.index ? part.toNonIndexed() : part;
+    positions.push(...(flat.getAttribute('position').array as Float32Array));
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  return geometry;
+}
