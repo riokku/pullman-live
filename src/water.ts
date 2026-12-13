@@ -6,6 +6,7 @@ import { seededRandom } from './random';
 import { densify } from './ribbons';
 import { SNOW_UNIFORM, type Season } from './seasons';
 import { patchShader } from './shaderPatch';
+import { paintedFinish } from './storybook';
 import type { Terrain } from './terrain';
 
 /**
@@ -318,19 +319,42 @@ uniform float uFlowSpeed;
 uniform vec3 uDeep;
 uniform vec3 uShallow;
 uniform vec3 uIce;
-uniform vec3 uIceDeep;`)
+uniform vec3 uIceDeep;
+float waterHash(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+float waterNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(waterHash(i), waterHash(i + vec2(1.0, 0.0)), f.x),
+             mix(waterHash(i + vec2(0.0, 1.0)), waterHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 {
   // 0 at the bank, 1 mid-stream (ponds are all "mid-stream").
   float middle = vHalf > 0.0 ? clamp(1.0 - abs(vFlow.x) / vHalf, 0.0, 1.0) : 1.0;
   float t = uDetailTime;
   vec3 c = mix(uShallow, uDeep, smoothstep(0.05, 0.8, middle));
-  // Ripples drifting downstream; still ponds just shimmer.
-  vec2 q = vHalf > 0.0 ? vec2(vFlow.x * 1.6, vFlow.y * 0.55 - t * uFlowSpeed) : vWaterXZ * 0.5 + vec2(t * 0.08, -t * 0.05);
-  float ripple = sin(q.y * 2.3 + sin(q.x * 1.9 + q.y * 0.5) * 0.8) * (0.6 + 0.4 * sin(q.x * 0.8 - q.y * 0.45 + 1.3));
+  // Painted strokes drifting downstream, long along the flow; still ponds just shimmer.
+  bool stream = vHalf > 0.0;
+  vec2 q = stream ? vec2(vFlow.x, vFlow.y - t * uFlowSpeed) : vWaterXZ + vec2(t * 0.16, -t * 0.1);
   // Fine detail fades out when zoomed far out, where it would only flicker.
   float near = 1.0 - smoothstep(0.35, 1.2, fwidth(vWaterXZ.x) + fwidth(vWaterXZ.y));
-  c = mix(c, c * 1.18 + vec3(0.03, 0.045, 0.045), smoothstep(0.45, 0.95, ripple) * (0.25 + 0.45 * near));
+  // Broad strokes of lighter and darker water...
+  float body = waterNoise(stream ? vec2(q.x * 0.9, q.y * 0.12) : q * 0.12);
+  c *= 0.9 + 0.2 * body;
+  // ...and light dabs of reflected sky on the ripples.
+  float dab = waterNoise(stream ? vec2(q.x * 2.4, q.y * 0.42) : q * vec2(0.55, 0.9)) * 0.7 + waterNoise(stream ? vec2(q.x * 5.0, q.y * 0.9) + 4.1 : q * 1.7 + 4.1) * 0.3;
+  vec3 sky = vec3(0.74, 0.84, 0.82);
+  c = mix(c, sky, smoothstep(0.6, 0.82, dab) * (0.3 + 0.35 * near));
+  // A light line where the water meets its bank: edges catch the light.
+  if (stream) {
+    float rim = smoothstep(0.06, 0.14, middle) * (1.0 - smoothstep(0.16, 0.3, middle));
+    c = mix(c, vec3(0.86, 0.9, 0.82), rim * 0.5);
+  }
   // Glints of sun.
   float glint = sin(vWaterXZ.x * 2.1 + t * 1.7) * sin(vWaterXZ.y * 1.9 - t * 1.3) + sin((vWaterXZ.x - vWaterXZ.y) * 1.3 + t * 2.3) * 0.7;
   c += vec3(0.2, 0.21, 0.2) * smoothstep(1.25, 1.6, glint) * near * middle;
@@ -344,16 +368,39 @@ uniform vec3 uIceDeep;`)
   return material;
 }
 
-/** A clump of brush: two squashed, faceted blobs, about 1 m across, sitting on the ground. */
-function brushShape(): THREE.BufferGeometry {
-  const a = new THREE.IcosahedronGeometry(0.5, 0).scale(1, 0.75, 1).translate(0, 0.3, 0);
-  const b = new THREE.IcosahedronGeometry(0.36, 0).scale(1, 0.8, 1).translate(0.3, 0.24, 0.12);
-  return mergeAll([a, b]);
+/**
+ * A clump of willow brush, about 1.2 m across: three rounded masses of leaves
+ * sitting on the ground, painted lighter on top and cooler underneath (the
+ * seasons colour it, as they do the trees).
+ */
+export function brushShape(): THREE.BufferGeometry {
+  const a = new THREE.IcosahedronGeometry(0.5, 0).scale(1, 0.8, 1).translate(0, 0.34, 0);
+  const b = new THREE.IcosahedronGeometry(0.38, 0).scale(1, 0.85, 1).rotateY(0.7).translate(0.36, 0.26, 0.14);
+  const c = new THREE.IcosahedronGeometry(0.33, 0).scale(1, 0.85, 1).rotateY(1.9).translate(-0.3, 0.22, -0.2);
+  return paintLight(mergeAll([a, b, c]), { top: [1, 0.98, 0.9], side: [0.84, 0.86, 0.86], under: [0.58, 0.64, 0.76] });
 }
 
-/** A boulder: a squashed, faceted rock about 1 m across, a little sunk into the ground. */
-function boulderShape(): THREE.BufferGeometry {
-  return new THREE.DodecahedronGeometry(0.5, 0).scale(1.1, 0.62, 0.9).translate(0, 0.12, 0);
+/** A basalt boulder about 1 m across, a little sunk into the ground: light on top, with a touch of moss, dark and cool beneath. */
+export function boulderShape(): THREE.BufferGeometry {
+  const rock = new THREE.DodecahedronGeometry(0.5, 0).scale(1.1, 0.62, 0.9).translate(0, 0.12, 0);
+  return paintLight(mergeAll([rock]), { top: [1.12, 1.16, 0.98], side: [0.92, 0.92, 0.94], under: [0.62, 0.66, 0.78] });
+}
+
+/** Paints each face by which way it looks: `top` facing up, `side` level, `under` facing down. */
+function paintLight(geometry: THREE.BufferGeometry, light: Record<'top' | 'side' | 'under', [number, number, number]>): THREE.BufferGeometry {
+  const p = geometry.getAttribute('position');
+  const colours = new Float32Array(p.count * 3);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let i = 0; i < p.count; i += 3) {
+    a.fromBufferAttribute(p, i);
+    b.fromBufferAttribute(p, i + 1);
+    c.fromBufferAttribute(p, i + 2);
+    const up = b.clone().sub(a).cross(c.clone().sub(a)).normalize().y;
+    const [from, to, t] = up >= 0 ? [light.side, light.top, up] : [light.side, light.under, -up];
+    for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) colours[(i + k) * 3 + j] = from[j] + (to[j] - from[j]) * t;
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+  return geometry;
 }
 
 function mergeAll(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
@@ -370,7 +417,9 @@ function mergeAll(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
 
 /** Instanced clumps (brush or boulders) at their spots, standing on the ground. */
 function plantSpots(shape: THREE.BufferGeometry, spots: readonly BankSpot[], terrain: Terrain, colours: readonly string[], name: string): THREE.InstancedMesh {
-  const mesh = new THREE.InstancedMesh(shape, new THREE.MeshLambertMaterial({ flatShading: true }), spots.length);
+  const material = new THREE.MeshLambertMaterial({ flatShading: true, vertexColors: true });
+  paintedFinish(material);
+  const mesh = new THREE.InstancedMesh(shape, material, spots.length);
   mesh.name = name;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), colour = new THREE.Color();
   spots.forEach((s, i) => {
