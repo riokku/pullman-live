@@ -66,6 +66,8 @@ Two PCs work on this. **Before starting, `git fetch` and check `main` and the op
 
 When this was written, all three were open and waiting for Chris to merge them. They merge cleanly in any order (checked with `git merge-tree`).
 
+**The churches and civic buildings are painted** in the storybook style (13 December): the 17 from PR #239 plus the BellTower Event Venue, Community Congregational, Emmanuel Baptist, Living Faith Fellowship, Pullman Adventist, Presbyterian, St. James Episcopal, Trinity Lutheran and Sacred Heart Catholic churches, with `brick_hall.py`. Pictures are in `docs/screenshots/painted-churches-civic/`.
+
 **Batch B is painted** in the storybook style (13 December): Nye Street Professional Building, Palouse Treasures, Enterprise, Nuevo Vallarta, Pizza Hut, Apex Cannabis, Jack in the Box, McDonald's (Stadium Way), Taco Bell, Starbucks (Stadium Way) and Pullman Family Medicine, with `brick_hall.py` and `SHOPFRONTS=1`. Golden Teriyaki was already painted with downtown. Pictures are in `docs/screenshots/painted-grand-shops/`.
 
 **The Greek houses are painted** in the storybook style (13 December): all 36 fraternity and sorority houses on College Hill, with `brick_hall.py`. Pictures are in `docs/screenshots/painted-greek-houses/`.
