@@ -656,8 +656,22 @@ export const SUNNYSIDE_HILL: readonly Point[] = [
   [-437, 1590], [-577, 1116], [-639, 843], [-674, 645], [-667, 603], [-650, 571],
 ];
 
+/**
+ * College Hill, between downtown and the WSU campus: east of North Grand Avenue, inside NE
+ * Stadium Way, north of downtown's blocks (NE Olsen and Palouse Streets) and East Main Street.
+ * Its campus side follows NE Cougar Way, NE B Street and NE Spokane Street, so the campus's own
+ * buildings stay out, and the Greek houses along B, C and D Streets are in.
+ */
+export const COLLEGE_HILL: readonly Point[] = [
+  [-266, -25], [-228, -83], [-194, -171], [-178, -199], [0, -426], [95, -535], [118, -568], [320, -969], [1012, -625],
+  [1071, -606], [1192, -580], [1233, -567], [1286, -537], [1333, -486], [1270, -408], [1157, -301], [1140, -287], [1098, -267],
+  [1035, -257], [696, -276], [690, -153], [696, -125], [656, -119], [622, 329], [624, 346], [632, 363], [746, 447],
+  [761, 471], [765, 485], [701, 513], [592, 405], [258, 174], [227, 160], [187, 151], [153, 152], [60, 166],
+  [60, -25],
+];
+
 /** The neighbourhoods whose houses are built as storybook houses. */
-const STORYBOOK_STREETS: readonly (readonly Point[])[] = [PIONEER_HILL, SUNNYSIDE_HILL];
+const STORYBOOK_STREETS: readonly (readonly Point[])[] = [PIONEER_HILL, SUNNYSIDE_HILL, COLLEGE_HILL];
 
 /** Each neighbourhood's bounds (west, north, east, south), to rule out most of the town quickly. */
 const STREET_BOUNDS = STORYBOOK_STREETS.map((area) => [
