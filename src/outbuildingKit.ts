@@ -8,11 +8,13 @@ import { seededRandom } from './random';
  * The plain outbuildings of Pullman's apartment complexes, built in code from their real
  * outlines like the storybook houses (decision 0017): open carports (a ribbed metal roof on
  * posts), canopies (a flat roof on posts, such as a filling station's) and rows of self-storage
- * units (low walls lined with roll-up doors under a ribbed metal roof). Painted with tiles of
- * the shared sheet, with the painted light in the vertex colours.
+ * units (low walls lined with roll-up doors under a ribbed metal roof). Since decision 0018 also
+ * the farm and field buildings: steel barns and sheds (ribbed metal walls with a darker band
+ * along the foot, a big door at one end, a low metal roof) and glass greenhouses. Painted with
+ * tiles of the shared sheet, with the painted light in the vertex colours.
  */
 
-export type OutbuildingKind = 'carport' | 'canopy' | 'storage';
+export type OutbuildingKind = 'carport' | 'canopy' | 'storage' | 'barn' | 'greenhouse';
 
 /** Where an outbuilding stands. */
 export interface OutbuildingSite {
@@ -22,8 +24,10 @@ export interface OutbuildingSite {
   base: number;
   ground: number;
   seed: number;
-  /** Its height in the map data (metres), used by canopies. */
+  /** Its height in the map data (metres), used by canopies and barns. */
   height: number;
+  /** Its tag in the map data (a building tagged `barn` is painted barn red). */
+  tag?: string;
 }
 
 /**
@@ -38,12 +42,36 @@ export const STORAGE_YARDS: readonly { outline: readonly Point[]; roofs: readonl
   { outline: [[-1680, 2135], [-1530, 2135], [-1515, 2250], [-1530, 2300], [-1600, 2345], [-1680, 2345]], roofs: ['#eeede6', '#e2e4e2', '#f1eee4', '#4f7f78'] },
 ];
 
-/** Which outbuilding a building is, if any: carports and roofs by their map tag, storage units by where they stand. */
-export function outbuildingKind(kind: string, ring: Point[], shop: boolean): OutbuildingKind | null {
+/**
+ * WSU's farms east of campus (the research farms, barns and greenhouses either side of Grimes
+ * Way and up to Airport Road): their unlabelled and industrial buildings are steel farm buildings.
+ */
+export const WSU_FARMS: readonly Point[] = [
+  [1750, -200], [2500, -200], [2500, 720], [2080, 720], [1750, 450],
+];
+
+/** Tags for farm buildings, sheds and garages, built as steel barns and sheds wherever they are. */
+const BARN_TAGS = new Set(['barn', 'farm_auxiliary', 'shed', 'garage', 'garages']);
+
+/**
+ * Which outbuilding a building is, if any: carports, roofs, greenhouses, barns and sheds by their
+ * map tag, storage units and farm buildings by where they stand.
+ */
+export function outbuildingKind(kind: string, ring: Point[], shop: boolean, name = ''): OutbuildingKind | null {
   if (kind === 'carport') return 'carport';
   if (kind === 'roof') return 'canopy';
-  if (kind === 'yes' && !shop && inStorageYard(ring)) return 'storage';
+  if (kind === 'greenhouse' || (kind === 'university' && /^greenhouse/i.test(name))) return 'greenhouse';
+  if (BARN_TAGS.has(kind)) return 'barn';
+  if (shop || (kind !== 'yes' && kind !== 'industrial')) return null;
+  if (kind === 'yes' && inStorageYard(ring)) return 'storage';
+  if (inWsuFarms(ring)) return 'barn';
   return null;
+}
+
+export function inWsuFarms(ring: Point[]): boolean {
+  const x = ring.reduce((sum, p) => sum + p[0], 0) / ring.length;
+  const z = ring.reduce((sum, p) => sum + p[1], 0) / ring.length;
+  return pointInRing([x, z], WSU_FARMS as Point[]);
 }
 
 export function inStorageYard(ring: Point[]): boolean {
@@ -82,6 +110,8 @@ export function buildOutbuilding(kind: OutbuildingKind, site: OutbuildingSite): 
   const blocks = planned.length > 0 ? planned : [boundingBlock(site.ring)];
   if (kind === 'storage') buildStorage(mesh, site, blocks, random);
   else if (kind === 'carport') buildCarport(mesh, site, blocks, random);
+  else if (kind === 'barn') buildBarn(mesh, site, blocks, random);
+  else if (kind === 'greenhouse') buildGreenhouse(mesh, site, blocks);
   else buildCanopy(mesh, site, blocks, random);
   return out;
 }
@@ -123,9 +153,9 @@ function blockPoint(block: RoofBlock, l: number, s: number, y: number): V3 {
  * A low-pitched ribbed metal roof over a block, its eaves at `eaves`: two slopes, their
  * shadowed undersides, and painted boards along the edges.
  */
-function metalRoof(mesh: Painter, block: RoofBlock, eaves: number, pitch: number, colour: RGB, edge: RGB): void {
+function metalRoof(mesh: Painter, block: RoofBlock, eaves: number, pitch: number, colour: RGB, edge: RGB, maxRise = 1.0): void {
   const hl = block.halfLength + ROOF_OVERHANG, hw = block.halfWidth + ROOF_OVERHANG;
-  const rise = Math.min(block.halfWidth * pitch, 1.0);
+  const rise = Math.min(block.halfWidth * pitch, maxRise);
   const p = (l: number, s: number, y: number) => blockPoint(block, l, s, y);
   const ridge = eaves + rise, edgeY = eaves - (rise * ROOF_OVERHANG) / Math.max(block.halfWidth, 0.5);
   const low = scale(colour, 0.86), high = scale(colour, 1.04, 0.02);
@@ -279,4 +309,170 @@ function door3(mesh: Painter, block: RoofBlock, l: number, s: number, ground: nu
   // The siding tile's lapped boards read as the door's ribs.
   mesh.quad([p(-half, 0.04, ground), p(half, 0.04, ground), p(half, 0.04, top), p(-half, 0.04, top)], [low, low, colour, colour], 'siding',
     [[-half, -ground * 0.5], [half, -ground * 0.5], [half, -top * 0.5], [-half, -top * 0.5]], outward);
+}
+
+/** Steel farm buildings: walls mostly white, cream or pale grey (a few barn red), a darker band along the foot, metal roofs. */
+const BARN_WALLS = ['#f1efe6', '#e6e4dc', '#dcd8cc', '#cfc6b0', '#f1efe6', '#e6e4dc', '#dcd8cc', '#cfc6b0', '#f1efe6', '#a8463a'].map(linear);
+const BARN_RED = linear('#a8463a');
+/** How many of a barn's windows are lit after dark (someone working late, or a yard light). */
+const BARN_LIT = 0.3;
+const BARN_BANDS = ['#5e6b5a', '#7b4a3a', '#6d6d6a', '#3f5a6e', '#8a8378'].map(linear);
+const BARN_ROOFS = ['#eeede6', '#dcdedc', '#c9cccc', '#eeede6', '#5f6f63', '#8a3b32', '#4a5360'].map(linear);
+const BARN_DOORS = ['#eeede6', '#c9cccc', '#7b4a3a', '#5e6b5a'].map(linear);
+/** A barn's roof: rise for each metre of its half-width, and the most it rises (metres). */
+const BARN_PITCH = 0.27;
+const BARN_MAX_RISE = 2.4;
+/** The darker band along the foot of a barn's walls (metres). */
+const BARN_BAND = 1.0;
+
+/**
+ * A steel barn or shed: ribbed metal walls with a darker band along the foot, a big roll-up
+ * door in one end and a walk-in door beside it, a few small windows high on the long walls,
+ * and a low ribbed metal roof.
+ */
+function buildBarn(mesh: Painter, site: OutbuildingSite, blocks: RoofBlock[], random: () => number): void {
+  const wall = site.tag === 'barn' ? BARN_RED : BARN_WALLS[Math.floor(random() * BARN_WALLS.length)];
+  const band = BARN_BANDS[Math.floor(random() * BARN_BANDS.length)];
+  const roof = BARN_ROOFS[Math.floor(random() * BARN_ROOFS.length)];
+  const doorColour = BARN_DOORS[Math.floor(random() * BARN_DOORS.length)];
+  const wallLow = scale(wall, 0.84), wallHigh = scale(wall, 1.02, 0.02);
+  blocks.forEach((block, index) => {
+    const hl = block.halfLength, hw = block.halfWidth;
+    const small = hl * hw * 4 < 60;
+    const rise = Math.min(hw * BARN_PITCH, BARN_MAX_RISE);
+    const eaves = site.ground + (small ? 2.6 : Math.min(7, Math.max(3.4, site.height - rise)));
+    const p = (l: number, s: number, y: number) => blockPoint(block, l, s, y);
+    const corners: Point[] = [[-hl, -hw], [hl, -hw], [hl, hw], [-hl, hw]];
+    for (let i = 0; i < 4; i++) {
+      const [l0, s0] = corners[i], [l1, s1] = corners[(i + 1) % 4];
+      const length = Math.hypot(l1 - l0, s1 - s0);
+      const mid = p((l0 + l1) / 2, (s0 + s1) / 2, 0);
+      const outward: V3 = [mid[0] - block.centre[0], 0, mid[2] - block.centre[1]];
+      // Ribbed metal: the wood tile's planks, half size, standing up the wall.
+      const ribs = (l: number, s: number, y: number, u: number): [V3, Point] => [p(l, s, y), [u * 0.5, -y]];
+      const quad = (y0: number, y1: number, low: RGB, high: RGB, off: number) => {
+        const n = (s: number) => s + Math.sign(s) * off, m = (l: number) => l + Math.sign(l) * off;
+        const [a, ua] = ribs(s0 === s1 ? l0 : m(l0), s0 === s1 ? n(s0) : s0, y0, 0);
+        const [b, ub] = ribs(s0 === s1 ? l1 : m(l1), s0 === s1 ? n(s1) : s1, y0, length);
+        const [c, uc] = ribs(s0 === s1 ? l1 : m(l1), s0 === s1 ? n(s1) : s1, y1, length);
+        const [d, ud] = ribs(s0 === s1 ? l0 : m(l0), s0 === s1 ? n(s0) : s0, y1, 0);
+        mesh.quad([a, b, c, d], [low, low, high, high], 'wood', [ua, ub, uc, ud], outward);
+      };
+      quad(site.base, eaves, wallLow, wallHigh, 0);
+      quad(site.base, site.ground + BARN_BAND, scale(band, 0.8), band, 0.03);
+      if (s0 !== s1) {
+        // An end: the triangle under the roof, and (at the first end of the main block) the doors.
+        const peak = p(l0, 0, eaves + rise);
+        mesh.tri(p(l0, s0, eaves), p(l1, s1, eaves), peak, [wallHigh, wallHigh, wallHigh], 'wood',
+          [[0, -eaves], [length * 0.5, -eaves], [length * 0.25, -eaves - rise]], outward);
+        if (index === 0 && l0 < 0) endDoors(mesh, block, -hl, hw, site.ground, eaves, doorColour, small);
+      } else if (!small && length >= 8) {
+        // Small windows high on the long walls, about every 8 metres.
+        const count = Math.floor(length / 8);
+        for (let k = 0; k < count; k++) {
+          const l = -hl + ((k + 0.5) * length) / count;
+          const centre = p(l, s0 + Math.sign(s0) * 0.01, 0);
+          const dir: Point = [block.along[0], block.along[1]];
+          const out: Point = [outward[0] / (Math.hypot(outward[0], outward[2]) || 1), outward[2] / (Math.hypot(outward[0], outward[2]) || 1)];
+          mesh.window([centre[0], centre[2]], dir, out, 1.0, eaves - 1.5, 0.8, scale(wall, 1.05), random() < BARN_LIT);
+        }
+      }
+    }
+    metalRoof(mesh, block, eaves, BARN_PITCH, roof, scale(wall, 1.0), BARN_MAX_RISE);
+  });
+}
+
+/** A barn's end doors: a big roll-up door in the middle (a garage door on a small shed) and a walk-in door beside it. */
+function endDoors(mesh: Painter, block: RoofBlock, l: number, hw: number, ground: number, eaves: number, colour: RGB, small: boolean): void {
+  const outward: Point = [-block.along[0], -block.along[1]];
+  const dir: Point = [-block.across[0], -block.across[1]];
+  const at = (s: number): Point => {
+    const q = blockPoint(block, l, s, 0);
+    return [q[0], q[2]];
+  };
+  const width = small ? Math.min(2.6, hw * 2 - 0.6) : Math.min(4.8, hw * 2 * 0.5);
+  const height = small ? Math.min(2.2, eaves - ground - 0.3) : Math.min(4.2, eaves - ground - 0.5);
+  if (width < 1.2 || height < 1.6) return;
+  const frame = scale(colour, 0.6);
+  mesh.panel(at(0), dir, outward, 0.03, width / 2 + 0.1, ground, ground + height + 0.12, frame, 'trim');
+  // The siding tile's lapped boards read as the door's ribs.
+  mesh.panel(at(0), dir, outward, 0.05, width / 2, ground, ground + height, colour, 'siding');
+  const walk = width / 2 + 1.0;
+  if (!small && walk + 0.6 < hw) {
+    mesh.panel(at(walk), dir, outward, 0.03, 0.55, ground, ground + 2.25, frame, 'trim');
+    mesh.panel(at(walk), dir, outward, 0.05, 0.45, ground, ground + 2.1, scale(colour, 0.7), 'wood');
+  }
+}
+
+/** Greenhouse glass (painted plainly, so it never glows like a lit window) and its white frames. */
+const GREENHOUSE_GLASS = linear('#d3e3dc');
+const GREENHOUSE_FRAME = linear('#f7f5ee');
+const KNEE_WALL = linear('#b9b4a8');
+/** A greenhouse's walls, the low wall at their foot, and the width of one span of its roof (metres). */
+const GREENHOUSE_EAVES = 2.8;
+const KNEE = 0.6;
+const SPAN = 7;
+
+/**
+ * A glass greenhouse: a low wall at the foot, glass walls with white frames every 3 metres, and
+ * a glass roof; a wide one has several spans side by side, each with its own ridge.
+ */
+function buildGreenhouse(mesh: Painter, site: OutbuildingSite, blocks: RoofBlock[]): void {
+  const eaves = site.ground + GREENHOUSE_EAVES;
+  const glassLow = scale(GREENHOUSE_GLASS, 0.9), glassHigh = scale(GREENHOUSE_GLASS, 1.05);
+  for (const block of blocks) {
+    const hl = block.halfLength, hw = block.halfWidth;
+    const p = (l: number, s: number, y: number) => blockPoint(block, l, s, y);
+    const spans = Math.max(1, Math.round((hw * 2) / SPAN));
+    const span = (hw * 2) / spans;
+    const rise = span * 0.4;
+    const corners: Point[] = [[-hl, -hw], [hl, -hw], [hl, hw], [-hl, hw]];
+    for (let i = 0; i < 4; i++) {
+      const [l0, s0] = corners[i], [l1, s1] = corners[(i + 1) % 4];
+      const length = Math.hypot(l1 - l0, s1 - s0);
+      const mid = p((l0 + l1) / 2, (s0 + s1) / 2, 0);
+      const outward: V3 = [mid[0] - block.centre[0], 0, mid[2] - block.centre[1]];
+      const out2: Point = [outward[0] / (Math.hypot(outward[0], outward[2]) || 1), outward[2] / (Math.hypot(outward[0], outward[2]) || 1)];
+      const dir: Point = [(p(l1, s1, 0)[0] - p(l0, s0, 0)[0]) / length, (p(l1, s1, 0)[2] - p(l0, s0, 0)[2]) / length];
+      const knee = site.ground + KNEE;
+      mesh.quad([p(l0, s0, site.base), p(l1, s1, site.base), p(l1, s1, knee), p(l0, s0, knee)], [scale(KNEE_WALL, 0.8), scale(KNEE_WALL, 0.8), KNEE_WALL, KNEE_WALL], 'stone',
+        [[0, -site.base], [length, -site.base], [length, -knee], [0, -knee]], outward);
+      mesh.quad([p(l0, s0, knee), p(l1, s1, knee), p(l1, s1, eaves), p(l0, s0, eaves)], [glassLow, glassLow, glassHigh, glassHigh], 'trim',
+        [[0, -knee], [length, -knee], [length, -eaves], [0, -eaves]], outward);
+      // White frames up the wall, about every 3 metres.
+      const bars = Math.max(1, Math.round(length / 3));
+      for (let k = 0; k <= bars; k++) {
+        const t = (k / bars) * length;
+        const at: Point = [p(l0, s0, 0)[0] + dir[0] * t, p(l0, s0, 0)[2] + dir[1] * t];
+        mesh.panel(at, dir, out2, 0.03, 0.06, knee, eaves, GREENHOUSE_FRAME, 'trim');
+      }
+      if (s0 !== s1) {
+        // An end: a glass gable for each span.
+        for (let j = 0; j < spans; j++) {
+          const a = -hw + j * span, b = a + span;
+          const sa = s0 < 0 ? a : -a, sb = s0 < 0 ? b : -b;
+          mesh.tri(p(l0, sa, eaves), p(l0, sb, eaves), p(l0, (sa + sb) / 2, eaves + rise), [glassHigh, glassHigh, glassHigh], 'trim',
+            [[0, -eaves], [span, -eaves], [span / 2, -eaves - rise]], outward);
+        }
+      }
+    }
+    for (let j = 0; j < spans; j++) {
+      const a = -hw + j * span, c = a + span / 2, b = a + span;
+      const slope = Math.hypot(span / 2, rise);
+      for (const [edge, side] of [[a, -1], [b, 1]] as const) {
+        const e0 = p(-hl, edge, eaves), e1 = p(hl, edge, eaves), r1 = p(hl, c, eaves + rise), r0 = p(-hl, c, eaves + rise);
+        mesh.quad([e0, e1, r1, r0], [glassLow, glassLow, glassHigh, glassHigh], 'trim',
+          [[-hl, slope], [hl, slope], [hl, 0], [-hl, 0]], [block.across[0] * side, 1, block.across[1] * side]);
+        // Frames down the slope, every 3 metres, and along the ridge.
+        const bars = Math.max(1, Math.round((hl * 2) / 3));
+        for (let k = 0; k <= bars; k++) {
+          const l = -hl + (k / bars) * hl * 2;
+          const w = 0.06;
+          mesh.quad([lower(p(l - w, edge, eaves), -0.03), lower(p(l + w, edge, eaves), -0.03), lower(p(l + w, c, eaves + rise), -0.03), lower(p(l - w, c, eaves + rise), -0.03)],
+            [GREENHOUSE_FRAME, GREENHOUSE_FRAME, GREENHOUSE_FRAME, GREENHOUSE_FRAME], 'trim', [[0, 0], [0.12, 0], [0.12, slope], [0, slope]],
+            [block.across[0] * side, 1, block.across[1] * side]);
+        }
+      }
+    }
+  }
 }

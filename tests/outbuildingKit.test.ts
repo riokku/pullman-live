@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { complexBuildings } from '../src/buildings';
 import type { MapBuilding } from '../src/data';
 import type { Point } from '../src/houseKit';
-import { boundingBlock, buildOutbuilding, outbuildingKind, STORAGE_YARDS } from '../src/outbuildingKit';
+import { boundingBlock, buildOutbuilding, outbuildingKind, STORAGE_YARDS, WSU_FARMS } from '../src/outbuildingKit';
 import { SWATCH_BASE, SWATCHES } from '../src/paintedSheet';
 
 /** A 30 × 6 m row, anticlockwise seen from above (x east, z south): long walls face north and south. */
@@ -56,6 +56,41 @@ describe('outbuilding kit', () => {
     expect(doors.filter(([, z]) => z > 3).length).toBe(10);
     // Low walls under a gently pitched roof.
     expect(Math.max(...heights(mesh))).toBeLessThan(4.2);
+  });
+
+  it('builds farm buildings, sheds and garages as barns, and greenhouses by their tag or name', () => {
+    for (const tag of ['barn', 'farm_auxiliary', 'shed', 'garage', 'garages']) expect(outbuildingKind(tag, ROW, false)).toBe('barn');
+    expect(outbuildingKind('greenhouse', ROW, false)).toBe('greenhouse');
+    expect(outbuildingKind('university', ROW, false, 'Greenhouse')).toBe('greenhouse');
+    expect(outbuildingKind('university', ROW, false, 'Murrow Hall')).toBeNull();
+    const [x, z] = [(WSU_FARMS[0][0] + WSU_FARMS[1][0]) / 2, 100];
+    const onFarm: Point[] = ROW.map(([a, b]) => [x + a, z + b]);
+    expect(outbuildingKind('yes', onFarm, false)).toBe('barn');
+    expect(outbuildingKind('industrial', onFarm, false)).toBe('barn');
+    expect(outbuildingKind('yes', onFarm, true)).toBeNull();
+    expect(outbuildingKind('retail', onFarm, false)).toBeNull();
+  });
+
+  it('gives a barn a big door at one end and a low roof', () => {
+    const barn: Point[] = [[0, 0], [0, 14], [30, 14], [30, 0]];
+    const mesh = buildOutbuilding('barn', { ring: barn, base: -0.6, ground: 0, seed: 7, height: 6.5 });
+    const doors = tileQuads(mesh, 'siding');
+    expect(doors.length).toBe(1);
+    // At one end of the barn (x = 0 or 30), in the middle of it.
+    expect(Math.min(Math.abs(doors[0][0]), Math.abs(doors[0][0] - 30))).toBeLessThan(0.5);
+    const top = Math.max(...heights(mesh));
+    expect(top).toBeGreaterThan(5);
+    expect(top).toBeLessThan(6.5 + 0.5);
+  });
+
+  it('gives a wide greenhouse several glass spans, each with its own ridge', () => {
+    const wide: Point[] = [[0, 0], [0, 21], [30, 21], [30, 0]];
+    const mesh = buildOutbuilding('greenhouse', { ring: wide, base: -0.6, ground: 0, seed: 7, height: 7 });
+    const ys = heights(mesh);
+    const ridge = Math.max(...ys);
+    expect(ridge).toBeCloseTo(2.8 + 7 * 0.4, 1);
+    // No glass is painted with the glass tile, so the greenhouse never glows like a lit window.
+    expect(tileQuads(mesh, 'glass').length).toBe(0);
   });
 
   it('fits a rectangle round an odd outline', () => {
