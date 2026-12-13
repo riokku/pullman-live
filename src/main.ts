@@ -43,7 +43,6 @@ import { buildStreetNames } from './streetNames';
 import { AmbientLife } from './ambient';
 import { loadPropModels } from './drive/propModels';
 import { loadTrafficLooks } from './trafficCars';
-import { loadPeopleLooks } from './peopleModels';
 import { Birds, DETAIL_TIME } from './details';
 import { buildWaterways } from './water';
 import { bushSpots, plantBushes, type BushData } from './bushes';
@@ -212,8 +211,6 @@ async function start(): Promise<void> {
       bridgesBuilt.then(() => life.useBridges(bridges)).catch(() => {});
       loadTrafficLooks().then((looks) => life.dressCars(looks))
         .catch((err: unknown) => console.error('The traffic car models could not load; keeping the simple shapes', err));
-      loadPeopleLooks().then((looks) => life.dressPeople(looks))
-        .catch((err: unknown) => console.error('The people models could not load; keeping the simple shapes', err));
     },
     () => {
       // Birds circling overhead by day.
