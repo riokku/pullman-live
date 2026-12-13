@@ -93,10 +93,10 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
     const { minGround, maxGround, gable, eaves, plan, storeys } = wallTop(building, ring, family, terrain, shops.has(index), inComplex);
     const base = minGround - 0.6;
 
-    // Carports, canopies and storage units are built by the outbuilding kit (decision 0017).
-    const outbuilding = outbuildingKind(building.k, ring, shops.has(index));
+    // Carports, canopies, storage units, barns, sheds and greenhouses are built by the outbuilding kit (decisions 0017 and 0018).
+    const outbuilding = outbuildingKind(building.k, ring, shops.has(index), building.n);
     if (outbuilding) {
-      const shed = buildOutbuilding(outbuilding, { ring, base, ground: maxGround, seed, height: building.h });
+      const shed = buildOutbuilding(outbuilding, { ring, base, ground: maxGround, seed, height: building.h, tag: building.k });
       addPainted(shed);
       return;
     }
@@ -171,6 +171,13 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
   return { mesh, triangleOwner: new Uint32Array(owners), ranges, usesSheet: painted.some((mark) => mark > 0) };
 }
 
+/**
+ * Buildings the map data tags as houses are storybook houses wherever they stand, out in the
+ * country too (decision 0018). Unlabelled ones only in the storybook neighbourhoods, where they are
+ * nearly all houses; elsewhere they might be shops.
+ */
+const TAGGED_HOUSES = new Set(['house', 'detached', 'semidetached_house']);
+
 /** How high a storybook house's ground floor stands above the highest ground under it (metres). */
 const HOUSE_FLOOR = 0.25;
 /** A storybook house's walls are at least this tall above the highest ground under it (metres). */
@@ -223,7 +230,7 @@ function wallTop(building: MapBuilding, ring: [number, number][], family: Return
     minGround = Math.min(minGround, g);
     maxGround = Math.max(maxGround, g);
   }
-  if (family === 'house' && building.h < 12 && !shop && inStorybookStreets(ring)) {
+  if (family === 'house' && building.h < 12 && !shop && (inStorybookStreets(ring) || TAGGED_HOUSES.has(building.k))) {
     // About one in five has a hipped roof all round.
     const plan = planRoof(ring, hashString(`hip:${building.p.slice(0, 4).join(',')}`) % 5 === 0);
     const eaves = Math.max(minGround + building.h - plan.rise, maxGround + HOUSE_MIN_EAVES);
