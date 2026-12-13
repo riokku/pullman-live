@@ -66,7 +66,11 @@ Two PCs work on this. **Before starting, `git fetch` and check `main` and the op
 
 When this was written, all three were open and waiting for Chris to merge them. They merge cleanly in any order (checked with `git merge-tree`).
 
+**The churches and civic buildings are painted** in the storybook style (13 December): the 17 from PR #239 plus the BellTower Event Venue, Community Congregational, Emmanuel Baptist, Living Faith Fellowship, Pullman Adventist, Presbyterian, St. James Episcopal, Trinity Lutheran and Sacred Heart Catholic churches, with `brick_hall.py`. Pictures are in `docs/screenshots/painted-churches-civic/`.
+
 **Batch B is painted** in the storybook style (13 December): Nye Street Professional Building, Palouse Treasures, Enterprise, Nuevo Vallarta, Pizza Hut, Apex Cannabis, Jack in the Box, McDonald's (Stadium Way), Taco Bell, Starbucks (Stadium Way) and Pullman Family Medicine, with `brick_hall.py` and `SHOPFRONTS=1`. Golden Teriyaki was already painted with downtown. Pictures are in `docs/screenshots/painted-grand-shops/`.
+
+**The Greek houses are painted** in the storybook style (13 December): all 36 fraternity and sorority houses on College Hill, with `brick_hall.py`. Pictures are in `docs/screenshots/painted-greek-houses/`.
 
 ## Next: shops batch C (21 buildings)
 
@@ -102,6 +106,8 @@ Map x, z are the outline's rough centre. The exact centre for the `LANDMARKS` ro
 
 - **For the apartment family:** Emerald Downs (Maintenance, Office, Mailboxes), Pimlico (Maintenance Building, Office & Mailboxes), Pine Ridge AA–EE, "Leasing Office", "Office" and Pullman Guest Suite.
 - **Not sorted yet, ask Chris:** Farm House, Washington State Crop Improvement Association, Greenhouse, Scott-Coman Hall and "The Land".
+
+**The shops and hotels are painted** in the storybook style (13 December): Walmart, Safeway, Rosauers, Planet Fitness, Village Centre Cinemas, Les Schwab, Gesa Credit Union, Beasley Realty, Esser Sandberg Boyd, the Chevrolet, Jess Ford and Wysup Chrysler dealers, Birch & Barley, South Fork Public House, Zeppoz and the Courtyard, Nendels Inn, Pullman Garden Inn, Quality Inn and Residence Inn hotels, with `brick_hall.py` and `SHOPFRONTS=1`. Residence Inn uses a coarser 12 × 5 grid to stay near the budget. Pictures are in `docs/screenshots/painted-shops-hotels/`.
 
 ### After the shops
 
