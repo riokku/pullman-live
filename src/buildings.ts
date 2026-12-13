@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import type { MapBuilding, MapRoad } from './data';
-import { buildHouse, EAVES_OVERHANG, SIDING_COLOURS, FASCIA, inStorybookStreets, planRoof, streetFinder, type RoofPlan } from './houseKit';
+import type { MapBuilding, MapPlace, MapRoad } from './data';
+import { buildHouse, EAVES_OVERHANG, SIDING_COLOURS, FASCIA, inStorybookStreets, planRoof, pointInRing, streetFinder, type RoofPlan } from './houseKit';
 import { landmarkBuildings } from './landmarks';
 import { BUILDING_COLOURS, ROOF_COLOURS, buildingFamily } from './palette';
 import { hashString } from './random';
@@ -25,7 +25,8 @@ const UP = new THREE.Vector3(0, 1, 0);
  * neighbourhoods are built as storybook houses (see houseKit.ts). All buildings
  * share one mesh, so the whole town is a single draw call.
  */
-export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads: readonly MapRoad[] = []): BuildingLayer {
+export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads: readonly MapRoad[] = [], places: readonly MapPlace[] = []): BuildingLayer {
+  const shops = pinnedBuildings(buildings, places);
   const positions: number[] = [];
   const colours: number[] = [];
   const windowless: number[] = [];
@@ -74,7 +75,7 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
     wallDark.copy(wall).multiplyScalar(0.72);
     roof.setStyle(roofChoices[(seed >>> 8) % roofChoices.length]);
 
-    const { minGround, maxGround, gable, eaves, plan } = wallTop(building, ring, family, terrain);
+    const { minGround, maxGround, gable, eaves, plan } = wallTop(building, ring, family, terrain, shops.has(index));
     const base = minGround - 0.6;
 
     if (plan) {
@@ -182,7 +183,7 @@ function familyOf(building: MapBuilding, ring: [number, number][]): ReturnType<t
  * Where a building's walls stop: the ground under it, its gable roof (small houses), and the
  * height of its eaves. A house in a storybook neighbourhood gets its storybook roofs (`plan`) instead.
  */
-function wallTop(building: MapBuilding, ring: [number, number][], family: ReturnType<typeof buildingFamily>, terrain: Terrain): {
+function wallTop(building: MapBuilding, ring: [number, number][], family: ReturnType<typeof buildingFamily>, terrain: Terrain, shop = false): {
   minGround: number; maxGround: number; gable: ReturnType<typeof gableShape>; eaves: number; plan: RoofPlan | null;
 } {
   let minGround = Infinity, maxGround = -Infinity;
@@ -191,7 +192,7 @@ function wallTop(building: MapBuilding, ring: [number, number][], family: Return
     minGround = Math.min(minGround, g);
     maxGround = Math.max(maxGround, g);
   }
-  if (family === 'house' && building.h < 12 && inStorybookStreets(ring)) {
+  if (family === 'house' && building.h < 12 && !shop && inStorybookStreets(ring)) {
     // About one in five has a hipped roof all round.
     const plan = planRoof(ring, hashString(`hip:${building.p.slice(0, 4).join(',')}`) % 5 === 0);
     const eaves = Math.max(minGround + building.h - plan.rise, maxGround + HOUSE_MIN_EAVES);
@@ -203,9 +204,32 @@ function wallTop(building: MapBuilding, ring: [number, number][], family: Return
 }
 
 /**
+ * The buildings with a shop or restaurant pin inside them (`MapPlace`): small unlabelled shops
+ * look like houses in the map data, so these stay plain blocks instead of storybook houses.
+ */
+export function pinnedBuildings(buildings: readonly MapBuilding[], places: readonly MapPlace[]): Set<number> {
+  const pinned = new Set<number>();
+  if (places.length === 0) return pinned;
+  buildings.forEach((building, index) => {
+    const p = building.p;
+    let west = Infinity, east = -Infinity, north = Infinity, south = -Infinity;
+    for (let i = 0; i < p.length; i += 2) {
+      west = Math.min(west, p[i]); east = Math.max(east, p[i]);
+      north = Math.min(north, p[i + 1]); south = Math.max(south, p[i + 1]);
+    }
+    for (const place of places) {
+      if (place.x < west || place.x > east || place.z < north || place.z > south) continue;
+      if (pointInRing([place.x, place.z], footprint(p))) { pinned.add(index); return; }
+    }
+  });
+  return pinned;
+}
+
+/**
  * A building's outline (anticlockwise from above), what kind it is, and how
  * high its eaves are: where holiday lights hang (see `holidays.ts`). Null for
- * one too small to draw.
+ * one too small to draw. (It takes every house as unpinned; the holiday lights
+ * go only on buildings tagged as houses, which almost never have a shop pin.)
  */
 export function eavesOf(building: MapBuilding, terrain: Terrain): { ring: [number, number][]; family: ReturnType<typeof buildingFamily>; eaves: number } | null {
   const ring = footprint(building.p);

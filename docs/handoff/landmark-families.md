@@ -101,7 +101,7 @@ Map x, z are the outline's rough centre. The exact centre for the `LANDMARKS` ro
 
 ### After the shops
 
-The families still left are the apartment complexes (about 150 names, about 260 buildings) and about 6,800 unnamed houses. Ask Chris which comes next and how he'd like them batched. Houses don't get models: the map builds them from their outlines with `src/houseKit.ts` (decision 0012). Pioneer Hill and Sunnyside Hill are done; another neighbourhood is one more outline in `STORYBOOK_STREETS`, so ask Chris which is next.
+The families still left are the apartment complexes (about 150 names, about 260 buildings) and about 6,800 unnamed houses. Ask Chris which comes next and how he'd like them batched. Houses don't get models: the map builds them from their outlines with `src/houseKit.ts` (decision 0012). Pioneer, Sunnyside and College Hills are done, and Military Hill is next; another neighbourhood is one more outline in `STORYBOOK_STREETS`, so ask Chris which is next.
 
 ## Chris's rules for these families
 

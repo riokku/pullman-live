@@ -120,7 +120,15 @@ describe('the storybook neighbourhoods', () => {
     const around = ([x, z]: Point): Point[] => [[x - 5, z - 5], [x - 5, z + 5], [x + 5, z + 5], [x + 5, z - 5]];
     expect(inStorybookStreets(around([-30, 390]))).toBe(true); // by SE Pioneer Way
     expect(inStorybookStreets(around([-185, 120]))).toBe(false); // downtown, north of Main
-    expect(inStorybookStreets(around([900, -300]))).toBe(false); // campus
+    expect(inStorybookStreets(around([1000, 0]))).toBe(false); // the campus core
+  });
+
+  it('covers College Hill and its Greek houses, but not the campus or downtown', () => {
+    const around = ([x, z]: Point): Point[] => [[x - 5, z - 5], [x - 5, z + 5], [x + 5, z + 5], [x + 5, z - 5]];
+    expect(inStorybookStreets(around([300, -300]))).toBe(true); // by NE Opal Street
+    expect(inStorybookStreets(around([740, -450]))).toBe(true); // Greek houses on NE C Street
+    expect(inStorybookStreets(around([900, -100]))).toBe(false); // the campus
+    expect(inStorybookStreets(around([-150, 60]))).toBe(false); // downtown, north of Main
   });
 
   it('covers Sunnyside Hill, across Grand Avenue', () => {
