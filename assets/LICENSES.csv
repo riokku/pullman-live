@@ -684,3 +684,4 @@ assets/landmarks/marys_park_shelter.blend,original,Pullman Live,CC0-1.0,2026-12-
 public/models/landmarks/marys_park_shelter.glb,original,Pullman Live,CC0-1.0,2026-12-11,Modelled in Blender with Claude through the Blender MCP,,
 assets/landmarks/kqqq_radio.blend,original,Pullman Live,CC0-1.0,2026-12-11,Modelled in Blender with Claude through the Blender MCP,,
 public/models/landmarks/kqqq_radio.glb,original,Pullman Live,CC0-1.0,2026-12-11,Modelled in Blender with Claude through the Blender MCP,,
+src/fonts/dejavu-sans-bold.json,https://dejavu-fonts.github.io/,DejaVu fonts team (Bitstream Vera by Bitstream Inc.),Bitstream Vera Fonts licence (DejaVu changes public domain),2026-12-13,"DejaVu Sans Bold cut down to 108 letters and converted to three.js font data by tools/make-sign-font.mjs; licence notice in src/fonts/LICENSE-DejaVu.txt",,
