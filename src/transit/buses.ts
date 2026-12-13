@@ -727,17 +727,23 @@ const GREY_BUS = '#8a8f99';
 
 /**
  * A bus in its route's colour, with an arrow on the roof showing which way it's
- * going, even from far away. It's the Blender model once that has downloaded,
- * and a simple stand-in (body, dark windows, white roof) until then.
+ * going, even from far away. It's the storybook bus once that's built (whose
+ * roof covers the arrow), and a simple stand-in (body, dark windows, white
+ * roof) until then.
  */
 function busModel(colour: string, shape: BusShape | null): THREE.Group {
   const group = new THREE.Group();
   const arrow = new THREE.Shape([new THREE.Vector2(0, 4.2), new THREE.Vector2(-1.05, 1.4), new THREE.Vector2(0, 2.2), new THREE.Vector2(1.05, 1.4)]);
   if (shape) {
     // The geometry is shared by every bus; only the materials are their own.
+    // The livery's vertex colours are the painted light, tinting the route's colour (see `busModel.ts`).
+    const livery = new THREE.MeshLambertMaterial({ color: colour, vertexColors: true, flatShading: true });
+    const rest = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    paintedFinish(livery);
+    paintedFinish(rest);
     group.add(
-      new THREE.Mesh(shape.livery, new THREE.MeshLambertMaterial({ color: colour, flatShading: true })),
-      new THREE.Mesh(shape.rest, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })),
+      new THREE.Mesh(shape.livery, livery),
+      new THREE.Mesh(shape.rest, rest),
       new THREE.Mesh(new THREE.ShapeGeometry(arrow).rotateX(-Math.PI / 2).translate(0, 3.2, 0), new THREE.MeshBasicMaterial({ color: colour })),
     );
     return group;
