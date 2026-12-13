@@ -77,10 +77,28 @@ const SURVEYED: { tag: string; at: [number, number][] }[] = [
 /** How far (metres) the middle of a building's outline may be from a surveyed point. */
 const REACH = 2;
 
+/**
+ * Shops whose front faces neither the street of their address nor the nearest street, checked by
+ * eye (decision 0024): each found by the middle of its outline, with a point its shop front faces.
+ */
+const SURVEYED_FRONTS: { at: [number, number]; faces: [number, number] }[] = [
+  // Dollar Tree and Pets are People Too face their parking lot to the west, not the service road behind.
+  { at: [-258, 1898], faces: [-320, 1897] },
+];
+
+/** The point a shop's front faces, if it was checked by eye; null if it wasn't. */
+export function surveyedFront(ring: readonly [number, number][]): [number, number] | null {
+  const [x, z] = middleOf(ring);
+  return SURVEYED_FRONTS.find(({ at: [px, pz] }) => Math.abs(px - x) <= REACH && Math.abs(pz - z) <= REACH)?.faces ?? null;
+}
+
+function middleOf(ring: readonly [number, number][]): [number, number] {
+  return [ring.reduce((sum, p) => sum + p[0], 0) / ring.length, ring.reduce((sum, p) => sum + p[1], 0) / ring.length];
+}
+
 /** The tag a building would have in OpenStreetMap, if it was checked by eye; null if it wasn't. */
 export function surveyedTag(ring: readonly [number, number][]): string | null {
-  const x = ring.reduce((sum, p) => sum + p[0], 0) / ring.length;
-  const z = ring.reduce((sum, p) => sum + p[1], 0) / ring.length;
+  const [x, z] = middleOf(ring);
   for (const { tag, at } of SURVEYED) {
     if (at.some(([px, pz]) => Math.abs(px - x) <= REACH && Math.abs(pz - z) <= REACH)) return tag;
   }
