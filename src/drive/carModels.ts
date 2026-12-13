@@ -1,75 +1,56 @@
 import * as THREE from 'three';
-import type { CarParts } from './carShapes';
+import { buildCar, buildTractor, cabinWidth, DRIVE_CARS, sideWindow, type CarSpec } from '../carKit';
+import type { CarParts, Pane } from './carShapes';
 import type { CarKind } from './cars';
 import { LampFinder } from './headlights';
 
-/** A car modelled in Blender. */
+/** A car you can drive, built in code in the storybook style (`carKit.ts`, decision 0026). */
 export interface CarModel {
-  url: string;
+  build: () => THREE.Group;
   /** Where damage shows on the model: its paint, the middle of each window and the bonnet top. */
   parts: CarParts;
 }
 
-/**
- * The cars modelled in Blender so far (docs/decisions/0002-hand-modelled-landmarks.md has how
- * they're made). Each shows its stand-in shape from `carShapes.ts` until its model has loaded.
- */
-export const CAR_MODELS: Partial<Record<CarKind, CarModel>> = {
-  taxi: {
-    url: 'models/cars/taxi.glb',
-    parts: {
-      paint: '#f2b632',
-      bodyMid: 0.7,
-      bonnet: [0, 1, 1.75],
-      // The windscreen and rear window are raked, so their middles sit further in than the stand-in's box.
-      panes: [
-        { side: 'front', x: 0, y: 1.41, z: 0.62, w: 1.5, h: 0.45 },
-        { side: 'back', x: 0, y: 1.41, z: -1.19, w: 1.5, h: 0.42 },
-        { side: 'left', x: 0.86, y: 1.42, z: -0.2, w: 1.9, h: 0.5 },
-        { side: 'right', x: -0.86, y: 1.42, z: -0.2, w: 1.9, h: 0.5 },
-      ],
-    },
-  },
-  hatchback: {
-    url: 'models/cars/hatchback.glb',
-    parts: {
-      paint: '#2a9d8f',
-      bodyMid: 0.64,
-      bonnet: [0, 0.92, 1.3],
-      panes: [
-        { side: 'front', x: 0, y: 1.35, z: 0.43, w: 1.3, h: 0.55 },
-        { side: 'back', x: 0, y: 1.37, z: -1.58, w: 1.28, h: 0.58 },
-        { side: 'left', x: 0.8, y: 1.35, z: -0.45, w: 2.0, h: 0.58 },
-        { side: 'right', x: -0.8, y: 1.35, z: -0.45, w: 2.0, h: 0.58 },
-      ],
-    },
-  },
-  pickup: {
-    url: 'models/cars/pickup.glb',
-    parts: {
-      paint: '#b8402f',
-      bodyMid: 0.8,
-      bonnet: [0, 1.38, 2.2],
-      panes: [
-        { side: 'front', x: 0, y: 1.74, z: 1.36, w: 1.66, h: 0.55 },
-        { side: 'back', x: 0, y: 1.75, z: -0.23, w: 1.3, h: 0.5 },
-        { side: 'left', x: 1.0, y: 1.74, z: 0.65, w: 1.5, h: 0.58 },
-        { side: 'right', x: -1.0, y: 1.74, z: 0.65, w: 1.5, h: 0.58 },
-      ],
-    },
-  },
+/** Where damage shows on a car built from `spec`: its windows follow the cabin's outline. */
+function partsOf(spec: CarSpec): CarParts {
+  const [windscreenFoot, windscreenTop, backTop, backFoot] = spec.cabin;
+  const across = cabinWidth(spec);
+  const sloped = (a: [number, number], b: [number, number], side: 'front' | 'back', w: number): Pane =>
+    ({ side, x: 0, y: (a[1] + b[1]) / 2, z: (a[0] + b[0]) / 2, w, h: Math.hypot(b[0] - a[0], b[1] - a[1]) - 0.24 });
+  const window = sideWindow(spec);
+  const zs = window.map(([z]) => z), ys = window.map(([, y]) => y);
+  const z = (Math.max(...zs) + Math.min(...zs)) / 2, w = Math.max(...zs) - Math.min(...zs);
+  const y = (Math.max(...ys) + Math.min(...ys)) / 2, h = Math.max(...ys) - Math.min(...ys);
+  return {
+    paint: spec.paint,
+    bodyMid: (0.3 + spec.belt) / 2,
+    bonnet: [0, spec.belt, (spec.length / 2 + windscreenFoot[0]) / 2],
+    panes: [
+      sloped(windscreenFoot, windscreenTop, 'front', across - 0.3),
+      sloped(backTop, backFoot, 'back', across - 0.34),
+      { side: 'left', x: across / 2, y, z, w, h },
+      { side: 'right', x: -across / 2, y, z, w, h },
+    ],
+  };
+}
+
+/** Every car you can pick. Each shows its stand-in shape from `carShapes.ts` until its model is ready. */
+export const CAR_MODELS: Record<CarKind, CarModel> = {
+  taxi: { build: () => buildCar(DRIVE_CARS.taxi), parts: partsOf(DRIVE_CARS.taxi) },
+  hatchback: { build: () => buildCar(DRIVE_CARS.hatchback), parts: partsOf(DRIVE_CARS.hatchback) },
+  pickup: { build: () => buildCar(DRIVE_CARS.pickup), parts: partsOf(DRIVE_CARS.pickup) },
   tractor: {
-    url: 'models/cars/tractor.glb',
+    build: buildTractor,
     parts: {
       paint: '#c8372d',
       bodyMid: 1.0,
-      bonnet: [0, 1.42, 0.9],
-      // The cab sits between the rear wheels, narrower than the stand-in's; a red panel covers the bottom of its front glass.
+      bonnet: [0, 1.42, 0.95],
+      // The cab sits between the back wheels, narrower than the stand-in's; a red panel covers the bottom of its front glass.
       panes: [
-        { side: 'front', x: 0, y: 1.89, z: -0.03, w: 1.0, h: 0.85 },
-        { side: 'back', x: 0, y: 1.67, z: -1.35, w: 1.0, h: 1.3 },
-        { side: 'left', x: 0.54, y: 1.67, z: -0.7, w: 1.2, h: 1.3 },
-        { side: 'right', x: -0.54, y: 1.67, z: -0.7, w: 1.2, h: 1.3 },
+        { side: 'front', x: 0, y: 1.95, z: 0.02, w: 1.0, h: 0.76 },
+        { side: 'back', x: 0, y: 1.72, z: -1.42, w: 1.0, h: 1.2 },
+        { side: 'left', x: 0.55, y: 1.72, z: -0.7, w: 1.3, h: 1.2 },
+        { side: 'right', x: -0.55, y: 1.72, z: -0.7, w: 1.3, h: 1.2 },
       ],
     },
   },
@@ -81,36 +62,26 @@ const RIGID = /_(tyre|hub)$/;
 const FRONT_LAMP = /_lamp$/;
 const TAIL_LAMP = /_tail$/;
 
-const loading = new Map<CarKind, Promise<THREE.BufferGeometry | null>>();
+const built = new Map<CarKind, THREE.BufferGeometry>();
 
 /**
- * The car's Blender model as one geometry, ready for the car's white, vertex-coloured material,
- * or null if it has no model yet. Each car downloads once (with the model loader, the first time
- * anyone drives); every call gets its own copy, so swapping cars can dispose it freely.
+ * The car's model as one geometry, ready for the car's white, vertex-coloured material. Each car
+ * is built once, the first time anyone drives it; every call gets its own copy, so swapping cars
+ * can dispose it freely.
  */
 export async function loadCarModel(kind: CarKind): Promise<THREE.BufferGeometry | null> {
-  const url = CAR_MODELS[kind]?.url;
-  if (!url) return null;
-  let model = loading.get(kind);
+  let model = built.get(kind);
   if (!model) {
-    model = (async () => {
-      const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
-        import('three/examples/jsm/loaders/GLTFLoader.js'),
-        import('three/examples/jsm/libs/meshopt_decoder.module.js'),
-      ]);
-      const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
-      return flattenCar(gltf.scene);
-    })();
-    // A failed download can be tried again next time.
-    model.catch(() => loading.delete(kind));
-    loading.set(kind, model);
+    model = flattenCar(CAR_MODELS[kind].build());
+    built.set(kind, model);
   }
-  return (await model)?.clone() ?? null;
+  return Promise.resolve(model.clone());
 }
 
 /**
- * Every triangle of a model in one geometry, each coloured by its material and lit flat
- * (one direction per triangle), like the stand-in shapes and the town. Each corner gets a `give`
+ * Every triangle of a model in one geometry, each coloured by its material (times its painted
+ * light, where a part carries one in a `light` attribute) and lit flat (one direction per
+ * triangle), like the stand-in shapes and the town. Each corner gets a `give`
  * for denting (see `damage.ts`): 0 on the tyres and hubcaps, 1 everywhere else. Where its
  * lamps are goes in `userData.lamps` (see `LampFinder`), when it has a pair at each end.
  */
@@ -129,11 +100,14 @@ export function flattenCar(root: THREE.Object3D): THREE.BufferGeometry {
     const colour = material.color ?? new THREE.Color('#ffffff');
     const dents = RIGID.test(material.name) ? 0 : 1;
     const lamp = FRONT_LAMP.test(material.name) ? 'front' : TAIL_LAMP.test(material.name) ? 'back' : null;
+    const light = geometry.getAttribute('light');
     const count = geometry.index ? geometry.index.count : position.count;
     for (let i = 0; i < count; i++) {
-      v.fromBufferAttribute(position, geometry.index ? geometry.index.getX(i) : i).applyMatrix4(object.matrixWorld);
+      const at = geometry.index ? geometry.index.getX(i) : i;
+      v.fromBufferAttribute(position, at).applyMatrix4(object.matrixWorld);
       positions.push(v.x, v.y, v.z);
-      colours.push(colour.r, colour.g, colour.b);
+      if (light) colours.push(colour.r * light.getX(at), colour.g * light.getY(at), colour.b * light.getZ(at));
+      else colours.push(colour.r, colour.g, colour.b);
       give.push(dents);
       if (lamp) lamps.add(lamp, v.x, v.y, v.z);
     }

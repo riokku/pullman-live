@@ -1,8 +1,8 @@
 /**
  * The cars you can pick for drive mode, as data: how each one drives, how
  * big it is and how hard it smashes. Chris chose four that each drive
- * differently (a "Palouse mix"); the shapes are simple stand-ins until
- * they're modelled in Blender. 1 unit = 1 m, time in seconds.
+ * differently (a "Palouse mix"); their models are built in code
+ * (`carModels.ts`). 1 unit = 1 m, time in seconds.
  */
 
 export type CarKind = 'taxi' | 'hatchback' | 'pickup' | 'tractor';

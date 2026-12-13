@@ -1,20 +1,12 @@
-import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { describe, expect, it } from 'vitest';
 import { CAR_MODELS, flattenCar } from '../src/drive/carModels';
 import { carShape } from '../src/drive/carShapes';
 import { CARS, type CarKind } from '../src/drive/cars';
 import { settleOnWheels, STILL_WHEELS, takeWheels, turnWheels, type Contact, type WheelDriving } from '../src/drive/wheels';
 
-async function model(kind: CarKind): Promise<THREE.BufferGeometry> {
-  await MeshoptDecoder.ready;
-  const file = readFileSync(`public/${CAR_MODELS[kind]!.url}`);
-  const data = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
-  const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) =>
-    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(data, '', resolve, reject));
-  return flattenCar(gltf.scene);
+function model(kind: CarKind): Promise<THREE.BufferGeometry> {
+  return Promise.resolve(flattenCar(CAR_MODELS[kind].build()));
 }
 
 /** Four wheels, two each side and two at each end, sitting on the ground, and none of them left in the body. */
@@ -51,7 +43,7 @@ describe('taking the wheels off a car', () => {
     for (const car of CARS) expectFourWheels(carShape(car.kind), `${car.kind} stand-in`);
   });
 
-  it('finds four wheels on every Blender model, hubcaps in their tyres', async () => {
+  it('finds four wheels on every car model, hubcaps in their tyres', async () => {
     for (const car of CARS) expectFourWheels(await model(car.kind), car.kind);
   });
 

@@ -27,6 +27,8 @@ export interface CarSpec {
   axles: [front: number, back: number];
   /** A pickup's open bed behind the cab, from this far along the car to the back. */
   bed?: number;
+  /** A taxi's lit sign on the roof and a band of checks along each side. */
+  taxi?: boolean;
 }
 
 const COLOURS = {
@@ -40,9 +42,14 @@ const COLOURS = {
   tail: '#c8372d',
   plate: '#f4eedc',
   bed: '#4a3b30',
+  sign: '#fff1c9',
+  check_dark: '#2b2b30',
+  check_light: '#f4eedc',
+  chassis: '#3f434c',
+  roof: '#f4eedc',
 };
 
-/** The three looks of the made-up traffic (the drive-mode cars are still the Blender ones). */
+/** The three looks of the made-up traffic. */
 export const TRAFFIC_CARS: readonly CarSpec[] = [
   {
     name: 'saloon', paint: '#f2b632', length: 4.6, width: 1.9, belt: 0.92,
@@ -61,35 +68,99 @@ export const TRAFFIC_CARS: readonly CarSpec[] = [
   },
 ];
 
+/**
+ * The cars you drive in drive mode (`drive/carModels.ts`), a little bigger than the traffic so
+ * they stand out from it. The tractor is built on its own (`buildTractor`).
+ */
+export const DRIVE_CARS = {
+  taxi: {
+    name: 'taxi', paint: '#f2b632', length: 5.0, width: 2.1, belt: 0.95,
+    cabin: [[0.95, 0.95], [0.2, 1.6], [-1.0, 1.6], [-1.65, 0.95]],
+    pillar: -0.4, wheel: 0.46, axles: [1.55, -1.55], taxi: true,
+  },
+  hatchback: {
+    name: 'hatchback', paint: '#2a9d8f', length: 4.0, width: 1.95, belt: 0.95,
+    cabin: [[0.55, 0.95], [-0.15, 1.62], [-1.65, 1.62], [-1.95, 0.95]],
+    pillar: -0.85, wheel: 0.44, axles: [1.22, -1.3],
+  },
+  pickup: {
+    name: 'pickup', paint: '#b8402f', length: 5.6, width: 2.2, belt: 1.2,
+    cabin: [[1.1, 1.2], [0.55, 1.95], [-0.35, 1.95], [-0.45, 1.2]],
+    pillar: 0.1, wheel: 0.54, axles: [1.8, -1.85], bed: -0.6,
+  },
+} satisfies Record<string, CarSpec>;
+
+/** How wide a car's cabin is: a little narrower than its body. */
+export function cabinWidth(spec: CarSpec): number {
+  return spec.width - 0.18;
+}
+
+/** The middle and size of a car's side window (z along the car, y up), inside the cabin's outline. */
+export function sideWindow(spec: CarSpec): [number, number][] {
+  return offsetOutline(spec.cabin, -0.1).map(([z, y]) => [z, Math.max(y, spec.belt + 0.06)] as [number, number]);
+}
+
+/** A car's parts as they are added, each part's pieces kept together until the car is put together. */
+class Parts {
+  private readonly parts = new Map<string, THREE.BufferGeometry[]>();
+  add(part: string, geometry: THREE.BufferGeometry): void {
+    const list = this.parts.get(part) ?? [];
+    list.push(geometry);
+    this.parts.set(part, list);
+  }
+  /** One mesh a part, named `${name}_${part}`, coloured from `colours`, with the painted light up to `tall`. */
+  group(name: string, colours: Record<string, string>, tall: number): THREE.Group {
+    const car = new THREE.Group();
+    car.name = name;
+    for (const [part, pieces] of this.parts) {
+      car.add(new THREE.Mesh(lit(pieces, tall), new THREE.MeshStandardMaterial({ name: `${name}_${part}`, color: colours[part] })));
+    }
+    return car;
+  }
+}
+
 /** Builds a car as a group of named parts (see `CarSpec`). */
 export function buildCar(spec: CarSpec): THREE.Group {
   const { name, length, width, belt, cabin, wheel, axles } = spec;
   const front = length / 2, back = -length / 2;
   const half = width / 2;
   const tall = Math.max(...cabin.map(([, y]) => y));
-  const parts = new Map<string, THREE.BufferGeometry[]>();
-  const add = (part: string, geometry: THREE.BufferGeometry) => {
-    const list = parts.get(part) ?? [];
-    list.push(geometry);
-    parts.set(part, list);
-  };
+  const parts = new Parts();
+  const add = (part: string, geometry: THREE.BufferGeometry) => parts.add(part, geometry);
   const colours: Record<string, string> = { ...COLOURS, paint: spec.paint };
 
   // The body up to the belt, rounded at the ends; the cabin on top, a little narrower, with soft corners.
   add('paint', roundedSlab(back, front, 0.3, belt, width, { topFront: 0.3, topBack: 0.26, bottomFront: 0.22, bottomBack: 0.22 }));
-  const cabinWidth = width - 0.18;
-  add('paint', profileSlab(cabin, cabinWidth, 0.16));
+  const across = cabinWidth(spec);
+  add('paint', profileSlab(cabin, across, 0.16));
 
   // Glass: the windscreen and back window along the cabin's sloping ends, and a window each side split by a pillar.
   const [windscreenFoot, windscreenTop, backTop, backFoot] = cabin;
-  add('glass', pane(windscreenFoot, windscreenTop, cabinWidth - 0.3));
-  add('glass', pane(backTop, backFoot, cabinWidth - 0.34));
-  const window = offsetOutline(cabin, -0.1).map(([z, y]) => [z, Math.max(y, belt + 0.06)] as [number, number]);
+  add('glass', pane(windscreenFoot, windscreenTop, across - 0.3));
+  add('glass', pane(backTop, backFoot, across - 0.34));
+  const window = sideWindow(spec);
   for (const side of [1, -1]) {
-    add('glass', sideShape(window, side * (cabinWidth / 2 + 0.012)));
-    add('paint', box(0.04, tall - belt - 0.08, 0.14, side * (cabinWidth / 2 + 0.02), belt, spec.pillar));
+    add('glass', sideShape(window, side * (across / 2 + 0.012)));
+    add('paint', box(0.04, tall - belt - 0.08, 0.14, side * (across / 2 + 0.02), belt, spec.pillar));
     // A chunky mirror by the bottom of the windscreen, sitting on the body's shoulder against the cabin.
-    add('paint', box(0.2, 0.16, 0.1, side * (cabinWidth / 2 + 0.09), belt - 0.02, windscreenFoot[0] - 0.12));
+    add('paint', box(0.2, 0.16, 0.1, side * (across / 2 + 0.09), belt - 0.02, windscreenFoot[0] - 0.12));
+  }
+
+  // A taxi's sign on the roof, and a band of checks along each side between the wheels.
+  if (spec.taxi) {
+    const roofMiddle = (windscreenTop[0] + backTop[0]) / 2;
+    add('sign', roundedSlab(roofMiddle - 0.17, roofMiddle + 0.17, tall - 0.02, tall + 0.26, 0.74, { topFront: 0.08, topBack: 0.08, bottomFront: 0, bottomBack: 0 }));
+    const from = axles[1] + wheel + 0.2, to = axles[0] - wheel - 0.2;
+    const count = 2 * Math.round((to - from) / 0.24);
+    const square = (to - from) / count, top = belt - 0.1;
+    for (const side of [1, -1]) {
+      add('check_dark', box(0.02, square * 2, to - from, side * (half + 0.005), top - square * 2, (from + to) / 2));
+      for (let i = 0; i < count; i++) {
+        const row = i % 2;
+        add('check_light', new THREE.PlaneGeometry(square, square).rotateY((side * Math.PI) / 2)
+          .translate(side * (half + 0.017), top - square * (row + 0.5), from + square * (i + 0.5)));
+      }
+    }
   }
 
   // A pickup's bed: a dark floor sunk into the body behind the cab, with the body's sides and tailgate round it.
@@ -120,13 +191,63 @@ export function buildCar(spec: CarSpec): THREE.Group {
     }
   }
 
-  const car = new THREE.Group();
-  car.name = name;
-  for (const [part, pieces] of parts) {
-    const geometry = lit(pieces, tall);
-    car.add(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ name: `${name}_${part}`, color: colours[part] })));
+  return parts.group(name, colours, tall);
+}
+
+/**
+ * The tractor you can drive: a narrow red bonnet with an exhaust stack, a glass cab with a cream
+ * roof between big back wheels under their mudguards, and small front wheels. Built like the cars,
+ * facing +z with the left side towards +x.
+ */
+export function buildTractor(): THREE.Group {
+  const parts = new Parts();
+  const add = (part: string, geometry: THREE.BufferGeometry) => parts.add(part, geometry);
+  const tall = 2.5;
+
+  // A dark frame along the middle, the bonnet on it and a grille with two round lamps at the front.
+  add('chassis', box(0.8, 0.42, 3.1, 0, 0.36, 0.15));
+  add('paint', roundedSlab(0.05, 1.85, 0.72, 1.42, 0.92, { topFront: 0.26, topBack: 0.05, bottomFront: 0.08, bottomBack: 0 }));
+  add('grille', box(0.6, 0.46, 0.04, 0, 0.82, 1.86));
+  for (const side of [1, -1]) {
+    add('lamp', new THREE.CylinderGeometry(0.12, 0.12, 0.06, 10).rotateX(Math.PI / 2).translate(side * 0.3, 1.18, 1.88));
   }
-  return car;
+  add('chassis', new THREE.CylinderGeometry(0.07, 0.07, 0.8, 8).translate(0.3, 1.75, 1.2));
+  add('chassis', new THREE.CylinderGeometry(0.1, 0.07, 0.1, 8).translate(0.3, 2.18, 1.2));
+
+  // The cab: a red floor, corner posts, glass all round (a red panel under the front glass) and a cream roof.
+  add('paint', box(1.2, 0.2, 1.6, 0, 0.92, -0.7));
+  add('paint', box(1.04, 0.45, 0.06, 0, 1.12, 0.03));
+  for (const x of [0.55, -0.55]) for (const z of [0.02, -1.42]) add('paint', box(0.09, 1.3, 0.09, x, 1.08, z));
+  add('glass', box(1.02, 0.78, 0.03, 0, 1.56, 0.02));
+  add('glass', box(1.02, 1.24, 0.03, 0, 1.1, -1.42));
+  for (const side of [1, -1]) add('glass', box(0.03, 1.24, 1.38, side * 0.55, 1.1, -0.7));
+  add('roof', roundedSlab(-1.6, 0.2, 2.36, 2.5, 1.36, { topFront: 0.07, topBack: 0.07, bottomFront: 0, bottomBack: 0 }));
+
+  // A bar across the back with the tail lamps.
+  add('chassis', box(1.1, 0.24, 0.12, 0, 0.88, -1.5));
+  for (const side of [1, -1]) add('tail', box(0.18, 0.14, 0.05, side * 0.42, 0.93, -1.565));
+
+  // Big back wheels under red mudguards, small front wheels, all with yellow hubs.
+  const wheels: [radius: number, width: number, x: number, z: number][] = [[0.85, 0.5, 0.86, -0.75], [0.48, 0.3, 0.72, 1.3]];
+  for (const [radius, across, x, z] of wheels) {
+    const axleY = radius * Math.cos(Math.PI / 14);
+    for (const side of [1, -1]) {
+      add('tyre', new THREE.CylinderGeometry(radius, radius, across, 14).rotateZ(Math.PI / 2).translate(side * x, axleY, z));
+      add('hub', new THREE.CylinderGeometry(radius * 0.45, radius * 0.45, 0.04, 10).rotateZ(Math.PI / 2).translate(side * (x + across / 2 + 0.02), axleY, z));
+    }
+  }
+  // A curved mudguard over each back wheel, from just in front of it round over the top to behind it.
+  const [backRadius, backWidth, backX, backZ] = wheels[0];
+  const guard = new THREE.Shape()
+    .absarc(0, 0, backRadius + 0.14, Math.PI * 0.12, Math.PI * 0.9, false)
+    .absarc(0, 0, backRadius + 0.03, Math.PI * 0.9, Math.PI * 0.12, true);
+  const guardWidth = backWidth + 0.06;
+  for (const side of [1, -1]) {
+    const mudguard = new THREE.ExtrudeGeometry(guard, { depth: guardWidth, bevelEnabled: false, curveSegments: 10 });
+    add('paint', mudguard.rotateY(-Math.PI / 2).translate(side * backX + guardWidth / 2, backRadius * Math.cos(Math.PI / 14), backZ));
+  }
+
+  return parts.group('tractor', { ...COLOURS, paint: '#c8372d', hub: '#e0b13a' }, tall);
 }
 
 /** A thin pane of glass lying along the cabin edge from `a` to `b` (z, y), `width` across, just outside it. */
