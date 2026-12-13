@@ -4,10 +4,7 @@ import type { MapData, MapRoad } from './data';
 import type { Terrain } from './terrain';
 import { paintedFinish } from './storybook';
 
-/** The bridge parts modelled in Blender (`assets/bridges/bridges.blend`). */
-export const BRIDGE_MODELS_URL = 'models/bridges/bridges.glb';
-
-/** The parts each bridge is built from, repeated and stretched along it (see `tools/blender/bridges.py`). */
+/** The parts each bridge is built from, repeated and stretched along it (built in `bridgeKit.ts`). */
 export const BRIDGE_PIECES = ['road_rail', 'foot_rail', 'road_deck', 'foot_deck', 'abutment', 'pier'] as const;
 export type BridgePiece = (typeof BRIDGE_PIECES)[number];
 export type BridgePieces = Record<BridgePiece, THREE.BufferGeometry>;
@@ -191,55 +188,6 @@ export function buildBridges(spans: Span[], pieces: BridgePieces, heightAt: (x: 
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'bridges';
   return mesh;
-}
-
-/** Downloads the bridge parts (with the model loader, after the map shows). */
-export async function loadBridgePieces(): Promise<BridgePieces> {
-  const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
-    import('three/examples/jsm/loaders/GLTFLoader.js'),
-    import('three/examples/jsm/libs/meshopt_decoder.module.js'),
-  ]);
-  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(BRIDGE_MODELS_URL);
-  return bridgePieces(gltf.scene);
-}
-
-/** The file's parts, each in its own space (its size kept, where it sits in the file left out), coloured as modelled. */
-export function bridgePieces(root: THREE.Object3D): BridgePieces {
-  root.updateMatrixWorld(true);
-  const pieces = {} as BridgePieces;
-  for (const name of BRIDGE_PIECES) {
-    const object = root.getObjectByName(name);
-    if (!object) throw new Error(`The bridge parts file has no ${name}`);
-    pieces[name] = coloured(object);
-  }
-  return pieces;
-}
-
-function coloured(object: THREE.Object3D): THREE.BufferGeometry {
-  const positions: number[] = [];
-  const colours: number[] = [];
-  const v = new THREE.Vector3();
-  const m = new THREE.Matrix4();
-  // Keep the part's own size (the packed file keeps it on the part's node) but not where it sits.
-  const keep = new THREE.Matrix4().copy(object.parent ? object.parent.matrixWorld : new THREE.Matrix4()).invert();
-  object.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) return;
-    const material = (Array.isArray(o.material) ? o.material[0] : o.material) as THREE.MeshStandardMaterial;
-    const colour = material.color ?? new THREE.Color('#ffffff');
-    const geometry = o.geometry as THREE.BufferGeometry;
-    const position = geometry.getAttribute('position');
-    const count = geometry.index ? geometry.index.count : position.count;
-    m.multiplyMatrices(keep, o.matrixWorld);
-    for (let i = 0; i < count; i++) {
-      v.fromBufferAttribute(position, geometry.index ? geometry.index.getX(i) : i).applyMatrix4(m);
-      positions.push(v.x, v.y, v.z);
-      colours.push(colour.r, colour.g, colour.b);
-    }
-  });
-  const piece = new THREE.BufferGeometry();
-  piece.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  piece.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
-  return piece;
 }
 
 /** A bridge stretch, for `BridgeDecks`. */
