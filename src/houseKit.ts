@@ -682,8 +682,22 @@ export const MILITARY_HILL: readonly Point[] = [
   [-835, -53], [-941, -80], [-1017, -121], [-1173, -221], [-1249, -256], [-1320, -280], [-1445, -302], [-1647, -304],
 ];
 
+/**
+ * West Pullman, the newer streets on the west side of town: between NW Davis Way and West Main
+ * Street / SW Old Wawawai Road from SW Church Street west (Park West, Sunrise, Parkwood, Lancer,
+ * Golden Hills), the few streets just north of Davis Way past Military Hill's west line, and the
+ * streets south of Old Wawawai Road past Sunnyside Hill's west line (Casey Court, Barclay Ridge).
+ * Its west, north and south edges are straight lines past the last houses.
+ */
+export const WEST_PULLMAN: readonly Point[] = [
+  [-2800, -600], [-1647, -600], [-1647, -304], [-1445, -302], [-1320, -280], [-1249, -256], [-1173, -221], [-1017, -121], [-941, -80],
+  [-835, -53], [-771, -49], [-713, -54], [-553, -97], [-553, 29], [-707, 58], [-770, 57], [-846, 67], [-867, 59],
+  [-912, 24], [-979, -4], [-1047, 22], [-1105, 32], [-1247, 32], [-1262, 26], [-1308, 98], [-1355, 154], [-1422, 215],
+  [-1498, 266], [-2057, 493], [-2293, 617], [-2370, 641], [-2282, 1100], [-2800, 1100],
+];
+
 /** The neighbourhoods whose houses are built as storybook houses. */
-const STORYBOOK_STREETS: readonly (readonly Point[])[] = [PIONEER_HILL, SUNNYSIDE_HILL, COLLEGE_HILL, MILITARY_HILL];
+const STORYBOOK_STREETS: readonly (readonly Point[])[] = [PIONEER_HILL, SUNNYSIDE_HILL, COLLEGE_HILL, MILITARY_HILL, WEST_PULLMAN];
 
 /** Each neighbourhood's bounds (west, north, east, south), to rule out most of the town quickly. */
 const STREET_BOUNDS = STORYBOOK_STREETS.map((area) => [
