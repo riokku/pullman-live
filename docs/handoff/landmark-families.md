@@ -68,6 +68,8 @@ When this was written, all three were open and waiting for Chris to merge them. 
 
 **Batch B is painted** in the storybook style (13 December): Nye Street Professional Building, Palouse Treasures, Enterprise, Nuevo Vallarta, Pizza Hut, Apex Cannabis, Jack in the Box, McDonald's (Stadium Way), Taco Bell, Starbucks (Stadium Way) and Pullman Family Medicine, with `brick_hall.py` and `SHOPFRONTS=1`. Golden Teriyaki was already painted with downtown. Pictures are in `docs/screenshots/painted-grand-shops/`.
 
+**The churches and civic buildings are painted** in the storybook style (13 December): the 17 from PR #239 plus the BellTower Event Venue, Community Congregational, Emmanuel Baptist, Living Faith Fellowship, Pullman Adventist, Presbyterian, St. James Episcopal, Trinity Lutheran and Sacred Heart Catholic churches, with `brick_hall.py`. Pictures are in `docs/screenshots/painted-churches-civic/`.
+
 ## Next: shops batch C (21 buildings)
 
 Chris chose shops and restaurants after churches and civic, split into three batches by area. Batch C is the rest, spread around town. The street point is the nearest road point, as `lat,lon`, for the Street View link. The heading is from that point to the building.
