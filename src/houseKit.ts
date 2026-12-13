@@ -670,8 +670,20 @@ export const COLLEGE_HILL: readonly Point[] = [
   [60, -25],
 ];
 
+/**
+ * Military Hill, north of downtown and west of North Grand Avenue, up to the north edge of town.
+ * Its south edge is NW Davis Way. The north and west edges are straight lines past the last
+ * streets of houses (the west line crosses only a thin row of homes along Davis Way).
+ */
+export const MILITARY_HILL: readonly Point[] = [
+  [-1647, -2700], [520, -2700], [503, -2475], [483, -2376], [444, -2234], [364, -2016], [343, -1904], [344, -1840], [357, -1754],
+  [443, -1513], [463, -1436], [467, -1348], [448, -1244], [425, -1183], [370, -1068], [118, -568], [-178, -199], [-194, -171],
+  [-228, -83], [-304, 34], [-369, -82], [-388, -100], [-420, -115], [-456, -120], [-482, -116], [-713, -54], [-771, -49],
+  [-835, -53], [-941, -80], [-1017, -121], [-1173, -221], [-1249, -256], [-1320, -280], [-1445, -302], [-1647, -304],
+];
+
 /** The neighbourhoods whose houses are built as storybook houses. */
-const STORYBOOK_STREETS: readonly (readonly Point[])[] = [PIONEER_HILL, SUNNYSIDE_HILL, COLLEGE_HILL];
+const STORYBOOK_STREETS: readonly (readonly Point[])[] = [PIONEER_HILL, SUNNYSIDE_HILL, COLLEGE_HILL, MILITARY_HILL];
 
 /** Each neighbourhood's bounds (west, north, east, south), to rule out most of the town quickly. */
 const STREET_BOUNDS = STORYBOOK_STREETS.map((area) => [
