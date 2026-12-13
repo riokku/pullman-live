@@ -135,7 +135,7 @@ describe('the storybook neighbourhoods', () => {
     const around = ([x, z]: Point): Point[] => [[x - 5, z - 5], [x - 5, z + 5], [x + 5, z + 5], [x + 5, z - 5]];
     expect(inStorybookStreets(around([-800, 600]))).toBe(true); // by SW Center Street
     expect(inStorybookStreets(around([-1300, 1000]))).toBe(true); // the newer streets further west
-    expect(inStorybookStreets(around([-900, -10]))).toBe(false); // by the river, south of Davis Way
+    expect(inStorybookStreets(around([-450, -40]))).toBe(false); // the west end of downtown, on Davis Way
     expect(inStorybookStreets(around([-2600, 1200]))).toBe(false); // the fields west of town
   });
 
@@ -144,7 +144,15 @@ describe('the storybook neighbourhoods', () => {
     expect(inStorybookStreets(around([-700, -1000]))).toBe(true); // by NW Darrow Street
     expect(inStorybookStreets(around([0, -2000]))).toBe(true); // by NW Lamont Street, up north
     expect(inStorybookStreets(around([700, -1600]))).toBe(false); // across Grand, on Terre View Drive
-    expect(inStorybookStreets(around([-2000, -300]))).toBe(false); // the streets further west, past the line
+    expect(inStorybookStreets(around([-1000, -2900]))).toBe(false); // the fields north of town
+  });
+
+  it('covers West Pullman, either side of Davis Way and Old Wawawai Road', () => {
+    const around = ([x, z]: Point): Point[] => [[x - 5, z - 5], [x - 5, z + 5], [x + 5, z + 5], [x + 5, z - 5]];
+    expect(inStorybookStreets(around([-2000, -150]))).toBe(true); // by NW Parkwood Boulevard
+    expect(inStorybookStreets(around([-900, -10]))).toBe(true); // by NW Olsen Street, south of Davis Way
+    expect(inStorybookStreets(around([-2550, 300]))).toBe(true); // SW Barclay Ridge Drive
+    expect(inStorybookStreets(around([-2600, 1300]))).toBe(false); // the fields south-west of town
   });
 });
 
