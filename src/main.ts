@@ -9,7 +9,8 @@ import { PALETTE } from './palette';
 import { PlacePins } from './places';
 import { buildRoads } from './roads';
 import { forgetStreetStrips } from './ribbons';
-import { bridgeSpans, buildBridges, loadBridgePieces, withRoadBridges } from './bridges';
+import { bridgeSpans, buildBridges, withRoadBridges } from './bridges';
+import { buildBridgePieces } from './bridgeKit';
 import { Terrain } from './terrain';
 import { levelBridgeApproaches } from './bridgeApproaches';
 import { BusLayer } from './transit/buses';
@@ -150,14 +151,11 @@ async function start(): Promise<void> {
   curbs.receiveShadow = QUALITY.sunShadows;
   walls.traverse((o) => { o.castShadow = o.receiveShadow = QUALITY.sunShadows && o.name !== 'fence-mesh'; });
   scene.add(curbs, walls);
-  // The bridges' Blender parts laid along every bridge, once they've downloaded.
+  // The storybook bridge parts (see `bridgeKit.ts`) laid along every bridge.
   const bridges = bridgeSpans(map, (x, z) => terrain.heightAt(x, z));
-  const bridgesBuilt = loadBridgePieces().then((pieces) => {
-    const mesh = buildBridges(bridges, pieces, (x, z) => terrain.heightAt(x, z));
-    mesh.castShadow = mesh.receiveShadow = QUALITY.sunShadows;
-    scene.add(mesh);
-  });
-  bridgesBuilt.catch((err: unknown) => console.error('The bridge models could not load; keeping the flat bridges', err));
+  const bridgeMesh = buildBridges(bridges, buildBridgePieces(), (x, z) => terrain.heightAt(x, z));
+  bridgeMesh.castShadow = bridgeMesh.receiveShadow = QUALITY.sunShadows;
+  scene.add(bridgeMesh);
   const buildings = buildBuildings(map.buildings, terrain, map.roads, map.places);
   scene.add(buildings.mesh);
 
@@ -208,8 +206,8 @@ async function start(): Promise<void> {
       scene.add(ambient.group);
       // Then the car models in place of the simple boxes, once they've downloaded.
       const life = ambient;
-      // Once the bridges are there, cars and people cross on their decks.
-      bridgesBuilt.then(() => life.useBridges(bridges)).catch(() => {});
+      // Cars and people cross the bridges on their decks.
+      life.useBridges(bridges);
       loadTrafficLooks().then((looks) => life.dressCars(looks))
         .catch((err: unknown) => console.error('The traffic car models could not load; keeping the simple shapes', err));
       loadPeopleLooks().then((looks) => life.dressPeople(looks))

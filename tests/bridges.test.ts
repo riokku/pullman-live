@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { MapData, MapRoad } from '../src/data';
 import type { Terrain } from '../src/terrain';
-import { BRIDGE_PIECES, BridgeDecks, withRoadBridges, bridgeLayout, bridgePieces, bridgeSpans, buildBridges, type BridgePieces } from '../src/bridges';
+import { BRIDGE_PIECES, BridgeDecks, withRoadBridges, bridgeLayout, bridgeSpans, buildBridges, type BridgePieces } from '../src/bridges';
+import { buildBridgePieces } from '../src/bridgeKit';
 
 /** A creek bed: flat banks at 10 m, dropping to 4 m between x = 10 and x = 50. */
 const creek = (x: number) => (x > 10 && x < 50 ? 4 : 10);
@@ -97,21 +98,56 @@ describe('withRoadBridges', () => {
   });
 });
 
-describe('bridgePieces', () => {
-  it("keeps each part's own size, leaves out where it sits in the file, and colours it as modelled", () => {
-    const root = new THREE.Group();
-    root.position.set(5, 5, 5);
+describe('the storybook bridge parts', () => {
+  const pieces = buildBridgePieces();
+  const bounds = (piece: THREE.BufferGeometry) => new THREE.Box3().setFromBufferAttribute(piece.getAttribute('position') as THREE.BufferAttribute);
+
+  it('builds every part, coloured, within a small budget of triangles', () => {
     for (const name of BRIDGE_PIECES) {
-      const part = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5), new THREE.MeshStandardMaterial({ color: '#ff0000' }));
-      part.name = name;
-      part.scale.set(1, 1, 3);
-      root.add(part);
+      const piece = pieces[name];
+      expect(piece.getAttribute('color').count).toBe(piece.getAttribute('position').count);
+      expect(piece.getAttribute('position').count / 3).toBeLessThan(250);
     }
-    const pieces = bridgePieces(root);
-    const box = new THREE.Box3().setFromBufferAttribute(pieces.road_rail.getAttribute('position') as THREE.BufferAttribute);
-    expect(box.min.z).toBeCloseTo(0);
-    expect(box.max.z).toBeCloseTo(3);
-    expect(pieces.pier.getAttribute('color').getX(0)).toBeCloseTo(1);
+  });
+
+  it('sizes the parts as the layout stretches them', () => {
+    for (const name of ['road_rail', 'foot_rail', 'road_deck', 'foot_deck'] as const) {
+      const box = bounds(pieces[name]);
+      expect(box.min.z).toBeCloseTo(0);
+      expect(box.max.z).toBeCloseTo(3);
+    }
+    for (const name of ['road_rail', 'foot_rail'] as const) {
+      const box = bounds(pieces[name]);
+      expect(box.min.y).toBeCloseTo(0);
+      expect(box.max.y).toBeCloseTo(1.1);
+    }
+    expect(bounds(pieces.road_rail).max.x).toBeLessThan(0.25);
+    expect(bounds(pieces.foot_rail).max.x).toBeLessThan(0.06);
+    // Decks are 1 m across with their top at 0, reaching as deep as the piers expect.
+    for (const [name, depth] of [['road_deck', 0.95], ['foot_deck', 0.5]] as const) {
+      const box = bounds(pieces[name]);
+      expect(box.max.x).toBeCloseTo(0.5);
+      expect(box.max.y).toBeCloseTo(0);
+      expect(box.min.y).toBeCloseTo(-depth);
+    }
+    // End blocks and piers hang 1 m down from 0 (stretched to the ground), 1 m across.
+    for (const name of ['abutment', 'pier'] as const) {
+      const box = bounds(pieces[name]);
+      expect(box.min.y).toBeCloseTo(-1);
+      expect(box.max.y).toBeLessThanOrEqual(0);
+      expect(box.max.x).toBeCloseTo(0.5);
+    }
+  });
+
+  it('paints the light warm on top and cool underneath', () => {
+    const colour = pieces.pier.getAttribute('color');
+    const position = pieces.pier.getAttribute('position');
+    let top = 0, bottom = 0;
+    for (let i = 0; i < position.count; i++) {
+      if (position.getY(i) > -0.01) top = Math.max(top, colour.getX(i) / colour.getZ(i));
+      if (position.getY(i) < -0.99) bottom = Math.max(bottom, colour.getX(i) / colour.getZ(i));
+    }
+    expect(top).toBeGreaterThan(bottom);
   });
 
   it('builds every bridge into one mesh', () => {
