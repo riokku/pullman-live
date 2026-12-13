@@ -84,6 +84,26 @@ const REACH = 2;
 const SURVEYED_FRONTS: { at: [number, number]; faces: [number, number] }[] = [
   // Dollar Tree and Pets are People Too face their parking lot to the west, not the service road behind.
   { at: [-258, 1898], faces: [-320, 1897] },
+  // Papa Murphy's and Shin's Asian Market face their parking lot to the west, not the grass bank by Bishop Blvd.
+  { at: [-487, 1520], faces: [-540, 1520] },
+  // The shop west of Dollar Tree faces its parking aisle to the west, not the little building just south of it.
+  { at: [-373, 1870], faces: [-420, 1870] },
+  // The big store south-east of Dollar Tree faces its parking lot and entrance to the south, not the loading yard.
+  { at: [-79, 2043], faces: [-79, 2110] },
+  // The shop just east of Dollar Tree faces its parking lot to the east, not the dirt bank.
+  { at: [-202, 1902], faces: [-160, 1902] },
+  // The long shop east of WSECU faces the parking rows along its south side, not the corner.
+  { at: [54, 1759], faces: [54, 1800] },
+  // The building north of Papa Murphy's faces its parking lot to the west, not the grass bank by the highway.
+  { at: [-510, 1441], faces: [-560, 1440] },
+  // The shop by Imported Car Service faces its paved yard to the south, not the creek bank.
+  { at: [927, 1226], faces: [927, 1270] },
+  // The shop near Chase faces the parking lot to the north-east, not the wall of the building next door.
+  { at: [-368, 57], faces: [-330, 20] },
+  // Tokyo Seoul faces its parking lot to the east, not the drive lane behind.
+  { at: [552, 416], faces: [600, 416] },
+  // The L-shaped shops face their courtyard parking to the east, not the street behind.
+  { at: [214, -824], faces: [240, -824] },
 ];
 
 /** The point a shop's front faces, if it was checked by eye; null if it wasn't. */

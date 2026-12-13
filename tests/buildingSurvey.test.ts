@@ -33,7 +33,7 @@ describe('surveyed buildings', () => {
 
 describe('surveyed shop fronts', () => {
   it('turns Dollar Tree to its parking lot on the west, not the service road behind it', () => {
-    const store = map.buildings.find((b) => surveyedFront(footprint(b.p)))!;
+    const store = map.buildings.find((b) => surveyedFront(footprint(b.p))?.[0] === -320)!;
     const ring = footprint(store.p);
     const wall = frontWall(ring, surveyedFront(ring), 4.5);
     const [[x0, z0], [x1, z1]] = [ring[wall], ring[(wall + 1) % ring.length]];
@@ -41,6 +41,24 @@ describe('surveyed shop fronts', () => {
     expect(-(z1 - z0) / Math.hypot(x1 - x0, z1 - z0)).toBeLessThan(-0.9);
     expect(Math.hypot(x1 - x0, z1 - z0)).toBeGreaterThan(40);
     expect(surveyedFront([[0, 0], [0, 10], [10, 10], [10, 0]])).toBeNull();
+  });
+
+  it('turns each shop checked against the aerials to face the point it was given', () => {
+    const turned = map.buildings.filter((b) => surveyedFront(footprint(b.p)));
+    // Eleven entries, each finding exactly one building.
+    expect(turned).toHaveLength(11);
+    expect(new Set(turned.map((b) => surveyedFront(footprint(b.p))!.join())).size).toBe(11);
+    for (const b of turned) {
+      const ring = footprint(b.p);
+      const faces = surveyedFront(ring)!;
+      const wall = frontWall(ring, faces, 4.5);
+      const [[x0, z0], [x1, z1]] = [ring[wall], ring[(wall + 1) % ring.length]];
+      const length = Math.hypot(x1 - x0, z1 - z0);
+      const [mx, mz] = [(x0 + x1) / 2, (z0 + z1) / 2];
+      const away = Math.hypot(faces[0] - mx, faces[1] - mz);
+      // The front's outside points within about 45 degrees of the point it faces.
+      expect((-(z1 - z0) * (faces[0] - mx) + (x1 - x0) * (faces[1] - mz)) / length / away).toBeGreaterThan(0.7);
+    }
   });
 });
 
