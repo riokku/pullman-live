@@ -1,9 +1,9 @@
-import { readFileSync, existsSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { TransitData } from '../src/data';
 import { busesAtStops, shelterSpots } from '../src/transit/shelters';
-import { STOP_MODELS_URL, stopShapes } from '../src/transit/stopModels';
+import { buildStopShapes } from '../src/transit/stopKit';
 
 // A road running north (x = 0, z from 0 to -1000), with one busy stop and one quiet one beside it.
 const data = {
@@ -42,43 +42,38 @@ describe('bus shelters', () => {
   });
 });
 
-describe('stop models', () => {
-  it('has one small file', () => {
-    const file = `public/${STOP_MODELS_URL}`;
-    expect(existsSync(file)).toBe(true);
-    expect(statSync(file).size).toBeLessThan(30_000);
-  });
+describe('the storybook stop', () => {
+  const shapes = buildStopShapes();
+  const bounds = (g: THREE.BufferGeometry) => new THREE.Box3().setFromBufferAttribute(g.getAttribute('position') as THREE.BufferAttribute);
 
-  it('splits the sign into its painted panel and the rest', () => {
-    const root = new THREE.Group();
-    const sign = new THREE.Group();
-    sign.name = 'sign';
-    sign.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 0.05), new THREE.MeshStandardMaterial({ name: 'stop_sign_panel' })));
-    sign.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 3, 0.1), new THREE.MeshStandardMaterial({ name: 'sign_pole', color: '#8d9399' })));
-    const shelter = new THREE.Mesh(new THREE.BoxGeometry(3, 2, 1), new THREE.MeshStandardMaterial({ name: 'shelter_frame' }));
-    shelter.name = 'shelter';
-    root.add(sign, shelter);
-
-    const shapes = stopShapes(root);
-    expect(shapes.panel.getAttribute('position').count).toBe(36);
-    expect(shapes.sign.getAttribute('position').count).toBe(36);
-    expect(shapes.shelter.getAttribute('position').count).toBe(36);
+  it('puts the sign panel up on its pole, facing south, with no colours of its own (the map paints it)', () => {
+    const panel = bounds(shapes.panel);
+    expect(panel.min.y).toBeGreaterThan(2.4);
+    expect(panel.max.y).toBeLessThan(3.55);
+    expect(panel.max.x).toBeCloseTo(0.48, 2);
+    expect(panel.max.z).toBeGreaterThan(0.05);
+    expect(shapes.panel.getAttribute('color')).toBeUndefined();
+    const sign = bounds(shapes.sign);
+    expect(sign.min.y).toBeCloseTo(0);
+    // The white bus stands proud of the panel, so it shows.
+    expect(sign.max.z).toBeGreaterThan(panel.max.z);
     expect(shapes.sign.getAttribute('color')).toBeDefined();
   });
 
-  it("keeps each object's own size and height (the packed files store them on the object)", () => {
-    const root = new THREE.Group();
-    const shelter = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshStandardMaterial({ name: 'shelter_frame' }));
-    shelter.name = 'shelter';
-    shelter.scale.setScalar(1.95);
-    shelter.position.set(0, 1.26, 0);
-    const sign = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ name: 'stop_sign_panel' }));
-    sign.name = 'sign';
-    // Where the objects sit in the file is left out.
-    root.position.set(100, 0, 0);
-    root.add(shelter, sign);
-    const box = new THREE.Box3().setFromBufferAttribute(stopShapes(root).shelter.getAttribute('position') as THREE.BufferAttribute);
-    expect(box.max.y).toBeCloseTo(1.26 + 1.95);
-    expect(box.max.x).toBeCloseTo(1.95);
+  it('builds the shelter about 3.9 m wide and 2.5 m tall, standing on the ground, open to the south', () => {
+    const shelter = bounds(shapes.shelter);
+    expect(shelter.min.y).toBeCloseTo(0);
+    expect(shelter.max.y).toBeGreaterThan(2.4);
+    expect(shelter.max.y).toBeLessThan(2.7);
+    expect(shelter.max.x).toBeCloseTo(1.95, 1);
+    // The roof reaches out over the front (towards the road), the glass is at the back.
+    expect(shelter.max.z).toBeGreaterThan(1);
+    expect(shelter.min.z).toBeGreaterThan(-1);
+  });
+
+  it('keeps the sign small (one at every stop) and the shelter modest', () => {
+    const triangles = (g: THREE.BufferGeometry) => g.getAttribute('position').count / 3;
+    expect(triangles(shapes.panel) + triangles(shapes.sign)).toBeLessThan(300);
+    expect(triangles(shapes.shelter)).toBeLessThan(600);
   });
 });

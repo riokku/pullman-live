@@ -17,7 +17,7 @@ import { BusLayer } from './transit/buses';
 import { plantTrees, reshapeTrees, treeSpots, type TreeData } from './trees';
 import { treeKind, treeSetting } from './treeKinds';
 import { loadTreeModels } from './treeModels';
-import { loadStopModels } from './transit/stopModels';
+import { buildStopShapes } from './transit/stopKit';
 import { loadBusModel } from './transit/busModel';
 import { Scenery } from './drive/scenery';
 import { placeStreetProps } from './drive/smashables';
@@ -256,9 +256,8 @@ async function start(): Promise<void> {
   window.setInterval(() => hud.markRunningRoutes(), 60_000);
   new Picker(renderer.domElement, camera, { places, buses, buildings, map }, hud);
   buses.start();
-  // The bus stops' Blender models in place of the simple signs, once they've downloaded.
-  loadStopModels().then((shapes) => buses.useStopModels(shapes))
-    .catch((err: unknown) => console.error("The bus stop models could not load; keeping the simple signs", err));
+  // The storybook bus stop signs, and shelters at the busiest stops.
+  buses.useStopModels(buildStopShapes());
   // The buses' Blender model in place of the simple shapes, once it's downloaded.
   loadBusModel().then((shape) => buses.useModel(shape))
     .catch((err: unknown) => console.error("The bus model could not load; keeping the simple shapes", err));
