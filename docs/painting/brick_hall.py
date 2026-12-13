@@ -428,7 +428,13 @@ bm.faces.ensure_lookup_table()
 # 4. Soft edges: bevel the sharp edges of walls, roofs and trim (not windows).
 sharp = [e for e in bm.edges if len(e.link_faces) == 2 and all(f[part] != 1 and f.calc_area() > 1.0 for f in e.link_faces)
          and e.calc_face_angle(0) > math.radians(40) and e.calc_length() > 0.8]
-bmesh.ops.bevel(bm, geom=sharp, offset=0.07, segments=1, affect='EDGES', profile=0.5, clamp_overlap=True)
+bevelled = bmesh.ops.bevel(bm, geom=sharp, offset=0.07, segments=1, affect='EDGES', profile=0.5, clamp_overlap=True)
+# each new edge face takes the colour of its biggest neighbour, not whichever colour came first in the model
+new_faces = set(bevelled['faces'])
+for f in new_faces:
+    around = [g for e in f.edges for g in e.link_faces if g not in new_faces]
+    if around:
+        f.material_index = max(around, key=lambda g: g.calc_area()).material_index
 bm.faces.ensure_lookup_table()
 
 # 5. Bend: walls wonky and gently puffed, leaning in a little; roofs sag between their ends.
