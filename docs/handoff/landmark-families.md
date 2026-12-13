@@ -68,6 +68,8 @@ When this was written, all three were open and waiting for Chris to merge them. 
 
 **Batch B is painted** in the storybook style (13 December): Nye Street Professional Building, Palouse Treasures, Enterprise, Nuevo Vallarta, Pizza Hut, Apex Cannabis, Jack in the Box, McDonald's (Stadium Way), Taco Bell, Starbucks (Stadium Way) and Pullman Family Medicine, with `brick_hall.py` and `SHOPFRONTS=1`. Golden Teriyaki was already painted with downtown. Pictures are in `docs/screenshots/painted-grand-shops/`.
 
+**The Greek houses are painted** in the storybook style (13 December): all 36 fraternity and sorority houses on College Hill, with `brick_hall.py`. Pictures are in `docs/screenshots/painted-greek-houses/`.
+
 ## Next: shops batch C (21 buildings)
 
 Chris chose shops and restaurants after churches and civic, split into three batches by area. Batch C is the rest, spread around town. The street point is the nearest road point, as `lat,lon`, for the Street View link. The heading is from that point to the building.
