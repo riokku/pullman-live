@@ -9,7 +9,10 @@ import type { Terrain } from './terrain';
 export class RibbonBuilder {
   private readonly positions: number[] = [];
   private readonly colours: number[] = [];
+  /** For each point: metres along the strip, where across it (-1 left edge to 1 right edge), and a number for the strip. */
+  private readonly along: number[] = [];
   private readonly indices: number[] = [];
+  private strips = 0;
   private readonly terrain: Terrain;
 
   constructor(terrain: Terrain) {
@@ -24,9 +27,19 @@ export class RibbonBuilder {
     const strip = flat ? straightStrip(this.terrain, densify(points, this.terrain.step / 2), width) : streetStrip(this.terrain, points, width);
     if (strip.xs.length < strip.rows * 2) return;
     const start = this.positions.length / 3;
+    const { rows } = strip;
+    const seed = (this.strips++ * 0.618034) % 1;
+    let travelled = 0;
     for (let v = 0; v < strip.xs.length; v++) {
       this.positions.push(strip.xs[v], strip.ys[v] + lift, strip.zs[v]);
       this.colours.push(colour.r, colour.g, colour.b);
+      const row = v % rows;
+      if (row === 0 && v >= rows) {
+        // How far the strip's middle moved since the last row of points.
+        const a = v - rows;
+        travelled += Math.hypot(strip.xs[v] + strip.xs[v + rows - 1] - strip.xs[a] - strip.xs[a + rows - 1], strip.zs[v] + strip.zs[v + rows - 1] - strip.zs[a] - strip.zs[a + rows - 1]) / 2;
+      }
+      this.along.push(travelled, (row / (rows - 1)) * 2 - 1, seed);
     }
     for (const t of strip.triangles) this.indices.push(start + t);
   }
@@ -35,6 +48,7 @@ export class RibbonBuilder {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(this.colours, 3));
+    geometry.setAttribute('roadCoord', new THREE.Float32BufferAttribute(this.along, 3));
     geometry.setIndex(this.indices);
     geometry.computeVertexNormals();
     return new THREE.Mesh(geometry, material);
