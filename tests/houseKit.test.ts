@@ -154,6 +154,15 @@ describe('the storybook neighbourhoods', () => {
     expect(inStorybookStreets(around([-2550, 300]))).toBe(true); // SW Barclay Ridge Drive
     expect(inStorybookStreets(around([-2600, 1300]))).toBe(false); // the fields south-west of town
   });
+
+  it('covers the houses north of College Hill, but not the apartments, offices or shops beside them', () => {
+    const around = ([x, z]: Point): Point[] => [[x - 5, z - 5], [x - 5, z + 5], [x + 5, z + 5], [x + 5, z - 5]];
+    expect(inStorybookStreets(around([1300, -800]))).toBe(true); // by NE Upper Drive
+    expect(inStorybookStreets(around([1550, -1950]))).toBe(true); // by NE Skyview Drive
+    expect(inStorybookStreets(around([867, -1123]))).toBe(false); // an apartment complex off Valley Road
+    expect(inStorybookStreets(around([612, -2115]))).toBe(false); // an office by the SEL campus
+    expect(inStorybookStreets(around([500, -980]))).toBe(false); // by the shops along Grand
+  });
 });
 
 describe('tile sizes', () => {
