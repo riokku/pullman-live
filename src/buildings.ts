@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { MapBuilding, MapPlace, MapRoad } from './data';
 import { buildHouse, type HouseMesh, distanceToRing, EAVES_OVERHANG, SIDING_COLOURS, FASCIA, inStorybookStreets, planRoof, pointInRing, streetFinder, type RoofPlan } from './houseKit';
 import { buildOutbuilding, inStorageYard, outbuildingKind } from './outbuildingKit';
+import { blockLights, blockStyle, buildBlock } from './shopKit';
 import { landmarkBuildings } from './landmarks';
 import { BUILDING_COLOURS, ROOF_COLOURS, buildingFamily } from './palette';
 import { hashString } from './random';
@@ -98,6 +99,14 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
     if (outbuilding) {
       const shed = buildOutbuilding(outbuilding, { ring, base, ground: maxGround, seed, height: building.h, tag: building.k });
       addPainted(shed);
+      return;
+    }
+
+    // Shops, offices, schools, the hospital and the dormitories are built by the shop kit (decision 0019).
+    const style = blockStyle(building.k, family === 'commercial', shops.has(index));
+    if (style) {
+      const centre = ring.reduce<[number, number]>((sum, [x, z]) => [sum[0] + x / ring.length, sum[1] + z / ring.length], [0, 0]);
+      addPainted(buildBlock({ ring, base, ground: maxGround, height: building.h, seed, street: nearestStreet(centre), style }));
       return;
     }
 
@@ -348,7 +357,10 @@ export function eavesOf(building: MapBuilding, terrain: Terrain): { ring: [numbe
   const ring = footprint(building.p);
   if (ring.length < 3) return null;
   const family = familyOf(building, ring);
-  const { eaves, plan } = wallTop(building, ring, family, terrain);
+  const { eaves, plan, maxGround } = wallTop(building, ring, family, terrain);
+  // A block built by the shop kit hangs its lights under its cornice.
+  const style = plan || outbuildingKind(building.k, ring, false, building.n) ? null : blockStyle(building.k, family === 'commercial');
+  if (style) return { ring, family, eaves: maxGround + blockLights(style, building.h) };
   // A storybook house's lights hang under its deep eaves, below the board along the roof's edge.
   const block = plan?.blocks[0];
   return { ring, family, eaves: block ? eaves - (block.rise * EAVES_OVERHANG) / block.halfWidth - FASCIA : eaves };
