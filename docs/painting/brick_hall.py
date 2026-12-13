@@ -99,7 +99,7 @@ for o in objects:
         m = o.data.materials[t.material_index] if o.data.materials else None
         if m and role_of(m.name)[0] == 'slate':
             roof_words.add(roof_word(m.name))
-            if t.normal.z < 0.97:
+            if t.normal.z < 0.995:   # a shallow hip roof (Nye Street's is about 10 degrees) still counts as sloped
                 sloped_words.add(roof_word(m.name))
 HAS_SLOPES = bool(sloped_words - {'tile'}) or (bool(sloped_words) and roof_words <= {'tile'})
 # The lowest roof edge of the main building (not its towers): flat caps above it are part of the roof.
