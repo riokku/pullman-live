@@ -150,7 +150,7 @@ src/            The map (runs in the browser)
 worker/         The web server (Cloudflare Worker): serves the site and passes the live bus feeds and weather through
 tools/          Scripts that download and prepare the map data
 public/data/    The prepared map data
-public/models/  Landmark, tree, stop, bridge and street-thing models the map loads (glTF, Meshopt-compressed)
+public/models/  Landmark and tree models the map loads (glTF, Meshopt-compressed)
 public/icons/   App icons; public/manifest.webmanifest and public/sw.js make it installable
 assets/         Editable sources for those models (Blender files) and their licences
 tests/          Tests
