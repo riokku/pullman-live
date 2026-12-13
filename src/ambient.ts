@@ -7,6 +7,7 @@ import { tiltOnGround } from './groundTilt';
 import { Busyness, crowdShare, drawsOf, pickWeighted } from './busyness';
 import { DRIFT_NEAR, driftLasts, driftOffset, driftTurn, newDrift, startsDrift, type Drift } from './drive/wander';
 import { lightBrakes, paintByInstance, rollWheels } from './trafficCars';
+import { buildPeople, STRIDE, walkCycle } from './peopleKit';
 import { ALONGSIDE, BACK_IN_AHEAD, GIVE_UP_WITHIN, HURRIED_SHARE, HURRIED_SPEED, meetHeadOn, passOffset, passSpeed, ROOM_AHEAD, STILL_MOVING, sidewaysTurn, startPass, stepPass, wantsToPass, type Pass } from './drive/overtake';
 import type { Terrain } from './terrain';
 import { driverFrom, freshShove, giveWay, knockOn, press, reactTo, settle, settled, shaken, type Crash, type Driver, type Honk, type PlayerCar, type ReactiveTraffic, type Shove } from './drive/traffic';
@@ -148,6 +149,13 @@ class Wanderers {
   private wheelRadius: number[] = [];
   /** Whether their tail lamps light up as they brake (the cars'; see `lightBrakes`). */
   private brakeLamps = false;
+  /**
+   * Whether they walk, legs and arms swinging (the people's; see `walkCycle`), how far through
+   * a stride each one is (radians), and how far each shape goes in one stride (metres).
+   */
+  private walking = false;
+  private readonly steps: Float32Array;
+  private strideLength: number[] = [];
   /** how many are out right now (fewer at night) */
   active = 1;
   /** Whether they give way to each other (the cars do; people just walk). */
@@ -179,7 +187,7 @@ class Wanderers {
 
   constructor(
     private readonly net: Network,
-    geometry: THREE.BufferGeometry,
+    shapes: THREE.BufferGeometry[],
     colours: string[],
     count: number,
     speed: [number, number],
@@ -195,6 +203,8 @@ class Wanderers {
     this.look = new Uint8Array(count);
     this.slot = new Uint32Array(count);
     this.roll = new Float32Array(count);
+    // Each starts at a different point in their stride (spread by the golden angle), so no two step together.
+    this.steps = new Float32Array(count).map((_, i) => (i * 2.39996) % (Math.PI * 2));
     // Start everyone on a random line, spread out along it.
     const linked = net.next.map((n, i) => (n.length ? i : -1)).filter((i) => i >= 0);
     for (let i = 0; i < count; i++) {
@@ -211,7 +221,7 @@ class Wanderers {
       this.walkers.push(w);
       this.colours.push(new THREE.Color(colours[Math.floor(this.rand() * colours.length)]));
     }
-    this.dress([geometry]);
+    this.dress(shapes);
   }
 
   /**
@@ -231,6 +241,7 @@ class Wanderers {
       this.slot[i] = counts[this.look[i]]++;
     }
     this.wheelRadius = shapes.map((shape) => (shape.userData.wheelRadius as number | undefined) ?? 0);
+    this.strideLength = shapes.map((shape) => STRIDE * ((shape.userData.height as number | undefined) ?? 1));
     this.meshes = shapes.map((shape, k) => {
       if (!shape.getAttribute('paint')) {
         shape.setAttribute('paint', new THREE.BufferAttribute(new Float32Array(shape.getAttribute('position').count).fill(1), 1));
@@ -242,6 +253,10 @@ class Wanderers {
       if (this.brakeLamps) {
         if (!shape.getAttribute('tail')) shape.setAttribute('tail', new THREE.BufferAttribute(new Float32Array(shape.getAttribute('position').count), 1));
         shape.setAttribute('braking', new THREE.InstancedBufferAttribute(new Float32Array(counts[k]), 1));
+      }
+      if (this.walking) {
+        if (!shape.getAttribute('limb')) shape.setAttribute('limb', new THREE.BufferAttribute(new Float32Array(shape.getAttribute('position').count * 4), 4));
+        shape.setAttribute('stride', new THREE.InstancedBufferAttribute(new Float32Array(counts[k] * 2), 2));
       }
       const mesh = new THREE.InstancedMesh(shape, this.material, counts[k]);
       mesh.frustumCulled = false;
@@ -265,6 +280,14 @@ class Wanderers {
     if (this.brakeLamps) return;
     this.brakeLamps = true;
     lightBrakes(this.material);
+    this.dress(this.meshes.map((mesh) => mesh.geometry));
+  }
+
+  /** Swings their legs and arms as they go (for the people: see `walkCycle`). */
+  walk(): void {
+    if (this.walking) return;
+    this.walking = true;
+    walkCycle(this.material);
     this.dress(this.meshes.map((mesh) => mesh.geometry));
   }
 
@@ -359,6 +382,7 @@ class Wanderers {
       w.age += dt;
       w.along += w.speed * w.pace * dt;
       if (this.wheels) this.turnWheels(i, w.speed * w.pace * dt);
+      if (this.walking) this.takeSteps(i, w.speed * w.pace, dt);
       while (w.along >= w.length) {
         const left = w.along - w.length;
         // Over the number wanted around the view, one well out from the middle leaves at a quiet corner.
@@ -414,6 +438,8 @@ class Wanderers {
       if (spin) spin.needsUpdate = true;
       const braking = mesh.geometry.getAttribute('braking');
       if (braking) braking.needsUpdate = true;
+      const stride = mesh.geometry.getAttribute('stride');
+      if (stride) stride.needsUpdate = true;
     }
     if (this.player) this.knockOnwards(shown);
   }
@@ -424,6 +450,17 @@ class Wanderers {
     if (!radius) return;
     this.roll[i] = (this.roll[i] + metres / radius) % (Math.PI * 2);
     (this.meshes[this.look[i]].geometry.getAttribute('wheelSpin') as THREE.InstancedBufferAttribute).setX(this.slot[i], this.roll[i]);
+  }
+
+  /**
+   * Walks person `i` on at `speed` (m/s) for `dt` seconds: their stride moves on as far as they
+   * went, so their feet keep to the ground; they stride out fully from a slow walk, and stand
+   * still when stopped.
+   */
+  private takeSteps(i: number, speed: number, dt: number): void {
+    this.steps[i] = (this.steps[i] + (speed * dt / this.strideLength[this.look[i]]) * Math.PI * 2) % (Math.PI * 2);
+    const stride = this.meshes[this.look[i]].geometry.getAttribute('stride') as THREE.InstancedBufferAttribute;
+    stride.setXY(this.slot[i], this.steps[i], Math.min(1, speed / WALK_FULL_STRIDE));
   }
 
   /** Lights car `i`'s tail lamps, or not. */
@@ -763,20 +800,6 @@ export function carGeometry(): THREE.BufferGeometry {
   return merged;
 }
 
-/** A person, about 1.7 m tall: a body and a head. */
-export function personGeometry(): THREE.BufferGeometry {
-  const body = new THREE.CylinderGeometry(0.22, 0.28, 1.35, 6).translate(0, 0.68, 0);
-  const head = new THREE.IcosahedronGeometry(0.2, 0).translate(0, 1.55, 0);
-  // (The icosahedron head comes without an index already; asking again only logs a warning.)
-  const merged = mergeGeometries([body.toNonIndexed(), head.index ? head.toNonIndexed() : head])!;
-  const count = merged.getAttribute('position').count;
-  const shade = new Float32Array(count * 3).fill(1);
-  const bodyCount = body.toNonIndexed().getAttribute('position').count;
-  for (let i = bodyCount; i < count; i++) shade.set([0.93, 0.78, 0.66], i * 3); // skin tone heads
-  merged.setAttribute('color', new THREE.BufferAttribute(shade, 3));
-  return merged;
-}
-
 /**
  * Headlights and tail lights for the cars, shown after dark: a warm white
  * glow at the front of each car and a red one at the back.
@@ -869,7 +892,10 @@ const CAR_COLOURS = ['#d9d9d9', '#f4f4f4', '#2f3338', '#7d8590', '#a8323e', '#2d
 /** How far above the ground cars and people are drawn. */
 const CAR_LIFT = 0.3;
 const PERSON_LIFT = 0.05;
+/** At this walking speed and up (m/s), people take full strides; slower, shorter ones. */
+const WALK_FULL_STRIDE = 0.8;
 
+/** Clothes for walkers drawn with a plain shape (the storybook people wear their own colours). */
 const CLOTHES = ['#3c6e9f', '#b84a4a', '#4f8a5b', '#d1a43a', '#6b5b95', '#2f3338', '#9fb3c8', '#c46f3c', '#981e32'];
 
 /**
@@ -892,13 +918,15 @@ export class AmbientLife implements ReactiveTraffic {
     const pathNet = new Network(paths);
     streetNet.measure(busyness);
     pathNet.measure(busyness);
-    this.cars = new Wanderers(streetNet, carGeometry(), CAR_COLOURS, carCount, [7, 13], 2.2, CAR_LIFT, terrain);
+    this.cars = new Wanderers(streetNet, [carGeometry()], CAR_COLOURS, carCount, [7, 13], 2.2, CAR_LIFT, terrain);
     this.cars.giveWay = true;
     this.cars.tilt = true;
     this.cars.rollWheels();
     this.cars.lightBrakes();
     this.cars.hurry(HURRIED_SHARE, HURRIED_SPEED);
-    this.people = new Wanderers(pathNet, personGeometry(), CLOTHES, light ? 80 : 190, [1.0, 1.6], 0.6, PERSON_LIFT, terrain);
+    // The storybook people (see `peopleKit.ts`), each look in its own clothes, walking.
+    this.people = new Wanderers(pathNet, buildPeople(), CLOTHES, light ? 80 : 190, [1.0, 1.6], 0.6, PERSON_LIFT, terrain);
+    this.people.walk();
     this.group.add(this.cars.group, this.people.group);
     this.lights = new CarLights(carCount);
     this.group.add(this.lights.points);
@@ -928,11 +956,6 @@ export class AmbientLife implements ReactiveTraffic {
   /** Draws the traffic with these car shapes (see `trafficCars.ts`) in place of the simple boxes. */
   dressCars(shapes: THREE.BufferGeometry[]): void {
     if (shapes.length) this.cars.dress(shapes);
-  }
-
-  /** Draws the people with these models (see `peopleModels.ts`) in place of the simple shapes. */
-  dressPeople(shapes: THREE.BufferGeometry[]): void {
-    if (shapes.length) this.people.dress(shapes);
   }
 
   /** Lets the cars and people cross these bridges on their decks (see `bridges.ts`). */
