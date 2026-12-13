@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { MapData, MapRoad } from '../src/data';
-import { bankBrush, evenlyThinned, pondLevel, riverwalkBoulders, WATER_SHARE } from '../src/water';
+import { bankBrush, boulderShape, brushShape, evenlyThinned, pondLevel, riverwalkBoulders, WATER_SHARE } from '../src/water';
 
 const straightRiver = { w: 9, p: [0, 0, 200, 0] };
 const road = (p: number[], w = 8, n?: string): MapRoad => ({ k: 'minor', w, p, ...(n && { n }) }) as MapRoad;
@@ -92,5 +93,34 @@ describe('the map data', () => {
     expect(brush.length).toBeGreaterThan(1000);
     expect(boulders.length).toBeGreaterThan(50);
     expect(boulders.length).toBeLessThan(1500);
+  });
+});
+
+describe('painted brush and boulders', () => {
+  /** The average painted brightness of faces looking up, and of faces looking down. */
+  function topAndUnder(geometry: THREE.BufferGeometry): { top: number; under: number; blueUnder: number } {
+    const p = geometry.getAttribute('position'), c = geometry.getAttribute('color');
+    let top = 0, topN = 0, under = 0, underN = 0, blueUnder = 0;
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3();
+    for (let i = 0; i < p.count; i += 3) {
+      a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); d.fromBufferAttribute(p, i + 2);
+      const up = b.sub(a).cross(d.sub(a)).normalize().y;
+      const grey = (c.getX(i) + c.getY(i) + c.getZ(i)) / 3;
+      if (up > 0.7) { top += grey; topN++; }
+      if (up < -0.7) { under += grey; underN++; blueUnder += c.getZ(i) - c.getX(i); }
+    }
+    return { top: top / topN, under: under / underN, blueUnder: blueUnder / underN };
+  }
+
+  it('builds a clump of brush from three rounded masses', () => {
+    expect(brushShape().getAttribute('position').count / 3).toBe(60);
+  });
+
+  it('paints brush and boulders lighter on top and cooler underneath', () => {
+    for (const shape of [brushShape(), boulderShape()]) {
+      const { top, under, blueUnder } = topAndUnder(shape);
+      expect(top).toBeGreaterThan(under + 0.25);
+      expect(blueUnder).toBeGreaterThan(0.1);
+    }
   });
 });
