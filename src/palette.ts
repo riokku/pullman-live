@@ -39,6 +39,8 @@ export const PALETTE = {
   roadMinor: '#857e78',
   roadService: '#958d85',
   roadLine: '#f2d36b',
+  /** White road paint: lane lines, crosswalks and stop lines (a warm white, as if painted). */
+  roadPaint: '#f1ece0',
   rail: '#8a7a6a',
 };
 

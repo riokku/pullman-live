@@ -1,0 +1,243 @@
+import type { FlatPoints, MapCrossing, MapRoad } from './data';
+import { offsetLine, SpatialGrid } from './lines';
+
+/**
+ * The paint on Pullman's streets, from OpenStreetMap (decision 0015): centre and lane
+ * lines where a street has them, white edge lines on country roads, crosswalks where
+ * they're mapped as painted, and a stop line at each stop sign.
+ */
+export interface Marking {
+  /** the line the paint runs along */
+  p: number[];
+  /** how wide the paint is, across that line (m) */
+  w: number;
+  colour: 'white' | 'yellow';
+  /** the street is a bridge, drawn level */
+  bridge: boolean;
+}
+
+/** US dashes: 3 m of paint, 9 m gap. */
+export const DASH = 3, GAP = 9;
+const LINE = 0.2;
+const DOUBLE_GAP = 0.18;
+
+/** Whether a street carries painted lane lines: the main roads and the bigger collectors (tertiary). */
+export function hasLaneLines(road: MapRoad): boolean {
+  return road.k === 'major' || (road.k === 'minor' && road.w >= 9);
+}
+
+/** Centre, lane and edge lines along one street. */
+export function laneMarkings(road: MapRoad): Marking[] {
+  if (!hasLaneLines(road) || road.p.length < 4) return [];
+  const out: Marking[] = [];
+  const bridge = road.b === 1;
+  const lanes = road.l ?? 2;
+  const lane = road.w / lanes;
+  const solid = (offset: number, colour: Marking['colour']) => out.push({ p: offset ? sideLine(road.p, offset) : [...road.p], w: LINE, colour, bridge });
+  const dashes = (offset: number, colour: Marking['colour']) => {
+    // (A bridge is drawn as one straight slope from end to end, so only whole-length lines go on it.)
+    if (bridge) return;
+    for (const p of dashed(offset ? sideLine(road.p, offset) : road.p, DASH, GAP)) out.push({ p, w: LINE, colour, bridge });
+  };
+  if (road.o) {
+    // One way: white dashes between its lanes.
+    for (let k = 1; k < lanes; k++) dashes(-road.w / 2 + k * lane, 'white');
+  } else {
+    const centre = lanes % 2 === 1 && lanes >= 3;
+    if (centre) {
+      // A shared turning lane down the middle: solid yellow outside, dashed yellow inside, each side.
+      for (const side of [-1, 1]) {
+        solid(side * (lane / 2 + 0.15), 'yellow');
+        dashes(side * (lane / 2 - 0.15), 'yellow');
+      }
+    } else {
+      solid(-(DOUBLE_GAP + LINE) / 2, 'yellow');
+      solid((DOUBLE_GAP + LINE) / 2, 'yellow');
+    }
+    // White dashes between the lanes going the same way.
+    const each = Math.floor(lanes / 2);
+    const inner = centre ? lane / 2 : 0;
+    for (let k = 1; k < each; k++) for (const side of [-1, 1]) dashes(side * (inner + k * lane), 'white');
+  }
+  // Country roads (no sidewalk either side): a white line along each edge.
+  if (road.sw === 'nn' && road.k === 'major') for (const side of [-1, 1]) solid(side * (road.w / 2 - 0.45), 'white');
+  return out;
+}
+
+/** The line `offset` metres to its right (negative: to its left). */
+function sideLine(p: FlatPoints, offset: number): number[] {
+  return offsetLine(p, Math.abs(offset), offset < 0 ? -1 : 1);
+}
+
+/** The pieces of a line drawn as dashes, `dash` long with `gap` between, starting with a dash. */
+export function dashed(line: readonly number[], dash: number, gap: number): number[][] {
+  const out: number[][] = [];
+  let inDash = true, left = dash;
+  let piece: number[] = [line[0], line[1]];
+  for (let i = 2; i < line.length; i += 2) {
+    let x0 = line[i - 2], z0 = line[i - 1];
+    const x1 = line[i], z1 = line[i + 1];
+    let len = Math.hypot(x1 - x0, z1 - z0);
+    while (len > 1e-6) {
+      const step = Math.min(left, len);
+      const t = step / len;
+      const x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
+      if (inDash) piece.push(x, z);
+      left -= step;
+      len -= step;
+      x0 = x; z0 = z;
+      if (left <= 1e-6) {
+        if (inDash && piece.length >= 4) out.push(piece);
+        inDash = !inDash;
+        left = inDash ? dash : gap;
+        piece = [x, z];
+      }
+    }
+  }
+  if (inDash && piece.length >= 4) out.push(piece);
+  return out;
+}
+
+/** Where a spot meets a street: which street, the way along it there, and how far along it is. */
+export interface StreetSpot {
+  road: MapRoad;
+  /** the closest point on the street's line */
+  x: number;
+  z: number;
+  /** unit direction along the street there */
+  dx: number;
+  dz: number;
+  /** distance along the street from its start, and its whole length (m) */
+  along: number;
+  length: number;
+  /** how far the spot is from the street's line */
+  off: number;
+}
+
+/** Finds the street (not a path) under a spot on the map. */
+export class StreetFinder {
+  private readonly grid = new SpatialGrid<{ road: MapRoad; i: number; start: number; length: number }>(40);
+
+  constructor(roads: readonly MapRoad[]) {
+    for (const road of roads) {
+      if (road.k === 'path') continue;
+      let length = 0;
+      for (let i = 2; i < road.p.length; i += 2) length += Math.hypot(road.p[i] - road.p[i - 2], road.p[i + 1] - road.p[i - 1]);
+      let start = 0;
+      for (let i = 2; i < road.p.length; i += 2) {
+        const [x0, z0, x1, z1] = [road.p[i - 2], road.p[i - 1], road.p[i], road.p[i + 1]];
+        const pad = road.w;
+        this.grid.add(Math.min(x0, x1) - pad, Math.min(z0, z1) - pad, Math.max(x0, x1) + pad, Math.max(z0, z1) + pad, { road, i, start, length });
+        start += Math.hypot(x1 - x0, z1 - z0);
+      }
+    }
+  }
+
+  /** The street whose surface (plus `margin`) covers the spot and whose line passes nearest it. */
+  at(x: number, z: number, margin: number, skip?: MapRoad, prefer: 'bigger' | 'smaller' = 'bigger'): StreetSpot | null {
+    let best: StreetSpot | null = null;
+    for (const { road, i, start, length } of this.grid.at(x, z)) {
+      if (road === skip) continue;
+      const [x0, z0, x1, z1] = [road.p[i - 2], road.p[i - 1], road.p[i], road.p[i + 1]];
+      const dx = x1 - x0, dz = z1 - z0;
+      const len = Math.hypot(dx, dz);
+      if (len < 1e-6) continue;
+      const t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (len * len)));
+      const px = x0 + dx * t, pz = z0 + dz * t;
+      const off = Math.hypot(x - px, z - pz);
+      if (off > road.w / 2 + margin) continue;
+      // The street whose line passes nearest wins; where two meet (within half a metre), the
+      // bigger one, or the smaller one for `prefer: 'smaller'` (stop signs stand on the side street).
+      if (best && best.off < off - 0.5) continue;
+      if (best && Math.abs(best.off - off) <= 0.5) {
+        const order = (rank(road) - rank(best.road)) * (prefer === 'smaller' ? -1 : 1);
+        if (order < 0 || (order === 0 && best.off <= off)) continue;
+      }
+      best = { road, x: px, z: pz, dx: dx / len, dz: dz / len, along: start + len * t, length, off };
+    }
+    return best;
+  }
+}
+
+const rank = (road: MapRoad) => ({ major: 3, minor: 2, service: 1, path: 0 })[road.k];
+
+/** Crosswalk paint, across the street the crossing is on. */
+export function crosswalkMarkings(crossing: MapCrossing, streets: StreetFinder): Marking[] {
+  const spot = streets.at(crossing.x, crossing.z, 1.5);
+  if (!spot) return [];
+  const { road, x, z, dx, dz } = spot;
+  if (road.b === 1) return [];
+  const bridge = false;
+  // (nx, nz) points across the street, to its right.
+  const nx = -dz, nz = dx;
+  const span = road.w - 0.6;
+  const out: Marking[] = [];
+  if (crossing.s === 'l') {
+    // Two white lines across the street, 3 m apart.
+    for (const a of [-1.5, 1.5]) {
+      const cx = x + dx * a, cz = z + dz * a;
+      out.push({ p: [cx - nx * span / 2, cz - nz * span / 2, cx + nx * span / 2, cz + nz * span / 2], w: 0.3, colour: 'white', bridge });
+    }
+    return out;
+  }
+  // Bars along the street, 0.6 m wide with 0.6 m between, the crossing 3 m deep.
+  const bars = Math.max(1, Math.floor((span + 0.6) / 1.2));
+  const first = -((bars - 1) * 1.2) / 2;
+  for (let k = 0; k < bars; k++) {
+    const o = first + k * 1.2;
+    const cx = x + nx * o, cz = z + nz * o;
+    out.push({ p: [cx - dx * 1.5, cz - dz * 1.5, cx + dx * 1.5, cz + dz * 1.5], w: 0.6, colour: 'white', bridge });
+  }
+  return out;
+}
+
+/**
+ * The white line where traffic stops at a stop sign: across the lane heading into the junction
+ * (the whole street, if it's one way), just short of the street it meets.
+ */
+export function stopLine(x: number, z: number, streets: StreetFinder): Marking | null {
+  const spot = streets.at(x, z, 2, undefined, 'smaller');
+  if (!spot) return null;
+  const { road, length } = spot;
+  if (road.b === 1) return null;
+  // The junction is at whichever end of the street the sign is nearer.
+  const toEnd = spot.along > length / 2;
+  const fromJunction = toEnd ? length - spot.along : spot.along;
+  const end = toEnd ? road.p.slice(-2) : road.p.slice(0, 2);
+  const across = streets.at(end[0], end[1], 1, road);
+  const back = Math.max(fromJunction, (across ? across.road.w / 2 : 3) + 1.5);
+  if (back > length * 0.45) return null;
+  const at = pointAlong(road.p, toEnd ? length - back : back);
+  if (!at) return null;
+  // Heading into the junction; traffic keeps right, so the lane is on the right.
+  const hx = toEnd ? at.dx : -at.dx, hz = toEnd ? at.dz : -at.dz;
+  const rx = -hz, rz = hx;
+  const [from, to] = road.o ? [-road.w / 2 + 0.3, road.w / 2 - 0.3] : [0.15, road.w / 2 - 0.3];
+  return { p: [at.x + rx * from, at.z + rz * from, at.x + rx * to, at.z + rz * to], w: 0.45, colour: 'white', bridge: false };
+}
+
+/** The point `distance` metres along a line, and the way the line runs there. */
+export function pointAlong(p: FlatPoints, distance: number): { x: number; z: number; dx: number; dz: number } | null {
+  let left = distance;
+  for (let i = 2; i < p.length; i += 2) {
+    const dx = p[i] - p[i - 2], dz = p[i + 1] - p[i - 1];
+    const len = Math.hypot(dx, dz);
+    if (len < 1e-6) continue;
+    if (left <= len) return { x: p[i - 2] + (dx * left) / len, z: p[i - 1] + (dz * left) / len, dx: dx / len, dz: dz / len };
+    left -= len;
+  }
+  return null;
+}
+
+/** Every marking in town. */
+export function allMarkings(roads: readonly MapRoad[], crossings: readonly MapCrossing[], stops: readonly number[]): Marking[] {
+  const streets = new StreetFinder(roads);
+  const out: Marking[] = [];
+  for (const road of roads) out.push(...laneMarkings(road));
+  for (const crossing of crossings) out.push(...crosswalkMarkings(crossing, streets));
+  for (let i = 0; i + 1 < stops.length; i += 2) {
+    const line = stopLine(stops[i], stops[i + 1], streets);
+    if (line) out.push(line);
+  }
+  return out;
+}
