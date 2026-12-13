@@ -1,0 +1,129 @@
+import * as THREE from 'three';
+import { patchShader } from './shaderPatch';
+import { paintedFinish } from './storybook';
+import type { TreeKind } from './treeKinds';
+import type { TreeCrowns, TreeShape } from './trees';
+
+/**
+ * Trees closer to the camera than this (m) are drawn with their full storybook
+ * shapes; further off, with the simpler far shapes (decision 0014).
+ */
+export const NEAR_TREES = 650;
+/** Trees are picked for the near meshes this much further out, so a tree is never in neither... */
+const PICK_MARGIN = 150;
+/** ...and picked again whenever the camera has moved this far since the last pick (m). */
+const PICK_AGAIN = 60;
+
+/**
+ * How far out the far shapes stop being hidden. 0 (the far shapes everywhere)
+ * until the near shapes are ready.
+ */
+const NEAR_UNIFORM = { value: 0 };
+
+/**
+ * Hides each tree drawn with `material` on one side of `NEAR_UNIFORM`: the far
+ * shapes hide the trees inside it, the near shapes those outside. A hidden tree
+ * shrinks to a point, so nothing of it is drawn.
+ */
+export function drawTreesOnly(material: THREE.Material, side: 'near' | 'far'): void {
+  patchShader(material, `trees-${side}`, (shader) => {
+    shader.uniforms.uNearTrees = NEAR_UNIFORM;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uNearTrees;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+{
+  vec3 treeAt = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  bool near = distance(treeAt, cameraPosition) < uNearTrees;
+  if (${side === 'far' ? 'near' : '!near'}) transformed = vec3(0.0);
+}
+#endif`);
+  });
+}
+
+/** The near shapes of one kind: copies of the trees near the camera, kept in step with the whole set. */
+interface NearKind {
+  trees: TreeCrowns;
+  crowns: THREE.InstancedMesh;
+  trunks: THREE.InstancedMesh;
+  picked: number[];
+}
+
+/**
+ * Draws the trees near the camera with their full shapes. The forest's own
+ * meshes keep every tree (with the far shapes), and stay the ones the seasons
+ * colour and drive mode knocks over: each frame the near trees copy where they
+ * stand, how they lean and what colour they are from them.
+ */
+export class TreeDetail {
+  readonly group = new THREE.Group();
+  private readonly kinds: NearKind[] = [];
+  private readonly pickedFrom = new THREE.Vector3(Infinity, Infinity, Infinity);
+
+  constructor(forest: readonly TreeCrowns[], shapes: Partial<Record<TreeKind, TreeShape>>, castShadow: boolean) {
+    this.group.name = 'trees-near';
+    const crownMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    const trunkMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    for (const material of [crownMaterial, trunkMaterial]) {
+      paintedFinish(material);
+      drawTreesOnly(material, 'near');
+    }
+    for (const trees of forest) {
+      const shape = shapes[trees.kind];
+      if (!shape || !trees.spots.length) continue;
+      const crowns = new THREE.InstancedMesh(shape.crown, crownMaterial, trees.spots.length);
+      const trunks = new THREE.InstancedMesh(shape.trunk, trunkMaterial, trees.spots.length);
+      crowns.name = `${trees.kind}-crowns-near`;
+      trunks.name = `${trees.kind}-trunks-near`;
+      crowns.setColorAt(0, new THREE.Color());
+      for (const mesh of [crowns, trunks]) {
+        mesh.count = 0;
+        // Where they are changes as the camera moves; they're only ever near it.
+        mesh.frustumCulled = false;
+        mesh.castShadow = castShadow;
+        this.group.add(mesh);
+      }
+      this.kinds.push({ trees, crowns, trunks, picked: [] });
+    }
+    NEAR_UNIFORM.value = NEAR_TREES;
+  }
+
+  /** Picks the trees near the camera (when it has moved far enough) and copies them from the forest. */
+  update(camera: THREE.Camera): void {
+    if (camera.position.distanceTo(this.pickedFrom) > PICK_AGAIN) {
+      this.pickedFrom.copy(camera.position);
+      for (const kind of this.kinds) kind.picked = pickNear(kind.trees.crowns, camera.position, NEAR_TREES + PICK_MARGIN);
+    }
+    for (const kind of this.kinds) copyPicked(kind);
+  }
+}
+
+/** The trees whose crowns are within `reach` of `from`. */
+export function pickNear(crowns: THREE.InstancedMesh, from: THREE.Vector3, reach: number): number[] {
+  const m = crowns.instanceMatrix.array;
+  const picked: number[] = [];
+  const most = reach * reach;
+  for (let i = 0; i < crowns.count; i++) {
+    const dx = m[i * 16 + 12] - from.x, dy = m[i * 16 + 13] - from.y, dz = m[i * 16 + 14] - from.z;
+    if (dx * dx + dy * dy + dz * dz < most) picked.push(i);
+  }
+  return picked;
+}
+
+function copyPicked({ trees, crowns, trunks, picked }: NearKind): void {
+  copyRows(trees.crowns.instanceMatrix, crowns.instanceMatrix, picked, 16);
+  copyRows(trees.trunks.instanceMatrix, trunks.instanceMatrix, picked, 16);
+  if (trees.crowns.instanceColor && crowns.instanceColor) copyRows(trees.crowns.instanceColor, crowns.instanceColor, picked, 3);
+  crowns.count = trunks.count = picked.length;
+}
+
+/** Copies the picked rows of `from` to the start of `to`, and sends only those to the graphics card. */
+function copyRows(from: THREE.BufferAttribute, to: THREE.BufferAttribute, picked: number[], size: number): void {
+  const a = from.array, b = to.array;
+  picked.forEach((i, j) => {
+    for (let k = 0; k < size; k++) b[j * size + k] = a[i * size + k];
+  });
+  to.clearUpdateRanges();
+  to.addUpdateRange(0, picked.length * size);
+  to.needsUpdate = true;
+}
