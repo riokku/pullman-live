@@ -640,13 +640,16 @@ export class Painter {
   }
 }
 
-/** The wall whose outside faces the street most squarely (the front door goes there), or the longest wall. */
-export function frontWall(ring: Point[], street: Point | null): number {
+/**
+ * The wall whose outside faces the street most squarely (the front door goes there), or the longest
+ * wall; only walls at least `shortest` metres long.
+ */
+export function frontWall(ring: Point[], street: Point | null, shortest = 2.2): number {
   let best = -1, bestScore = -Infinity;
   for (let i = 0; i < ring.length; i++) {
     const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
     const length = Math.hypot(x1 - x0, z1 - z0);
-    if (length < 2.2) continue;
+    if (length < shortest) continue;
     let score = length * 0.01;
     if (street) {
       const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;

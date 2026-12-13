@@ -32,7 +32,8 @@ words. Two shop fronts were also wrong:
   so they cost no extra draw calls; they add about 63,000 triangles (5%).
 - A shop faces the street of its address where a pin has one ("225 North Grand Avenue", "520 S
   Grand Ave"), and otherwise the nearest street, as before. That turns Columbia Bank to Grand
-  Avenue, and six other shops to their own streets.
+  Avenue, and five other shops to their own streets. A shop front only goes on a wall at least
+  4.5 m long, so a cut corner that happens to face the street doesn't get it.
 - Via Family Chiropractic is surveyed as a shop. A business tagged `commercial` with a shop pin
   inside (Domino's, Merry Cellars) gets a shop front too.
 

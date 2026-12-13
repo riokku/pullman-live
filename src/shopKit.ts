@@ -95,6 +95,8 @@ const CORNICE = 0.3;
 const SHOP_SILL = 0.45;
 const SHOP_TOP = 3.0;
 const AWNING_DEPTH = 1.3;
+/** The shortest wall a shop front goes on, if the shop has one that long (metres). */
+const SHOP_FRONT_MIN = 4.5;
 /** The bottom of a shop's name board: just above its awning (metres above the ground). */
 const SIGN_BOTTOM = SHOP_TOP + 0.68;
 
@@ -127,7 +129,8 @@ export function buildBlock(site: BlockSite): HouseMesh {
   const floors = blockFloors(style, site.height);
   const roofY = ground + blockRoof(style, site.height);
   const top = roofY + PARAPET;
-  const front = style === 'shop' ? frontWall(ring, site.street) : -1;
+  // A shop front needs a wall wide enough for its windows, door and name board; a cut corner won't do.
+  const front = style !== 'shop' ? -1 : [frontWall(ring, site.street, SHOP_FRONT_MIN), frontWall(ring, site.street)].find((wall) => wall >= 0) ?? -1;
   const area = Math.abs(signedArea(ring));
   const wallLow = scale(wall, 0.82), wallHigh = scale(wall, 1.03, 0.02);
 

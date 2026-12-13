@@ -77,6 +77,22 @@ describe('shop fronts', () => {
     expect(blockStyle('commercial', true, false)).toBe('office');
   });
 
+  it('puts a shop front on a wall wide enough for it, not on a cut corner that faces the street', () => {
+    // A 20 × 12 m shop with its south-east corner cut off by a 2 m wall facing the street to the south-east.
+    const cut: Point[] = [[0, 0], [0, 12], [18.6, 12], [20, 10.6], [20, 0]];
+    const mesh = buildBlock(site({ ring: cut, street: [40, 32], names: [{ text: 'Corner Cafe', at: null }] }));
+    // The name board goes on a long wall: something stands out from the south wall (z = 12) or the east wall (x = 20).
+    let south = 0, corner = 0;
+    for (let k = 0; k < mesh.positions.length; k += 3) {
+      const [x, y, z] = [mesh.positions[k], mesh.positions[k + 1], mesh.positions[k + 2]];
+      if (y < 3.7 || y > 6) continue;
+      if (z > 12.05 && x < 18) south++;
+      if (x + z > 30.65 && x > 18.5 && z > 10.5) corner++;
+    }
+    expect(south + corner).toBeGreaterThan(0);
+    expect(south).toBeGreaterThan(corner);
+  });
+
   it("finds the street of a shop's address, however the address writes it", () => {
     expect(addressStreet('225 North Grand Avenue')).toBe('North Grand Avenue');
     expect(addressStreet('100 A East Main Street')).toBe('East Main Street');
