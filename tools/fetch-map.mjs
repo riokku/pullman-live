@@ -150,6 +150,28 @@ function buildingHeight(tags, area) {
   return byType[tags.building] ?? 7;
 }
 
+/**
+ * How a crossing is painted on the street, if it is: `z` for bars (zebra, ladder or
+ * continental, and marked crossings that don't say), `l` for two lines.
+ */
+function crossingStyle(tags) {
+  if (tags.highway !== 'crossing' && tags.railway !== 'crossing') {
+    if (tags.highway !== 'traffic_signals' || tags.crossing === undefined) return undefined;
+  }
+  const markings = tags['crossing:markings'];
+  if (markings === 'no' || tags.crossing === 'unmarked' || tags.crossing === 'no' || tags.railway === 'crossing') return undefined;
+  if (markings === 'lines' || markings === 'dashes' || markings === 'dots') return 'l';
+  if (markings || ['marked', 'zebra', 'uncontrolled', 'traffic_signals'].includes(tags.crossing)) return 'z';
+  return undefined;
+}
+
+/** 1 for a street open one way along the line, -1 for one way against it. */
+function oneWay(tags) {
+  if (tags.oneway === 'yes' || tags.oneway === '1' || tags.oneway === 'true') return 1;
+  if (tags.oneway === '-1' || tags.oneway === 'reverse') return -1;
+  return 0;
+}
+
 function areaKind(tags) {
   if (tags.natural === 'water' || tags.landuse === 'reservoir' || tags.landuse === 'basin') return 'water';
   if (tags.leisure === 'pitch' || tags.leisure === 'track') return 'pitch';
@@ -193,11 +215,20 @@ function centroid(geometry) {
 }
 
 const osm = await loadOsm();
-const roads = [], buildings = [], areas = [], waterways = [], rails = [], places = [], barriers = [];
+const roads = [], buildings = [], areas = [], waterways = [], rails = [], places = [], barriers = [], crossings = [], stops = [];
 
 for (const el of osm.elements) {
   const tags = el.tags ?? {};
   if (el.type === 'node') {
+    const crossing = crossingStyle(tags);
+    if (crossing) {
+      const p = toLocal(el.lat, el.lon);
+      crossings.push({ x: round(p.x), z: round(p.z), s: crossing });
+    }
+    if (tags.highway === 'stop') {
+      const p = toLocal(el.lat, el.lon);
+      stops.push(round(p.x), round(p.z));
+    }
     const kindKey = placeKey(tags);
     if (!tags.name || !kindKey) continue;
     places.push(placeEntry(tags, kindKey, el.lat, el.lon));
@@ -237,6 +268,7 @@ for (const el of osm.elements) {
       k: kind, w: tags.lanes ? Math.max(width, parseFloat(tags.lanes) * 3.4) : width, p: flatPoints(el.geometry),
       ...(tags.name && { n: tags.name }), ...(tags.bridge === 'yes' && { b: 1 }),
       ...(sides && { sw: sides }), ...(tags.footway === 'sidewalk' && { f: 1 }),
+      ...(kind !== 'path' && oneWay(tags) && { o: oneWay(tags) }), ...(kind !== 'path' && parseInt(tags.lanes) > 0 && { l: parseInt(tags.lanes) }),
     });
   } else if (tags.waterway === 'river' || tags.waterway === 'stream') {
     // Stretches piped under roads and car parks (culverts) can't be seen.
@@ -255,6 +287,6 @@ for (const el of osm.elements) {
 }
 
 await mkdir('public/data', { recursive: true });
-const out = { attribution: '© OpenStreetMap contributors', roads, buildings, areas, waterways, rails, places, barriers };
+const out = { attribution: '© OpenStreetMap contributors', roads, buildings, areas, waterways, rails, places, barriers, crossings, stops };
 await writeFile('public/data/map.json', JSON.stringify(out));
-console.log(`roads ${roads.length}, buildings ${buildings.length}, areas ${areas.length}, waterways ${waterways.length}, rails ${rails.length}, places ${places.length}, barriers ${barriers.length}`);
+console.log(`crossings ${crossings.length}, stop signs ${stops.length / 2}, roads ${roads.length}, buildings ${buildings.length}, areas ${areas.length}, waterways ${waterways.length}, rails ${rails.length}, places ${places.length}, barriers ${barriers.length}`);

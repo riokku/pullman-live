@@ -17,6 +17,17 @@ export interface MapRoad {
   sw?: string;
   /** 1 for a path that's a sidewalk */
   f?: 1;
+  /** one way: 1 along the line, -1 against it */
+  o?: 1 | -1;
+  /** how many lanes, when OpenStreetMap says */
+  l?: number;
+}
+
+/** A crossing painted on the street: `z` bars (zebra or continental), `l` two lines. */
+export interface MapCrossing {
+  x: number;
+  z: number;
+  s: 'z' | 'l';
 }
 
 /** A wall, fence or hedge OpenStreetMap lists: chain-link fence, other fence, wall, retaining wall or hedge. */
@@ -70,6 +81,10 @@ export interface MapData {
   rails: { p: FlatPoints }[];
   places: MapPlace[];
   barriers?: MapBarrier[];
+  /** painted crossings */
+  crossings?: MapCrossing[];
+  /** stop signs, as x, z pairs */
+  stops?: FlatPoints;
 }
 
 export interface TerrainInfo {
