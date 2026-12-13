@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { MapBuilding } from '../src/data';
 import { footprint } from '../src/buildings';
 import { fillSurveyedTags, surveyedFront, surveyedTag } from '../src/buildingSurvey';
-import { frontWall } from '../src/houseKit';
-import { buildOutbuilding, outbuildingKind } from '../src/outbuildingKit';
+import { frontWall, type Point } from '../src/houseKit';
+import { buildOutbuilding, grandstandField, GRANDSTANDS, outbuildingKind, standSides } from '../src/outbuildingKit';
 
 const map = JSON.parse(readFileSync(new URL('../public/data/map.json', import.meta.url), 'utf8')) as { buildings: MapBuilding[] };
 
@@ -72,5 +72,47 @@ describe('tanks', () => {
     expect(Math.min(...ys)).toBeCloseTo(-0.6);
     expect(Math.max(...ys)).toBeCloseTo(Math.min(tank.h, 7) + 1.6);
     expect(mesh.positions.length / 9).toBe(ring.length * 5);
+  });
+});
+
+describe('grandstands', () => {
+  const stands = map.buildings.filter((b) => b.k === 'stadium' && grandstandField(footprint(b.p)));
+
+  it('finds the grandstand at Bailey-Brayton Field, once for each surveyed point', () => {
+    expect(stands.length).toBe(GRANDSTANDS.length);
+    for (const stand of stands) expect(outbuildingKind(stand.k, footprint(stand.p), false)).toBe('grandstand');
+  });
+
+  it('splits the outline into a front nearer the field and a back further away', () => {
+    for (const stand of stands) {
+      const ring = footprint(stand.p);
+      const field = grandstandField(ring)!;
+      const [front, back] = standSides(ring, field);
+      expect(front.length + back.length).toBe(ring.length);
+      const distance = ([x, z]: Point) => Math.hypot(x - field[0], z - field[1]);
+      expect(Math.max(...front.map(distance))).toBeLessThan(Math.min(...back.map(distance)));
+      // Both run the same way along the stand: their first points are at the same end.
+      expect(Math.hypot(front[0][0] - back[0][0], front[0][1] - back[0][1])).toBeLessThan(25);
+    }
+  });
+
+  it('builds rows that step up away from the field, within the triangle budget', () => {
+    for (const stand of stands) {
+      const ring = footprint(stand.p);
+      const field = grandstandField(ring)!;
+      const mesh = buildOutbuilding('grandstand', { ring, base: -0.6, ground: 0, seed: 1, height: stand.h, tag: stand.k });
+      const triangles = mesh.positions.length / 9;
+      expect(triangles).toBeGreaterThan(500);
+      expect(triangles).toBeLessThan(5000);
+      // The highest point within each band of distance from the field climbs from front to back.
+      const near: number[] = [], far: number[] = [];
+      for (let v = 0; v < mesh.positions.length; v += 3) {
+        const d = Math.hypot(mesh.positions[v] - field[0], mesh.positions[v + 2] - field[1]);
+        (d < 31 ? near : d > 38 ? far : []).push(mesh.positions[v + 1]);
+      }
+      expect(Math.max(...near)).toBeLessThan(4);
+      expect(Math.max(...far)).toBeGreaterThan(8);
+      expect(Math.min(...mesh.positions.filter((_, k) => k % 3 === 1))).toBeCloseTo(-0.6);
+    }
   });
 });
