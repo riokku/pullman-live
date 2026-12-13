@@ -169,6 +169,8 @@ export interface HouseSite {
   roof: RGB;
   /** The nearest point of a street, so the front door faces it (null: none nearby). */
   street: Point | null;
+  /** How many floors: more than one for an apartment building (a row of windows on each). Default 1. */
+  storeys?: number;
 }
 
 /** A house as triangles: three corners each, with colour, tile mark and tile position per corner. */
@@ -219,10 +221,12 @@ export function buildHouse(site: HouseSite): HouseMesh {
   const mesh = new Painter(out);
   const trim = TRIMS[Math.floor(random() * TRIMS.length)];
   const door = DOORS[Math.floor(random() * DOORS.length)];
-  const shutters = random() < 0.25;
   const { ring, base, floor, eaves } = site;
+  const storeys = Math.max(1, Math.round(site.storeys ?? 1));
+  // Shutters on some houses (not on apartment buildings: they'd double the triangles of all those windows).
+  const shutters = random() < 0.25 && storeys === 1;
   const area = Math.abs(signedArea(ring));
-  const shed = area < 35;
+  const shed = area < 35 && storeys === 1;
 
   // Walls: a stone foundation, then lap siding up to the eaves, darker low down and warm at the top.
   let around = 0;
@@ -342,7 +346,11 @@ export function buildHouse(site: HouseSite): HouseMesh {
 
   // Windows and the front door, on the outside walls.
   const doorWall = shed ? -1 : frontWall(ring, site.street);
-  const room = eaves - floor;
+  // An apartment building's floors: each its own height, with a painted band where they meet.
+  const room = (eaves - floor) / storeys;
+  const sills = storeys > 1
+    ? Array.from({ length: storeys }, (_, k) => floor + k * room + 0.8)
+    : room >= 5.4 ? [floor + 0.8, floor + 3.6] : [floor + 0.8];
   for (let i = 0; i < ring.length; i++) {
     const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
     const length = Math.hypot(x1 - x0, z1 - z0);
@@ -350,23 +358,36 @@ export function buildHouse(site: HouseSite): HouseMesh {
     const dir: Point = [(x1 - x0) / length, (z1 - z0) / length];
     const outward: Point = [-dir[1], dir[0]];
     if (shed && i !== longestWall(ring)) continue;
-    const slots = shed ? 1 : Math.min(4, Math.max(1, Math.floor(length / 3.4)));
-    const doorSlot = i === doorWall ? nearestSlot(slots, length, 0.42) : -1;
+    // Houses have up to four windows a wall; an apartment building a window every few metres.
+    const slots = shed ? 1 : storeys > 1 ? Math.max(1, Math.floor(length / 3.8)) : Math.min(4, Math.max(1, Math.floor(length / 3.4)));
+    // A house has one front door; a long apartment building an entry every 16 metres or so.
+    const doorSlots = new Set<number>();
+    if (i === doorWall) {
+      const doors = storeys > 1 ? Math.max(1, Math.round(length / 16)) : 1;
+      for (let d = 0; d < doors; d++) doorSlots.add(nearestSlot(slots, length, doors === 1 ? 0.42 : (d + 0.5) / doors));
+    }
+    const mid: Point = [(x0 + x1) / 2, (z0 + z1) / 2];
+    for (let k = 1; k < storeys; k++) {
+      const y = floor + k * room;
+      mesh.panel(mid, dir, outward, 0.02, length / 2, y - 0.09, y + 0.09, scale(trim, 0.92), 'trim');
+    }
     for (let k = 0; k < slots; k++) {
       const t = ((k + 0.5) * length) / slots + (random() - 0.5) * 0.12;
-      if (k === doorSlot) {
+      let windowSills = sills;
+      if (doorSlots.has(k)) {
         if (t < 0.75 || length - t < 0.75) continue;
         const height = Math.min(2.1, room - 0.3);
         if (height < 1.6) continue;
         const centre: Point = [x0 + dir[0] * t, z0 + dir[1] * t];
         mesh.panel(centre, dir, outward, 0.03, 0.62, floor, Math.min(floor + height + 0.22, eaves - 0.06), trim, 'trim');
         mesh.panel(centre, dir, outward, 0.055, 0.48, floor, floor + height, door, 'wood');
-        continue;
+        if (storeys === 1) continue;
+        windowSills = sills.slice(1); // the stairs' landings above an entry still have windows
       }
       if (t < 0.8 || length - t < 0.8) continue;
       const width = length / slots < 2 ? 0.75 : 1.05;
-      for (const sill of room >= 5.4 ? [floor + 0.8, floor + 3.6] : [floor + 0.8]) {
-        const height = Math.min(1.35, eaves - 0.3 - sill);
+      for (const sill of windowSills) {
+        const height = Math.min(1.35, (storeys > 1 ? sill - 0.8 + room : eaves) - 0.3 - sill);
         if (height < 0.7) continue;
         const wobble = (random() - 0.5) * 0.06;
         const centre: Point = [x0 + dir[0] * t, z0 + dir[1] * t];
@@ -390,7 +411,7 @@ export function buildHouse(site: HouseSite): HouseMesh {
 
   // A brick chimney on some houses, poking up through the roof near one end.
   const main = site.plan.blocks[0];
-  if (main && !shed && main.halfWidth >= 2 && random() < 0.45) {
+  if (main && !shed && storeys === 1 && main.halfWidth >= 2 && random() < 0.45) {
     const l = (random() < 0.5 ? -1 : 1) * main.halfLength * (0.45 + random() * 0.25);
     const s = (random() < 0.5 ? -1 : 1) * main.halfWidth * (0.1 + random() * 0.3);
     const roofY = eaves + main.rise * (1 - Math.abs(s) / main.halfWidth);
