@@ -4,6 +4,7 @@ import {
   type HouseMesh, type KitTile, type Point, type RGB, type V3,
 } from './houseKit';
 import { seededRandom } from './random';
+import { paintSign, signBoards, signColours } from './shopSigns';
 
 /**
  * Storybook shops, offices, schools, the hospital and the dormitories, built in code from their
@@ -28,6 +29,11 @@ export interface BlockSite {
   /** The nearest point of a street, so the shop windows face it (null: none nearby). */
   street: Point | null;
   style: BlockStyle;
+  /**
+   * The names to put up over a shop's front (decision 0024): its shops' names where they are (the
+   * pins inside it), or its own name with no place (null), which goes in the middle.
+   */
+  names?: { text: string; at: Point | null }[];
 }
 
 /**
@@ -38,7 +44,9 @@ export function blockStyle(kind: string, commercialSized: boolean, pinned = fals
   switch (kind) {
     case 'retail': case 'supermarket': return 'shop';
     // "Commercial" in the map data is business premises: offices, as at Schweitzer Engineering.
-    case 'office': case 'commercial': case 'civic': case 'public': case 'government': return 'office';
+    // A business with a shop pin inside has a shop front (Domino's, Merry Cellars; decision 0024).
+    case 'commercial': return pinned ? 'shop' : 'office';
+    case 'office': case 'civic': case 'public': case 'government': return 'office';
     case 'school': case 'college': case 'kindergarten': case 'university': return 'school';
     case 'hospital': return 'hospital';
     case 'dormitory': case 'hotel': return 'dorm';
@@ -87,6 +95,8 @@ const CORNICE = 0.3;
 const SHOP_SILL = 0.45;
 const SHOP_TOP = 3.0;
 const AWNING_DEPTH = 1.3;
+/** The bottom of a shop's name board: just above its awning (metres above the ground). */
+const SIGN_BOTTOM = SHOP_TOP + 0.68;
 
 /** How high a block's flat roof stands above the highest ground under it (metres): the parapet rises above it. */
 export function blockRoof(style: BlockStyle, height: number): number {
@@ -146,6 +156,21 @@ export function buildBlock(site: BlockSite): HouseMesh {
 
     if (i === front) {
       shopFront(mesh, { start: [x0, z0], dir, outward, length, ground, wall, awning, cornice, random, upper: floors });
+      if (site.names?.length) {
+        // The boards go above the awning, under the cornice and the upper floors' windows.
+        const signTop = Math.min(top - CORNICE - 0.08, floors > 1 ? ground + FLOOR.shop + 0.9 - 0.25 : Infinity);
+        const one = new Set(site.names.map((name) => name.text.trim().toLowerCase())).size === 1;
+        // A big store's one name goes over its entrance; several shops share the whole front.
+        const [from, to] = length > 40 && one ? [length / 2 - 7, length / 2 + 7] : [0.6, length - 0.6];
+        const names = site.names.map(({ text, at }) => ({
+          text, at: at ? (at[0] - x0) * dir[0] + (at[1] - z0) * dir[1] : length / 2,
+        }));
+        const signRandom = seededRandom(site.seed ^ 0x519e5);
+        const colours = signColours(awning, signRandom);
+        for (const board of signBoards(names, from, to, ground + SIGN_BOTTOM, signTop, length > 40)) {
+          paintSign(mesh, board, [x0, z0], dir, outward, colours, signRandom);
+        }
+      }
       // Upper floors above the shop windows.
       for (let f = 1; f < floors; f++) windowRow(mesh, [x0, z0], dir, outward, length, ground + f * FLOOR[style] + 0.9, style, cornice, random);
       continue;

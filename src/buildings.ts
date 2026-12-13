@@ -3,6 +3,7 @@ import type { MapBuilding, MapPlace, MapRoad } from './data';
 import { buildHouse, type HouseMesh, distanceToRing, EAVES_OVERHANG, SIDING_COLOURS, FASCIA, inStorybookStreets, planRoof, pointInRing, streetFinder, type RoofPlan } from './houseKit';
 import { buildOutbuilding, inStorageYard, outbuildingKind } from './outbuildingKit';
 import { blockLights, blockStyle, buildBlock } from './shopKit';
+import { shortStreetName } from './streetNames';
 import { landmarkBuildings } from './landmarks';
 import { BUILDING_COLOURS, ROOF_COLOURS, buildingFamily } from './palette';
 import { hashString } from './random';
@@ -28,7 +29,9 @@ const UP = new THREE.Vector3(0, 1, 0);
  * share one mesh, so the whole town is a single draw call.
  */
 export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads: readonly MapRoad[] = [], places: readonly MapPlace[] = []): BuildingLayer {
-  const shops = pinnedBuildings(buildings, places);
+  const pins = placesInside(buildings, places);
+  const shops = new Set(pins.keys());
+  const addressStreet = addressFinder(roads);
   const positions: number[] = [];
   const colours: number[] = [];
   const windowless: number[] = [];
@@ -106,7 +109,13 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
     const style = blockStyle(building.k, family === 'commercial', shops.has(index));
     if (style) {
       const centre = ring.reduce<[number, number]>((sum, [x, z]) => [sum[0] + x / ring.length, sum[1] + z / ring.length], [0, 0]);
-      addPainted(buildBlock({ ring, base, ground: maxGround, height: building.h, seed, street: nearestStreet(centre), style }));
+      const inside = pins.get(index) ?? [];
+      // A shop faces the street of its address, where its pins have one (decision 0024).
+      const street = (style === 'shop' ? firstOf(inside, (place) => addressStreet(place.a, centre)) : null) ?? nearestStreet(centre);
+      // Its name board: the names of the shops in it, or its own name.
+      const names = style !== 'shop' ? [] : inside.length > 0 ? inside.map((place) => ({ text: place.n, at: [place.x, place.z] as [number, number] }))
+        : building.n ? [{ text: building.n, at: null }] : [];
+      addPainted(buildBlock({ ring, base, ground: maxGround, height: building.h, seed, street, style, names }));
       return;
     }
 
@@ -330,8 +339,13 @@ function complexOutbuilding(building: MapBuilding, ring: [number, number][]): bo
  * look like houses in the map data, so these stay plain blocks instead of storybook houses.
  */
 export function pinnedBuildings(buildings: readonly MapBuilding[], places: readonly MapPlace[]): Set<number> {
-  const pinned = new Set<number>();
-  if (places.length === 0) return pinned;
+  return new Set(placesInside(buildings, places).keys());
+}
+
+/** The pins inside each building that has any, by the building's index in `buildings`. */
+export function placesInside(buildings: readonly MapBuilding[], places: readonly MapPlace[]): Map<number, MapPlace[]> {
+  const inside = new Map<number, MapPlace[]>();
+  if (places.length === 0) return inside;
   buildings.forEach((building, index) => {
     const p = building.p;
     let west = Infinity, east = -Infinity, north = Infinity, south = -Infinity;
@@ -339,12 +353,72 @@ export function pinnedBuildings(buildings: readonly MapBuilding[], places: reado
       west = Math.min(west, p[i]); east = Math.max(east, p[i]);
       north = Math.min(north, p[i + 1]); south = Math.max(south, p[i + 1]);
     }
+    let ring: [number, number][] | null = null;
     for (const place of places) {
       if (place.x < west || place.x > east || place.z < north || place.z > south) continue;
-      if (pointInRing([place.x, place.z], footprint(p))) { pinned.add(index); return; }
+      ring ??= footprint(p);
+      if (!pointInRing([place.x, place.z], ring)) continue;
+      const list = inside.get(index);
+      if (list) list.push(place);
+      else inside.set(index, [place]);
     }
   });
-  return pinned;
+  return inside;
+}
+
+/** How far (metres) from a shop the street of its address may be. */
+const ADDRESS_REACH = 120;
+
+/**
+ * Finds the street a place's address is on ("225 North Grand Avenue", "520 S Grand Ave"): the
+ * nearest point of a street of that name to `spot`, or null if there's none within 120 m or the
+ * address names no street the map has.
+ */
+export function addressFinder(roads: readonly MapRoad[]): (address: string | undefined, spot: [number, number]) => [number, number] | null {
+  const lines = new Map<string, number[][]>();
+  for (const road of roads) {
+    if (!road.n || road.k === 'path') continue;
+    const name = streetKey(road.n);
+    const list = lines.get(name);
+    if (list) list.push(road.p);
+    else lines.set(name, [road.p]);
+  }
+  const finders = new Map<string, ReturnType<typeof streetFinder>>();
+  return (address, spot) => {
+    if (!address) return null;
+    const name = streetKey(addressStreet(address));
+    const found = lines.get(name);
+    if (!found) return null;
+    let finder = finders.get(name);
+    if (!finder) finders.set(name, (finder = streetFinder(found, ADDRESS_REACH)));
+    return finder(spot);
+  };
+}
+
+/**
+ * The street of an address, without its number: "100 A East Main Street" → "East Main Street"
+ * (a lone N, S, E or W after the number is the street's direction, as in "520 S Grand Ave").
+ */
+export function addressStreet(address: string): string {
+  return address.trim().replace(/^\d+[A-Za-z]?(\s+[A-DF-MO-RT-VX-Z](?=\s))?\s+/i, '');
+}
+
+/** A street's name as street signs shorten it, so "S Grand Ave", "Grand Avenue South" and "South Grand Avenue" match. */
+function streetKey(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  // "Grand Avenue South": the direction goes first.
+  if (words.length > 2 && /^(north|south|east|west|northeast|northwest|southeast|southwest)$/i.test(words[words.length - 1])) words.unshift(words.pop()!);
+  const short = shortStreetName(words.map((word) => word[0].toUpperCase() + word.slice(1).toLowerCase()).join(' '));
+  return short.toLowerCase().replace(/\./g, '');
+}
+
+/** The first answer `find` gives that isn't null. */
+function firstOf<T, R>(list: readonly T[], find: (item: T) => R | null): R | null {
+  for (const item of list) {
+    const found = find(item);
+    if (found !== null) return found;
+  }
+  return null;
 }
 
 /**

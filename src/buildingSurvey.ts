@@ -60,13 +60,15 @@ const SURVEYED: { tag: string; at: [number, number][] }[] = [
     tag: 'retail',
     at: [
       [-368, 57], [-373, 1870], [-373, 1898], [-202, 1902], [-260, 2031], [55, 146], [445, -1017],
+      // Via Family Chiropractic, a clinic with a shop front on Kamiaken Street (decision 0024).
+      [-150, 42],
     ],
   },
   // Offices, clinics, a church, a tennis clubhouse and the flat-roofed service buildings.
   {
     tag: 'commercial',
     at: [
-      [-418, 1944], [-150, 42], [-383, 5], [-383, 21], [344, -1079], [754, -2235], [613, -2114],
+      [-418, 1944], [-383, 5], [-383, 21], [344, -1079], [754, -2235], [613, -2114],
       [507, 2245], [942, -2096], [1779, -575], [1667, 109], [2553, -579],
     ],
   },
