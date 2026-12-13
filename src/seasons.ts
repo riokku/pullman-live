@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { patchShader } from './shaderPatch';
+import { setBare } from './bareTrees';
 
 export type Season = 'spring' | 'summer' | 'fall' | 'winter';
 export const SEASONS: Season[] = ['spring', 'summer', 'fall', 'winter'];
@@ -26,8 +27,11 @@ const LEAVES: Record<Season, string[]> = {
   spring: ['#9ccf6a', '#a8d877', '#8fc460', '#b2dc80', '#f2c4d4', '#f7e1ea'],
   summer: ['#79a95b', '#8bb862', '#6e9e57', '#9cc06a', '#87ad5e'],
   fall: ['#e0a03a', '#d9712c', '#c4462e', '#e8c547', '#b8873a', '#9aa55a'],
-  winter: ['#8f7f71', '#9a8a7b', '#85776b'],
+  // Bare branches: grey-brown, some with the purple tinge of maple and cottonwood twigs.
+  winter: ['#7f716a', '#8a7a80', '#77695f', '#857873'],
 };
+/** How big a bare winter crown is next to the summer one: the branches reach nearly as far as the leaves. */
+const BARE_CROWN = 0.88;
 const NEEDLES = ['#4f7f52', '#5a8a5a', '#476f4b', '#5d8f63'];
 
 /** How the grass looks: a colour multiplier for green ground, and how much to grey it. */
@@ -82,12 +86,13 @@ export class Seasons {
     this.season = season;
     this.snow = snow;
     SNOW_UNIFORM.value = snow ? 1 : 0;
+    setBare(season === 'winter');
     const ground = GROUND[season];
     this.groundUniforms.uTint.value.set(...ground.tint);
     this.groundUniforms.uGrey.value = ground.grey;
     this.countryside.color.set(snow ? '#e9edf2' : ground.fields);
     for (const kind of this.trees) {
-      if (kind.leafy) this.paint(kind, kind.colours?.[season] ?? LEAVES[season], snow ? 0.45 : 0, season === 'winter' ? 0.55 : 1);
+      if (kind.leafy) this.paint(kind, kind.colours?.[season] ?? LEAVES[season], snow ? 0.45 : 0, season === 'winter' ? BARE_CROWN : 1);
       else this.paint(kind, kind.colours?.[season] ?? NEEDLES, snow ? 0.35 : 0, 1);
     }
   }
@@ -101,7 +106,7 @@ export class Seasons {
       const pick = Math.floor(((shade * 7.31) % 1) * colours.length);
       trees.crowns.setColorAt(i, colour.set(colours[pick]).lerp(white, whiten));
       m.fromArray(trees.matrices, i * 16).decompose(p, q, s);
-      // Bare winter trees: a smaller, twiggy crown.
+      // Bare winter trees: a slightly smaller crown of branches (`bareTrees.ts`).
       trees.crowns.setMatrixAt(i, m.compose(p, q, s.multiplyScalar(crownScale)));
     });
     trees.crowns.instanceColor!.needsUpdate = true;

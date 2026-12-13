@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { patchShader } from './shaderPatch';
 import { swayTrees } from './treeSway';
+import { bareInWinter, bareShadows } from './bareTrees';
 import { paintedFinish } from './storybook';
 import type { TreeKind } from './treeKinds';
 import type { TreeCrowns, TreeShape } from './trees';
@@ -64,16 +65,19 @@ export class TreeDetail {
   constructor(forest: readonly TreeCrowns[], shapes: Partial<Record<TreeKind, TreeShape>>, castShadow: boolean) {
     this.group.name = 'trees-near';
     const crownMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    const leafyCrownMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     const trunkMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-    for (const material of [crownMaterial, trunkMaterial]) {
+    for (const material of [crownMaterial, leafyCrownMaterial, trunkMaterial]) {
       paintedFinish(material);
       drawTreesOnly(material, 'near');
       swayTrees(material);
     }
+    bareInWinter(leafyCrownMaterial);
     for (const trees of forest) {
       const shape = shapes[trees.kind];
       if (!shape || !trees.spots.length) continue;
-      const crowns = new THREE.InstancedMesh(shape.crown, crownMaterial, trees.spots.length);
+      const crowns = new THREE.InstancedMesh(shape.crown, trees.leafy ? leafyCrownMaterial : crownMaterial, trees.spots.length);
+      if (trees.leafy) bareShadows(crowns);
       const trunks = new THREE.InstancedMesh(shape.trunk, trunkMaterial, trees.spots.length);
       crowns.name = `${trees.kind}-crowns-near`;
       trunks.name = `${trees.kind}-trunks-near`;
