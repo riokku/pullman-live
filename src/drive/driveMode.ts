@@ -23,6 +23,7 @@ import { keptAfter, meet, PROPS } from './smashables';
 import { carOf, CARS, type CarInfo, type CarKind } from './cars';
 import { carParts, carShape, type CarParts } from './carShapes';
 import { CAR_MODELS, loadCarModel } from './carModels';
+import { paintedFinish } from '../storybook';
 import { RoadTops } from './roadTops';
 import { settleOnWheels, STILL_WHEELS, takeWheels, turnWheels, type Contact, type Wheel, type WheelTurn } from './wheels';
 import { CarDamage, smokiness, type Hurt } from './damage';
@@ -297,7 +298,7 @@ export class DriveMode {
   private readonly sightFrom = new THREE.Vector3();
   /** A little camera shake after a bump, fading out. */
   private shake = 0;
-  /** Whether the car you're in is drawn with its Blender model (true) or its stand-in shape. */
+  /** Whether the car you're in is drawn with its model (true) or its stand-in shape. */
   private modelShown = false;
   /** Whoever's riding with you, and what they say (see `chatter.ts`). */
   private readonly chatter = new Chatter();
@@ -341,7 +342,10 @@ export class DriveMode {
     private readonly roads: RoadIndex,
     private readonly buildings: BuildingIndex,
   ) {
-    this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true }));
+    const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
+    // The town's brush strokes, like the traffic and the buses.
+    paintedFinish(paint);
+    this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), paint);
     this.mesh.add(this.damage.cracks);
     this.mesh.name = 'drive-car';
     this.mesh.castShadow = true;
@@ -1031,14 +1035,13 @@ export class DriveMode {
   }
 
   /** Sits the car on the ground, tilted to follow the slope under it (or in the air, tilted the way it's flying). */
-  /** Where damage shows on the car you're in: on its Blender model once that's showing, else on its stand-in. */
+  /** Where damage shows on the car you're in: on its model once that's showing, else on its stand-in. */
   private parts(): CarParts {
-    const model = CAR_MODELS[this.carInfo.kind];
-    return this.modelShown && model ? model.parts : carParts(this.carInfo.kind);
+    return this.modelShown ? CAR_MODELS[this.carInfo.kind].parts : carParts(this.carInfo.kind);
   }
 
   /**
-   * Swaps the stand-in shape for the car's Blender model once it has loaded, if you're still in
+   * Swaps the stand-in shape for the car's model once it is ready, if you're still in
    * that car. Only the picture changes: bumping still uses the car's two circles. Any dents so far
    * carry over, pressed into the model at the next knock.
    */
@@ -1053,7 +1056,7 @@ export class DriveMode {
   }
 
   /**
-   * Shows the car as `shape` (its stand-in or its Blender model): measures how far its nose and
+   * Shows the car as `shape` (its stand-in or its model): measures how far its nose and
    * tail reach, finds its lamps, and lifts its wheels out so they can roll and steer.
    */
   private useShape(shape: THREE.BufferGeometry): void {

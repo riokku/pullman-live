@@ -4,8 +4,8 @@ import type { Side } from './damage';
 import { merged, painted } from './scenery';
 
 /**
- * Simple stand-in shapes for the cars you can pick, until each is modelled
- * in Blender: coloured boxes and wheels, 1 unit = 1 m, the car's middle at
+ * Simple stand-in shapes for the cars you can pick, shown for a moment
+ * until each car's model is ready (`carModels.ts`): coloured boxes and wheels, 1 unit = 1 m, the car's middle at
  * ground level, its nose towards +z (and its left side towards +x).
  *
  * Each shape also carries a `give` for every corner: 1 where a knock can

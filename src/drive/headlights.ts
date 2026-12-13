@@ -58,7 +58,7 @@ export function standInLamps(front: number, back: number): LampSpots {
 }
 
 /**
- * Finds a Blender model's own lamps from the corners of its lamp parts (front lamps and
+ * Finds a car model's own lamps from the corners of its lamp parts (front lamps and
  * tail lamps), so the glow sits on them: one glow in the middle of each side's lamp, just out from its face.
  */
 export class LampFinder {
