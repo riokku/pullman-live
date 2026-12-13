@@ -1,6 +1,6 @@
 import {
-  DOWN, FASCIA, Painter, UP, linear, lower, planRoof, pointInRing, scale,
-  type HouseMesh, type Point, type RGB, type RoofBlock, type V3,
+  DOWN, FASCIA, LIT_GLASS, Painter, UP, centroid, linear, lower, planRoof, pointInRing, scale,
+  type HouseMesh, type KitTile, type Point, type RGB, type RoofBlock, type V3,
 } from './houseKit';
 import { seededRandom } from './random';
 
@@ -11,10 +11,11 @@ import { seededRandom } from './random';
  * units (low walls lined with roll-up doors under a ribbed metal roof). Since decision 0018 also
  * the farm and field buildings: steel barns and sheds (ribbed metal walls with a darker band
  * along the foot, a big door at one end, a low metal roof) and glass greenhouses. Painted with
- * tiles of the shared sheet, with the painted light in the vertex colours.
+ * tiles of the shared sheet, with the painted light in the vertex colours. Since decision 0027
+ * also the grandstand at Bailey-Brayton Field: rows of seats stepping up from the field.
  */
 
-export type OutbuildingKind = 'carport' | 'canopy' | 'storage' | 'barn' | 'greenhouse' | 'tank';
+export type OutbuildingKind = 'carport' | 'canopy' | 'storage' | 'barn' | 'greenhouse' | 'tank' | 'grandstand';
 
 /** Where an outbuilding stands. */
 export interface OutbuildingSite {
@@ -50,6 +51,24 @@ export const WSU_FARMS: readonly Point[] = [
   [1750, -200], [2500, -200], [2500, 720], [2080, 720], [1750, 450],
 ];
 
+/**
+ * Grandstands, found by the middle of their outline, with the point on the field they face. Checked
+ * against the aerial photo: Bailey-Brayton Field's grandstand curves round home plate, with the
+ * diamond to the north.
+ */
+export const GRANDSTANDS: readonly { at: Point; faces: Point }[] = [
+  { at: [1650, -366], faces: [1652, -395] },
+];
+
+/** How far (metres) the middle of a grandstand's outline may be from its surveyed point. */
+const GRANDSTAND_REACH = 3;
+
+/** The point on the field a grandstand faces, or null if the outline isn't a grandstand. */
+export function grandstandField(ring: Point[]): Point | null {
+  const [x, z] = centroid(ring);
+  return GRANDSTANDS.find(({ at }) => Math.abs(at[0] - x) <= GRANDSTAND_REACH && Math.abs(at[1] - z) <= GRANDSTAND_REACH)?.faces ?? null;
+}
+
 /** Tags for farm buildings, sheds, garages and warehouses, built as steel barns and sheds wherever they are. */
 const BARN_TAGS = new Set(['barn', 'farm_auxiliary', 'shed', 'garage', 'garages', 'industrial', 'warehouse']);
 
@@ -58,6 +77,7 @@ const BARN_TAGS = new Set(['barn', 'farm_auxiliary', 'shed', 'garage', 'garages'
  * map tag, storage units and farm buildings by where they stand.
  */
 export function outbuildingKind(kind: string, ring: Point[], shop: boolean, name = ''): OutbuildingKind | null {
+  if (kind === 'stadium' && grandstandField(ring)) return 'grandstand';
   if (kind === 'carport') return 'carport';
   if (kind === 'roof') return 'canopy';
   if (kind === 'storage_tank') return 'tank';
@@ -114,6 +134,7 @@ export function buildOutbuilding(kind: OutbuildingKind, site: OutbuildingSite): 
   else if (kind === 'barn') buildBarn(mesh, site, blocks, random);
   else if (kind === 'greenhouse') buildGreenhouse(mesh, site, blocks);
   else if (kind === 'tank') buildTank(mesh, site);
+  else if (kind === 'grandstand') buildGrandstand(mesh, site, grandstandField(site.ring) ?? centroid(site.ring));
   else buildCanopy(mesh, site, blocks, random);
   return out;
 }
@@ -511,4 +532,170 @@ function buildGreenhouse(mesh: Painter, site: OutbuildingSite, blocks: RoofBlock
       }
     }
   }
+}
+
+/**
+ * A grandstand's rows of seats stepping up from the field (decision 0027): how many rows, the
+ * front wall's height above the ground and each row's rise (metres).
+ */
+const STAND_ROWS = 12;
+const STAND_FRONT = 1.4;
+const STAND_RISE = 0.55;
+/** How far the back wall stands above the top row, and the shade roof above that (metres). */
+const STAND_PARAPET = 1.0;
+const SHADE_HEIGHT = 3.4;
+/** The press box: its height above the parapet, and how far back across the rows it stands (0 front, 1 back). */
+const PRESS_BOX_HEIGHT = 2.4;
+const PRESS_BOX_AT = 0.78;
+const STAND_CONCRETE = linear('#ddd6c6');
+/** Crimson and grey rows, in turn: WSU's colours. */
+const STAND_SEATS = [linear('#a3283a'), linear('#b8b2a6')];
+const STAND_WALL = linear('#cfc5b0');
+const STAND_WALL_BAND = linear('#a3283a');
+const PRESS_BOX = linear('#f1ece0');
+const SHADE_ROOF = linear('#4d535e');
+const STAND_POST = linear('#e9e4d8');
+
+/**
+ * A grandstand round a ball field, from its outline: the side of the outline nearer `field` is the
+ * front, its far side the back. Rows of crimson and grey seats step up from a low front wall to a
+ * tall back wall, with a press box and a dark shade roof on posts over the middle third.
+ */
+function buildGrandstand(mesh: Painter, site: OutbuildingSite, field: Point): void {
+  const [front, back] = standSides(site.ring, field);
+  // Evenly spaced points along the front and the back, about 4 m apart, matched across the stand.
+  const samples = Math.max(8, Math.round(Math.max(chainLength(front), chainLength(back)) / 4));
+  const a = resample(front, samples), b = resample(back, samples);
+  /** The point a fraction `t` of the way across the stand (0 front, 1 back) at sample `i`. */
+  const at = (i: number, t: number): Point => [a[i][0] + (b[i][0] - a[i][0]) * t, a[i][1] + (b[i][1] - a[i][1]) * t];
+  const p3 = (p: Point, y: number): V3 => [p[0], y, p[1]];
+  const rowTop = (k: number) => site.ground + STAND_FRONT + k * STAND_RISE;
+  const top = rowTop(STAND_ROWS - 1);
+  // The painted light: a little darker near the ground.
+  const lit = (c: RGB, y: number) => scale(c, 0.8 + 0.2 * Math.min(1, Math.max(0, (y - site.base) / (top - site.base))));
+  /** Towards the field, across the stand between samples `i` and `i + 1`. */
+  const towardsField = (i: number): V3 => {
+    const j = Math.min(i + 1, samples - 1);
+    return [(a[i][0] + a[j][0] - b[i][0] - b[j][0]) / 2, 0, (a[i][1] + a[j][1] - b[i][1] - b[j][1]) / 2];
+  };
+  const away = (v: V3): V3 => [-v[0], 0, -v[2]];
+
+  /** A flat strip across the stand between samples i and i + 1, from t0 to t1, at height y. */
+  const tread = (i: number, t0: number, t1: number, y: number, colour: RGB, tile: KitTile) => {
+    const c = lit(colour, y);
+    const corners = [at(i, t0), at(i + 1, t0), at(i + 1, t1), at(i, t1)];
+    mesh.quad([p3(corners[0], y), p3(corners[1], y), p3(corners[2], y), p3(corners[3], y)], [c, c, c, c], tile, corners, UP);
+  };
+  /** An upright face along the stand between samples i and i + 1, at t, from y0 up to y1, facing `facing`. */
+  let along = 0;
+  const upright = (i: number, t: number, y0: number, y1: number, colour: RGB, tile: KitTile, facing: V3) => {
+    const p = at(i, t), q = at(i + 1, t);
+    const w = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    const low = lit(colour, y0), high = lit(colour, y1);
+    mesh.quad([p3(p, y0), p3(q, y0), p3(q, y1), p3(p, y1)], [low, low, high, high], tile,
+      [[along, y0], [along + w, y0], [along + w, y1], [along, y1]], facing);
+  };
+
+  for (let i = 0; i < samples - 1; i++) {
+    const forward = towardsField(i);
+    // The low front wall, then each row: a step up, a concrete walkway and a row of seats behind it.
+    upright(i, 0, site.base, rowTop(0), STAND_WALL, 'stone', forward);
+    for (let k = 0; k < STAND_ROWS; k++) {
+      const t0 = k / STAND_ROWS, t1 = (k + 1) / STAND_ROWS, y = rowTop(k);
+      if (k > 0) upright(i, t0, rowTop(k - 1), y, STAND_SEATS[k % 2], 'trim', forward);
+      tread(i, t0, (t0 + t1) / 2, y, STAND_CONCRETE, 'trim');
+      tread(i, (t0 + t1) / 2, t1, y, STAND_SEATS[k % 2], 'trim');
+    }
+    // The tall back wall with a crimson band along its top, and the parapet's inner face above the top row.
+    upright(i, 1, site.base, top + STAND_PARAPET - 0.8, STAND_WALL, 'stone', away(forward));
+    upright(i, 1, top + STAND_PARAPET - 0.8, top + STAND_PARAPET, STAND_WALL_BAND, 'trim', away(forward));
+    upright(i, 1, top, top + STAND_PARAPET, STAND_WALL, 'stone', forward);
+    const [x0, z0] = at(i, 0), [x1, z1] = at(i + 1, 0);
+    along += Math.hypot(x1 - x0, z1 - z0);
+  }
+
+  // The two ends: the stepped side of the rows, from the ground up, and the end of the parapet.
+  for (const end of [0, samples - 1]) {
+    const next = end === 0 ? 1 : samples - 2;
+    const out: V3 = [a[end][0] - a[next][0], 0, a[end][1] - a[next][1]];
+    const width = Math.hypot(b[end][0] - a[end][0], b[end][1] - a[end][1]);
+    for (let k = 0; k < STAND_ROWS; k++) {
+      const t0 = k / STAND_ROWS, t1 = (k + 1) / STAND_ROWS, y = rowTop(k);
+      const p = at(end, t0), q = at(end, t1);
+      mesh.quad([p3(p, site.base), p3(q, site.base), p3(q, y), p3(p, y)],
+        [lit(STAND_WALL, site.base), lit(STAND_WALL, site.base), lit(STAND_WALL, y), lit(STAND_WALL, y)], 'stone',
+        [[t0 * width, site.base], [t1 * width, site.base], [t1 * width, y], [t0 * width, y]], out);
+    }
+    const p = at(end, 0.99), q = at(end, 1);
+    mesh.quad([p3(p, top), p3(q, top), p3(q, top + STAND_PARAPET), p3(p, top + STAND_PARAPET)],
+      [STAND_WALL, STAND_WALL, STAND_WALL, STAND_WALL], 'stone', [[0, top], [0.1, top], [0.1, top + 1], [0, top + 1]], out);
+  }
+
+  // The middle third: a press box on the top rows, and a dark shade roof on posts over the upper rows.
+  const from = Math.floor(samples / 3), to = Math.ceil((samples * 2) / 3) - 1;
+  const middle = Math.floor((from + to) / 2);
+  const roofY = top + SHADE_HEIGHT;
+  const boxBottom = top + STAND_PARAPET, boxTop = boxBottom + PRESS_BOX_HEIGHT;
+  const postBlock = boundingBlock(site.ring);
+  for (let i = from; i < to; i++) {
+    const forward = towardsField(i);
+    if (Math.abs(i - middle) <= 1) {
+      upright(i, PRESS_BOX_AT, rowTop(Math.floor(STAND_ROWS * PRESS_BOX_AT)), boxBottom + 0.5, PRESS_BOX, 'trim', forward);
+      upright(i, PRESS_BOX_AT, boxBottom + 0.5, boxTop - 0.3, LIT_GLASS, 'glass', forward);
+      upright(i, PRESS_BOX_AT, boxTop - 0.3, boxTop, PRESS_BOX, 'trim', forward);
+    }
+    // The roof slopes a little up towards the field, reaching out over the upper half of the rows.
+    const roof = [at(i, 0.45), at(i + 1, 0.45), at(i + 1, 1.04), at(i, 1.04)];
+    const raised = scale(SHADE_ROOF, 1.08, 0.02);
+    mesh.quad([p3(roof[0], roofY + 0.5), p3(roof[1], roofY + 0.5), p3(roof[2], roofY), p3(roof[3], roofY)],
+      [raised, raised, SHADE_ROOF, SHADE_ROOF], 'flat_roof', roof, UP);
+    mesh.quad([p3(roof[3], roofY), p3(roof[2], roofY), p3(roof[1], roofY + 0.5), p3(roof[0], roofY + 0.5)].map((v) => lower(v, 0.08)) as [V3, V3, V3, V3],
+      [UNDERSIDE, UNDERSIDE, UNDERSIDE, UNDERSIDE], 'iron', roof, DOWN);
+    mesh.quad([p3(roof[0], roofY + 0.5), p3(roof[1], roofY + 0.5), p3(roof[1], roofY + 0.5 - FASCIA * 2), p3(roof[0], roofY + 0.5 - FASCIA * 2)],
+      [FASCIA_CREAM, FASCIA_CREAM, FASCIA_CREAM, FASCIA_CREAM], 'trim', [[0, 0], [1, 0], [1, 0.3], [0, 0.3]], forward);
+    if ((i - from) % 2 === 0) post(mesh, postBlock, at(i, 0.97), top, roofY, 0.12, STAND_POST);
+  }
+}
+
+/** The cream board along the front edge of the grandstand's shade roof, like the painted roofs' edges. */
+const FASCIA_CREAM = linear('#f2ead6');
+
+/** Splits a stand's outline into its front (nearer `field`) and back, both running the same way along it. */
+export function standSides(ring: Point[], field: Point): [Point[], Point[]] {
+  const distance = ring.map(([x, z]) => Math.hypot(x - field[0], z - field[1]));
+  // The front and back are told apart at the biggest jump in distance from the field.
+  const sorted = [...distance].sort((p, q) => p - q);
+  let cut = sorted[0], gap = -1;
+  for (let k = 1; k < sorted.length; k++) {
+    if (sorted[k] - sorted[k - 1] > gap) { gap = sorted[k] - sorted[k - 1]; cut = (sorted[k] + sorted[k - 1]) / 2; }
+  }
+  const near = distance.map((d) => d < cut);
+  // Walk round the outline from its first front corner after a back one.
+  const start = near.findIndex((n, i) => n && !near[(i - 1 + near.length) % near.length]);
+  const order = ring.map((_, k) => (start + k) % ring.length);
+  const front = order.filter((i) => near[i]).map((i) => ring[i]);
+  const back = order.filter((i) => !near[i]).map((i) => ring[i]).reverse();
+  return [front, back];
+}
+
+function chainLength(chain: Point[]): number {
+  let length = 0;
+  for (let i = 1; i < chain.length; i++) length += Math.hypot(chain[i][0] - chain[i - 1][0], chain[i][1] - chain[i - 1][1]);
+  return length;
+}
+
+/** `count` points spaced evenly along a chain of points, from its first point to its last. */
+function resample(chain: Point[], count: number): Point[] {
+  if (chain.length < 2) return Array.from({ length: count }, () => chain[0]);
+  const total = chainLength(chain);
+  const out: Point[] = [];
+  let i = 0, before = 0;
+  const step = (j: number) => Math.hypot(chain[j + 1][0] - chain[j][0], chain[j + 1][1] - chain[j][1]);
+  for (let k = 0; k < count; k++) {
+    const want = (total * k) / (count - 1);
+    while (i < chain.length - 2 && before + step(i) < want) { before += step(i); i++; }
+    const f = Math.min(1, Math.max(0, (want - before) / (step(i) || 1)));
+    out.push([chain[i][0] + (chain[i + 1][0] - chain[i][0]) * f, chain[i][1] + (chain[i + 1][1] - chain[i][1]) * f]);
+  }
+  return out;
 }
