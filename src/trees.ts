@@ -5,6 +5,7 @@ import { LEAFY, TREE_KINDS, type TreeKind } from './treeKinds';
 import { paintedFinish } from './storybook';
 import { drawTreesOnly, TreeDetail } from './treeDetail';
 import { swayTrees } from './treeSway';
+import { bareInWinter, bareShadows } from './bareTrees';
 import type { TreeModels } from './treeModels';
 
 /** Where one tree stands (x, z on the ground at height y) and how big it is. */
@@ -80,18 +81,21 @@ export function plantTrees(spots: TreeSpot[], kindOf: (tree: TreeSpot) => TreeKi
   const group = new THREE.Group();
   group.name = 'trees';
   const crownMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const leafyCrownMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const trunkMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  for (const material of [crownMaterial, trunkMaterial]) {
+  for (const material of [crownMaterial, leafyCrownMaterial, trunkMaterial]) {
     paintedFinish(material);
     // Once the models are in, these draw only the trees far from the camera (`treeDetail.ts`).
     drawTreesOnly(material, 'far');
     swayTrees(material);
   }
+  bareInWinter(leafyCrownMaterial);
   const kinds = TREE_KINDS.map((kind) => {
     const trees = kept.filter((t) => kindOf(t) === kind);
     const shape = standInShape(kind);
-    const crowns = new THREE.InstancedMesh(shape.crown, crownMaterial, trees.length);
+    const crowns = new THREE.InstancedMesh(shape.crown, LEAFY[kind] ? leafyCrownMaterial : crownMaterial, trees.length);
     const trunks = new THREE.InstancedMesh(shape.trunk, trunkMaterial, trees.length);
+    if (LEAFY[kind]) bareShadows(crowns);
     crowns.name = `${kind}-crowns`;
     trunks.name = `${kind}-trunks`;
     group.add(crowns, trunks);
