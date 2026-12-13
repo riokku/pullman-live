@@ -10,7 +10,7 @@ import { Schedule, pointAlong, stopsAhead, stopsBetween } from './schedule';
 import { ServiceAlerts } from './alerts';
 import { planGlide, projectOntoShape, type ShapeLine } from './track';
 import { shelterSpots } from './shelters';
-import type { StopShapes } from './stopModels';
+import type { StopShapes } from './stopKit';
 import { ARROW_HEIGHT, type BusShape } from './busModel';
 import { tiltOnGround } from '../groundTilt';
 import { paintedFinish } from '../storybook';
@@ -688,7 +688,7 @@ export class BusLayer {
   }
 
   /**
-   * Draws the stops with the Blender models in place of the simple signs, and
+   * Draws the stops with the storybook sign (see `stopKit.ts`) in place of the simple signs, and
    * puts shelters at the busiest stops.
    */
   useStopModels(shapes: StopShapes): void {
