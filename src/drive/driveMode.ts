@@ -147,6 +147,8 @@ const BUBBLE_OVER_CAR = 2.6;
 const BUBBLE_OVER_WALKER = 2.3;
 /** People out walking further than this (metres) don't notice you. */
 const NOTICED_WITHIN = 9;
+/** You overhear groups of friends chatting while you drive slower than this (m/s, about 18 mph). */
+const OVERHEAR_SPEED = 8;
 /** Snowmen burst into this many lumps of snow... */
 const SNOW_LUMPS = 14;
 /** ...and the car keeps this share of its speed. */
@@ -307,6 +309,10 @@ export class DriveMode {
   private readonly chatter = new Chatter();
   private readonly riderBubble = new SpeechBubble('rider');
   private readonly streetBubble = new SpeechBubble('street');
+  /** Over whoever's talking in a group of friends you drive slowly past, and which line it was, so each is shown once. */
+  private readonly groupBubble = new SpeechBubble('street');
+  private talker = -1;
+  private heardLine = -1;
   /** Where the person out walking who last called out is (index into the people spots), or -1. */
   private caller = -1;
   private shoutedAt = -Infinity;
@@ -1327,6 +1333,22 @@ export class DriveMode {
     const o = this.caller * 5;
     if (people && this.caller >= 0 && people[o + 4] > 0) this.streetBubble.update(this.clock, this.camera, people[o], people[o + 1] + BUBBLE_OVER_WALKER, people[o + 2]);
     else this.streetBubble.update(this.clock, this.camera);
+    this.overhear(people);
+  }
+
+  /** Drive slowly past a group of friends and you overhear what they're saying (see `groupLife.ts`). */
+  private overhear(people: Float32Array | undefined): void {
+    const heard = this.reactive?.()?.overheard?.(this.car.x, this.car.z);
+    if (people && heard && heard.id !== this.heardLine && Math.abs(this.car.speed) < OVERHEAR_SPEED) {
+      this.heardLine = heard.id;
+      this.talker = heard.who;
+      const o = heard.who * 5;
+      this.groupBubble.say(heard.emoji, heard.line, this.clock, people[o], people[o + 1] + BUBBLE_OVER_WALKER, people[o + 2]);
+      this.sound.babble(heard.line.split(/\s+/).length, 1.05, 0.04);
+    }
+    const o = this.talker * 5;
+    if (people && this.talker >= 0 && people[o + 4] > 0) this.groupBubble.update(this.clock, this.camera, people[o], people[o + 1] + BUBBLE_OVER_WALKER, people[o + 2]);
+    else this.groupBubble.update(this.clock, this.camera);
   }
 
   /** Someone out walking near the car shouts if you whizz past, or says hello if you roll by slowly. */
@@ -1358,7 +1380,9 @@ export class DriveMode {
     this.chatter.leave();
     this.riderBubble.hide();
     this.streetBubble.hide();
+    this.groupBubble.hide();
     this.caller = -1;
+    this.talker = -1;
     this.driftFor = this.fastFor = this.slowFor = 0;
   }
 

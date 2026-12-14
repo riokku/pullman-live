@@ -351,3 +351,22 @@ transformed.y += 0.035 * stride.y * (abs(cos(stride.x)) - 0.64);
 transformed.x += 0.012 * stride.y * sin(stride.x);`);
   });
 }
+
+/**
+ * Lets an instanced material raise each instance's arms (after `walkCycle`, whose `walkTurn` it
+ * uses): the instance's `gesture` is how far the left and right arms swing up forward from the
+ * shoulder (radians: 0 hanging down, π/2 straight out in front, π straight up; less than 0 back).
+ * For people talking with their hands, throwing and catching (see `groupLife.ts`).
+ */
+export function gestureArms(material: THREE.Material): void {
+  patchShader(material, 'gesture-arms', (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+attribute vec2 gesture;`)
+      .replace('#include <project_vertex>', `float gestureKind = floor(limb.w + 0.001);
+if (gestureKind > 4.5) {
+  transformed = walkTurn(transformed, limb.xyz, -(gestureKind < 5.5 ? gesture.x : gesture.y));
+}
+#include <project_vertex>`);
+  });
+}

@@ -11,6 +11,7 @@
  */
 
 import type { Startle } from './dodge';
+import type { Overheard } from '../groupLife';
 import type { Circle } from './obstacles';
 
 /** Part of a traffic car or bus to bump into, and which vehicle it belongs to. */
@@ -299,6 +300,8 @@ export interface ReactiveTraffic {
   readonly peopleSpots?: Float32Array;
   /** People who jumped clear of your car, or were bumped by it, since last asked (see `dodge.ts`). */
   takeStartles?(): Startle[];
+  /** What you'd overhear from your car at (x, z): a line said in a group of friends nearby (see `groupLife.ts`), or null. */
+  overheard?(x: number, z: number): Overheard | null;
 }
 
 /**
