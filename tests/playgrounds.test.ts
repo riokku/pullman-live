@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import type { MapBuilding, MapRoad } from '../src/data';
 import {
-  APART, CLEAR_OF_EDGE, CLEAR_OF_TRUNKS, ROOM, buildPlaygrounds, inPlayground, playgroundPieces, playgroundTest,
-  riderShape, surveyGroups, swingsShape, towerShape,
+  APART, CLEAR_OF_EDGE, CLEAR_OF_TRUNKS, MIXES, NEIGHBOURS, ROOM, buildPlaygrounds, climberShape, inPlayground, playgroundMixes,
+  playgroundPieces, playgroundTest, riderShape, seesawShape, surveyGroups, swingsShape, towerShape,
 } from '../src/playgrounds';
 import { inside } from '../src/gatherings';
 import { distanceToSegment } from '../src/lines';
@@ -75,6 +75,31 @@ describe('play equipment', () => {
     expect(pieces.filter((q) => q.kind === 'swings').length).toBeGreaterThanOrEqual(15);
   });
 
+  it('mixes in climbing frames, see-saws and spring riders', () => {
+    for (const kind of ['climber', 'seesaw', 'rider'] as const) expect(pieces.filter((q) => q.kind === kind).length, kind).toBeGreaterThanOrEqual(8);
+  });
+
+  it("gives playgrounds near each other different mixes, where there's another to give", () => {
+    const mixes = playgroundMixes(map.playgrounds);
+    // Each playground's middle: the middle of the box around it.
+    const middles = map.playgrounds.map((p) => {
+      const xs = p.filter((_, i) => i % 2 === 0), zs = p.filter((_, i) => i % 2 === 1);
+      return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2];
+    });
+    let compared = 0;
+    mixes.forEach((mix, a) => {
+      expect(MIXES[mix.length - 1].map((m) => m.join())).toContain(mix.join());
+      for (let b = 0; b < a; b++) {
+        if (Math.hypot(middles[a][0] - middles[b][0], middles[a][1] - middles[b][1]) >= NEIGHBOURS || mixes[b].join() !== mix.join()) continue;
+        // The same as an earlier neighbour only once every mix of its size was already nearby.
+        const nearby = new Set(mixes.slice(0, a).filter((_, c) => Math.hypot(middles[a][0] - middles[c][0], middles[a][1] - middles[c][1]) < NEIGHBOURS).map((m) => m.join()));
+        expect(MIXES[mix.length - 1].every((m) => nearby.has(m.join())), `playground ${a}`).toBe(true);
+      }
+      compared++;
+    });
+    expect(compared).toBe(map.playgrounds.length);
+  });
+
   it('stands inside its playground, clear of the edge', () => {
     for (const q of pieces) {
       const p = playgroundOf(q.x, q.z);
@@ -120,6 +145,8 @@ describe('equipment shapes', () => {
     expect(reach(towerShape())).toBeLessThanOrEqual(ROOM.tower);
     expect(reach(swingsShape())).toBeLessThanOrEqual(ROOM.swings);
     expect(reach(riderShape('#d94b3a'))).toBeLessThanOrEqual(ROOM.rider);
+    expect(reach(climberShape())).toBeLessThanOrEqual(ROOM.climber);
+    expect(reach(seesawShape())).toBeLessThanOrEqual(ROOM.seesaw);
   });
 
   it('are built as one group, with the timber edging', () => {
@@ -127,6 +154,8 @@ describe('equipment shapes', () => {
     const counts = Object.fromEntries(group.children.map((c) => [c.name, (c as THREE.InstancedMesh).count]));
     expect(counts['play-towers']).toBe(pieces.filter((q) => q.kind === 'tower').length);
     expect(counts['swing-sets']).toBe(pieces.filter((q) => q.kind === 'swings').length);
+    expect(counts['climbing-frames']).toBe(pieces.filter((q) => q.kind === 'climber').length);
+    expect(counts['see-saws']).toBe(pieces.filter((q) => q.kind === 'seesaw').length);
     expect(counts['playground-edging']).toBeGreaterThan(map.playgrounds.length * 4);
   });
 });

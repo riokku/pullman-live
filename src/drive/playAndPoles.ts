@@ -17,6 +17,8 @@ export const POLE_RADIUS = 0.2;
  * sized from its shape in `playgrounds.ts`:
  * - the tower: its square deck (behind the middle), the ladder up the back and the slide down the front;
  * - the swings: each end's splayed legs, and the two seats between them;
+ * - the climbing frame: its 1.8 m square of bars, as four overlapping circles;
+ * - the see-saw: its 3 m plank along x, as three circles end to end;
  * - a spring rider: its round body.
  */
 export const PLAY_CIRCLES: Record<PlayKind, readonly Circle[]> = {
@@ -29,6 +31,11 @@ export const PLAY_CIRCLES: Record<PlayKind, readonly Circle[]> = {
     { x: -2.1, z: 0, r: 1 }, { x: 2.1, z: 0, r: 1 },
     { x: -0.85, z: 0, r: 0.35 }, { x: 0.85, z: 0, r: 0.35 },
   ],
+  climber: [
+    { x: -0.45, z: -0.45, r: 0.5 }, { x: 0.45, z: -0.45, r: 0.5 },
+    { x: -0.45, z: 0.45, r: 0.5 }, { x: 0.45, z: 0.45, r: 0.5 },
+  ],
+  seesaw: [{ x: -1.05, z: 0, r: 0.45 }, { x: 0, z: 0, r: 0.45 }, { x: 1.05, z: 0, r: 0.45 }],
   rider: [{ x: 0, z: 0, r: 0.35 }],
 };
 

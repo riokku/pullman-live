@@ -25,7 +25,7 @@ describe('street-light poles in drive mode', () => {
 });
 
 describe('playground equipment in drive mode', () => {
-  const kinds: PlayKind[] = ['tower', 'swings', 'rider'];
+  const kinds: PlayKind[] = ['tower', 'swings', 'climber', 'seesaw', 'rider'];
 
   it('has circles for every kind of equipment', () => {
     for (const kind of kinds) expect(PLAY_CIRCLES[kind].length, kind).toBeGreaterThan(0);
@@ -47,6 +47,19 @@ describe('playground equipment in drive mode', () => {
     for (const x of [-2.1, -1, 0, 1, 2.1]) expect(index.push(x, 0, CAR), `x ${x}`).not.toBeNull();
     expect(index.push(0, 2.5, CAR)).toBeNull();
     expect(index.push(4.2, 0, CAR)).toBeNull();
+  });
+
+  it('blocks a see-saw along its whole plank, turned the way it is drawn', () => {
+    // A quarter turn: the plank (along x in its own frame) runs along -z.
+    const index = new FurnitureIndex(playCircles([{ kind: 'seesaw', x: 0, z: 0, heading: Math.PI / 2, colour: 0 }]));
+    for (const z of [-1.4, 0, 1.4]) expect(index.push(0, z, CAR), `z ${z}`).not.toBeNull();
+    expect(index.push(1.5 + CAR, 0, CAR)).toBeNull();
+  });
+
+  it('blocks a climbing frame across its square, corners too', () => {
+    const index = new FurnitureIndex(playCircles([{ kind: 'climber', x: 0, z: 0, heading: 0, colour: 0 }]));
+    for (const [x, z] of [[0, 0], [0.9, 0.9], [-0.9, 0.9], [0.9, -0.9]]) expect(index.push(x, z, CAR), `${x}, ${z}`).not.toBeNull();
+    expect(index.push(2 + CAR, 0, CAR)).toBeNull();
   });
 
   it('bumps the car off a spring rider', () => {
