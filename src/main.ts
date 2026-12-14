@@ -23,6 +23,7 @@ import { buildSouthBeds, plantingStripPlaces, southBedPlaces } from './plantingS
 import { buildPinePlaza } from './pinePlaza';
 import { benchPlaces, buildBenches } from './benches';
 import { buildBikeRacks, hoopPlaces } from './bikeRacks';
+import { binPlaces, buildLitterBins } from './litterBins';
 import { treeKind, treeSetting } from './treeKinds';
 import { loadTreeModels } from './treeModels';
 import { buildStopShapes } from './transit/stopKit';
@@ -145,6 +146,10 @@ async function start(): Promise<void> {
   const bikeRacks = buildBikeRacks(hoopPlaces(benchSpots, map.buildings, streetTrees, lampSpots), groundAt);
   bikeRacks.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
   scene.add(bikeRacks);
+  // Tall black litter bins beside every other lamp post.
+  const litterBins = buildLitterBins(binPlaces(lampSpots, [...streetTrees, ...benchSpots]), groundAt);
+  litterBins.castShadow = litterBins.receiveShadow = QUALITY.sunShadows;
+  scene.add(litterBins);
   // Downtown Main's brick-banded concrete sidewalks, from the curb to the shopfronts.
   const sidewalks = buildDowntownSidewalks(map.roads, map.buildings, groundAt, renderer.capabilities.getMaxAnisotropy());
   sidewalks.receiveShadow = QUALITY.sunShadows;
