@@ -10,7 +10,8 @@ import { patchShader } from './shaderPatch';
  * pixel covers more than about a metre, so the far town stays calm instead of shimmering.
  *
  * Used on the buildings, trees, walls, bridges, bus stops and everything wandering the
- * streets. The ground, roads and water have their own painted textures and are left alone.
+ * streets. The ground, roads and water have their own painted textures and are left alone (the grass
+ * is painted in `paintedGrass.ts`).
  */
 export function paintedFinish(material: THREE.Material): void {
   patchShader(material, 'storybook', (shader) => {

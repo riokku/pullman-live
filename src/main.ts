@@ -58,6 +58,7 @@ import { inNewerNeighbourhood, type StreetAges } from './streetAges';
 import { buildStreetLightPoles, streetLightPlaces, trunksOf } from './streetLightPoles';
 import { TimeControl } from './timeControl';
 import { Seasons, seasonFor } from './seasons';
+import { FLOWERS, paintGrass } from './paintedGrass';
 import { SunShadows } from './sunShadows';
 import { buildStreetNames } from './streetNames';
 import { AmbientLife } from './ambient';
@@ -203,6 +204,9 @@ async function start(): Promise<void> {
   const seasons = new Seasons([...forest.kinds, water.brush, ...bushes.kinds], terrainMesh.material as THREE.MeshLambertMaterial, countryside.material as THREE.MeshLambertMaterial);
   seasons.apply(seasonFor(new Date()), false);
   seasons.watch(lamps.setSeason);
+  // The grass painted with patches, brush strokes, clover and a few flowers (registered after the seasons, so their colours go on top).
+  const setGrassFlowers = paintGrass(terrainMesh.material as THREE.MeshLambertMaterial);
+  seasons.watch((season, snow) => setGrassFlowers(snow ? 0 : FLOWERS[season]));
   // The trees' Blender models in place of the simple shapes, once they've downloaded.
   loadTreeModels().then((models) => {
     reshapeTrees(forest, models);
