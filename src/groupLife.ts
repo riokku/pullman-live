@@ -33,7 +33,7 @@ const NOTICE_CARS_WITHIN = 14;
 /** Stamping their feet at you, this many stamps a second. */
 const STAMPS_PER_SECOND = 2.4;
 /** The frisbees' colours. */
-const DISC_COLOURS = ['#f4f1e8', '#981e32', '#e8a33a', '#5aa9a0', '#7bc043'];
+const DISC_COLOURS = ['#e8a33a', '#981e32', '#5aa9a0', '#7bc043', '#f4f1e8'];
 /** The lines each conversation has, for `gatherings.ts`. */
 const TALK_LINES = GROUP_TALK.map((talk) => talk.length);
 
@@ -159,7 +159,8 @@ export class GroupLife {
     for (const f of this.friends) this.meshes[f.look].setColorAt(f.slot, colour.set(clothes[Math.floor(this.rand() * clothes.length)]));
 
     // The frisbees: a flat disc with a rim, each its own colour.
-    const discShape = new THREE.CylinderGeometry(0.14, 0.12, 0.035, 14);
+    // A little bigger than a real one (0.27 m across), like the storybook people's big hands, so it reads from the map.
+    const discShape = new THREE.CylinderGeometry(0.2, 0.17, 0.05, 14);
     const discMaterial = new THREE.MeshLambertMaterial({ flatShading: true });
     paintedFinish(discMaterial);
     const frisbees = this.gatherings.filter((g) => g.kind === 'frisbee').length;
