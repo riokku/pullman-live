@@ -21,6 +21,7 @@ import { buildDowntownSidewalks, sidewalkStretches } from './downtownSidewalks';
 import { buildBulbOuts, bulbOutPlaces } from './bulbOuts';
 import { buildSouthBeds, plantingStripPlaces, southBedPlaces } from './plantingStrips';
 import { buildPinePlaza } from './pinePlaza';
+import { buildHighStreetPlaza } from './highStreetPlaza';
 import { benchPlaces, buildBenches } from './benches';
 import { buildBikeRacks, hoopPlaces } from './bikeRacks';
 import { treeKind, treeSetting } from './treeKinds';
@@ -162,6 +163,10 @@ async function start(): Promise<void> {
   const pinePlaza = buildPinePlaza(map.roads, groundAt, renderer.capabilities.getMaxAnisotropy());
   pinePlaza.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
   scene.add(pinePlaza);
+  // The paved plaza south of Main by Grand Avenue, out to where High Street ends.
+  const highStreetPlaza = buildHighStreetPlaza(groundAt, renderer.capabilities.getMaxAnisotropy());
+  highStreetPlaza.receiveShadow = QUALITY.sunShadows;
+  scene.add(highStreetPlaza);
   const terrainMesh = terrain.buildMesh(ground.texture(renderer.capabilities.getMaxAnisotropy()));
   const countryside = terrain.buildApron(PALETTE.countryside);
   scene.add(terrainMesh, countryside);
