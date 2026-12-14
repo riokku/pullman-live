@@ -30,10 +30,13 @@ describe('the storybook street things', () => {
     expect(height('sign')).toBeLessThan(3);
     expect(height('cone')).toBeGreaterThan(0.6);
     expect(height('cone')).toBeLessThan(0.8);
+    expect(height('litterBin')).toBeGreaterThan(0.9);
+    expect(height('litterBin')).toBeLessThan(1.05);
   });
 
   it('keeps each small: hundreds of them can be out at once', () => {
-    for (const kind of kinds) expect(buildStreetThing(kind).getAttribute('position').count / 3, kind).toBeLessThan(260);
+    // Downtown's litter bins are the map's own model, slats and all: there are only a few dozen of them.
+    for (const kind of kinds) expect(buildStreetThing(kind).getAttribute('position').count / 3, kind).toBeLessThan(kind === 'litterBin' ? 600 : 260);
   });
 
   it("keeps a bin's body pale, so each bin's own colour shows", () => {

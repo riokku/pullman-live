@@ -160,8 +160,8 @@ export function placeFences(
   return fences;
 }
 
-/** The small things along streets that go flying when hit. */
-export type PropKind = 'fence' | 'mailbox' | 'bin' | 'sign' | 'cone';
+/** The small things along streets that go flying when hit: `litterBin` is one of downtown's tall black litter bins. */
+export type PropKind = 'fence' | 'mailbox' | 'bin' | 'sign' | 'cone' | 'litterBin';
 
 /** How each kind of street thing behaves when hit (sizes as drawn: see `scenery.ts`). */
 export interface PropRules {
@@ -175,7 +175,15 @@ export interface PropRules {
   fling: number;
   /** how high its middle sits when lying on its side (metres) */
   lift: number;
+  /** the slowest speed (m/s, for the taxi) that knocks it over, if it takes more than a fence's push */
+  breakAt?: number;
 }
+
+/**
+ * Downtown's litter bins are heavy: they tip over only when hit at about 7 mph or more.
+ * Slower than that, the car bumps off them, as it does off the lamp posts.
+ */
+export const LITTER_BIN_BREAK_SPEED = 3;
 
 export const PROPS: Record<PropKind, PropRules> = {
   fence: { r: 1, keep: FENCE_KEEP, shake: 0.18, fling: 1, lift: 0.04 },
@@ -183,6 +191,8 @@ export const PROPS: Record<PropKind, PropRules> = {
   bin: { r: 0.6, keep: 0.93, shake: 0.2, fling: 1, lift: 0.42 },
   sign: { r: 0.3, keep: 0.88, shake: 0.3, fling: 0.7, lift: 0.05 },
   cone: { r: 0.35, keep: 0.98, shake: 0.06, fling: 1.3, lift: 0.2 },
+  // A litter bin is 0.28 m round (see `litterBins.ts`) and lies on its side on its round body.
+  litterBin: { r: 0.3, keep: 0.9, shake: 0.26, fling: 0.8, lift: 0.3, breakAt: LITTER_BIN_BREAK_SPEED },
 };
 
 /** A street thing: what it is, where it stands, which way it faces (0 = +z) and a 0–1 pick for its colour. */
