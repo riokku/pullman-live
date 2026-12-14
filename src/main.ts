@@ -5,6 +5,7 @@ import { toLocal } from './area';
 import { buildBuildings } from './buildings';
 import { loadJson, type MapData, type TransitData } from './data';
 import { GroundPainter } from './ground';
+import { buildFrontWalks, frontWalkPlaces } from './frontWalks';
 import { PALETTE } from './palette';
 import { PlacePins } from './places';
 import { buildRoads } from './roads';
@@ -262,6 +263,14 @@ async function start(): Promise<void> {
       birds = new Birds(terrain);
       scene.add(birds.mesh);
       if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { birds });
+    },
+    () => {
+      // A front step at each storybook house's door, and a walk from it out to the street where there's a clear run
+      // (placed in one frame, built in the next).
+      const surveyTrees = Array.from({ length: Math.floor(treeData.trees.length / 5) }, (_, i) => ({ x: treeData.trees[i * 5], z: treeData.trees[i * 5 + 1] }));
+      const surveyBushes = Array.from({ length: Math.floor(bushData.bushes.length / 5) }, (_, i) => ({ x: bushData.bushes[i * 5], z: bushData.bushes[i * 5 + 1], radius: bushData.bushes[i * 5 + 3] }));
+      const walks = frontWalkPlaces(buildings.frontDoors, map.buildings, map.roads, [...surveyTrees, ...streetTrees], surveyBushes);
+      afterFirstView.unshift(() => scene.add(buildFrontWalks(walks, terrain, renderer.capabilities.getMaxAnisotropy())));
     },
     () => {
       // Holiday touches by Pullman's date (December lights, snowmen and a big tree), or as previewed with ?holiday=.
