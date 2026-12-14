@@ -14,6 +14,7 @@ import type { Terrain } from './terrain';
 import { driverFrom, freshShove, giveWay, knockOn, press, reactTo, settle, settled, shaken, type Crash, type Driver, type Honk, type PlayerCar, type ReactiveTraffic, type Shove } from './drive/traffic';
 import { paintedFinish } from './storybook';
 import { canBeBumped, dodged, dodgePose, sizeUp, type Dodge, type Pose, type Startle } from './drive/dodge';
+import { GroupLife, type Overheard } from './groupLife';
 
 /** A network of lines to wander along, joined where they share a point. */
 class Network {
@@ -1095,6 +1096,10 @@ export class AmbientLife implements ReactiveTraffic {
   readonly group = new THREE.Group();
   private readonly cars: Wanderers;
   private readonly people: Wanderers;
+  /** Friends out together: circles chatting and frisbee pairs (see `groupLife.ts`). */
+  private readonly groups: GroupLife;
+  /** The people out walking and the groups' friends together, for `peopleSpots`. */
+  private readonly everyone: Float32Array;
   private readonly lights: CarLights;
 
   constructor(map: MapData, private readonly terrain: Terrain, light: boolean) {
@@ -1119,7 +1124,9 @@ export class AmbientLife implements ReactiveTraffic {
     this.people = new Wanderers(pathNet, buildPeople(), CLOTHES, light ? 80 : 190, [1.0, 1.6], 0.6, PERSON_LIFT, terrain);
     this.people.walk();
     this.people.dodgeCars = true;
-    this.group.add(this.cars.group, this.people.group);
+    this.groups = new GroupLife(map, busyness, terrain, CLOTHES, PERSON_LIFT, light);
+    this.everyone = new Float32Array(this.people.spots.length + this.groups.spots.length);
+    this.group.add(this.cars.group, this.people.group, this.groups.group);
     this.lights = new CarLights(carCount);
     this.group.add(this.lights.points);
     this.cars.group.name = 'ambient-cars';
@@ -1141,6 +1148,7 @@ export class AmbientLife implements ReactiveTraffic {
     const reach = THREE.MathUtils.clamp(cameraDistance * 1.6, 350, 1400);
     this.cars.update(dt, target.x, target.z, reach);
     this.people.update(dt, target.x, target.z, reach * 0.7);
+    this.groups.update(dt, this.people.active, target.x, target.z, reach * 0.7);
     // (Shown by day too, for the brake lights.)
     this.lights.update(this.cars.spots, this.cars.brakes, (x, z) => this.terrain.heightAt(x, z));
   }
@@ -1159,10 +1167,18 @@ export class AmbientLife implements ReactiveTraffic {
   watch(player: PlayerCar | null): void {
     this.cars.player = player;
     this.people.carToDodge = player;
+    this.groups.carToDodge = player;
   }
 
   takeStartles(): Startle[] {
-    return this.people.takeStartles();
+    // (The groups' friends come after the people out walking in `peopleSpots`.)
+    const after = this.people.spots.length / 5;
+    return [...this.people.takeStartles(), ...this.groups.takeStartles().map((s) => ({ ...s, who: s.who + after }))];
+  }
+
+  overheard(x: number, z: number): Overheard | null {
+    const heard = this.groups.overheard(x, z);
+    return heard && { ...heard, who: heard.who + this.people.spots.length / 5 };
   }
 
   shove(car: number, crash: Crash): void {
@@ -1178,8 +1194,16 @@ export class AmbientLife implements ReactiveTraffic {
     return this.cars.spots;
   }
 
+  /** Where the people out walking are, then the friends out together in groups: x, y, z, heading and size (0 when hidden), five numbers each. */
   get peopleSpots(): Float32Array {
-    return this.people.spots;
+    this.everyone.set(this.people.spots);
+    this.everyone.set(this.groups.spots, this.people.spots.length);
+    return this.everyone;
+  }
+
+  /** How many groups there are of each kind (for checking). */
+  get groupCounts(): { chats: number; frisbees: number; people: number } {
+    return this.groups.counts;
   }
 
   /** Half the drawing height in device pixels, so the car lights stay the right size. */

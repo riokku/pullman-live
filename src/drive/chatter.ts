@@ -261,3 +261,34 @@ export function streetShout(away: number, speed: number, random: () => number = 
   if (away < GREET_WITHIN && fast < GREET_SPEED) return { line: GREETINGS[Math.floor(random() * GREETINGS.length) % GREETINGS.length], near: false };
   return null;
 }
+
+/**
+ * What friends standing about in a circle are chatting about, overheard as you drive slowly past:
+ * students in a college town, talking like students. Each conversation is a few lines, passed
+ * round the circle one line each (see `gatherings.ts`).
+ */
+export const GROUP_TALK: readonly (readonly string[])[] = [
+  ['Ferdinand\'s after this?', 'Say less 🍦', 'Cougar Gold on a cracker is a whole personality'],
+  ['I have an 8am tomorrow', 'Skill issue tbh', 'Rude 😭'],
+  ['The walk up to campus is lowkey my cardio', 'Real. My calves are thriving', 'Leg day every day fr'],
+  ['Who\'s going to the game Saturday?', 'Me, I\'m so seated', 'Go Cougs!! 🐾'],
+  ['This wind is actually unhinged', 'My hair is in Moscow rn', 'Classic Palouse 💀'],
+  ['He left me on read for three days', 'Red flag', 'Red flag fr 🚩'],
+  ['Terrell open late tonight?', 'Yeah, finals grind era', 'We\'re so cooked', 'Speak for yourself 💅'],
+  ['Did you see that sunset over the wheat fields?', 'Literally a screensaver', 'The Palouse ate that ✨'],
+  ['Rent\'s due and my vibes are low', 'Felt that in my soul'],
+  ['No because that midterm was not it', 'Curve better be generous', 'Manifesting a curve 🙏'],
+  ['Butch walked right past me today', 'No way', 'Pics or it didn\'t happen'],
+  ['Lowkey Pullman is so cozy', 'Highkey', 'Small town, big vibes'],
+  ['My group project partner ghosted', 'It\'s giving solo project', 'Not the group chat being silent 😭'],
+  ['Are we doing Moscow tonight?', 'Bro it\'s eight miles', 'Pullman it is'],
+  ['I\'m not a morning person', 'You\'re barely an afternoon person', 'Valid tbh'],
+  ['The dining hall had a W today', 'Wait what was it', 'Breakfast for dinner 🧇', 'Elite'],
+  ['Is it cold or am I just from Seattle?', 'It\'s giving Arctic', 'Wait till January 🥶'],
+  ['I\'ve been on the bus for twenty minutes', 'The bus has a mind of its own', 'Main character energy, honestly'],
+  ['Study sesh at the CUB?', 'Only if there\'s snacks', 'There\'s always snacks'],
+  ['Ok but that lecture was actually fire', 'Who are you', 'Nerd behaviour 🤓', 'Proud of it'],
+];
+
+/** What frisbee throwers call out to each other. */
+export const FRISBEE_CALLS: readonly string[] = ['Nice catch!', 'Mine!', 'My bad 😭', 'Send it!', 'Ooh, so clean', 'Huck it!', 'Yeet!', 'Whoops, wind!'];
