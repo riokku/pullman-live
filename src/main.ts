@@ -15,6 +15,7 @@ import { Terrain } from './terrain';
 import { levelBridgeApproaches } from './bridgeApproaches';
 import { BusLayer } from './transit/buses';
 import { plantTrees, reshapeTrees, treeSpots, type TreeData } from './trees';
+import { buildTreeGrates, streetTreePlaces, streetTreeSpots } from './streetTrees';
 import { treeKind, treeSetting } from './treeKinds';
 import { loadTreeModels } from './treeModels';
 import { buildStopShapes } from './transit/stopKit';
@@ -118,8 +119,12 @@ async function start(): Promise<void> {
   say('Planting trees…');
   await nextFrame();
   const setting = treeSetting(map, terrain);
-  const forest = plantTrees(treeSpots(treeData, (x, z) => terrain.heightAt(x, z)), (t) => treeKind(t, setting, t.shade), ground, QUALITY.trees);
-  scene.add(forest.group);
+  const groundAt = (x: number, z: number) => terrain.heightAt(x, z);
+  // Downtown's young street trees, too new for the survey, planted with the rest: maples, in their grates.
+  const streetTrees = streetTreePlaces(map.roads);
+  const planted = new Set(streetTreeSpots(streetTrees, groundAt));
+  const forest = plantTrees([...treeSpots(treeData, groundAt), ...planted], (t) => (planted.has(t) ? 'maple' : treeKind(t, setting, t.shade)), ground, QUALITY.trees, planted);
+  scene.add(forest.group, buildTreeGrates(streetTrees, groundAt));
   const terrainMesh = terrain.buildMesh(ground.texture(renderer.capabilities.getMaxAnisotropy()));
   const countryside = terrain.buildApron(PALETTE.countryside);
   scene.add(terrainMesh, countryside);
