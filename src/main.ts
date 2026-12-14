@@ -18,6 +18,7 @@ import { plantTrees, reshapeTrees, treeSpots, type TreeData } from './trees';
 import { buildTreeGrates, streetTreePlaces, streetTreeSpots } from './streetTrees';
 import { buildLampPosts, lampPlaces, ownLamps } from './lampPosts';
 import { buildDowntownSidewalks, sidewalkStretches } from './downtownSidewalks';
+import { buildBulbOuts, bulbOutPlaces } from './bulbOuts';
 import { benchPlaces, buildBenches } from './benches';
 import { treeKind, treeSetting } from './treeKinds';
 import { loadTreeModels } from './treeModels';
@@ -140,6 +141,10 @@ async function start(): Promise<void> {
   const sidewalks = buildDowntownSidewalks(map.roads, map.buildings, groundAt, renderer.capabilities.getMaxAnisotropy());
   sidewalks.receiveShadow = QUALITY.sunShadows;
   scene.add(sidewalks);
+  // The bulb-outs at downtown Main's corners: brick, a planting bed, and stripes on the street beside them.
+  const bulbOuts = buildBulbOuts(bulbOutPlaces(map.roads, map.buildings), groundAt, renderer.capabilities.getMaxAnisotropy());
+  bulbOuts.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; o.castShadow = QUALITY.sunShadows && o.name === 'bulb-out-beds'; });
+  scene.add(bulbOuts);
   const terrainMesh = terrain.buildMesh(ground.texture(renderer.capabilities.getMaxAnisotropy()));
   const countryside = terrain.buildApron(PALETTE.countryside);
   scene.add(terrainMesh, countryside);

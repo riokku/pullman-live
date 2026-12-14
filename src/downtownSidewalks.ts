@@ -231,7 +231,7 @@ export function paintPaving(ctx: CanvasRenderingContext2D, size: number): void {
 }
 
 /** Lays bricks over a rectangle (metres: from u0, v0, so wide and so deep), lengthways along u or across it. */
-function bricks(ctx: CanvasRenderingContext2D, m: number, u0: number, v0: number, wide: number, deep: number, rand: () => number, alongU: boolean): void {
+export function bricks(ctx: CanvasRenderingContext2D, m: number, u0: number, v0: number, wide: number, deep: number, rand: () => number, alongU: boolean): void {
   ctx.fillStyle = MORTAR;
   ctx.fillRect(u0 * m, v0 * m, wide * m, deep * m);
   const [long, short] = [0.2, 0.1];
