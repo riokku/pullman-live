@@ -30,6 +30,7 @@ import { buildStopShapes } from './transit/stopKit';
 import { loadBusModel } from './transit/busModel';
 import { Scenery } from './drive/scenery';
 import { placeStreetProps } from './drive/smashables';
+import { FurnitureIndex, furnitureCircles } from './drive/streetFurniture';
 import { Picker } from './picking';
 import { Hud, arrivalWords } from './hud';
 import { BusFollower } from './follow';
@@ -143,11 +144,13 @@ async function start(): Promise<void> {
   benches.castShadow = benches.receiveShadow = QUALITY.sunShadows;
   scene.add(benches);
   // Black hoop bike racks beside every other bench, most with a bike locked to them.
-  const bikeRacks = buildBikeRacks(hoopPlaces(benchSpots, map.buildings, streetTrees, lampSpots), groundAt);
+  const hoopSpots = hoopPlaces(benchSpots, map.buildings, streetTrees, lampSpots);
+  const bikeRacks = buildBikeRacks(hoopSpots, groundAt);
   bikeRacks.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
   scene.add(bikeRacks);
   // Tall black litter bins beside every other lamp post.
-  const litterBins = buildLitterBins(binPlaces(lampSpots, [...streetTrees, ...benchSpots]), groundAt);
+  const binSpots = binPlaces(lampSpots, [...streetTrees, ...benchSpots]);
+  const litterBins = buildLitterBins(binSpots, groundAt);
   litterBins.castShadow = litterBins.receiveShadow = QUALITY.sunShadows;
   scene.add(litterBins);
   // Downtown Main's brick-banded concrete sidewalks, from the curb to the shopfronts.
@@ -486,6 +489,7 @@ async function start(): Promise<void> {
   drive.drawnRoads = roads;
   drive.lightScale = lightScale.value;
   drive.places = passengerSpots(map, driveRoads, driveBuildings);
+  drive.furniture = new FurnitureIndex(furnitureCircles(lampSpots, benchSpots, hoopSpots, binSpots));
   // Trees and made-up street things (fences, mailboxes, bins, signs, cones) to knock over, placed the first time someone drives.
   let scenery: Scenery | null = null;
   const sceneryForDriving = () => {
