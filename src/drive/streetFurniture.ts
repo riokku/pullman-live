@@ -1,7 +1,6 @@
 import { BENCH_LENGTH, type BenchPlace } from '../benches';
 import type { HoopPlace } from '../bikeRacks';
 import type { LampPlace } from '../lampPosts';
-import { BIN_RADIUS, type BinPlace } from '../litterBins';
 import { pushOutOfCircle, type Circle, type Push } from './obstacles';
 
 /** How far from a lamp post's middle the car touches it: its iron base (metres). */
@@ -14,15 +13,15 @@ const HOOP_RADIUS = 0.35;
 const BIKE_ENDS = 0.5;
 
 /**
- * Downtown's lamp posts, benches, bike racks and litter bins are bolted down:
+ * Downtown's lamp posts, benches and bike racks are bolted down:
  * in drive mode the car bumps off them, the way it does off a wall.
  * Each one is one or a few circles, the same as the car's own body.
+ * The litter bins are not: they tip over when hit hard enough (see `smashables.ts`).
  */
 export function furnitureCircles(
   lamps: readonly LampPlace[],
   benches: readonly BenchPlace[],
   hoops: readonly HoopPlace[],
-  bins: readonly BinPlace[],
 ): Circle[] {
   const circles: Circle[] = lamps.map(({ x, z }) => ({ x, z, r: LAMP_RADIUS }));
   for (const { x, z, heading } of benches) {
@@ -36,7 +35,6 @@ export function furnitureCircles(
     const fx = Math.sin(heading), fz = Math.cos(heading);
     for (const t of bike ? [-BIKE_ENDS, BIKE_ENDS] : [0]) circles.push({ x: x + fx * t, z: z + fz * t, r: HOOP_RADIUS });
   }
-  for (const { x, z } of bins) circles.push({ x, z, r: BIN_RADIUS });
   return circles;
 }
 
