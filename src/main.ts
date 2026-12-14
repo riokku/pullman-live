@@ -5,6 +5,7 @@ import { toLocal } from './area';
 import { buildBuildings } from './buildings';
 import { loadJson, type MapData, type TransitData } from './data';
 import { GroundPainter } from './ground';
+import { buildDriveways, drivewayPlaces, fromSurvey } from './driveways';
 import { PALETTE } from './palette';
 import { PlacePins } from './places';
 import { buildRoads } from './roads';
@@ -265,6 +266,13 @@ async function start(): Promise<void> {
     // Makes tapping buildings quick. The landmark models rebuild it when they arrive.
     () => { if (!buildings.mesh.geometry.boundsTree) buildings.mesh.geometry.computeBoundsTree(); },
     () => { streetNames = buildStreetNames(map, terrain); scene.add(streetNames); },
+    () => {
+      // A driveway beside each storybook house, kept off the trees and bushes the survey found.
+      const places = drivewayPlaces(map.buildings, map.roads, [...fromSurvey(treeData.trees), ...streetTrees], fromSurvey(bushData.bushes));
+      const driveways = buildDriveways(places, groundAt, renderer.capabilities.getMaxAnisotropy());
+      driveways.receiveShadow = QUALITY.sunShadows;
+      scene.add(driveways);
+    },
     () => {
       // Cars and people out and about (just for life; not real data, not clickable).
       ambient = new AmbientLife(map, terrain, isTouchDevice);

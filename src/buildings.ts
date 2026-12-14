@@ -232,6 +232,14 @@ export function footprint(p: number[]): [number, number][] {
   return ring;
 }
 
+/**
+ * Whether a building is built as a storybook house (one that isn't a shop): a house under 12 m
+ * in a storybook neighbourhood, or tagged as a house anywhere.
+ */
+export function isStorybookHouse(building: MapBuilding, ring: [number, number][] = footprint(building.p)): boolean {
+  return ring.length >= 3 && familyOf(building, ring) === 'house' && building.h < 12 && (inStorybookStreets(ring) || TAGGED_HOUSES.has(building.k));
+}
+
 /** What kind of building it is, for its colours and roof (big unlabelled buildings count as shops and offices). */
 function familyOf(building: MapBuilding, ring: [number, number][]): ReturnType<typeof buildingFamily> {
   return building.k === 'yes' && footprintArea(ring) > 600 ? 'commercial' : buildingFamily(building.k);
@@ -250,7 +258,7 @@ function wallTop(building: MapBuilding, ring: [number, number][], family: Return
     minGround = Math.min(minGround, g);
     maxGround = Math.max(maxGround, g);
   }
-  if (family === 'house' && building.h < 12 && !shop && (inStorybookStreets(ring) || TAGGED_HOUSES.has(building.k))) {
+  if (!shop && isStorybookHouse(building, ring)) {
     // About one in five has a hipped roof all round.
     const plan = planRoof(ring, hashString(`hip:${building.p.slice(0, 4).join(',')}`) % 5 === 0);
     const eaves = Math.max(minGround + building.h - plan.rise, maxGround + HOUSE_MIN_EAVES);
