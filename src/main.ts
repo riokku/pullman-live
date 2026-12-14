@@ -5,7 +5,7 @@ import { toLocal } from './area';
 import { buildBuildings } from './buildings';
 import { loadJson, type MapData, type TransitData } from './data';
 import { GroundPainter } from './ground';
-import { buildDriveways, drivewayPlaces, fromSurvey } from './driveways';
+import { buildDriveways, type Driveway, drivewayPlaces, fromSurvey } from './driveways';
 import { buildPlaygrounds, playgroundPieces, playgroundTest } from './playgrounds';
 import { buildFrontWalks, frontWalkPlaces } from './frontWalks';
 import { PALETTE } from './palette';
@@ -271,6 +271,8 @@ async function start(): Promise<void> {
   let holidays: HolidayDecorations | null = null;
   /** Each landmark model's roof-edge height by building, once the models have loaded. */
   let landmarkRoofs: Map<number, number> | null = null;
+  /** Where the driveways are, once placed: the front walks join them. */
+  let drivewaySpots: Driveway[] = [];
   afterFirstView.push(
     // Makes tapping buildings quick. The landmark models rebuild it when they arrive.
     () => { if (!buildings.mesh.geometry.boundsTree) buildings.mesh.geometry.computeBoundsTree(); },
@@ -278,6 +280,7 @@ async function start(): Promise<void> {
     () => {
       // A driveway beside each storybook house, kept off the trees and bushes the survey found.
       const places = drivewayPlaces(map.buildings, map.roads, [...fromSurvey(treeData.trees), ...streetTrees], fromSurvey(bushData.bushes));
+      drivewaySpots = places;
       const driveways = buildDriveways(places, groundAt, renderer.capabilities.getMaxAnisotropy());
       driveways.receiveShadow = QUALITY.sunShadows;
       scene.add(driveways);
@@ -311,11 +314,11 @@ async function start(): Promise<void> {
       if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { birds });
     },
     () => {
-      // A front step at each storybook house's door, and a walk from it out to the street where there's a clear run
-      // (placed in one frame, built in the next).
+      // A front step at each storybook house's door, and a walk from it out to the street where there's a clear run,
+      // or to the driveway where it meets one (placed in one frame, built in the next).
       const surveyTrees = Array.from({ length: Math.floor(treeData.trees.length / 5) }, (_, i) => ({ x: treeData.trees[i * 5], z: treeData.trees[i * 5 + 1] }));
       const surveyBushes = Array.from({ length: Math.floor(bushData.bushes.length / 5) }, (_, i) => ({ x: bushData.bushes[i * 5], z: bushData.bushes[i * 5 + 1], radius: bushData.bushes[i * 5 + 3] }));
-      const walks = frontWalkPlaces(buildings.frontDoors, map.buildings, map.roads, [...surveyTrees, ...streetTrees], surveyBushes);
+      const walks = frontWalkPlaces(buildings.frontDoors, map.buildings, map.roads, [...surveyTrees, ...streetTrees], surveyBushes, drivewaySpots);
       afterFirstView.unshift(() => scene.add(buildFrontWalks(walks, terrain, renderer.capabilities.getMaxAnisotropy())));
     },
     () => {

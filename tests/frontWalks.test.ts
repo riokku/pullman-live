@@ -96,6 +96,22 @@ describe('front walks', () => {
     expect(place({ trees: [{ x: 3, z: 6 }] })[0].out).toBeGreaterThan(10);
   });
 
+  it('stop where they meet a driveway, running just onto it', () => {
+    // A driveway crossing the walk's line 6 m out (3 m wide, so its near edge is 4.5 m out).
+    const across = { x0: -5, z0: 6, x1: 5, z1: 6 };
+    const [walk] = frontWalkPlaces([DOOR], [], [STREET], [], [], [across]);
+    expect(walk.out).toBeGreaterThan(4.5);
+    expect(walk.out).toBeLessThan(5);
+    // One off to the side doesn't touch it.
+    const [clear] = frontWalkPlaces([DOOR], [], [STREET], [], [], [{ x0: 3, z0: 0, x1: 3, z1: 15 }]);
+    expect(clear.out).toBeCloseTo(10.8, 1);
+  });
+
+  it('are left off where a driveway passes right by the step, keeping the step', () => {
+    const [walk] = frontWalkPlaces([DOOR], [], [STREET], [], [], [{ x0: -5, z0: 2.6, x1: 5, z1: 2.6 }]);
+    expect(walk.out).toBe(0);
+  });
+
   it('lose their step too where a tree stands on it', () => {
     expect(place({ trees: [{ x: 0.2, z: STEP_DEPTH / 2 }] })).toHaveLength(0);
   });
