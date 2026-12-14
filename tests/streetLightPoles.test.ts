@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MapBuilding, MapRoad } from '../src/data';
-import { ARM_REACH, POLE_BEHIND_CURB, streetLightPlaces, streetLightShape, type StreetLight } from '../src/streetLightPoles';
+import * as THREE from 'three';
+import { ARM_REACH, buildStreetLightPoles, POLE_BEHIND_CURB, streetLightPlaces, streetLightShape, type StreetLight } from '../src/streetLightPoles';
 import { CURB_WIDTH } from '../src/curbs';
 
 /** A 300 m minor street running east along z = 0, 8 m wide. */
@@ -66,8 +67,22 @@ describe('street light poles', () => {
     expect(lights).toHaveLength(4);
   });
 
-  it('are a light model', () => {
-    const triangles = streetLightShape().getAttribute('position').count / 3;
-    expect(triangles).toBeLessThan(300);
+  it('are a light model, wooden or metal', () => {
+    for (const kind of ['wood', 'metal'] as const) {
+      const triangles = streetLightShape(kind).getAttribute('position').count / 3;
+      expect(triangles).toBeLessThan(300);
+    }
+  });
+
+  it('stand on metal poles where asked, and wooden ones elsewhere, every light keeping its lens', () => {
+    const lights = place();
+    const group = buildStreetLightPoles(lights, () => 0, (x) => (x > 100 ? 'metal' : 'wood'));
+    const count = (name: string) => (group.getObjectByName(name) as THREE.InstancedMesh).count;
+    expect(count('street-light-pole')).toBe(2);
+    expect(count('street-light-metal-pole')).toBe(3);
+    expect(count('street-light-lens')).toBe(5);
+    // Wooden unless told otherwise.
+    const plain = buildStreetLightPoles(lights, () => 0);
+    expect((plain.getObjectByName('street-light-metal-pole') as THREE.InstancedMesh).count).toBe(0);
   });
 });

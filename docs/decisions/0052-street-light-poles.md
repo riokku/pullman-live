@@ -15,6 +15,6 @@ Chris asked for the neighbourhoods across town to be polished overnight. Outside
 ## Consequences
 
 - By day the streets have their light poles; at night the glows hang from real lamps.
-- The poles are placed by rule, like the lights were. Real poles stand where the power company put them, often on one side of the street only, and some newer streets have short metal poles instead.
+- The poles are placed by rule, like the lights were. Real poles stand where the power company put them, often on one side of the street only. The newer neighbourhoods now have slim metal poles instead (see `0058-metal-poles-on-newer-streets.md`).
 - The poles are scenery only: drive mode's cars pass through them for now.
 - Tested in `tests/streetLightPoles.test.ts`: the spacing and alternate sides, behind the curb, the glow at the end of the arm, more often on major streets, no poles on bridges, moved clear of trees, crossing streets and front walks on their own side, left out where nothing is clear, and the model's size.

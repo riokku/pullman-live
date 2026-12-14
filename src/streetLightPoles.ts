@@ -16,7 +16,8 @@ import { box } from './vehicleKit';
  * them up. Most of Pullman's neighbourhood street lights are a lamp on an arm out from a wooden
  * utility pole, so each light now has one: a brown pole just behind the curb and its sidewalk, a grey
  * arm reaching out over the street, and a grey lamp head at its end whose lens lights up at night.
- * See docs/decisions/0052-street-light-poles.md.
+ * In the neighbourhoods built since 1975 the pole is a slim grey metal one instead.
+ * See docs/decisions/0052-street-light-poles.md and 0058.
  */
 
 /** One street light: where its glow is, and the pole holding it (none on a bridge). */
@@ -155,12 +156,25 @@ const METAL = '#9a9ea2';
 const HEAD = '#b7bbbd';
 const LENS = '#f3eedf';
 
+const METAL_POLE = '#8e9498';
+const METAL_FOOT = '#6c7276';
+
+/** What a light's pole is: a wooden utility pole, or a slim metal one (on the newer streets). */
+export type PoleKind = 'wood' | 'metal';
+
 /** The pole, its arm and the lamp head, standing on the ground at the origin with the arm out along +z. */
-export function streetLightShape(): THREE.BufferGeometry {
+export function streetLightShape(kind: PoleKind = 'wood'): THREE.BufferGeometry {
   const part = new Part();
-  // A tapered wooden pole, with a dark cap on top.
-  part.add(new THREE.CylinderGeometry(0.12, 0.16, 8.4, 8).translate(0, 4.2, 0), POLE);
-  part.add(new THREE.ConeGeometry(0.13, 0.16, 8).translate(0, 8.48, 0), POLE_TOP);
+  if (kind === 'wood') {
+    // A tapered wooden pole, with a dark cap on top.
+    part.add(new THREE.CylinderGeometry(0.12, 0.16, 8.4, 8).translate(0, 4.2, 0), POLE);
+    part.add(new THREE.ConeGeometry(0.13, 0.16, 8).translate(0, 8.48, 0), POLE_TOP);
+  } else {
+    // A slim, smooth grey metal pole on a darker foot, with a rounded cap, a little shorter than a utility pole.
+    part.add(new THREE.CylinderGeometry(0.075, 0.11, 7.7, 10, 1, true).translate(0, 3.85, 0), METAL_POLE);
+    part.add(new THREE.CylinderGeometry(0.15, 0.17, 0.45, 10).translate(0, 0.225, 0), METAL_FOOT);
+    part.add(new THREE.SphereGeometry(0.15, 10, 3, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.5, 0.7, 0.5).translate(0, 7.7, 0), METAL_POLE);
+  }
   // The arm: a bracket on the pole, a gently rising pipe out over the street, and a brace under it.
   part.add(box(0.16, 0.34, 0.14, 0, 7.05, 0.15), METAL);
   const pipe = new THREE.CylinderGeometry(0.045, 0.05, ARM_REACH, 6).rotateX(Math.PI / 2 - 0.08);
@@ -178,14 +192,22 @@ export function lensShape(): THREE.BufferGeometry {
   return new THREE.CylinderGeometry(0.2, 0.23, 0.06, 10).scale(1, 1, 1.7).translate(0, LENS_HEIGHT + 0.05 + Math.sin(0.08) * ARM_REACH, ARM_REACH - 0.05);
 }
 
-/** Every light's pole, arm and head as one instanced mesh, and their lenses as another. */
-export function buildStreetLightPoles(lights: readonly StreetLight[], groundAt: (x: number, z: number) => number): THREE.Group {
+/**
+ * Every light's pole, arm and head as instanced meshes (wooden poles and metal ones), and their
+ * lenses as another.
+ *
+ * @param kindAt what the pole at (x, z) is: wooden unless given
+ */
+export function buildStreetLightPoles(
+  lights: readonly StreetLight[], groundAt: (x: number, z: number) => number, kindAt: (x: number, z: number) => PoleKind = () => 'wood',
+): THREE.Group {
   const poles = lights.flatMap((l) => (l.pole ? [l.pole] : []));
   const matrices = poles.map(({ x, z, heading }) => new THREE.Matrix4().compose(
     new THREE.Vector3(x, groundAt(x, z), z),
     new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), heading),
     new THREE.Vector3(1, 1, 1),
   ));
+  const kinds = poles.map(({ x, z }) => kindAt(x, z));
   const group = new THREE.Group();
   group.name = 'street-light-poles';
   const painted = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
@@ -197,12 +219,15 @@ export function buildStreetLightPoles(lights: readonly StreetLight[], groundAt: 
       .replace('#include <common>', '#include <common>\nuniform float uLensNight;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.82, 0.55) * uLensNight;');
   });
-  for (const [geometry, material, name, shadows] of [
-    [streetLightShape(), painted, 'street-light-pole', true],
-    [lensShape(), lens, 'street-light-lens', false],
+  const wooden = matrices.filter((_, k) => kinds[k] === 'wood');
+  const metal = matrices.filter((_, k) => kinds[k] === 'metal');
+  for (const [geometry, material, name, shadows, placed] of [
+    [streetLightShape('wood'), painted, 'street-light-pole', true, wooden],
+    [streetLightShape('metal'), painted, 'street-light-metal-pole', true, metal],
+    [lensShape(), lens, 'street-light-lens', false, matrices],
   ] as const) {
-    const mesh = new THREE.InstancedMesh(geometry, material, matrices.length);
-    matrices.forEach((m, k) => mesh.setMatrixAt(k, m));
+    const mesh = new THREE.InstancedMesh(geometry, material, placed.length);
+    placed.forEach((m, k) => mesh.setMatrixAt(k, m));
     mesh.name = name;
     mesh.castShadow = shadows;
     mesh.receiveShadow = true;
