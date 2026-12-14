@@ -85,6 +85,8 @@ export interface MapData {
   crossings?: MapCrossing[];
   /** stop signs, as x, z pairs */
   stops?: FlatPoints;
+  /** the outline of each playground (each is also among the parks in `areas`) */
+  playgrounds?: FlatPoints[];
 }
 
 export interface TerrainInfo {

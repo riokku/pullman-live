@@ -80,6 +80,8 @@ export class GroundPainter {
         if (kind === 'park') this.fillPolygon(mask, this.maskScale, area.p, '#ff0');
       }
     }
+    // Playgrounds' wood chips, over the park's grass.
+    for (const playground of map.playgrounds ?? []) this.fillPolygon(ctx, this.scale, playground, PALETTE.woodChips);
     this.paintBanks(map);
     for (const river of map.waterways) this.strokeLine(mask, this.maskScale, river.p, river.w + 4, '#000');
     map.roads.forEach((road, i) => {
