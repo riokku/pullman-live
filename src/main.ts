@@ -54,6 +54,7 @@ import { walkMinutes } from './transit/catchBus';
 import { ShareLinks } from './share';
 import { Tour } from './tour';
 import { buildStreetLights, DayNight } from './dayNight';
+import { inNewerNeighbourhood, type StreetAges } from './streetAges';
 import { buildStreetLightPoles, streetLightPlaces, trunksOf } from './streetLightPoles';
 import { TimeControl } from './timeControl';
 import { Seasons, seasonFor } from './seasons';
@@ -115,12 +116,13 @@ async function start(): Promise<void> {
   scene.add(sun);
 
   say('Loading the hills…');
-  const [terrain, map, transit, treeData, bushData] = await Promise.all([
+  const [terrain, map, transit, treeData, bushData, streetAges] = await Promise.all([
     Terrain.load(QUALITY.terrainEvery),
     loadJson<MapData>('data/map.json'),
     loadJson<TransitData>('data/transit.json'),
     loadJson<TreeData>('data/trees.json'),
     loadJson<BushData>('data/bushes.json'),
+    loadJson<StreetAges>('data/street-ages.json'),
   ]);
   // Fill in what the unlabelled buildings really are, before anything reads their tags.
   fillSurveyedTags(map.buildings);
@@ -235,7 +237,8 @@ async function start(): Promise<void> {
   // Each street light on its pole, with an arm out over the street (the trees' trunks, the buildings and the houses' front walks kept clear).
   const ownLights = ownLamps(lamps);
   const lightSpots = streetLightPlaces(map, ownLights, [...trunksOf(treeData.trees), ...streetTrees], buildings.frontDoors);
-  const lightPoles = buildStreetLightPoles(lightSpots, groundAt);
+  // Slim metal poles in the neighbourhoods built since 1975; wooden utility poles in the older ones.
+  const lightPoles = buildStreetLightPoles(lightSpots, groundAt, (x, z) => (inNewerNeighbourhood(streetAges, x, z) ? 'metal' : 'wood'));
   lightPoles.children.forEach((mesh) => { mesh.castShadow &&= QUALITY.sunShadows; mesh.receiveShadow = QUALITY.sunShadows; });
   scene.add(lightPoles);
   const streetLights = buildStreetLights(lightSpots, terrain, ownLights);

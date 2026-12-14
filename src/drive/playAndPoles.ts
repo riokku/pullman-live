@@ -9,7 +9,7 @@ import type { Circle } from './obstacles';
  * See docs/decisions/0054-car-bumps-playgrounds-and-poles.md.
  */
 
-/** How far from a street light's wooden pole's middle the car touches it: its foot is 0.16 m round. */
+/** How far from a street light's pole's middle the car touches it: a wooden pole's foot is 0.16 m round, a metal one's 0.17 m. */
 export const POLE_RADIUS = 0.2;
 
 /**

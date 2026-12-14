@@ -13,7 +13,8 @@
     "fetch-trees": "node tools/fetch-trees.mjs",
     "test": "vitest run",
     "fetch-transit": "node tools/fetch-transit.mjs",
-    "fetch-data": "node tools/fetch-terrain.mjs && node tools/fetch-map.mjs && node tools/fetch-trees.mjs && node tools/fetch-transit.mjs",
+    "fetch-street-ages": "node tools/fetch-street-ages.mjs",
+    "fetch-data": "node tools/fetch-terrain.mjs && node tools/fetch-map.mjs && node tools/fetch-street-ages.mjs && node tools/fetch-trees.mjs && node tools/fetch-transit.mjs",
     "serve": "pnpm build && wrangler dev",
     "deploy": "pnpm build && wrangler deploy"
   },
