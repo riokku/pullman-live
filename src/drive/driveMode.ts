@@ -35,6 +35,7 @@ import type { Startle } from './dodge';
 import { SpeechBubble } from './speechBubble';
 import { FreeDriveTally } from './freeDrive';
 import { connectedPads, PadReader, type PadState } from './gamepad';
+import type { FurnitureIndex } from './streetFurniture';
 
 /** The chase camera sits this far behind the car and this high above it. */
 const CAMERA_BACK = 13;
@@ -190,6 +191,8 @@ export class DriveMode {
   traffic?: (x: number, z: number, within: number) => VehicleCircle[];
   /** The holiday decorations, while they're up: snowmen to smash and a big tree to bump off (see `holidays.ts`). */
   festive?: () => FestiveThings | null;
+  /** Downtown's bolted-down lamp posts, benches, bike racks and bins, to bump off (see `streetFurniture.ts`). */
+  furniture?: FurnitureIndex;
   /** The made-up traffic, if there is any yet: it reacts to you, gets shoved and honks. */
   reactive?: () => ReactiveTraffic | null;
   /** Half the drawing height in device pixels, so the car's lamps stay the right size. */
@@ -883,7 +886,7 @@ export class DriveMode {
   }
 
   /**
-   * Keeps the car out of buildings, big trees, other cars and buses: moves it
+   * Keeps the car out of buildings, big trees, street furniture, other cars and buses: moves it
    * back to just touching, then bounces it off (see `bump`). It never gets
    * stuck. Small trees and fences driven into fast enough get knocked over.
    * Made-up traffic gets shoved instead (see `traffic.ts`); buses honk.
@@ -914,6 +917,7 @@ export class DriveMode {
           push = pushOutOfCircle(cx, cz, bodyRadius, bigTree);
           if (push) hitBigTree = true;
         }
+        if (!push && low && this.furniture) push = this.furniture.push(cx, cz, bodyRadius);
         for (const thing of push || !low ? [] : this.scenery?.near(cx, cz) ?? []) {
           const met = meet(cx, cz, bodyRadius, car.speed, thing, strength);
           if (met && met !== 'smash') { push = met; tree = thing; break; }
