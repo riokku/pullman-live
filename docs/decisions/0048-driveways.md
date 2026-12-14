@@ -11,7 +11,7 @@ Chris asked for the neighbourhoods across town to be polished overnight: houses,
   - else past the other end of the front wall;
   - else, on a front wall at least 7 m long, up to the far end of the front wall, where a garage would be, as on the newer streets.
 - **Kept off what's really there.** A driveway never crosses a building, never runs within 0.6 m of a tree trunk the 2024 lidar survey found (decision 0023) or one of downtown's street trees, and never covers a bush the survey found, so the real trees and bushes decide which side it goes on, or whether there is one. Houses with an alley or mapped driveway within 4 m, garages and sheds under 45 m², and houses right on the street get none. Driveways don't lie on top of each other.
-- **Drawn as concrete.** One surface for the whole town, following the ground, in pale concrete with a joint every 3 m and a faint darker patch down the middle where cars stand. Snow covers it in winter. About 3,500 driveways, worked out just after the map first shows (about a quarter of a second), so they don't slow the first view.
+- **Drawn as concrete.** One surface for the whole town, hugging the ground the way the streets and front walks do (rows of points across each driveway, lifted over any fold in the ground between its edges, so the grass can't poke up through its middle), in pale concrete with a joint every 3 m and a faint darker patch down the middle where cars stand. Snow covers it in winter. About 3,500 driveways, worked out just after the map first shows (about a quarter of a second), so they don't slow the first view.
 
 ## Consequences
 
@@ -20,4 +20,4 @@ Chris asked for the neighbourhoods across town to be polished overnight: houses,
 - About 40% of the buildings drawn as storybook houses have no driveway: garages and sheds, houses set far back from a street or not facing one, and houses with trees, bushes or other buildings on both sides.
 - The house kit doesn't draw garage doors yet, so a driveway that runs up to the front wall meets windows.
 - Drive mode's cars drive over the driveways like the rest of the ground.
-- Tested in `tests/driveways.test.ts`: how many houses get one, the same every time, from beside a house to the back of a curb, out of buildings, clear of the trunks and bushes, not on top of each other, and a surface that faces up and follows the ground.
+- Tested in `tests/driveways.test.ts`: how many houses get one, the same every time, from beside a house to the back of a curb, out of buildings, clear of the trunks and bushes, not on top of each other, a surface that faces up and follows the ground, and stays over a ridge between its edges.
