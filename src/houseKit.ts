@@ -689,6 +689,28 @@ function longestWall(ring: Point[]): number {
   return best;
 }
 
+/** Where a one-storey house's front door is: on the wall facing the street, a little before its middle. */
+export interface FrontDoor { x: number; z: number; nx: number; nz: number }
+
+/**
+ * A one-storey house's front door, where `buildHouse` puts it (give the same street spot), less
+ * its few centimetres of random wobble; null where the house has none (a shed, or a wall too short).
+ * The ring runs anticlockwise seen from above, as `footprint` gives it.
+ */
+export function frontDoor(ring: Point[], street: Point | null): FrontDoor | null {
+  if (Math.abs(signedArea(ring)) < 35) return null;   // a shed (see `shed` in buildHouse)
+  const i = frontWall(ring, street);
+  if (i < 0) return null;
+  const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
+  const length = Math.hypot(x1 - x0, z1 - z0);
+  if (length < 1.6) return null;
+  const slots = Math.min(4, Math.max(1, Math.floor(length / 3.4)));
+  const t = ((nearestSlot(slots, length, 0.42) + 0.5) * length) / slots;
+  if (t < 0.81 || length - t < 0.81) return null;   // buildHouse skips a door this near a corner
+  const dx = (x1 - x0) / length, dz = (z1 - z0) / length;
+  return { x: x0 + dx * t, z: z0 + dz * t, nx: -dz, nz: dx };
+}
+
 function nearestSlot(slots: number, length: number, at: number): number {
   return Math.min(slots - 1, Math.max(0, Math.round((at * length) / (length / slots) - 0.5)));
 }
