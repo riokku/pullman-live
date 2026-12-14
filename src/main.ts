@@ -5,6 +5,7 @@ import { toLocal } from './area';
 import { buildBuildings } from './buildings';
 import { loadJson, type MapData, type TransitData } from './data';
 import { GroundPainter } from './ground';
+import { buildDriveways, drivewayPlaces, fromSurvey } from './driveways';
 import { buildPlaygrounds, playgroundPieces, playgroundTest } from './playgrounds';
 import { PALETTE } from './palette';
 import { PlacePins } from './places';
@@ -261,6 +262,13 @@ async function start(): Promise<void> {
     // Makes tapping buildings quick. The landmark models rebuild it when they arrive.
     () => { if (!buildings.mesh.geometry.boundsTree) buildings.mesh.geometry.computeBoundsTree(); },
     () => { streetNames = buildStreetNames(map, terrain); scene.add(streetNames); },
+    () => {
+      // A driveway beside each storybook house, kept off the trees and bushes the survey found.
+      const places = drivewayPlaces(map.buildings, map.roads, [...fromSurvey(treeData.trees), ...streetTrees], fromSurvey(bushData.bushes));
+      const driveways = buildDriveways(places, groundAt, renderer.capabilities.getMaxAnisotropy());
+      driveways.receiveShadow = QUALITY.sunShadows;
+      scene.add(driveways);
+    },
     () => {
       // Play towers with slides, swing sets and spring riders in the parks' and schools' playgrounds.
       const surveyed = (n: readonly number[]) => Array.from({ length: Math.floor(n.length / 5) }, (_, i) => ({ x: n[i * 5], z: n[i * 5 + 1], radius: n[i * 5 + 3] }));

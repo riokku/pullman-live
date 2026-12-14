@@ -32,9 +32,16 @@ export function offsetLine(line: FlatPoints, distance: number, side: -1 | 1): nu
   return out;
 }
 
+const NOTHING: readonly never[] = [];
+/** A grid square's number, from its column and row. */
+function squareKey(i: number, k: number): number {
+  return (i + 32768) * 65536 + (k + 32768);
+}
+
 /** Things kept in grid squares, to find those near a point quickly. */
 export class SpatialGrid<T> {
-  private readonly cells = new Map<string, T[]>();
+  // Squares by number (a row of 65536 squares, offset so negative ones count too): quicker than text keys.
+  private readonly cells = new Map<number, T[]>();
 
   constructor(private readonly cell: number) {}
 
@@ -43,7 +50,7 @@ export class SpatialGrid<T> {
     const c = this.cell;
     for (let i = Math.floor(minX / c); i <= Math.floor(maxX / c); i++) {
       for (let k = Math.floor(minZ / c); k <= Math.floor(maxZ / c); k++) {
-        const key = `${i},${k}`;
+        const key = squareKey(i, k);
         const list = this.cells.get(key);
         if (list) list.push(item);
         else this.cells.set(key, [item]);
@@ -53,7 +60,7 @@ export class SpatialGrid<T> {
 
   /** What's in the square holding (x, z) (things in other squares may be nearer; size the squares for that). */
   at(x: number, z: number): readonly T[] {
-    return this.cells.get(`${Math.floor(x / this.cell)},${Math.floor(z / this.cell)}`) ?? [];
+    return this.cells.get(squareKey(Math.floor(x / this.cell), Math.floor(z / this.cell))) ?? NOTHING;
   }
 }
 
