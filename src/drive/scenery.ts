@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { paintedFinish } from '../storybook';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Forest, TreeCrowns } from '../trees';
 import { buildStreetThing } from './streetKit';
@@ -10,7 +11,7 @@ interface PropThing extends Smashable {
   /** how much the ground rises along a fence panel (metres per metre), so it follows a slope (0 for other things) */
   slope: number;
 }
-/** A tree, or a fence panel, mailbox, bin, street sign or cone, that the car can meet. */
+/** A tree, or a fence panel, mailbox, bin, street sign, cone or downtown litter bin, that the car can meet. */
 export type Thing = TreeThing | PropThing;
 
 /** A tree on its way down (or swaying after a bump), turning about the foot of its trunk. */
@@ -54,7 +55,7 @@ const PROPS_WITHIN = 260;
 /** ...refreshed whenever the car has moved this far... */
 const REFRESH_AFTER = 30;
 /** ...up to this many of each kind at once. */
-const MOST_SHOWN: Record<PropKind, number> = { fence: 2500, mailbox: 1200, bin: 1500, sign: 600, cone: 400 };
+const MOST_SHOWN: Record<PropKind, number> = { fence: 2500, mailbox: 1200, bin: 1500, sign: 600, cone: 400, litterBin: 300 };
 /** Wheelie bins come in these colours: rubbish (grey), recycling (blue) and garden waste (green). */
 /** Small street things are drawn this much bigger than life, to be seen from the chase camera. */
 const BIGGER = 1.35;
@@ -97,16 +98,19 @@ export class Scenery {
       const { r, keep } = PROPS[p.kind];
       const prop: PropThing = {
         kind: 'prop', prop: p.kind, x: p.x, z: p.z, heading: p.heading, shade: p.shade, ...fenceGround(p, groundAt),
-        r, breakAt: FENCE_BREAK_SPEED, keep, standing: true,
+        r, breakAt: PROPS[p.kind].breakAt ?? FENCE_BREAK_SPEED, keep, standing: true,
       };
       this.props.push(prop);
       this.grid.add(prop);
     }
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    // Downtown's litter bins keep the brush strokes they have on the map, so they look the same when the driving starts.
+    const litterBinMaterial = material.clone();
+    paintedFinish(litterBinMaterial);
     for (const kind of Object.keys(PROPS) as PropKind[]) {
       // The storybook street things (see `streetKit.ts`); small ones drawn bigger, to be seen from the chase camera.
       const size = DRAWN_BIGGER.has(kind) ? BIGGER : 1;
-      const mesh = new THREE.InstancedMesh(buildStreetThing(kind).scale(size, size, size), material, MOST_SHOWN[kind]);
+      const mesh = new THREE.InstancedMesh(buildStreetThing(kind).scale(size, size, size), kind === 'litterBin' ? litterBinMaterial : material, MOST_SHOWN[kind]);
       mesh.name = `drive-${kind}s`;
       mesh.count = 0;
       mesh.castShadow = true;
@@ -120,7 +124,7 @@ export class Scenery {
 
   /** How many of each kind of street thing there are in all (for tests and the docs). */
   get propCounts(): Record<PropKind, number> {
-    const counts = { fence: 0, mailbox: 0, bin: 0, sign: 0, cone: 0 };
+    const counts = { fence: 0, mailbox: 0, bin: 0, sign: 0, cone: 0, litterBin: 0 };
     for (const p of this.props) counts[p.prop]++;
     return counts;
   }

@@ -18,6 +18,21 @@ const houses = map.buildings.flatMap((b, i) => (isStorybookHouse(b, rings[i]) ? 
 const streets = map.roads.filter((r) => r.k === 'minor' || r.k === 'major');
 const HALF = DRIVEWAY_WIDTH / 2;
 
+/** Each outline (a street's line or a house's ring), with its box, so the checks below only look at the ones near a spot. */
+function boxed<T>(things: readonly T[], points: (t: T) => readonly [number, number][]) {
+  return things.map((thing) => {
+    const ps = points(thing);
+    const xs = ps.map((p) => p[0]), zs = ps.map((p) => p[1]);
+    return { thing, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
+  });
+}
+/** The things whose box comes within `reach` metres of (x, z). */
+function within<T>(boxes: readonly { thing: T; minX: number; maxX: number; minZ: number; maxZ: number }[], x: number, z: number, reach: number): T[] {
+  return boxes.filter((b) => b.minX - reach <= x && x <= b.maxX + reach && b.minZ - reach <= z && z <= b.maxZ + reach).map((b) => b.thing);
+}
+const streetBoxes = boxed(streets, (r) => Array.from({ length: r.p.length / 2 }, (_, i): [number, number] => [r.p[i * 2], r.p[i * 2 + 1]]));
+const houseBoxes = boxed(houses, (h) => h.map(([x, z]): [number, number] => [x, z]));
+
 /** Points down a driveway (every half metre), across it at its middle and both edges. */
 function pointsOn(way: Driveway): [number, number][] {
   const length = Math.hypot(way.x1 - way.x0, way.z1 - way.z0);
@@ -35,6 +50,21 @@ function onDriveway(way: Driveway, x: number, z: number): { along: number; acros
   const fx = (way.x1 - way.x0) / length, fz = (way.z1 - way.z0) / length;
   return { along: (x - way.x0) * fx + (z - way.z0) * fz, across: Math.abs((x - way.x0) * fz - (z - way.z0) * fx), length };
 }
+
+/** Things filed in 40 m squares, so a check only looks at those within 40 m of a spot. */
+function filed<T extends { x: number; z: number }>(things: readonly T[]): (x: number, z: number) => T[] {
+  const squares = new Map<string, T[]>();
+  for (const t of things) {
+    const key = `${Math.floor(t.x / 40)},${Math.floor(t.z / 40)}`;
+    squares.set(key, [...(squares.get(key) ?? []), t]);
+  }
+  return (x, z) => {
+    const cx = Math.floor(x / 40), cz = Math.floor(z / 40);
+    return [-1, 0, 1].flatMap((i) => [-1, 0, 1].flatMap((j) => squares.get(`${cx + i},${cz + j}`) ?? []));
+  };
+}
+const treesNear = filed(trees);
+const bushesNear = filed(bushes);
 
 /** The things within `reach` of a driveway's middle line and `beyond` past its ends (a driveway is square-ended). */
 function near<T extends { x: number; z: number }>(things: readonly T[], way: Driveway, reach: (t: T) => number, beyond: (t: T) => number): T[] {
@@ -60,13 +90,14 @@ describe('driveways', () => {
     for (const way of driveways) {
       const length = Math.hypot(way.x1 - way.x0, way.z1 - way.z0);
       expect(length).toBeLessThanOrEqual(LONGEST + FURTHEST_BACK + 0.01);
-      const gap = Math.min(...streets.filter((r) => Math.abs(r.p[0] - way.x1) < 2000).map((r) => {
+      // Only streets near the driveway's end can be the one it meets (none near, and the gap is Infinity: a failure).
+      const gap = Math.min(...within(streetBoxes, way.x1, way.z1, 40).map((r) => {
         let best = Infinity;
         for (let i = 2; i < r.p.length; i += 2) best = Math.min(best, distanceToSegment(way.x1, way.z1, r.p[i - 2], r.p[i - 1], r.p[i], r.p[i + 1]) - r.w / 2);
         return best;
       }));
       expect(gap).toBeLessThan(CURB_WIDTH + 0.01);
-      const home = Math.min(...houses.filter((h) => h.some(([x, z]) => Math.abs(x - way.x0) < 60 && Math.abs(z - way.z0) < 60)).map((h) => distanceToRing([way.x0, way.z0], h)));
+      const home = Math.min(...within(houseBoxes, way.x0, way.z0, 20).map((h) => distanceToRing([way.x0, way.z0], h)));
       expect(home).toBeLessThan(FROM_HOUSE + HALF + 3);
     }
   });
@@ -75,14 +106,15 @@ describe('driveways', () => {
     const boxes = rings.map((ring) => ({ ring, minX: Math.min(...ring.map((p) => p[0])), maxX: Math.max(...ring.map((p) => p[0])), minZ: Math.min(...ring.map((p) => p[1])), maxZ: Math.max(...ring.map((p) => p[1])) }));
     for (const way of driveways) {
       const nearby = boxes.filter((b) => b.maxX > Math.min(way.x0, way.x1) - 5 && b.minX < Math.max(way.x0, way.x1) + 5 && b.maxZ > Math.min(way.z0, way.z1) - 5 && b.minZ < Math.max(way.z0, way.z1) + 5);
-      for (const p of pointsOn(way)) expect(nearby.some((b) => pointInRing(p, b.ring))).toBe(false);
+      // One check per driveway, listing any of its points inside a building.
+      expect(pointsOn(way).filter((p) => nearby.some((b) => pointInRing(p, b.ring)))).toEqual([]);
     }
   });
 
   it("keep clear of the survey's tree trunks and off its bushes", () => {
     for (const way of driveways) {
-      expect(near(trees, way, () => HALF + CLEAR_OF_TRUNKS - 0.01, () => CLEAR_OF_TRUNKS - 0.01)).toEqual([]);
-      expect(near(bushes, way, (b) => HALF + b.radius * 0.5 - 0.01, (b) => b.radius - 0.01)).toEqual([]);
+      expect(near(treesNear(way.x0, way.z0), way, () => HALF + CLEAR_OF_TRUNKS - 0.01, () => CLEAR_OF_TRUNKS - 0.01)).toEqual([]);
+      expect(near(bushesNear(way.x0, way.z0), way, (b) => HALF + b.radius * 0.5 - 0.01, (b) => b.radius - 0.01)).toEqual([]);
     }
   });
 

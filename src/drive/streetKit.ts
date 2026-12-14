@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { box, paintedLight } from '../vehicleKit';
+import { binShape } from '../litterBins';
 import { PANEL_LENGTH, type PropKind } from './smashables';
 
 /**
@@ -13,7 +14,8 @@ export function buildStreetThing(kind: PropKind): THREE.BufferGeometry {
   return BUILDERS[kind]();
 }
 
-const BUILDERS: Record<PropKind, () => THREE.BufferGeometry> = { fence, mailbox, bin, sign, cone };
+// Downtown's litter bins are the same model on the map and in drive mode (see `litterBins.ts`).
+const BUILDERS: Record<PropKind, () => THREE.BufferGeometry> = { fence, mailbox, bin, sign, cone, litterBin: () => binShape() };
 
 const PICKET_WHITE = '#f4efe3';
 const WOOD = '#8a5d3b';

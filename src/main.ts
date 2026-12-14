@@ -549,15 +549,16 @@ async function start(): Promise<void> {
   drive.drawnRoads = roads;
   drive.lightScale = lightScale.value;
   drive.places = passengerSpots(map, driveRoads, driveBuildings);
-  drive.furniture = new FurnitureIndex(furnitureCircles(lampSpots, benchSpots, hoopSpots, binSpots));
-  // Trees and made-up street things (fences, mailboxes, bins, signs, cones) to knock over, placed the first time someone drives.
+  drive.furniture = new FurnitureIndex(furnitureCircles(lampSpots, benchSpots, hoopSpots));
+  // Trees, made-up street things (fences, mailboxes, bins, signs, cones) and downtown's litter bins to knock over,
+  // placed the first time someone drives. While driving, drive mode draws the litter bins in place of the map's own.
   let scenery: Scenery | null = null;
   const sceneryForDriving = () => {
     scenery ??= new Scenery(forest, placeStreetProps(
       map.roads,
       (x, z) => !driveRoads.onRoad(x, z) && driveBuildings.tallestAt(x, z) === 0,
       (x, z, nx, nz) => [6, 10, 15, 20].some((d) => driveBuildings.tallestAt(x + nx * d, z + nz * d) > 0),
-    ), (x, z) => terrain.heightAt(x, z));
+    ).concat(binSpots.map(({ x, z, heading }) => ({ kind: 'litterBin' as const, x, z, heading, shade: 0 }))), (x, z) => terrain.heightAt(x, z));
     return scenery;
   };
   // The made-up traffic and the buses are things to bump into too.
@@ -591,6 +592,8 @@ async function start(): Promise<void> {
     places.mesh.visible = shown;
     planLayer.group.visible = shown;
     buses.showMapMarks(shown);
+    // Drive mode draws the litter bins itself, so they can be knocked over.
+    litterBins.visible = shown;
   };
   const startDriving = () => {
     follower.stop();
