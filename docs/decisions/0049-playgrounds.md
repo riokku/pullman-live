@@ -19,5 +19,5 @@ The 2024 lidar survey that gives the map its bushes (decision 0023) picked up th
 
 - 30 playgrounds have wood chips and edging, with 29 towers, 23 swing sets and 50 spring riders.
 - Pieces are near where the real equipment stands, but not what it really looks like; a playground's own look would mean modelling it by hand.
-- Drive mode's car passes through the equipment for now.
+- In drive mode the car bumps off the equipment (decision 0054).
 - Tested in `tests/playgrounds.test.ts`.
