@@ -25,9 +25,14 @@ export type DrivewaySurface = 'concrete' | 'asphalt' | 'gravel';
 
 /**
  * A driveway's centre line: from its far end beside the house (x0, z0) to the curb (x1, z1),
- * and what it's made of (concrete if not given).
+ * and what it's made of (concrete if not given). One that runs up to the front wall, where a
+ * garage would be, also has that wall (its two corners, in the house outline's anticlockwise order).
  */
-export interface Driveway { x0: number; z0: number; x1: number; z1: number; surface?: DrivewaySurface }
+export interface Driveway {
+  x0: number; z0: number; x1: number; z1: number;
+  surface?: DrivewaySurface;
+  garageWall?: readonly [number, number, number, number];
+}
 
 /**
  * How often each surface turns up (shares adding to 1): in town mostly concrete with some dark
@@ -248,7 +253,8 @@ export function drivewayPlaces(
       if (samples.some(([x, z]) => crowded(x, z))) continue;
       for (const [x, z] of samples) filePlaced(x, z);
       const { country, ...line } = way;
-      driveways.push({ ...line, surface: drivewaySurface(way, country) });
+      const surface = drivewaySurface(way, country);
+      driveways.push(leastBack > 0 ? { ...line, surface } : { ...line, surface, garageWall: [ax, az, bx, bz] });
       break;
     }
   }

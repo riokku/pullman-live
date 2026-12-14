@@ -153,3 +153,14 @@ describe('driveways', () => {
     for (const i of middle) expect(position.getY(i)).toBeGreaterThan(10.4);
   });
 });
+
+describe('driveways up to a garage', () => {
+  it('carry the front wall they run up to, and start just out from it', () => {
+    const garages = driveways.filter((way) => way.garageWall);
+    expect(garages.length).toBeGreaterThan(100);
+    for (const way of garages) {
+      const [ax, az, bx, bz] = way.garageWall!;
+      expect(distanceToSegment(way.x0, way.z0, ax, az, bx, bz)).toBeLessThan(0.6);
+    }
+  });
+});
