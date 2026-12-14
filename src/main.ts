@@ -16,6 +16,7 @@ import { levelBridgeApproaches } from './bridgeApproaches';
 import { BusLayer } from './transit/buses';
 import { plantTrees, reshapeTrees, treeSpots, type TreeData } from './trees';
 import { buildTreeGrates, streetTreePlaces, streetTreeSpots } from './streetTrees';
+import { buildLampPosts, lampPlaces, ownLamps } from './lampPosts';
 import { buildDowntownSidewalks } from './downtownSidewalks';
 import { treeKind, treeSetting } from './treeKinds';
 import { loadTreeModels } from './treeModels';
@@ -126,6 +127,9 @@ async function start(): Promise<void> {
   const planted = new Set(streetTreeSpots(streetTrees, groundAt));
   const forest = plantTrees([...treeSpots(treeData, groundAt), ...planted], (t) => (planted.has(t) ? 'maple' : treeKind(t, setting, t.shade)), ground, QUALITY.trees, planted);
   scene.add(forest.group, buildTreeGrates(streetTrees, groundAt));
+  // Downtown's lamp posts, with their banners and hanging baskets, between the street trees.
+  const lamps = buildLampPosts(lampPlaces(map.roads, streetTrees), groundAt);
+  scene.add(lamps.group);
   // Downtown Main's brick-banded concrete sidewalks, from the curb to the shopfronts.
   const sidewalks = buildDowntownSidewalks(map.roads, map.buildings, groundAt, renderer.capabilities.getMaxAnisotropy());
   sidewalks.receiveShadow = QUALITY.sunShadows;
@@ -141,6 +145,7 @@ async function start(): Promise<void> {
   scene.add(bushes.group);
   const seasons = new Seasons([...forest.kinds, water.brush, ...bushes.kinds], terrainMesh.material as THREE.MeshLambertMaterial, countryside.material as THREE.MeshLambertMaterial);
   seasons.apply(seasonFor(new Date()), false);
+  seasons.watch(lamps.setSeason);
   // The trees' Blender models in place of the simple shapes, once they've downloaded.
   loadTreeModels().then((models) => {
     reshapeTrees(forest, models);
@@ -168,7 +173,7 @@ async function start(): Promise<void> {
   scene.add(buildings.mesh);
 
   // Real day and night: the sun follows Pullman's clock, and windows and street lights glow after dark.
-  const streetLights = buildStreetLights(map, terrain);
+  const streetLights = buildStreetLights(map, terrain, ownLamps(lamps));
   scene.add(streetLights);
   const dayNight = new DayNight(scene, hemisphere, sun, streetLights);
   dayNight.addWindows(buildings.mesh.material as THREE.MeshLambertMaterial);

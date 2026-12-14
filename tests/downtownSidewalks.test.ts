@@ -42,11 +42,17 @@ describe("downtown Main's sidewalks", () => {
   });
 
   it('stop at the crossing streets', () => {
-    const crossing = map.roads.filter((r) => r.n !== MAIN && (r.k === 'major' || r.k === 'minor'));
+    // Only the streets that come near downtown Main (checking all of town is slow).
+    const near = (r: MapRoad) => r.p.some((v, i) => i % 2 === 0 && v > SIDEWALK_SPAN.fromX - 50 && v < SIDEWALK_SPAN.toX + 50 && Math.abs(r.p[i + 1] - mainAt(main, Math.max(SIDEWALK_SPAN.fromX, Math.min(SIDEWALK_SPAN.toX, v)))!.z) < 60);
+    const crossing = map.roads.filter((r) => r.n !== MAIN && (r.k === 'major' || r.k === 'minor') && near(r));
+    expect(crossing.length).toBeGreaterThan(3);
     for (const p of points) {
       for (const t of [0, 0.5, 1]) {
         const x = p.curb[0] + (p.outer[0] - p.curb[0]) * t, z = p.curb[1] + (p.outer[1] - p.curb[1]) * t;
-        for (const r of crossing) expect(fromLine(r.p, x, z), `at x ${x.toFixed(1)} on ${r.n ?? 'an unnamed street'}`).toBeGreaterThanOrEqual(r.w / 2);
+        for (const r of crossing) {
+          const off = fromLine(r.p, x, z);
+          if (off < r.w / 2) expect(off, `at x ${x.toFixed(1)} on ${r.n ?? 'an unnamed street'}`).toBeGreaterThanOrEqual(r.w / 2);
+        }
       }
     }
   });

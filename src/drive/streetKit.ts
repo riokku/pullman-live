@@ -113,7 +113,7 @@ function shade(hex: string, by: number): string {
 }
 
 /** A thing's shapes, each in one colour, gathered into one geometry with the painted light. */
-class Part {
+export class Part {
   private readonly positions: number[] = [];
   private readonly colours: THREE.Color[] = [];
 
