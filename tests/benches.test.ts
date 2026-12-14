@@ -86,6 +86,8 @@ describe("downtown Main's benches", () => {
     // The back leans away from the seat's front edge.
     expect(shape.boundingBox!.min.z).toBeLessThan(-0.3);
     expect(shape.boundingBox!.max.z).toBeGreaterThan(0.2);
+    // Well within the props budget.
+    expect(shape.getAttribute('position').count / 3).toBeLessThan(1000);
   });
 
   it('are one instanced mesh, one per bench', () => {
