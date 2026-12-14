@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { MapData } from './data';
+import type { MapData, MapRoad } from './data';
 import { PALETTE } from './palette';
 import { SNOW_UNIFORM } from './seasons';
 import { patchShader } from './shaderPatch';
@@ -167,9 +167,19 @@ function skyAt(altitude: number, sky: THREE.Color, fog: THREE.Color): void {
   fog.set(stops[stops.length - 1][2]);
 }
 
+/** Streets with lamp posts of their own (downtown Main): where their globes glow, in place of the usual lights. */
+export interface OwnLamps {
+  /** Whether this street's own lamps stand at this x, so the usual light isn't wanted there. */
+  covers(road: MapRoad, x: number): boolean;
+  glows: readonly { x: number; y: number; z: number }[];
+  /** How wide each glow is up close (metres). */
+  size: number;
+}
+
 /** Street lights along the town's streets: glowing points that show at night. */
-export function buildStreetLights(map: MapData, terrain: Terrain): THREE.Points {
+export function buildStreetLights(map: MapData, terrain: Terrain, own?: OwnLamps): THREE.Points {
   const positions: number[] = [];
+  const sizes: number[] = [];
   const spacing = { major: 38, minor: 60 } as const;
   for (const road of map.roads) {
     if (road.k !== 'major' && road.k !== 'minor') continue;
@@ -186,25 +196,33 @@ export function buildStreetLights(map: MapData, terrain: Terrain): THREE.Points 
         const t = s / length;
         // Alternate sides of the street, like real lamp posts.
         const x = ax + (bx - ax) * t + nx * side * flip, z = az + (bz - az) * t + nz * side * flip;
-        positions.push(x, terrain.heightAt(x, z) + 7, z);
         flip = -flip;
+        if (own?.covers(road, x)) continue;
+        positions.push(x, terrain.heightAt(x, z) + 7, z);
+        sizes.push(9);
       }
       carry = (carry - length) % every;
       if (carry < 0) carry += every;
     }
   }
+  for (const glow of own?.glows ?? []) {
+    positions.push(glow.x, glow.y, glow.z);
+    sizes.push(own!.size);
+  }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('size', new THREE.Float32BufferAttribute(sizes, 1));
   const material = new THREE.ShaderMaterial({
     // uScale is half the drawing height in device pixels; main.ts keeps it up to date.
     uniforms: { uNight: { value: 0 }, uScale: { value: innerHeight / 2 } },
     vertexShader: `
       uniform float uScale;
+      attribute float size;
       void main() {
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * mv;
-        // About 9 m across up close, but never smaller than a few pixels far away.
-        gl_PointSize = max(3.0, 9.0 * projectionMatrix[1][1] * uScale / -mv.z);
+        // About 'size' metres across up close (9 for most), but never smaller than a few pixels far away.
+        gl_PointSize = max(3.0, size * projectionMatrix[1][1] * uScale / -mv.z);
       }`,
     fragmentShader: `
       uniform float uNight;
