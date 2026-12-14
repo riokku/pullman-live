@@ -45,12 +45,25 @@ export interface SidewalkPoint {
   shop: boolean;
 }
 
+/** Each map's sidewalk stretches, once worked out. */
+const worked = new WeakMap<readonly MapRoad[], WeakMap<readonly MapBuilding[], SidewalkPoint[][]>>();
+
 /**
  * Both of downtown Main's sidewalks, as stretches between the crossing streets: each from the
  * curb's face out to the shopfronts. Where there's no shop (a parking lot, a gap), the sidewalk
  * keeps to the width of the shops either side of it.
  */
 export function sidewalkStretches(roads: readonly MapRoad[], buildings: readonly MapBuilding[]): SidewalkPoint[][] {
+  // Worked out once for a map: the benches, the side streets and the paving all ask.
+  const known = worked.get(roads)?.get(buildings);
+  if (known) return known;
+  const stretches = workOutStretches(roads, buildings);
+  if (!worked.has(roads)) worked.set(roads, new WeakMap());
+  worked.get(roads)!.set(buildings, stretches);
+  return stretches;
+}
+
+function workOutStretches(roads: readonly MapRoad[], buildings: readonly MapBuilding[]): SidewalkPoint[][] {
   const main = roads.filter((r) => r.n === MAIN && r.k !== 'path');
   // Other streets cut the sidewalk; alleys and driveways (service roads) don't.
   const crossing = roads.filter((r) => r.n !== MAIN && (r.k === 'major' || r.k === 'minor'));
@@ -95,13 +108,16 @@ export function sidewalkStretches(roads: readonly MapRoad[], buildings: readonly
   return stretches;
 }
 
-/** A stretch's points, its gaps between shops filled in from the shops either side. */
-function toPoints(stretch: readonly { x: number; z: number; nx: number; nz: number; half: number; shop: number | null }[]): SidewalkPoint[] {
+/**
+ * A stretch's points, its gaps between shops filled in from the shops either side (`usual` wide
+ * where no shop stands anywhere along it).
+ */
+export function toPoints(stretch: readonly { x: number; z: number; nx: number; nz: number; half: number; shop: number | null }[], usual = USUAL_WIDTH): SidewalkPoint[] {
   const known = stretch.flatMap((s, i) => (s.shop === null ? [] : [i]));
   let along = 0;
   return stretch.map((s, i) => {
     if (i > 0) along += Math.hypot(s.x - stretch[i - 1].x, s.z - stretch[i - 1].z);
-    let width = USUAL_WIDTH;
+    let width = usual;
     if (s.shop !== null) width = s.shop + UNDER_WALL;
     else if (known.length) {
       const after = known.find((k) => k > i);
@@ -120,7 +136,7 @@ function toPoints(stretch: readonly { x: number; z: number; nx: number; nz: numb
  * Leaves out points where the sidewalk's outer edge would step backwards (on the inside of a bend
  * in Main, or where it narrows sharply), which would fold the paving over on itself.
  */
-function unfolded(points: readonly SidewalkPoint[]): SidewalkPoint[] {
+export function unfolded(points: readonly SidewalkPoint[]): SidewalkPoint[] {
   const kept: SidewalkPoint[] = [];
   for (const p of points) {
     const last = kept[kept.length - 1];
@@ -134,14 +150,15 @@ function unfolded(points: readonly SidewalkPoint[]): SidewalkPoint[] {
 }
 
 /** How far out from the curb's face (along nx, nz) the first shop wall is, if one is near enough. */
-function shopfrontDistance(buildings: readonly MapBuilding[], x: number, z: number, nx: number, nz: number): number | null {
-  for (let d = 0; d <= FURTHEST_SHOP; d += 0.25) {
+export function shopfrontDistance(buildings: readonly MapBuilding[], x: number, z: number, nx: number, nz: number, furthest = FURTHEST_SHOP): number | null {
+  for (let d = 0; d <= furthest; d += 0.25) {
     if (buildings.some(({ p }) => inside(p, x + nx * d, z + nz * d))) return d;
   }
   return null;
 }
 
-function inside(p: readonly number[], x: number, z: number): boolean {
+/** Whether a point is inside an outline (x, z pairs). */
+export function inside(p: readonly number[], x: number, z: number): boolean {
   let hit = false;
   for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
     if (p[i + 1] > z !== p[j + 1] > z && x < ((p[j] - p[i]) * (z - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) hit = !hit;
@@ -150,7 +167,7 @@ function inside(p: readonly number[], x: number, z: number): boolean {
 }
 
 /** How far a point is from a road's middle line (metres). */
-function fromLine(p: readonly number[], x: number, z: number): number {
+export function fromLine(p: readonly number[], x: number, z: number): number {
   let best = Infinity;
   for (let i = 0; i + 3 < p.length; i += 2) {
     const [ax, az, bx, bz] = [p[i], p[i + 1], p[i + 2], p[i + 3]];
@@ -205,8 +222,11 @@ const JOINT = '#b4ad9f';
 const BRICKS = ['#a24d3b', '#ad5744', '#97452f', '#b2604a', '#9d4a39'];
 const MORTAR = '#c6a088';
 
-/** Paints one paving tile, `STRIPE_EVERY` metres each way: u along the street, v out from the curb. */
-export function paintPaving(ctx: CanvasRenderingContext2D, size: number): void {
+/**
+ * Paints one paving tile, `STRIPE_EVERY` metres each way: u along the street, v out from the curb.
+ * Without `withBricks`, it's plain scored concrete, as on the streets crossing Main.
+ */
+export function paintPaving(ctx: CanvasRenderingContext2D, size: number, withBricks = true): void {
   const m = size / STRIPE_EVERY;
   ctx.fillStyle = CONCRETE;
   ctx.fillRect(0, 0, size, size);
@@ -224,7 +244,8 @@ export function paintPaving(ctx: CanvasRenderingContext2D, size: number): void {
   ctx.fillStyle = JOINT;
   const joint = Math.max(1, Math.round(0.035 * m));
   for (let along = 0; along < STRIPE_EVERY; along += SCORE) ctx.fillRect(Math.round(along * m), 0, joint, size);
-  for (let out = BRICK_BAND; out < STRIPE_EVERY; out += SCORE) ctx.fillRect(0, Math.round(out * m), size, joint);
+  for (let out = withBricks ? BRICK_BAND : 0; out < STRIPE_EVERY; out += SCORE) ctx.fillRect(0, Math.round(out * m), size, joint);
+  if (!withBricks) return;
   // The brick band along the curb, and the stripe across: bricks in running bond, long side along the street.
   bricks(ctx, m, 0, 0, STRIPE_EVERY, BRICK_BAND, rand, true);
   bricks(ctx, m, STRIPE_EVERY - STRIPE_WIDTH, BRICK_BAND, STRIPE_WIDTH, STRIPE_EVERY - BRICK_BAND, rand, false);
@@ -248,11 +269,11 @@ export function bricks(ctx: CanvasRenderingContext2D, m: number, u0: number, v0:
   }
 }
 
-/** Downtown Main's sidewalks, ready to add to the scene. */
-export function buildDowntownSidewalks(roads: readonly MapRoad[], buildings: readonly MapBuilding[], groundAt: (x: number, z: number) => number, maxAnisotropy = 1): THREE.Mesh {
+/** The paving's material: its painted tile, with snow lying on it in winter. */
+export function pavingMaterial(withBricks: boolean, maxAnisotropy = 1): THREE.MeshLambertMaterial {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 512;
-  paintPaving(canvas.getContext('2d')!, 512);
+  paintPaving(canvas.getContext('2d')!, 512, withBricks);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = THREE.RepeatWrapping;
@@ -268,7 +289,12 @@ export function buildDowntownSidewalks(roads: readonly MapRoad[], buildings: rea
       .replace('#include <common>', '#include <common>\nuniform float uSidewalkSnow;')
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.99), uSidewalkSnow * 0.7);');
   });
-  const mesh = new THREE.Mesh(sidewalkGeometry(sidewalkStretches(roads, buildings), groundAt), material);
+  return material;
+}
+
+/** Downtown Main's sidewalks, ready to add to the scene. */
+export function buildDowntownSidewalks(roads: readonly MapRoad[], buildings: readonly MapBuilding[], groundAt: (x: number, z: number) => number, maxAnisotropy = 1): THREE.Mesh {
+  const mesh = new THREE.Mesh(sidewalkGeometry(sidewalkStretches(roads, buildings), groundAt), pavingMaterial(true, maxAnisotropy));
   mesh.name = 'downtown-sidewalks';
   return mesh;
 }
