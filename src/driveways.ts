@@ -1,0 +1,316 @@
+import * as THREE from 'three';
+import { footprint, isStorybookHouse } from './buildings';
+import { CURB_WIDTH } from './curbs';
+import type { MapBuilding, MapRoad } from './data';
+import { frontWall, pointInRing, streetFinder } from './houseKit';
+import { distanceToSegment, SpatialGrid, stretchGrid } from './lines';
+import { SNOW_UNIFORM } from './seasons';
+import { patchShader } from './shaderPatch';
+import { paintedFinish } from './storybook';
+
+/**
+ * Driveways for the storybook houses. OpenStreetMap has only a hundred or so of
+ * Pullman's driveways, but aerial photos of every neighbourhood show one beside
+ * nearly every house: a strip of pale concrete from the street, past the end of
+ * the front wall, back along the side of the house. They are placed by rule, and
+ * kept off the trees, bushes and buildings the map and the lidar survey know of.
+ * See docs/decisions/0048-driveways.md.
+ */
+
+/** A driveway's centre line: from its far end beside the house (x0, z0) to the curb (x1, z1). */
+export interface Driveway { x0: number; z0: number; x1: number; z1: number }
+
+/** A driveway is this wide (metres)... */
+export const DRIVEWAY_WIDTH = 3;
+/** ...and runs this far from the side of its house. */
+export const FROM_HOUSE = 0.5;
+/** It runs on past the front wall, back along the side of the house, at least this far... */
+export const PAST_FRONT = 2;
+/** ...and up to this far, where the side yard is clear. */
+export const FURTHEST_BACK = 8;
+/** The street must be within this far of the front wall. */
+export const LONGEST = 16;
+/** Where there's no room beside the house, a driveway can run up to the end of a front wall at least this long, where a garage would be. */
+const GARAGE_WALL = 7;
+/** ...that far in from the corner. */
+const GARAGE_IN = 0.3;
+/** The front wall must face the street at least this squarely (cosine of the angle off it). */
+const FACING = 0.6;
+/** No tree trunk within this far of a driveway's edge (metres). */
+export const CLEAR_OF_TRUNKS = 0.6;
+/** Driveways no closer together than this, between their middles (metres): side by side is fine, on top of each other isn't. */
+const APART = DRIVEWAY_WIDTH + 0.4;
+/** A house with an alley or a mapped driveway this close already has its way in. */
+const MAPPED_WAY_IN = 4;
+/** Below this footprint (square metres) it's a garage or shed, not a house of its own. */
+const SMALLEST_HOUSE = 45;
+/** A driveway reaches at least this far out of the front wall (a house right on the street has none). */
+const SHORTEST_OUT = 2;
+/** A bush may reach this share of its radius over a driveway's edge (its leaves overhang). */
+const BUSH_OVERLAP = 0.5;
+/** A driveway stops this far short of whatever is behind it. */
+const SHORT_OF = 0.2;
+/** How often to check along a driveway (metres). */
+const STEP = 0.5;
+
+/** The survey's trees or bushes (five numbers each: x, z, height, radius, evergreen) as spots on the map. */
+export function fromSurvey(numbers: readonly number[]): { x: number; z: number; radius: number }[] {
+  const spots: { x: number; z: number; radius: number }[] = [];
+  for (let i = 0; i + 4 < numbers.length; i += 5) spots.push({ x: numbers[i], z: numbers[i + 1], radius: numbers[i + 3] });
+  return spots;
+}
+
+interface Outline { ring: [number, number][]; minX: number; minZ: number; maxX: number; maxZ: number }
+
+/**
+ * Where the driveways go: for each storybook house whose front faces a street, beside the house
+ * past the end of the front wall away from the door if it fits there, else past the other end,
+ * else (on a long enough front wall) up to the front wall's far end, where a garage would be.
+ *
+ * @param trees trunks (from the lidar survey and the street trees)
+ * @param bushes the survey's bushes, each with its radius
+ */
+export function drivewayPlaces(
+  buildings: readonly MapBuilding[],
+  roads: readonly MapRoad[],
+  trees: readonly { x: number; z: number }[],
+  bushes: readonly { x: number; z: number; radius: number }[],
+): Driveway[] {
+  const streetRoads = roads.filter((r) => r.k === 'minor' || r.k === 'major');
+  const nearestStreet = streetFinder(streetRoads.map((r) => r.p));
+  const streets = stretchGrid(streetRoads.map((r, owner) => ({ p: r.p, half: r.w / 2 + CURB_WIDTH, owner })));
+  const ways = stretchGrid(roads.flatMap((r, owner) => (r.k === 'service' ? [{ p: r.p, half: r.w / 2 + MAPPED_WAY_IN, owner }] : [])));
+  const outlines = new SpatialGrid<Outline>(25);
+  for (const b of buildings) {
+    const ring = footprint(b.p);
+    if (ring.length < 3) continue;
+    const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]);
+    const o = { ring, minX: Math.min(...xs), minZ: Math.min(...zs), maxX: Math.max(...xs), maxZ: Math.max(...zs) };
+    outlines.add(o.minX, o.minZ, o.maxX, o.maxZ, o);
+  }
+  const trunks = new SpatialGrid<{ x: number; z: number }>(10);
+  for (const t of trees) trunks.add(t.x, t.z, t.x, t.z, t);
+  const shrubs = new SpatialGrid<{ x: number; z: number; radius: number }>(10);
+  for (const b of bushes) shrubs.add(b.x, b.z, b.x, b.z, b);
+  const placed = new SpatialGrid<{ x: number; z: number }>(10);
+  const filePlaced = (x: number, z: number) => placed.add(x - APART, z - APART, x + APART, z + APART, { x, z });
+  const nearWay = (x: number, z: number) => ways.at(x, z).some((s) => distanceToSegment(x, z, s.x0, s.z0, s.x1, s.z1) < s.half);
+  const crowded = (x: number, z: number) => placed.at(x, z).some((p) => Math.hypot(p.x - x, p.z - z) < APART);
+  /** Everything filed in the squares a box covers (each once). */
+  const within = <T>(grid: SpatialGrid<T>, cell: number, minX: number, minZ: number, maxX: number, maxZ: number): Set<T> => {
+    const found = new Set<T>();
+    for (let x = Math.floor(minX / cell); x <= Math.floor(maxX / cell); x++) {
+      for (let z = Math.floor(minZ / cell); z <= Math.floor(maxZ / cell); z++) for (const item of grid.at((x + 0.5) * cell, (z + 0.5) * cell)) found.add(item);
+    }
+    return found;
+  };
+
+  /**
+   * The driveway on the line out of the front wall at (fx, fz) along (nx, nz): out to the curb,
+   * and back past the front wall as far as the side yard is clear, between `leastBack` and
+   * `mostBack`. Null if it doesn't reach a street or something's in the way.
+   */
+  const drivewayFrom = (fx: number, fz: number, nx: number, nz: number, leastBack: number, mostBack: number): Driveway | null => {
+    const half = DRIVEWAY_WIDTH / 2;
+    // Where the driveway could reach, as a box, and what's in it.
+    const reach = half + 2;
+    const xs = [fx - nx * mostBack, fx + nx * LONGEST], zs = [fz - nz * mostBack, fz + nz * LONGEST];
+    const [minX, maxX, minZ, maxZ] = [Math.min(...xs) - reach, Math.max(...xs) + reach, Math.min(...zs) - reach, Math.max(...zs) + reach];
+    // Each thing in the way blocks a stretch of the line (measured out from the front wall).
+    const blocked: [number, number][] = [];
+    const side = (x: number, z: number) => (x - fx) * nz - (z - fz) * nx;
+    const across = (x: number, z: number) => Math.abs(side(x, z));
+    const along = (x: number, z: number) => (x - fx) * nx + (z - fz) * nz;
+    for (const t of within(trunks, 10, minX, minZ, maxX, maxZ)) {
+      if (across(t.x, t.z) < half + CLEAR_OF_TRUNKS) blocked.push([along(t.x, t.z) - CLEAR_OF_TRUNKS, along(t.x, t.z) + CLEAR_OF_TRUNKS]);
+    }
+    for (const b of within(shrubs, 10, minX, minZ, maxX, maxZ)) {
+      if (across(b.x, b.z) < half + b.radius * BUSH_OVERLAP) blocked.push([along(b.x, b.z) - b.radius, along(b.x, b.z) + b.radius]);
+    }
+    for (const o of within(outlines, 25, minX, minZ, maxX, maxZ)) {
+      if (o.maxX < minX || o.minX > maxX || o.maxZ < minZ || o.minZ > maxZ) continue;
+      // The stretch of the line its outline covers: each wall, cut to the driveway's width.
+      let lo = Infinity, hi = -Infinity;
+      for (let i = 0; i < o.ring.length; i++) {
+        const [x0, z0] = o.ring[i], [x1, z1] = o.ring[(i + 1) % o.ring.length];
+        const a0 = side(x0, z0), a1 = side(x1, z1);
+        // The share of the wall (0 to 1) inside the driveway's width.
+        let u0 = 0, u1 = 1;
+        if (a0 === a1) {
+          if (Math.abs(a0) >= half) continue;
+        } else {
+          const ua = (-half - a0) / (a1 - a0), ub = (half - a0) / (a1 - a0);
+          u0 = Math.max(0, Math.min(ua, ub));
+          u1 = Math.min(1, Math.max(ua, ub));
+          if (u0 > u1) continue;
+        }
+        for (const u of [u0, u1]) {
+          const t = along(x0 + (x1 - x0) * u, z0 + (z1 - z0) * u);
+          lo = Math.min(lo, t);
+          hi = Math.max(hi, t);
+        }
+      }
+      if (lo <= hi) blocked.push([lo, hi]);
+      else if (pointInRing([fx, fz], o.ring)) return null;
+    }
+    // Out to the curb.
+    const near = [...within(streets, 25, minX, minZ, maxX, maxZ)];
+    let out = 0;
+    while (!near.some((s) => distanceToSegment(fx + nx * out, fz + nz * out, s.x0, s.z0, s.x1, s.z1) < s.half)) {
+      out += STEP;
+      if (out > LONGEST) return null;
+    }
+    if (out < SHORTEST_OUT || blocked.some(([lo, hi]) => hi >= 0 && lo <= out)) return null;
+    // Back along the side of the house, up to the nearest thing behind.
+    const behind = blocked.reduce((nearest, [, hi]) => (hi < 0 ? Math.max(nearest, hi) : nearest), -Infinity);
+    const back = Math.floor(Math.min(mostBack, -behind - SHORT_OF) / STEP) * STEP;
+    if (back < leastBack) return null;
+    return { x0: fx - nx * back, z0: fz - nz * back, x1: fx + nx * out, z1: fz + nz * out };
+  };
+
+  const driveways: Driveway[] = [];
+  for (const building of buildings) {
+    const ring = footprint(building.p);
+    if (!isStorybookHouse(building, ring) || area(ring) < SMALLEST_HOUSE) continue;
+    if (ring.some(([x, z]) => nearWay(x, z))) continue;
+    const centre = ring.reduce<[number, number]>((sum, [x, z]) => [sum[0] + x / ring.length, sum[1] + z / ring.length], [0, 0]);
+    const street = nearestStreet(centre);
+    if (!street) continue;
+    const wall = frontWall(ring, street);
+    if (wall < 0) continue;
+    const [ax, az] = ring[wall], [bx, bz] = ring[(wall + 1) % ring.length];
+    const length = Math.hypot(bx - ax, bz - az);
+    const ux = (bx - ax) / length, uz = (bz - az) / length;
+    // Out of the front wall (the ring runs anticlockwise seen from above).
+    const nx = -uz, nz = ux;
+    const mx = (ax + bx) / 2, mz = (az + bz) / 2;
+    const toStreet = Math.hypot(street[0] - mx, street[1] - mz);
+    if (toStreet > LONGEST + 10 || ((street[0] - mx) * nx + (street[1] - mz) * nz) / toStreet < FACING) continue;
+    // How far the house reaches back behind its front wall.
+    const depth = Math.max(...ring.map(([x, z]) => (ax - x) * nx + (az - z) * nz));
+    // The front door is a little before the middle of the front wall, so try its far end first.
+    const tries: [number, number, number][] = [
+      [length + FROM_HOUSE + DRIVEWAY_WIDTH / 2, PAST_FRONT, Math.min(FURTHEST_BACK, Math.max(PAST_FRONT, depth))],
+      [-FROM_HOUSE - DRIVEWAY_WIDTH / 2, PAST_FRONT, Math.min(FURTHEST_BACK, Math.max(PAST_FRONT, depth))],
+    ];
+    if (length >= GARAGE_WALL) tries.push([length - GARAGE_IN - DRIVEWAY_WIDTH / 2, 0, 0]);
+    for (const [along, leastBack, mostBack] of tries) {
+      const fx = ax + ux * along, fz = az + uz * along;
+      // Up to the garage, the driveway starts a little out from the wall.
+      const start = leastBack > 0 ? 0 : STEP;
+      const way = drivewayFrom(fx + nx * start, fz + nz * start, nx, nz, leastBack, mostBack);
+      if (!way) continue;
+      const samples = alongDriveway(way);
+      if (samples.some(([x, z]) => crowded(x, z))) continue;
+      for (const [x, z] of samples) filePlaced(x, z);
+      driveways.push(way);
+      break;
+    }
+  }
+  return driveways;
+}
+
+/** Points every metre or so down a driveway's middle. */
+function alongDriveway(way: Driveway): [number, number][] {
+  const length = Math.hypot(way.x1 - way.x0, way.z1 - way.z0);
+  const steps = Math.max(1, Math.ceil(length));
+  const points: [number, number][] = [];
+  for (let s = 0; s <= steps; s++) points.push([way.x0 + ((way.x1 - way.x0) * s) / steps, way.z0 + ((way.z1 - way.z0) * s) / steps]);
+  return points;
+}
+
+function area(ring: [number, number][]): number {
+  let sum = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
+    sum += x0 * z1 - x1 * z0;
+  }
+  return Math.abs(sum) / 2;
+}
+
+/** How far a driveway floats over the ground, enough to stay clear of the ground's own triangles. */
+const LIFT = 0.05;
+/** The concrete's squares are scored this long (metres). */
+const SLAB = 3;
+/** Points down a driveway's length are no further apart than this, so it follows the ground. */
+const FOLLOW = 1.5;
+
+/** All the driveways as one surface, following the ground. */
+export function drivewayGeometry(driveways: readonly Driveway[], groundAt: (x: number, z: number) => number): THREE.BufferGeometry {
+  const positions: number[] = [], uvs: number[] = [], indices: number[] = [];
+  for (const way of driveways) {
+    const length = Math.hypot(way.x1 - way.x0, way.z1 - way.z0);
+    const fx = (way.x1 - way.x0) / length, fz = (way.z1 - way.z0) / length;
+    const sx = -fz * (DRIVEWAY_WIDTH / 2), sz = fx * (DRIVEWAY_WIDTH / 2);
+    const steps = Math.max(1, Math.ceil(length / FOLLOW));
+    const first = positions.length / 3;
+    for (let s = 0; s <= steps; s++) {
+      const t = (s / steps) * length;
+      const x = way.x0 + fx * t, z = way.z0 + fz * t;
+      for (const [side, u] of [[-1, 0], [1, 1]] as const) {
+        const px = x + sx * side, pz = z + sz * side;
+        positions.push(px, groundAt(px, pz) + LIFT, pz);
+        uvs.push(u, t / SLAB);
+      }
+      if (s > 0) {
+        const a = first + (s - 1) * 2;
+        // Wound to face up.
+        indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+const CONCRETE = '#ddd6c8';
+const JOINT = '#ada492';
+
+/** One slab of driveway concrete, the driveway's width across and `SLAB` metres long: a soft mottle, oil stains down the middle and a joint at its end. */
+export function paintDrivewaySlab(ctx: CanvasRenderingContext2D, size: number): void {
+  ctx.fillStyle = CONCRETE;
+  ctx.fillRect(0, 0, size, size);
+  let seed = 11;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let k = 0; k < 90; k++) {
+    ctx.fillStyle = rand() < 0.5 ? 'rgba(255,250,240,0.10)' : 'rgba(120,110,95,0.07)';
+    const r = (0.03 + rand() * 0.07) * size;
+    ctx.beginPath();
+    ctx.ellipse(rand() * size, rand() * size, r * 1.4, r, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Where the cars stand: a faint darker patch down the middle.
+  ctx.fillStyle = 'rgba(90,80,70,0.07)';
+  ctx.beginPath();
+  ctx.ellipse(size / 2, size / 2, size * 0.2, size * 0.42, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = JOINT;
+  const joint = Math.max(1, Math.round(size / 96));
+  ctx.fillRect(0, 0, size, joint);
+}
+
+/** The driveways, ready to add to the scene. */
+export function buildDriveways(driveways: readonly Driveway[], groundAt: (x: number, z: number) => number, maxAnisotropy = 1): THREE.Mesh {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  paintDrivewaySlab(canvas.getContext('2d')!, 128);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = maxAnisotropy;
+  const material = new THREE.MeshLambertMaterial({ map: texture, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  paintedFinish(material);
+  patchShader(material, 'driveway-snow', (shader) => {
+    shader.uniforms.uDrivewaySnow = SNOW_UNIFORM;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uDrivewaySnow;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.99), uDrivewaySnow * 0.6);');
+  });
+  const mesh = new THREE.Mesh(drivewayGeometry(driveways, groundAt), material);
+  mesh.name = 'driveways';
+  return mesh;
+}
