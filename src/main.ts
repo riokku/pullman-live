@@ -20,6 +20,7 @@ import { buildLampPosts, lampPlaces, ownLamps } from './lampPosts';
 import { buildDowntownSidewalks, sidewalkStretches } from './downtownSidewalks';
 import { buildSideStreetSidewalks } from './sideStreetSidewalks';
 import { buildBulbOuts, bulbOutPlaces } from './bulbOuts';
+import { buildSouthBeds, plantingStripPlaces, southBedPlaces } from './plantingStrips';
 import { buildPinePlaza } from './pinePlaza';
 import { benchPlaces, buildBenches } from './benches';
 import { buildBikeRacks, hoopPlaces } from './bikeRacks';
@@ -154,9 +155,14 @@ async function start(): Promise<void> {
   sideWalks.receiveShadow = QUALITY.sunShadows;
   scene.add(sideWalks);
   // The bulb-outs at downtown Main's corners: brick, a planting bed, and stripes on the street beside them.
-  const bulbOuts = buildBulbOuts(bulbOutPlaces(map.roads, map.buildings), groundAt, renderer.capabilities.getMaxAnisotropy());
+  // With them, east of Pine, the long planted strip out in the north parking lane.
+  const bulbOuts = buildBulbOuts([...bulbOutPlaces(map.roads, map.buildings), ...plantingStripPlaces(map.roads)], groundAt, renderer.capabilities.getMaxAnisotropy());
   bulbOuts.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; o.castShadow = QUALITY.sunShadows && o.name === 'bulb-out-beds'; });
   scene.add(bulbOuts);
+  // East of Pine, raised planting beds along the south curb.
+  const southBeds = buildSouthBeds(southBedPlaces(map.roads), groundAt);
+  southBeds.castShadow = southBeds.receiveShadow = QUALITY.sunShadows;
+  scene.add(southBeds);
   // Pine Street Plaza, paved from Main to the creek, and its band of concrete across Main.
   const pinePlaza = buildPinePlaza(map.roads, groundAt, renderer.capabilities.getMaxAnisotropy());
   pinePlaza.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
