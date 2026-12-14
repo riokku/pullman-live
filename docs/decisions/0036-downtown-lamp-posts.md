@@ -14,6 +14,6 @@ Chris asked for downtown to look the way it does since Main Street was rebuilt i
 ## Consequences
 
 - Downtown Main has its lamp posts, banners and flowers by day, and a row of warm globes at night.
-- The posts are scenery only: drive mode's cars pass through them for now.
+- In drive mode the posts are solid: the car bumps off them (decision 0047).
 - Another banner design means adding a shape to `bannerShape`.
 - Tested in `tests/lampPosts.test.ts`: on both sidewalks, behind the curb, clear of trees, crossing streets and buildings, banners towards the street, within the props budget, and the baskets in summer only.

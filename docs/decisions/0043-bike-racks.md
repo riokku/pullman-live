@@ -14,5 +14,5 @@ Chris asked for all the missing pieces of downtown Main, as part of making it lo
 
 - Downtown's sidewalks have bike racks, in the style of the real ones.
 - The exact spots are approximate; moving one means changing the rules, not a list.
-- The racks and bikes are scenery only: drive mode's cars pass through them for now.
+- In drive mode the racks and bikes are solid: the car bumps off them (decision 0047).
 - Tested in `tests/bikeRacks.test.ts`: in pairs on both sidewalks, beside a bench, out from a shop wall with room for a bike, clear of trees and lamp posts, bikes on most of them in several colours, and the right sizes.
