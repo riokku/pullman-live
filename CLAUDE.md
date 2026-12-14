@@ -40,4 +40,4 @@ An unofficial live 3D map of Pullman, Washington: real hills, streets and buildi
 - No `any` without a comment explaining why.
 - Write tests for data decoding, the timetable and anything with rules.
 - Credit every data source on the map and in README.md. OpenStreetMap's ODbL requires the visible credit.
-- Keep README.md current.
+- Keep README.md current. In its long bullets (Look, Driving), give each feature its own line, indented under the bullet: Markdown joins them into one paragraph, and PRs that change different features then don't conflict.
