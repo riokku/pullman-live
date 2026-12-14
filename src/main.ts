@@ -13,6 +13,7 @@ import { PALETTE } from './palette';
 import { PlacePins } from './places';
 import { buildRoads } from './roads';
 import { buildTrails } from './trails';
+import { buildSportsFields } from './sportsFields';
 import { forgetStreetStrips } from './ribbons';
 import { bridgeSpans, buildBridges, withRoadBridges } from './bridges';
 import { buildBridgePieces } from './bridgeKit';
@@ -292,6 +293,12 @@ async function start(): Promise<void> {
       const trails = buildTrails(map, terrain, renderer.capabilities.getMaxAnisotropy());
       trails.receiveShadow = QUALITY.sunShadows;
       scene.add(trails);
+    },
+    () => {
+      // The sports fields, with their turf, courts, clay, sand or track and their lines.
+      const fields = buildSportsFields(map, terrain, seasons.groundUniforms);
+      fields.receiveShadow = QUALITY.sunShadows;
+      scene.add(fields);
     },
     () => {
       // A driveway beside each storybook house, kept off the trees and bushes the survey found.

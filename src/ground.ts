@@ -73,8 +73,8 @@ export class GroundPainter {
     for (const kind of order) {
       for (const area of map.areas) {
         if (area.k !== kind) continue;
-        this.fillPolygon(ctx, this.scale, area.p, PALETTE[kind]);
-        if (kind === 'pitch') this.strokeLine(ctx, this.scale, area.p, 0.6, 'rgba(255,255,255,0.7)', true);
+        // Sports fields are laid over the ground with their own surface and lines (sportsFields.ts).
+        if (kind !== 'pitch') this.fillPolygon(ctx, this.scale, area.p, PALETTE[kind]);
         if (kind !== 'park' && kind !== 'grass' && kind !== 'wood') this.fillPolygon(mask, this.maskScale, area.p, '#000');
         if (kind === 'wood') this.fillPolygon(mask, this.maskScale, area.p, '#0f0');
         if (kind === 'park') this.fillPolygon(mask, this.maskScale, area.p, '#ff0');
