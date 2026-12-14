@@ -1,10 +1,12 @@
 import type { FlatPoints, MapCrossing, MapRoad } from './data';
 import { offsetLine, SpatialGrid } from './lines';
+import { EDGE_INSET, paintOf } from './roadPaint';
 
 /**
  * The paint on Pullman's streets, from OpenStreetMap (decision 0015): centre and lane
- * lines where a street has them, white edge lines on country roads, crosswalks where
- * they're mapped as painted, and a stop line at each stop sign.
+ * lines where a street has them, crosswalks where they're mapped as painted, and a stop
+ * line at each stop sign. Which centre line and edge lines each street really has comes
+ * from a survey of aerial photos (roadPaint.ts, decision 0038).
  */
 export interface Marking {
   /** the line the paint runs along */
@@ -31,7 +33,8 @@ export function laneMarkings(road: MapRoad): Marking[] {
   if (!hasLaneLines(road) || road.p.length < 4) return [];
   const out: Marking[] = [];
   const bridge = road.b === 1;
-  const lanes = road.l ?? 2;
+  const paint = paintOf(road);
+  const lanes = paint.lanes ?? road.l ?? 2;
   const lane = road.w / lanes;
   const solid = (offset: number, colour: Marking['colour']) => out.push({ p: offset ? sideLine(road.p, offset) : [...road.p], w: LINE, colour, bridge });
   const dashes = (offset: number, colour: Marking['colour']) => {
@@ -39,7 +42,9 @@ export function laneMarkings(road: MapRoad): Marking[] {
     if (bridge) return;
     for (const p of dashed(offset ? sideLine(road.p, offset) : road.p, DASH, GAP)) out.push({ p, w: LINE, colour, bridge });
   };
-  if (road.o) {
+  if (paint.centre === 'none') {
+    // No lines down the street at all.
+  } else if (road.o) {
     // One way: white dashes between its lanes.
     for (let k = 1; k < lanes; k++) dashes(-road.w / 2 + k * lane, 'white');
   } else {
@@ -50,6 +55,8 @@ export function laneMarkings(road: MapRoad): Marking[] {
         solid(side * (lane / 2 + 0.15), 'yellow');
         dashes(side * (lane / 2 - 0.15), 'yellow');
       }
+    } else if (paint.centre === 'dashed') {
+      dashes(0, 'yellow');
     } else {
       solid(-(DOUBLE_GAP + LINE) / 2, 'yellow');
       solid((DOUBLE_GAP + LINE) / 2, 'yellow');
@@ -59,8 +66,8 @@ export function laneMarkings(road: MapRoad): Marking[] {
     const inner = centre ? lane / 2 : 0;
     for (let k = 1; k < each; k++) for (const side of [-1, 1]) dashes(side * (inner + k * lane), 'white');
   }
-  // Country roads (no sidewalk either side): a white line along each edge.
-  if (road.sw === 'nn' && road.k === 'major') for (const side of [-1, 1]) solid(side * (road.w / 2 - 0.45), 'white');
+  // A white line along each edge: a fog line, or the line of a bike lane.
+  if (paint.edges) for (const side of [-1, 1]) solid(side * (road.w / 2 - EDGE_INSET[paint.edges]), 'white');
   return out;
 }
 
