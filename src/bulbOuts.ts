@@ -54,6 +54,13 @@ export interface BulbOut {
   az: number;
   ox: number;
   oz: number;
+  /** How far it runs along the curb (metres): `BULB_LENGTH` if not given. A long one is a planting strip. */
+  length?: number;
+}
+
+/** How far a bulb-out runs along the curb. */
+export function lengthOf(b: BulbOut): number {
+  return b.length ?? BULB_LENGTH;
 }
 
 /** A bulb-out at each end of downtown Main's sidewalks that meets a crossing street. */
@@ -96,9 +103,9 @@ export function onMap(b: BulbOut, u: number, v: number): [number, number] {
 
 /**
  * A bulb-out's edge, as (along, out) pairs: from the curb at the corner, round its rounded corner,
- * along its front and round its nose back to the curb, `BULB_LENGTH` along.
+ * along its front and round its nose back to the curb, `length` along.
  */
-export function bulbOutline(steps = 6): [number, number][] {
+export function bulbOutline(length = BULB_LENGTH, steps = 6): [number, number][] {
   const out: [number, number][] = [[0, 0]];
   const arc = (cu: number, cv: number, r: number, from: number, to: number) => {
     for (let k = 0; k <= steps; k++) {
@@ -107,7 +114,7 @@ export function bulbOutline(steps = 6): [number, number][] {
     }
   };
   arc(CORNER_RADIUS, BULB_DEPTH - CORNER_RADIUS, CORNER_RADIUS, Math.PI, Math.PI / 2);
-  arc(BULB_LENGTH - BULB_DEPTH, 0, BULB_DEPTH, Math.PI / 2, 0);
+  arc(length - BULB_DEPTH, 0, BULB_DEPTH, Math.PI / 2, 0);
   return out;
 }
 
@@ -115,7 +122,7 @@ export function bulbOutline(steps = 6): [number, number][] {
  * A line moved `by` metres to its right (into the bulb-out, for its outline). A closed line
  * (a ring, its last point on its first) turns its corner at the join like any other.
  */
-function inset(line: readonly [number, number][], by: number, closed = false): [number, number][] {
+export function inset(line: readonly [number, number][], by: number, closed = false): [number, number][] {
   const normal = (i: number, j: number): [number, number] => {
     const du = line[j][0] - line[i][0], dv = line[j][1] - line[i][1];
     const len = Math.hypot(du, dv) || 1;
@@ -135,10 +142,10 @@ function inset(line: readonly [number, number][], by: number, closed = false): [
 }
 
 /** The planting bed's edge: from `BED_FROM` along, inside the bulb-out's curb, round under its nose. */
-export function bedOutline(steps = 6): [number, number][] {
+export function bedOutline(length = BULB_LENGTH, steps = 6): [number, number][] {
   const v0 = BED_INSET, v1 = BULB_DEPTH - CURB - BED_INSET;
   const r = v1;
-  const cu = BULB_LENGTH - BULB_DEPTH;
+  const cu = length - BULB_DEPTH;
   const end = Math.asin(Math.min(1, v0 / r));
   const out: [number, number][] = [[BED_FROM, v0], [BED_FROM, v1]];
   for (let k = 0; k <= steps; k++) {
@@ -149,7 +156,7 @@ export function bedOutline(steps = 6): [number, number][] {
 }
 
 /** Collects flat-shaded triangles on the map, each with its own colour (or texture coordinates). */
-class Pieces {
+export class Pieces {
   readonly positions: number[] = [];
   readonly colours: number[] = [];
   readonly uvs: number[] = [];
@@ -185,7 +192,7 @@ class Pieces {
 }
 
 /** A filled outline, in bulb-out coordinates, at a height: its triangles, facing up. */
-function fill(pieces: Pieces, b: BulbOut, outline: readonly [number, number][], height: number, colour?: THREE.Color, tile?: number): void {
+export function fill(pieces: Pieces, b: BulbOut, outline: readonly [number, number][], height: number, colour?: THREE.Color, tile?: number): void {
   const contour = outline.map(([u, v]) => new THREE.Vector2(u, v));
   if (THREE.ShapeUtils.isClockWise(contour)) contour.reverse();
   for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(contour, [])) {
@@ -205,14 +212,17 @@ function facesDown([a, b, c]: number[][]): boolean {
   return uz * vx - ux * vz < 0;
 }
 
-/** A wall along a line, in bulb-out coordinates, from one height up to another, facing to the line's left (outwards). */
-function wall(pieces: Pieces, b: BulbOut, line: readonly [number, number][], from: number, to: number, colour: THREE.Color): void {
+/**
+ * A wall along a line, in bulb-out coordinates, from one height up to another, facing away from
+ * `middle` (a point inside the shape it goes round: the middle of the bulb-out if not given).
+ */
+export function wall(pieces: Pieces, b: BulbOut, line: readonly [number, number][], from: number, to: number, colour: THREE.Color, middle: readonly [number, number] = [lengthOf(b) / 2, BULB_DEPTH / 3]): void {
   for (let i = 0; i + 1 < line.length; i++) {
     const [u0, v0] = line[i], [u1, v1] = line[i + 1];
     const a = pieces.at(b, u0, v0, from), c = pieces.at(b, u1, v1, to);
     const p = pieces.at(b, u0, v0, to), q = pieces.at(b, u1, v1, from);
     // Facing out of the bulb-out: away from its middle.
-    const [mx, mz] = onMap(b, BULB_LENGTH / 2, BULB_DEPTH / 3);
+    const [mx, mz] = onMap(b, middle[0], middle[1]);
     const nx = (a[0] + q[0]) / 2 - mx, nz = (a[2] + q[2]) / 2 - mz;
     const ex = q[0] - a[0], ez = q[2] - a[2];
     // Wound a, q, c, p, the wall faces (-ez, ex) along the ground: keep that if it's outwards.
@@ -222,7 +232,7 @@ function wall(pieces: Pieces, b: BulbOut, line: readonly [number, number][], fro
 }
 
 /** A band between two lines (the same number of points), at a height. */
-function band(pieces: Pieces, b: BulbOut, outer: readonly [number, number][], inner: readonly [number, number][], height: number, colour: THREE.Color): void {
+export function band(pieces: Pieces, b: BulbOut, outer: readonly [number, number][], inner: readonly [number, number][], height: number, colour: THREE.Color): void {
   for (let i = 0; i + 1 < outer.length; i++) {
     const pts = [outer[i], outer[i + 1], inner[i + 1], inner[i]].map(([u, v]) => pieces.at(b, u, v, height));
     if (facesDown([pts[0], pts[1], pts[2]])) pieces.quad(pts[0], pts[3], pts[2], pts[1], colour);
@@ -231,9 +241,9 @@ function band(pieces: Pieces, b: BulbOut, outer: readonly [number, number][], in
 }
 
 /** The white stripes painted across the parking lane past a bulb-out's nose, as (along, out) quads. */
-export function hatchStripes(): [number, number][][] {
+export function hatchStripes(length = BULB_LENGTH): [number, number][][] {
   const v0 = 0.25, v1 = BULB_DEPTH - 0.1;
-  const u0 = BULB_LENGTH + 0.2, u1 = BULB_LENGTH + HATCH_LENGTH;
+  const u0 = length + 0.2, u1 = length + HATCH_LENGTH;
   const rise = v1 - v0;
   const stripes: [number, number][][] = [];
   // Stripes at 45°, each from the curb side out to the lane's edge, clipped to the hatched patch.
@@ -245,7 +255,7 @@ export function hatchStripes(): [number, number][][] {
     stripes.push([[a, va], [b, vb], [Math.min(u1, b + HATCH_WIDTH), vb], [Math.min(u1, a + HATCH_WIDTH), va]]);
   }
   // A line along the lane's edge, closing the patch off from the traffic lane.
-  stripes.push([[BULB_LENGTH - BULB_DEPTH * 0.3, v1 - 0.15], [u1, v1 - 0.15], [u1, v1], [BULB_LENGTH - BULB_DEPTH * 0.3, v1]]);
+  stripes.push([[length - BULB_DEPTH * 0.3, v1 - 0.15], [u1, v1 - 0.15], [u1, v1], [length - BULB_DEPTH * 0.3, v1]]);
   return stripes;
 }
 
@@ -255,19 +265,28 @@ const MULCH = '#5b3e2b';
 
 /** The planting bed's shrubs: a few low clumps along its middle, a little different in each bulb-out. */
 function shrubs(pieces: Pieces, b: BulbOut, seed: number): void {
-  const rand = seededRandom(seed);
-  const bed = bedOutline();
+  const bed = bedOutline(lengthOf(b));
   const u0 = BED_FROM + 0.5, u1 = Math.max(...bed.map(([u]) => u)) - 0.6;
-  const mid = (BED_INSET + BULB_DEPTH - CURB - BED_INSET) / 2;
-  const count = 3 + Math.floor(rand() * 2);
+  shrubRow(pieces, b, seed, u0, u1, (BED_INSET + BULB_DEPTH - CURB - BED_INSET) / 2, TOP + SOIL);
+}
+
+/**
+ * Low shrubs in a row along a bed, in bulb-out coordinates: from `u0` to `u1` along, about `v`
+ * out, on soil at `height` above the ground. Three or four in a bulb-out's bed, more in a longer one.
+ */
+export function shrubRow(pieces: Pieces, b: BulbOut, seed: number, u0: number, u1: number, v: number, height: number): void {
+  const rand = seededRandom(seed);
+  const mid = v;
+  // Three or four in a bulb-out's short bed (as before), about one every 0.8 m in a longer one.
+  const count = Math.max(3, Math.round((u1 - u0) / 0.8)) + Math.floor(rand() * 2);
   const blob = new THREE.IcosahedronGeometry(1, 0).toNonIndexed();
   const corners = blob.attributes.position.array;
   for (let k = 0; k < count; k++) {
     const u = u0 + ((u1 - u0) * (k + 0.5)) / count + (rand() - 0.5) * 0.3;
-    const v = mid + (rand() - 0.5) * 0.4;
+    const w = mid + (rand() - 0.5) * 0.4;
     const r = 0.38 + rand() * 0.2;
     const colour = new THREE.Color(SHRUBS[Math.floor(rand() * SHRUBS.length)]);
-    const [x, y, z] = pieces.at(b, u, v, TOP + SOIL);
+    const [x, y, z] = pieces.at(b, u, w, height);
     const turn = rand() * Math.PI * 2;
     const cos = Math.cos(turn), sin = Math.sin(turn);
     for (let i = 0; i < corners.length; i += 9) {
@@ -284,7 +303,7 @@ function shrubs(pieces: Pieces, b: BulbOut, seed: number): void {
 }
 
 /** Snow settles on a material: mixed towards white by this much at full snow. */
-function snowy(material: THREE.Material, name: string, amount: number): void {
+export function snowy(material: THREE.Material, name: string, amount: number): void {
   patchShader(material, name, (shader) => {
     shader.uniforms.uBulbSnow = SNOW_UNIFORM;
     shader.fragmentShader = shader.fragmentShader
@@ -314,11 +333,11 @@ function brickTexture(maxAnisotropy: number): THREE.CanvasTexture {
 export function buildBulbOuts(places: readonly BulbOut[], groundAt: (x: number, z: number) => number, maxAnisotropy = 1): THREE.Group {
   const curbs = new Pieces(groundAt), paving = new Pieces(groundAt), beds = new Pieces(groundAt), paint = new Pieces(groundAt);
   const curb = new THREE.Color(PALETTE.curb), mulch = new THREE.Color(MULCH), white = new THREE.Color(PALETTE.roadPaint);
-  const edge = bulbOutline();
-  const inner = inset(edge, CURB);
-  const bed = bedOutline();
-  const bedInner = inset([...bed, bed[0]], RIM, true);
   places.forEach((b, i) => {
+    const edge = bulbOutline(lengthOf(b));
+    const inner = inset(edge, CURB);
+    const bed = bedOutline(lengthOf(b));
+    const bedInner = inset([...bed, bed[0]], RIM, true);
     // The curb: its face down to the street, and its top.
     wall(curbs, b, edge, FOOT, TOP, curb);
     band(curbs, b, edge, inner, TOP, curb);
@@ -331,7 +350,7 @@ export function buildBulbOuts(places: readonly BulbOut[], groundAt: (x: number, 
     fill(beds, b, bedInner.slice(0, -1), TOP + SOIL, mulch);
     shrubs(beds, b, 1009 + i * 31);
     // The stripes on the street past its nose.
-    for (const quad of hatchStripes()) fill(paint, b, quad, PAINT, white);
+    for (const quad of hatchStripes(lengthOf(b))) fill(paint, b, quad, PAINT, white);
   });
   const group = new THREE.Group();
   group.name = 'bulb-outs';
