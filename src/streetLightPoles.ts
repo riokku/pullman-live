@@ -4,7 +4,8 @@ import { CURB_WIDTH } from './curbs';
 import type { MapData, MapRoad } from './data';
 import { NIGHT_UNIFORM, type OwnLamps } from './dayNight';
 import { Part } from './drive/streetKit';
-import { distanceToRing, pointInRing } from './houseKit';
+import { distanceToRing, type FrontDoor, pointInRing } from './houseKit';
+import { LONGEST, WALK_WIDTH } from './frontWalks';
 import { distanceToSegment, SpatialGrid, stretchGrid } from './lines';
 import { patchShader } from './shaderPatch';
 import { paintedFinish } from './storybook';
@@ -35,6 +36,8 @@ export const ARM_REACH = 2.1;
 export const LENS_HEIGHT = 7;
 /** A pole stands at least this far from another street's or path's edge, a building, or a tree trunk (metres). */
 export const CLEARANCE = { street: 0.5, path: 0.3, building: 0.5, trunk: 0.8 } as const;
+/** A pole stands at least this far from the side of a house's front walk (metres). */
+const CLEAR_OF_WALKS = 0.3;
 /** How far along the street a pole may move to find a clear spot (metres), nearest first. */
 const NUDGES = [0, 3, -3, 6, -6, 9, -9];
 
@@ -42,11 +45,15 @@ const NUDGES = [0, 3, -3, 6, -6, 9, -9];
  * Where the street lights are: one every 38 m along the major streets and every 60 m along the
  * minor ones, on alternate sides, except where a street has lamps of its own (downtown Main).
  * Each light's pole goes just behind the curb, moved along a little where something's in the way;
- * where nothing nearby is clear, that light is left out.
+ * where nothing nearby is clear, that light is left out. A pole keeps off the front walk from a
+ * house to the street on its own side.
  *
  * @param trunks tree trunks (the lidar survey's and the street trees)
+ * @param doors the houses' front doors, each with its walk running straight out to the street
  */
-export function streetLightPlaces(map: Pick<MapData, 'roads' | 'buildings'>, own?: OwnLamps, trunks: readonly { x: number; z: number }[] = []): StreetLight[] {
+export function streetLightPlaces(
+  map: Pick<MapData, 'roads' | 'buildings'>, own?: OwnLamps, trunks: readonly { x: number; z: number }[] = [], doors: readonly FrontDoor[] = [],
+): StreetLight[] {
   const others = stretchGrid(map.roads.map((r, owner) => ({
     p: r.p, half: r.w / 2 + (r.k === 'path' ? CLEARANCE.path : CURB_WIDTH + CLEARANCE.street), owner,
   })));
@@ -74,9 +81,16 @@ export function streetLightPlaces(map: Pick<MapData, 'roads' | 'buildings'>, own
     }
     return false;
   };
-  const clear = (x: number, z: number, own: number): boolean => {
+  // Each door's walk, as far out as a walk can go; the street it reaches cuts it short (below).
+  const walks = stretchGrid(doors.map((d, owner) => ({ p: [d.x, d.z, d.x + d.nx * LONGEST, d.z + d.nz * LONGEST], half: WALK_WIDTH / 2 + CLEAR_OF_WALKS, owner })));
+  // On a walk: across it from the door, and on the door's side of the street's middle (cx, cz).
+  const onWalk = (x: number, z: number, cx: number, cz: number): boolean => walks.at(x, z).some((s) => {
+    if (distanceToSegment(x, z, s.x0, s.z0, s.x1, s.z1) >= s.half) return false;
+    return (s.x0 - cx) * (x - cx) + (s.z0 - cz) * (z - cz) > 0;
+  });
+  const clear = (x: number, z: number, own: number, cx: number, cz: number): boolean => {
     if (others.at(x, z).some((s) => s.owner !== own && distanceToSegment(x, z, s.x0, s.z0, s.x1, s.z1) < s.half)) return false;
-    if (nearTrunk(x, z)) return false;
+    if (nearTrunk(x, z) || onWalk(x, z, cx, cz)) return false;
     for (const o of outlines.at(x, z)) {
       if (x < o.minX || x > o.maxX || z < o.minZ || z > o.maxZ) continue;
       o.ring ??= footprint([...o.p]);
@@ -101,7 +115,7 @@ export function streetLightPlaces(map: Pick<MapData, 'roads' | 'buildings'>, own
         // Alternate sides of the street, like real street lights.
         const side = flip;
         flip = -flip;
-        const light = lightBeside(road, ax + dx * s, az + dz * s, dx, dz, nx * side, nz * side, (x, z) => clear(x, z, index));
+        const light = lightBeside(road, ax + dx * s, az + dz * s, dx, dz, nx * side, nz * side, (px, pz, cx, cz) => clear(px, pz, index, cx, cz));
         if (light && !own?.covers(road, light.x)) lights.push(light);
       }
       carry = (carry - length) % every;
@@ -116,12 +130,12 @@ export function streetLightPlaces(map: Pick<MapData, 'roads' | 'buildings'>, own
  * behind the curb, moved along the street (dx, dz) to the nearest clear spot, and its glow at the
  * end of the arm. A bridge's lights keep their glow over the railing, with no pole.
  */
-function lightBeside(road: MapRoad, x: number, z: number, dx: number, dz: number, ox: number, oz: number, clear: (x: number, z: number) => boolean): StreetLight | null {
+function lightBeside(road: MapRoad, x: number, z: number, dx: number, dz: number, ox: number, oz: number, clear: (x: number, z: number, cx: number, cz: number) => boolean): StreetLight | null {
   if (road.b) return { x: x + ox * (road.w / 2 + 1.5), z: z + oz * (road.w / 2 + 1.5), pole: null };
   const out = road.w / 2 + CURB_WIDTH + POLE_BEHIND_CURB;
   for (const along of NUDGES) {
     const px = x + dx * along + ox * out, pz = z + dz * along + oz * out;
-    if (!clear(px, pz)) continue;
+    if (!clear(px, pz, x + dx * along, z + dz * along)) continue;
     // The arm reaches back towards the street.
     return { x: px - ox * ARM_REACH, z: pz - oz * ARM_REACH, pole: { x: px, z: pz, heading: Math.atan2(-ox, -oz) } };
   }
