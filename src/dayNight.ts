@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import type { MapData, MapRoad } from './data';
+import type { MapRoad } from './data';
 import { PALETTE } from './palette';
 import { SNOW_UNIFORM } from './seasons';
 import { patchShader } from './shaderPatch';
+import type { StreetLight } from './streetLightPoles';
 import { sunDirection, sunPosition } from './sun';
 import type { Terrain } from './terrain';
 
@@ -176,34 +177,18 @@ export interface OwnLamps {
   size: number;
 }
 
-/** Street lights along the town's streets: glowing points that show at night. */
-export function buildStreetLights(map: MapData, terrain: Terrain, own?: OwnLamps): THREE.Points {
+/**
+ * Street lights along the town's streets: glowing points that show at night, under the lamp heads
+ * of their poles (see `streetLightPlaces`), and round the globes of streets with lamps of their own.
+ */
+export function buildStreetLights(lights: readonly StreetLight[], terrain: Terrain, own?: OwnLamps): THREE.Points {
   const positions: number[] = [];
   const sizes: number[] = [];
-  const spacing = { major: 38, minor: 60 } as const;
-  for (const road of map.roads) {
-    if (road.k !== 'major' && road.k !== 'minor') continue;
-    const every = spacing[road.k];
-    const side = road.w / 2 + 1.5;
-    let carry = every / 2, flip = 1;
-    const p = road.p;
-    for (let i = 0; i + 3 < p.length; i += 2) {
-      const ax = p[i], az = p[i + 1], bx = p[i + 2], bz = p[i + 3];
-      const length = Math.hypot(bx - ax, bz - az);
-      if (length < 0.01) continue;
-      const nx = -(bz - az) / length, nz = (bx - ax) / length;
-      for (let s = carry; s < length; s += every) {
-        const t = s / length;
-        // Alternate sides of the street, like real lamp posts.
-        const x = ax + (bx - ax) * t + nx * side * flip, z = az + (bz - az) * t + nz * side * flip;
-        flip = -flip;
-        if (own?.covers(road, x)) continue;
-        positions.push(x, terrain.heightAt(x, z) + 7, z);
-        sizes.push(9);
-      }
-      carry = (carry - length) % every;
-      if (carry < 0) carry += every;
-    }
+  for (const light of lights) {
+    const foot = light.pole ?? light;
+    // Just under the lamp head's lens (LENS_HEIGHT in streetLightPoles.ts).
+    positions.push(light.x, terrain.heightAt(foot.x, foot.z) + 7, light.z);
+    sizes.push(9);
   }
   for (const glow of own?.glows ?? []) {
     positions.push(glow.x, glow.y, glow.z);

@@ -1,0 +1,198 @@
+import * as THREE from 'three';
+import { footprint } from './buildings';
+import { CURB_WIDTH } from './curbs';
+import type { MapData, MapRoad } from './data';
+import { NIGHT_UNIFORM, type OwnLamps } from './dayNight';
+import { Part } from './drive/streetKit';
+import { distanceToRing, pointInRing } from './houseKit';
+import { distanceToSegment, SpatialGrid, stretchGrid } from './lines';
+import { patchShader } from './shaderPatch';
+import { paintedFinish } from './storybook';
+import { box } from './vehicleKit';
+
+/**
+ * The town's street lights. They were glowing points over the streets at night, with nothing holding
+ * them up. Most of Pullman's neighbourhood street lights are a lamp on an arm out from a wooden
+ * utility pole, so each light now has one: a brown pole just behind the curb and its sidewalk, a grey
+ * arm reaching out over the street, and a grey lamp head at its end whose lens lights up at night.
+ * See docs/decisions/0052-street-light-poles.md.
+ */
+
+/** One street light: where its glow is, and the pole holding it (none on a bridge). */
+export interface StreetLight {
+  x: number;
+  z: number;
+  pole: { x: number; z: number; heading: number } | null;
+}
+
+/** One light every this many metres along a street, on alternate sides. */
+export const SPACING = { major: 38, minor: 60 } as const;
+/** The pole stands this far behind the curb (metres): behind a sidewalk right at the curb. */
+export const POLE_BEHIND_CURB = 2.1;
+/** The lamp head hangs this far out from the pole, towards the street (metres). */
+export const ARM_REACH = 2.1;
+/** The middle of the lamp's lens, above the ground at the pole (metres). */
+export const LENS_HEIGHT = 7;
+/** A pole stands at least this far from another street's or path's edge, a building, or a tree trunk (metres). */
+export const CLEARANCE = { street: 0.5, path: 0.3, building: 0.5, trunk: 0.8 } as const;
+/** How far along the street a pole may move to find a clear spot (metres), nearest first. */
+const NUDGES = [0, 3, -3, 6, -6, 9, -9];
+
+/**
+ * Where the street lights are: one every 38 m along the major streets and every 60 m along the
+ * minor ones, on alternate sides, except where a street has lamps of its own (downtown Main).
+ * Each light's pole goes just behind the curb, moved along a little where something's in the way;
+ * where nothing nearby is clear, that light is left out.
+ *
+ * @param trunks tree trunks (the lidar survey's and the street trees)
+ */
+export function streetLightPlaces(map: Pick<MapData, 'roads' | 'buildings'>, own?: OwnLamps, trunks: readonly { x: number; z: number }[] = []): StreetLight[] {
+  const others = stretchGrid(map.roads.map((r, owner) => ({
+    p: r.p, half: r.w / 2 + (r.k === 'path' ? CLEARANCE.path : CURB_WIDTH + CLEARANCE.street), owner,
+  })));
+  // The buildings by their boxes (each outline worked out only if a pole comes near it).
+  const m = CLEARANCE.building;
+  const outlines = new SpatialGrid<{ p: readonly number[]; ring: [number, number][] | null; minX: number; minZ: number; maxX: number; maxZ: number }>(25);
+  for (const b of map.buildings) {
+    if (b.p.length < 6) continue;
+    let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+    for (let k = 0; k + 1 < b.p.length; k += 2) {
+      if (b.p[k] < minX) minX = b.p[k];
+      if (b.p[k] > maxX) maxX = b.p[k];
+      if (b.p[k + 1] < minZ) minZ = b.p[k + 1];
+      if (b.p[k + 1] > maxZ) maxZ = b.p[k + 1];
+    }
+    outlines.add(minX - m, minZ - m, maxX + m, maxZ + m, { p: b.p, ring: null, minX: minX - m, minZ: minZ - m, maxX: maxX + m, maxZ: maxZ + m });
+  }
+  // The trunks, each filed in its own grid square: a pole looks in the squares round it.
+  const trees = new SpatialGrid<{ x: number; z: number }>(10);
+  for (const t of trunks) trees.add(t.x, t.z, t.x, t.z, t);
+  const reach = CLEARANCE.trunk;
+  const nearTrunk = (x: number, z: number): boolean => {
+    for (const dx of [-reach, reach]) {
+      for (const dz of [-reach, reach]) if (trees.at(x + dx, z + dz).some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 < reach * reach)) return true;
+    }
+    return false;
+  };
+  const clear = (x: number, z: number, own: number): boolean => {
+    if (others.at(x, z).some((s) => s.owner !== own && distanceToSegment(x, z, s.x0, s.z0, s.x1, s.z1) < s.half)) return false;
+    if (nearTrunk(x, z)) return false;
+    for (const o of outlines.at(x, z)) {
+      if (x < o.minX || x > o.maxX || z < o.minZ || z > o.maxZ) continue;
+      o.ring ??= footprint([...o.p]);
+      if (pointInRing([x, z], o.ring) || distanceToRing([x, z], o.ring) < CLEARANCE.building) return false;
+    }
+    return true;
+  };
+
+  const lights: StreetLight[] = [];
+  map.roads.forEach((road, index) => {
+    if (road.k !== 'major' && road.k !== 'minor') return;
+    const every = SPACING[road.k];
+    let carry = every / 2, flip = 1;
+    const p = road.p;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const ax = p[i], az = p[i + 1], bx = p[i + 2], bz = p[i + 3];
+      const length = Math.hypot(bx - ax, bz - az);
+      if (length < 0.01) continue;
+      const dx = (bx - ax) / length, dz = (bz - az) / length;
+      const nx = -dz, nz = dx;
+      for (let s = carry; s < length; s += every) {
+        // Alternate sides of the street, like real street lights.
+        const side = flip;
+        flip = -flip;
+        const light = lightBeside(road, ax + dx * s, az + dz * s, dx, dz, nx * side, nz * side, (x, z) => clear(x, z, index));
+        if (light && !own?.covers(road, light.x)) lights.push(light);
+      }
+      carry = (carry - length) % every;
+      if (carry < 0) carry += every;
+    }
+  });
+  return lights;
+}
+
+/**
+ * The light beside a street at (x, z) on its middle line, on the side (ox, oz) points to: its pole
+ * behind the curb, moved along the street (dx, dz) to the nearest clear spot, and its glow at the
+ * end of the arm. A bridge's lights keep their glow over the railing, with no pole.
+ */
+function lightBeside(road: MapRoad, x: number, z: number, dx: number, dz: number, ox: number, oz: number, clear: (x: number, z: number) => boolean): StreetLight | null {
+  if (road.b) return { x: x + ox * (road.w / 2 + 1.5), z: z + oz * (road.w / 2 + 1.5), pole: null };
+  const out = road.w / 2 + CURB_WIDTH + POLE_BEHIND_CURB;
+  for (const along of NUDGES) {
+    const px = x + dx * along + ox * out, pz = z + dz * along + oz * out;
+    if (!clear(px, pz)) continue;
+    // The arm reaches back towards the street.
+    return { x: px - ox * ARM_REACH, z: pz - oz * ARM_REACH, pole: { x: px, z: pz, heading: Math.atan2(-ox, -oz) } };
+  }
+  return null;
+}
+
+/** The survey's trees (five numbers each: x, z, height, radius, evergreen) as trunks on the map. */
+export function trunksOf(numbers: readonly number[]): { x: number; z: number }[] {
+  const trunks: { x: number; z: number }[] = [];
+  for (let i = 0; i + 4 < numbers.length; i += 5) trunks.push({ x: numbers[i], z: numbers[i + 1] });
+  return trunks;
+}
+
+const POLE = '#7a5a40';
+const POLE_TOP = '#6a4c36';
+const METAL = '#9a9ea2';
+const HEAD = '#b7bbbd';
+const LENS = '#f3eedf';
+
+/** The pole, its arm and the lamp head, standing on the ground at the origin with the arm out along +z. */
+export function streetLightShape(): THREE.BufferGeometry {
+  const part = new Part();
+  // A tapered wooden pole, with a dark cap on top.
+  part.add(new THREE.CylinderGeometry(0.12, 0.16, 8.4, 8).translate(0, 4.2, 0), POLE);
+  part.add(new THREE.ConeGeometry(0.13, 0.16, 8).translate(0, 8.48, 0), POLE_TOP);
+  // The arm: a bracket on the pole, a gently rising pipe out over the street, and a brace under it.
+  part.add(box(0.16, 0.34, 0.14, 0, 7.05, 0.15), METAL);
+  const pipe = new THREE.CylinderGeometry(0.045, 0.05, ARM_REACH, 6).rotateX(Math.PI / 2 - 0.08);
+  part.add(pipe.translate(0, 7.25 + Math.sin(0.08) * ARM_REACH / 2, ARM_REACH / 2), METAL);
+  const brace = new THREE.CylinderGeometry(0.03, 0.03, 0.95, 5).rotateX(Math.PI / 2 - 0.75);
+  part.add(brace.translate(0, 6.95, 0.38), METAL);
+  // The lamp head: a rounded shell, longer than it is wide, tipped a little up at its far end.
+  const head = new THREE.SphereGeometry(0.38, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.62, 0.55, 1.15);
+  part.add(head.rotateX(-0.06).translate(0, LENS_HEIGHT + 0.08 + Math.sin(0.08) * ARM_REACH, ARM_REACH - 0.05), HEAD);
+  return part.finish(8.5);
+}
+
+/** The lamp head's lens, underneath it: it lights up warm after dark. */
+export function lensShape(): THREE.BufferGeometry {
+  return new THREE.CylinderGeometry(0.2, 0.23, 0.06, 10).scale(1, 1, 1.7).translate(0, LENS_HEIGHT + 0.05 + Math.sin(0.08) * ARM_REACH, ARM_REACH - 0.05);
+}
+
+/** Every light's pole, arm and head as one instanced mesh, and their lenses as another. */
+export function buildStreetLightPoles(lights: readonly StreetLight[], groundAt: (x: number, z: number) => number): THREE.Group {
+  const poles = lights.flatMap((l) => (l.pole ? [l.pole] : []));
+  const matrices = poles.map(({ x, z, heading }) => new THREE.Matrix4().compose(
+    new THREE.Vector3(x, groundAt(x, z), z),
+    new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), heading),
+    new THREE.Vector3(1, 1, 1),
+  ));
+  const group = new THREE.Group();
+  group.name = 'street-light-poles';
+  const painted = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  paintedFinish(painted);
+  const lens = new THREE.MeshLambertMaterial({ color: LENS, flatShading: true });
+  patchShader(lens, 'street-light-lens', (shader) => {
+    shader.uniforms.uLensNight = NIGHT_UNIFORM;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uLensNight;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.82, 0.55) * uLensNight;');
+  });
+  for (const [geometry, material, name, shadows] of [
+    [streetLightShape(), painted, 'street-light-pole', true],
+    [lensShape(), lens, 'street-light-lens', false],
+  ] as const) {
+    const mesh = new THREE.InstancedMesh(geometry, material, matrices.length);
+    matrices.forEach((m, k) => mesh.setMatrixAt(k, m));
+    mesh.name = name;
+    mesh.castShadow = shadows;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  return group;
+}
