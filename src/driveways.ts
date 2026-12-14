@@ -4,9 +4,11 @@ import { CURB_WIDTH } from './curbs';
 import type { MapBuilding, MapRoad } from './data';
 import { frontWall, pointInRing, streetFinder } from './houseKit';
 import { distanceToSegment, SpatialGrid, stretchGrid } from './lines';
+import { densify, stripOnGround } from './ribbons';
 import { SNOW_UNIFORM } from './seasons';
 import { patchShader } from './shaderPatch';
 import { paintedFinish } from './storybook';
+import type { Terrain } from './terrain';
 
 /**
  * Driveways for the storybook houses. OpenStreetMap has only a hundred or so of
@@ -235,29 +237,24 @@ const SLAB = 3;
 /** Points down a driveway's length are no further apart than this, so it follows the ground. */
 const FOLLOW = 1.5;
 
-/** All the driveways as one surface, following the ground. */
-export function drivewayGeometry(driveways: readonly Driveway[], groundAt: (x: number, z: number) => number): THREE.BufferGeometry {
+/**
+ * All the driveways as one surface, hugging the ground the way the streets and front walks do:
+ * rows of points across each one too, and lifted over any fold in the ground between them, so
+ * the grass can't poke up through the middle of a driveway.
+ */
+export function drivewayGeometry(driveways: readonly Driveway[], terrain: Terrain): THREE.BufferGeometry {
   const positions: number[] = [], uvs: number[] = [], indices: number[] = [];
   for (const way of driveways) {
-    const length = Math.hypot(way.x1 - way.x0, way.z1 - way.z0);
-    const fx = (way.x1 - way.x0) / length, fz = (way.z1 - way.z0) / length;
-    const sx = -fz * (DRIVEWAY_WIDTH / 2), sz = fx * (DRIVEWAY_WIDTH / 2);
-    const steps = Math.max(1, Math.ceil(length / FOLLOW));
-    const first = positions.length / 3;
-    for (let s = 0; s <= steps; s++) {
-      const t = (s / steps) * length;
-      const x = way.x0 + fx * t, z = way.z0 + fz * t;
-      for (const [side, u] of [[-1, 0], [1, 1]] as const) {
-        const px = x + sx * side, pz = z + sz * side;
-        positions.push(px, groundAt(px, pz) + LIFT, pz);
-        uvs.push(u, t / SLAB);
-      }
-      if (s > 0) {
-        const a = first + (s - 1) * 2;
-        // Wound to face up.
-        indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-      }
+    const line = densify([way.x0, way.z0, way.x1, way.z1], Math.min(FOLLOW, terrain.step / 2));
+    const strip = stripOnGround(terrain, line, DRIVEWAY_WIDTH);
+    const start = positions.length / 3;
+    for (let v = 0; v < strip.xs.length; v++) {
+      const i = Math.floor(v / strip.rows), r = v % strip.rows;
+      const along = Math.hypot(line[i * 2] - line[0], line[i * 2 + 1] - line[1]);
+      positions.push(strip.xs[v], strip.ys[v] + LIFT, strip.zs[v]);
+      uvs.push(r / (strip.rows - 1), along / SLAB);
     }
+    for (const t of strip.triangles) indices.push(start + t);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -294,7 +291,7 @@ export function paintDrivewaySlab(ctx: CanvasRenderingContext2D, size: number): 
 }
 
 /** The driveways, ready to add to the scene. */
-export function buildDriveways(driveways: readonly Driveway[], groundAt: (x: number, z: number) => number, maxAnisotropy = 1): THREE.Mesh {
+export function buildDriveways(driveways: readonly Driveway[], terrain: Terrain, maxAnisotropy = 1): THREE.Mesh {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   paintDrivewaySlab(canvas.getContext('2d')!, 128);
@@ -310,7 +307,7 @@ export function buildDriveways(driveways: readonly Driveway[], groundAt: (x: num
       .replace('#include <common>', '#include <common>\nuniform float uDrivewaySnow;')
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.99), uDrivewaySnow * 0.6);');
   });
-  const mesh = new THREE.Mesh(drivewayGeometry(driveways, groundAt), material);
+  const mesh = new THREE.Mesh(drivewayGeometry(driveways, terrain), material);
   mesh.name = 'driveways';
   return mesh;
 }

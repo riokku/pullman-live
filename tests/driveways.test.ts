@@ -6,6 +6,7 @@ import { CURB_WIDTH } from '../src/curbs';
 import { CLEAR_OF_TRUNKS, DRIVEWAY_WIDTH, FROM_HOUSE, FURTHEST_BACK, LONGEST, drivewayGeometry, drivewayPlaces, fromSurvey, type Driveway } from '../src/driveways';
 import { distanceToRing, pointInRing } from '../src/houseKit';
 import { distanceToSegment } from '../src/lines';
+import type { Terrain } from '../src/terrain';
 
 const read = (file: string) => JSON.parse(readFileSync(new URL(`../public/data/${file}`, import.meta.url), 'utf8'));
 const map = read('map.json') as { roads: MapRoad[]; buildings: MapBuilding[] };
@@ -101,11 +102,22 @@ describe('driveways', () => {
 
   it('are a surface that faces up and follows the ground', () => {
     const some = driveways.slice(0, 50);
-    const geometry = drivewayGeometry(some, (x, z) => 100 + x * 0.01 + z * 0.002);
+    const slope = { step: 2, heightAt: (x: number, z: number) => 100 + x * 0.01 + z * 0.002 } as unknown as Terrain;
+    const geometry = drivewayGeometry(some, slope);
     const normal = geometry.getAttribute('normal'), position = geometry.getAttribute('position');
     for (let i = 0; i < normal.count; i++) {
       expect(normal.getY(i)).toBeGreaterThan(0.9);
       expect(position.getY(i)).toBeCloseTo(100 + position.getX(i) * 0.01 + position.getZ(i) * 0.002 + 0.05, 2);
     }
+  });
+
+  it('stay over a ridge in the ground between their edges', () => {
+    // A driveway running north along x = 0, over a ground that rises 0.4 m to a ridge along its middle.
+    const ridge = { step: 2, heightAt: (x: number) => 10 + Math.max(0, 0.4 - Math.abs(x) * 0.4) } as unknown as Terrain;
+    const position = drivewayGeometry([{ x0: 0, z0: 0, x1: 0, z1: 10 }], ridge).getAttribute('position');
+    // The surface over the middle of the driveway clears the ridge.
+    const middle = Array.from({ length: position.count }, (_, i) => i).filter((i) => Math.abs(position.getX(i)) < 0.01);
+    expect(middle.length).toBeGreaterThan(0);
+    for (const i of middle) expect(position.getY(i)).toBeGreaterThan(10.4);
   });
 });
