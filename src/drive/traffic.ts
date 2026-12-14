@@ -10,6 +10,7 @@
  * The rules live here; `ambient.ts` moves the cars. 1 unit = 1 m, time in seconds.
  */
 
+import type { Startle } from './dodge';
 import type { Circle } from './obstacles';
 
 /** Part of a traffic car or bus to bump into, and which vehicle it belongs to. */
@@ -296,6 +297,8 @@ export interface ReactiveTraffic {
   takeHonks(): Honk[];
   /** Where the people out walking are: x, y, z, heading and size (0 when hidden), five numbers each, so they can call out to you. */
   readonly peopleSpots?: Float32Array;
+  /** People who jumped clear of your car, or were bumped by it, since last asked (see `dodge.ts`). */
+  takeStartles?(): Startle[];
 }
 
 /**

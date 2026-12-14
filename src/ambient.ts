@@ -12,6 +12,7 @@ import { ALONGSIDE, BACK_IN_AHEAD, GIVE_UP_WITHIN, HURRIED_SHARE, HURRIED_SPEED,
 import type { Terrain } from './terrain';
 import { driverFrom, freshShove, giveWay, knockOn, press, reactTo, settle, settled, shaken, type Crash, type Driver, type Honk, type PlayerCar, type ReactiveTraffic, type Shove } from './drive/traffic';
 import { paintedFinish } from './storybook';
+import { canBeBumped, dodged, dodgePose, sizeUp, type Dodge, type Pose, type Startle } from './drive/dodge';
 
 /** A network of lines to wander along, joined where they share a point. */
 class Network {
@@ -97,7 +98,15 @@ interface Walker {
   dozy: boolean;
   /** gone for now (somewhere else in town): not shown, until it's needed around the view again */
   away: boolean;
+  /** jumping clear of the car you drive, or bumped by it (the people; see `dodge.ts`) */
+  dodge?: Dodge;
+  /** the way they face (radians), turning smoothly as they dodge */
+  facing: number;
+  /** how far from their path the dodge had them last frame (metres, x and z) */
+  dox: number;
+  doz: number;
 }
+
 
 /** Only cars this close to the car you drive react to it (metres)... */
 const REACT_WITHIN = 40;
@@ -164,6 +173,14 @@ class Wanderers {
   decks: BridgeDecks | null = null;
   /** Whether they lean with the slope of the land (the cars do; people stand up straight). */
   tilt = false;
+  /** Whether they get out of the way of the car you drive (the people do; see `dodge.ts`). */
+  dodgeCars = false;
+  /** The car you're driving, while you drive, for the people to get out of the way of (they don't react to it as the traffic does). */
+  carToDodge: PlayerCar | null = null;
+  private startles: Startle[] = [];
+  private readonly pose: Pose = { ox: 0, oz: 0, up: 0, tip: 0, face: null, stamp: 0 };
+  private readonly tipAxis = new THREE.Vector3();
+  private readonly tipQ = new THREE.Quaternion();
   /** where each one is: x, y, z, heading and size (0 when hidden), five numbers each */
   readonly spots: Float32Array;
   /** whether each one is braking (1) or not (0), for its brake lights */
@@ -213,7 +230,7 @@ class Wanderers {
       const w: Walker = {
         from, to, along: 0, length: 0, speed: speed[0] + this.rand() * (speed[1] - speed[0]), heading: 0, age: 1,
         pace: 1, aside: 0, drifted: 0, driftTurn: 0, across: 0, acrossTurn: 0, passLimit: Infinity, honkAfter: 0, pitch: 0.85 + this.rand() * 0.3, dozy: false, away: true,
-        driver: driverFrom(this.rand()), noticing: 0, braking: false,
+        driver: driverFrom(this.rand()), noticing: 0, braking: false, facing: 0, dox: 0, doz: 0,
       };
       this.startEdge(w, from, to);
       w.along = this.rand() * w.length;
@@ -353,6 +370,8 @@ class Wanderers {
     w.drifted = 0;
     w.driftTurn = 0;
     w.shove = undefined;
+    w.dodge = undefined;
+    w.dox = w.doz = 0;
     w.away = false;
   }
 
@@ -380,9 +399,12 @@ class Wanderers {
       if (w.away && i < shown && arrivals > 0) { this.arrive(w); arrivals--; }
       if (w.away || i >= shown) { this.hide(i); return; }
       w.age += dt;
-      w.along += w.speed * w.pace * dt;
-      if (this.wheels) this.turnWheels(i, w.speed * w.pace * dt);
-      if (this.walking) this.takeSteps(i, w.speed * w.pace, dt);
+      // Dodging the car you drive, they stop going along their path until they're back on it.
+      if (this.dodgeCars) this.watchForCar(w, i, i < shown, dt);
+      const going = w.dodge ? 0 : w.speed * w.pace;
+      w.along += going * dt;
+      if (this.wheels) this.turnWheels(i, going * dt);
+      if (this.walking && !w.dodge) this.takeSteps(i, going, dt);
       while (w.along >= w.length) {
         const left = w.along - w.length;
         // Over the number wanted around the view, one well out from the middle leaves at a quiet corner.
@@ -415,17 +437,39 @@ class Wanderers {
       w.heading += turn * Math.min(1, dt * 6);
       this.react(w, i, i < shown, ax + (bx - ax) * t - dz * right, az + (bz - az) * t + dx * right, dt);
       if (this.brakeLamps) this.showBraking(i, w.braking);
-      const x = ax + (bx - ax) * t - dz * right + (w.shove?.ox ?? 0);
-      const z = az + (bz - az) * t + dx * right + (w.shove?.oz ?? 0);
-      const heading = w.heading + (w.shove?.turn ?? 0) + w.driftTurn + w.acrossTurn;
+      let x = ax + (bx - ax) * t - dz * right + (w.shove?.ox ?? 0);
+      let z = az + (bz - az) * t + dx * right + (w.shove?.oz ?? 0);
+      let heading = w.heading + (w.shove?.turn ?? 0) + w.driftTurn + w.acrossTurn;
+      let up = 0, tip = 0;
+      if (w.dodge) {
+        const pose = dodgePose(w.dodge, this.pose);
+        x += pose.ox;
+        z += pose.oz;
+        up = pose.up;
+        tip = pose.tip;
+        // They turn to face you (or the way they jump) quickly, but not in a blink.
+        const wanted = pose.face ?? heading;
+        w.facing += Math.atan2(Math.sin(wanted - w.facing), Math.cos(wanted - w.facing)) * Math.min(1, dt * 14);
+        heading = w.facing;
+        if (this.walking) this.dodgeSteps(i, pose, Math.hypot(pose.ox - w.dox, pose.oz - w.doz), dt);
+        w.dox = pose.ox;
+        w.doz = pose.oz;
+      } else {
+        w.facing = heading;
+      }
       // Where they were, to tell crossing a bridge from passing under it.
       const was = this.spots[i * 5 + 1] - this.lift;
       if (this.tilt && i < shown) {
         const ground = tiltOnGround((gx, gz) => this.groundAt(gx, gz, was), x, z, Math.sin(heading), Math.cos(heading), CAR_HALF_LENGTH, CAR_HALF_WIDTH, this.q);
         this.p.set(x, ground + this.lift, z);
       } else {
-        this.p.set(x, this.groundAt(x, z, was) + this.lift, z);
+        this.p.set(x, this.groundAt(x, z, was) + this.lift + up, z);
         this.q.setFromAxisAngle(this.up, heading);
+        // Bumped over, they tip back about their feet, away from the car.
+        if (tip > 0 && w.dodge) {
+          this.tipQ.setFromAxisAngle(this.tipAxis.set(w.dodge.dz, 0, -w.dodge.dx), tip);
+          this.q.premultiply(this.tipQ);
+        }
       }
       // New arrivals grow in, rather than popping into view.
       this.s.setScalar(Math.min(1, w.age * 1.5));
@@ -461,6 +505,58 @@ class Wanderers {
     this.steps[i] = (this.steps[i] + (speed * dt / this.strideLength[this.look[i]]) * Math.PI * 2) % (Math.PI * 2);
     const stride = this.meshes[this.look[i]].geometry.getAttribute('stride') as THREE.InstancedBufferAttribute;
     stride.setXY(this.slot[i], this.steps[i], Math.min(1, speed / WALK_FULL_STRIDE));
+  }
+
+  /**
+   * Swings person `i`'s legs and arms while they dodge (see `dodgePose`): legs together in the air
+   * and lying down, stamping on the spot, and walking as they go back to their path (`moved`
+   * metres this frame).
+   */
+  private dodgeSteps(i: number, pose: Pose, moved: number, dt: number): void {
+    if (pose.stamp > 0) {
+      // Quick, short stamps.
+      this.steps[i] = (this.steps[i] + dt * STAMPS_PER_SECOND * Math.PI * 2) % (Math.PI * 2);
+      const stride = this.meshes[this.look[i]].geometry.getAttribute('stride') as THREE.InstancedBufferAttribute;
+      stride.setXY(this.slot[i], this.steps[i], 0.45 * pose.stamp);
+    } else if (pose.face === null) {
+      this.takeSteps(i, dt > 0 ? moved / dt : 0, dt);
+    } else {
+      const stride = this.meshes[this.look[i]].geometry.getAttribute('stride') as THREE.InstancedBufferAttribute;
+      stride.setXY(this.slot[i], this.steps[i], 0);
+    }
+  }
+
+  /**
+   * Person `i` keeps an eye out for the car you drive: if it's coming at them they jump clear, or
+   * get bumped if it's too fast (see `sizeUp`); either way they walk back to their path after.
+   */
+  private watchForCar(w: Walker, i: number, shown: boolean, dt: number): void {
+    if (w.dodge) {
+      w.dodge.age += dt;
+      if (dodged(w.dodge)) {
+        w.dodge = undefined;
+        w.dox = w.doz = 0;
+      }
+    }
+    const player = this.carToDodge, o = i * 5;
+    if (!player || !shown || this.spots[o + 4] <= 0 || (w.dodge && !canBeBumped(w.dodge))) return;
+    const x = this.spots[o], z = this.spots[o + 2];
+    if (Math.abs(x - player.x) > NOTICE_CARS_WITHIN || Math.abs(z - player.z) > NOTICE_CARS_WITHIN) return;
+    const dodge = sizeUp(x, z, player, this.rand());
+    // Already out of the way, they only notice a car if it bumps them.
+    if (!dodge || (w.dodge && dodge.kind !== 'bump')) return;
+    // (A bump while dodging starts from wherever they've got to.)
+    dodge.bx = w.dox;
+    dodge.bz = w.doz;
+    w.dodge = dodge;
+    this.startles.push({ who: i, kind: dodge.kind, x, y: this.spots[o + 1], z });
+  }
+
+  /** Who has jumped clear of the car you drive, or been bumped by it, since last asked. */
+  takeStartles(): Startle[] {
+    const startles = this.startles;
+    this.startles = [];
+    return startles;
   }
 
   /** Lights car `i`'s tail lamps, or not. */
@@ -889,6 +985,11 @@ class CarLights {
 const MAIN_ROAD_PREFERRED = 2;
 
 const CAR_COLOURS = ['#d9d9d9', '#f4f4f4', '#2f3338', '#7d8590', '#a8323e', '#2d5fa8', '#6d7f56', '#c9a24b', '#4a4f57'];
+/** People keep an eye out for the car you drive within this far (metres, east-west and north-south). */
+const NOTICE_CARS_WITHIN = 14;
+/** Stamping their feet at you, people stamp this many times a second. */
+const STAMPS_PER_SECOND = 2.4;
+
 /** How far above the ground cars and people are drawn. */
 const CAR_LIFT = 0.3;
 const PERSON_LIFT = 0.05;
@@ -927,6 +1028,7 @@ export class AmbientLife implements ReactiveTraffic {
     // The storybook people (see `peopleKit.ts`), each look in its own clothes, walking.
     this.people = new Wanderers(pathNet, buildPeople(), CLOTHES, light ? 80 : 190, [1.0, 1.6], 0.6, PERSON_LIFT, terrain);
     this.people.walk();
+    this.people.dodgeCars = true;
     this.group.add(this.cars.group, this.people.group);
     this.lights = new CarLights(carCount);
     this.group.add(this.lights.points);
@@ -966,6 +1068,11 @@ export class AmbientLife implements ReactiveTraffic {
 
   watch(player: PlayerCar | null): void {
     this.cars.player = player;
+    this.people.carToDodge = player;
+  }
+
+  takeStartles(): Startle[] {
+    return this.people.takeStartles();
   }
 
   shove(car: number, crash: Crash): void {
