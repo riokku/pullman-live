@@ -215,7 +215,7 @@ function centroid(geometry) {
 }
 
 const osm = await loadOsm();
-const roads = [], buildings = [], areas = [], waterways = [], rails = [], places = [], barriers = [], crossings = [], stops = [];
+const roads = [], buildings = [], areas = [], waterways = [], rails = [], places = [], barriers = [], crossings = [], stops = [], playgrounds = [];
 
 for (const el of osm.elements) {
   const tags = el.tags ?? {};
@@ -283,10 +283,12 @@ for (const el of osm.elements) {
     const g = el.geometry;
     const closed = g.length > 3 && g[0].lat === g[g.length - 1].lat && g[0].lon === g[g.length - 1].lon;
     if (kind && closed) areas.push({ k: kind, p: flatPoints(g) });
+    // Playgrounds stay parks (grass, trees), and are also listed on their own for their wood chips and play equipment.
+    if (tags.leisure === 'playground' && closed) playgrounds.push(flatPoints(g));
   }
 }
 
 await mkdir('public/data', { recursive: true });
-const out = { attribution: '© OpenStreetMap contributors', roads, buildings, areas, waterways, rails, places, barriers, crossings, stops };
+const out = { attribution: '© OpenStreetMap contributors', roads, buildings, areas, waterways, rails, places, barriers, crossings, stops, playgrounds };
 await writeFile('public/data/map.json', JSON.stringify(out));
-console.log(`crossings ${crossings.length}, stop signs ${stops.length / 2}, roads ${roads.length}, buildings ${buildings.length}, areas ${areas.length}, waterways ${waterways.length}, rails ${rails.length}, places ${places.length}, barriers ${barriers.length}`);
+console.log(`crossings ${crossings.length}, stop signs ${stops.length / 2}, roads ${roads.length}, buildings ${buildings.length}, areas ${areas.length}, waterways ${waterways.length}, rails ${rails.length}, places ${places.length}, barriers ${barriers.length}, playgrounds ${playgrounds.length}`);

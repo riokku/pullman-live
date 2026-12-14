@@ -6,6 +6,7 @@ import { buildBuildings } from './buildings';
 import { loadJson, type MapData, type TransitData } from './data';
 import { GroundPainter } from './ground';
 import { buildDriveways, drivewayPlaces, fromSurvey } from './driveways';
+import { buildPlaygrounds, playgroundPieces, playgroundTest } from './playgrounds';
 import { buildFrontWalks, frontWalkPlaces } from './frontWalks';
 import { PALETTE } from './palette';
 import { PlacePins } from './places';
@@ -189,7 +190,9 @@ async function start(): Promise<void> {
   const water = buildWaterways(map, terrain, QUALITY.brush);
   scene.add(water.group);
   // The bushes and hedges the survey found in yards, parks and along the draws.
-  const bushes = plantBushes(bushSpots(bushData, (x, z) => terrain.heightAt(x, z)), ground, QUALITY.bushes);
+  // (Not those in a playground, which are its play equipment.)
+  const inPlayground = playgroundTest(map.playgrounds ?? []);
+  const bushes = plantBushes(bushSpots(bushData, (x, z) => terrain.heightAt(x, z)).filter((b) => !inPlayground(b.x, b.z)), ground, QUALITY.bushes);
   scene.add(bushes.group);
   const seasons = new Seasons([...forest.kinds, water.brush, ...bushes.kinds], terrainMesh.material as THREE.MeshLambertMaterial, countryside.material as THREE.MeshLambertMaterial);
   seasons.apply(seasonFor(new Date()), false);
@@ -266,6 +269,16 @@ async function start(): Promise<void> {
       const driveways = buildDriveways(places, groundAt, renderer.capabilities.getMaxAnisotropy());
       driveways.receiveShadow = QUALITY.sunShadows;
       scene.add(driveways);
+    },
+    () => {
+      // Play towers with slides, swing sets and spring riders in the parks' and schools' playgrounds.
+      const surveyed = (n: readonly number[]) => Array.from({ length: Math.floor(n.length / 5) }, (_, i) => ({ x: n[i * 5], z: n[i * 5 + 1], radius: n[i * 5 + 3] }));
+      const playgrounds = buildPlaygrounds(
+        playgroundPieces(map.playgrounds ?? [], [...surveyed(treeData.trees), ...streetTrees], surveyed(bushData.bushes), map.roads, map.buildings),
+        map.playgrounds ?? [], groundAt,
+      );
+      playgrounds.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
+      scene.add(playgrounds);
     },
     () => {
       // Cars and people out and about (just for life; not real data, not clickable).

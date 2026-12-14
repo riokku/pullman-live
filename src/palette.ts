@@ -34,6 +34,8 @@ export const PALETTE = {
   fence: '#b59c7b',
   hedge: '#5f8a4c',
   path: '#e3d3b3',
+  /** a playground's wood chips */
+  woodChips: '#d2b48a',
   /** Warm stone greys rather than blue asphalt, like a painted street (decision 0010). */
   roadMajor: '#76706c',
   roadMinor: '#857e78',
