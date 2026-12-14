@@ -40,11 +40,16 @@ export function furnitureCircles(
 
 const CELL = 16;
 
-/** The street furniture, filed by grid square, so the car only checks what's near it. */
+/** The street furniture (and the street-light poles and play equipment: see `playAndPoles.ts`), filed by grid square, so the car only checks what's near it. */
 export class FurnitureIndex {
   private readonly grid = new Map<string, Circle[]>();
 
-  constructor(circles: readonly Circle[]) {
+  constructor(circles: readonly Circle[] = []) {
+    this.add(circles);
+  }
+
+  /** Files more things to bump off: the playgrounds' equipment, say, once it has been placed. */
+  add(circles: readonly Circle[]): void {
     for (const c of circles) {
       const key = `${Math.floor(c.x / CELL)},${Math.floor(c.z / CELL)}`;
       const list = this.grid.get(key);

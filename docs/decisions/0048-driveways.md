@@ -16,7 +16,7 @@ Chris asked for the neighbourhoods across town to be polished overnight: houses,
 ## Consequences
 
 - The neighbourhoods read as lived-in streets, with a way from each street to most houses, as in the photos.
-- The spots are approximate. A real driveway may be on the other side of the house, or be gravel or asphalt; changing one means changing the rule, not a list.
+- The spots are approximate. A real driveway may be on the other side of the house; changing one means changing the rule, not a list. Driveways are now concrete, asphalt or gravel (decision 0055).
 - About 40% of the buildings drawn as storybook houses have no driveway: garages and sheds, houses set far back from a street or not facing one, and houses with trees, bushes or other buildings on both sides.
 - A driveway that runs up to the front wall meets a garage door there where the wall has room for one (decision 0056).
 - Drive mode's cars drive over the driveways like the rest of the ground.

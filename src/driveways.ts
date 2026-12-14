@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { footprint, isStorybookHouse } from './buildings';
-import { CURB_WIDTH } from './curbs';
+import { CURB_WIDTH, type StreetSides } from './curbs';
 import type { MapBuilding, MapRoad } from './data';
 import { frontWall, pointInRing, streetFinder } from './houseKit';
 import { distanceToSegment, SpatialGrid, stretchGrid } from './lines';
+import { hashString, seededRandom } from './random';
 import { densify, stripOnGround } from './ribbons';
 import { SNOW_UNIFORM } from './seasons';
 import { patchShader } from './shaderPatch';
@@ -19,12 +20,41 @@ import type { Terrain } from './terrain';
  * See docs/decisions/0048-driveways.md.
  */
 
+/** What a driveway is made of. */
+export type DrivewaySurface = 'concrete' | 'asphalt' | 'gravel';
+
 /**
- * A driveway's centre line: from its far end beside the house (x0, z0) to the curb (x1, z1). One
- * that runs up to the front wall, where a garage would be, also has that wall (its two corners, in
- * the house outline's anticlockwise order).
+ * A driveway's centre line: from its far end beside the house (x0, z0) to the curb (x1, z1),
+ * and what it's made of (concrete if not given). One that runs up to the front wall, where a
+ * garage would be, also has that wall (its two corners, in the house outline's anticlockwise order).
  */
-export interface Driveway { x0: number; z0: number; x1: number; z1: number; garageWall?: readonly [number, number, number, number] }
+export interface Driveway {
+  x0: number; z0: number; x1: number; z1: number;
+  surface?: DrivewaySurface;
+  garageWall?: readonly [number, number, number, number];
+}
+
+/**
+ * How often each surface turns up (shares adding to 1): in town mostly concrete with some dark
+ * asphalt; out in the country (off a road with no curb or sidewalk on that side, see `curbs.ts`)
+ * mostly gravel. Chris chose the mix.
+ */
+export const SURFACE_SHARES: Record<'town' | 'country', Record<DrivewaySurface, number>> = {
+  town: { concrete: 0.75, asphalt: 0.25, gravel: 0 },
+  country: { concrete: 0.15, asphalt: 0.25, gravel: 0.6 },
+};
+
+/** What a driveway is made of: picked from `SURFACE_SHARES` by where it meets the curb, the same on every visit. */
+export function drivewaySurface(way: Pick<Driveway, 'x1' | 'z1'>, country: boolean): DrivewaySurface {
+  const pick = seededRandom(hashString(`driveway:${Math.round(way.x1)},${Math.round(way.z1)}`))();
+  const shares = SURFACE_SHARES[country ? 'country' : 'town'];
+  let sum = 0;
+  for (const surface of ['concrete', 'asphalt', 'gravel'] as const) {
+    sum += shares[surface];
+    if (pick < sum) return surface;
+  }
+  return 'concrete';
+}
 
 /** A driveway is this wide (metres)... */
 export const DRIVEWAY_WIDTH = 3;
@@ -75,14 +105,18 @@ interface Outline { ring: [number, number][]; minX: number; minZ: number; maxX: 
  *
  * @param trees trunks (from the lidar survey and the street trees)
  * @param bushes the survey's bushes, each with its radius
+ * @param sides each road's sides (as `streetSides` gives them, one per road): a driveway off a side
+ *   with no curb or sidewalk is out in the country, and more likely gravel. Without them, all are in town.
  */
 export function drivewayPlaces(
   buildings: readonly MapBuilding[],
   roads: readonly MapRoad[],
   trees: readonly { x: number; z: number }[],
   bushes: readonly { x: number; z: number; radius: number }[],
+  sides: readonly (StreetSides | null)[] = [],
 ): Driveway[] {
-  const streetRoads = roads.filter((r) => r.k === 'minor' || r.k === 'major');
+  const streetIndex = roads.flatMap((r, i) => (r.k === 'minor' || r.k === 'major' ? [i] : []));
+  const streetRoads = streetIndex.map((i) => roads[i]);
   const nearestStreet = streetFinder(streetRoads.map((r) => r.p));
   const streets = stretchGrid(streetRoads.map((r, owner) => ({ p: r.p, half: r.w / 2 + CURB_WIDTH, owner })));
   const ways = stretchGrid(roads.flatMap((r, owner) => (r.k === 'service' ? [{ p: r.p, half: r.w / 2 + MAPPED_WAY_IN, owner }] : [])));
@@ -114,9 +148,10 @@ export function drivewayPlaces(
   /**
    * The driveway on the line out of the front wall at (fx, fz) along (nx, nz): out to the curb,
    * and back past the front wall as far as the side yard is clear, between `leastBack` and
-   * `mostBack`. Null if it doesn't reach a street or something's in the way.
+   * `mostBack`, and whether the side of the street it meets is country road (no curb).
+   * Null if it doesn't reach a street or something's in the way.
    */
-  const drivewayFrom = (fx: number, fz: number, nx: number, nz: number, leastBack: number, mostBack: number): Driveway | null => {
+  const drivewayFrom = (fx: number, fz: number, nx: number, nz: number, leastBack: number, mostBack: number): (Driveway & { country: boolean }) | null => {
     const half = DRIVEWAY_WIDTH / 2;
     // Where the driveway could reach, as a box, and what's in it.
     const reach = half + 2;
@@ -162,16 +197,24 @@ export function drivewayPlaces(
     // Out to the curb.
     const near = [...within(streets, 25, minX, minZ, maxX, maxZ)];
     let out = 0;
-    while (!near.some((s) => distanceToSegment(fx + nx * out, fz + nz * out, s.x0, s.z0, s.x1, s.z1) < s.half)) {
+    const meets = () => near.find((s) => distanceToSegment(fx + nx * out, fz + nz * out, s.x0, s.z0, s.x1, s.z1) < s.half);
+    let met = meets();
+    while (!met) {
       out += STEP;
       if (out > LONGEST) return null;
+      met = meets();
     }
+    // Which side of the street it meets: looking along the street, a point to the right of it has
+    // a positive cross product (x east, z south).
+    const right = (met.x1 - met.x0) * (fz + nz * out - met.z0) - (met.z1 - met.z0) * (fx + nx * out - met.x0) > 0;
+    const streetSides = sides[streetIndex[met.owner]];
+    const country = (right ? streetSides?.right : streetSides?.left) === 'n';
     if (out < SHORTEST_OUT || blocked.some(([lo, hi]) => hi >= 0 && lo <= out)) return null;
     // Back along the side of the house, up to the nearest thing behind.
     const behind = blocked.reduce((nearest, [, hi]) => (hi < 0 ? Math.max(nearest, hi) : nearest), -Infinity);
     const back = Math.floor(Math.min(mostBack, -behind - SHORT_OF) / STEP) * STEP;
     if (back < leastBack) return null;
-    return { x0: fx - nx * back, z0: fz - nz * back, x1: fx + nx * out, z1: fz + nz * out };
+    return { x0: fx - nx * back, z0: fz - nz * back, x1: fx + nx * out, z1: fz + nz * out, country };
   };
 
   const driveways: Driveway[] = [];
@@ -209,7 +252,9 @@ export function drivewayPlaces(
       const samples = alongDriveway(way);
       if (samples.some(([x, z]) => crowded(x, z))) continue;
       for (const [x, z] of samples) filePlaced(x, z);
-      driveways.push(leastBack > 0 ? way : { ...way, garageWall: [ax, az, bx, bz] });
+      const { country, ...line } = way;
+      const surface = drivewaySurface(way, country);
+      driveways.push(leastBack > 0 ? { ...line, surface } : { ...line, surface, garageWall: [ax, az, bx, bz] });
       break;
     }
   }
@@ -241,14 +286,26 @@ const SLAB = 3;
 /** Points down a driveway's length are no further apart than this, so it follows the ground. */
 const FOLLOW = 1.5;
 
+/** The surfaces, in the order of the driveways' materials (one group of triangles each). */
+export const SURFACES: readonly DrivewaySurface[] = ['concrete', 'asphalt', 'gravel'];
+
 /**
  * All the driveways as one surface, hugging the ground the way the streets and front walks do:
  * rows of points across each one too, and lifted over any fold in the ground between them, so
- * the grass can't poke up through the middle of a driveway.
+ * the grass can't poke up through the middle of a driveway. The concrete ones come first, then
+ * the asphalt, then the gravel, each as a group of triangles with its own material.
  */
 export function drivewayGeometry(driveways: readonly Driveway[], terrain: Terrain): THREE.BufferGeometry {
   const positions: number[] = [], uvs: number[] = [], indices: number[] = [];
-  for (const way of driveways) {
+  const geometry = new THREE.BufferGeometry();
+  const surfaceOf = (way: Driveway) => SURFACES.indexOf(way.surface ?? 'concrete');
+  const sorted = [...driveways].sort((a, b) => surfaceOf(a) - surfaceOf(b));
+  let groupStart = 0;
+  for (const [k, way] of sorted.entries()) {
+    if (k > 0 && surfaceOf(way) !== surfaceOf(sorted[k - 1])) {
+      geometry.addGroup(groupStart, indices.length - groupStart, surfaceOf(sorted[k - 1]));
+      groupStart = indices.length;
+    }
     const line = densify([way.x0, way.z0, way.x1, way.z1], Math.min(FOLLOW, terrain.step / 2));
     const strip = stripOnGround(terrain, line, DRIVEWAY_WIDTH);
     const start = positions.length / 3;
@@ -260,7 +317,7 @@ export function drivewayGeometry(driveways: readonly Driveway[], terrain: Terrai
     }
     for (const t of strip.triangles) indices.push(start + t);
   }
-  const geometry = new THREE.BufferGeometry();
+  if (sorted.length) geometry.addGroup(groupStart, indices.length - groupStart, surfaceOf(sorted[sorted.length - 1]));
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setIndex(indices);
@@ -270,6 +327,10 @@ export function drivewayGeometry(driveways: readonly Driveway[], terrain: Terrai
 
 const CONCRETE = '#ddd6c8';
 const JOINT = '#ada492';
+/** A driveway's asphalt: a little darker than the street's, so it reads as its own. */
+const ASPHALT = '#726c66';
+const GRAVEL = '#b9ac93';
+const GRAVEL_STONES = ['#d6cbb4', '#9d9079', '#8b8170', '#c7b99c'];
 
 /** One slab of driveway concrete, the driveway's width across and `SLAB` metres long: a soft mottle, oil stains down the middle and a joint at its end. */
 export function paintDrivewaySlab(ctx: CanvasRenderingContext2D, size: number): void {
@@ -294,11 +355,84 @@ export function paintDrivewaySlab(ctx: CanvasRenderingContext2D, size: number): 
   ctx.fillRect(0, 0, size, joint);
 }
 
-/** The driveways, ready to add to the scene. */
-export function buildDriveways(driveways: readonly Driveway[], terrain: Terrain, maxAnisotropy = 1): THREE.Mesh {
+/**
+ * One `SLAB`-long stretch of asphalt, the driveway's width across: a soft mottle, a scatter of
+ * paler grit, a darker patch where the cars stand and a thin crack or two. No joints: it's poured in one.
+ */
+export function paintDrivewayAsphalt(ctx: CanvasRenderingContext2D, size: number): void {
+  ctx.fillStyle = ASPHALT;
+  ctx.fillRect(0, 0, size, size);
+  let seed = 23;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let k = 0; k < 70; k++) {
+    ctx.fillStyle = rand() < 0.5 ? 'rgba(255,250,240,0.05)' : 'rgba(30,28,26,0.04)';
+    const r = (0.03 + rand() * 0.08) * size;
+    ctx.beginPath();
+    ctx.ellipse(rand() * size, rand() * size, r * 1.4, r, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Grit, drawn again a tile up and down so it runs on seamlessly into the next stretch.
+  for (let k = 0; k < 220; k++) {
+    ctx.fillStyle = rand() < 0.7 ? 'rgba(210,204,194,0.35)' : 'rgba(40,38,36,0.3)';
+    const x = rand() * size, y = rand() * size, r = Math.max(0.6, size / 220);
+    for (const dy of [-size, 0, size]) ctx.fillRect(x, y + dy, r, r);
+  }
+  ctx.fillStyle = 'rgba(30,26,22,0.06)';
+  ctx.beginPath();
+  ctx.ellipse(size / 2, size / 2, size * 0.2, size * 0.42, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // A hairline crack wandering across.
+  ctx.strokeStyle = 'rgba(35,32,30,0.45)';
+  ctx.lineWidth = Math.max(1, size / 160);
+  ctx.beginPath();
+  let x = size * 0.1, y = size * 0.3;
+  ctx.moveTo(x, y);
+  while (x < size * 0.85) {
+    x += size * (0.05 + rand() * 0.06);
+    y += size * (rand() - 0.45) * 0.08;
+    ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+
+/**
+ * One `SLAB`-long stretch of gravel, the driveway's width across: small stones of a few warm
+ * greys and tans, packed darker and smoother along two wheel tracks. Stones are drawn again a
+ * tile up and down so it runs on seamlessly into the next stretch.
+ */
+export function paintDrivewayGravel(ctx: CanvasRenderingContext2D, size: number): void {
+  ctx.fillStyle = GRAVEL;
+  ctx.fillRect(0, 0, size, size);
+  let seed = 37;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  // The wheel tracks, a quarter of the way in from each side.
+  ctx.fillStyle = 'rgba(110,98,80,0.16)';
+  for (const u of [0.27, 0.73]) ctx.fillRect((u - 0.08) * size, 0, 0.16 * size, size);
+  for (let k = 0; k < 900; k++) {
+    const x = rand() * size, y = rand() * size;
+    const inTrack = Math.abs(x / size - 0.27) < 0.07 || Math.abs(x / size - 0.73) < 0.07;
+    if (inTrack && rand() < 0.6) continue;
+    ctx.fillStyle = GRAVEL_STONES[Math.floor(rand() * GRAVEL_STONES.length)];
+    const r = size * (0.006 + rand() * 0.01);
+    for (const dy of [-size, 0, size]) {
+      ctx.beginPath();
+      ctx.ellipse(x, y + dy, r * 1.3, r, rand() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+const PAINTERS: Record<DrivewaySurface, (ctx: CanvasRenderingContext2D, size: number) => void> = {
+  concrete: paintDrivewaySlab,
+  asphalt: paintDrivewayAsphalt,
+  gravel: paintDrivewayGravel,
+};
+
+/** A surface's material: its painted texture, the storybook brush strokes, and snow settling on it in winter. */
+function surfaceMaterial(surface: DrivewaySurface, maxAnisotropy: number): THREE.MeshLambertMaterial {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
-  paintDrivewaySlab(canvas.getContext('2d')!, 128);
+  PAINTERS[surface](canvas.getContext('2d')!, 128);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
@@ -311,7 +445,13 @@ export function buildDriveways(driveways: readonly Driveway[], terrain: Terrain,
       .replace('#include <common>', '#include <common>\nuniform float uDrivewaySnow;')
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.99), uDrivewaySnow * 0.6);');
   });
-  const mesh = new THREE.Mesh(drivewayGeometry(driveways, terrain), material);
+  return material;
+}
+
+/** The driveways, ready to add to the scene: one surface, with a material for concrete, asphalt and gravel. */
+export function buildDriveways(driveways: readonly Driveway[], terrain: Terrain, maxAnisotropy = 1): THREE.Mesh {
+  const materials = SURFACES.map((surface) => surfaceMaterial(surface, maxAnisotropy));
+  const mesh = new THREE.Mesh(drivewayGeometry(driveways, terrain), materials);
   mesh.name = 'driveways';
   return mesh;
 }
