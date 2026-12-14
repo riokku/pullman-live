@@ -361,12 +361,14 @@ export const LANDMARK_MATCH_DISTANCE = 1;
  * `LANDMARK_MATCH_DISTANCE` of its x and z, or -1 if none is (renamed or reshaped in the map
  * data, so the plain block stays).
  */
-export function landmarkBuildings(buildings: MapBuilding[], landmarks: Landmark[] = LANDMARKS): number[] {
+export function landmarkBuildings(buildings: readonly MapBuilding[], landmarks: Landmark[] = LANDMARKS): number[] {
   const byName = new Map<string, number[]>();
   // Buildings with no name are filed together under '', told apart by where they stand.
   buildings.forEach((b, i) => {
     const name = b.n ?? '';
-    byName.set(name, [...(byName.get(name) ?? []), i]);
+    const filed = byName.get(name);
+    if (filed) filed.push(i);
+    else byName.set(name, [i]);
   });
   return landmarks.map((landmark) => {
     let best = -1, bestDistance = LANDMARK_MATCH_DISTANCE;

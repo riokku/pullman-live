@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { MapBuilding, MapPlace, MapRoad } from './data';
-import { buildHouse, type HouseMesh, distanceToRing, EAVES_OVERHANG, SIDING_COLOURS, FASCIA, inStorybookStreets, planRoof, pointInRing, streetFinder, type RoofPlan } from './houseKit';
+import { buildHouse, type HouseMesh, distanceToRing, EAVES_OVERHANG, SIDING_COLOURS, FASCIA, frontDoor, type FrontDoor, inStorybookStreets, planRoof, pointInRing, streetFinder, type RoofPlan } from './houseKit';
 import { buildOutbuilding, inStorageYard, outbuildingKind } from './outbuildingKit';
 import { blockLights, blockStyle, buildBlock } from './shopKit';
 import { shortStreetName } from './streetNames';
@@ -19,7 +19,12 @@ export interface BuildingLayer {
   ranges: { start: number; count: number }[];
   /** Whether any building is painted with tiles of the shared sheet (the storybook houses), so the sheet must be loaded. */
   usesSheet: boolean;
+  /** The front door of each one-storey storybook house, with its floor's height, for its front step and walk (see frontWalks.ts). */
+  frontDoors: HouseDoor[];
 }
+
+/** A house's front door (see `frontDoor`) and the height of its sill. */
+export interface HouseDoor extends FrontDoor { floor: number }
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -40,6 +45,7 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
   const paintedUv: number[] = [];
   const nearestStreet = streetFinder(roads.filter((r) => r.k === 'minor' || r.k === 'major').map((r) => r.p));
   const owners: number[] = [];
+  const frontDoors: HouseDoor[] = [];
   const ranges: BuildingLayer['ranges'] = [];
   const wall = new THREE.Color(), wallDark = new THREE.Color(), roof = new THREE.Color();
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
@@ -126,11 +132,14 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
       // Storybook apartment buildings take the houses' bolder roofs, not the plain map's greys.
       if (inComplex || isStorybookApartments(building, shops.has(index))) roof.setStyle(ROOF_COLOURS.house[(seed >>> 8) % ROOF_COLOURS.house.length]);
       const centre = ring.reduce<[number, number]>((sum, [x, z]) => [sum[0] + x / ring.length, sum[1] + z / ring.length], [0, 0]);
+      const street = nearestStreet(centre);
       const house = buildHouse({
         ring, plan, base, floor: maxGround + HOUSE_FLOOR, eaves, seed,
         wall: [wall.r, wall.g, wall.b], roof: [roof.r, roof.g, roof.b],
-        street: nearestStreet(centre), storeys,
+        street, storeys,
       });
+      const door = storeys === 1 && isStorybookHouse(building, ring) ? frontDoor(ring, street) : null;
+      if (door) frontDoors.push({ ...door, floor: maxGround + HOUSE_FLOOR });
       addPainted(house);
       return;
     }
@@ -188,7 +197,7 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
   paintedFinish(material);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'buildings';
-  return { mesh, triangleOwner: new Uint32Array(owners), ranges, usesSheet: painted.some((mark) => mark > 0) };
+  return { mesh, triangleOwner: new Uint32Array(owners), ranges, usesSheet: painted.some((mark) => mark > 0), frontDoors };
 }
 
 /**
