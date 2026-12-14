@@ -29,7 +29,7 @@ const FURTHEST_SHOP = 9;
 /** Where no shop stands anywhere along a stretch, the sidewalk is this wide (metres). */
 const USUAL_WIDTH = 5;
 /** The paving runs this far in under a shop's wall, so no grass shows at its foot. */
-const UNDER_WALL = 0.3;
+export const UNDER_WALL = 0.3;
 /** How far it floats over the ground, to stay clear of the ground painting but under the tree grates (metres). */
 const LIFT = 0.015;
 
@@ -41,6 +41,8 @@ export interface SidewalkPoint {
   along: number;
   /** metres from the curb's face to the outer edge */
   width: number;
+  /** whether a shop's wall stands at the outer edge here (not a gap filled in from the shops either side) */
+  shop: boolean;
 }
 
 /**
@@ -110,7 +112,7 @@ function toPoints(stretch: readonly { x: number; z: number; nx: number; nz: numb
       else width = shopAt(before) + ((shopAt(after) - shopAt(before)) * (i - before)) / (after - before);
     }
     const cx = s.x + s.nx * s.half, cz = s.z + s.nz * s.half;
-    return { curb: [cx, cz], outer: [cx + s.nx * width, cz + s.nz * width], along, width };
+    return { curb: [cx, cz], outer: [cx + s.nx * width, cz + s.nz * width], along, width, shop: s.shop !== null };
   });
 }
 

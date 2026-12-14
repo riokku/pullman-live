@@ -17,7 +17,8 @@ import { BusLayer } from './transit/buses';
 import { plantTrees, reshapeTrees, treeSpots, type TreeData } from './trees';
 import { buildTreeGrates, streetTreePlaces, streetTreeSpots } from './streetTrees';
 import { buildLampPosts, lampPlaces, ownLamps } from './lampPosts';
-import { buildDowntownSidewalks } from './downtownSidewalks';
+import { buildDowntownSidewalks, sidewalkStretches } from './downtownSidewalks';
+import { benchPlaces, buildBenches } from './benches';
 import { treeKind, treeSetting } from './treeKinds';
 import { loadTreeModels } from './treeModels';
 import { buildStopShapes } from './transit/stopKit';
@@ -128,8 +129,13 @@ async function start(): Promise<void> {
   const forest = plantTrees([...treeSpots(treeData, groundAt), ...planted], (t) => (planted.has(t) ? 'maple' : treeKind(t, setting, t.shade)), ground, QUALITY.trees, planted);
   scene.add(forest.group, buildTreeGrates(streetTrees, groundAt));
   // Downtown's lamp posts, with their banners and hanging baskets, between the street trees.
-  const lamps = buildLampPosts(lampPlaces(map.roads, streetTrees), groundAt);
+  const lampSpots = lampPlaces(map.roads, streetTrees);
+  const lamps = buildLampPosts(lampSpots, groundAt);
   scene.add(lamps.group);
+  // Downtown's dark benches, their backs to the shopfronts, facing the street.
+  const benches = buildBenches(benchPlaces(sidewalkStretches(map.roads, map.buildings), streetTrees, lampSpots), groundAt);
+  benches.castShadow = benches.receiveShadow = QUALITY.sunShadows;
+  scene.add(benches);
   // Downtown Main's brick-banded concrete sidewalks, from the curb to the shopfronts.
   const sidewalks = buildDowntownSidewalks(map.roads, map.buildings, groundAt, renderer.capabilities.getMaxAnisotropy());
   sidewalks.receiveShadow = QUALITY.sunShadows;
