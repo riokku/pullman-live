@@ -19,8 +19,12 @@ import type { Terrain } from './terrain';
  * See docs/decisions/0048-driveways.md.
  */
 
-/** A driveway's centre line: from its far end beside the house (x0, z0) to the curb (x1, z1). */
-export interface Driveway { x0: number; z0: number; x1: number; z1: number }
+/**
+ * A driveway's centre line: from its far end beside the house (x0, z0) to the curb (x1, z1). One
+ * that runs up to the front wall, where a garage would be, also has that wall (its two corners, in
+ * the house outline's anticlockwise order).
+ */
+export interface Driveway { x0: number; z0: number; x1: number; z1: number; garageWall?: readonly [number, number, number, number] }
 
 /** A driveway is this wide (metres)... */
 export const DRIVEWAY_WIDTH = 3;
@@ -205,7 +209,7 @@ export function drivewayPlaces(
       const samples = alongDriveway(way);
       if (samples.some(([x, z]) => crowded(x, z))) continue;
       for (const [x, z] of samples) filePlaced(x, z);
-      driveways.push(way);
+      driveways.push(leastBack > 0 ? way : { ...way, garageWall: [ax, az, bx, bz] });
       break;
     }
   }

@@ -8,6 +8,7 @@ import { GroundPainter } from './ground';
 import { buildDriveways, type Driveway, drivewayPlaces, fromSurvey } from './driveways';
 import { buildPlaygrounds, playgroundPieces, playgroundTest } from './playgrounds';
 import { buildFrontWalks, frontWalkPlaces } from './frontWalks';
+import { buildGarageDoors, garageDoorPlaces } from './garageDoors';
 import { PALETTE } from './palette';
 import { PlacePins } from './places';
 import { buildRoads } from './roads';
@@ -284,6 +285,10 @@ async function start(): Promise<void> {
       const driveways = buildDriveways(places, terrain, renderer.capabilities.getMaxAnisotropy());
       driveways.receiveShadow = QUALITY.sunShadows;
       scene.add(driveways);
+      // A garage door where a driveway runs straight up to a wide front wall.
+      const garageDoors = buildGarageDoors(garageDoorPlaces(places, buildings.frontDoors, groundAt));
+      garageDoors.receiveShadow = QUALITY.sunShadows;
+      scene.add(garageDoors);
     },
     () => {
       // Play towers with slides, swing sets and spring riders in the parks' and schools' playgrounds.

@@ -704,11 +704,20 @@ export function frontDoor(ring: Point[], street: Point | null): FrontDoor | null
   const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
   const length = Math.hypot(x1 - x0, z1 - z0);
   if (length < 1.6) return null;
-  const slots = Math.min(4, Math.max(1, Math.floor(length / 3.4)));
-  const t = ((nearestSlot(slots, length, 0.42) + 0.5) * length) / slots;
+  const { slots, door } = houseSlots(length);
+  const t = ((door + 0.5) * length) / slots;
   if (t < 0.81 || length - t < 0.81) return null;   // buildHouse skips a door this near a corner
   const dx = (x1 - x0) / length, dz = (z1 - z0) / length;
   return { x: x0 + dx * t, z: z0 + dz * t, nx: -dz, nz: dx };
+}
+
+/**
+ * A one-storey house's wall of this length: how many evenly spaced places it has for windows
+ * (each centred in its share of the wall), and which of them holds the door on the front wall.
+ */
+export function houseSlots(length: number): { slots: number; door: number } {
+  const slots = Math.min(4, Math.max(1, Math.floor(length / 3.4)));
+  return { slots, door: nearestSlot(slots, length, 0.42) };
 }
 
 function nearestSlot(slots: number, length: number, at: number): number {

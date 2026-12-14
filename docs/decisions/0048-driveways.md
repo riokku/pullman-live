@@ -18,6 +18,6 @@ Chris asked for the neighbourhoods across town to be polished overnight: houses,
 - The neighbourhoods read as lived-in streets, with a way from each street to most houses, as in the photos.
 - The spots are approximate. A real driveway may be on the other side of the house, or be gravel or asphalt; changing one means changing the rule, not a list.
 - About 40% of the buildings drawn as storybook houses have no driveway: garages and sheds, houses set far back from a street or not facing one, and houses with trees, bushes or other buildings on both sides.
-- The house kit doesn't draw garage doors yet, so a driveway that runs up to the front wall meets windows.
+- A driveway that runs up to the front wall meets a garage door there where the wall has room for one (decision 0056).
 - Drive mode's cars drive over the driveways like the rest of the ground.
 - Tested in `tests/driveways.test.ts`: how many houses get one, the same every time, from beside a house to the back of a curb, out of buildings, clear of the trunks and bushes, not on top of each other, a surface that faces up and follows the ground, and stays over a ridge between its edges.
