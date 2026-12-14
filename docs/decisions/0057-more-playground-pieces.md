@@ -20,5 +20,5 @@ Decision 0049 gave every playground the same storybook set: a play tower with a 
 
 - The 50 spots that held spring riders now hold 9 climbing frames, 15 see-saws and 26 spring riders, and nearby playgrounds look different from each other.
 - As before, the pieces are near where the real equipment stands, but not what it really looks like.
-- Drive mode's bumps off playground equipment (decision 0054) need the new pieces' shapes added once both changes are in.
+- In drive mode the car bumps off the new pieces too (decision 0054): the climbing frame is four overlapping circles across its square, and the see-saw three circles along its plank (`src/drive/playAndPoles.ts`, tested in `tests/playAndPoles.test.ts`).
 - Tested in `tests/playgrounds.test.ts`: the new shapes fit the room they keep, each kind is used, and playgrounds near each other get different mixes where there's one to give.

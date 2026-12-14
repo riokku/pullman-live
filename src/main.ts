@@ -36,6 +36,7 @@ import { loadBusModel } from './transit/busModel';
 import { Scenery } from './drive/scenery';
 import { placeStreetProps } from './drive/smashables';
 import { FurnitureIndex, furnitureCircles } from './drive/streetFurniture';
+import { playCircles, poleCircles } from './drive/playAndPoles';
 import { Picker } from './picking';
 import { Hud, arrivalWords } from './hud';
 import { BusFollower } from './follow';
@@ -279,7 +280,7 @@ async function start(): Promise<void> {
     () => { streetNames = buildStreetNames(map, terrain); scene.add(streetNames); },
     () => {
       // A driveway beside each storybook house, kept off the trees and bushes the survey found.
-      const places = drivewayPlaces(map.buildings, map.roads, [...fromSurvey(treeData.trees), ...streetTrees], fromSurvey(bushData.bushes));
+      const places = drivewayPlaces(map.buildings, map.roads, [...fromSurvey(treeData.trees), ...streetTrees], fromSurvey(bushData.bushes), sides);
       drivewaySpots = places;
       const driveways = buildDriveways(places, terrain, renderer.capabilities.getMaxAnisotropy());
       driveways.receiveShadow = QUALITY.sunShadows;
@@ -288,10 +289,10 @@ async function start(): Promise<void> {
     () => {
       // Play towers with slides, swing sets and spring riders in the parks' and schools' playgrounds.
       const surveyed = (n: readonly number[]) => Array.from({ length: Math.floor(n.length / 5) }, (_, i) => ({ x: n[i * 5], z: n[i * 5 + 1], radius: n[i * 5 + 3] }));
-      const playgrounds = buildPlaygrounds(
-        playgroundPieces(map.playgrounds ?? [], [...surveyed(treeData.trees), ...streetTrees], surveyed(bushData.bushes), map.roads, map.buildings),
-        map.playgrounds ?? [], groundAt,
-      );
+      const pieces = playgroundPieces(map.playgrounds ?? [], [...surveyed(treeData.trees), ...streetTrees], surveyed(bushData.bushes), map.roads, map.buildings);
+      const playgrounds = buildPlaygrounds(pieces, map.playgrounds ?? [], groundAt);
+      // In drive mode the car bumps off the equipment.
+      drive.furniture?.add(playCircles(pieces));
       playgrounds.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
       scene.add(playgrounds);
     },
@@ -545,6 +546,8 @@ async function start(): Promise<void> {
   drive.lightScale = lightScale.value;
   drive.places = passengerSpots(map, driveRoads, driveBuildings);
   drive.furniture = new FurnitureIndex(furnitureCircles(lampSpots, benchSpots, hoopSpots));
+  // The street-light poles are solid too (and the playgrounds' equipment, added once it's placed).
+  drive.furniture.add(poleCircles(lightSpots));
   // Trees, made-up street things (fences, mailboxes, bins, signs, cones) and downtown's litter bins to knock over,
   // placed the first time someone drives. While driving, drive mode draws the litter bins in place of the map's own.
   let scenery: Scenery | null = null;
