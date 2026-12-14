@@ -230,9 +230,9 @@ async function start(): Promise<void> {
   scene.add(buildings.mesh);
 
   // Real day and night: the sun follows Pullman's clock, and windows and street lights glow after dark.
-  // Each street light on its pole, with an arm out over the street (the trees' trunks and the buildings kept clear).
+  // Each street light on its pole, with an arm out over the street (the trees' trunks, the buildings and the houses' front walks kept clear).
   const ownLights = ownLamps(lamps);
-  const lightSpots = streetLightPlaces(map, ownLights, [...trunksOf(treeData.trees), ...streetTrees]);
+  const lightSpots = streetLightPlaces(map, ownLights, [...trunksOf(treeData.trees), ...streetTrees], buildings.frontDoors);
   const lightPoles = buildStreetLightPoles(lightSpots, groundAt);
   lightPoles.children.forEach((mesh) => { mesh.castShadow &&= QUALITY.sunShadows; mesh.receiveShadow = QUALITY.sunShadows; });
   scene.add(lightPoles);

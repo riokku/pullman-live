@@ -46,6 +46,18 @@ describe('street light poles', () => {
     expect(Math.abs(first.pole!.x - 30)).toBeGreaterThan(4 + CURB_WIDTH);
   });
 
+  it("move along, off a house's front walk on their side of the street", () => {
+    // A house door 12 m south of the street's middle at x = 30, its walk running north to the street.
+    const door = { x: 30, z: 12, nx: 0, nz: -1 };
+    const [first] = streetLightPlaces({ roads: [STREET], buildings: [] }, undefined, [], [door]);
+    expect(Math.sign(first.pole!.z)).toBe(1);
+    expect(Math.abs(first.pole!.x - 30)).toBeGreaterThanOrEqual(3);
+    // A walk on the far side of the street doesn't move it.
+    const across = { x: 30, z: -12, nx: 0, nz: 1 };
+    const [still] = streetLightPlaces({ roads: [STREET], buildings: [] }, undefined, [], [across]);
+    expect(still.pole!.x).toBeCloseTo(30);
+  });
+
   it('are left out where nothing near is clear', () => {
     // A long building right behind the curb on the south side (z > 0), where the first light goes.
     const wall: MapBuilding = { p: [10, 5, 60, 5, 60, 20, 10, 20, 10, 5], h: 6, k: 'retail' };
