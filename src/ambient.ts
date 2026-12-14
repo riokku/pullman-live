@@ -6,7 +6,8 @@ import { seededRandom } from './random';
 import { tiltOnGround } from './groundTilt';
 import { Busyness, crowdShare, drawsOf, pickWeighted } from './busyness';
 import { DRIFT_NEAR, driftLasts, driftOffset, driftTurn, newDrift, startsDrift, type Drift } from './drive/wander';
-import { lightBrakes, paintByInstance, rollWheels } from './trafficCars';
+import { blinkSignals, lightBrakes, paintByInstance, rollWheels } from './trafficCars';
+import { blinker, pullingAway, roundCorner, SIGNAL_FROM, slowingFor, turnAngle, turnReach, turnSpeed, type OnTurn } from './corners';
 import { buildPeople, STRIDE, walkCycle } from './peopleKit';
 import { ALONGSIDE, BACK_IN_AHEAD, GIVE_UP_WITHIN, HURRIED_SHARE, HURRIED_SPEED, meetHeadOn, passOffset, passSpeed, ROOM_AHEAD, STILL_MOVING, sidewaysTurn, startPass, stepPass, wantsToPass, type Pass } from './drive/overtake';
 import type { Terrain } from './terrain';
@@ -63,6 +64,17 @@ class Network {
 
 interface Walker {
   from: number; to: number; along: number; length: number; speed: number; heading: number; age: number;
+  /** the point it came through before `from` (-1 if it only just arrived), and the one it goes on to after `to` */
+  prev: number;
+  then: number;
+  /** the turn at `to` onto the next stretch, and at `from` off the last one (radians, positive right; see `turnAngle`) */
+  turnAhead: number;
+  turnBehind: number;
+  /** how far either side of `to`, and of `from`, those turns are spread (metres; see `turnReach`) */
+  reachAhead: number;
+  reachBehind: number;
+  /** share of its usual speed the turns ahead and behind let it go at (the cars slow down for corners) */
+  cornerPace: number;
   /** share of its usual speed it's driving at (it slows and stops for the car you drive) */
   pace: number;
   /** how its driver handles the pedals (see `press`) */
@@ -173,6 +185,12 @@ class Wanderers {
   decks: BridgeDecks | null = null;
   /** Whether they lean with the slope of the land (the cars do; people stand up straight). */
   tilt = false;
+  /** Whether they slow down for sharp corners (the cars do; people just walk round them). */
+  slowForCorners = false;
+  /** Whether they blink a turn signal at junctions (the cars; see `blinkSignals`). */
+  private signals = false;
+  /** Where someone is on a corner, worked out afresh for each one. */
+  private readonly turn: OnTurn = { x: 0, z: 0, heading: 0 };
   /** Whether they get out of the way of the car you drive (the people do; see `dodge.ts`). */
   dodgeCars = false;
   /** The car you're driving, while you drive, for the people to get out of the way of (they don't react to it as the traffic does). */
@@ -229,6 +247,7 @@ class Wanderers {
       const to = net.next[from][Math.floor(this.rand() * net.next[from].length)];
       const w: Walker = {
         from, to, along: 0, length: 0, speed: speed[0] + this.rand() * (speed[1] - speed[0]), heading: 0, age: 1,
+        prev: -1, then: from, turnAhead: 0, turnBehind: 0, reachAhead: 0, reachBehind: 0, cornerPace: 1,
         pace: 1, aside: 0, drifted: 0, driftTurn: 0, across: 0, acrossTurn: 0, passLimit: Infinity, honkAfter: 0, pitch: 0.85 + this.rand() * 0.3, dozy: false, away: true,
         driver: driverFrom(this.rand()), noticing: 0, braking: false, facing: 0, dox: 0, doz: 0,
       };
@@ -271,6 +290,10 @@ class Wanderers {
         if (!shape.getAttribute('tail')) shape.setAttribute('tail', new THREE.BufferAttribute(new Float32Array(shape.getAttribute('position').count), 1));
         shape.setAttribute('braking', new THREE.InstancedBufferAttribute(new Float32Array(counts[k]), 1));
       }
+      if (this.signals) {
+        if (!shape.getAttribute('signal')) shape.setAttribute('signal', new THREE.BufferAttribute(new Float32Array(shape.getAttribute('position').count), 1));
+        shape.setAttribute('indicate', new THREE.InstancedBufferAttribute(new Float32Array(counts[k]), 1));
+      }
       if (this.walking) {
         if (!shape.getAttribute('limb')) shape.setAttribute('limb', new THREE.BufferAttribute(new Float32Array(shape.getAttribute('position').count * 4), 4));
         shape.setAttribute('stride', new THREE.InstancedBufferAttribute(new Float32Array(counts[k] * 2), 2));
@@ -300,6 +323,14 @@ class Wanderers {
     this.dress(this.meshes.map((mesh) => mesh.geometry));
   }
 
+  /** Blinks their turn signals at junctions (for the cars: see `blinkSignals`). */
+  blinkSignals(): void {
+    if (this.signals) return;
+    this.signals = true;
+    blinkSignals(this.material);
+    this.dress(this.meshes.map((mesh) => mesh.geometry));
+  }
+
   /** Swings their legs and arms as they go (for the people: see `walkCycle`). */
   walk(): void {
     if (this.walking) return;
@@ -313,7 +344,8 @@ class Wanderers {
     return this.decks?.at(x, z, was) ?? this.terrain.heightAt(x, z);
   }
 
-  private startEdge(w: Walker, from: number, to: number): void {
+  /** Sets `w` off from point `from` towards `to`, having come through `prev` (-1 if it's only just arrived), and picks where it goes after. */
+  private startEdge(w: Walker, from: number, to: number, prev = -1): void {
     const xz = this.net.xz;
     w.from = from;
     w.to = to;
@@ -321,6 +353,48 @@ class Wanderers {
     // (Hurried drivers are always looking, for a chance to pass.)
     w.dozy = this.giveWay && this.rand() < DOZY_CHANCE && !w.hurried;
     w.length = Math.hypot(xz[to * 2] - xz[from * 2], xz[to * 2 + 1] - xz[from * 2 + 1]) || 0.01;
+    // Knowing which way it goes on, and where it came from, it can round the corners at both ends.
+    w.prev = prev;
+    w.then = this.wayOn(w);
+    const t = w.then;
+    w.turnAhead = turnAngle(xz[from * 2], xz[from * 2 + 1], xz[to * 2], xz[to * 2 + 1], xz[t * 2], xz[t * 2 + 1]);
+    w.reachAhead = turnReach(xz[from * 2], xz[from * 2 + 1], xz[to * 2], xz[to * 2 + 1], xz[t * 2], xz[t * 2 + 1]);
+    w.turnBehind = prev < 0 ? 0 : turnAngle(xz[prev * 2], xz[prev * 2 + 1], xz[from * 2], xz[from * 2 + 1], xz[to * 2], xz[to * 2 + 1]);
+    w.reachBehind = prev < 0 ? 0 : turnReach(xz[prev * 2], xz[prev * 2 + 1], xz[from * 2], xz[from * 2 + 1], xz[to * 2], xz[to * 2 + 1]);
+  }
+
+  /**
+   * Where `w` is on the curve round the corner at either end of its stretch, `right` metres to
+   * the right of the line (see `roundCorner`), or null on the straight between them.
+   */
+  private onTurn(w: Walker, right: number): OnTurn | null {
+    const xz = this.net.xz, { prev, from, to, then } = w;
+    const ahead = w.length - w.along;
+    if (ahead < w.reachAhead && w.reachAhead > 0.05) {
+      return roundCorner(xz[from * 2], xz[from * 2 + 1], xz[to * 2], xz[to * 2 + 1], xz[then * 2], xz[then * 2 + 1], right, (w.reachAhead - ahead) / (2 * w.reachAhead), this.turn);
+    }
+    if (prev >= 0 && w.along < w.reachBehind && w.reachBehind > 0.05) {
+      return roundCorner(xz[prev * 2], xz[prev * 2 + 1], xz[from * 2], xz[from * 2 + 1], xz[to * 2], xz[to * 2 + 1], right, 0.5 + w.along / (2 * w.reachBehind), this.turn);
+    }
+    return null;
+  }
+
+  /** The share of its usual speed `w` may go at for the corners at each end of its stretch: it slows down for a sharp turn and pulls away after it. */
+  private forCorners(w: Walker): number {
+    let allowed = slowingFor(w.length - w.along - w.reachAhead, turnSpeed(w.turnAhead, w.reachAhead));
+    if (w.prev >= 0) allowed = Math.min(allowed, pullingAway(w.along - w.reachBehind, turnSpeed(w.turnBehind, w.reachBehind)));
+    return Math.min(1, allowed / w.speed);
+  }
+
+  /** Which of car `i`'s turn signals is lit now (1 left, -1 right, 0 neither): blinking from a little before a turn at a junction until it's round it. */
+  private signalFor(w: Walker, i: number): number {
+    if (w.shove) return 0;
+    const net = this.net.next;
+    // (Each car's signal blinks in its own time.)
+    const clock = this.clock + i * 0.37;
+    if (net[w.to].length >= 3 && w.length - w.along < SIGNAL_FROM) return blinker(w.turnAhead, clock);
+    if (w.prev >= 0 && net[w.from].length >= 3 && w.along < w.reachBehind) return blinker(w.turnBehind, clock);
+    return 0;
   }
 
   private edgeHeading(w: Walker): number {
@@ -415,7 +489,7 @@ class Wanderers {
           this.hide(i);
           return;
         }
-        this.startEdge(w, w.to, this.wayOn(w));
+        this.startEdge(w, w.to, w.then, w.from);
         w.along = left;
       }
       const t = w.along / w.length;
@@ -431,14 +505,19 @@ class Wanderers {
         return;
       }
       this.here++;
-      const target = Math.atan2(dx, dz);
+      // Along the straight, or round the curve at a corner.
+      const bend = this.onTurn(w, right);
+      const atX = bend ? bend.x : ax + (bx - ax) * t - dz * right, atZ = bend ? bend.z : az + (bz - az) * t + dx * right;
+      const target = bend ? bend.heading : Math.atan2(dx, dz);
       let turn = target - w.heading;
       turn = Math.atan2(Math.sin(turn), Math.cos(turn));
       w.heading += turn * Math.min(1, dt * 6);
-      this.react(w, i, i < shown, ax + (bx - ax) * t - dz * right, az + (bz - az) * t + dx * right, dt);
+      if (this.slowForCorners) w.cornerPace = this.forCorners(w);
+      this.react(w, i, i < shown, atX, atZ, dt);
       if (this.brakeLamps) this.showBraking(i, w.braking);
-      let x = ax + (bx - ax) * t - dz * right + (w.shove?.ox ?? 0);
-      let z = az + (bz - az) * t + dx * right + (w.shove?.oz ?? 0);
+      if (this.signals) this.showSignal(i, this.signalFor(w, i));
+      let x = atX + (w.shove?.ox ?? 0);
+      let z = atZ + (w.shove?.oz ?? 0);
       let heading = w.heading + (w.shove?.turn ?? 0) + w.driftTurn + w.acrossTurn;
       let up = 0, tip = 0;
       if (w.dodge) {
@@ -482,6 +561,8 @@ class Wanderers {
       if (spin) spin.needsUpdate = true;
       const braking = mesh.geometry.getAttribute('braking');
       if (braking) braking.needsUpdate = true;
+      const indicate = mesh.geometry.getAttribute('indicate');
+      if (indicate) indicate.needsUpdate = true;
       const stride = mesh.geometry.getAttribute('stride');
       if (stride) stride.needsUpdate = true;
     }
@@ -563,6 +644,11 @@ class Wanderers {
   private showBraking(i: number, on: boolean): void {
     this.brakes[i] = on ? 1 : 0;
     (this.meshes[this.look[i]].geometry.getAttribute('braking') as THREE.InstancedBufferAttribute).setX(this.slot[i], this.brakes[i]);
+  }
+
+  /** Lights car `i`'s turn signal on its left (1) or right (-1), or neither (0). */
+  private showSignal(i: number, side: number): void {
+    (this.meshes[this.look[i]].geometry.getAttribute('indicate') as THREE.InstancedBufferAttribute).setX(this.slot[i], side);
   }
 
   /** Hides number `i` (gone, or not out at this time of day), where it was. */
@@ -789,6 +875,8 @@ class Wanderers {
         pace = Math.min(pace, reactTo({ x, z, heading: w.heading }, ahead).pace);
       }
     }
+    // Slowing down for a sharp corner, and pulling away after it.
+    if (this.slowForCorners) pace = Math.min(pace, w.cornerPace);
     // Dropping back behind a car to pull back in after a pass.
     if (w.passLimit < w.speed) pace = Math.min(pace, w.passLimit / w.speed);
     if (w.shove) {
@@ -1022,8 +1110,10 @@ export class AmbientLife implements ReactiveTraffic {
     this.cars = new Wanderers(streetNet, [carGeometry()], CAR_COLOURS, carCount, [7, 13], 2.2, CAR_LIFT, terrain);
     this.cars.giveWay = true;
     this.cars.tilt = true;
+    this.cars.slowForCorners = true;
     this.cars.rollWheels();
     this.cars.lightBrakes();
+    this.cars.blinkSignals();
     this.cars.hurry(HURRIED_SHARE, HURRIED_SPEED);
     // The storybook people (see `peopleKit.ts`), each look in its own clothes, walking.
     this.people = new Wanderers(pathNet, buildPeople(), CLOTHES, light ? 80 : 190, [1.0, 1.6], 0.6, PERSON_LIFT, terrain);
