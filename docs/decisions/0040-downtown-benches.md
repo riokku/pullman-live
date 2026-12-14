@@ -14,5 +14,5 @@ Chris asked for the bulb-outs and benches on downtown Main, as part of making do
 
 - Downtown's sidewalks have somewhere to sit, in the style of the real ones.
 - The exact spots are approximate; moving or adding one means changing the spacing rules, not a list.
-- The benches are scenery only: drive mode's cars pass through them, and nobody sits on them yet.
+- In drive mode the benches are solid: the car bumps off them (decision 0047). Nobody sits on them yet.
 - Tested in `tests/benches.test.ts`: on both sidewalks, backs to a building and facing Main, clear of trees, lamp posts, crossing streets and each other, and bench-sized.
