@@ -22,6 +22,7 @@ import { buildBulbOuts, bulbOutPlaces } from './bulbOuts';
 import { buildSouthBeds, plantingStripPlaces, southBedPlaces } from './plantingStrips';
 import { buildPinePlaza } from './pinePlaza';
 import { benchPlaces, buildBenches } from './benches';
+import { buildBikeRacks, hoopPlaces } from './bikeRacks';
 import { treeKind, treeSetting } from './treeKinds';
 import { loadTreeModels } from './treeModels';
 import { buildStopShapes } from './transit/stopKit';
@@ -136,9 +137,14 @@ async function start(): Promise<void> {
   const lamps = buildLampPosts(lampSpots, groundAt);
   scene.add(lamps.group);
   // Downtown's dark benches, their backs to the shopfronts, facing the street.
-  const benches = buildBenches(benchPlaces(sidewalkStretches(map.roads, map.buildings), streetTrees, lampSpots), groundAt);
+  const benchSpots = benchPlaces(sidewalkStretches(map.roads, map.buildings), streetTrees, lampSpots);
+  const benches = buildBenches(benchSpots, groundAt);
   benches.castShadow = benches.receiveShadow = QUALITY.sunShadows;
   scene.add(benches);
+  // Black hoop bike racks beside every other bench, most with a bike locked to them.
+  const bikeRacks = buildBikeRacks(hoopPlaces(benchSpots, map.buildings, streetTrees, lampSpots), groundAt);
+  bikeRacks.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
+  scene.add(bikeRacks);
   // Downtown Main's brick-banded concrete sidewalks, from the curb to the shopfronts.
   const sidewalks = buildDowntownSidewalks(map.roads, map.buildings, groundAt, renderer.capabilities.getMaxAnisotropy());
   sidewalks.receiveShadow = QUALITY.sunShadows;
