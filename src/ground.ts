@@ -86,9 +86,9 @@ export class GroundPainter {
     for (const river of map.waterways) this.strokeLine(mask, this.maskScale, river.p, river.w + 4, '#000');
     map.roads.forEach((road, i) => {
       if (road.k === 'path') {
-        // A sidewalk mapped as its own path is concrete (laid as slabs by neighbourhoodSidewalks.ts, but downtown); other paths are paler, sandy.
-        if (!road.f) this.strokeLine(ctx, this.scale, road.p, road.w, PALETTE.path);
-        else for (const run of runs(road.p, true)) this.strokeLine(ctx, this.scale, run, 1.8, PALETTE.sidewalk);
+        // A sidewalk mapped as its own path is concrete (laid as slabs by neighbourhoodSidewalks.ts, but downtown);
+        // other paths are laid as trails over the ground (trails.ts), so they're crisp up close.
+        if (road.f) for (const run of runs(road.p, true)) this.strokeLine(ctx, this.scale, run, 1.8, PALETTE.sidewalk);
         this.strokeLine(mask, this.maskScale, road.p, road.w + 2, '#000');
       } else {
         const sidewalk = road.k === 'service' ? 1.5 : 4.5;

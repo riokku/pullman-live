@@ -92,6 +92,7 @@ as an app that opens without a connection.
   Between them, on both sidewalks, stand downtown's black lamp posts: a fluted foot, a frosted globe that glows warm at night, a navy "Downtown Pullman" or teal "dine shop enjoy" banner, and two hanging baskets of red, white and pink flowers in summer (see `docs/decisions/0036-downtown-lamp-posts.md`).
   Beside every other lamp post stands a tall black litter bin of upright slats under a domed lid (see `docs/decisions/0044-litter-bins.md`).
   Around town, the sidewalks are concrete slabs behind the curbs and along the mapped sidewalk paths, no longer painted onto the ground (see `docs/decisions/0050-neighbourhood-sidewalks.md`).
+  The paths and trails (the Bill Chipman Palouse Trail, Koppel Farm, the Riverwalk, the campus walks and the park paths) are crisp strips laid over the ground instead of blurry pale bands: speckled grey asphalt, pale concrete slabs, gravel or brown dirt, as OpenStreetMap says, with gravel and dirt worn paler down the middle and the grass growing over their ragged edges (see `docs/decisions/0060-trails.md`).
   The town's 30 playgrounds, in the parks and school yards, have wood chips inside a low timber edging, with a play tower and slide, a swing set and a mix of climbing frames, see-saws and spring riders, different from the playgrounds nearby, where the lidar survey found their equipment (see `docs/decisions/0049-playgrounds.md` and `docs/decisions/0057-more-playground-pieces.md`).
   In drive mode the lamp posts, benches and bike racks are solid: the car bumps off them (see `docs/decisions/0047-solid-street-furniture.md`), and the litter bins tip over if it hits them fast enough. The bushes and hedges are real too, found in the same lidar survey: rounded leaf clumps by the houses, along the hedges and in the scrub on the steep banks, with dark green evergreen domes among them; they flower in spring, go red and yellow in autumn and are bare twigs in winter (see `docs/decisions/0023-bushes-from-the-lidar-survey.md`).
   The buses are storybook buses too, built in code: a little rounder and shorter than the real ones, with big wheels in dark arches, chunky bumpers, a cream roof like a lid and a cream stripe under the windows, in each route's colour, warm on top and cool underneath (see `docs/decisions/0025-storybook-bus-built-in-code.md`).
@@ -213,6 +214,7 @@ src/            The map (runs in the browser)
   litterBins.ts   Downtown Main's litter bins, beside the lamp posts
   downtownSidewalks.ts  Downtown Main's brick-banded concrete sidewalks, curb to shopfront
   neighbourhoodSidewalks.ts  The concrete sidewalks around town, behind the curbs and along the mapped sidewalk paths
+  trails.ts       The paths and trails that aren't sidewalks: asphalt, concrete, gravel or dirt (tools/trails.mjs reads what each is made of)
   sideStreetSidewalks.ts  The plain concrete sidewalks along the streets crossing downtown Main
   bulbOuts.ts     Downtown Main's bulb-outs at its corners: brick, a planting bed, and stripes beside them
   benches.ts      Downtown Main's benches, their backs to the shopfronts, facing the street

@@ -12,7 +12,7 @@ export type BridgePieces = Record<BridgePiece, THREE.BufferGeometry>;
 /** How long each railing and deck part is as modelled (metres). */
 export const PIECE_LENGTH = 3;
 
-/** How far above the land a footbridge's deck sits at its ends (paths are painted on the ground). */
+/** How far above the land a footbridge's deck sits at its ends (just over the trails laid on the ground). */
 const FOOT_DECK_LIFT = 0.12;
 /** Footbridges are drawn at least this wide (metres), however narrow the path. */
 const FOOT_MIN_WIDTH = 2;
