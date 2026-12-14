@@ -19,6 +19,7 @@ import { buildTreeGrates, streetTreePlaces, streetTreeSpots } from './streetTree
 import { buildLampPosts, lampPlaces, ownLamps } from './lampPosts';
 import { buildDowntownSidewalks, sidewalkStretches } from './downtownSidewalks';
 import { buildBulbOuts, bulbOutPlaces } from './bulbOuts';
+import { buildPinePlaza } from './pinePlaza';
 import { benchPlaces, buildBenches } from './benches';
 import { treeKind, treeSetting } from './treeKinds';
 import { loadTreeModels } from './treeModels';
@@ -145,6 +146,10 @@ async function start(): Promise<void> {
   const bulbOuts = buildBulbOuts(bulbOutPlaces(map.roads, map.buildings), groundAt, renderer.capabilities.getMaxAnisotropy());
   bulbOuts.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; o.castShadow = QUALITY.sunShadows && o.name === 'bulb-out-beds'; });
   scene.add(bulbOuts);
+  // Pine Street Plaza, paved from Main to the creek, and its band of concrete across Main.
+  const pinePlaza = buildPinePlaza(map.roads, groundAt, renderer.capabilities.getMaxAnisotropy());
+  pinePlaza.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
+  scene.add(pinePlaza);
   const terrainMesh = terrain.buildMesh(ground.texture(renderer.capabilities.getMaxAnisotropy()));
   const countryside = terrain.buildApron(PALETTE.countryside);
   scene.add(terrainMesh, countryside);
