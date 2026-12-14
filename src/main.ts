@@ -280,7 +280,7 @@ async function start(): Promise<void> {
     () => { streetNames = buildStreetNames(map, terrain); scene.add(streetNames); },
     () => {
       // A driveway beside each storybook house, kept off the trees and bushes the survey found.
-      const places = drivewayPlaces(map.buildings, map.roads, [...fromSurvey(treeData.trees), ...streetTrees], fromSurvey(bushData.bushes));
+      const places = drivewayPlaces(map.buildings, map.roads, [...fromSurvey(treeData.trees), ...streetTrees], fromSurvey(bushData.bushes), sides);
       drivewaySpots = places;
       const driveways = buildDriveways(places, terrain, renderer.capabilities.getMaxAnisotropy());
       driveways.receiveShadow = QUALITY.sunShadows;
