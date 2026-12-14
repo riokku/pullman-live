@@ -15,6 +15,8 @@ const PAINT = /_paint$/;
 const WHEEL = /_(tyre|hub)$/;
 /** ...and these are the tail lamps, which light up red when the car brakes (see `lightBrakes`). */
 const TAIL = /_tail$/;
+/** ...and these are the headlamps and tail lamps, which blink amber as turn signals on their side (see `blinkSignals`). */
+const LAMP = /_(lamp|tail)$/;
 
 /** The traffic looks, one geometry each, ready for `AmbientLife.dressCars`: the storybook cars built in code (`carKit.ts`). */
 export async function loadTrafficLooks(): Promise<THREE.BufferGeometry[]> {
@@ -32,6 +34,7 @@ export function trafficLook(root: THREE.Object3D, leaveOut?: RegExp): THREE.Buff
   const paint: number[] = [];
   const give: number[] = [];
   const tail: number[] = [];
+  const signal: number[] = [];
   const v = new THREE.Vector3();
   const white = new THREE.Color('#ffffff');
   root.updateMatrixWorld(true);
@@ -55,6 +58,7 @@ export function trafficLook(root: THREE.Object3D, leaveOut?: RegExp): THREE.Buff
       paint.push(painted ? 1 : 0);
       give.push(WHEEL.test(material.name) ? 0 : 1);
       tail.push(TAIL.test(material.name) ? 1 : 0);
+      signal.push(LAMP.test(material.name) ? Math.sign(v.x) : 0);
     }
   });
   const look = new THREE.BufferGeometry();
@@ -63,6 +67,7 @@ export function trafficLook(root: THREE.Object3D, leaveOut?: RegExp): THREE.Buff
   look.setAttribute('paint', new THREE.Float32BufferAttribute(paint, 1));
   look.setAttribute('give', new THREE.Float32BufferAttribute(give, 1));
   look.setAttribute('tail', new THREE.Float32BufferAttribute(tail, 1));
+  look.setAttribute('signal', new THREE.Float32BufferAttribute(signal, 1));
   look.computeBoundingBox();
   const box = look.boundingBox!;
   const scale = TRAFFIC_LENGTH / (box.max.z - box.min.z);
@@ -120,5 +125,22 @@ export function paintByInstance(material: THREE.Material): void {
       .replace('#include <color_pars_vertex>', '#include <color_pars_vertex>\nattribute float paint;')
       .replace('#include <color_vertex>', THREE.ShaderChunk.color_vertex.replace(
         'vColor.rgb *= instanceColor.rgb;', 'vColor.rgb *= mix(vec3(1.0), instanceColor.rgb, paint);'));
+  });
+}
+
+/**
+ * Lets an instanced material blink each instance's turn signals: corners marked `signal` 1 (the
+ * lamps on the left, +x) or -1 (on the right) turn amber and glow while the instance's `indicate`
+ * is the same. Geometry without lamps should carry `signal` 0s.
+ */
+export function blinkSignals(material: THREE.Material): void {
+  patchShader(material, 'blink-signals', (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float signal;\nattribute float indicate;\nvarying float vBlink;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBlink = step(0.5, signal * indicate);');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vBlink;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.62, 0.12), vBlink);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.5, 0.05) * 1.2 * vBlink;');
   });
 }
