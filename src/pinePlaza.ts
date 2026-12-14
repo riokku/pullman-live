@@ -67,16 +67,26 @@ export function crossingGeometry(roads: readonly MapRoad[], groundAt: (x: number
   return grid(points, rows, columns, (x, z) => groundAt(x, z) + CROSSING_LIFT);
 }
 
-function lerp2(a: readonly [number, number], b: readonly [number, number], t: number): [number, number] {
+/** The point `t` of the way from a to b. */
+export function lerp2(a: readonly [number, number], b: readonly [number, number], t: number): [number, number] {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 }
 
-/** A grid of points (rows × columns cells, row by row) as an upward-facing surface, with world-aligned paving tiles. */
-function grid(points: readonly [number, number][], rows: number, columns: number, heightAt: (x: number, z: number) => number): THREE.BufferGeometry {
+/**
+ * A grid of points (rows × columns cells, row by row) as an upward-facing surface. Its paving tiles
+ * are world-aligned, `PAVING_TILE` metres square, unless `tileAt` lays them some other way.
+ */
+export function grid(
+  points: readonly [number, number][],
+  rows: number,
+  columns: number,
+  heightAt: (x: number, z: number) => number,
+  tileAt: (x: number, z: number) => [number, number] = (x, z) => [x / PAVING_TILE, z / PAVING_TILE],
+): THREE.BufferGeometry {
   const positions: number[] = [], uvs: number[] = [], indices: number[] = [];
   for (const [x, z] of points) {
     positions.push(x, heightAt(x, z), z);
-    uvs.push(x / PAVING_TILE, z / PAVING_TILE);
+    uvs.push(...tileAt(x, z));
   }
   const at = (r: number, c: number) => r * (columns + 1) + c;
   for (let r = 0; r < rows; r++) {
