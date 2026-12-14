@@ -50,16 +50,21 @@ describe('the sidewalks along the streets crossing downtown Main', () => {
   });
 
   it("stay off Main, Main's sidewalks and the other streets", () => {
+    const onTop: string[] = [];
     for (const s of stretches) {
       const road = streetOf(...s[Math.floor(s.length / 2)].curb);
+      // Only the streets that come anywhere near this stretch (checking all of them, point by point, is slow).
+      const near = (r: MapRoad) => s.some((p) => fromLine(r.p, ...p.curb) < r.w / 2 + 20);
+      const others = streets.filter((r) => r.n !== road.n && r.n !== MAIN && near(r));
       for (const p of s) {
         for (const t of [0.1, 0.5, 0.95]) {
           const x = p.curb[0] + (p.outer[0] - p.curb[0]) * t, z = p.curb[1] + (p.outer[1] - p.curb[1]) * t;
-          for (const r of main) expect(fromLine(r.p, x, z)).toBeGreaterThan(r.w / 2);
-          expect(mainQuads.some((q) => inside(q, x, z))).toBe(false);
-          for (const r of streets) if (r.n !== road.n && r.n !== MAIN) expect(fromLine(r.p, x, z)).toBeGreaterThan(r.w / 2 - 0.01);
+          for (const r of main) if (fromLine(r.p, x, z) <= r.w / 2) onTop.push(`${road.n} at ${x}, ${z}: Main`);
+          if (mainQuads.some((q) => inside(q, x, z))) onTop.push(`${road.n} at ${x}, ${z}: Main's sidewalk`);
+          for (const r of others) if (fromLine(r.p, x, z) <= r.w / 2 - 0.01) onTop.push(`${road.n} at ${x}, ${z}: ${r.n}`);
         }
       }
     }
+    expect(onTop).toEqual([]);
   });
 });
