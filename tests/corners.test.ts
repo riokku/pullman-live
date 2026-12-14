@@ -4,8 +4,9 @@ import { blinker, CORNER_REACH, pullingAway, roundCorner, slowingFor, turnAngle,
 const at = (): OnTurn => ({ x: 0, z: 0, heading: 0 });
 
 // Heading south (+z) from (0, -50) to a corner at (0, 0), then turning onto a street going west (-x) or east (+x).
-const WEST = [0, -50, 0, 0, -50, 0] as const;
-const EAST = [0, -50, 0, 0, 50, 0] as const;
+type Corner = readonly [number, number, number, number, number, number];
+const WEST: Corner = [0, -50, 0, 0, -50, 0];
+const EAST: Corner = [0, -50, 0, 0, 50, 0];
 
 describe('turnAngle', () => {
   it('is positive turning right and negative turning left, as a driver sees it', () => {

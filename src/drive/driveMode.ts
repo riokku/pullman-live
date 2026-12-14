@@ -30,7 +30,8 @@ import { CarDamage, smokiness, type Hurt } from './damage';
 import { Debris } from './debris';
 import type { Scenery, Thing } from './scenery';
 import type { FestiveThings } from '../holidays';
-import { Chatter, GREET_EVERY, SHOUT_EVERY, streetShout, type Moment } from './chatter';
+import { BUMPED, Chatter, GREET_EVERY, JUMPED_CLEAR, SHOUT_EVERY, streetShout, type Moment } from './chatter';
+import type { Startle } from './dodge';
 import { SpeechBubble } from './speechBubble';
 import { FreeDriveTally } from './freeDrive';
 import { connectedPads, PadReader, type PadState } from './gamepad';
@@ -139,6 +140,8 @@ const DRIFT_TALK = [0.5, 0.8] as const;
 const FAST_TALK = [0.9, 2.5] as const;
 /** ...or crawling slower than this (m/s) for this long, while not at their stop. */
 const SLOW_TALK = [1.5, 7] as const;
+/** Bumping into someone out walking is a soft knock (0 to 1: the thump, the camera's shake and the controller's rumble). */
+const PERSON_BUMP = 0.18;
 /** Speech bubbles sit this high over the car's base and over a walker's feet (metres). */
 const BUBBLE_OVER_CAR = 2.6;
 const BUBBLE_OVER_WALKER = 2.3;
@@ -849,6 +852,28 @@ export class DriveMode {
     for (const honk of traffic.takeHonks()) {
       this.sound.honk(honk.pitch, honkLoudness(Math.hypot(honk.x - this.car.x, honk.z - this.car.z)), honk.long);
     }
+    for (const startle of traffic.takeStartles?.() ?? []) this.startled(startle);
+  }
+
+  /**
+   * Someone out walking jumped clear of the car (they shout at you, now and then) or got a cartoon
+   * bump from it (a soft thump, and they always have something to say as they get up).
+   */
+  private startled(startle: Startle): void {
+    const bumped = startle.kind === 'bump';
+    if (bumped) {
+      this.sound.bump(PERSON_BUMP);
+      this.shake = Math.max(this.shake, PERSON_BUMP);
+      this.rumble(PERSON_BUMP, 80);
+    } else if (this.clock - this.shoutedAt < SHOUT_EVERY) {
+      return;
+    }
+    const lines = bumped ? BUMPED : JUMPED_CLEAR;
+    const line = lines[Math.floor(Math.random() * lines.length) % lines.length];
+    this.shoutedAt = this.clock;
+    this.caller = startle.who;
+    this.streetBubble.say(bumped ? '😵' : '😠', line, this.clock, startle.x, startle.y + BUBBLE_OVER_WALKER, startle.z);
+    this.sound.babble(line.split(/\s+/).length, 1.15, 0.06);
   }
 
   /**

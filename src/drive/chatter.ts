@@ -137,6 +137,26 @@ export const NEAR_MISS: readonly string[] = [
   'That\'s no way to drive in Pullman!',
 ];
 
+/** What people out walking shout when they have to jump out of your way. */
+export const JUMPED_CLEAR: readonly string[] = [
+  'Whoa! I\'m walking here!',
+  'Eyes on the road, Coug!',
+  'That\'s a sidewalk, not a shortcut!',
+  'Nearly made me drop my coffee!',
+  'Not today, buddy!',
+  'Hey! Pedestrians first!',
+];
+
+/** What people out walking say, getting up, after a cartoon bump from your car (nobody's hurt). */
+export const BUMPED: readonly string[] = [
+  'Oof! I\'m okay!',
+  'Ow! Who taught you to drive?',
+  'I\'m fine! Totally fine!',
+  'My hat! Where\'s my hat?',
+  'That\'s going in the Daily Evergreen!',
+  'Hey! I just got up!',
+];
+
 /** What people out walking call out, friendly, as you roll slowly past. */
 export const GREETINGS: readonly string[] = [
   'Go Cougs!',
