@@ -3,6 +3,7 @@ import type { FlatPoints, MapData } from './data';
 import type { StreetSides } from './curbs';
 import { offsetLine } from './lines';
 import { PALETTE } from './palette';
+import { runs } from './neighbourhoodSidewalks';
 import { seededRandom } from './random';
 import type { Terrain } from './terrain';
 
@@ -85,8 +86,9 @@ export class GroundPainter {
     for (const river of map.waterways) this.strokeLine(mask, this.maskScale, river.p, river.w + 4, '#000');
     map.roads.forEach((road, i) => {
       if (road.k === 'path') {
-        // A sidewalk mapped as its own path is concrete; other paths are paler, sandy.
-        this.strokeLine(ctx, this.scale, road.p, road.f ? 1.8 : road.w, road.f ? PALETTE.sidewalk : PALETTE.path);
+        // A sidewalk mapped as its own path is concrete (laid as slabs by neighbourhoodSidewalks.ts, but downtown); other paths are paler, sandy.
+        if (!road.f) this.strokeLine(ctx, this.scale, road.p, road.w, PALETTE.path);
+        else for (const run of runs(road.p, true)) this.strokeLine(ctx, this.scale, run, 1.8, PALETTE.sidewalk);
         this.strokeLine(mask, this.maskScale, road.p, road.w + 2, '#000');
       } else {
         const sidewalk = road.k === 'service' ? 1.5 : 4.5;
@@ -141,14 +143,15 @@ export class GroundPainter {
       this.strokeLine(ctx, scale, road.p, road.w + (road.k === 'service' ? 1.5 : 4.5), PALETTE.sidewalk);
       return;
     }
+    // Sidewalks behind the curb are laid as slabs (neighbourhoodSidewalks.ts), except downtown, where they're painted here.
     if (sides.left === 'y' && sides.right === 'y') {
-      this.strokeLine(ctx, scale, road.p, road.w + 4.5, PALETTE.sidewalk);
+      for (const run of runs(road.p, true)) this.strokeLine(ctx, scale, run, road.w + 4.5, PALETTE.sidewalk);
       return;
     }
     this.strokeLine(ctx, scale, road.p, road.w + 0.6, PALETTE.shoulder);
     for (const side of [-1, 1] as const) {
       const kind = side < 0 ? sides.left : sides.right;
-      if (kind === 'y') this.strokeLine(ctx, scale, offsetLine(road.p, road.w / 2 + 1.125, side), 2.25, PALETTE.sidewalk);
+      if (kind === 'y') for (const run of runs(offsetLine(road.p, road.w / 2 + 1.125, side), true)) this.strokeLine(ctx, scale, run, 2.25, PALETTE.sidewalk);
       if (kind === 'n') this.strokeLine(ctx, scale, offsetLine(road.p, road.w / 2 + 0.5, side), 1, PALETTE.shoulder);
     }
   }

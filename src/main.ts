@@ -62,6 +62,7 @@ import { Birds, DETAIL_TIME } from './details';
 import { buildWaterways } from './water';
 import { bushSpots, plantBushes, type BushData } from './bushes';
 import { buildCurbs, streetSides } from './curbs';
+import { buildNeighbourhoodSidewalks, sidewalkLines } from './neighbourhoodSidewalks';
 import { buildWalls } from './walls';
 import { pullmanNow } from './transit/schedule';
 import { KeyboardMap, MAP_KEYS } from './keyboardMap';
@@ -215,6 +216,10 @@ async function start(): Promise<void> {
   curbs.receiveShadow = QUALITY.sunShadows;
   walls.traverse((o) => { o.castShadow = o.receiveShadow = QUALITY.sunShadows && o.name !== 'fence-mesh'; });
   scene.add(curbs, walls);
+  // The sidewalks around town, as concrete slabs behind the curbs and along the mapped sidewalk paths.
+  const townSidewalks = buildNeighbourhoodSidewalks(sidewalkLines(map.roads, sides), terrain, renderer.capabilities.getMaxAnisotropy());
+  townSidewalks.receiveShadow = QUALITY.sunShadows;
+  scene.add(townSidewalks);
   // The storybook bridge parts (see `bridgeKit.ts`) laid along every bridge.
   const bridges = bridgeSpans(map, (x, z) => terrain.heightAt(x, z));
   const bridgeMesh = buildBridges(bridges, buildBridgePieces(), (x, z) => terrain.heightAt(x, z));
