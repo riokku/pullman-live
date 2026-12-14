@@ -49,9 +49,14 @@ export interface MapBuilding {
   r?: string;
 }
 
+/** What kind of sports field a pitch is (see tools/sportsFields.mjs). */
+export type SportKind = 'soccer' | 'football' | 'baseball' | 'tennis' | 'pickleball' | 'basketball' | 'volleyball' | 'track' | 'sand' | 'tartan' | 'court' | 'grass';
+
 export interface MapArea {
   k: 'water' | 'pitch' | 'park' | 'grass' | 'wood' | 'farm' | 'parking';
   p: FlatPoints;
+  /** for a pitch, what kind of sports field it is */
+  s?: SportKind;
 }
 
 export interface MapPlace {

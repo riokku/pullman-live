@@ -57,7 +57,8 @@ export class Seasons {
   snow = false;
   /** Other things that change with the season, told each time it changes. */
   private readonly watchers: ((season: Season, snow: boolean) => void)[] = [];
-  private readonly groundUniforms = { uTint: { value: new THREE.Vector3(1, 1, 1) }, uGrey: { value: 0 }, uSnow: SNOW_UNIFORM };
+  /** The ground's grass tint for the season, shared with the sports fields' grass. */
+  readonly groundUniforms = { uTint: { value: new THREE.Vector3(1, 1, 1) }, uGrey: { value: 0 }, uSnow: SNOW_UNIFORM };
 
   constructor(
     private readonly trees: readonly TreeMeshes[],

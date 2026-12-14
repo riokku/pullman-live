@@ -5,6 +5,7 @@ import { writeFile, mkdir, readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { AREA, toLocal } from './area.mjs';
 import { sidewalkSides } from './sidewalks.mjs';
+import { pitchKind } from './sportsFields.mjs';
 import { trailSurface } from './trails.mjs';
 
 const CACHE_DIR = 'tools/.cache/osm';
@@ -284,7 +285,7 @@ for (const el of osm.elements) {
     const kind = areaKind(tags);
     const g = el.geometry;
     const closed = g.length > 3 && g[0].lat === g[g.length - 1].lat && g[0].lon === g[g.length - 1].lon;
-    if (kind && closed) areas.push({ k: kind, p: flatPoints(g) });
+    if (kind && closed) areas.push({ k: kind, p: flatPoints(g), ...(kind === 'pitch' && { s: pitchKind(tags) }) });
     // Playgrounds stay parks (grass, trees), and are also listed on their own for their wood chips and play equipment.
     if (tags.leisure === 'playground' && closed) playgrounds.push(flatPoints(g));
   }
