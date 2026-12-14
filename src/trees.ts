@@ -73,9 +73,12 @@ export function treeSpots(data: TreeData, groundAt: (x: number, z: number) => nu
   return spots;
 }
 
-export function plantTrees(spots: TreeSpot[], kindOf: (tree: TreeSpot) => TreeKind, ground: GroundPainter, maxTrees: number): Forest {
-  // If there are too many for this device, leave out the smallest first.
-  const kept = spots.length <= maxTrees ? spots : [...spots].sort((a, b) => b.height - a.height).slice(0, maxTrees);
+/**
+ * @param always trees to keep whatever the device, such as the street trees placed by hand
+ * (they'd otherwise be among the first left out, being young and small)
+ */
+export function plantTrees(spots: TreeSpot[], kindOf: (tree: TreeSpot) => TreeKind, ground: GroundPainter, maxTrees: number, always: ReadonlySet<TreeSpot> = new Set()): Forest {
+  const kept = keptTrees(spots, maxTrees, always);
   for (const t of kept) ground.shadowAt(t.x, t.z, t.radius * 0.9, t.height);
 
   const group = new THREE.Group();
@@ -107,6 +110,13 @@ export function plantTrees(spots: TreeSpot[], kindOf: (tree: TreeSpot) => TreeKi
     return forKind;
   });
   return { group, kinds };
+}
+
+/** If there are too many for this device, leave out the smallest first, but never one of `always`. */
+export function keptTrees(spots: TreeSpot[], maxTrees: number, always: ReadonlySet<TreeSpot>): TreeSpot[] {
+  if (spots.length <= maxTrees) return spots;
+  const rest = spots.filter((t) => !always.has(t)).sort((a, b) => b.height - a.height);
+  return [...rest.slice(0, Math.max(0, maxTrees - always.size)), ...spots.filter((t) => always.has(t))];
 }
 
 /**
