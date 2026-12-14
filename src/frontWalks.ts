@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { footprint, type HouseDoor } from './buildings';
 import { CURB_WIDTH } from './curbs';
 import type { MapBuilding, MapRoad } from './data';
+import { DRIVEWAY_WIDTH, type Driveway } from './driveways';
 import { pointInRing } from './houseKit';
 import { SpatialGrid, stretchGrid, type Stretch } from './lines';
 import { densify, stripOnGround } from './ribbons';
@@ -16,7 +17,8 @@ import type { Terrain } from './terrain';
  * the street, and every house's door stands a step above the ground. The map has
  * neither, so they are placed by rule: a step at each house's front door, and a walk
  * from it to the curb wherever that's a short, clear, straight run. Walks are kept
- * off the trees, bushes and buildings the map and the lidar survey know of.
+ * off the trees, bushes and buildings the map and the lidar survey know of, and a walk that
+ * meets a driveway on its way out stops there, joining it.
  * See docs/decisions/0051-front-walks.md.
  */
 
@@ -37,16 +39,21 @@ export const CLEAR_OF_TRUNKS = 0.4;
 const BUSH_OVERLAP = 0.5;
 /** How often to check along a walk for buildings in the way (metres). */
 const STEP = 0.5;
+/** A walk that meets a driveway runs this far onto it (metres), tucked under its edge. */
+const ONTO_DRIVEWAY = 0.3;
+/** How often to check along a walk for a driveway (metres). */
+const DRIVEWAY_CHECK = 0.25;
 /** Grid squares (metres) for finding the walks near a tree, a bush or a building. */
 const CELL = 10;
 
 /**
  * The step at each house's front door, and its walk straight out to the curb where that's a short
- * run clear of trees, bushes and buildings.
+ * run clear of trees, bushes and buildings. A walk that meets a driveway stops there, joining it.
  *
  * @param doors the houses' front doors, as buildBuildings found them
  * @param trees trunks (from the lidar survey and the street trees)
  * @param bushes the survey's bushes, each with its radius
+ * @param driveways the houses' driveways (see drivewayPlaces)
  */
 export function frontWalkPlaces(
   doors: readonly HouseDoor[],
@@ -54,6 +61,7 @@ export function frontWalkPlaces(
   roads: readonly MapRoad[],
   trees: readonly { x: number; z: number }[],
   bushes: readonly { x: number; z: number; radius: number }[],
+  driveways: readonly Driveway[] = [],
 ): FrontWalk[] {
   const half = WALK_WIDTH / 2;
   const curbs = stretchGrid(roads.flatMap((r, owner) => (r.k === 'minor' || r.k === 'major' ? [{ p: r.p, half: r.w / 2 + CURB_WIDTH, owner }] : [])));
@@ -78,6 +86,7 @@ export function frontWalkPlaces(
     // No street ahead, or the step is right on it; else tucked just under the curb's back.
     return { ...door, out: out > LONGEST || out <= STEP_DEPTH + STEP ? 0 : out + 0.05 };
   });
+  meetDriveways(walks, driveways);
 
   // File each step-and-walk in the grid squares its box touches, then check what's near them.
   const filed = new SpatialGrid<number>(CELL);
@@ -146,6 +155,48 @@ export function frontWalkPlaces(
     }
   }
   return walks.flatMap((w, i) => (noStep.has(i) ? [] : [noWalk.has(i) ? { ...w, out: 0 } : w]));
+}
+
+/**
+ * Each walk that meets a driveway on its way to the curb (any part of its width) stops there,
+ * running just onto the driveway, which carries on to the street. A walk that would meet one
+ * right at its step has none.
+ */
+function meetDriveways(walks: FrontWalk[], driveways: readonly Driveway[]): void {
+  if (driveways.length === 0) return;
+  const wide = DRIVEWAY_WIDTH / 2;
+  const grid = new SpatialGrid<{ x0: number; z0: number; ux: number; uz: number; length: number }>(CELL);
+  for (const d of driveways) {
+    const length = Math.hypot(d.x1 - d.x0, d.z1 - d.z0);
+    if (length < 1e-6) continue;
+    grid.add(Math.min(d.x0, d.x1) - wide, Math.min(d.z0, d.z1) - wide, Math.max(d.x0, d.x1) + wide, Math.max(d.z0, d.z1) + wide,
+      { x0: d.x0, z0: d.z0, ux: (d.x1 - d.x0) / length, uz: (d.z1 - d.z0) / length, length });
+  }
+  const half = WALK_WIDTH / 2;
+  const near = new Set<{ x0: number; z0: number; ux: number; uz: number; length: number }>();
+  for (const w of walks) {
+    if (w.out === 0) continue;
+    // The driveways filed in the grid squares the walk's box touches.
+    near.clear();
+    const ex = w.x + w.nx * w.out, ez = w.z + w.nz * w.out;
+    for (let gx = Math.floor((Math.min(w.x, ex) - half) / CELL); gx <= Math.floor((Math.max(w.x, ex) + half) / CELL); gx++) {
+      for (let gz = Math.floor((Math.min(w.z, ez) - half) / CELL); gz <= Math.floor((Math.max(w.z, ez) + half) / CELL); gz++) {
+        for (const s of grid.at((gx + 0.5) * CELL, (gz + 0.5) * CELL)) near.add(s);
+      }
+    }
+    if (near.size === 0) continue;
+    meet: for (let d = STEP_DEPTH; d <= w.out; d += DRIVEWAY_CHECK) {
+      for (const side of [-half, 0, half]) {
+        const px = w.x + w.nx * d - w.nz * side, pz = w.z + w.nz * d + w.nx * side;
+        for (const s of near) {
+          const ox = px - s.x0, oz = pz - s.z0, along = ox * s.ux + oz * s.uz;
+          if (along < 0 || along > s.length || Math.abs(ox * -s.uz + oz * s.ux) > wide) continue;
+          w.out = d <= STEP_DEPTH + STEP ? 0 : Math.min(w.out, d + ONTO_DRIVEWAY);
+          break meet;
+        }
+      }
+    }
+  }
 }
 
 /**
