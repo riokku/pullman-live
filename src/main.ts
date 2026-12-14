@@ -52,6 +52,7 @@ import { walkMinutes } from './transit/catchBus';
 import { ShareLinks } from './share';
 import { Tour } from './tour';
 import { buildStreetLights, DayNight } from './dayNight';
+import { buildStreetLightPoles, streetLightPlaces, trunksOf } from './streetLightPoles';
 import { TimeControl } from './timeControl';
 import { Seasons, seasonFor } from './seasons';
 import { SunShadows } from './sunShadows';
@@ -229,7 +230,13 @@ async function start(): Promise<void> {
   scene.add(buildings.mesh);
 
   // Real day and night: the sun follows Pullman's clock, and windows and street lights glow after dark.
-  const streetLights = buildStreetLights(map, terrain, ownLamps(lamps));
+  // Each street light on its pole, with an arm out over the street (the trees' trunks and the buildings kept clear).
+  const ownLights = ownLamps(lamps);
+  const lightSpots = streetLightPlaces(map, ownLights, [...trunksOf(treeData.trees), ...streetTrees]);
+  const lightPoles = buildStreetLightPoles(lightSpots, groundAt);
+  lightPoles.children.forEach((mesh) => { mesh.castShadow &&= QUALITY.sunShadows; mesh.receiveShadow = QUALITY.sunShadows; });
+  scene.add(lightPoles);
+  const streetLights = buildStreetLights(lightSpots, terrain, ownLights);
   scene.add(streetLights);
   const dayNight = new DayNight(scene, hemisphere, sun, streetLights);
   dayNight.addWindows(buildings.mesh.material as THREE.MeshLambertMaterial);
