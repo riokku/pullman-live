@@ -55,6 +55,8 @@ interface TreeMeshes {
 export class Seasons {
   season: Season = 'summer';
   snow = false;
+  /** Other things that change with the season, told each time it changes. */
+  private readonly watchers: ((season: Season, snow: boolean) => void)[] = [];
   private readonly groundUniforms = { uTint: { value: new THREE.Vector3(1, 1, 1) }, uGrey: { value: 0 }, uSnow: SNOW_UNIFORM };
 
   constructor(
@@ -95,6 +97,13 @@ export class Seasons {
       if (kind.leafy) this.paint(kind, kind.colours?.[season] ?? LEAVES[season], snow ? 0.45 : 0, season === 'winter' ? BARE_CROWN : 1);
       else this.paint(kind, kind.colours?.[season] ?? NEEDLES, snow ? 0.35 : 0, 1);
     }
+    for (const watcher of this.watchers) watcher(season, snow);
+  }
+
+  /** Tells `watcher` the season now, and again each time it changes. */
+  watch(watcher: (season: Season, snow: boolean) => void): void {
+    this.watchers.push(watcher);
+    watcher(this.season, this.snow);
   }
 
   private paint(trees: TreeMeshes, colours: string[], whiten: number, crownScale: number): void {

@@ -18,7 +18,7 @@ export const MAIN_STREET_TREES: readonly number[] = [
 ];
 
 /** The street they line, as named in the map data. */
-const MAIN = 'East Main Street';
+export const MAIN = 'East Main Street';
 /** How far behind the curb's face a tree stands: the middle of its grate (metres). */
 export const BEHIND_CURB = 1.1;
 /** A grate is this wide each way, and this thick. */
@@ -61,7 +61,7 @@ export function streetTreePlaces(roads: readonly MapRoad[]): StreetTree[] {
 }
 
 /** The point on Main's middle line at this x, its direction there and its width. */
-function mainAt(main: readonly MapRoad[], x: number): { x: number; z: number; dx: number; dz: number; width: number } | null {
+export function mainAt(main: readonly MapRoad[], x: number): { x: number; z: number; dx: number; dz: number; width: number } | null {
   for (const road of main) {
     const p = road.p;
     for (let i = 0; i + 3 < p.length; i += 2) {
