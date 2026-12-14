@@ -13,5 +13,5 @@ Chris asked for all the missing pieces of downtown Main, as part of making it lo
 
 - Downtown's sidewalks have litter bins, in the style of the real ones.
 - The exact spots are approximate; moving one means changing the rule, not a list.
-- The bins are scenery only: drive mode's cars pass through them for now. They are not the wheelie bins drive mode's cars can knock over (decision 0031).
+- In drive mode the bins are solid: the car bumps off them (decision 0047). They are not the wheelie bins drive mode's cars can knock over (decision 0031).
 - Tested in `tests/litterBins.test.ts`: beside about every other lamp post on both sidewalks, behind the curb, out of the buildings and the crossing streets, clear of trees and benches, and bin-sized.
