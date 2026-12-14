@@ -16,6 +16,7 @@ import { levelBridgeApproaches } from './bridgeApproaches';
 import { BusLayer } from './transit/buses';
 import { plantTrees, reshapeTrees, treeSpots, type TreeData } from './trees';
 import { buildTreeGrates, streetTreePlaces, streetTreeSpots } from './streetTrees';
+import { buildDowntownSidewalks } from './downtownSidewalks';
 import { treeKind, treeSetting } from './treeKinds';
 import { loadTreeModels } from './treeModels';
 import { buildStopShapes } from './transit/stopKit';
@@ -125,6 +126,10 @@ async function start(): Promise<void> {
   const planted = new Set(streetTreeSpots(streetTrees, groundAt));
   const forest = plantTrees([...treeSpots(treeData, groundAt), ...planted], (t) => (planted.has(t) ? 'maple' : treeKind(t, setting, t.shade)), ground, QUALITY.trees, planted);
   scene.add(forest.group, buildTreeGrates(streetTrees, groundAt));
+  // Downtown Main's brick-banded concrete sidewalks, from the curb to the shopfronts.
+  const sidewalks = buildDowntownSidewalks(map.roads, map.buildings, groundAt, renderer.capabilities.getMaxAnisotropy());
+  sidewalks.receiveShadow = QUALITY.sunShadows;
+  scene.add(sidewalks);
   const terrainMesh = terrain.buildMesh(ground.texture(renderer.capabilities.getMaxAnisotropy()));
   const countryside = terrain.buildApron(PALETTE.countryside);
   scene.add(terrainMesh, countryside);
