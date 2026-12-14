@@ -21,6 +21,7 @@ import { buildDowntownSidewalks, sidewalkStretches } from './downtownSidewalks';
 import { buildBulbOuts, bulbOutPlaces } from './bulbOuts';
 import { buildPinePlaza } from './pinePlaza';
 import { benchPlaces, buildBenches } from './benches';
+import { buildBikeRacks, hoopPlaces } from './bikeRacks';
 import { binPlaces, buildLitterBins } from './litterBins';
 import { treeKind, treeSetting } from './treeKinds';
 import { loadTreeModels } from './treeModels';
@@ -140,6 +141,10 @@ async function start(): Promise<void> {
   const benches = buildBenches(benchSpots, groundAt);
   benches.castShadow = benches.receiveShadow = QUALITY.sunShadows;
   scene.add(benches);
+  // Black hoop bike racks beside every other bench, most with a bike locked to them.
+  const bikeRacks = buildBikeRacks(hoopPlaces(benchSpots, map.buildings, streetTrees, lampSpots), groundAt);
+  bikeRacks.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
+  scene.add(bikeRacks);
   // Tall black litter bins beside every other lamp post.
   const litterBins = buildLitterBins(binPlaces(lampSpots, [...streetTrees, ...benchSpots]), groundAt);
   litterBins.castShadow = litterBins.receiveShadow = QUALITY.sunShadows;
