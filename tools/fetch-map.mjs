@@ -5,6 +5,7 @@ import { writeFile, mkdir, readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { AREA, toLocal } from './area.mjs';
 import { sidewalkSides } from './sidewalks.mjs';
+import { trailSurface } from './trails.mjs';
 
 const CACHE_DIR = 'tools/.cache/osm';
 const TILES_X = 6;
@@ -268,6 +269,7 @@ for (const el of osm.elements) {
       k: kind, w: tags.lanes ? Math.max(width, parseFloat(tags.lanes) * 3.4) : width, p: flatPoints(el.geometry),
       ...(tags.name && { n: tags.name }), ...(tags.bridge === 'yes' && { b: 1 }),
       ...(sides && { sw: sides }), ...(tags.footway === 'sidewalk' && { f: 1 }),
+      ...(kind === 'path' && tags.footway !== 'sidewalk' && { s: trailSurface(tags) }),
       ...(kind !== 'path' && oneWay(tags) && { o: oneWay(tags) }), ...(kind !== 'path' && parseInt(tags.lanes) > 0 && { l: parseInt(tags.lanes) }),
     });
   } else if (tags.waterway === 'river' || tags.waterway === 'stream') {

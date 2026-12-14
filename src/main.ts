@@ -12,6 +12,7 @@ import { buildGarageDoors, garageDoorPlaces } from './garageDoors';
 import { PALETTE } from './palette';
 import { PlacePins } from './places';
 import { buildRoads } from './roads';
+import { buildTrails } from './trails';
 import { forgetStreetStrips } from './ribbons';
 import { bridgeSpans, buildBridges, withRoadBridges } from './bridges';
 import { buildBridgePieces } from './bridgeKit';
@@ -286,6 +287,12 @@ async function start(): Promise<void> {
     // Makes tapping buildings quick. The landmark models rebuild it when they arrive.
     () => { if (!buildings.mesh.geometry.boundsTree) buildings.mesh.geometry.computeBoundsTree(); },
     () => { streetNames = buildStreetNames(map, terrain); scene.add(streetNames); },
+    () => {
+      // The paths and trails, laid as crisp strips of asphalt, concrete, gravel or dirt.
+      const trails = buildTrails(map, terrain, renderer.capabilities.getMaxAnisotropy());
+      trails.receiveShadow = QUALITY.sunShadows;
+      scene.add(trails);
+    },
     () => {
       // A driveway beside each storybook house, kept off the trees and bushes the survey found.
       const places = drivewayPlaces(map.buildings, map.roads, [...fromSurvey(treeData.trees), ...streetTrees], fromSurvey(bushData.bushes), sides);

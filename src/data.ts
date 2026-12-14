@@ -17,6 +17,8 @@ export interface MapRoad {
   sw?: string;
   /** 1 for a path that's a sidewalk */
   f?: 1;
+  /** for a path that isn't a sidewalk, what it's made of: a (asphalt), c (concrete), g (gravel) or d (dirt) */
+  s?: 'a' | 'c' | 'g' | 'd';
   /** one way: 1 along the line, -1 against it */
   o?: 1 | -1;
   /** how many lanes, when OpenStreetMap says */
