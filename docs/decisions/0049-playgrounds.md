@@ -17,7 +17,7 @@ The 2024 lidar survey that gives the map its bushes (decision 0023) picked up th
 
 ## Consequences
 
-- 30 playgrounds have wood chips and edging, with 29 towers, 23 swing sets and 50 spring riders.
+- 30 playgrounds have wood chips and edging, with 29 towers, 23 swing sets and 50 spring riders. Decision 0057 mixes climbing frames and see-saws in among the riders.
 - Pieces are near where the real equipment stands, but not what it really looks like; a playground's own look would mean modelling it by hand.
 - Drive mode's car passes through the equipment for now.
 - Tested in `tests/playgrounds.test.ts`.

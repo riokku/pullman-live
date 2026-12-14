@@ -12,22 +12,37 @@ import { seededRandom } from './random';
  * park's trees. The 2024 lidar survey picked that equipment up as "bushes": at Mary's Park they
  * trace the long timber swing frame and the red slide. So the survey's bushes inside a playground
  * aren't drawn as bushes, and mark where its equipment goes instead. The photos can't say what
- * each piece is, so every playground gets the same storybook set: a tower with a slide where the
- * survey found the most, swings at the next, and spring riders. See docs/decisions/0049-playgrounds.md.
+ * each piece is, so every playground gets a storybook set: a tower with a slide where the survey
+ * found the most, swings at the next, and a mix of a climbing frame, a see-saw and spring riders,
+ * different from the playgrounds nearby. See docs/decisions/0049-playgrounds.md and 0057.
  */
 
-export type PlayKind = 'tower' | 'swings' | 'rider';
+export type PlayKind = 'tower' | 'swings' | 'climber' | 'seesaw' | 'rider';
 
-/** How much room each piece needs around its middle (metres): the tower and its slide, the swings as they swing, a rider. */
-export const ROOM: Record<PlayKind, number> = { tower: 3, swings: 3.2, rider: 0.8 };
+/**
+ * How much room each piece needs around its middle (metres): the tower and its slide, the swings
+ * as they swing, the climbing frame, the see-saw's plank, a rider.
+ */
+export const ROOM: Record<PlayKind, number> = { tower: 3, swings: 3.2, climber: 1.4, seesaw: 1.7, rider: 0.8 };
 /** Keep this far inside the playground's edge, where the timber edging runs (metres). */
 export const CLEAR_OF_EDGE = 0.4;
 /** Keep this far from a tree's trunk (metres). */
 export const CLEAR_OF_TRUNKS = 1;
 /** Keep pieces this far apart, so children can run between them (metres). */
 export const APART = 0.6;
-/** One spring rider for about this much playground (square metres), from one to three. */
+/** One smaller piece (a climbing frame, a see-saw or a spring rider) for about this much playground (square metres), from one to three. */
 export const RIDER_ROOM = 250;
+/**
+ * The mixes of smaller pieces a playground can have, by how many it has room for. A playground
+ * takes a mix none of the playgrounds within `NEIGHBOURS` has, where it can.
+ */
+export const MIXES: readonly (readonly PlayKind[])[][] = [
+  [['climber'], ['seesaw'], ['rider']],
+  [['climber', 'rider'], ['seesaw', 'rider'], ['climber', 'seesaw']],
+  [['climber', 'seesaw', 'rider'], ['climber', 'rider', 'rider'], ['seesaw', 'rider', 'rider']],
+];
+/** Playgrounds this close together (metres, middle to middle) get different mixes. */
+export const NEIGHBOURS = 600;
 /** How far apart the spots tried for each piece are (metres). */
 const STEP = 0.5;
 
@@ -85,6 +100,7 @@ export function playgroundPieces(
   const nearBushesOf = nearEach(boxes, bushes, (b) => [b.x, b.z, b.x, b.z]);
   const nearRoads = nearEach(boxes, roads, (r) => bounds(r.p));
   const nearBuildings = nearEach(boxes, buildings, (b) => bounds(b.p));
+  const mixes = playgroundMixes(outlines);
   outlines.forEach((outline, n) => {
     const rand = seededRandom(9000 + n);
     const [minX, minZ, maxX, maxZ] = boxes[n];
@@ -97,18 +113,21 @@ export function playgroundPieces(
       ...pieces.filter((p) => near(p.x, p.z)).map((p) => ({ x: p.x, z: p.z, radius: ROOM[p.kind] + APART })),
     ];
     const open = openGround(outline, nearRoads[n], nearBuildings[n]);
-    const size = Math.abs(ringArea(outline));
-    const kinds: PlayKind[] = ['tower', 'swings', ...Array<PlayKind>(Math.min(3, Math.max(1, Math.round(size / RIDER_ROOM)))).fill('rider')];
-    const groups = surveyGroups(nearBushes.filter((b) => inside(b.x, b.z, outline)));
     const [cx, cz] = middle(outline);
+    const kinds: PlayKind[] = ['tower', 'swings', ...mixes[n]];
+    const groups = surveyGroups(nearBushes.filter((b) => inside(b.x, b.z, outline)));
     const along = longestSide(outline);
     // A swing set is a long frame, so the swings go to the biggest long group; the rest take the others, biggest first.
     const long = groups.find((g) => g.long);
     const others = groups.filter((g) => g !== long);
     const targets = kinds.map((kind) => (kind === 'swings' && long ? long : others.shift()));
-    kinds.forEach((kind, k) => {
+    kinds.forEach((wanted, k) => {
       const group = targets[k];
-      const spot = (group && bestSpot(kind, open, round, group.x, group.z, NUDGE)) || bestSpot(kind, open, round, cx, cz, Infinity);
+      const fit = (kind: PlayKind) => (group && bestSpot(kind, open, round, group.x, group.z, NUDGE)) || bestSpot(kind, open, round, cx, cz, Infinity);
+      // A climbing frame or see-saw with no room becomes a spring rider, which needs less.
+      let kind = wanted;
+      let spot = fit(kind);
+      if (!spot && (kind === 'climber' || kind === 'seesaw')) spot = fit((kind = 'rider'));
       if (!spot) return;
       // Swings run along a long group of points; otherwise squared up with the playground's longest side, turned a quarter at random.
       const turn = Math.floor(rand() * 4) * (Math.PI / 2);
@@ -119,6 +138,25 @@ export function playgroundPieces(
     });
   });
   return pieces;
+}
+
+/**
+ * Each playground's smaller pieces, by its size: one of the mixes for that many, picked at random
+ * from those no playground nearby already has. (Its own random numbers, so the mix doesn't change
+ * which way the other pieces turn.)
+ */
+export function playgroundMixes(outlines: readonly FlatPoints[]): (readonly PlayKind[])[] {
+  const chosen: { x: number; z: number; mix: readonly PlayKind[] }[] = [];
+  return outlines.map((outline, n) => {
+    const [x, z] = middle(outline);
+    const options = MIXES[Math.min(3, Math.max(1, Math.round(Math.abs(ringArea(outline)) / RIDER_ROOM))) - 1];
+    const start = Math.floor(seededRandom(19000 + n)() * options.length);
+    const inOrder = options.map((_, k) => options[(start + k) % options.length]);
+    const nearby = chosen.filter((c) => Math.hypot(c.x - x, c.z - z) < NEIGHBOURS).map((c) => c.mix.join());
+    const mix = inOrder.find((m) => !nearby.includes(m.join())) ?? inOrder[0];
+    chosen.push({ x, z, mix });
+    return mix;
+  });
 }
 
 /** How far around a playground to look for things to keep clear of (metres). */
@@ -362,6 +400,61 @@ export function riderShape(colour: string): THREE.BufferGeometry {
   return part.finish(1.1);
 }
 
+const CLIMBER_BARS = '#d94b3a';
+const CLIMBER_POSTS = '#4f9e4a';
+/** How high the climbing frame is (metres). */
+export const CLIMBER_HEIGHT = 1.5;
+
+/**
+ * The climbing frame: a cube of green posts, three by three, with red bars across at three heights
+ * in both directions, for climbing through and over.
+ */
+export function climberShape(): THREE.BufferGeometry {
+  const part = new Part();
+  const half = 0.9, bar = 0.07;
+  const lines = [-half, 0, half];
+  for (const x of lines) for (const z of lines) part.add(box(0.11, CLIMBER_HEIGHT, 0.11, x, 0, z), CLIMBER_POSTS);
+  for (const y of [0.5, 1.0, CLIMBER_HEIGHT - bar]) {
+    for (const z of lines) part.add(box(2 * half, bar, bar, 0, y, z), CLIMBER_BARS);
+    for (const x of lines) part.add(box(bar, bar, 2 * half, x, y, 0), CLIMBER_BARS);
+  }
+  // A ball on top of each corner post.
+  for (const x of [-half, half]) for (const z of [-half, half]) part.add(new THREE.SphereGeometry(0.09, 8, 5).translate(x, CLIMBER_HEIGHT + 0.04, z), CLIMBER_BARS);
+  return part.finish(CLIMBER_HEIGHT + 0.12);
+}
+
+const SEESAW_PLANK = '#3d79b8';
+const SEESAW_PIVOT = '#f2c23a';
+/** The see-saw's plank: this long (metres), and tipped this far (radians), one end down on its bumper. */
+export const SEESAW_LENGTH = 3;
+const SEESAW_TIP = 0.26;
+/** How high the see-saw's pivot is (metres). */
+const PIVOT_HEIGHT = 0.5;
+
+/**
+ * The see-saw: a blue plank along x on a yellow pivot, tipped so its -x end rests on a dark bumper,
+ * with a seat and a handle at each end.
+ */
+export function seesawShape(): THREE.BufferGeometry {
+  const part = new Part();
+  // The pivot: two yellow uprights with a round bar across between them.
+  for (const z of [-0.24, 0.24]) part.add(box(0.16, PIVOT_HEIGHT + 0.06, 0.1, 0, 0, z), SEESAW_PIVOT);
+  part.add(new THREE.CylinderGeometry(0.07, 0.07, 0.58, 8).rotateX(Math.PI / 2).translate(0, PIVOT_HEIGHT, 0), SEESAW_PIVOT);
+  // The plank and what's on it, built level, then tipped about the pivot.
+  const plank = (geometry: THREE.BufferGeometry) => geometry.translate(0, 0.06, 0).rotateZ(SEESAW_TIP).translate(0, PIVOT_HEIGHT, 0);
+  const end = SEESAW_LENGTH / 2;
+  part.add(plank(new THREE.BoxGeometry(SEESAW_LENGTH, 0.1, 0.34)), SEESAW_PLANK);
+  for (const side of [-1, 1]) {
+    part.add(plank(new THREE.BoxGeometry(0.4, 0.04, 0.34).translate(side * (end - 0.3), 0.06, 0)), SEAT);
+    part.add(plank(new THREE.BoxGeometry(0.05, 0.3, 0.05).translate(side * (end - 0.6), 0.19, 0)), SEAT);
+    part.add(plank(new THREE.BoxGeometry(0.05, 0.05, 0.36).translate(side * (end - 0.6), 0.34, 0)), SEAT);
+  }
+  // The bumper under the low end, where it meets the ground.
+  const low = end * Math.cos(SEESAW_TIP);
+  part.add(new THREE.CylinderGeometry(0.12, 0.14, 0.12, 8).translate(-low + 0.08, 0.06, 0), SPRING);
+  return part.finish(PIVOT_HEIGHT + end * Math.sin(SEESAW_TIP) + 0.5);
+}
+
 /** The timber edging around each playground (metres): its height above the ground and its width. */
 const EDGING_HEIGHT = 0.15;
 const EDGING_WIDTH = 0.14;
@@ -411,6 +504,8 @@ export function buildPlaygrounds(
   const shapes: [string, THREE.BufferGeometry, PlayPiece[]][] = [
     ['play-towers', towerShape(), pieces.filter((p) => p.kind === 'tower')],
     ['swing-sets', swingsShape(), pieces.filter((p) => p.kind === 'swings')],
+    ['climbing-frames', climberShape(), pieces.filter((p) => p.kind === 'climber')],
+    ['see-saws', seesawShape(), pieces.filter((p) => p.kind === 'seesaw')],
     ...RIDER_COLOURS.map((c, k): [string, THREE.BufferGeometry, PlayPiece[]] => [`spring-riders-${k}`, riderShape(c), pieces.filter((p) => p.kind === 'rider' && p.colour === k)]),
   ];
   for (const [name, shape, placed] of shapes) {
