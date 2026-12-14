@@ -352,7 +352,7 @@ export class DriveSound {
     const t = ctx.currentTime;
     if (t - this.lastSmash < 0.07) return;
     this.lastSmash = t;
-    if (kind === 'mailbox' || kind === 'sign') this.clang(ctx, t, kind === 'sign' ? 0.8 : 1);
+    if (kind === 'mailbox' || kind === 'sign' || kind === 'litterBin') this.clang(ctx, t, kind === 'sign' ? 0.8 : kind === 'litterBin' ? 0.6 : 1);
     else if (kind === 'bin') this.thunk(ctx, t);
     else if (kind === 'cone') this.pop(ctx, t);
     else if (kind === 'snowman') this.poof(ctx, t);

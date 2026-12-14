@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MapRoad } from '../src/data';
 import {
-  canKnockOver, FENCE_BREAK_SPEED, meet, PANEL_LENGTH, placeFences, placeStreetProps, pointAlong, PROPS, SmashGrid, TREE_BREAK_SPEED,
+  canKnockOver, FENCE_BREAK_SPEED, LITTER_BIN_BREAK_SPEED, meet, PANEL_LENGTH, placeFences, placeStreetProps, pointAlong, PROPS, SmashGrid, TREE_BREAK_SPEED,
   treeSmashable, type Smashable,
 } from '../src/drive/smashables';
 
@@ -52,6 +52,15 @@ describe('meeting a thing', () => {
   it('knocks fences over at almost any speed', () => {
     const fence: Smashable = { x: 0, z: 0, r: 1, breakAt: FENCE_BREAK_SPEED, keep: 0.9, standing: true };
     expect(meet(1.5, 0, 1.15, 1, fence)).toBe('smash');
+  });
+
+  it("bumps off a downtown litter bin at a crawl, and tips it over when going faster", () => {
+    const { r, keep, breakAt } = PROPS.litterBin;
+    expect(breakAt).toBe(LITTER_BIN_BREAK_SPEED);
+    const bin = (): Smashable => ({ x: 0, z: 0, r, breakAt: breakAt!, keep, standing: true });
+    expect(meet(1.3, 0, 1.15, 2, bin())).toMatchObject({ nx: 1, nz: 0 });
+    expect(meet(1.3, 0, 1.15, 5, bin())).toBe('smash');
+    expect(meet(1.3, 0, 1.15, -5, bin())).toBe('smash');
   });
 });
 
@@ -185,7 +194,7 @@ describe('street things', () => {
   });
 
   it('has rules for every kind of street thing', () => {
-    for (const kind of ['fence', 'mailbox', 'bin', 'sign', 'cone'] as const) {
+    for (const kind of ['fence', 'mailbox', 'bin', 'sign', 'cone', 'litterBin'] as const) {
       expect(PROPS[kind].keep).toBeGreaterThan(0.8);
       expect(PROPS[kind].keep).toBeLessThanOrEqual(1);
     }

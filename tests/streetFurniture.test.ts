@@ -4,7 +4,6 @@ import type { MapBuilding, MapRoad } from '../src/data';
 import { BENCH_LENGTH, benchPlaces } from '../src/benches';
 import { hoopPlaces } from '../src/bikeRacks';
 import { sidewalkStretches } from '../src/downtownSidewalks';
-import { binPlaces } from '../src/litterBins';
 import { lampPlaces } from '../src/lampPosts';
 import { MAIN, streetTreePlaces } from '../src/streetTrees';
 import { FurnitureIndex, LAMP_RADIUS, furnitureCircles } from '../src/drive/streetFurniture';
@@ -14,8 +13,7 @@ const trees = streetTreePlaces(map.roads);
 const lamps = lampPlaces(map.roads, trees);
 const benches = benchPlaces(sidewalkStretches(map.roads, map.buildings), trees, lamps);
 const hoops = hoopPlaces(benches, map.buildings, trees, lamps);
-const bins = binPlaces(lamps, [...trees, ...benches]);
-const circles = furnitureCircles(lamps, benches, hoops, bins);
+const circles = furnitureCircles(lamps, benches, hoops);
 const index = new FurnitureIndex(circles);
 const main = map.roads.filter((r) => r.n === MAIN && r.k !== 'path');
 
@@ -35,9 +33,9 @@ function fromLine(p: readonly number[], x: number, z: number): number {
 const CAR = 1;
 
 describe("downtown's street furniture in drive mode", () => {
-  it('covers every lamp post, bench, bike rack and bin', () => {
+  it('covers every lamp post, bench and bike rack', () => {
     expect(lamps.length).toBeGreaterThan(10);
-    expect(circles.length).toBeGreaterThanOrEqual(lamps.length + benches.length * 3 + hoops.length + bins.length);
+    expect(circles.length).toBeGreaterThanOrEqual(lamps.length + benches.length * 3 + hoops.length);
   });
 
   it('pushes the car back out of a lamp post, away from it', () => {
