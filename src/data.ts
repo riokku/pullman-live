@@ -144,6 +144,8 @@ export interface MapData {
   turns?: FlatPoints;
   /** mini roundabouts (highway=mini_roundabout), as x, z pairs */
   minis?: FlatPoints;
+  /** where bikes are parked (amenity=bicycle_parking): each spot, and how many bikes it takes if mapped */
+  bikeParking?: { x: number; z: number; c?: number }[];
   /** The picnic tables (OpenStreetMap's picnic tables, and a table in the middle of each picnic site mapped as an area). */
   picnicTables?: MapPicnicTable[];
   /** The fire pits: where each is, and its outline when that's mapped. */
