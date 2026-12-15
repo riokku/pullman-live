@@ -63,6 +63,8 @@ export interface MapRoadBarrier {
 /** A post box: where, and whose ('f' FedEx, 'u' UPS; none for the Postal Service's blue boxes). */
 export interface MapPostBox { x: number; z: number; o?: 'f' | 'u'; }
 
+/** A fountain: where it stands, and its basin's outline (closed, flat x, z pairs) when that's mapped. */
+export interface MapFountain { x: number; z: number; p?: FlatPoints; }
 /** A picnic table: where it stands, and `m: 'm'` for a metal one (wooden otherwise). */
 export interface MapPicnicTable { x: number; z: number; m?: 'm'; }
 
@@ -148,6 +150,8 @@ export interface MapData {
   minis?: FlatPoints;
   /** where bikes are parked (amenity=bicycle_parking): each spot, and how many bikes it takes if mapped */
   bikeParking?: { x: number; z: number; c?: number }[];
+  /** The fountains (OpenStreetMap's amenity=fountain): where each stands, and its basin's outline when that's mapped. */
+  fountains?: MapFountain[];
   /** The picnic tables (OpenStreetMap's picnic tables, and a table in the middle of each picnic site mapped as an area). */
   picnicTables?: MapPicnicTable[];
   /** The fire pits: where each is, and its outline when that's mapped. */

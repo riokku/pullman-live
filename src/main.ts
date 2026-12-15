@@ -8,6 +8,7 @@ import { GroundPainter } from './ground';
 import { buildDriveways, type Driveway, DRIVEWAY_WIDTH, drivewayPlaces, fromSurvey } from './driveways';
 import { buildPlaygrounds, playgroundPieces, playgroundTest } from './playgrounds';
 import { buildSwimmingPools, poolTest, poolsOf, setPoolSeason } from './swimmingPools';
+import { buildFountains, fountainCircles, fountainsOf, setFountainSeason } from './fountains';
 import { buildFrontWalks, frontWalkPlaces, WALK_WIDTH } from './frontWalks';
 import { buildRetainingWalls, clearOfWays, retainingWallRuns, wallCircles } from './retainingWalls';
 import { buildGarageDoors, garageDoorPlaces } from './garageDoors';
@@ -218,6 +219,8 @@ async function start(): Promise<void> {
   // (Not those in a playground, which are its play equipment, or on a swimming pool's deck.)
   const inPlayground = playgroundTest(map.playgrounds ?? []);
   const pools = poolsOf(map, groundAt);
+  const fountains = fountainsOf(map, groundAt);
+  const fountainSpots = fountainCircles(fountains);
   const onPoolDeck = poolTest(pools);
   const hydrants = hydrantSpots(map);
   const picnicTables = tableSpots(map);
@@ -230,7 +233,7 @@ async function start(): Promise<void> {
   const gates = buildGatesAndBollards(map, groundAt);
   const clearOfGates = clearOfBarriers(gates.circles);
   const bushes = plantBushes(bushSpots(bushData, (x, z) => terrain.heightAt(x, z))
-    .filter((b) => !inPlayground(b.x, b.z) && !onPoolDeck(b.x, b.z) && clearOfHydrantsAndBoxes(b.x, b.z, b.radius) && clearOfGates(b.x, b.z, b.radius) && picnicSpots.every((p) => Math.hypot(p.x - b.x, p.z - b.z) > p.r + b.radius + 0.3)), ground, QUALITY.bushes);
+    .filter((b) => !inPlayground(b.x, b.z) && !onPoolDeck(b.x, b.z) && clearOfHydrantsAndBoxes(b.x, b.z, b.radius) && clearOfGates(b.x, b.z, b.radius) && fountainSpots.every((f) => Math.hypot(f.x - b.x, f.z - b.z) > f.r + b.radius + 0.3) && picnicSpots.every((p) => Math.hypot(p.x - b.x, p.z - b.z) > p.r + b.radius + 0.3)), ground, QUALITY.bushes);
   scene.add(bushes.group);
   const seasons = new Seasons([...forest.kinds, water.brush, ...bushes.kinds], terrainMesh.material as THREE.MeshLambertMaterial, countryside.material as THREE.MeshLambertMaterial);
   seasons.apply(seasonFor(new Date()), false);
@@ -240,6 +243,7 @@ async function start(): Promise<void> {
   seasons.watch(setWheatSeason);
   // The outdoor pools are covered outside summer.
   seasons.watch(setPoolSeason);
+  seasons.watch(setFountainSeason);
   // The grass painted with patches, brush strokes, clover and a few flowers (registered after the seasons, so their colours go on top).
   const setGrassFlowers = paintGrass(terrainMesh.material as THREE.MeshLambertMaterial);
   // The hills painted in light and shade, with pale crests and deep green hollows.
@@ -414,6 +418,10 @@ async function start(): Promise<void> {
       const swimmingPools = buildSwimmingPools(pools, terrain, groundAt, renderer.capabilities.getMaxAnisotropy());
       swimmingPools.traverse((o) => (o.castShadow &&= QUALITY.sunShadows, o.receiveShadow &&= QUALITY.sunShadows));
       scene.add(swimmingPools);
+      // The fountains: a stone basin with a bowl on a pedestal, the water turned off in winter.
+      const fountainGroup = buildFountains(fountains, groundAt);
+      fountainGroup.traverse((o) => (o.castShadow &&= QUALITY.sunShadows, o.receiveShadow &&= QUALITY.sunShadows));
+      scene.add(fountainGroup);
     },
     () => {
       // Cars and people out and about (just for life; not real data, not clickable).
@@ -682,6 +690,7 @@ async function start(): Promise<void> {
   drive.furniture.add(trafficLights.poles.map((p) => ({ x: p.x, z: p.z, r: 0.22 })));
   drive.furniture.add([...hydrants.map(({ x, z }) => ({ x, z, r: HYDRANT_RADIUS })), ...postBoxes.map(({ x, z }) => ({ x, z, r: POST_BOX_RADIUS }))]);
   drive.furniture.add(gates.circles);
+  drive.furniture.add(fountainSpots);
   drive.furniture.add(picnicSpots);
   drive.furniture.add(stopSigns.map(({ x, z }) => ({ x, z, r: STOP_SIGN_RADIUS })));
   // Trees, made-up street things (fences, mailboxes, bins, signs, cones) and downtown's litter bins to knock over,
