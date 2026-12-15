@@ -158,6 +158,10 @@ export interface MapData {
   firePits?: MapFirePit[];
   /** statues and sculptures (tourism=artwork): `k` is `c` for Cougar Pride, `v` for The Caring Call, `s` for another statue of a person, none for a sculpture */
   artworks?: MapArtwork[];
+  /** The dog parks (leisure=dog_park): the outline of each fenced run. */
+  dogParks?: FlatPoints[];
+  /** The benches mapped as points (amenity=bench); `n` is 1 where the bench has no back. */
+  benches?: { x: number; z: number; n?: 1 }[];
 }
 
 export interface MapArtwork {
