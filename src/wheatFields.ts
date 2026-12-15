@@ -25,6 +25,10 @@ const STACK_STEP = 0.0004;
 export const CONTOUR_STEP = 1.8;
 /** How wide the strips are across flat ground (metres): one pass of a seed drill or combine. */
 export const PASS_WIDTH = 12;
+/** How far apart a fallow field's tilled furrows are on the flat (metres)... */
+const FURROW_WIDTH = 0.9;
+/** ...and how much higher each one is than the last, round a hillside (metres). */
+const FURROW_RISE = 0.09;
 /** How far apart the points are that tell how steep the ground is under each corner (metres). */
 const SLOPE_REACH = 6;
 
@@ -114,10 +118,36 @@ float wheatStrip(float s) {
   float strip = smoothstep(0.25 - aa, 0.25 + aa, abs(fract(s) - 0.5));
   return mix(strip, 0.5, smoothstep(0.15, 0.4, aa));
 }
+// A fallow field's bare soil, painted: darker damp hollows and paler sun-dried crowns, tilled
+// furrows along the passes (round the hill on a slope), each ridge lit on one side and shaded on
+// the other, and close up, clods.
+vec3 fallowSoil(vec3 c, vec2 p, float h, vec2 way, float steep, float pixel) {
+  // Tilled loess is a richer, darker brown than the stubble round it.
+  c *= vec3(0.86, 0.8, 0.76);
+  float damp = wheatNoise(p * 0.02 + 11.0) * 0.65 + wheatNoise(p * 0.07 + 2.9) * 0.35;
+  c *= mix(vec3(1.1, 1.07, 1.02), vec3(0.78, 0.78, 0.83), smoothstep(0.35, 0.75, damp));
+  // The furrows: about ${FURROW_WIDTH.toFixed(1)} m apart on the flat, a little wavy, like a hand-drawn line.
+  float across = dot(p, way) / ${FURROW_WIDTH.toFixed(1)};
+  float round = h / ${FURROW_RISE.toFixed(2)};
+  float s = mix(across, round, smoothstep(0.015, 0.05, steep)) + (wheatNoise(p * 0.04 + 4.0) - 0.5) * 1.5 + (wheatNoise(p * 0.6) - 0.5) * 0.12;
+  float aa = fwidth(s);
+  float t = fract(s);
+  float lit = smoothstep(0.05, 0.25, t) * (1.0 - smoothstep(0.35, 0.5, t));
+  float groove = smoothstep(0.6, 0.8, t) * (1.0 - smoothstep(0.9, 1.0, t));
+  float furrows = 1.0 - smoothstep(0.12, 0.35, aa);
+  c *= 1.0 + (lit * 0.14 - groove * 0.2) * furrows;
+  // Clods: dabs a little darker or lighter, and smaller crumbs closer still.
+  float near = 1.0 - smoothstep(0.08, 0.5, pixel);
+  float clod = wheatNoise(p * 3.1 + 8.0);
+  c *= 1.0 + (smoothstep(0.66, 0.72, clod) * 0.16 * lit - smoothstep(0.3, 0.24, clod) * 0.14) * near;
+  float closeUp = 1.0 - smoothstep(0.02, 0.1, pixel);
+  c *= 1.0 + (wheatNoise(p * 9.0 + 1.7) - 0.5) * 0.2 * closeUp;
+  return c;
+}
 vec3 wheatPaint(vec3 c, vec2 p, float h, float seed, vec2 way, float steep) {
   float pixel = length(fwidth(p));
   float lum = dot(c, vec3(0.299, 0.587, 0.114));
-  // Some fields lie fallow: brown, dark soil, as bright as the season.
+  // Some fields lie fallow: bare brown soil, as bright as the season (painted in fallowSoil, below).
   float fallow = step(wheatHash(vec2(seed, 3.1)), uWheatFallow);
   c = mix(c, vec3(0.6, 0.47, 0.33) * (lum / 0.72), fallow);
   // Each field a little riper or greener than the next.
@@ -130,6 +160,8 @@ vec3 wheatPaint(vec3 c, vec2 p, float h, float seed, vec2 way, float steep) {
   float straight = wheatStrip(dot(p, way) / ${PASS_WIDTH.toFixed(1)});
   float strip = mix(straight, contour, smoothstep(0.015, 0.05, steep));
   c *= 1.0 + (strip - 0.5) * 0.08;
+  // Worked out for every field (not only fallow ones) so the furrows' fwidth is never inside a branch.
+  vec3 soil = fallowSoil(c, p, h, way, steep, pixel);
   // Close up, brush strokes of stalks along the passes, and finer ones closer still.
   vec2 q = vec2(dot(p, way) * 0.7, dot(p, vec2(-way.y, way.x)) * 3.5);
   float near = 1.0 - smoothstep(0.25, 1.1, pixel);
@@ -137,7 +169,7 @@ vec3 wheatPaint(vec3 c, vec2 p, float h, float seed, vec2 way, float steep) {
   c *= 1.0 + (stroke - 0.5) * 0.22 * near;
   float closeUp = 1.0 - smoothstep(0.03, 0.15, pixel);
   c *= 1.0 + (wheatNoise(q * 5.0 + 1.3) - 0.5) * 0.24 * closeUp;
-  return c;
+  return mix(c, soil, fallow);
 }
 `;
 }
