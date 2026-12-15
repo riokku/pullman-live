@@ -67,6 +67,7 @@ import { buildHydrantsAndPostBoxes, clearOfStreetThings, HYDRANT_RADIUS, hydrant
 import { TimeControl } from './timeControl';
 import { Seasons, seasonFor } from './seasons';
 import { FLOWERS, paintGrass } from './paintedGrass';
+import { hollowness, paintHills } from './paintedHills';
 import { SunShadows } from './sunShadows';
 import { buildStreetNames } from './streetNames';
 import { AmbientLife } from './ambient';
@@ -228,6 +229,11 @@ async function start(): Promise<void> {
   seasons.watch(setPoolSeason);
   // The grass painted with patches, brush strokes, clover and a few flowers (registered after the seasons, so their colours go on top).
   const setGrassFlowers = paintGrass(terrainMesh.material as THREE.MeshLambertMaterial);
+  // The hills painted in light and shade, with pale crests and deep green hollows.
+  const terrainHeights = terrainMesh.geometry.getAttribute('position');
+  terrainMesh.geometry.setAttribute('aHollow', new THREE.BufferAttribute(
+    hollowness(Array.from({ length: terrainHeights.count }, (_, i) => terrainHeights.getY(i)), terrain.cols, terrain.rows), 1));
+  paintHills(terrainMesh.material as THREE.MeshLambertMaterial);
   seasons.watch((season, snow) => setGrassFlowers(snow ? 0 : FLOWERS[season]));
   // The trees' Blender models in place of the simple shapes, once they've downloaded.
   loadTreeModels().then((models) => {
