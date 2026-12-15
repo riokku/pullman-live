@@ -291,7 +291,7 @@ for (const el of osm.elements) {
     const kind = areaKind(tags);
     const g = el.geometry;
     const closed = g.length > 3 && g[0].lat === g[g.length - 1].lat && g[0].lon === g[g.length - 1].lon;
-    if (kind && closed) areas.push({ k: kind, p: flatPoints(g), ...(kind === 'pitch' && { s: pitchKind(tags) }), ...(kind === 'parking' && lotSurface(tags) && { m: lotSurface(tags) }) });
+    if (kind && closed) areas.push({ k: kind, p: flatPoints(g), ...(kind === 'pitch' && { s: pitchKind(tags) }), ...(kind === 'parking' && lotSurface(tags) && { m: lotSurface(tags) }), ...(kind === 'farm' && tags.landuse !== 'farmland' && { f: tags.landuse === 'orchard' ? 'o' : 'y' }) });
     // Playgrounds stay parks (grass, trees), and are also listed on their own for their wood chips and play equipment.
     if (tags.leisure === 'playground' && closed) playgrounds.push(flatPoints(g));
   }

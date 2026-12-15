@@ -57,6 +57,8 @@ export type SportKind = 'soccer' | 'football' | 'baseball' | 'tennis' | 'pickleb
 export interface MapArea {
   k: 'water' | 'pitch' | 'park' | 'grass' | 'wood' | 'farm' | 'parking';
   p: FlatPoints;
+  /** for a farm that isn't a crop field: y (farmyard) or o (orchard) */
+  f?: 'y' | 'o';
   /** for a pitch, what kind of sports field it is */
   s?: SportKind;
   /** for a parking lot that isn't asphalt, what it's made of: g (gravel) or c (concrete) */

@@ -42,6 +42,11 @@ const GROUND: Record<Season, { tint: [number, number, number]; grey: number; fie
   winter: { tint: [1.04, 0.96, 0.88], grey: 0.4, fields: '#b3a993' },
 };
 
+/** The colour of the wheat fields and the countryside for the season (white under snow). */
+export function fieldColour(season: Season, snow: boolean): string {
+  return snow ? '#e9edf2' : GROUND[season].fields;
+}
+
 interface TreeMeshes {
   leafy: boolean;
   crowns: THREE.InstancedMesh;
@@ -93,7 +98,7 @@ export class Seasons {
     const ground = GROUND[season];
     this.groundUniforms.uTint.value.set(...ground.tint);
     this.groundUniforms.uGrey.value = ground.grey;
-    this.countryside.color.set(snow ? '#e9edf2' : ground.fields);
+    this.countryside.color.set(fieldColour(season, snow));
     for (const kind of this.trees) {
       if (kind.leafy) this.paint(kind, kind.colours?.[season] ?? LEAVES[season], snow ? 0.45 : 0, season === 'winter' ? BARE_CROWN : 1);
       else this.paint(kind, kind.colours?.[season] ?? NEEDLES, snow ? 0.35 : 0, 1);
