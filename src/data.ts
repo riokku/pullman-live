@@ -140,6 +140,14 @@ export interface MapData {
   minis?: FlatPoints;
   /** where bikes are parked (amenity=bicycle_parking): each spot, and how many bikes it takes if mapped */
   bikeParking?: { x: number; z: number; c?: number }[];
+  /** statues and sculptures (tourism=artwork): `k` is `c` for a cougar, `s` for a statue of a person, none for a sculpture */
+  artworks?: MapArtwork[];
+}
+
+export interface MapArtwork {
+  x: number;
+  z: number;
+  k?: 'c' | 's';
 }
 
 export interface TerrainInfo {

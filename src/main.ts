@@ -67,6 +67,7 @@ import { signalPoles, TrafficLights } from './trafficLights';
 import { buildGatesAndBollards, clearOfBarriers } from './gatesAndBollards';
 import { buildStopSigns, STOP_SIGN_RADIUS, stopSignSpots } from './stopSigns';
 import { bulbPlaces, buildMiniIslands, miniRoundabouts } from './turningCircles';
+import { artCircles, artSpots, buildPublicArt } from './publicArt';
 import { buildHydrantsAndPostBoxes, clearOfStreetThings, HYDRANT_RADIUS, hydrantSpots, POST_BOX_RADIUS, postBoxSpots } from './hydrantsAndPostBoxes';
 import { TimeControl } from './timeControl';
 import { Seasons, seasonFor } from './seasons';
@@ -219,13 +220,16 @@ async function start(): Promise<void> {
   const onPoolDeck = poolTest(pools);
   const hydrants = hydrantSpots(map);
   const postBoxes = postBoxSpots(map);
+  const art = artSpots(map);
+  const artRings = artCircles(art);
+  const clearOfArt = (x: number, z: number, r: number) => artRings.every((c) => Math.hypot(x - c.x, z - c.z) > c.r + r);
   const stopSigns = stopSignSpots(map);
   const clearOfHydrantsAndBoxes = clearOfStreetThings([...hydrants, ...postBoxes, ...stopSigns, ...hoopSpots]);
   // The gates, bollards and barriers OpenStreetMap marks on roads and paths, across the way they're on.
   const gates = buildGatesAndBollards(map, groundAt);
   const clearOfGates = clearOfBarriers(gates.circles);
   const bushes = plantBushes(bushSpots(bushData, (x, z) => terrain.heightAt(x, z))
-    .filter((b) => !inPlayground(b.x, b.z) && !onPoolDeck(b.x, b.z) && clearOfHydrantsAndBoxes(b.x, b.z, b.radius) && clearOfGates(b.x, b.z, b.radius)), ground, QUALITY.bushes);
+    .filter((b) => !inPlayground(b.x, b.z) && !onPoolDeck(b.x, b.z) && clearOfHydrantsAndBoxes(b.x, b.z, b.radius) && clearOfGates(b.x, b.z, b.radius) && clearOfArt(b.x, b.z, b.radius)), ground, QUALITY.bushes);
   scene.add(bushes.group);
   const seasons = new Seasons([...forest.kinds, water.brush, ...bushes.kinds], terrainMesh.material as THREE.MeshLambertMaterial, countryside.material as THREE.MeshLambertMaterial);
   seasons.apply(seasonFor(new Date()), false);
@@ -295,6 +299,10 @@ async function start(): Promise<void> {
   const hydrantsAndBoxes = buildHydrantsAndPostBoxes(hydrants, postBoxes, groundAt);
   hydrantsAndBoxes.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
   scene.add(hydrantsAndBoxes);
+  // The statues and sculptures OpenStreetMap maps, each on its plinth facing the nearest path.
+  const publicArt = buildPublicArt(art, groundAt);
+  publicArt.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
+  scene.add(publicArt);
   // The stop signs, at the right of each lane into a junction OpenStreetMap marks, with their street-name blades.
   const stopSignGroup = buildStopSigns(stopSigns, groundAt);
   stopSignGroup.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
@@ -669,6 +677,7 @@ async function start(): Promise<void> {
   drive.furniture.add(trafficLights.poles.map((p) => ({ x: p.x, z: p.z, r: 0.22 })));
   drive.furniture.add([...hydrants.map(({ x, z }) => ({ x, z, r: HYDRANT_RADIUS })), ...postBoxes.map(({ x, z }) => ({ x, z, r: POST_BOX_RADIUS }))]);
   drive.furniture.add(gates.circles);
+  drive.furniture.add(artRings);
   drive.furniture.add(stopSigns.map(({ x, z }) => ({ x, z, r: STOP_SIGN_RADIUS })));
   // Trees, made-up street things (fences, mailboxes, bins, signs, cones) and downtown's litter bins to knock over,
   // placed the first time someone drives. While driving, drive mode draws the litter bins in place of the map's own.
