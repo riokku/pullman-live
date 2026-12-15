@@ -14,6 +14,7 @@ import { PlacePins } from './places';
 import { buildRoads } from './roads';
 import { buildTrails } from './trails';
 import { buildSportsFields } from './sportsFields';
+import { buildWheatFields, paintWheat, setWheatSeason } from './wheatFields';
 import { buildParkingLots } from './parkingLots';
 import { forgetStreetStrips } from './ribbons';
 import { bridgeSpans, buildBridges, withRoadBridges } from './bridges';
@@ -207,6 +208,9 @@ async function start(): Promise<void> {
   const seasons = new Seasons([...forest.kinds, water.brush, ...bushes.kinds], terrainMesh.material as THREE.MeshLambertMaterial, countryside.material as THREE.MeshLambertMaterial);
   seasons.apply(seasonFor(new Date()), false);
   seasons.watch(lamps.setSeason);
+  // The countryside past the edge of the map painted as wheat fields, like the mapped ones (built after the first view).
+  paintWheat(countryside.material as THREE.MeshLambertMaterial, 'countryside');
+  seasons.watch(setWheatSeason);
   // The grass painted with patches, brush strokes, clover and a few flowers (registered after the seasons, so their colours go on top).
   const setGrassFlowers = paintGrass(terrainMesh.material as THREE.MeshLambertMaterial);
   seasons.watch((season, snow) => setGrassFlowers(snow ? 0 : FLOWERS[season]));
@@ -289,6 +293,12 @@ async function start(): Promise<void> {
     // Makes tapping buildings quick. The landmark models rebuild it when they arrive.
     () => { if (!buildings.mesh.geometry.boundsTree) buildings.mesh.geometry.computeBoundsTree(); },
     () => { streetNames = buildStreetNames(map, terrain); scene.add(streetNames); },
+    () => {
+      // The wheat fields, with their strips following the hillsides.
+      const wheat = buildWheatFields(map, terrain, (watcher) => seasons.watch(watcher));
+      wheat.receiveShadow = QUALITY.sunShadows;
+      scene.add(wheat);
+    },
     () => {
       // The paths and trails, laid as crisp strips of asphalt, concrete, gravel or dirt.
       const trails = buildTrails(map, terrain, renderer.capabilities.getMaxAnisotropy());
