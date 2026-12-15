@@ -2,7 +2,7 @@
 
 ## Context
 
-OpenStreetMap maps four fountains in the map's area: one on campus, mapped by the outline of its basin (an octagon about 4 m across, at the north edge of a basketball court), and three mapped only as points, two near the creek west of downtown and one by a pond in the south-east. The aerial photos show the campus octagon clearly; the other three are too small to make out. The map drew none of them.
+OpenStreetMap maps four fountains in the map's area: one on campus, mapped by the outline of its basin (an octagon about 4 m across, at the north edge of a basketball court beside Waller Hall), and three mapped only as points, two downtown near the creek (one on the Downtown Riverwalk, one by NE Kamiaken Street) and one by a pond in the south-east. The aerial photos show the campus octagon clearly; the other three are too small to make out. The map drew none of them.
 
 ## Decision
 
