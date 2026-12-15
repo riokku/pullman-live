@@ -105,6 +105,7 @@ as an app that opens without a connection.
   A red stop sign stands at each stop line OpenStreetMap maps, on the right of the lane into the junction and facing the traffic, with green street-name blades crossed on top of its post naming the two streets (see `docs/decisions/0072-stop-signs.md`).
   The old railway branch lines still in the ground run through town as they do: a bed of ballast and weathered sleepers with weeds coming through, two rusty rails, and the rails running across the streets they cross (see `docs/decisions/0073-old-railway-track.md`).
   The dead-end courts end in a round bulb of asphalt where OpenStreetMap marks a turning circle, with the curb and sidewalk carrying on round it, and the mini roundabouts have a small raised concrete island in the middle (see `docs/decisions/0074-turning-circles.md`).
+  Across town, mostly on campus, rows of the same black hoops stand where OpenStreetMap maps a bike rack, two bikes to a hoop as many as it says the rack takes, along the nearest wall or path, with bikes locked to some (see `docs/decisions/0075-bike-racks-across-town.md`).
   The outdoor steps OpenStreetMap maps, most of them on campus's hillsides, are flights of pale concrete stairs stepping up the ground 16 cm at a time, with landings where it levels off, and dark metal handrails on both sides where OpenStreetMap says they have them (see `docs/decisions/0076-outdoor-stairs.md`).
   Low stone retaining walls line the back of the sidewalks wherever the ground climbs steeply right behind them, as on College Hill and Pioneer Hill: stacked grey stone under a pale cap, holding the bank, breaking for driveways, front walks and side streets, and solid in drive mode. OpenStreetMap maps only two, so these are estimated from the lidar ground (see `docs/decisions/0070-retaining-walls.md`).
   The gates, bollards, barrier arm, chains and concrete barriers OpenStreetMap marks on roads and paths stand across the way they're on: farm gates stand open against the road's edge, Martin Stadium's iron gates are shut, and all are solid in drive mode (see `docs/decisions/0069-gates-and-bollards.md`).
@@ -249,7 +250,7 @@ src/            The map (runs in the browser)
   sideStreetSidewalks.ts  The plain concrete sidewalks along the streets crossing downtown Main
   bulbOuts.ts     Downtown Main's bulb-outs at its corners: brick, a planting bed, and stripes beside them
   benches.ts      Downtown Main's benches, their backs to the shopfronts, facing the street
-  bikeRacks.ts    Downtown Main's bike racks beside the benches, and the bikes locked to them
+  bikeRacks.ts    Downtown Main's bike racks beside the benches, the rows of hoops OpenStreetMap maps across town, and the bikes locked to them
   pinePlaza.ts    Pine Street Plaza's paving, and its concrete band across Main
   highStreetPlaza.ts  The paved plaza south of Main by Grand Avenue, out to the end of High Street
   plantingStrips.ts  The planting strips on Main east of Pine: a long bulb-out to the north, raised beds to the south
