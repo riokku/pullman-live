@@ -180,10 +180,11 @@ export function paintWheat(material: THREE.Material, where: 'fields' | 'countrys
     shader.uniforms.uWheatFallow = WHEAT_FALLOW;
     const fields = where === 'fields';
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWheatWorld;\n${fields ? 'attribute vec4 wheatField;\nvarying vec4 vWheatField;' : ''}`)
-      .replace('#include <project_vertex>', `#include <project_vertex>\nvWheatWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;${fields ? '\nvWheatField = wheatField;' : ''}`);
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWheatWorld;\n${fields ? 'attribute vec4 wheatField;\nvarying vec4 vWheatField;' : 'varying float vWheatSteep;'}`)
+      .replace('#include <project_vertex>', `#include <project_vertex>\nvWheatWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;${fields ? '\nvWheatField = wheatField;' : '\nvWheatSteep = length(objectNormal.xz) / max(abs(objectNormal.y), 0.2);'}`);
     // Past the edge of the map there are no mapped fields, so it's cut into fields about 300 m
-    // across (their edges wavy, not a grid), each with its own number and passes running its own way.
+    // across (their edges wavy, not a grid), each with its own number and passes running its own way
+    // on the flat, and round the rolling hills along their contours.
     const field = fields
       ? // Rounded: a number passed from the corners can arrive a hair off, and the hash would scatter it pixel by pixel.
         'float seed = floor(vWheatField.x + 0.5); vec2 way = vWheatField.yz; float steep = vWheatField.w;'
@@ -191,9 +192,9 @@ export function paintWheat(material: THREE.Material, where: 'fields' | 'countrys
   float seed = floor(wheatHash(floor(wavy / 300.0)) * 1000.0);
   float turn = wheatHash(floor(wavy / 300.0) + 17.0) * 3.1416;
   vec2 way = vec2(cos(turn), sin(turn));
-  float steep = 0.0;`;
+  float steep = vWheatSteep;`;
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWheatWorld;\n${fields ? 'varying vec4 vWheatField;' : ''}\n${wheatShaderCode()}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWheatWorld;\n${fields ? 'varying vec4 vWheatField;' : 'varying float vWheatSteep;'}\n${wheatShaderCode()}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 {
   ${field}

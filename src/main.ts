@@ -5,10 +5,11 @@ import { toLocal } from './area';
 import { buildBuildings } from './buildings';
 import { loadJson, type MapData, type TransitData } from './data';
 import { GroundPainter } from './ground';
-import { buildDriveways, type Driveway, drivewayPlaces, fromSurvey } from './driveways';
+import { buildDriveways, type Driveway, DRIVEWAY_WIDTH, drivewayPlaces, fromSurvey } from './driveways';
 import { buildPlaygrounds, playgroundPieces, playgroundTest } from './playgrounds';
 import { buildSwimmingPools, poolTest, poolsOf, setPoolSeason } from './swimmingPools';
-import { buildFrontWalks, frontWalkPlaces } from './frontWalks';
+import { buildFrontWalks, frontWalkPlaces, WALK_WIDTH } from './frontWalks';
+import { buildRetainingWalls, clearOfWays, retainingWallRuns, wallCircles } from './retainingWalls';
 import { buildGarageDoors, garageDoorPlaces } from './garageDoors';
 import { PALETTE } from './palette';
 import { PlacePins } from './places';
@@ -62,6 +63,7 @@ import { buildStreetLights, DayNight } from './dayNight';
 import { inNewerNeighbourhood, type StreetAges } from './streetAges';
 import { buildStreetLightPoles, streetLightPlaces, trunksOf } from './streetLightPoles';
 import { signalPoles, TrafficLights } from './trafficLights';
+import { buildGatesAndBollards, clearOfBarriers } from './gatesAndBollards';
 import { buildHydrantsAndPostBoxes, clearOfStreetThings, HYDRANT_RADIUS, hydrantSpots, POST_BOX_RADIUS, postBoxSpots } from './hydrantsAndPostBoxes';
 import { TimeControl } from './timeControl';
 import { Seasons, seasonFor } from './seasons';
@@ -212,8 +214,11 @@ async function start(): Promise<void> {
   const hydrants = hydrantSpots(map);
   const postBoxes = postBoxSpots(map);
   const clearOfHydrantsAndBoxes = clearOfStreetThings([...hydrants, ...postBoxes]);
+  // The gates, bollards and barriers OpenStreetMap marks on roads and paths, across the way they're on.
+  const gates = buildGatesAndBollards(map, groundAt);
+  const clearOfGates = clearOfBarriers(gates.circles);
   const bushes = plantBushes(bushSpots(bushData, (x, z) => terrain.heightAt(x, z))
-    .filter((b) => !inPlayground(b.x, b.z) && !onPoolDeck(b.x, b.z) && clearOfHydrantsAndBoxes(b.x, b.z, b.radius)), ground, QUALITY.bushes);
+    .filter((b) => !inPlayground(b.x, b.z) && !onPoolDeck(b.x, b.z) && clearOfHydrantsAndBoxes(b.x, b.z, b.radius) && clearOfGates(b.x, b.z, b.radius)), ground, QUALITY.bushes);
   scene.add(bushes.group);
   const seasons = new Seasons([...forest.kinds, water.brush, ...bushes.kinds], terrainMesh.material as THREE.MeshLambertMaterial, countryside.material as THREE.MeshLambertMaterial);
   seasons.apply(seasonFor(new Date()), false);
@@ -277,6 +282,10 @@ async function start(): Promise<void> {
   const hydrantsAndBoxes = buildHydrantsAndPostBoxes(hydrants, postBoxes, groundAt);
   hydrantsAndBoxes.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
   scene.add(hydrantsAndBoxes);
+  if (gates.mesh) {
+    gates.mesh.castShadow = gates.mesh.receiveShadow = QUALITY.sunShadows;
+    scene.add(gates.mesh);
+  }
   const streetLights = buildStreetLights(lightSpots, terrain, ownLights);
   scene.add(streetLights);
   const dayNight = new DayNight(scene, hemisphere, sun, streetLights);
@@ -395,6 +404,18 @@ async function start(): Promise<void> {
       const surveyBushes = Array.from({ length: Math.floor(bushData.bushes.length / 5) }, (_, i) => ({ x: bushData.bushes[i * 5], z: bushData.bushes[i * 5 + 1], radius: bushData.bushes[i * 5 + 3] }));
       const walks = frontWalkPlaces(buildings.frontDoors, map.buildings, map.roads, [...surveyTrees, ...streetTrees], surveyBushes, drivewaySpots);
       afterFirstView.unshift(() => scene.add(buildFrontWalks(walks, terrain, renderer.capabilities.getMaxAnisotropy())));
+      // Low stone retaining walls behind the sidewalks where the ground rises steeply, broken for the driveways and front walks.
+      const clear = clearOfWays([
+        ...drivewaySpots.map((d) => ({ x0: d.x0, z0: d.z0, x1: d.x1, z1: d.z1, width: DRIVEWAY_WIDTH })),
+        ...walks.filter((w) => w.out > 0).map((w) => ({ x0: w.x, z0: w.z, x1: w.x + w.nx * w.out, z1: w.z + w.nz * w.out, width: WALK_WIDTH })),
+      ]);
+      const wallRuns = retainingWallRuns(map, sides, terrain, (x, z) => clear(x, z) && driveBuildings.tallestAt(x, z) === 0);
+      drive.furniture?.add(wallCircles(wallRuns));
+      afterFirstView.unshift(() => {
+        const retainingWalls = buildRetainingWalls(wallRuns, renderer.capabilities.getMaxAnisotropy());
+        retainingWalls.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
+        scene.add(retainingWalls);
+      });
     },
     () => {
       // Holiday touches by Pullman's date (December lights, snowmen and a big tree), or as previewed with ?holiday=.
@@ -624,6 +645,7 @@ async function start(): Promise<void> {
   drive.furniture.add(poleCircles(lightSpots));
   drive.furniture.add(trafficLights.poles.map((p) => ({ x: p.x, z: p.z, r: 0.22 })));
   drive.furniture.add([...hydrants.map(({ x, z }) => ({ x, z, r: HYDRANT_RADIUS })), ...postBoxes.map(({ x, z }) => ({ x, z, r: POST_BOX_RADIUS }))]);
+  drive.furniture.add(gates.circles);
   // Trees, made-up street things (fences, mailboxes, bins, signs, cones) and downtown's litter bins to knock over,
   // placed the first time someone drives. While driving, drive mode draws the litter bins in place of the map's own.
   let scenery: Scenery | null = null;
