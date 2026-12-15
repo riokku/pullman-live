@@ -245,6 +245,17 @@ function centroid(geometry) {
 
 const osm = await loadOsm();
 /** Whose drop box a post box is: 'f' FedEx, 'u' UPS, or nothing for the US Postal Service's blue boxes. */
+/** The public art drawn as a bronze on a plinth: statues, busts and sculptures (murals and the like are flat). */
+const ARTWORK_KINDS = new Set(['statue', 'bust', 'sculpture']);
+
+/** An artwork's kind: `c` Cougar Pride (the bronze cougar), `v` The Caring Call, `s` another statue or bust of a person, none for any other sculpture. */
+function artworkKind(tags) {
+  if (/cougar/i.test(tags.name ?? '')) return { k: 'c' };
+  if (/caring call/i.test(tags.name ?? '')) return { k: 'v' };
+  if (tags.artwork_type === 'statue' || tags.artwork_type === 'bust') return { k: 's' };
+  return {};
+}
+
 function postBoxCompany(tags) {
   const who = `${tags.brand ?? ''} ${tags.operator ?? ''}`.toLowerCase();
   if (who.includes('fedex')) return 'f';
@@ -262,7 +273,7 @@ for (const el of osm.elements) {
   });
 }
 
-const roads = [], buildings = [], areas = [], waterways = [], rails = [], places = [], barriers = [], roadBarriers = [], crossings = [], stops = [], signals = [], playgrounds = [], pools = [], hydrants = [], postBoxes = [], turns = [], minis = [], bikeParking = [], fountains = [], picnicTables = [], firePits = [];
+const roads = [], buildings = [], areas = [], waterways = [], rails = [], places = [], barriers = [], roadBarriers = [], crossings = [], stops = [], signals = [], playgrounds = [], pools = [], hydrants = [], postBoxes = [], turns = [], minis = [], bikeParking = [], fountains = [], picnicTables = [], firePits = [], artworks = [];
 
 for (const el of osm.elements) {
   const tags = el.tags ?? {};
@@ -292,6 +303,10 @@ for (const el of osm.elements) {
       const p = toLocal(el.lat, el.lon);
       const capacity = Number.parseInt(tags.capacity ?? '', 10);
       bikeParking.push({ x: round(p.x), z: round(p.z), ...(capacity > 0 && { c: capacity }) });
+    }
+    if (tags.tourism === 'artwork' && ARTWORK_KINDS.has(tags.artwork_type)) {
+      const p = toLocal(el.lat, el.lon);
+      artworks.push({ x: round(p.x), z: round(p.z), ...artworkKind(tags) });
     }
     if (tags.emergency === 'fire_hydrant') {
       const p = toLocal(el.lat, el.lon);
@@ -343,6 +358,12 @@ for (const el of osm.elements) {
   if (ROAD_BARRIER_KINDS[tags.barrier] === 'gate' && el.geometry.length === 2) {
     const [a, b] = el.geometry.map((g) => toLocal(g.lat, g.lon));
     roadBarriers.push({ k: 'gate', x: round((a.x + b.x) / 2), z: round((a.z + b.z) / 2), a: Math.round(Math.atan2(b.z - a.z, b.x - a.x) * 100) / 100, w: round(Math.hypot(b.x - a.x, b.z - a.z)), l: 1 });
+  }
+  // A statue or sculpture mapped as a small area: placed at its middle.
+  if (tags.tourism === 'artwork' && ARTWORK_KINDS.has(tags.artwork_type) && !tags.building && el.geometry.length > 3) {
+    const c = centroid(el.geometry.slice(1));
+    const p = toLocal(c.lat, c.lon);
+    artworks.push({ x: round(p.x), z: round(p.z), ...artworkKind(tags) });
   }
   if (tags.building) {
     const b = { p: flatPoints(el.geometry), h: round(buildingHeight(tags, footprintArea(el.geometry))), k: tags.building };
@@ -405,6 +426,6 @@ for (const el of osm.elements) {
 }
 
 await mkdir('public/data', { recursive: true });
-const out = { attribution: '© OpenStreetMap contributors', roads, buildings, areas, waterways, rails, places, barriers, roadBarriers, crossings, stops, signals, playgrounds, pools, hydrants, postBoxes, turns, minis, bikeParking, fountains, picnicTables, firePits };
+const out = { attribution: '© OpenStreetMap contributors', roads, buildings, areas, waterways, rails, places, barriers, roadBarriers, crossings, stops, signals, playgrounds, pools, hydrants, postBoxes, turns, minis, bikeParking, fountains, picnicTables, firePits, artworks };
 await writeFile('public/data/map.json', JSON.stringify(out));
-console.log(`crossings ${crossings.length}, stop signs ${stops.length / 2}, traffic signals ${signals.length / 2}, roads ${roads.length}, buildings ${buildings.length}, areas ${areas.length}, waterways ${waterways.length}, rails ${rails.length}, places ${places.length}, barriers ${barriers.length}, gates and bollards ${roadBarriers.length}, playgrounds ${playgrounds.length}, pools ${pools.length}, hydrants ${hydrants.length / 2}, post boxes ${postBoxes.length}, turning circles ${turns.length / 2}, mini roundabouts ${minis.length / 2}, bike parking ${bikeParking.length}, fountains ${fountains.length}, picnic tables ${picnicTables.length}, fire pits ${firePits.length}`);
+console.log(`crossings ${crossings.length}, stop signs ${stops.length / 2}, traffic signals ${signals.length / 2}, roads ${roads.length}, buildings ${buildings.length}, areas ${areas.length}, waterways ${waterways.length}, rails ${rails.length}, places ${places.length}, barriers ${barriers.length}, gates and bollards ${roadBarriers.length}, playgrounds ${playgrounds.length}, pools ${pools.length}, hydrants ${hydrants.length / 2}, post boxes ${postBoxes.length}, turning circles ${turns.length / 2}, mini roundabouts ${minis.length / 2}, bike parking ${bikeParking.length}, fountains ${fountains.length}, picnic tables ${picnicTables.length}, fire pits ${firePits.length}, artworks ${artworks.length}`);

@@ -156,6 +156,14 @@ export interface MapData {
   picnicTables?: MapPicnicTable[];
   /** The fire pits: where each is, and its outline when that's mapped. */
   firePits?: MapFirePit[];
+  /** statues and sculptures (tourism=artwork): `k` is `c` for Cougar Pride, `v` for The Caring Call, `s` for another statue of a person, none for a sculpture */
+  artworks?: MapArtwork[];
+}
+
+export interface MapArtwork {
+  x: number;
+  z: number;
+  k?: 'c' | 'v' | 's';
 }
 
 export interface TerrainInfo {
