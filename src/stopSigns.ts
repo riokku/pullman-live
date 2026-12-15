@@ -11,8 +11,8 @@ import { shortStreetName } from './streetNames';
 /**
  * The stop signs OpenStreetMap maps (decision 0072). Each was only a white stop line on the road;
  * now a red octagon on a grey post stands at the right-hand edge of the lane heading into the
- * junction, facing the traffic, just short of the stop line. On top of its post, like Pullman's,
- * two green street-name blades cross: one naming the street the sign is on, one the street it meets.
+ * junction, facing the traffic, just short of the stop line. On top of its post, as on many
+ * American stop signs, two green street-name blades cross: one naming the street the sign is on, one the street it meets.
  */
 
 /** Where a stop sign stands, which way it faces (`heading` turns its face, +z, towards the traffic), and the names on its blades. */

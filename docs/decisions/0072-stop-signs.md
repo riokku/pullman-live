@@ -9,7 +9,7 @@ OpenStreetMap maps 75 stop signs in Pullman. The map painted a white stop line o
 - **Where the stop line is.** Each sign uses the same reckoning as its stop line: the street it's on, the junction it's nearer, and the lane heading into it. That logic now lives in one place, `stopApproach` in `src/roadMarkings.ts`.
 - **On the right, facing the traffic.** Traffic keeps right, so the sign stands just past the right-hand edge of the lane into the junction, 0.75 m beyond the street's edge and just short of the stop line, its face towards the oncoming traffic. Where that spot is on another street, it steps back up to 4 m. A sign that would stand in a street or a building is left out (5 of the 75).
 - **The sign.** A square grey post about 3 m tall, and a red octagon about 0.8 m across at 2 m, with a white rim and STOP in white, in the same typeface as the shop signs. Its back is plain grey.
-- **Street-name blades.** On top of the post, like Pullman's signs, two green blades cross: one along the street the sign is on, one along the street it meets, each with its name in white, the way the map's labels write it ("NE Oak St"). A blade whose street has no name, or a name too long for a blade (over 20 letters), is left off.
+- **Street-name blades.** On top of the post, as on many American stop signs, two green blades cross: one along the street the sign is on, one along the street it meets, each with its name in white, the way the map's labels write it ("NE Oak St"). A blade whose street has no name, or a name too long for a blade (over 20 letters), is left off.
 - **Solid in drive mode.** The car bumps off the posts, and the lidar-survey bushes keep clear of them.
 
 ## Consequences
