@@ -103,7 +103,7 @@ export class GroupLife {
   private readonly rand = seededRandom(4242);
   private readonly strideLength: number[];
   private startles: Startle[] = [];
-  private readonly pose: Pose = { ox: 0, oz: 0, up: 0, tip: 0, face: null, stamp: 0 };
+  private readonly pose: Pose = { ox: 0, oz: 0, up: 0, tip: 0, flip: 0, face: null, stamp: 0 };
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
   private readonly lean = new THREE.Quaternion();
@@ -326,7 +326,7 @@ export class GroupLife {
       x += pose.ox;
       z += pose.oz;
       up = pose.up;
-      tip = pose.tip;
+      tip = pose.tip + pose.flip;
       stamp = pose.stamp;
       lean = 0;
       left = right = 0;

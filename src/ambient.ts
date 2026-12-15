@@ -197,7 +197,7 @@ class Wanderers {
   /** The car you're driving, while you drive, for the people to get out of the way of (they don't react to it as the traffic does). */
   carToDodge: PlayerCar | null = null;
   private startles: Startle[] = [];
-  private readonly pose: Pose = { ox: 0, oz: 0, up: 0, tip: 0, face: null, stamp: 0 };
+  private readonly pose: Pose = { ox: 0, oz: 0, up: 0, tip: 0, flip: 0, face: null, stamp: 0 };
   private readonly tipAxis = new THREE.Vector3();
   private readonly tipQ = new THREE.Quaternion();
   /** where each one is: x, y, z, heading and size (0 when hidden), five numbers each */
@@ -526,7 +526,7 @@ class Wanderers {
         x += pose.ox;
         z += pose.oz;
         up = pose.up;
-        tip = pose.tip;
+        tip = pose.tip + pose.flip;
         // They turn to face you (or the way they jump) quickly, but not in a blink.
         const wanted = pose.face ?? heading;
         w.facing += Math.atan2(Math.sin(wanted - w.facing), Math.cos(wanted - w.facing)) * Math.min(1, dt * 14);
