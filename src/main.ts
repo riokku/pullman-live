@@ -60,6 +60,7 @@ import { Tour } from './tour';
 import { buildStreetLights, DayNight } from './dayNight';
 import { inNewerNeighbourhood, type StreetAges } from './streetAges';
 import { buildStreetLightPoles, streetLightPlaces, trunksOf } from './streetLightPoles';
+import { signalPoles, TrafficLights } from './trafficLights';
 import { TimeControl } from './timeControl';
 import { Seasons, seasonFor } from './seasons';
 import { FLOWERS, paintGrass } from './paintedGrass';
@@ -252,6 +253,10 @@ async function start(): Promise<void> {
   const lightPoles = buildStreetLightPoles(lightSpots, groundAt, (x, z) => (inNewerNeighbourhood(streetAges, x, z) ? 'metal' : 'wood'));
   lightPoles.children.forEach((mesh) => { mesh.castShadow &&= QUALITY.sunShadows; mesh.receiveShadow = QUALITY.sunShadows; });
   scene.add(lightPoles);
+  // The traffic lights at the signalled junctions: a pole and mast arm over each way in, the lights taking turns.
+  const trafficLights = new TrafficLights(signalPoles(map), groundAt);
+  trafficLights.group.children.forEach((mesh) => { mesh.castShadow &&= QUALITY.sunShadows; mesh.receiveShadow = QUALITY.sunShadows; });
+  scene.add(trafficLights.group);
   const streetLights = buildStreetLights(lightSpots, terrain, ownLights);
   scene.add(streetLights);
   const dayNight = new DayNight(scene, hemisphere, sun, streetLights);
@@ -591,6 +596,7 @@ async function start(): Promise<void> {
   drive.furniture = new FurnitureIndex(furnitureCircles(lampSpots, benchSpots, hoopSpots));
   // The street-light poles are solid too (and the playgrounds' equipment, added once it's placed).
   drive.furniture.add(poleCircles(lightSpots));
+  drive.furniture.add(trafficLights.poles.map((p) => ({ x: p.x, z: p.z, r: 0.22 })));
   // Trees, made-up street things (fences, mailboxes, bins, signs, cones) and downtown's litter bins to knock over,
   // placed the first time someone drives. While driving, drive mode draws the litter bins in place of the map's own.
   let scenery: Scenery | null = null;
@@ -781,6 +787,7 @@ async function start(): Promise<void> {
   renderer.setAnimationLoop(() => {
     timer.update();
     const dt = Math.min(timer.getDelta(), 0.1);
+    trafficLights.update(performance.now() / 1000);
     buses.update(dt, camera);
     if (drive.active) {
       drive.night = dayNight.night;
