@@ -5,10 +5,11 @@ import { toLocal } from './area';
 import { buildBuildings } from './buildings';
 import { loadJson, type MapData, type TransitData } from './data';
 import { GroundPainter } from './ground';
-import { buildDriveways, type Driveway, drivewayPlaces, fromSurvey } from './driveways';
+import { buildDriveways, type Driveway, DRIVEWAY_WIDTH, drivewayPlaces, fromSurvey } from './driveways';
 import { buildPlaygrounds, playgroundPieces, playgroundTest } from './playgrounds';
 import { buildSwimmingPools, poolTest, poolsOf, setPoolSeason } from './swimmingPools';
-import { buildFrontWalks, frontWalkPlaces } from './frontWalks';
+import { buildFrontWalks, frontWalkPlaces, WALK_WIDTH } from './frontWalks';
+import { buildRetainingWalls, clearOfWays, retainingWallRuns, wallCircles } from './retainingWalls';
 import { buildGarageDoors, garageDoorPlaces } from './garageDoors';
 import { PALETTE } from './palette';
 import { PlacePins } from './places';
@@ -403,6 +404,18 @@ async function start(): Promise<void> {
       const surveyBushes = Array.from({ length: Math.floor(bushData.bushes.length / 5) }, (_, i) => ({ x: bushData.bushes[i * 5], z: bushData.bushes[i * 5 + 1], radius: bushData.bushes[i * 5 + 3] }));
       const walks = frontWalkPlaces(buildings.frontDoors, map.buildings, map.roads, [...surveyTrees, ...streetTrees], surveyBushes, drivewaySpots);
       afterFirstView.unshift(() => scene.add(buildFrontWalks(walks, terrain, renderer.capabilities.getMaxAnisotropy())));
+      // Low stone retaining walls behind the sidewalks where the ground rises steeply, broken for the driveways and front walks.
+      const clear = clearOfWays([
+        ...drivewaySpots.map((d) => ({ x0: d.x0, z0: d.z0, x1: d.x1, z1: d.z1, width: DRIVEWAY_WIDTH })),
+        ...walks.filter((w) => w.out > 0).map((w) => ({ x0: w.x, z0: w.z, x1: w.x + w.nx * w.out, z1: w.z + w.nz * w.out, width: WALK_WIDTH })),
+      ]);
+      const wallRuns = retainingWallRuns(map, sides, terrain, (x, z) => clear(x, z) && driveBuildings.tallestAt(x, z) === 0);
+      drive.furniture?.add(wallCircles(wallRuns));
+      afterFirstView.unshift(() => {
+        const retainingWalls = buildRetainingWalls(wallRuns, renderer.capabilities.getMaxAnisotropy());
+        retainingWalls.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
+        scene.add(retainingWalls);
+      });
     },
     () => {
       // Holiday touches by Pullman's date (December lights, snowmen and a big tree), or as previewed with ?holiday=.
