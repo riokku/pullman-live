@@ -374,6 +374,7 @@ for (const el of osm.elements) {
       ...(sides && { sw: sides }), ...(tags.footway === 'sidewalk' && { f: 1 }),
       ...(kind === 'path' && tags.footway !== 'sidewalk' && { s: trailSurface(tags) }),
       ...(tags.service === 'parking_aisle' && { a: 1 }),
+      ...(tags.highway === 'steps' && { st: tags.handrail === 'yes' ? 2 : 1 }),
       ...(kind !== 'path' && oneWay(tags) && { o: oneWay(tags) }), ...(kind !== 'path' && parseInt(tags.lanes) > 0 && { l: parseInt(tags.lanes) }),
     });
   } else if (tags.waterway === 'river' || tags.waterway === 'stream') {

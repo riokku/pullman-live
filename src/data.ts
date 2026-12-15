@@ -25,6 +25,8 @@ export interface MapRoad {
   o?: 1 | -1;
   /** how many lanes, when OpenStreetMap says */
   l?: number;
+  /** for a path that's a flight of outdoor steps: 1, or 2 if it has handrails */
+  st?: 1 | 2;
 }
 
 /** A crossing painted on the street: `z` bars (zebra or continental), `l` two lines. */
