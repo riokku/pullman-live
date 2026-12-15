@@ -84,6 +84,7 @@ import { bushSpots, plantBushes, type BushData } from './bushes';
 import { buildCurbs, streetSides } from './curbs';
 import { buildNeighbourhoodSidewalks, sidewalkLines } from './neighbourhoodSidewalks';
 import { buildWalls } from './walls';
+import { buildDogParksAndBenches, dogParkAndBenchCircles, dogRuns, inDogPark, parkBenchSpots } from './dogParksAndBenches';
 import { pullmanNow } from './transit/schedule';
 import { KeyboardMap, MAP_KEYS } from './keyboardMap';
 import { WeatherEffects } from './weatherEffects';
@@ -220,6 +221,13 @@ async function start(): Promise<void> {
   const pools = poolsOf(map, groundAt);
   const fountains = fountainsOf(map, groundAt);
   const fountainSpots = fountainCircles(fountains);
+  // The dog runs, fenced with a gate and a bag station, and the benches OpenStreetMap maps around town.
+  const runs = dogRuns(map);
+  const parkBenches = parkBenchSpots(map);
+  const dogParkAndBenchSpots = dogParkAndBenchCircles(parkBenches, runs);
+  const dogParksAndBenches = buildDogParksAndBenches(parkBenches, runs, groundAt);
+  dogParksAndBenches.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
+  scene.add(dogParksAndBenches);
   const onPoolDeck = poolTest(pools);
   const hydrants = hydrantSpots(map);
   const postBoxes = postBoxSpots(map);
@@ -229,7 +237,7 @@ async function start(): Promise<void> {
   const gates = buildGatesAndBollards(map, groundAt);
   const clearOfGates = clearOfBarriers(gates.circles);
   const bushes = plantBushes(bushSpots(bushData, (x, z) => terrain.heightAt(x, z))
-    .filter((b) => !inPlayground(b.x, b.z) && !onPoolDeck(b.x, b.z) && clearOfHydrantsAndBoxes(b.x, b.z, b.radius) && clearOfGates(b.x, b.z, b.radius) && fountainSpots.every((f) => Math.hypot(f.x - b.x, f.z - b.z) > f.r + b.radius + 0.3)), ground, QUALITY.bushes);
+    .filter((b) => !inPlayground(b.x, b.z) && !onPoolDeck(b.x, b.z) && clearOfHydrantsAndBoxes(b.x, b.z, b.radius) && clearOfGates(b.x, b.z, b.radius) && !inDogPark(b.x, b.z, map.dogParks ?? []) && [...fountainSpots, ...dogParkAndBenchSpots].every((f) => Math.hypot(f.x - b.x, f.z - b.z) > f.r + b.radius + 0.3)), ground, QUALITY.bushes);
   scene.add(bushes.group);
   const seasons = new Seasons([...forest.kinds, water.brush, ...bushes.kinds], terrainMesh.material as THREE.MeshLambertMaterial, countryside.material as THREE.MeshLambertMaterial);
   seasons.apply(seasonFor(new Date()), false);
@@ -267,7 +275,7 @@ async function start(): Promise<void> {
   }
   // Curbs where streets have sidewalks, and the walls, fences and hedges on the map.
   const curbs = buildCurbs(map, terrain, sides, bulbs);
-  const walls = buildWalls(map, terrain);
+  const walls = buildWalls({ barriers: [...(map.barriers ?? []), ...runs.map((run) => run.fence)] }, terrain);
   forgetStreetStrips();
   curbs.receiveShadow = QUALITY.sunShadows;
   walls.traverse((o) => { o.castShadow = o.receiveShadow = QUALITY.sunShadows && o.name !== 'fence-mesh'; });
@@ -683,6 +691,7 @@ async function start(): Promise<void> {
   drive.furniture.add([...hydrants.map(({ x, z }) => ({ x, z, r: HYDRANT_RADIUS })), ...postBoxes.map(({ x, z }) => ({ x, z, r: POST_BOX_RADIUS }))]);
   drive.furniture.add(gates.circles);
   drive.furniture.add(fountainSpots);
+  drive.furniture.add(dogParkAndBenchSpots);
   drive.furniture.add(stopSigns.map(({ x, z }) => ({ x, z, r: STOP_SIGN_RADIUS })));
   // Trees, made-up street things (fences, mailboxes, bins, signs, cones) and downtown's litter bins to knock over,
   // placed the first time someone drives. While driving, drive mode draws the litter bins in place of the map's own.

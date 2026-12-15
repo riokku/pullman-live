@@ -262,7 +262,7 @@ for (const el of osm.elements) {
   });
 }
 
-const roads = [], buildings = [], areas = [], waterways = [], rails = [], places = [], barriers = [], roadBarriers = [], crossings = [], stops = [], signals = [], playgrounds = [], pools = [], hydrants = [], postBoxes = [], turns = [], minis = [], bikeParking = [], fountains = [];
+const roads = [], buildings = [], areas = [], waterways = [], rails = [], places = [], barriers = [], roadBarriers = [], crossings = [], stops = [], signals = [], playgrounds = [], pools = [], hydrants = [], postBoxes = [], turns = [], minis = [], bikeParking = [], fountains = [], dogParks = [], benches = [];
 
 for (const el of osm.elements) {
   const tags = el.tags ?? {};
@@ -292,6 +292,10 @@ for (const el of osm.elements) {
       const p = toLocal(el.lat, el.lon);
       const capacity = Number.parseInt(tags.capacity ?? '', 10);
       bikeParking.push({ x: round(p.x), z: round(p.z), ...(capacity > 0 && { c: capacity }) });
+    }
+    if (tags.amenity === 'bench' || tags.leisure === 'bench') {
+      const p = toLocal(el.lat, el.lon);
+      benches.push({ x: round(p.x), z: round(p.z), ...(tags.backrest === 'no' && { n: 1 }) });
     }
     if (tags.emergency === 'fire_hydrant') {
       const p = toLocal(el.lat, el.lon);
@@ -378,6 +382,8 @@ for (const el of osm.elements) {
     if (kind && closed) areas.push({ k: kind, p: flatPoints(g), ...(kind === 'pitch' && { s: pitchKind(tags) }), ...(kind === 'parking' && lotSurface(tags) && { m: lotSurface(tags) }), ...(kind === 'farm' && tags.landuse !== 'farmland' && { f: tags.landuse === 'orchard' ? 'o' : 'y' }) });
     // Playgrounds stay parks (grass, trees), and are also listed on their own for their wood chips and play equipment.
     if (tags.leisure === 'playground' && closed) playgrounds.push(flatPoints(g));
+    // Dog parks: fenced runs, drawn with bare ground, a fence and a gate.
+    if (tags.leisure === 'dog_park' && closed) dogParks.push(flatPoints(g));
     // A fountain mapped by its basin's outline.
     if (tags.amenity === 'fountain' && closed) {
       const middle = centroid(g.slice(1));
@@ -390,6 +396,6 @@ for (const el of osm.elements) {
 }
 
 await mkdir('public/data', { recursive: true });
-const out = { attribution: '© OpenStreetMap contributors', roads, buildings, areas, waterways, rails, places, barriers, roadBarriers, crossings, stops, signals, playgrounds, pools, hydrants, postBoxes, turns, minis, bikeParking, fountains };
+const out = { attribution: '© OpenStreetMap contributors', roads, buildings, areas, waterways, rails, places, barriers, roadBarriers, crossings, stops, signals, playgrounds, pools, hydrants, postBoxes, turns, minis, bikeParking, fountains, dogParks, benches };
 await writeFile('public/data/map.json', JSON.stringify(out));
-console.log(`crossings ${crossings.length}, stop signs ${stops.length / 2}, traffic signals ${signals.length / 2}, roads ${roads.length}, buildings ${buildings.length}, areas ${areas.length}, waterways ${waterways.length}, rails ${rails.length}, places ${places.length}, barriers ${barriers.length}, gates and bollards ${roadBarriers.length}, playgrounds ${playgrounds.length}, pools ${pools.length}, hydrants ${hydrants.length / 2}, post boxes ${postBoxes.length}, turning circles ${turns.length / 2}, mini roundabouts ${minis.length / 2}, bike parking ${bikeParking.length}, fountains ${fountains.length}`);
+console.log(`crossings ${crossings.length}, stop signs ${stops.length / 2}, traffic signals ${signals.length / 2}, roads ${roads.length}, buildings ${buildings.length}, areas ${areas.length}, waterways ${waterways.length}, rails ${rails.length}, places ${places.length}, barriers ${barriers.length}, gates and bollards ${roadBarriers.length}, playgrounds ${playgrounds.length}, pools ${pools.length}, hydrants ${hydrants.length / 2}, post boxes ${postBoxes.length}, turning circles ${turns.length / 2}, mini roundabouts ${minis.length / 2}, bike parking ${bikeParking.length}, fountains ${fountains.length}, dog parks ${dogParks.length}, benches ${benches.length}`);

@@ -147,6 +147,10 @@ export interface MapData {
   bikeParking?: { x: number; z: number; c?: number }[];
   /** The fountains (OpenStreetMap's amenity=fountain): where each stands, and its basin's outline when that's mapped. */
   fountains?: MapFountain[];
+  /** the outline of each dog park (leisure=dog_park), a fenced run */
+  dogParks?: FlatPoints[];
+  /** the benches mapped as points (amenity=bench); `n` is 1 where the bench has no back */
+  benches?: { x: number; z: number; n?: 1 }[];
 }
 
 export interface TerrainInfo {
