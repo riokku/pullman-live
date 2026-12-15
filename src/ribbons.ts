@@ -44,6 +44,25 @@ export class RibbonBuilder {
     for (const t of strip.triangles) this.indices.push(start + t);
   }
 
+  /**
+   * A round patch of the same surface (a dead-end street's bulb), hugging the ground like a strip.
+   * Its points carry, as a strip's do, a place along (here: along the street it ends, `dx`, `dz`)
+   * and across (here: out from the middle, 0 to 1 at the rim, so its edge darkens like a gutter).
+   */
+  addDisc(x: number, z: number, radius: number, dx: number, dz: number, colour: THREE.Color, lift: number): void {
+    const disc = discOnGround(this.terrain, x, z, radius);
+    const start = this.positions.length / 3;
+    this.strips++;
+    const seed = unpatchedSeed(radius);
+    for (let v = 0; v < disc.xs.length; v++) {
+      this.positions.push(disc.xs[v], disc.ys[v] + lift, disc.zs[v]);
+      this.colours.push(colour.r, colour.g, colour.b);
+      const ox = disc.xs[v] - x, oz = disc.zs[v] - z;
+      this.along.push(-(ox * dx + oz * dz), Math.hypot(ox, oz) / radius, seed);
+    }
+    for (const t of disc.triangles) this.indices.push(start + t);
+  }
+
   build(material: THREE.Material): THREE.Mesh {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
@@ -159,6 +178,66 @@ function stripShape(line: number[], width: number, rows: number, heightAt: (x: n
     }
   }
   return strip;
+}
+
+/**
+ * A strip's number for a disc that keeps the asphalt's mended patches (`roads.ts`, a 7% chance in
+ * each 11 m by a third of the width) off it: on a disc they'd be straight-edged slices across it.
+ * Works the patch test out as the picture does, with a margin for the picture's rounding.
+ */
+export function unpatchedSeed(radius: number): number {
+  for (let k = 0; k < 200; k++) {
+    const seed = (k * 0.618034) % 1;
+    let clear = true;
+    for (let along = Math.floor(-radius / 11); along <= Math.floor(radius / 11) && clear; along++) {
+      for (const across of [1, 2, 3]) if (roadHash(along + seed * 97, across + seed * 97) < 0.1) clear = false;
+    }
+    if (clear) return seed;
+  }
+  return 0;
+}
+
+/** The picture's hash (`roadHash` in `roads.ts`), in single precision as the picture works. */
+function roadHash(x: number, y: number): number {
+  const f = Math.fround, fract = (v: number) => f(v - Math.floor(v));
+  let a = fract(f(f(x) * f(0.1031))), b = fract(f(f(y) * f(0.1031))), c = fract(f(f(x) * f(0.1031)));
+  const d = f(f(f(a * f(b + f(33.33))) + f(b * f(c + f(33.33)))) + f(c * f(a + f(33.33))));
+  a = f(a + d); b = f(b + d); c = f(c + d);
+  return fract(f(f(a + b) * c));
+}
+
+/** How far apart the rings of a disc's points are, and roughly how far apart round each ring (metres). */
+const DISC_STEP = 1.5;
+
+/**
+ * A disc of points hugging the ground: its middle, then rings out to `radius`, joined in triangles,
+ * lifted clear of the ground's folds as strips are. (`rows` is unused: a disc has no rows.)
+ */
+export function discOnGround(terrain: Terrain, x: number, z: number, radius: number): Strip {
+  const rings = Math.max(2, Math.ceil(radius / DISC_STEP));
+  const sides = Math.max(16, Math.ceil((Math.PI * 2 * radius) / DISC_STEP / 4) * 4);
+  const disc: Strip = { rows: 0, xs: [x], ys: [terrain.heightAt(x, z)], zs: [z], triangles: [] };
+  for (let ring = 1; ring <= rings; ring++) {
+    const r = (radius * ring) / rings;
+    for (let s = 0; s < sides; s++) {
+      const a = (s / sides) * Math.PI * 2;
+      const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+      disc.xs.push(px);
+      disc.zs.push(pz);
+      disc.ys.push(terrain.heightAt(px, pz));
+    }
+  }
+  // Point `s` round ring `ring` (ring 0 is the middle).
+  const at = (ring: number, s: number) => (ring === 0 ? 0 : 1 + (ring - 1) * sides + (s % sides));
+  for (let s = 0; s < sides; s++) disc.triangles.push(0, at(1, s + 1), at(1, s));
+  for (let ring = 1; ring < rings; ring++) {
+    for (let s = 0; s < sides; s++) {
+      const a = at(ring, s), b = at(ring, s + 1), c = at(ring + 1, s), d = at(ring + 1, s + 1);
+      disc.triangles.push(a, b, c, b, d, c);
+    }
+  }
+  clearFolds(terrain, disc);
+  return disc;
 }
 
 /**

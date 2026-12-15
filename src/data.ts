@@ -140,6 +140,10 @@ export interface MapData {
   /** fire hydrants, as flat x, z pairs */
   hydrants?: FlatPoints;
   postBoxes?: MapPostBox[];
+  /** turning circles at the ends of dead-end streets (OpenStreetMap's highway=turning_circle), as x, z pairs */
+  turns?: FlatPoints;
+  /** mini roundabouts (highway=mini_roundabout), as x, z pairs */
+  minis?: FlatPoints;
   /** The picnic tables (OpenStreetMap's picnic tables, and a table in the middle of each picnic site mapped as an area). */
   picnicTables?: MapPicnicTable[];
   /** The fire pits: where each is, and its outline when that's mapped. */
