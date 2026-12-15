@@ -1,8 +1,10 @@
 /**
  * The people out walking and the car you drive (Chris's pick): someone who sees the car coming at
  * them jumps clear with a hop, stamps their feet at you and walks back to their path. Come at them
- * too fast to get out of the way and they get a cartoon bump instead: thrown back onto the ground,
- * they lie there a moment, get up, stamp at you and walk on. Nobody is ever hurt. Pure rules, so
+ * too fast to get out of the way and they get a big cartoon bump instead (Chris asked for it more
+ * exaggerated): flung high and far, the faster you were going the further, turning a full backflip
+ * in the air, they bounce as they land, lie there a moment, get up, stagger about dizzily, stamp at
+ * you and walk on. Nobody is ever hurt. Pure rules, so
  * they can be tested; `ambient.ts` moves the people by them. 1 unit = 1 m, time in seconds.
  */
 
@@ -23,10 +25,23 @@ const SETTLES = 1;
 
 /** How a jump clear or a bump goes: when each part ends (seconds from the start). */
 const LEAP = { hop: 0.45, stamp: 1.6, back: 2.8 };
-const BUMP = { thrown: 0.5, lying: 1.5, up: 2.1, stamp: 3.1, back: 4.3 };
-/** How high a hop and a throw go (metres). */
+const BUMP = { thrown: 0.95, bounce: 1.3, lying: 2.1, up: 2.7, dizzy: 3.5, stamp: 4.5, back: 6.0 };
+/** How high a hop goes (metres). */
 const HOP_HIGH = 0.45;
-const THROWN_HIGH = 0.6;
+/** How high a bump throws someone (metres): this much, and this much more for every m/s of the car, up to the most. */
+const THROWN_HIGH = 1.2;
+const THROWN_HIGH_PER_SPEED = 0.18;
+const THROWN_HIGHEST = 4.5;
+/** How far a bump throws someone (metres): this much, and this much more for every m/s of the car, up to the most. */
+const THROWN_FAR = 3;
+const THROWN_FAR_PER_SPEED = 0.55;
+const THROWN_FARTHEST = 14;
+/** How high they bounce as they land (metres). */
+const BOUNCE_HIGH = 0.35;
+/** How far their middle is above their feet (metres): a flip turns them about it. */
+const MIDDLE = 0.85;
+/** How far they sway about, dizzy, once they're up (radians either way). */
+const DIZZY_SWAY = 0.7;
 
 /** The car you drive, as people see it. */
 export interface Coming { x: number; z: number; heading: number; speed: number }
@@ -46,6 +61,8 @@ export interface Dodge {
   bz: number;
   /** the way they face to stamp at you (radians, 0 towards +z): towards where the car was */
   face: number;
+  /** how high a bump throws them (metres); a jump clear doesn't use it */
+  high?: number;
 }
 
 /** Someone out walking who jumped clear of the car you drive, or was bumped by it: which of them (their number in `peopleSpots`), and where. */
@@ -60,6 +77,8 @@ export interface Pose {
   up: number;
   /** how far they've tipped over backwards, away from the car (radians: π/2 is lying flat) */
   tip: number;
+  /** a backflip on top of the tip, turning the same way (radians, 0 to 2π while they fly, else 0) */
+  flip: number;
   /** which way they face (radians), or null to face along their path */
   face: number | null;
   /** how hard they're stamping their feet: 0 still, 1 stamping */
@@ -85,7 +104,11 @@ export function sizeUp(x: number, z: number, car: Coming, luck: number): Dodge |
     const out = (side === 0 ? (luck < 0.5 ? 1 : -1) : Math.sign(side)) * 0.5;
     const len = Math.hypot(1, out);
     const dx = (fx + out * fz) / len, dz = (fz - out * fx) / len;
-    return { kind: 'bump', age: 0, dx, dz, far: Math.min(5, 1.5 + speed * 0.2), bx: 0, bz: 0, face: Math.atan2(-dx, -dz) };
+    return {
+      kind: 'bump', age: 0, dx, dz, bx: 0, bz: 0, face: Math.atan2(-dx, -dz),
+      far: Math.min(THROWN_FARTHEST, THROWN_FAR + speed * THROWN_FAR_PER_SPEED),
+      high: Math.min(THROWN_HIGHEST, THROWN_HIGH + speed * THROWN_HIGH_PER_SPEED),
+    };
   }
   const coming = ahead > 0 && ahead < WATCH_AHEAD && Math.abs(side) < IN_THE_WAY;
   const nudging = touching && speed < GENTLE && speed > 0.2;
@@ -113,10 +136,11 @@ export function dodgePose(d: Dodge, out: Pose): Pose {
   const t = d.age;
   out.up = 0;
   out.tip = 0;
+  out.flip = 0;
   out.stamp = 0;
   out.face = d.face;
   // How far out from where they began (0 to 1), and how far back home to their path (1 still out, 0 home).
-  let away = 1, home = 1;
+  let away = 1, home = 1, spinX = 0, spinZ = 0;
   if (d.kind === 'leap') {
     if (t < LEAP.hop) {
       // A hop out to the side, facing the way they jump.
@@ -131,23 +155,37 @@ export function dodgePose(d: Dodge, out: Pose): Pose {
       out.face = null;
     }
   } else if (t < BUMP.thrown) {
-    // Thrown back, tipping over onto the ground.
+    // Flung high and far, turning a backflip and tipping over to land flat on their back.
     const k = t / BUMP.thrown;
     away = easeOut(k);
-    out.up = THROWN_HIGH * Math.sin(Math.PI * k);
+    out.up = (d.high ?? THROWN_HIGH) * Math.sin(Math.PI * k);
     out.tip = (Math.PI / 2) * easeOut(k);
+    out.flip = 2 * Math.PI * easeInOut(k);
+    // Turn about their middle rather than their feet while they're up in the air.
+    const turn = out.tip + out.flip, air = Math.sin(Math.PI * k);
+    out.up += air * MIDDLE * (1 - Math.cos(turn));
+    spinX = -d.dx * air * MIDDLE * Math.sin(turn);
+    spinZ = -d.dz * air * MIDDLE * Math.sin(turn);
+  } else if (t < BUMP.bounce) {
+    // A bounce as they land.
+    out.tip = Math.PI / 2;
+    out.up = BOUNCE_HIGH * Math.sin(Math.PI * (t - BUMP.thrown) / (BUMP.bounce - BUMP.thrown));
   } else if (t < BUMP.lying) {
     out.tip = Math.PI / 2;
   } else if (t < BUMP.up) {
     out.tip = (Math.PI / 2) * (1 - easeInOut((t - BUMP.lying) / (BUMP.up - BUMP.lying)));
+  } else if (t < BUMP.dizzy) {
+    // Up, but seeing stars: swaying this way and that.
+    const k = (t - BUMP.up) / (BUMP.dizzy - BUMP.up);
+    out.face = d.face + DIZZY_SWAY * Math.sin(k * Math.PI * 4) * (1 - k);
   } else if (t < BUMP.stamp) {
     out.stamp = 1;
   } else {
     home = 1 - easeInOut((t - BUMP.stamp) / (BUMP.back - BUMP.stamp));
     out.face = null;
   }
-  out.ox = (d.bx + d.dx * d.far * away) * home;
-  out.oz = (d.bz + d.dz * d.far * away) * home;
+  out.ox = (d.bx + d.dx * d.far * away) * home + spinX;
+  out.oz = (d.bz + d.dz * d.far * away) * home + spinZ;
   return out;
 }
 

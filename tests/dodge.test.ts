@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { canBeBumped, dodged, dodgePose, GENTLE, sizeUp, TIME_TO_JUMP, WATCH_AHEAD, type Dodge, type Pose } from '../src/drive/dodge';
 
-const pose = (): Pose => ({ ox: 0, oz: 0, up: 0, tip: 0, face: null, stamp: 0 });
+const pose = (): Pose => ({ ox: 0, oz: 0, up: 0, tip: 0, flip: 0, face: null, stamp: 0 });
 /** A car at the origin heading south (+z) at `speed` m/s. */
 const car = (speed: number) => ({ x: 0, z: 0, heading: 0, speed });
 
@@ -92,6 +92,38 @@ describe('dodgePose', () => {
     const end = poses[poses.length - 1];
     expect(end.tip).toBe(0);
     expect(Math.hypot(end.ox, end.oz)).toBeCloseTo(0);
+  });
+
+  it('throws them higher and further the faster the car is going, a big cartoon bump', () => {
+    const slow = sizeUp(0.3, 2, car(8), 0.3)!, fast = sizeUp(0.3, 2, car(25), 0.3)!;
+    expect(fast.far).toBeGreaterThan(slow.far);
+    expect(fast.high!).toBeGreaterThan(slow.high!);
+    const highest = (d: Dodge) => Math.max(...playOut(d).map((p) => p.up));
+    expect(highest(fast)).toBeGreaterThan(3);
+    expect(highest(slow)).toBeGreaterThan(1.5);
+    expect(fast.far).toBeGreaterThan(10);
+    expect(fast.far).toBeLessThanOrEqual(14);
+  });
+
+  it('turns a full backflip in the air, smoothly, and lands without one', () => {
+    const poses = playOut(sizeUp(0.3, 2, car(20), 0.3)!);
+    expect(Math.max(...poses.map((p) => p.flip))).toBeGreaterThan(6);
+    for (let k = 1; k < poses.length; k++) {
+      // Compared as angles: a whole turn more or less looks the same.
+      const step = poses[k].tip + poses[k].flip - poses[k - 1].tip - poses[k - 1].flip;
+      expect(Math.abs(Math.atan2(Math.sin(step), Math.cos(step)))).toBeLessThan(0.45);
+    }
+    // Once on the ground, no more flipping (a whole turn looks the same as none).
+    expect(poses.filter((p) => p.up === 0).every((p) => p.flip === 0)).toBe(true);
+  });
+
+  it('bounces as they land, then gets up dizzy before stamping', () => {
+    const poses = playOut(sizeUp(0.3, 2, car(20), 0.3)!);
+    const lying = poses.filter((p) => p.tip > 1.5);
+    expect(lying.some((p) => p.up > 0.2)).toBe(true);
+    const upright = poses.filter((p) => p.tip === 0 && p.stamp === 0 && p.face !== null);
+    const faces = upright.map((p) => p.face!);
+    expect(Math.max(...faces) - Math.min(...faces)).toBeGreaterThan(0.5);
   });
 
   it('starts a bump from wherever they had got to', () => {

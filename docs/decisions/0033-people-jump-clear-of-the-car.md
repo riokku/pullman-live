@@ -20,3 +20,4 @@ The made-up traffic doesn't use these rules: only the car you drive can make peo
 - People react to the car, so driving downtown feels more alive.
 - The timings and distances live in `dodge.ts`, checked by `tests/dodge.test.ts`; change them there.
 - The poses are made by moving and tipping the whole person, so they work for every look without new animation.
+- Later, Chris asked for the bump to be more exaggerated: people are now flung up to about 14 m away and 4.5 m high (more the faster the car is going), turn a full backflip in the air, bounce as they land and sway about dizzily after getting up. A backflip is a whole turn, so it ends looking just as it began, and the people in groups get the same bump.

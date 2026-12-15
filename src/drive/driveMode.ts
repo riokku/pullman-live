@@ -142,7 +142,7 @@ const FAST_TALK = [0.9, 2.5] as const;
 /** ...or crawling slower than this (m/s) for this long, while not at their stop. */
 const SLOW_TALK = [1.5, 7] as const;
 /** Bumping into someone out walking is a soft knock (0 to 1: the thump, the camera's shake and the controller's rumble). */
-const PERSON_BUMP = 0.18;
+const PERSON_BUMP = 0.24;
 /** Speech bubbles sit this high over the car's base and over a walker's feet (metres). */
 const BUBBLE_OVER_CAR = 2.6;
 const BUBBLE_OVER_WALKER = 2.3;
