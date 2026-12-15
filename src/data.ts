@@ -18,6 +18,8 @@ export interface MapRoad {
   /** 1 for a path that's a sidewalk */
   f?: 1;
   /** for a path that isn't a sidewalk, what it's made of: a (asphalt), c (concrete), g (gravel) or d (dirt) */
+  /** 1 for an aisle through a parking lot */
+  a?: 1;
   s?: 'a' | 'c' | 'g' | 'd';
   /** one way: 1 along the line, -1 against it */
   o?: 1 | -1;
@@ -59,6 +61,8 @@ export interface MapArea {
   f?: 'y' | 'o';
   /** for a pitch, what kind of sports field it is */
   s?: SportKind;
+  /** for a parking lot that isn't asphalt, what it's made of: g (gravel) or c (concrete) */
+  m?: 'g' | 'c';
 }
 
 export interface MapPlace {

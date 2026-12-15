@@ -15,6 +15,7 @@ import { buildRoads } from './roads';
 import { buildTrails } from './trails';
 import { buildSportsFields } from './sportsFields';
 import { buildWheatFields, paintWheat, setWheatSeason } from './wheatFields';
+import { buildParkingLots } from './parkingLots';
 import { forgetStreetStrips } from './ribbons';
 import { bridgeSpans, buildBridges, withRoadBridges } from './bridges';
 import { buildBridgePieces } from './bridgeKit';
@@ -309,6 +310,12 @@ async function start(): Promise<void> {
       const fields = buildSportsFields(map, terrain, seasons.groundUniforms);
       fields.receiveShadow = QUALITY.sunShadows;
       scene.add(fields);
+    },
+    () => {
+      // The parking lots, with white lines for the spaces along their aisles.
+      const lots = buildParkingLots(map, terrain, renderer.capabilities.getMaxAnisotropy());
+      lots.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
+      scene.add(lots);
     },
     () => {
       // A driveway beside each storybook house, kept off the trees and bushes the survey found.

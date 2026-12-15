@@ -109,12 +109,12 @@ export function trailGeometry(trails: readonly Trail[], terrain: Terrain): THREE
 type Painter = (ctx: CanvasRenderingContext2D, size: number) => void;
 
 /** A seeded random number generator, so the surfaces are painted the same every time. */
-function seeded(seed: number): () => number {
+export function seeded(seed: number): () => number {
   return () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 }
 
 /** Soft blotches over the whole tile, drawn again a tile over each way so it repeats without a seam. */
-function mottle(ctx: CanvasRenderingContext2D, size: number, rand: () => number, count: number, light: string, dark: string): void {
+export function mottle(ctx: CanvasRenderingContext2D, size: number, rand: () => number, count: number, light: string, dark: string): void {
   for (let k = 0; k < count; k++) {
     ctx.fillStyle = rand() < 0.5 ? light : dark;
     const x = rand() * size, y = rand() * size, r = (0.04 + rand() * 0.1) * size;
@@ -127,7 +127,7 @@ function mottle(ctx: CanvasRenderingContext2D, size: number, rand: () => number,
 }
 
 /** Little stones or grains of a few colours, `radius` (as a share of the tile) give or take half, seamless. */
-function stones(ctx: CanvasRenderingContext2D, size: number, rand: () => number, count: number, colours: readonly string[], radius: number): void {
+export function stones(ctx: CanvasRenderingContext2D, size: number, rand: () => number, count: number, colours: readonly string[], radius: number): void {
   for (let k = 0; k < count; k++) {
     ctx.fillStyle = colours[Math.floor(rand() * colours.length)];
     const x = rand() * size, y = rand() * size, r = size * radius * (0.5 + rand());
