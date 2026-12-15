@@ -137,6 +137,10 @@ export interface MapData {
   /** fire hydrants, as flat x, z pairs */
   hydrants?: FlatPoints;
   postBoxes?: MapPostBox[];
+  /** turning circles at the ends of dead-end streets (OpenStreetMap's highway=turning_circle), as x, z pairs */
+  turns?: FlatPoints;
+  /** mini roundabouts (highway=mini_roundabout), as x, z pairs */
+  minis?: FlatPoints;
   /** The fountains (OpenStreetMap's amenity=fountain): where each stands, and its basin's outline when that's mapped. */
   fountains?: MapFountain[];
 }
