@@ -104,6 +104,8 @@ export interface MapData {
   crossings?: MapCrossing[];
   /** stop signs, as x, z pairs */
   stops?: FlatPoints;
+  /** traffic signals (at a junction, or a signalled crossing), as x, z pairs */
+  signals?: FlatPoints;
   /** the outline of each playground (each is also among the parks in `areas`) */
   playgrounds?: FlatPoints[];
   /** The outdoor swimming pools (OpenStreetMap's leisure=swimming_pool). */

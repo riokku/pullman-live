@@ -106,6 +106,7 @@ as an app that opens without a connection.
   The bridges are built in code too: road bridges have a chunky cream parapet with a rounded cap and a post about every 3 m, over a deck with a deep shadow under it, and footbridges have plank decks with dark gaps between the planks, on steel beams, behind green railings with a handrail and a middle rail; under them, stone end blocks laid in courses and eight-sided piers that narrow as they rise (see `docs/decisions/0029-storybook-bridges-built-in-code.md`).
   The street lights along the town's streets stand on brown wooden poles just behind the curb, each with a grey arm reaching out over the street and a rounded grey lamp head whose lens glows warm at night, and they keep off the houses' front walks (see `docs/decisions/0052-street-light-poles.md`).
   In the neighbourhoods built since 1975, found by checking the streets against the USGS's 1975 aerial photo map, the poles are slim grey metal ones instead (see `docs/decisions/0058-metal-poles-on-newer-streets.md`).
+  At the town's 25 signalled junctions (along Grand Avenue, Main Street, Stadium Way, Bishop Boulevard and the rest), a grey metal pole stands on the far corner for each way in, its arm reaching over the lanes with a black signal head facing the oncoming cars. The lights take turns, green, amber and red, and the poles are solid in drive mode (see `docs/decisions/0064-traffic-lights.md`).
   The bus stops are built in code too: a chunky sign with round corners and a white bus on it, on a pole with a round cap, and at the dozen busiest stops a shelter with a gently arched cream roof and a blue band along its front, glass at the back and ends, a wooden bench and a framed route map (see `docs/decisions/0030-storybook-bus-stops-built-in-code.md`).
   The street things you can smash in drive mode are built in code too: white picket fences with a post at each end and pickets a touch uneven, like a hand-built fence, round-topped mailboxes on chunky wooden posts with a red flag, wheelie bins with an overhanging lid, a handle and wheels, street-name signs with a line of lettering on each green blade, and fat traffic cones with two white bands (see `docs/decisions/0031-storybook-street-things-built-in-code.md`).
 
@@ -224,6 +225,7 @@ src/            The map (runs in the browser)
   sportsFields.ts The sports fields, courts and tracks, with their surfaces and lines (tools/sportsFields.mjs reads what kind each is; groundPatch.ts lays them on the ground)
   swimmingPools.ts The outdoor swimming pools: their decks, stone edges and painted water, covered outside summer
   parkingLots.ts The parking lots and the space lines along their aisles (tools/parking.mjs reads what each lot is made of)
+  trafficLights.ts The traffic lights at the signalled junctions: where each pole stands, its pole, arm and head, and the light cycle
   sideStreetSidewalks.ts  The plain concrete sidewalks along the streets crossing downtown Main
   bulbOuts.ts     Downtown Main's bulb-outs at its corners: brick, a planting bed, and stripes beside them
   benches.ts      Downtown Main's benches, their backs to the shopfronts, facing the street
