@@ -217,7 +217,7 @@ function centroid(geometry) {
 }
 
 const osm = await loadOsm();
-const roads = [], buildings = [], areas = [], waterways = [], rails = [], places = [], barriers = [], crossings = [], stops = [], playgrounds = [];
+const roads = [], buildings = [], areas = [], waterways = [], rails = [], places = [], barriers = [], crossings = [], stops = [], signals = [], playgrounds = [];
 
 for (const el of osm.elements) {
   const tags = el.tags ?? {};
@@ -230,6 +230,10 @@ for (const el of osm.elements) {
     if (tags.highway === 'stop') {
       const p = toLocal(el.lat, el.lon);
       stops.push(round(p.x), round(p.z));
+    }
+    if (tags.highway === 'traffic_signals') {
+      const p = toLocal(el.lat, el.lon);
+      signals.push(round(p.x), round(p.z));
     }
     const kindKey = placeKey(tags);
     if (!tags.name || !kindKey) continue;
@@ -292,6 +296,6 @@ for (const el of osm.elements) {
 }
 
 await mkdir('public/data', { recursive: true });
-const out = { attribution: '© OpenStreetMap contributors', roads, buildings, areas, waterways, rails, places, barriers, crossings, stops, playgrounds };
+const out = { attribution: '© OpenStreetMap contributors', roads, buildings, areas, waterways, rails, places, barriers, crossings, stops, signals, playgrounds };
 await writeFile('public/data/map.json', JSON.stringify(out));
-console.log(`crossings ${crossings.length}, stop signs ${stops.length / 2}, roads ${roads.length}, buildings ${buildings.length}, areas ${areas.length}, waterways ${waterways.length}, rails ${rails.length}, places ${places.length}, barriers ${barriers.length}, playgrounds ${playgrounds.length}`);
+console.log(`crossings ${crossings.length}, stop signs ${stops.length / 2}, traffic signals ${signals.length / 2}, roads ${roads.length}, buildings ${buildings.length}, areas ${areas.length}, waterways ${waterways.length}, rails ${rails.length}, places ${places.length}, barriers ${barriers.length}, playgrounds ${playgrounds.length}`);
