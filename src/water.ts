@@ -8,6 +8,7 @@ import { SNOW_UNIFORM, type Season } from './seasons';
 import { patchShader } from './shaderPatch';
 import { paintedFinish } from './storybook';
 import type { Terrain } from './terrain';
+import { WATER_LIGHT, WATER_LIGHT_GLSL } from './waterLight';
 
 /**
  * The South Fork of the Palouse River, its creeks and the ponds, matched to
@@ -296,23 +297,24 @@ function waterMaterial(): THREE.MeshLambertMaterial {
     uIce: colour('#d3dde2'), uIceDeep: colour('#8697a0'),
   };
   patchShader(material, 'water', (shader) => {
-    Object.assign(shader.uniforms, uniforms);
+    Object.assign(shader.uniforms, uniforms, WATER_LIGHT);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
 attribute vec2 aFlow;
 attribute float aHalf;
 varying vec2 vFlow;
 varying float vHalf;
-varying vec2 vWaterXZ;`)
+varying vec3 vWaterWorld;`)
       .replace('#include <project_vertex>', `#include <project_vertex>
 vFlow = aFlow;
 vHalf = aHalf;
-vWaterXZ = (modelMatrix * vec4(transformed, 1.0)).xz;`);
+vWaterWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec2 vFlow;
 varying float vHalf;
-varying vec2 vWaterXZ;
+varying vec3 vWaterWorld;
+${WATER_LIGHT_GLSL}
 uniform float uDetailTime;
 uniform float uSnow;
 uniform float uFlowSpeed;
@@ -333,7 +335,9 @@ float waterNoise(vec2 p) {
              mix(waterHash(i + vec2(0.0, 1.0)), waterHash(i + vec2(1.0, 1.0)), f.x), f.y);
 }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+vec3 waterSheenAdd = vec3(0.0);
 {
+  vec2 vWaterXZ = vWaterWorld.xz;
   // 0 at the bank, 1 mid-stream (ponds are all "mid-stream").
   float middle = vHalf > 0.0 ? clamp(1.0 - abs(vFlow.x) / vHalf, 0.0, 1.0) : 1.0;
   float t = uDetailTime;
@@ -355,15 +359,30 @@ float waterNoise(vec2 p) {
     float rim = smoothstep(0.06, 0.14, middle) * (1.0 - smoothstep(0.16, 0.3, middle));
     c = mix(c, vec3(0.86, 0.9, 0.82), rim * 0.5);
   }
-  // Glints of sun.
-  float glint = sin(vWaterXZ.x * 2.1 + t * 1.7) * sin(vWaterXZ.y * 1.9 - t * 1.3) + sin((vWaterXZ.x - vWaterXZ.y) * 1.3 + t * 2.3) * 0.7;
-  c += vec3(0.2, 0.21, 0.2) * smoothstep(1.25, 1.6, glint) * near * middle;
+  // Ripples drift downstream on a river (the way 'along' grows, worked out
+  // from how it changes across the screen) and wander slowly on a pond.
+  vec2 drift = vec2(t * 0.08, -t * 0.05);
+  if (stream) {
+    vec2 dx = dFdx(vWaterXZ), dy = dFdy(vWaterXZ);
+    float ax = dFdx(vFlow.y), ay = dFdy(vFlow.y);
+    float det = dx.x * dy.y - dx.y * dy.x;
+    vec2 down = abs(det) > 1e-10 ? vec2(ax * dy.y - dx.y * ay, dx.x * ay - ax * dy.x) / det : vec2(1.0, 0.0);
+    drift = -normalize(down + 1e-6) * t * uFlowSpeed * 0.32;
+  }
+  vec3 rippled = waterRipple(vWaterXZ, drift, stream ? 0.5 : 0.3, 1.0 - near);
+  // The sky mirrored across the water, darker near the banks where the brush and bank would show.
+  float edgeShade = stream ? (1.0 - smoothstep(0.1, 0.6, middle)) * 0.4 : 0.0;
+  vec4 sheen = waterSheen(normalize(vWaterWorld - cameraPosition), rippled, 0.85, edgeShade);
+  c *= mix(sheen.a, 1.0, uSnow);
+  waterSheenAdd = sheen.rgb * (1.0 - uSnow * 0.85);
   // Iced over at the edges in snowy weather.
   c = mix(c, mix(uIce, uIceDeep, smoothstep(0.25, 0.95, middle)), uSnow * 0.9);
   diffuseColor.rgb = c;
   // Soft edges, so the water meets its muddy bank gently.
   diffuseColor.a = smoothstep(0.0, 0.3, middle);
-}`);
+}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+totalEmissiveRadiance += waterSheenAdd;`);
   });
   return material;
 }
