@@ -11,6 +11,14 @@ import { outsideCircles, type Bulb } from './turningCircles';
 /** How far a dead-end street reaches into its bulb (metres). */
 const BULB_OVERLAP = 1.5;
 
+/** Smaller roads are drawn first and lower, so big roads sit on top where they meet. */
+const ROAD_ORDER = { service: 0, minor: 1, major: 2, path: -1 } as const;
+
+/** How high a road's surface is drawn above the ground (metres). */
+export function roadLift(kind: MapRoad['k']): number {
+  return 0.25 + ROAD_ORDER[kind] * 0.04;
+}
+
 /**
  * Streets as painted asphalt on the ground (decision 0015), with their real paint
  * from OpenStreetMap: centre and lane lines, crosswalks and stop lines (`roadMarkings.ts`).
@@ -24,8 +32,7 @@ export function buildRoads(map: MapData, terrain: Terrain, bulbs: readonly Bulb[
     service: new THREE.Color(PALETTE.roadService),
   };
   // Draw smaller roads first so big roads sit on top where they meet.
-  const order = { service: 0, minor: 1, major: 2, path: -1 };
-  const roads = map.roads.filter((r) => r.k !== 'path').sort((a, b) => order[a.k] - order[b.k]);
+  const roads = map.roads.filter((r) => r.k !== 'path').sort((a, b) => ROAD_ORDER[a.k] - ROAD_ORDER[b.k]);
   // A dead-end street stops a little inside its bulb, so the two don't overlap and flicker.
   const ends = new Map<MapRoad, { x: number; z: number; r: number }[]>();
   for (const b of bulbs) {
@@ -33,13 +40,13 @@ export function buildRoads(map: MapData, terrain: Terrain, bulbs: readonly Bulb[
     ends.set(road, [...(ends.get(road) ?? []), { x: b.x, z: b.z, r: b.r - BULB_OVERLAP }]);
   }
   for (const road of roads) {
-    const colour = colours[road.k as keyof typeof colours], lift = 0.25 + order[road.k] * 0.04;
+    const colour = colours[road.k as keyof typeof colours], lift = roadLift(road.k);
     const circles = ends.get(road);
     if (!circles) asphalt.add(road.p, road.w, colour, lift, road.b === 1);
     else for (const piece of outsideCircles(road.p, circles)) asphalt.add(piece, road.w, colour, lift, road.b === 1);
   }
   // The round bulbs at the dead ends (`turningCircles.ts`), a hair over their street.
-  for (const b of bulbs) asphalt.addDisc(b.x, b.z, b.r, b.dx, b.dz, colours[b.kind as keyof typeof colours], 0.25 + order[b.kind] * 0.04 + 0.01);
+  for (const b of bulbs) asphalt.addDisc(b.x, b.z, b.r, b.dx, b.dz, colours[b.kind as keyof typeof colours], roadLift(b.kind) + 0.01);
   const paint = { white: new THREE.Color(PALETTE.roadPaint), yellow: new THREE.Color(PALETTE.roadLine) };
   // Above every street, so a crosswalk shows where it runs into the street it crosses.
   for (const m of allMarkings(map.roads, map.crossings ?? [], map.stops ?? [])) markings.add(m.p, m.w, paint[m.colour], 0.38, m.bridge);

@@ -15,6 +15,7 @@ import { PALETTE } from './palette';
 import { PlacePins } from './places';
 import { buildRoads } from './roads';
 import { buildTrails } from './trails';
+import { buildRailTracks } from './railTracks';
 import { buildSportsFields } from './sportsFields';
 import { buildWheatFields, paintWheat, setWheatSeason } from './wheatFields';
 import { buildParkingLots } from './parkingLots';
@@ -353,6 +354,12 @@ async function start(): Promise<void> {
       const trails = buildTrails(map, terrain, renderer.capabilities.getMaxAnisotropy());
       trails.receiveShadow = QUALITY.sunShadows;
       scene.add(trails);
+    },
+    () => {
+      // The old railway track still in the ground: ballast and sleepers, and rails across the streets.
+      const tracks = buildRailTracks(map, terrain, renderer.capabilities.getMaxAnisotropy());
+      tracks.traverse((o) => (o.receiveShadow = QUALITY.sunShadows));
+      scene.add(tracks);
     },
     () => {
       // The sports fields, with their turf, courts, clay, sand or track and their lines.
