@@ -4,6 +4,7 @@ import { DETAIL_TIME } from './details';
 import { groundPatch } from './groundPatch';
 import { SNOW_UNIFORM, type Season } from './seasons';
 import { patchShader } from './shaderPatch';
+import { WATER_LIGHT, WATER_LIGHT_GLSL } from './waterLight';
 import { fieldRectangle } from './sportsFields';
 import type { Terrain } from './terrain';
 import { paintTrailConcrete, seeded } from './trails';
@@ -297,13 +298,22 @@ export function setPoolSeason(season: Season): void {
 function waterMaterial(): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({ color: 0xffffff });
   patchShader(material, 'pool-water', (shader) => {
-    Object.assign(shader.uniforms, { uPoolTime: DETAIL_TIME, uPoolCovered: POOL_COVERED, uPoolSnow: SNOW_UNIFORM });
+    Object.assign(shader.uniforms, { uPoolTime: DETAIL_TIME, uPoolCovered: POOL_COVERED, uPoolSnow: SNOW_UNIFORM }, WATER_LIGHT);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 poolSpot;\nvarying vec4 vPoolSpot;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPoolSpot = poolSpot;');
+      .replace('#include <common>', '#include <common>\nattribute vec4 poolSpot;\nvarying vec4 vPoolSpot;\nvarying vec3 vPoolWorld;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPoolSpot = poolSpot;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvPoolWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform float uPoolTime;\nuniform float uPoolCovered;\nuniform float uPoolSnow;\nvarying vec4 vPoolSpot;\n${poolShaderCode()}`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= poolPaint(vPoolSpot, uPoolTime, uPoolCovered, uPoolSnow);');
+      .replace('#include <common>', `#include <common>\nuniform float uPoolTime;\nuniform float uPoolCovered;\nuniform float uPoolSnow;\nvarying vec4 vPoolSpot;\nvarying vec3 vPoolWorld;\n${WATER_LIGHT_GLSL}\n${poolShaderCode()}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+diffuseColor.rgb *= poolPaint(vPoolSpot, uPoolTime, uPoolCovered, uPoolSnow);
+// Open water mirrors the sky like the river and ponds, calmer and glassier; a cover or snow doesn't.
+float poolOpen = (1.0 - uPoolCovered) * (1.0 - uPoolSnow);
+float poolFar = smoothstep(0.06, 0.25, fwidth(vPoolSpot.x) + fwidth(vPoolSpot.y));
+vec4 poolSheen = waterSheen(normalize(vPoolWorld - cameraPosition), waterRipple(vPoolWorld.xz * 2.0, vec2(uPoolTime * 0.05, -uPoolTime * 0.04), 0.12, poolFar), 1.0, 0.0);
+diffuseColor.rgb *= mix(1.0, poolSheen.a, poolOpen);
+vec3 poolSheenAdd = poolSheen.rgb * poolOpen;`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += poolSheenAdd;');
   });
   return material;
 }

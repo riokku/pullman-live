@@ -6,6 +6,7 @@ import { patchShader } from './shaderPatch';
 import type { StreetLight } from './streetLightPoles';
 import { sunDirection, sunPosition } from './sun';
 import type { Terrain } from './terrain';
+import { setWaterLight } from './waterLight';
 
 /** How dark it is, 0 in daylight to 1 at full night, for shaders that light up after dark. */
 export const NIGHT_UNIFORM = { value: 0 };
@@ -136,6 +137,8 @@ if (uNight > 0.01 && vWindowless < 0.5) {
     this.hemisphere.groundColor.set('#a08f5e').lerp(new THREE.Color('#2a3448'), this.night);
     this.hemisphere.color.lerp(new THREE.Color('#dfe6ee'), clouded * day * 0.6);
     this.moon.intensity = 0.55 * this.night;
+    // The water mirrors this sky and sparkles in this sun.
+    setWaterLight(this.haze > 0.3 ? this.fog : this.sky, this.fog, this.sunDirection, this.sun.color, this.sun.intensity / 2.8);
   }
 
   /** The time the sky is showing. */
