@@ -31,11 +31,12 @@ export interface Trail {
 
 /**
  * The map's paths that are laid as trails: not the sidewalks (laid as slabs by
- * neighbourhoodSidewalks.ts) and not the footbridges (their deck is their surface).
+ * neighbourhoodSidewalks.ts), the footbridges (their deck is their surface) or the steps (built as
+ * stairs by outdoorStairs.ts).
  */
 export function trailsOf(map: Pick<MapData, 'roads'>): Trail[] {
   return map.roads
-    .filter((road) => road.k === 'path' && !road.f && !road.b && road.p.length >= 4)
+    .filter((road) => road.k === 'path' && !road.f && !road.b && !road.st && road.p.length >= 4)
     .map((road) => ({ p: road.p, w: road.w, surface: BY_LETTER[road.s ?? 'c'] }));
 }
 
