@@ -101,6 +101,7 @@ as an app that opens without a connection.
   The town's 30 playgrounds, in the parks and school yards, have wood chips inside a low timber edging, with a play tower and slide, a swing set and a mix of climbing frames, see-saws and spring riders, different from the playgrounds nearby, where the lidar survey found their equipment (see `docs/decisions/0049-playgrounds.md` and `docs/decisions/0057-more-playground-pieces.md`).
   The town's seven outdoor swimming pools sit level in pale concrete decks, ringed by a stone edge, their turquoise water rippling with light and the two lap pools at the park lined with lanes. Outside summer they wear dark green-grey covers, which snow settles on (see `docs/decisions/0065-swimming-pools.md`).
   The town's four mapped fountains stand in stone basins, a jet rising from a bowl on a pedestal and spilling over into the pool below; in winter the water's off and the basins stand empty (see `docs/decisions/0077-fountains.md`).
+  The two mapped dog runs have packed-dirt ground, a low chain-link fence with a gate on the side nearest a path, and a green bag station inside; the 14 benches mapped around town face the nearest path, backless where the map says so (see `docs/decisions/0080-dog-parks-and-benches.md`).
   All the water mirrors the sky: looking across the river, creeks, ponds and pools you see the sky's colour in them (pink at dusk, grey under cloud, dark at night), broken up by soft ripples that drift downstream, with sparkles where they catch the sun (see `docs/decisions/0066-water-mirrors-the-sky.md`).
   The town's 80 fire hydrants stand where OpenStreetMap maps them, yellow (as the mapped ones are), and so do its post boxes: the Postal Service's blue ones and a FedEx and a UPS drop box, each stepped clear of the street and facing it, and solid in drive mode (see `docs/decisions/0067-fire-hydrants-and-post-boxes.md`).
   A red stop sign stands at each stop line OpenStreetMap maps, on the right of the lane into the junction and facing the traffic, with green street-name blades crossed on top of its post naming the two streets (see `docs/decisions/0072-stop-signs.md`).
@@ -238,6 +239,7 @@ src/            The map (runs in the browser)
   sportsFields.ts The sports fields, courts and tracks, with their surfaces and lines (tools/sportsFields.mjs reads what kind each is; groundPatch.ts lays them on the ground)
   swimmingPools.ts The outdoor swimming pools: their decks, stone edges and painted water, covered outside summer
   fountains.ts     The fountains: stone basins with a bowl on a pedestal, running water, drained in winter
+  dogParksAndBenches.ts The dog runs' gates and bag stations (their fences are drawn by walls.ts), and the benches mapped around town
   waterLight.ts   How all the water catches the light: the mirrored sky, ripples and sun sparkle
   hydrantsAndPostBoxes.ts The fire hydrants and post boxes: where each stands, clear of the street, and their shapes
   countryside.ts  The rolling hills past the map's edge, and their height for the roads that run out onto them

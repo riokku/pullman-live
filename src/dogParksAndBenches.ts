@@ -124,7 +124,9 @@ export function dogRun(outline: FlatPoints, roads: MapData['roads']): DogRun | n
   // The bag station: a little inside the gate, to one side of it, facing the gate.
   let nx = -uz, nz = ux;
   if ((cx - gx) * nx + (cz - gz) * nz < 0) { nx = -nx; nz = -nz; }
-  const sx = gx + nx * 0.6 + ux * (GATE_WIDTH / 2 + 0.5), sz = gz + nz * 0.6 + uz * (GATE_WIDTH / 2 + 0.5);
+  // On whichever side of the gate has more fence, so it isn't squeezed into a corner.
+  const toward = middle < length / 2 ? 1 : -1;
+  const sx = gx + nx * 0.6 + ux * toward * (GATE_WIDTH / 2 + 0.5), sz = gz + nz * 0.6 + uz * toward * (GATE_WIDTH / 2 + 0.5);
   return {
     fence: { k: 'chain', p, h: RUN_FENCE_HEIGHT },
     gate: { x: gx, z: gz, along: Math.atan2(uz, ux) },
