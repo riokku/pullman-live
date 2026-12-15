@@ -7,6 +7,7 @@ import { patchShader } from './shaderPatch';
 import { SNOW_UNIFORM } from './seasons';
 import { paintedFinish } from './storybook';
 import type { Terrain } from './terrain';
+import { bulbArc, outsideCircles, type Bulb } from './turningCircles';
 
 /**
  * The sidewalks around town, as concrete slabs. They were painted into the ground's picture,
@@ -72,13 +73,26 @@ export function behindCurb(road: MapRoad, sides: StreetSides | null): FlatPoints
   return lines;
 }
 
-/** Every sidewalk outside downtown: the mapped sidewalk paths, and those behind the curbs. */
-export function sidewalkLines(roads: readonly MapRoad[], sides: readonly (StreetSides | null)[]): SidewalkLine[] {
+/**
+ * Every sidewalk outside downtown: the mapped sidewalk paths, and those behind the curbs. Round a
+ * dead-end street's bulb (`turningCircles.ts`) the sidewalk behind its curb follows the bulb's curb
+ * round, and the straight ones stop where they meet it.
+ */
+export function sidewalkLines(roads: readonly MapRoad[], sides: readonly (StreetSides | null)[], bulbs: readonly Bulb[] = []): SidewalkLine[] {
   const lines: SidewalkLine[] = [];
+  const out = BEHIND_CURB_WIDTH / 2 + CURB_WIDTH;
+  const rounds = bulbs.filter((b) => b.sidewalk).map((b) => ({ x: b.x, z: b.z, r: b.r + out }));
   roads.forEach((road, i) => {
     if (road.k === 'path' && road.f) for (const p of runs(road.p, false)) lines.push({ p, w: PATH_WIDTH });
-    for (const line of behindCurb(road, sides[i] ?? null)) for (const p of runs(line, false)) lines.push({ p, w: BEHIND_CURB_WIDTH });
+    for (const line of behindCurb(road, sides[i] ?? null)) {
+      for (const p of runs(line, false)) for (const piece of outsideCircles(p, rounds)) lines.push({ p: piece, w: BEHIND_CURB_WIDTH });
+    }
   });
+  for (const b of bulbs) {
+    if (!b.sidewalk) continue;
+    const arc = bulbArc(b, b.r + out, b.half + out);
+    if (arc.length >= 4) lines.push({ p: arc, w: BEHIND_CURB_WIDTH });
+  }
   return lines;
 }
 

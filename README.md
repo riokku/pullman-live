@@ -103,6 +103,7 @@ as an app that opens without a connection.
   All the water mirrors the sky: looking across the river, creeks, ponds and pools you see the sky's colour in them (pink at dusk, grey under cloud, dark at night), broken up by soft ripples that drift downstream, with sparkles where they catch the sun (see `docs/decisions/0066-water-mirrors-the-sky.md`).
   The town's 80 fire hydrants stand where OpenStreetMap maps them, yellow (as the mapped ones are), and so do its post boxes: the Postal Service's blue ones and a FedEx and a UPS drop box, each stepped clear of the street and facing it, and solid in drive mode (see `docs/decisions/0067-fire-hydrants-and-post-boxes.md`).
   A red stop sign stands at each stop line OpenStreetMap maps, on the right of the lane into the junction and facing the traffic, with green street-name blades crossed on top of its post naming the two streets (see `docs/decisions/0072-stop-signs.md`).
+  The dead-end courts end in a round bulb of asphalt where OpenStreetMap marks a turning circle, with the curb and sidewalk carrying on round it, and the mini roundabouts have a small raised concrete island in the middle (see `docs/decisions/0074-turning-circles.md`).
   Low stone retaining walls line the back of the sidewalks wherever the ground climbs steeply right behind them, as on College Hill and Pioneer Hill: stacked grey stone under a pale cap, holding the bank, breaking for driveways, front walks and side streets, and solid in drive mode. OpenStreetMap maps only two, so these are estimated from the lidar ground (see `docs/decisions/0070-retaining-walls.md`).
   The gates, bollards, barrier arm, chains and concrete barriers OpenStreetMap marks on roads and paths stand across the way they're on: farm gates stand open against the road's edge, Martin Stadium's iron gates are shut, and all are solid in drive mode (see `docs/decisions/0069-gates-and-bollards.md`).
   The hills are painted in light and shade: slopes facing the painted sun in the south-west warmer, slopes facing away cooler and bluer, crests paler and hollows a deeper green (see `docs/decisions/0068-painted-hills.md`).
@@ -235,6 +236,7 @@ src/            The map (runs in the browser)
   hydrantsAndPostBoxes.ts The fire hydrants and post boxes: where each stands, clear of the street, and their shapes
   countryside.ts  The rolling hills past the map's edge, and their height for the roads that run out onto them
   stopSigns.ts    The stop signs: where each stands beside its stop line, its post and octagon, and the street-name blades on top
+  turningCircles.ts The round bulbs at the dead ends: where each goes and how big, the curb and sidewalk round it, and the mini roundabouts' islands
   retainingWalls.ts The stone retaining walls behind the sidewalks where the ground climbs steeply, estimated from the lidar ground
   gatesAndBollards.ts The gates, bollards and barriers on roads and paths, standing across the way they're on
   paintedHills.ts The hills painted in light and shade, with pale crests and deep green hollows

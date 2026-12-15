@@ -65,6 +65,7 @@ import { buildStreetLightPoles, streetLightPlaces, trunksOf } from './streetLigh
 import { signalPoles, TrafficLights } from './trafficLights';
 import { buildGatesAndBollards, clearOfBarriers } from './gatesAndBollards';
 import { buildStopSigns, STOP_SIGN_RADIUS, stopSignSpots } from './stopSigns';
+import { bulbPlaces, buildMiniIslands, miniRoundabouts } from './turningCircles';
 import { buildHydrantsAndPostBoxes, clearOfStreetThings, HYDRANT_RADIUS, hydrantSpots, POST_BOX_RADIUS, postBoxSpots } from './hydrantsAndPostBoxes';
 import { TimeControl } from './timeControl';
 import { Seasons, seasonFor } from './seasons';
@@ -146,6 +147,8 @@ async function start(): Promise<void> {
   await nextFrame();
   const ground = new GroundPainter(terrain, Math.min(QUALITY.texture, renderer.capabilities.maxTextureSize), QUALITY.sunShadows);
   const sides = streetSides(map);
+  // The round bulbs at the ends of the dead-end streets OpenStreetMap marks with a turning circle.
+  const bulbs = bulbPlaces(map, sides);
   ground.paint(map, sides);
 
   say('Planting trees…');
@@ -246,18 +249,24 @@ async function start(): Promise<void> {
 
   say('Raising buildings…');
   await nextFrame();
-  const roads = buildRoads(map, terrain);
+  const roads = buildRoads(map, terrain, bulbs);
   roads.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
   scene.add(roads);
+  // The mini roundabouts' little raised islands.
+  const islands = buildMiniIslands(miniRoundabouts(map), (x, z) => terrain.heightAt(x, z) + 0.3);
+  if (islands) {
+    islands.castShadow = islands.receiveShadow = QUALITY.sunShadows;
+    scene.add(islands);
+  }
   // Curbs where streets have sidewalks, and the walls, fences and hedges on the map.
-  const curbs = buildCurbs(map, terrain, sides);
+  const curbs = buildCurbs(map, terrain, sides, bulbs);
   const walls = buildWalls(map, terrain);
   forgetStreetStrips();
   curbs.receiveShadow = QUALITY.sunShadows;
   walls.traverse((o) => { o.castShadow = o.receiveShadow = QUALITY.sunShadows && o.name !== 'fence-mesh'; });
   scene.add(curbs, walls);
   // The sidewalks around town, as concrete slabs behind the curbs and along the mapped sidewalk paths.
-  const townSidewalks = buildNeighbourhoodSidewalks(sidewalkLines(map.roads, sides), terrain, renderer.capabilities.getMaxAnisotropy());
+  const townSidewalks = buildNeighbourhoodSidewalks(sidewalkLines(map.roads, sides, bulbs), terrain, renderer.capabilities.getMaxAnisotropy());
   townSidewalks.receiveShadow = QUALITY.sunShadows;
   scene.add(townSidewalks);
   // The storybook bridge parts (see `bridgeKit.ts`) laid along every bridge.
