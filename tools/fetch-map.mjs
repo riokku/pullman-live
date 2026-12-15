@@ -349,8 +349,10 @@ for (const el of osm.elements) {
     const river = tags.waterway === 'river';
     // Small creeks marked intermittent run only in wet months: drawn as a grassy dip.
     waterways.push({ w: river ? 9 : 3, p: flatPoints(el.geometry), ...(!river && tags.intermittent === 'yes' && { d: 1 }) });
-  } else if (tags.railway === 'rail' || tags.railway === 'abandoned') {
-    if (tags.railway === 'rail') rails.push({ p: flatPoints(el.geometry) });
+  } else if (tags.railway === 'rail' || tags.railway === 'disused' || tags.railway === 'abandoned') {
+    // Disused lines still have their track in the ground; abandoned ones don't (some are trails now).
+    // Bridges are left out: the track is laid on the ground.
+    if (tags.railway !== 'abandoned' && !(tags.bridge && tags.bridge !== 'no')) rails.push({ p: flatPoints(el.geometry), ...(tags.railway === 'disused' && { d: 1 }) });
   } else {
     const kind = areaKind(tags);
     const g = el.geometry;

@@ -1,11 +1,19 @@
 import * as THREE from 'three';
-import type { MapData } from './data';
+import type { MapData, MapRoad } from './data';
 import { PALETTE } from './palette';
 import { RibbonBuilder } from './ribbons';
 import { allMarkings } from './roadMarkings';
 import { patchShader } from './shaderPatch';
 import { paintedFinish } from './storybook';
 import type { Terrain } from './terrain';
+
+/** Smaller roads are drawn first and lower, so big roads sit on top where they meet. */
+const ROAD_ORDER = { service: 0, minor: 1, major: 2, path: -1 } as const;
+
+/** How high a road's surface is drawn above the ground (metres). */
+export function roadLift(kind: MapRoad['k']): number {
+  return 0.25 + ROAD_ORDER[kind] * 0.04;
+}
 
 /**
  * Streets as painted asphalt on the ground (decision 0015), with their real paint
@@ -20,9 +28,8 @@ export function buildRoads(map: MapData, terrain: Terrain): THREE.Object3D {
     service: new THREE.Color(PALETTE.roadService),
   };
   // Draw smaller roads first so big roads sit on top where they meet.
-  const order = { service: 0, minor: 1, major: 2, path: -1 };
-  const roads = map.roads.filter((r) => r.k !== 'path').sort((a, b) => order[a.k] - order[b.k]);
-  for (const road of roads) asphalt.add(road.p, road.w, colours[road.k as keyof typeof colours], 0.25 + order[road.k] * 0.04, road.b === 1);
+  const roads = map.roads.filter((r) => r.k !== 'path').sort((a, b) => ROAD_ORDER[a.k] - ROAD_ORDER[b.k]);
+  for (const road of roads) asphalt.add(road.p, road.w, colours[road.k as keyof typeof colours], roadLift(road.k), road.b === 1);
   const paint = { white: new THREE.Color(PALETTE.roadPaint), yellow: new THREE.Color(PALETTE.roadLine) };
   // Above every street, so a crosswalk shows where it runs into the street it crosses.
   for (const m of allMarkings(map.roads, map.crossings ?? [], map.stops ?? [])) markings.add(m.p, m.w, paint[m.colour], 0.38, m.bridge);

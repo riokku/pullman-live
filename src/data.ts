@@ -115,7 +115,8 @@ export interface MapData {
   buildings: MapBuilding[];
   areas: MapArea[];
   waterways: MapWaterway[];
-  rails: { p: FlatPoints }[];
+  /** railway track in the ground; `d: 1` for a disused line */
+  rails: { p: FlatPoints; d?: 1 }[];
   places: MapPlace[];
   barriers?: MapBarrier[];
   /** gates, bollards and other barriers on roads and paths */
