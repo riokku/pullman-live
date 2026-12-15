@@ -5,6 +5,7 @@ import { writeFile, mkdir, readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { AREA, toLocal } from './area.mjs';
 import { sidewalkSides } from './sidewalks.mjs';
+import { lotSurface } from './parking.mjs';
 import { pitchKind } from './sportsFields.mjs';
 import { trailSurface } from './trails.mjs';
 
@@ -271,6 +272,7 @@ for (const el of osm.elements) {
       ...(tags.name && { n: tags.name }), ...(tags.bridge === 'yes' && { b: 1 }),
       ...(sides && { sw: sides }), ...(tags.footway === 'sidewalk' && { f: 1 }),
       ...(kind === 'path' && tags.footway !== 'sidewalk' && { s: trailSurface(tags) }),
+      ...(tags.service === 'parking_aisle' && { a: 1 }),
       ...(kind !== 'path' && oneWay(tags) && { o: oneWay(tags) }), ...(kind !== 'path' && parseInt(tags.lanes) > 0 && { l: parseInt(tags.lanes) }),
     });
   } else if (tags.waterway === 'river' || tags.waterway === 'stream') {
@@ -285,7 +287,7 @@ for (const el of osm.elements) {
     const kind = areaKind(tags);
     const g = el.geometry;
     const closed = g.length > 3 && g[0].lat === g[g.length - 1].lat && g[0].lon === g[g.length - 1].lon;
-    if (kind && closed) areas.push({ k: kind, p: flatPoints(g), ...(kind === 'pitch' && { s: pitchKind(tags) }) });
+    if (kind && closed) areas.push({ k: kind, p: flatPoints(g), ...(kind === 'pitch' && { s: pitchKind(tags) }), ...(kind === 'parking' && lotSurface(tags) && { m: lotSurface(tags) }) });
     // Playgrounds stay parks (grass, trees), and are also listed on their own for their wood chips and play equipment.
     if (tags.leisure === 'playground' && closed) playgrounds.push(flatPoints(g));
   }
