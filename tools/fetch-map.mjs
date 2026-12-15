@@ -218,7 +218,7 @@ function centroid(geometry) {
 }
 
 const osm = await loadOsm();
-const roads = [], buildings = [], areas = [], waterways = [], rails = [], places = [], barriers = [], crossings = [], stops = [], playgrounds = [];
+const roads = [], buildings = [], areas = [], waterways = [], rails = [], places = [], barriers = [], crossings = [], stops = [], playgrounds = [], pools = [];
 
 for (const el of osm.elements) {
   const tags = el.tags ?? {};
@@ -290,10 +290,12 @@ for (const el of osm.elements) {
     if (kind && closed) areas.push({ k: kind, p: flatPoints(g), ...(kind === 'pitch' && { s: pitchKind(tags) }), ...(kind === 'parking' && lotSurface(tags) && { m: lotSurface(tags) }), ...(kind === 'farm' && tags.landuse !== 'farmland' && { f: tags.landuse === 'orchard' ? 'o' : 'y' }) });
     // Playgrounds stay parks (grass, trees), and are also listed on their own for their wood chips and play equipment.
     if (tags.leisure === 'playground' && closed) playgrounds.push(flatPoints(g));
+    // Swimming pools (none of Pullman's mapped ones are under a roof), drawn with water, a deck and a cover off-season.
+    if (tags.leisure === 'swimming_pool' && closed && tags.indoor !== 'yes' && tags.covered !== 'yes') pools.push({ p: flatPoints(g), ...(tags.sport === 'swimming' && { l: 1 }) });
   }
 }
 
 await mkdir('public/data', { recursive: true });
-const out = { attribution: '© OpenStreetMap contributors', roads, buildings, areas, waterways, rails, places, barriers, crossings, stops, playgrounds };
+const out = { attribution: '© OpenStreetMap contributors', roads, buildings, areas, waterways, rails, places, barriers, crossings, stops, playgrounds, pools };
 await writeFile('public/data/map.json', JSON.stringify(out));
-console.log(`crossings ${crossings.length}, stop signs ${stops.length / 2}, roads ${roads.length}, buildings ${buildings.length}, areas ${areas.length}, waterways ${waterways.length}, rails ${rails.length}, places ${places.length}, barriers ${barriers.length}, playgrounds ${playgrounds.length}`);
+console.log(`crossings ${crossings.length}, stop signs ${stops.length / 2}, roads ${roads.length}, buildings ${buildings.length}, areas ${areas.length}, waterways ${waterways.length}, rails ${rails.length}, places ${places.length}, barriers ${barriers.length}, playgrounds ${playgrounds.length}, pools ${pools.length}`);

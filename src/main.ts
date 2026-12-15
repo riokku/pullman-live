@@ -7,6 +7,7 @@ import { loadJson, type MapData, type TransitData } from './data';
 import { GroundPainter } from './ground';
 import { buildDriveways, type Driveway, drivewayPlaces, fromSurvey } from './driveways';
 import { buildPlaygrounds, playgroundPieces, playgroundTest } from './playgrounds';
+import { buildSwimmingPools, poolTest, poolsOf, setPoolSeason } from './swimmingPools';
 import { buildFrontWalks, frontWalkPlaces } from './frontWalks';
 import { buildGarageDoors, garageDoorPlaces } from './garageDoors';
 import { PALETTE } from './palette';
@@ -201,9 +202,11 @@ async function start(): Promise<void> {
   const water = buildWaterways(map, terrain, QUALITY.brush);
   scene.add(water.group);
   // The bushes and hedges the survey found in yards, parks and along the draws.
-  // (Not those in a playground, which are its play equipment.)
+  // (Not those in a playground, which are its play equipment, or on a swimming pool's deck.)
   const inPlayground = playgroundTest(map.playgrounds ?? []);
-  const bushes = plantBushes(bushSpots(bushData, (x, z) => terrain.heightAt(x, z)).filter((b) => !inPlayground(b.x, b.z)), ground, QUALITY.bushes);
+  const pools = poolsOf(map, groundAt);
+  const onPoolDeck = poolTest(pools);
+  const bushes = plantBushes(bushSpots(bushData, (x, z) => terrain.heightAt(x, z)).filter((b) => !inPlayground(b.x, b.z) && !onPoolDeck(b.x, b.z)), ground, QUALITY.bushes);
   scene.add(bushes.group);
   const seasons = new Seasons([...forest.kinds, water.brush, ...bushes.kinds], terrainMesh.material as THREE.MeshLambertMaterial, countryside.material as THREE.MeshLambertMaterial);
   seasons.apply(seasonFor(new Date()), false);
@@ -211,6 +214,8 @@ async function start(): Promise<void> {
   // The countryside past the edge of the map painted as wheat fields, like the mapped ones (built after the first view).
   paintWheat(countryside.material as THREE.MeshLambertMaterial, 'countryside');
   seasons.watch(setWheatSeason);
+  // The outdoor pools are covered outside summer.
+  seasons.watch(setPoolSeason);
   // The grass painted with patches, brush strokes, clover and a few flowers (registered after the seasons, so their colours go on top).
   const setGrassFlowers = paintGrass(terrainMesh.material as THREE.MeshLambertMaterial);
   seasons.watch((season, snow) => setGrassFlowers(snow ? 0 : FLOWERS[season]));
@@ -338,6 +343,12 @@ async function start(): Promise<void> {
       drive.furniture?.add(playCircles(pieces));
       playgrounds.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
       scene.add(playgrounds);
+    },
+    () => {
+      // The outdoor swimming pools: water in a concrete deck, covered outside summer.
+      const swimmingPools = buildSwimmingPools(pools, terrain, groundAt, renderer.capabilities.getMaxAnisotropy());
+      swimmingPools.traverse((o) => (o.castShadow &&= QUALITY.sunShadows, o.receiveShadow &&= QUALITY.sunShadows));
+      scene.add(swimmingPools);
     },
     () => {
       // Cars and people out and about (just for life; not real data, not clickable).

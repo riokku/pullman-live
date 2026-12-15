@@ -42,6 +42,12 @@ export interface MapBarrier {
   h?: number;
 }
 
+/** An outdoor swimming pool: its outline, and `l` if it's for swimming laps (OpenStreetMap's sport=swimming). */
+export interface MapPool {
+  p: FlatPoints;
+  l?: 1;
+}
+
 export interface MapBuilding {
   p: FlatPoints;
   h: number;
@@ -100,6 +106,8 @@ export interface MapData {
   stops?: FlatPoints;
   /** the outline of each playground (each is also among the parks in `areas`) */
   playgrounds?: FlatPoints[];
+  /** The outdoor swimming pools (OpenStreetMap's leisure=swimming_pool). */
+  pools?: MapPool[];
 }
 
 export interface TerrainInfo {
