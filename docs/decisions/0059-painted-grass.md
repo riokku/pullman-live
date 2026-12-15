@@ -9,7 +9,7 @@ The lawns, parks, verges and open grass were one flat green, painted into the bi
 - **Painted in the ground's shader.** `src/paintedGrass.ts` adds four layers to the ground's material, worked out from where each pixel is in the world, so nothing new is downloaded or stored:
   - broad patches tens of metres across, a little lighter and yellower or darker and bluer;
   - a sponge-dabbed mottle inside them;
-  - brush strokes, each patch of them turned its own way: broad ones, and fine ones close to the camera;
+  - brush strokes, each patch of them laid one of three ways, blending softly between patches: broad ones, and fine ones close to the camera. (At first each patch turned its strokes by an amount that drifted across the map, which swept them into long arcs like wood grain; a fixed set of three ways keeps them straight.);
   - clover, little clusters of darker leaves in patches of the lawn, and drifts of tiny white daisies and yellow buttercups.
 - **Only the grass.** It uses the same test as the seasons (how much greener than red and blue the ground is), so sidewalks, parking lots, trails, wood chips and fields are left as they are.
 - **Calm far away.** The strokes and clover fade out where a pixel covers more than about a metre, and the flowers where it covers more than a few centimetres, so the far hills don't shimmer. The broad patches stay, so distant grass isn't flat either.
