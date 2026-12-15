@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { countrysideGeometry, countrysideHeightAt, type EdgeSide } from './countryside';
 import type { TerrainInfo } from './data';
 import { decodeHeights, readGreyscalePng } from './terrainCodec';
 
@@ -7,10 +8,15 @@ import { decodeHeights, readGreyscalePng } from './terrainCodec';
  * Heights in the scene are meters above `info.baseHeight` (the lowest point),
  * so numbers stay small.
  */
+/** How far the countryside reaches past the map's edge (metres); fog hides its end. */
+const COUNTRYSIDE_REACH = 7000;
+
 export class Terrain {
   readonly info: TerrainInfo;
   /** Height samples of the mesh grid (meters above base). */
   private readonly grid: Float32Array;
+  /** The countryside's height past the edge, made the first time it's asked for. */
+  private outside: ((x: number, z: number) => number) | undefined;
   readonly cols: number;
   readonly rows: number;
   readonly step: number;
@@ -44,6 +50,11 @@ export class Terrain {
 
   /** Height of the ground mesh at a point, matching its triangles exactly. */
   heightAt(x: number, z: number): number {
+    // Past the map's edge, the countryside's hills (roads and the odd building run out onto them).
+    if (x < this.minX || x > this.maxX || z < this.minZ || z > this.maxZ) {
+      this.outside ??= countrysideHeightAt(this.edgeSides(), COUNTRYSIDE_REACH);
+      return this.outside(x, z);
+    }
     const fx = THREE.MathUtils.clamp((x - this.minX) / this.step, 0, this.cols - 1.0001);
     const fz = THREE.MathUtils.clamp((z - this.minZ) / this.step, 0, this.rows - 1.0001);
     const c = Math.floor(fx), r = Math.floor(fz);
@@ -107,49 +118,25 @@ export class Terrain {
   }
 
   /**
-   * A wide skirt of countryside around the edge of the map, continuing the
-   * edge heights outward, so the town doesn't end at a cliff. Fog hides where it stops.
+   * The countryside round the edge of the map: rolling hills that start at the edge's own heights,
+   * so the town doesn't end at a cliff (see `countryside.ts`). Fog hides where it stops.
    */
-  buildApron(colour: string, reach = 7000): THREE.Mesh {
-    const positions: number[] = [];
-    const indices: number[] = [];
-    const { cols, rows } = this;
-    const vertex = (c: number, r: number) => [this.minX + c * this.step, this.grid[r * cols + c], this.minZ + r * this.step];
-    const sides: { cells: [number, number][]; dir: [number, number] }[] = [
-      { cells: Array.from({ length: cols }, (_, c) => [c, 0]), dir: [0, -1] },
-      { cells: Array.from({ length: rows }, (_, r) => [cols - 1, r]), dir: [1, 0] },
-      { cells: Array.from({ length: cols }, (_, c) => [cols - 1 - c, rows - 1]), dir: [0, 1] },
-      { cells: Array.from({ length: rows }, (_, r) => [0, rows - 1 - r]), dir: [-1, 0] },
-    ];
-    const push = (x: number, y: number, z: number) => {
-      positions.push(x, y, z);
-      return positions.length / 3 - 1;
-    };
-    sides.forEach((side, s) => {
-      let prev: [number, number] | null = null;
-      for (const [c, r] of side.cells) {
-        const [x, y, z] = vertex(c, r);
-        const inner = push(x, y - 0.05, z);
-        const outer = push(x + side.dir[0] * reach, y - 30, z + side.dir[1] * reach);
-        if (prev) indices.push(prev[0], prev[1], inner, inner, prev[1], outer);
-        prev = [inner, outer];
-      }
-      // Fill the corner between this side and the next.
-      const next = sides[(s + 1) % 4];
-      const [cc, cr] = side.cells[side.cells.length - 1];
-      const [x, y, z] = vertex(cc, cr);
-      const corner = push(x, y - 0.05, z);
-      const a = push(x + side.dir[0] * reach, y - 30, z + side.dir[1] * reach);
-      const d = push(x + (side.dir[0] + next.dir[0]) * reach, y - 30, z + (side.dir[1] + next.dir[1]) * reach);
-      const b = push(x + next.dir[0] * reach, y - 30, z + next.dir[1] * reach);
-      indices.push(corner, a, d, corner, d, b);
-    });
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setIndex(indices);
-    geometry.computeVertexNormals();
+  buildApron(colour: string): THREE.Mesh {
+    const geometry = countrysideGeometry(this.edgeSides(), COUNTRYSIDE_REACH);
     const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color: colour, side: THREE.DoubleSide }));
     mesh.name = 'countryside';
     return mesh;
+  }
+
+  /** The map's four edges, going round clockwise from the north-west corner, each with its way out. */
+  private edgeSides(): EdgeSide[] {
+    const { cols, rows } = this;
+    const point = (c: number, r: number): [number, number, number] => [this.minX + c * this.step, this.grid[r * cols + c], this.minZ + r * this.step];
+    return [
+      { points: Array.from({ length: cols }, (_, c) => point(c, 0)), dir: [0, -1] },
+      { points: Array.from({ length: rows }, (_, r) => point(cols - 1, r)), dir: [1, 0] },
+      { points: Array.from({ length: cols }, (_, c) => point(cols - 1 - c, rows - 1)), dir: [0, 1] },
+      { points: Array.from({ length: rows }, (_, r) => point(0, rows - 1 - r)), dir: [-1, 0] },
+    ];
   }
 }
