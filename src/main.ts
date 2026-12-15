@@ -35,7 +35,7 @@ import { buildSouthBeds, plantingStripPlaces, southBedPlaces } from './plantingS
 import { buildPinePlaza } from './pinePlaza';
 import { buildHighStreetPlaza } from './highStreetPlaza';
 import { benchPlaces, buildBenches } from './benches';
-import { buildBikeRacks, hoopPlaces } from './bikeRacks';
+import { buildBikeRacks, hoopPlaces, mappedHoops } from './bikeRacks';
 import { binPlaces, buildLitterBins } from './litterBins';
 import { treeKind, treeSetting } from './treeKinds';
 import { loadTreeModels } from './treeModels';
@@ -171,7 +171,8 @@ async function start(): Promise<void> {
   benches.castShadow = benches.receiveShadow = QUALITY.sunShadows;
   scene.add(benches);
   // Black hoop bike racks beside every other bench, most with a bike locked to them.
-  const hoopSpots = hoopPlaces(benchSpots, map.buildings, streetTrees, lampSpots);
+  // And the rows of hoops OpenStreetMap maps across town, mostly on campus.
+  const hoopSpots = [...hoopPlaces(benchSpots, map.buildings, streetTrees, lampSpots), ...mappedHoops(map)];
   const bikeRacks = buildBikeRacks(hoopSpots, groundAt);
   bikeRacks.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
   scene.add(bikeRacks);
@@ -219,7 +220,7 @@ async function start(): Promise<void> {
   const hydrants = hydrantSpots(map);
   const postBoxes = postBoxSpots(map);
   const stopSigns = stopSignSpots(map);
-  const clearOfHydrantsAndBoxes = clearOfStreetThings([...hydrants, ...postBoxes, ...stopSigns]);
+  const clearOfHydrantsAndBoxes = clearOfStreetThings([...hydrants, ...postBoxes, ...stopSigns, ...hoopSpots]);
   // The gates, bollards and barriers OpenStreetMap marks on roads and paths, across the way they're on.
   const gates = buildGatesAndBollards(map, groundAt);
   const clearOfGates = clearOfBarriers(gates.circles);
