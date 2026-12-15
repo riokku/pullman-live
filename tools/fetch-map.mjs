@@ -262,7 +262,7 @@ for (const el of osm.elements) {
   });
 }
 
-const roads = [], buildings = [], areas = [], waterways = [], rails = [], places = [], barriers = [], roadBarriers = [], crossings = [], stops = [], signals = [], playgrounds = [], pools = [], hydrants = [], postBoxes = [], turns = [], minis = [], bikeParking = [], turns = [], minis = [], fountains = [];
+const roads = [], buildings = [], areas = [], waterways = [], rails = [], places = [], barriers = [], roadBarriers = [], crossings = [], stops = [], signals = [], playgrounds = [], pools = [], hydrants = [], postBoxes = [], turns = [], minis = [], bikeParking = [], fountains = [];
 
 for (const el of osm.elements) {
   const tags = el.tags ?? {};
@@ -389,6 +389,6 @@ for (const el of osm.elements) {
 }
 
 await mkdir('public/data', { recursive: true });
-const out = { attribution: '© OpenStreetMap contributors', roads, buildings, areas, waterways, rails, places, barriers, roadBarriers, crossings, stops, signals, playgrounds, pools, hydrants, postBoxes, turns, minis, bikeParking, turns, minis, fountains };
+const out = { attribution: '© OpenStreetMap contributors', roads, buildings, areas, waterways, rails, places, barriers, roadBarriers, crossings, stops, signals, playgrounds, pools, hydrants, postBoxes, turns, minis, bikeParking, fountains };
 await writeFile('public/data/map.json', JSON.stringify(out));
-console.log(`crossings ${crossings.length}, stop signs ${stops.length / 2}, traffic signals ${signals.length / 2}, roads ${roads.length}, buildings ${buildings.length}, areas ${areas.length}, waterways ${waterways.length}, rails ${rails.length}, places ${places.length}, barriers ${barriers.length}, gates and bollards ${roadBarriers.length}, playgrounds ${playgrounds.length}, pools ${pools.length}, hydrants ${hydrants.length / 2}, post boxes ${postBoxes.length}, turning circles ${turns.length / 2}, mini roundabouts ${minis.length / 2}, bike parking ${bikeParking.length}, turning circles ${turns.length / 2}, mini roundabouts ${minis.length / 2}, fountains ${fountains.length}`);
+console.log(`crossings ${crossings.length}, stop signs ${stops.length / 2}, traffic signals ${signals.length / 2}, roads ${roads.length}, buildings ${buildings.length}, areas ${areas.length}, waterways ${waterways.length}, rails ${rails.length}, places ${places.length}, barriers ${barriers.length}, gates and bollards ${roadBarriers.length}, playgrounds ${playgrounds.length}, pools ${pools.length}, hydrants ${hydrants.length / 2}, post boxes ${postBoxes.length}, turning circles ${turns.length / 2}, mini roundabouts ${minis.length / 2}, bike parking ${bikeParking.length}, fountains ${fountains.length}`);
