@@ -73,11 +73,28 @@ export interface Strip {
  * inside one of its triangles (over a crest, say) lift that triangle clear (see `clearFolds`).
  * Curbs use it too, so they stand at the street's own edge.
  */
-export function stripOnGround(terrain: Terrain, line: number[], width: number): Strip {
+export function stripOnGround(terrain: Pick<Terrain, 'heightAt' | 'step'>, line: number[], width: number): Strip {
   const rows = Math.max(2, Math.ceil(width / terrain.step) + 1);
   const strip = stripShape(line, width, rows, (x, z) => terrain.heightAt(x, z));
   clearFolds(terrain, strip);
   return strip;
+}
+
+/** The height of a strip's surface straight above (x, z), or null where the strip doesn't cover it. */
+export function stripHeightAt({ xs, ys, zs, triangles }: Strip, x: number, z: number): number | null {
+  for (let t = 0; t < triangles.length; t += 3) {
+    const a = triangles[t], b = triangles[t + 1], c = triangles[t + 2];
+    if (Math.min(xs[a], xs[b], xs[c]) > x || Math.max(xs[a], xs[b], xs[c]) < x) continue;
+    if (Math.min(zs[a], zs[b], zs[c]) > z || Math.max(zs[a], zs[b], zs[c]) < z) continue;
+    const det = (zs[b] - zs[c]) * (xs[a] - xs[c]) + (xs[c] - xs[b]) * (zs[a] - zs[c]);
+    if (Math.abs(det) < 1e-9) continue;
+    const wa = ((zs[b] - zs[c]) * (x - xs[c]) + (xs[c] - xs[b]) * (z - zs[c])) / det;
+    const wb = ((zs[c] - zs[a]) * (x - xs[c]) + (xs[a] - xs[c]) * (z - zs[c])) / det;
+    const wc = 1 - wa - wb;
+    if (wa < -1e-6 || wb < -1e-6 || wc < -1e-6) continue;
+    return wa * ys[a] + wb * ys[b] + wc * ys[c];
+  }
+  return null;
 }
 
 let strips = new WeakMap<FlatPoints, Map<number, Strip>>();
@@ -149,7 +166,7 @@ function stripShape(line: number[], width: number, rows: number, heightAt: (x: n
  * triangles the strip would cut through the ground there. Raises each such triangle's corners
  * by as much as the ground stands above it.
  */
-function clearFolds(terrain: Terrain, { xs, ys, zs, triangles }: Strip): void {
+function clearFolds(terrain: Pick<Terrain, 'heightAt'>, { xs, ys, zs, triangles }: Strip): void {
   const raise = new Float32Array(xs.length);
   for (let t = 0; t < triangles.length; t += 3) {
     const a = triangles[t], b = triangles[t + 1], c = triangles[t + 2];
