@@ -11,6 +11,7 @@ Pullman sits in the wheat hills of the Palouse. The 11 crop fields mapped in Ope
 - **Painted like wheat, in the shader:**
   - **Strips where the drill and combine passed.** On hillsides they follow the contours, as on the real Palouse, a strip for every 1.8 m the ground rises. On flat ground they run straight along the field's long side, 12 m apart.
   - **Field by field.** Each field is a little riper or greener than the next, and some lie fallow as brown soil.
+  - **Painted fallow soil.** A fallow field is bare tilled earth, a darker brown than the stubble round it: darker damp hollows and paler sun-dried crowns from afar, and closer in, tilled furrows about 0.9 m apart along the passes (round the hill on a slope), each ridge lit on one side and shaded on the other, with clods and crumbs up close. Added later, as part of the storybook ground.
   - **Broad patches** where the crop grew taller or thinner, and close up, brush strokes of stalks along the passes.
   Strips and strokes fade out before they'd shimmer in the distance.
 - **The countryside to match.** The same paint goes on the countryside past the edge of the map, cut into wavy fields about 300 m across, each with its own tone and its passes running its own way.
