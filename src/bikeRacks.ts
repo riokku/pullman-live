@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import type { MapBuilding } from './data';
+import type { FlatPoints, MapBuilding, MapData, MapRoad } from './data';
+import { inDowntown } from './neighbourhoodSidewalks';
+import { StreetFinder } from './roadMarkings';
 import { Part } from './drive/streetKit';
 import { paintedFinish } from './storybook';
 import { seededRandom } from './random';
@@ -79,6 +81,99 @@ export function hoopPlaces(
     }
   });
   return hoops;
+}
+
+/**
+ * The racks OpenStreetMap maps across town (84, mostly on campus; downtown keeps its own, above):
+ * a row of hoops for each, two bikes to a hoop as its mapped capacity says (four bikes if it
+ * doesn't say), up to ten hoops. The row runs along the nearest wall or path, each hoop standing
+ * out from it, stepped back so the bikes are clear of the path. A rack mapped just inside a
+ * building's outline stands out by its nearest wall instead; a hoop that would still stand in a
+ * building or a street is left out. See docs/decisions/0075-bike-racks-across-town.md.
+ */
+export function mappedHoops(map: Pick<MapData, 'bikeParking' | 'buildings' | 'roads'>): HoopPlace[] {
+  const rand = seededRandom(8821);
+  const streets = new StreetFinder(map.roads);
+  const hoops: HoopPlace[] = [];
+  for (const spot of map.bikeParking ?? []) {
+    if (inDowntown(spot.x, spot.z)) continue;
+    const count = Math.max(1, Math.min(MOST_HOOPS, Math.round((spot.c ?? 4) / 2)));
+    const near = map.buildings.filter(({ p }) => Math.abs(p[0] - spot.x) < 80 && Math.abs(p[1] - spot.z) < 80);
+    const inBuilding = (px: number, pz: number) => near.some(({ p }) => inside(p, px, pz));
+    const along = alongWhat(spot.x, spot.z, near, map.roads);
+    let { x, z } = spot;
+    if (along) {
+      // A rack mapped just inside a building's outline (under an overhang, say) stands out by that wall.
+      if (inBuilding(x, z)) {
+        along.nx = -along.nx;
+        along.nz = -along.nz;
+        along.distance = -along.distance;
+      }
+      // Out from the wall or path to where the hoops (or the bikes on them) clear it.
+      const short = along.clear - along.distance;
+      if (short > 0) {
+        x += along.nx * short;
+        z += along.nz * short;
+      }
+    }
+    const ux = along ? along.ux : 1, uz = along ? along.uz : 0;
+    const nx = along ? along.nx : 0, nz = along ? along.nz : 1;
+    const heading = Math.atan2(nx, nz);
+    for (let i = 0; i < count; i++) {
+      const offset = (i - (count - 1) / 2) * HOOP_GAP;
+      const hx = x + ux * offset, hz = z + uz * offset;
+      const ends = [-HOOP_LENGTH / 2, 0, HOOP_LENGTH / 2].map((t) => [hx + nx * t, hz + nz * t]);
+      if (ends.some(([px, pz]) => inBuilding(px, pz) || streets.at(px, pz, 0.3))) continue;
+      hoops.push({ x: hx, z: hz, heading, bike: rand() < 0.45, colour: Math.floor(rand() * BIKE_COLOURS.length) });
+    }
+  }
+  return hoops;
+}
+
+/** A mapped rack has at most this many hoops (20 bikes). */
+const MOST_HOOPS = 10;
+/** A wall or path this close to a rack is what its row runs along (metres). */
+const ALONG_WITHIN = 8;
+
+/**
+ * What a rack's row runs along: the nearest wall, else the nearest path, within `ALONG_WITHIN`.
+ * Its direction (u), the way out from it to the rack (n), how far the rack is from it, and how far
+ * the hoops' middles must be from it to stand clear.
+ */
+export function alongWhat(x: number, z: number, buildings: readonly MapBuilding[], roads: readonly MapRoad[]): Along | null {
+  const nearest = (lines: { p: FlatPoints; closed: boolean; clear: number }[]): Along | null => {
+    let best: Along | null = null;
+    for (const { p, closed, clear } of lines) {
+      for (let i = 0; i < p.length - (closed ? 0 : 2); i += 2) {
+        const j = (i + 2) % p.length;
+        const x0 = p[i], z0 = p[i + 1], dx = p[j] - x0, dz = p[j + 1] - z0, len = Math.hypot(dx, dz);
+        if (len < 0.5) continue;
+        const t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (len * len)));
+        const px = x0 + dx * t, pz = z0 + dz * t;
+        const distance = Math.hypot(x - px, z - pz);
+        if (distance > ALONG_WITHIN || (best && distance >= best.distance)) continue;
+        const ux = dx / len, uz = dz / len;
+        // Out from the line, on the rack's side of it.
+        const side = (x - px) * -uz + (z - pz) * ux >= 0 ? 1 : -1;
+        best = { ux, uz, nx: -uz * side, nz: ux * side, distance, clear };
+      }
+    }
+    return best;
+  };
+  const walls = nearest(buildings.map(({ p }) => ({ p, closed: true, clear: HOOP_FROM_WALL })));
+  if (walls) return walls;
+  const paths = roads.filter((r) => r.k === 'path' && r.p.some((v, i) => (i % 2 === 0 ? Math.abs(v - x) : Math.abs(v - z)) < 200));
+  return nearest(paths.map((r) => ({ p: r.p, closed: false, clear: r.w / 2 + BIKE_REACH + 0.2 })));
+}
+
+/** What a rack's row runs along (see `alongWhat`). */
+export interface Along {
+  ux: number;
+  uz: number;
+  nx: number;
+  nz: number;
+  distance: number;
+  clear: number;
 }
 
 const IRON = '#26282d';

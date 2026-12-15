@@ -134,6 +134,8 @@ export interface MapData {
   /** fire hydrants, as flat x, z pairs */
   hydrants?: FlatPoints;
   postBoxes?: MapPostBox[];
+  /** where bikes are parked (amenity=bicycle_parking): each spot, and how many bikes it takes if mapped */
+  bikeParking?: { x: number; z: number; c?: number }[];
 }
 
 export interface TerrainInfo {
