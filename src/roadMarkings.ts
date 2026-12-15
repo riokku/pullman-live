@@ -198,11 +198,20 @@ export function crosswalkMarkings(crossing: MapCrossing, streets: StreetFinder):
   return out;
 }
 
-/**
- * The white line where traffic stops at a stop sign: across the lane heading into the junction
- * (the whole street, if it's one way), just short of the street it meets.
- */
-export function stopLine(x: number, z: number, streets: StreetFinder): Marking | null {
+/** Where traffic stops at a stop sign: the street it's on, the middle of the stop line on that street's line, the way into the junction, and the street it meets. */
+export interface StopApproach {
+  road: MapRoad;
+  x: number;
+  z: number;
+  /** unit direction heading into the junction */
+  hx: number;
+  hz: number;
+  /** the street met at the junction, if one is found */
+  across: StreetSpot | null;
+}
+
+/** The approach a stop sign mapped at (x, z) guards, or null where none fits (or it's on a bridge). */
+export function stopApproach(x: number, z: number, streets: StreetFinder): StopApproach | null {
   const spot = streets.at(x, z, 2, undefined, 'smaller');
   if (!spot) return null;
   const { road, length } = spot;
@@ -216,11 +225,21 @@ export function stopLine(x: number, z: number, streets: StreetFinder): Marking |
   if (back > length * 0.45) return null;
   const at = pointAlong(road.p, toEnd ? length - back : back);
   if (!at) return null;
-  // Heading into the junction; traffic keeps right, so the lane is on the right.
-  const hx = toEnd ? at.dx : -at.dx, hz = toEnd ? at.dz : -at.dz;
+  return { road, x: at.x, z: at.z, hx: toEnd ? at.dx : -at.dx, hz: toEnd ? at.dz : -at.dz, across };
+}
+
+/**
+ * The white line where traffic stops at a stop sign: across the lane heading into the junction
+ * (the whole street, if it's one way), just short of the street it meets.
+ */
+export function stopLine(x: number, z: number, streets: StreetFinder): Marking | null {
+  const approach = stopApproach(x, z, streets);
+  if (!approach) return null;
+  const { road, hx, hz } = approach;
+  // Traffic keeps right, so the lane is on the right.
   const rx = -hz, rz = hx;
   const [from, to] = road.o ? [-road.w / 2 + 0.3, road.w / 2 - 0.3] : [0.15, road.w / 2 - 0.3];
-  return { p: [at.x + rx * from, at.z + rz * from, at.x + rx * to, at.z + rz * to], w: 0.45, colour: 'white', bridge: false };
+  return { p: [approach.x + rx * from, approach.z + rz * from, approach.x + rx * to, approach.z + rz * to], w: 0.45, colour: 'white', bridge: false };
 }
 
 /** The point `distance` metres along a line, and the way the line runs there. */
