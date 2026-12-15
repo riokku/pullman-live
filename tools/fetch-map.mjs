@@ -120,6 +120,32 @@ const ROAD_KINDS = {
  */
 const BARRIER_KINDS = { fence: 'chain', wall: 'wall', retaining_wall: 'retaining', hedge: 'hedge' };
 
+/**
+ * The gates, bollards and other barriers OpenStreetMap marks on a road or path: 'gate', 'lift' (a
+ * barrier arm), 'bollard', 'jersey' (a concrete road barrier), 'chain' (a chain across a track) and
+ * 'block' (a concrete block). An unnamed `barrier=yes` says nothing about what's there, so it's left out.
+ */
+const ROAD_BARRIER_KINDS = { gate: 'gate', swing_gate: 'gate', lift_gate: 'lift', bollard: 'bollard', jersey_barrier: 'jersey', chain: 'chain', block: 'block' };
+const OTHER_WAY_WIDTH = 3;
+
+/**
+ * Where a barrier stands on the roads and paths it sits on: the narrowest of them (a gate where a
+ * footpath meets a street bars the footpath), with the angle across it (radians; across is
+ * (cos a, sin a) in x, z) and its width. Null if the barrier isn't on a road or path.
+ */
+function roadBarrierPlacement(nodeId, waysByNode) {
+  let best = null;
+  for (const { way, index } of waysByNode.get(nodeId) ?? []) {
+    const width = ROAD_KINDS[way.tags.highway]?.[1] ?? OTHER_WAY_WIDTH;
+    if (best && best.w <= width) continue;
+    const g = way.geometry;
+    const a = toLocal(g[Math.max(0, index - 1)].lat, g[Math.max(0, index - 1)].lon);
+    const b = toLocal(g[Math.min(g.length - 1, index + 1)].lat, g[Math.min(g.length - 1, index + 1)].lon);
+    best = { a: Math.round(Math.atan2(b.x - a.x, -(b.z - a.z)) * 100) / 100, w: width };
+  }
+  return best;
+}
+
 function footprintArea(geometry) {
   let sum = 0;
   const pts = geometry.map((g) => toLocal(g.lat, g.lon));
@@ -226,7 +252,17 @@ function postBoxCompany(tags) {
   return undefined;
 }
 
-const roads = [], buildings = [], areas = [], waterways = [], rails = [], places = [], barriers = [], crossings = [], stops = [], signals = [], playgrounds = [], pools = [], hydrants = [], postBoxes = [];
+// Which roads and paths each node is on, to find the way a gate or bollard stands across.
+const waysByNode = new Map();
+for (const el of osm.elements) {
+  if (el.type !== 'way' || !el.geometry || !el.tags?.highway) continue;
+  el.nodes.forEach((id, index) => {
+    if (!waysByNode.has(id)) waysByNode.set(id, []);
+    waysByNode.get(id).push({ way: el, index });
+  });
+}
+
+const roads = [], buildings = [], areas = [], waterways = [], rails = [], places = [], barriers = [], roadBarriers = [], crossings = [], stops = [], signals = [], playgrounds = [], pools = [], hydrants = [], postBoxes = [];
 
 for (const el of osm.elements) {
   const tags = el.tags ?? {};
@@ -253,6 +289,12 @@ for (const el of osm.elements) {
       const company = postBoxCompany(tags);
       postBoxes.push({ x: round(p.x), z: round(p.z), ...(company && { o: company }) });
     }
+    const roadBarrier = ROAD_BARRIER_KINDS[tags.barrier];
+    const placement = roadBarrier && roadBarrierPlacement(el.id, waysByNode);
+    if (placement) {
+      const p = toLocal(el.lat, el.lon);
+      roadBarriers.push({ k: roadBarrier, x: round(p.x), z: round(p.z), ...placement, ...(tags.material === 'wood' && { m: 'w' }) });
+    }
     const kindKey = placeKey(tags);
     if (!tags.name || !kindKey) continue;
     places.push(placeEntry(tags, kindKey, el.lat, el.lon));
@@ -271,6 +313,11 @@ for (const el of osm.elements) {
     const kind = tags.barrier === 'fence' && tags.fence_type && tags.fence_type !== 'chain_link' ? 'fence' : BARRIER_KINDS[tags.barrier];
     const height = parseFloat(tags.height);
     barriers.push({ k: kind, p: flatPoints(el.geometry), ...(height > 0 && height < 6 && { h: height }) });
+  }
+  // A gate mapped as a short line across an opening in a fence.
+  if (ROAD_BARRIER_KINDS[tags.barrier] === 'gate' && el.geometry.length === 2) {
+    const [a, b] = el.geometry.map((g) => toLocal(g.lat, g.lon));
+    roadBarriers.push({ k: 'gate', x: round((a.x + b.x) / 2), z: round((a.z + b.z) / 2), a: Math.round(Math.atan2(b.z - a.z, b.x - a.x) * 100) / 100, w: round(Math.hypot(b.x - a.x, b.z - a.z)), l: 1 });
   }
   if (tags.building) {
     const b = { p: flatPoints(el.geometry), h: round(buildingHeight(tags, footprintArea(el.geometry))), k: tags.building };
@@ -317,6 +364,6 @@ for (const el of osm.elements) {
 }
 
 await mkdir('public/data', { recursive: true });
-const out = { attribution: '© OpenStreetMap contributors', roads, buildings, areas, waterways, rails, places, barriers, crossings, stops, signals, playgrounds, pools, hydrants, postBoxes };
+const out = { attribution: '© OpenStreetMap contributors', roads, buildings, areas, waterways, rails, places, barriers, roadBarriers, crossings, stops, signals, playgrounds, pools, hydrants, postBoxes };
 await writeFile('public/data/map.json', JSON.stringify(out));
-console.log(`crossings ${crossings.length}, stop signs ${stops.length / 2}, traffic signals ${signals.length / 2}, roads ${roads.length}, buildings ${buildings.length}, areas ${areas.length}, waterways ${waterways.length}, rails ${rails.length}, places ${places.length}, barriers ${barriers.length}, playgrounds ${playgrounds.length}, pools ${pools.length}, hydrants ${hydrants.length / 2}, post boxes ${postBoxes.length}`);
+console.log(`crossings ${crossings.length}, stop signs ${stops.length / 2}, traffic signals ${signals.length / 2}, roads ${roads.length}, buildings ${buildings.length}, areas ${areas.length}, waterways ${waterways.length}, rails ${rails.length}, places ${places.length}, barriers ${barriers.length}, gates and bollards ${roadBarriers.length}, playgrounds ${playgrounds.length}, pools ${pools.length}, hydrants ${hydrants.length / 2}, post boxes ${postBoxes.length}`);

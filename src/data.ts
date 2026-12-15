@@ -42,6 +42,21 @@ export interface MapBarrier {
   h?: number;
 }
 
+/**
+ * A gate, bollard or other barrier on a road or path: where its middle is, the angle across the way
+ * (`a`, radians: across is (cos a, sin a) in x, z) and the way's width (`w`, metres). `m` 'w' is a
+ * wooden bollard; `l` is a gate mapped as a line across an opening (its width is the line's length).
+ */
+export interface MapRoadBarrier {
+  k: 'gate' | 'lift' | 'bollard' | 'jersey' | 'chain' | 'block';
+  x: number;
+  z: number;
+  a: number;
+  w: number;
+  m?: 'w';
+  l?: 1;
+}
+
 /** An outdoor swimming pool: its outline, and `l` if it's for swimming laps (OpenStreetMap's sport=swimming). */
 /** A post box: where, and whose ('f' FedEx, 'u' UPS; none for the Postal Service's blue boxes). */
 export interface MapPostBox { x: number; z: number; o?: 'f' | 'u'; }
@@ -103,6 +118,8 @@ export interface MapData {
   rails: { p: FlatPoints }[];
   places: MapPlace[];
   barriers?: MapBarrier[];
+  /** gates, bollards and other barriers on roads and paths */
+  roadBarriers?: MapRoadBarrier[];
   /** painted crossings */
   crossings?: MapCrossing[];
   /** stop signs, as x, z pairs */
