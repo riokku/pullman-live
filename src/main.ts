@@ -15,6 +15,7 @@ import { PALETTE } from './palette';
 import { PlacePins } from './places';
 import { buildRoads } from './roads';
 import { buildTrails } from './trails';
+import { buildOutdoorStairs } from './outdoorStairs';
 import { buildRailTracks } from './railTracks';
 import { buildSportsFields } from './sportsFields';
 import { buildWheatFields, paintWheat, setWheatSeason } from './wheatFields';
@@ -355,6 +356,10 @@ async function start(): Promise<void> {
       const trails = buildTrails(map, terrain, renderer.capabilities.getMaxAnisotropy());
       trails.receiveShadow = QUALITY.sunShadows;
       scene.add(trails);
+      // The outdoor steps, built as concrete stairs stepping up the ground, with handrails where mapped.
+      const stairs = buildOutdoorStairs(map, (x, z) => terrain.heightAt(x, z));
+      stairs.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
+      scene.add(stairs);
     },
     () => {
       // The old railway track still in the ground: ballast and sleepers, and rails across the streets.
