@@ -248,9 +248,10 @@ const osm = await loadOsm();
 /** The public art drawn as a bronze on a plinth: statues, busts and sculptures (murals and the like are flat). */
 const ARTWORK_KINDS = new Set(['statue', 'bust', 'sculpture']);
 
-/** An artwork's kind: `c` a cougar (by its name), `s` a statue or bust of a person, none for any other sculpture. */
+/** An artwork's kind: `c` Cougar Pride (the bronze cougar), `v` The Caring Call, `s` another statue or bust of a person, none for any other sculpture. */
 function artworkKind(tags) {
   if (/cougar/i.test(tags.name ?? '')) return { k: 'c' };
+  if (/caring call/i.test(tags.name ?? '')) return { k: 'v' };
   if (tags.artwork_type === 'statue' || tags.artwork_type === 'bust') return { k: 's' };
   return {};
 }

@@ -108,7 +108,7 @@ as an app that opens without a connection.
   The dead-end courts end in a round bulb of asphalt where OpenStreetMap marks a turning circle, with the curb and sidewalk carrying on round it, and the mini roundabouts have a small raised concrete island in the middle (see `docs/decisions/0074-turning-circles.md`).
   Across town, mostly on campus, rows of the same black hoops stand where OpenStreetMap maps a bike rack, two bikes to a hoop as many as it says the rack takes, along the nearest wall or path, with bikes locked to some (see `docs/decisions/0075-bike-racks-across-town.md`).
   The outdoor steps OpenStreetMap maps, most of them on campus's hillsides, are flights of pale concrete stairs stepping up the ground 16 cm at a time, with landings where it levels off, and dark metal handrails on both sides where OpenStreetMap says they have them (see `docs/decisions/0076-outdoor-stairs.md`).
-  The statues and sculptures OpenStreetMap maps stand in bronze on stone plinths facing the nearest path: the cougar on campus prowling on its long plinth, a figure calling out where a statue of a person is mapped, and a spiral of bronze fins for any other sculpture, solid in drive mode (see `docs/decisions/0079-statues-and-sculptures.md`).
+  The statues and sculptures OpenStreetMap maps stand facing the nearest path: Cougar Pride stepping down its rock on a granite pedestal by the stadium, The Caring Call's vet, boy and calf in grey-green bronze, and a spiral of bronze fins on a stone plinth for any other sculpture, solid in drive mode (see `docs/decisions/0079-statues-and-sculptures.md`).
   Low stone retaining walls line the back of the sidewalks wherever the ground climbs steeply right behind them, as on College Hill and Pioneer Hill: stacked grey stone under a pale cap, holding the bank, breaking for driveways, front walks and side streets, and solid in drive mode. OpenStreetMap maps only two, so these are estimated from the lidar ground (see `docs/decisions/0070-retaining-walls.md`).
   The gates, bollards, barrier arm, chains and concrete barriers OpenStreetMap marks on roads and paths stand across the way they're on: farm gates stand open against the road's edge, Martin Stadium's iron gates are shut, and all are solid in drive mode (see `docs/decisions/0069-gates-and-bollards.md`).
   The hills are painted in light and shade: slopes facing the painted sun in the south-west warmer, slopes facing away cooler and bluer, crests paler and hollows a deeper green (see `docs/decisions/0068-painted-hills.md`).
@@ -257,7 +257,7 @@ src/            The map (runs in the browser)
   pinePlaza.ts    Pine Street Plaza's paving, and its concrete band across Main
   highStreetPlaza.ts  The paved plaza south of Main by Grand Avenue, out to the end of High Street
   plantingStrips.ts  The planting strips on Main east of Pine: a long bulb-out to the north, raised beds to the south
-  publicArt.ts    The statues and sculptures: the bronze cougar, a figure and a spiral, each on its stone plinth facing the nearest path
+  publicArt.ts    The statues and sculptures: Cougar Pride, The Caring Call, and stand-ins for the others, each facing the nearest path
   playgrounds.ts  The playgrounds' play towers, swings, climbing frames, see-saws and spring riders, and their timber edging
   places.ts       Shop and restaurant pins
   transit/        Bus routes, stops, live buses, timetable (stopKit.ts builds the storybook stop sign and shelter)

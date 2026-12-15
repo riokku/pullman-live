@@ -147,14 +147,14 @@ export interface MapData {
   bikeParking?: { x: number; z: number; c?: number }[];
   /** The fountains (OpenStreetMap's amenity=fountain): where each stands, and its basin's outline when that's mapped. */
   fountains?: MapFountain[];
-  /** statues and sculptures (tourism=artwork): `k` is `c` for a cougar, `s` for a statue of a person, none for a sculpture */
+  /** statues and sculptures (tourism=artwork): `k` is `c` for Cougar Pride, `v` for The Caring Call, `s` for another statue of a person, none for a sculpture */
   artworks?: MapArtwork[];
 }
 
 export interface MapArtwork {
   x: number;
   z: number;
-  k?: 'c' | 's';
+  k?: 'c' | 'v' | 's';
 }
 
 export interface TerrainInfo {
