@@ -43,6 +43,9 @@ export interface MapBarrier {
 }
 
 /** An outdoor swimming pool: its outline, and `l` if it's for swimming laps (OpenStreetMap's sport=swimming). */
+/** A post box: where, and whose ('f' FedEx, 'u' UPS; none for the Postal Service's blue boxes). */
+export interface MapPostBox { x: number; z: number; o?: 'f' | 'u'; }
+
 export interface MapPool {
   p: FlatPoints;
   l?: 1;
@@ -110,6 +113,9 @@ export interface MapData {
   playgrounds?: FlatPoints[];
   /** The outdoor swimming pools (OpenStreetMap's leisure=swimming_pool). */
   pools?: MapPool[];
+  /** fire hydrants, as flat x, z pairs */
+  hydrants?: FlatPoints;
+  postBoxes?: MapPostBox[];
 }
 
 export interface TerrainInfo {
