@@ -61,6 +61,9 @@ export interface MapRoadBarrier {
 /** A post box: where, and whose ('f' FedEx, 'u' UPS; none for the Postal Service's blue boxes). */
 export interface MapPostBox { x: number; z: number; o?: 'f' | 'u'; }
 
+/** A fountain: where it stands, and its basin's outline (closed, flat x, z pairs) when that's mapped. */
+export interface MapFountain { x: number; z: number; p?: FlatPoints; }
+
 export interface MapPool {
   p: FlatPoints;
   l?: 1;
@@ -134,6 +137,8 @@ export interface MapData {
   /** fire hydrants, as flat x, z pairs */
   hydrants?: FlatPoints;
   postBoxes?: MapPostBox[];
+  /** The fountains (OpenStreetMap's amenity=fountain): where each stands, and its basin's outline when that's mapped. */
+  fountains?: MapFountain[];
 }
 
 export interface TerrainInfo {
