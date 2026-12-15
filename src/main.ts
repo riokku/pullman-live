@@ -62,6 +62,7 @@ import { buildStreetLights, DayNight } from './dayNight';
 import { inNewerNeighbourhood, type StreetAges } from './streetAges';
 import { buildStreetLightPoles, streetLightPlaces, trunksOf } from './streetLightPoles';
 import { signalPoles, TrafficLights } from './trafficLights';
+import { buildHydrantsAndPostBoxes, clearOfStreetThings, HYDRANT_RADIUS, hydrantSpots, POST_BOX_RADIUS, postBoxSpots } from './hydrantsAndPostBoxes';
 import { TimeControl } from './timeControl';
 import { Seasons, seasonFor } from './seasons';
 import { FLOWERS, paintGrass } from './paintedGrass';
@@ -207,7 +208,11 @@ async function start(): Promise<void> {
   const inPlayground = playgroundTest(map.playgrounds ?? []);
   const pools = poolsOf(map, groundAt);
   const onPoolDeck = poolTest(pools);
-  const bushes = plantBushes(bushSpots(bushData, (x, z) => terrain.heightAt(x, z)).filter((b) => !inPlayground(b.x, b.z) && !onPoolDeck(b.x, b.z)), ground, QUALITY.bushes);
+  const hydrants = hydrantSpots(map);
+  const postBoxes = postBoxSpots(map);
+  const clearOfHydrantsAndBoxes = clearOfStreetThings([...hydrants, ...postBoxes]);
+  const bushes = plantBushes(bushSpots(bushData, (x, z) => terrain.heightAt(x, z))
+    .filter((b) => !inPlayground(b.x, b.z) && !onPoolDeck(b.x, b.z) && clearOfHydrantsAndBoxes(b.x, b.z, b.radius)), ground, QUALITY.bushes);
   scene.add(bushes.group);
   const seasons = new Seasons([...forest.kinds, water.brush, ...bushes.kinds], terrainMesh.material as THREE.MeshLambertMaterial, countryside.material as THREE.MeshLambertMaterial);
   seasons.apply(seasonFor(new Date()), false);
@@ -262,6 +267,10 @@ async function start(): Promise<void> {
   const trafficLights = new TrafficLights(signalPoles(map), groundAt);
   trafficLights.group.children.forEach((mesh) => { mesh.castShadow &&= QUALITY.sunShadows; mesh.receiveShadow = QUALITY.sunShadows; });
   scene.add(trafficLights.group);
+  // The fire hydrants and post boxes OpenStreetMap maps, each stepped clear of the street.
+  const hydrantsAndBoxes = buildHydrantsAndPostBoxes(hydrants, postBoxes, groundAt);
+  hydrantsAndBoxes.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
+  scene.add(hydrantsAndBoxes);
   const streetLights = buildStreetLights(lightSpots, terrain, ownLights);
   scene.add(streetLights);
   const dayNight = new DayNight(scene, hemisphere, sun, streetLights);
@@ -608,6 +617,7 @@ async function start(): Promise<void> {
   // The street-light poles are solid too (and the playgrounds' equipment, added once it's placed).
   drive.furniture.add(poleCircles(lightSpots));
   drive.furniture.add(trafficLights.poles.map((p) => ({ x: p.x, z: p.z, r: 0.22 })));
+  drive.furniture.add([...hydrants.map(({ x, z }) => ({ x, z, r: HYDRANT_RADIUS })), ...postBoxes.map(({ x, z }) => ({ x, z, r: POST_BOX_RADIUS }))]);
   // Trees, made-up street things (fences, mailboxes, bins, signs, cones) and downtown's litter bins to knock over,
   // placed the first time someone drives. While driving, drive mode draws the litter bins in place of the map's own.
   let scenery: Scenery | null = null;
