@@ -63,10 +63,12 @@ import { buildStreetLights, DayNight } from './dayNight';
 import { inNewerNeighbourhood, type StreetAges } from './streetAges';
 import { buildStreetLightPoles, streetLightPlaces, trunksOf } from './streetLightPoles';
 import { signalPoles, TrafficLights } from './trafficLights';
+import { buildGatesAndBollards, clearOfBarriers } from './gatesAndBollards';
 import { buildHydrantsAndPostBoxes, clearOfStreetThings, HYDRANT_RADIUS, hydrantSpots, POST_BOX_RADIUS, postBoxSpots } from './hydrantsAndPostBoxes';
 import { TimeControl } from './timeControl';
 import { Seasons, seasonFor } from './seasons';
 import { FLOWERS, paintGrass } from './paintedGrass';
+import { hollowness, paintHills } from './paintedHills';
 import { SunShadows } from './sunShadows';
 import { buildStreetNames } from './streetNames';
 import { AmbientLife } from './ambient';
@@ -212,8 +214,11 @@ async function start(): Promise<void> {
   const hydrants = hydrantSpots(map);
   const postBoxes = postBoxSpots(map);
   const clearOfHydrantsAndBoxes = clearOfStreetThings([...hydrants, ...postBoxes]);
+  // The gates, bollards and barriers OpenStreetMap marks on roads and paths, across the way they're on.
+  const gates = buildGatesAndBollards(map, groundAt);
+  const clearOfGates = clearOfBarriers(gates.circles);
   const bushes = plantBushes(bushSpots(bushData, (x, z) => terrain.heightAt(x, z))
-    .filter((b) => !inPlayground(b.x, b.z) && !onPoolDeck(b.x, b.z) && clearOfHydrantsAndBoxes(b.x, b.z, b.radius)), ground, QUALITY.bushes);
+    .filter((b) => !inPlayground(b.x, b.z) && !onPoolDeck(b.x, b.z) && clearOfHydrantsAndBoxes(b.x, b.z, b.radius) && clearOfGates(b.x, b.z, b.radius)), ground, QUALITY.bushes);
   scene.add(bushes.group);
   const seasons = new Seasons([...forest.kinds, water.brush, ...bushes.kinds], terrainMesh.material as THREE.MeshLambertMaterial, countryside.material as THREE.MeshLambertMaterial);
   seasons.apply(seasonFor(new Date()), false);
@@ -225,6 +230,11 @@ async function start(): Promise<void> {
   seasons.watch(setPoolSeason);
   // The grass painted with patches, brush strokes, clover and a few flowers (registered after the seasons, so their colours go on top).
   const setGrassFlowers = paintGrass(terrainMesh.material as THREE.MeshLambertMaterial);
+  // The hills painted in light and shade, with pale crests and deep green hollows.
+  const terrainHeights = terrainMesh.geometry.getAttribute('position');
+  terrainMesh.geometry.setAttribute('aHollow', new THREE.BufferAttribute(
+    hollowness(Array.from({ length: terrainHeights.count }, (_, i) => terrainHeights.getY(i)), terrain.cols, terrain.rows), 1));
+  paintHills(terrainMesh.material as THREE.MeshLambertMaterial);
   seasons.watch((season, snow) => setGrassFlowers(snow ? 0 : FLOWERS[season]));
   // The trees' Blender models in place of the simple shapes, once they've downloaded.
   loadTreeModels().then((models) => {
@@ -272,6 +282,10 @@ async function start(): Promise<void> {
   const hydrantsAndBoxes = buildHydrantsAndPostBoxes(hydrants, postBoxes, groundAt);
   hydrantsAndBoxes.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
   scene.add(hydrantsAndBoxes);
+  if (gates.mesh) {
+    gates.mesh.castShadow = gates.mesh.receiveShadow = QUALITY.sunShadows;
+    scene.add(gates.mesh);
+  }
   const streetLights = buildStreetLights(lightSpots, terrain, ownLights);
   scene.add(streetLights);
   const dayNight = new DayNight(scene, hemisphere, sun, streetLights);
@@ -631,6 +645,7 @@ async function start(): Promise<void> {
   drive.furniture.add(poleCircles(lightSpots));
   drive.furniture.add(trafficLights.poles.map((p) => ({ x: p.x, z: p.z, r: 0.22 })));
   drive.furniture.add([...hydrants.map(({ x, z }) => ({ x, z, r: HYDRANT_RADIUS })), ...postBoxes.map(({ x, z }) => ({ x, z, r: POST_BOX_RADIUS }))]);
+  drive.furniture.add(gates.circles);
   // Trees, made-up street things (fences, mailboxes, bins, signs, cones) and downtown's litter bins to knock over,
   // placed the first time someone drives. While driving, drive mode draws the litter bins in place of the map's own.
   let scenery: Scenery | null = null;

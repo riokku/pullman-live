@@ -8,7 +8,7 @@ import type { Season } from './seasons';
  *
  * - broad patches, tens of metres across, a little lighter and yellower or darker and bluer;
  * - a smaller mottle inside them, as if dabbed on with a sponge;
- * - short brush strokes, each patch of them turned its own way;
+ * - short brush strokes, each patch of them laid one of three ways;
  * - small clumps of darker clover, and in spring and summer a few tiny pale flowers.
  *
  * Only the green ground is painted, the same test the seasons use, so the sidewalks, parking lots,
@@ -72,14 +72,25 @@ float grassDab(vec2 p, float size, float odds, float reach, float seed) {
     // A sponge-dabbed mottle inside them.
     float mottle = grassNoise(p * 0.32 + 5.1);
     g *= 1.0 + (mottle - 0.5) * 0.18 * (1.0 - smoothstep(1.0, 3.0, length(fwidth(p))));
-    // Brush strokes, each patch of them turned its own way: broad ones, and fine ones close up.
-    float turn = grassNoise(p * 0.05 + 41.0) * 6.2832;
-    vec2 along = vec2(cos(turn), sin(turn));
-    vec2 q = vec2(dot(p, along) * 0.9, dot(p, vec2(-along.y, along.x)) * 3.2);
-    float stroke = grassNoise(q) * 0.6 + grassNoise(q * 2.3 + 7.3) * 0.4;
-    g *= 1.0 + (stroke - 0.5) * 0.26 * near;
+    // Brush strokes, each patch of them laid one of three ways, blending softly between patches:
+    // broad ones, and fine ones close up. (Each way is a fixed turn: turning the strokes by an
+    // amount that drifts across the map swept them into long arcs round the middle of town.)
     float closeUp = 1.0 - smoothstep(0.03, 0.15, length(fwidth(p)));
-    float fine = grassNoise(q * 5.0 + 3.3);
+    float way = grassNoise(p * 0.05 + 41.0);
+    vec3 ways = vec3(1.0 - smoothstep(0.3, 0.42, way), 0.0, smoothstep(0.58, 0.7, way));
+    ways.y = 1.0 - ways.x - ways.z;
+    float stroke = 0.0, fine = 0.0;
+    for (int k = 0; k < 3; k++) {
+      float share = ways[k];
+      if (share <= 0.0) continue;
+      float turn = 0.35 + float(k) * 1.1;
+      vec2 along = vec2(cos(turn), sin(turn));
+      vec2 q = vec2(dot(p, along) * 0.9, dot(p, vec2(-along.y, along.x)) * 3.2);
+      stroke += share * (grassNoise(q + float(k) * 17.0) * 0.6 + grassNoise(q * 2.3 + 7.3) * 0.4);
+      if (closeUp > 0.0) fine += share * grassNoise(q * 5.0 + 3.3);
+      else fine += share * 0.5;
+    }
+    g *= 1.0 + (stroke - 0.5) * 0.26 * near;
     g *= 1.0 + (fine - 0.5) * 0.2 * closeUp;
     // Clover: little clusters of darker, bluer leaves in patches of the lawn.
     float cloverPatch = smoothstep(0.66, 0.74, grassNoise(p * 0.4 + 9.0));
