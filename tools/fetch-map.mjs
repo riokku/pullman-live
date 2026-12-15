@@ -218,7 +218,15 @@ function centroid(geometry) {
 }
 
 const osm = await loadOsm();
-const roads = [], buildings = [], areas = [], waterways = [], rails = [], places = [], barriers = [], crossings = [], stops = [], signals = [], playgrounds = [], pools = [];
+/** Whose drop box a post box is: 'f' FedEx, 'u' UPS, or nothing for the US Postal Service's blue boxes. */
+function postBoxCompany(tags) {
+  const who = `${tags.brand ?? ''} ${tags.operator ?? ''}`.toLowerCase();
+  if (who.includes('fedex')) return 'f';
+  if (who.includes('ups') && !who.includes('usps')) return 'u';
+  return undefined;
+}
+
+const roads = [], buildings = [], areas = [], waterways = [], rails = [], places = [], barriers = [], crossings = [], stops = [], signals = [], playgrounds = [], pools = [], hydrants = [], postBoxes = [];
 
 for (const el of osm.elements) {
   const tags = el.tags ?? {};
@@ -235,6 +243,15 @@ for (const el of osm.elements) {
     if (tags.highway === 'traffic_signals') {
       const p = toLocal(el.lat, el.lon);
       signals.push(round(p.x), round(p.z));
+    }
+    if (tags.emergency === 'fire_hydrant') {
+      const p = toLocal(el.lat, el.lon);
+      hydrants.push(round(p.x), round(p.z));
+    }
+    if (tags.amenity === 'post_box') {
+      const p = toLocal(el.lat, el.lon);
+      const company = postBoxCompany(tags);
+      postBoxes.push({ x: round(p.x), z: round(p.z), ...(company && { o: company }) });
     }
     const kindKey = placeKey(tags);
     if (!tags.name || !kindKey) continue;
@@ -300,6 +317,6 @@ for (const el of osm.elements) {
 }
 
 await mkdir('public/data', { recursive: true });
-const out = { attribution: '© OpenStreetMap contributors', roads, buildings, areas, waterways, rails, places, barriers, crossings, stops, signals, playgrounds, pools };
+const out = { attribution: '© OpenStreetMap contributors', roads, buildings, areas, waterways, rails, places, barriers, crossings, stops, signals, playgrounds, pools, hydrants, postBoxes };
 await writeFile('public/data/map.json', JSON.stringify(out));
-console.log(`crossings ${crossings.length}, stop signs ${stops.length / 2}, traffic signals ${signals.length / 2}, roads ${roads.length}, buildings ${buildings.length}, areas ${areas.length}, waterways ${waterways.length}, rails ${rails.length}, places ${places.length}, barriers ${barriers.length}, playgrounds ${playgrounds.length}, pools ${pools.length}`);
+console.log(`crossings ${crossings.length}, stop signs ${stops.length / 2}, traffic signals ${signals.length / 2}, roads ${roads.length}, buildings ${buildings.length}, areas ${areas.length}, waterways ${waterways.length}, rails ${rails.length}, places ${places.length}, barriers ${barriers.length}, playgrounds ${playgrounds.length}, pools ${pools.length}, hydrants ${hydrants.length / 2}, post boxes ${postBoxes.length}`);
