@@ -71,6 +71,7 @@ as an app that opens without a connection.
   Trees have full, clumpy crowns of rounded leaf masses, lighter on top and cooler underneath, on trunks that flare into roots; drooping skirts for the spruces and tufted tops for the ponderosa pines (see `docs/decisions/0014-storybook-trees.md`).
   The grass is painted too: broad lighter and darker patches, brush strokes (finer up close), little clusters of clover and, in spring and summer, drifts of tiny white daisies and yellow buttercups (see `docs/decisions/0059-painted-grass.md`).
   The wheat fields and the countryside around the map are painted like the Palouse: strips where the drill and combine passed, following the contours around the hills, each field a little riper or greener than the next and some lying fallow as brown soil, green in spring, gold in summer and pale stubble after harvest (see `docs/decisions/0063-wheat-fields.md`).
+  Past the map's edge the countryside rolls away in soft wheat hills, made up from a seeded pattern because the lidar survey stops at the edge; they grow out of the edge's own ground, the roads that run out there follow them, and far away they sink under the haze (see `docs/decisions/0071-rolling-countryside.md`).
   The river, creeks and ponds are painted with brush strokes along the flow and dabs of sky, and the willow brush on their banks grows in rounded clumps, lit on top and cool underneath (see `docs/decisions/0016-painted-water-and-bank-brush.md`).
   The streets are painted asphalt, with their real markings from OpenStreetMap: double yellow centre lines and lane lines on the main roads, turning lanes, crosswalks and stop lines (see `docs/decisions/0015-painted-streets.md`).
   Each painted street's lines were checked against aerial photos: white fog lines along the highways and country roads, bike lane lines on Bishop Boulevard, Grimes Way and Cougar Way, a dashed yellow line on the quieter collectors and no lines at all where the real street has none (see `docs/decisions/0038-surveyed-road-paint.md`).
@@ -231,6 +232,7 @@ src/            The map (runs in the browser)
   swimmingPools.ts The outdoor swimming pools: their decks, stone edges and painted water, covered outside summer
   waterLight.ts   How all the water catches the light: the mirrored sky, ripples and sun sparkle
   hydrantsAndPostBoxes.ts The fire hydrants and post boxes: where each stands, clear of the street, and their shapes
+  countryside.ts  The rolling hills past the map's edge, and their height for the roads that run out onto them
   retainingWalls.ts The stone retaining walls behind the sidewalks where the ground climbs steeply, estimated from the lidar ground
   gatesAndBollards.ts The gates, bollards and barriers on roads and paths, standing across the way they're on
   paintedHills.ts The hills painted in light and shade, with pale crests and deep green hollows
