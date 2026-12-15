@@ -61,6 +61,12 @@ export interface MapRoadBarrier {
 /** A post box: where, and whose ('f' FedEx, 'u' UPS; none for the Postal Service's blue boxes). */
 export interface MapPostBox { x: number; z: number; o?: 'f' | 'u'; }
 
+/** A picnic table: where it stands, and `m: 'm'` for a metal one (wooden otherwise). */
+export interface MapPicnicTable { x: number; z: number; m?: 'm'; }
+
+/** A fire pit: where it is, and its outline (closed, flat x, z pairs) when that's mapped. */
+export interface MapFirePit { x: number; z: number; p?: FlatPoints; }
+
 export interface MapPool {
   p: FlatPoints;
   l?: 1;
@@ -134,6 +140,10 @@ export interface MapData {
   /** fire hydrants, as flat x, z pairs */
   hydrants?: FlatPoints;
   postBoxes?: MapPostBox[];
+  /** The picnic tables (OpenStreetMap's picnic tables, and a table in the middle of each picnic site mapped as an area). */
+  picnicTables?: MapPicnicTable[];
+  /** The fire pits: where each is, and its outline when that's mapped. */
+  firePits?: MapFirePit[];
 }
 
 export interface TerrainInfo {
