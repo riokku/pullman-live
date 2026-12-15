@@ -5,6 +5,7 @@ import { directionAt, distanceToSegment, SpatialGrid, stretchGrid } from './line
 import { PALETTE } from './palette';
 import { densify, streetStrip } from './ribbons';
 import type { Terrain } from './terrain';
+import { insideBulbs, type Bulb } from './turningCircles';
 
 /**
  * Curbs and sidewalks along Pullman's streets. In town, aerial photos show a
@@ -22,6 +23,8 @@ export const CURB_HEIGHT = 0.15;
 export const CURB_WIDTH = 0.25;
 /** How high above the land each kind of street's strip floats (as `roads.ts` draws them). */
 const ROAD_LIFT: Record<MapRoad['k'], number> = { path: 0, service: 0.25, minor: 0.29, major: 0.33 };
+/** Round a dead-end street's bulb, the curb bends every this many metres. */
+const BULB_CURB_STEP = 1;
 /** An untagged side is guessed every this many metres along the street... */
 const SAMPLE_EVERY = 10;
 /** ...a sidewalk path within this range out from the street's middle counts as its own... */
@@ -82,11 +85,12 @@ function guessSide(road: MapRoad, side: -1 | 1, sidewalks: SpatialGrid<{ x0: num
  * Curbs along the streets' edges (not on bridges, whose railings `bridges.ts` draws), broken
  * where another street, a driveway or an alley meets them.
  */
-export function buildCurbs(map: Pick<MapData, 'roads'>, terrain: Terrain, sides: readonly (StreetSides | null)[]): THREE.Mesh {
+export function buildCurbs(map: Pick<MapData, 'roads'>, terrain: Terrain, sides: readonly (StreetSides | null)[], bulbs: readonly Bulb[] = []): THREE.Mesh {
   const streets = stretchGrid(map.roads.flatMap((r, owner) => (r.k === 'path' ? [] : [{ p: r.p, half: r.w / 2, owner }])));
   // Inside another street's surface (not just touching its edge, as where one stretch of a street meets the next).
   const onOtherStreet = (x: number, z: number, owner: number) =>
     streets.at(x, z).some((s) => s.owner !== owner && distanceToSegment(x, z, s.x0, s.z0, s.x1, s.z1) < s.half - 0.2);
+  const inBulb = insideBulbs(bulbs);
   const sweep = new Sweep();
   map.roads.forEach((road, owner) => {
     const s = sides[owner];
@@ -105,7 +109,7 @@ export function buildCurbs(map: Pick<MapData, 'roads'>, terrain: Terrain, sides:
         const nx = -dz * side, nz = dx * side;
         const ex = x + nx * half, ez = z + nz * half;
         const ox = x + nx * (half + CURB_WIDTH), oz = z + nz * (half + CURB_WIDTH);
-        if (onOtherStreet(ex, ez, owner) || onOtherStreet(ox, oz, owner)) {
+        if (onOtherStreet(ex, ez, owner) || onOtherStreet(ox, oz, owner) || inBulb(ex, ez, -0.05)) {
           sections.push(null);
           continue;
         }
@@ -117,6 +121,27 @@ export function buildCurbs(map: Pick<MapData, 'roads'>, terrain: Terrain, sides:
       sweep.add(sections);
     }
   });
+  // Round each dead-end street's bulb, broken where a street or a service road comes in.
+  for (const b of bulbs) {
+    if (!b.curb) continue;
+    const lift = ROAD_LIFT[b.kind] + 0.01;
+    const steps = Math.ceil((Math.PI * 2 * b.r) / BULB_CURB_STEP);
+    const sections: (number[][] | null)[] = [];
+    for (let i = 0; i <= steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      const ux = Math.cos(a), uz = Math.sin(a);
+      const ex = b.x + ux * b.r, ez = b.z + uz * b.r;
+      const ox = b.x + ux * (b.r + CURB_WIDTH), oz = b.z + uz * (b.r + CURB_WIDTH);
+      if (onOtherStreet(ex, ez, -1) || onOtherStreet(ox, oz, -1)) {
+        sections.push(null);
+        continue;
+      }
+      const street = terrain.heightAt(ex, ez) + lift;
+      const top = Math.max(street + CURB_HEIGHT, terrain.heightAt(ox, oz) + 0.05);
+      sections.push([[ex, street - 0.02, ez], [ex, top, ez], [ox, top, oz], [ox, terrain.heightAt(ox, oz) - 0.05, oz]]);
+    }
+    sweep.add(sections);
+  }
   const mesh = sweep.build(new THREE.MeshLambertMaterial({ color: PALETTE.curb, flatShading: true, side: THREE.DoubleSide }), 'curbs');
   return mesh;
 }
