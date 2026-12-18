@@ -46,6 +46,7 @@ as an app that opens without a connection.
   After dark your headlights light the road ahead, and the brake lights glow red.
   White reversing lights come on when you back up, the amber turn signals blink (with a soft tick) as you steer round a corner, and each car has its own horn (the hatchback beeps, the tractor honks low); people walking close by say something when you honk at them.
   Each car has its own grip and brakes: steer too hard at speed and it runs wide with a squeal, its front tyres scuffing the road and smoking a little, so brake for fast corners or drift round them; the hatchback grips and stops best and the tractor least.
+  A little storybook driver sits at the wheel and turns it as you steer, leaning out of fast corners, and each passenger you pick up rides in the back (beside the driver in the pickup), seen through the cars' see-through glass.
   The heavy pickup and tractor take a moment to swing into a turn and to settle out of it; the hatchback turns the instant you steer.
   The road follows the weather: snow makes it slippery (half the grip, slower to stop, and the car slides wide in turns), and rain takes a little grip and throws up spray.
   Hard crashes dent and crumple the car where they hit, crack its windows and throw off bits, and a battered car smokes; it's just for looks, and each round starts with a fresh car.
