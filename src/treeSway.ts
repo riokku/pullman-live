@@ -1,4 +1,4 @@
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import { patchShader } from './shaderPatch';
 
 /**
@@ -64,12 +64,13 @@ export function swayTrees(material: THREE.Material): void {
   patchShader(material, 'tree-sway', (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uWindStrength;\nuniform vec2 uWindDir;\nuniform float uWindTime;')
+      .replace('#include <common>', '#include <common>\nuniform float uWindStrength;\nuniform vec2 uWindDir;\nuniform float uWindTime;\nattribute float swayFoot;')
       .replace('#include <project_vertex>', `vec4 mvPosition = vec4( transformed, 1.0 );
 #ifdef USE_INSTANCING
 mvPosition = instanceMatrix * mvPosition;
 {
-  vec3 foot = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  // The tree's foot: a crown is placed by its middle, so it says how far below that the foot is.
+  vec3 foot = (instanceMatrix * vec4(0.0, -swayFoot, 0.0, 1.0)).xyz;
   float up = max(mvPosition.y - foot.y, 0.0);
   // Gusts roll across town downwind; each tree rocks a little in its own time too.
   float wave = dot(foot.xz, uWindDir) * 0.045;
@@ -81,4 +82,14 @@ mvPosition = instanceMatrix * mvPosition;
 mvPosition = modelViewMatrix * mvPosition;
 gl_Position = projectionMatrix * mvPosition;`);
   });
+}
+
+/**
+ * Marks a crown shape as placed by its middle, `below` (in its own units) above the tree's foot,
+ * so it sways as one with its trunk: by its height above the ground, not above its middle.
+ * Shapes without the mark (trunks) are placed by their foot.
+ */
+export function swayFrom(crown: THREE.BufferGeometry, below: number): THREE.BufferGeometry {
+  crown.setAttribute('swayFoot', new THREE.Float32BufferAttribute(new Float32Array(crown.getAttribute('position').count).fill(below), 1));
+  return crown;
 }

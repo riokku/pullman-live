@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { describe, expect, it } from 'vitest';
-import { bareCrown, bareShrub, type LeafyKind } from '../src/bareBranches';
+import { bareCrown, bareShrub, bareTrunk, type LeafyKind } from '../src/bareBranches';
 import { shrubHull, shrubShape } from '../src/bushes';
 import { bareBranchesFor, forgetBare, isBare, setBare } from '../src/bareTrees';
 import { TREE_MODELS_URL, treeShapes, type TreeModels } from '../src/treeModels';
@@ -45,21 +45,53 @@ describe('bare winter branches', () => {
     }
   });
 
-  it('keeps the branches within the tree and joins them to the trunk below the crown', async () => {
+  it('keeps the branches within the tree', async () => {
     const models = await loadModels();
     for (const kind of LEAFY) {
       for (const detail of ['near', 'far'] as const) {
         const shape = models[detail][kind]!;
         const box = crownBox(shape).expandByScalar(0.3);
-        const points = branchPoints(bareCrown(kind, shape, detail));
-        const low = Math.min(...points.map((p) => p.y));
-        // The trunk carries on from below the crown, on the trunk's line.
-        expect(low, `${kind} ${detail}`).toBeLessThan(box.min.y);
-        for (const p of points) {
-          if (p.y < box.min.y) expect(Math.hypot(p.x, p.z), `${kind} ${detail}`).toBeLessThan(0.4);
-          else expect(box.containsPoint(p), `${kind} ${detail}`).toBe(true);
+        for (const p of branchPoints(bareCrown(kind, shape, detail))) expect(box.containsPoint(p), `${kind} ${detail}`).toBe(true);
+      }
+    }
+  });
+
+  it('carries the trunk on up into the branches, so every limb springs from it', async () => {
+    const models = await loadModels();
+    for (const kind of LEAFY) {
+      for (const detail of ['near', 'far'] as const) {
+        const plain = models.far[kind]!;
+        const trunk = bareTrunk(kind, plain, detail);
+        const p = trunk.getAttribute('position');
+        const plainTop = new THREE.Box3().setFromBufferAttribute(plain.trunk.getAttribute('position') as THREE.BufferAttribute).max.y;
+        // The plain trunk is all still there, foot and all, and the rest starts inside its top.
+        const extra: THREE.Vector3[] = [];
+        for (let i = plain.trunk.getAttribute('position').count; i < p.count; i++) extra.push(new THREE.Vector3(p.getX(i), p.getY(i), p.getZ(i)));
+        const from = Math.min(...extra.map((v) => v.y)), top = Math.max(...extra.map((v) => v.y));
+        expect(from, `${kind} ${detail}`).toBeLessThan(plainTop);
+        // Each limb starts on the trunk's line, at a height the trunk reaches (both placed by the tree's foot).
+        const shape = models[detail][kind]!;
+        const limbFeet = branchPoints(bareCrown(kind, shape, detail)).filter((v) => Math.hypot(v.x, v.z) < 0.15).map((v) => v.y + shape.crownMiddle);
+        expect(limbFeet.length, `${kind} ${detail}`).toBeGreaterThan(0);
+        for (const y of limbFeet) {
+          expect(y, `${kind} ${detail}`).toBeGreaterThan(from);
+          expect(y, `${kind} ${detail}`).toBeLessThan(top);
         }
       }
+    }
+  });
+
+  it('sways the branches from the tree\'s foot, as one with the trunk', async () => {
+    const models = await loadModels();
+    for (const kind of LEAFY) {
+      const shape = models.near[kind]!;
+      for (const g of [shape.crown, bareCrown(kind, shape, 'near'), bareCrown(kind, models.far[kind]!, 'far')]) {
+        const foot = g.getAttribute('swayFoot');
+        expect(foot, kind).toBeDefined();
+        expect(foot.getX(0), kind).toBeCloseTo(shape.crownMiddle);
+      }
+      // A trunk is placed by its foot already.
+      expect(bareTrunk(kind, models.far[kind]!, 'near').getAttribute('swayFoot'), kind).toBeUndefined();
     }
   });
 
@@ -92,6 +124,7 @@ describe('bare winter branches', () => {
       const shape = standInShape(kind);
       for (const detail of ['near', 'far'] as const) {
         expect(triangles(bareCrown(kind, shape, detail)), `${kind} ${detail}`).toBeGreaterThan(0);
+        expect(triangles(bareTrunk(kind, shape, detail)), `${kind} ${detail}`).toBeGreaterThan(triangles(shape.trunk));
       }
     }
   });

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { patchShader } from './shaderPatch';
 import { swayTrees } from './treeSway';
 import { bareBranchesFor, bareCrowns } from './bareTrees';
-import { bareCrown, type LeafyKind } from './bareBranches';
+import { bareCrown, bareTrunk, type LeafyKind } from './bareBranches';
 import { paintedFinish } from './storybook';
 import type { TreeKind } from './treeKinds';
 import type { TreeCrowns, TreeShape } from './trees';
@@ -63,7 +63,11 @@ export class TreeDetail {
   private readonly kinds: NearKind[] = [];
   private readonly pickedFrom = new THREE.Vector3(Infinity, Infinity, Infinity);
 
-  constructor(forest: readonly TreeCrowns[], shapes: Partial<Record<TreeKind, TreeShape>>, castShadow: boolean) {
+  /**
+   * @param shapes each kind's full shape
+   * @param simple each kind's simpler far shape: its plain trunk carries the bare branches in winter
+   */
+  constructor(forest: readonly TreeCrowns[], shapes: Partial<Record<TreeKind, TreeShape>>, simple: Partial<Record<TreeKind, TreeShape>>, castShadow: boolean) {
     this.group.name = 'trees-near';
     const crownMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     const leafyCrownMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
@@ -78,9 +82,13 @@ export class TreeDetail {
       const shape = shapes[trees.kind];
       if (!shape || !trees.spots.length) continue;
       const crowns = new THREE.InstancedMesh(shape.crown, trees.leafy ? leafyCrownMaterial : crownMaterial, trees.spots.length);
-      // Bare branches close up cast their shadows, as real bare trees do.
-      if (trees.leafy) bareBranchesFor(crowns, bareCrown(trees.kind as LeafyKind, shape, 'near'));
       const trunks = new THREE.InstancedMesh(shape.trunk, trunkMaterial, trees.spots.length);
+      // Bare branches close up cast their shadows, as real bare trees do. In winter the trunk
+      // carries on up into them (the plain trunk: the full one's limbs end where its leaves were).
+      if (trees.leafy) {
+        bareBranchesFor(crowns, bareCrown(trees.kind as LeafyKind, shape, 'near'));
+        bareBranchesFor(trunks, bareTrunk(trees.kind as LeafyKind, simple[trees.kind] ?? shape, 'near'));
+      }
       crowns.name = `${trees.kind}-crowns-near`;
       trunks.name = `${trees.kind}-trunks-near`;
       crowns.setColorAt(0, new THREE.Color());
