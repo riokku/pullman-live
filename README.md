@@ -36,6 +36,7 @@ as an app that opens without a connection.
   The traffic's wheels roll as it drives.
   The cars give way to each other too, queueing behind slower cars and taking turns where streets cross, but now and then a driver isn't looking and bumps into another car.
   The traffic brakes like real drivers: each takes a moment to notice you (some quicker than others), slows steadily rather than stopping on the spot, and pulls away gently, and its brake lights glow red while it slows or waits, by day as well as after dark.
+  Little puffs come out of the exhaust as you pull away (the tractor chugs dark puffs from its stack), the exhaust pops with a flash of flame through a big drift and as you straighten out of it, and white wind streaks rush past when you're flat out (not with reduced motion turned on).
   It rounds corners on a smooth curve in its lane, slows down for a sharp turn and pulls away after it, and blinks its turn signal (amber, front and back) as it turns at a junction (see `docs/decisions/0032-traffic-rounds-corners.md`).
   Near you, now and then a driver wanders in their lane, drifting towards the middle of the road (wheels over the centre line) or the kerb, then steering back, so watch them when you overtake.
   Some drivers are in a hurry: they drive quicker and, on a clear straight, pull out round a slower car (or you) and pull back in once past, giving up if something comes the other way.
