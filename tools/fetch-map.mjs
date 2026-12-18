@@ -118,6 +118,12 @@ const ROAD_KINDS = {
  * yards and utility sites; most say nothing about their type, so they're drawn as chain-link,
  * the commonest kind there (a fence that names another type is drawn as a plain fence).
  */
+// Buildings standing today that OpenStreetMap doesn't map yet, outlined from WSU's campus map and
+// aerial photos (decision 0127). Drop one once OpenStreetMap maps it.
+const UNMAPPED_BUILDINGS = [
+  { n: 'USDA-ARS Plant Bioscience Research Building', k: 'university', h: 19, p: [1435.5, -77, 1435.5, -103.5, 1512, -103.5, 1512, -77, 1435.5, -77] },
+];
+
 const BARRIER_KINDS = { fence: 'chain', wall: 'wall', retaining_wall: 'retaining', hedge: 'hedge' };
 
 /**
@@ -432,6 +438,8 @@ for (const el of osm.elements) {
 }
 
 await mkdir('public/data', { recursive: true });
+buildings.push(...UNMAPPED_BUILDINGS);
+
 const out = { attribution: '© OpenStreetMap contributors', roads, buildings, areas, waterways, rails, places, barriers, roadBarriers, crossings, stops, signals, playgrounds, pools, hydrants, postBoxes, turns, minis, bikeParking, fountains, picnicTables, firePits, artworks, dogParks, benches };
 await writeFile('public/data/map.json', JSON.stringify(out));
 console.log(`crossings ${crossings.length}, stop signs ${stops.length / 2}, traffic signals ${signals.length / 2}, roads ${roads.length}, buildings ${buildings.length}, areas ${areas.length}, waterways ${waterways.length}, rails ${rails.length}, places ${places.length}, barriers ${barriers.length}, gates and bollards ${roadBarriers.length}, playgrounds ${playgrounds.length}, pools ${pools.length}, hydrants ${hydrants.length / 2}, post boxes ${postBoxes.length}, turning circles ${turns.length / 2}, mini roundabouts ${minis.length / 2}, bike parking ${bikeParking.length}, fountains ${fountains.length}, picnic tables ${picnicTables.length}, fire pits ${firePits.length}, artworks ${artworks.length}, dog parks ${dogParks.length}, benches ${benches.length}`);
