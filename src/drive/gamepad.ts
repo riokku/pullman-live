@@ -26,7 +26,7 @@ export interface PadLike {
 }
 
 /** One-off presses: each is reported once, the moment the button goes down. */
-export type PadAction = 'start' | 'stop' | 'freeDrive' | 'nextCar' | 'sound';
+export type PadAction = 'start' | 'stop' | 'freeDrive' | 'nextCar' | 'sound' | 'horn';
 
 export interface PadState {
   /** -1 full left to 1 full right */
@@ -46,7 +46,7 @@ const PULLED = 0.05;
 
 /** The standard layout's button numbers. */
 const A = 0, B = 1, X = 2, Y = 3, LB = 4, RB = 5, LT = 6, RT = 7, VIEW = 8, MENU = 9, RIGHT_STICK = 11, LEFT = 14, RIGHT = 15;
-const PRESSES: [number, PadAction][] = [[MENU, 'start'], [VIEW, 'stop'], [Y, 'freeDrive'], [LB, 'nextCar'], [RIGHT_STICK, 'sound']];
+const PRESSES: [number, PadAction][] = [[MENU, 'start'], [VIEW, 'stop'], [Y, 'freeDrive'], [LB, 'nextCar'], [RIGHT_STICK, 'sound'], [X, 'horn']];
 
 /** A stick's position with the dead zone taken out, rescaled so it still reaches ±1. */
 export function stick(value: number): number {
