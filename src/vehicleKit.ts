@@ -44,7 +44,12 @@ export function roundedSlab(z0: number, z1: number, y0: number, y1: number, widt
  * left, +x), its corners rounded by `round` and its edges softened across, `width` across.
  */
 export function profileSlab(points: readonly [number, number][], width: number, round: number): THREE.BufferGeometry {
-  const inner = offsetOutline(points, -BEVEL);
+  return pushedAcross(roundedOutline(offsetOutline(points, -BEVEL), round), width);
+}
+
+/** The outline `points` (z, y) as a shape with its corners rounded off by `round` metres (less on short edges). */
+export function roundedOutline(points: readonly [number, number][], round: number): THREE.Shape {
+  const inner = points;
   const shape = new THREE.Shape();
   inner.forEach((p, i) => {
     const before = inner[(i + inner.length - 1) % inner.length], after = inner[(i + 1) % inner.length];
@@ -59,7 +64,7 @@ export function profileSlab(points: readonly [number, number][], width: number, 
     shape.quadraticCurveTo(p[0], p[1], outZ, outY);
   });
   shape.closePath();
-  return pushedAcross(shape, width);
+  return shape;
 }
 
 /** An outline (anticlockwise) moved out by `by` metres on every side (in, if `by` is negative). */
