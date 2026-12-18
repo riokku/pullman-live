@@ -111,12 +111,12 @@ describe('the storybook bridge parts', () => {
   });
 
   it('sizes the parts as the layout stretches them', () => {
-    for (const name of ['road_rail', 'foot_rail', 'road_deck', 'foot_deck'] as const) {
+    for (const name of ['road_rail', 'foot_rail', 'walk_rail', 'road_deck', 'foot_deck', 'walk_deck'] as const) {
       const box = bounds(pieces[name]);
       expect(box.min.z).toBeCloseTo(0);
       expect(box.max.z).toBeCloseTo(3);
     }
-    for (const name of ['road_rail', 'foot_rail'] as const) {
+    for (const name of ['road_rail', 'foot_rail', 'walk_rail'] as const) {
       const box = bounds(pieces[name]);
       expect(box.min.y).toBeCloseTo(0);
       expect(box.max.y).toBeCloseTo(1.1);
@@ -124,7 +124,7 @@ describe('the storybook bridge parts', () => {
     expect(bounds(pieces.road_rail).max.x).toBeLessThan(0.25);
     expect(bounds(pieces.foot_rail).max.x).toBeLessThan(0.06);
     // Decks are 1 m across with their top at 0, reaching as deep as the piers expect.
-    for (const [name, depth] of [['road_deck', 0.95], ['foot_deck', 0.5]] as const) {
+    for (const [name, depth] of [['road_deck', 0.95], ['foot_deck', 0.5], ['walk_deck', 0.7]] as const) {
       const box = bounds(pieces[name]);
       expect(box.max.x).toBeCloseTo(0.5);
       expect(box.max.y).toBeCloseTo(0);
@@ -137,6 +137,9 @@ describe('the storybook bridge parts', () => {
       expect(box.max.y).toBeLessThanOrEqual(0);
       expect(box.max.x).toBeCloseTo(0.5);
     }
+    // A step's tread is at 0, 1 m across and 1 m along, hanging 1 m down (stretched to the ground).
+    const step = bounds(pieces.step);
+    expect([step.min.y, step.max.y, step.max.x, step.min.z, step.max.z].map((v) => +v.toFixed(3) + 0)).toEqual([-1, 0, 0.5, 0, 1]);
   });
 
   it('paints the light warm on top and cool underneath', () => {

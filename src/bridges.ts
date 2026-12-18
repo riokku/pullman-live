@@ -3,9 +3,10 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { MapData, MapRoad } from './data';
 import type { Terrain } from './terrain';
 import { paintedFinish } from './storybook';
+import { crossingsOf, entersBuilding, flightDown, isRing, overpassProfile, profileAt, ringAsSpan, type Crossing, type Flight } from './overpasses';
 
 /** The parts each bridge is built from, repeated and stretched along it (built in `bridgeKit.ts`). */
-export const BRIDGE_PIECES = ['road_rail', 'foot_rail', 'road_deck', 'foot_deck', 'abutment', 'pier'] as const;
+export const BRIDGE_PIECES = ['road_rail', 'foot_rail', 'road_deck', 'foot_deck', 'abutment', 'pier', 'walk_rail', 'walk_deck', 'step'] as const;
 export type BridgePiece = (typeof BRIDGE_PIECES)[number];
 export type BridgePieces = Record<BridgePiece, THREE.BufferGeometry>;
 
@@ -27,8 +28,21 @@ const ROUTE_MARGIN = 5;
  * beyond that margin they ease down from the deck to the land, rather than dropping into the creek bed (metres).
  */
 const ROUTE_FADE = 12;
-/** How deep each part reaches below the deck's top. */
-const DECK_DEPTH = { road: 0.95, foot: 0.5 };
+/**
+ * How each bridge is dressed: a road bridge's cream parapets; a footbridge's planks and green
+ * railings over a creek; a campus overpass's concrete walk and steel railings over a street;
+ * a wide plaza bridge's concrete walk between parapets (decision 0128).
+ */
+export type BridgeStyle = 'road' | 'plank' | 'overpass' | 'plaza';
+/** How deep each style's deck reaches below its top. */
+const DECK_DEPTH: Record<BridgeStyle, number> = { road: 0.95, plank: 0.5, overpass: 0.7, plaza: 0.7 };
+const DECK_PIECE: Record<BridgeStyle, BridgePiece> = { road: 'road_deck', plank: 'foot_deck', overpass: 'walk_deck', plaza: 'walk_deck' };
+const RAIL_PIECE: Record<BridgeStyle, BridgePiece> = { road: 'road_rail', plank: 'foot_rail', overpass: 'walk_rail', plaza: 'road_rail' };
+/** How far out from the deck's surface each style's railings stand, and how much wider than it the deck is drawn. */
+const RAIL_OUT: Record<BridgeStyle, number> = { road: 0.15, plank: 0.03, overpass: 0.05, plaza: 0.15 };
+const DECK_EXTRA: Record<BridgeStyle, number> = { road: 0.6, plank: 0.1, overpass: 0.2, plaza: 0.6 };
+/** A plaza bridge mapped as a ring of walks: each walk's width, either side of the middle it rings. */
+const PLAZA_WALK = 2;
 
 /** One part placed on the map: where, which way along (radians, like `atan2(dx, dz)`), its slope and stretch. */
 export interface Placement {
@@ -57,32 +71,79 @@ export interface Span {
   total: number;
   /** how far the deck's top sits above that slope */
   lift: number;
+  style: BridgeStyle;
+  /**
+   * For an overpass, the deck's height along it (before `lift`) as `[s, y, ...]`, in place of the
+   * straight slope from end to end (see `overpasses.ts`).
+   */
+  profile?: number[];
+  /** the streets an overpass crosses */
+  crossings?: Crossing[];
+  /** steps from an overpass's open ends down to the ground */
+  flights?: Flight[];
 }
 
-/** The map's bridges (OpenStreetMap ways tagged `bridge=yes`) as spans. */
+/**
+ * The map's bridges (OpenStreetMap ways tagged `bridge=yes`) as spans. Footbridges over a street
+ * become overpasses, high enough for the traffic under them (see `overpasses.ts`).
+ */
 export function bridgeSpans(map: MapData, heightAt: (x: number, z: number) => number): Span[] {
-  return map.roads.filter((r) => r.b === 1 && r.p.length >= 4).map((road) => spanOf(road, heightAt));
+  return map.roads.filter((r) => r.b === 1 && r.p.length >= 4).map((road) => spanOf(road, map, heightAt));
 }
 
-function spanOf(road: MapRoad, heightAt: (x: number, z: number) => number): Span {
-  const p = road.p;
+function spanOf(road: MapRoad, map: MapData, heightAt: (x: number, z: number) => number): Span {
+  const foot = road.k === 'path';
+  const ring = foot && isRing(road.p);
+  const shape = ring ? ringAsSpan(road.p, PLAZA_WALK) : { p: road.p, width: foot ? Math.max(road.w, FOOT_MIN_WIDTH) : road.w };
+  const p = shape.p;
   let total = 0;
   for (let i = 2; i < p.length; i += 2) total += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
-  const foot = road.k === 'path';
-  return {
+  const span: Span = {
     p,
     foot,
-    width: foot ? Math.max(road.w, FOOT_MIN_WIDTH) : road.w,
+    width: shape.width,
     h0: heightAt(p[0], p[1]),
     h1: heightAt(p[p.length - 2], p[p.length - 1]),
     total,
     // Just under the road's strip, so the strip stays the road's surface.
     lift: foot ? FOOT_DECK_LIFT : ROAD_LIFT[road.k as keyof typeof ROAD_LIFT] - 0.02,
+    style: foot ? (ring ? 'plaza' : 'plank') : 'road',
   };
+  if (foot) makeOverpass(span, map, heightAt);
+  return span;
+}
+
+/** Raises a footbridge that crosses a street to clear the traffic, with steps where an open end is left high. */
+function makeOverpass(span: Span, map: MapData, heightAt: (x: number, z: number) => number): void {
+  const crossings = crossingsOf(span.p, map.roads, heightAt);
+  if (!crossings.length) return;
+  const p = span.p, n = p.length;
+  const buildings = map.buildings ?? [];
+  const enters: [boolean, boolean] = [entersBuilding(p[0], p[1], buildings), entersBuilding(p[n - 2], p[n - 1], buildings)];
+  const style = span.style === 'plank' ? 'overpass' : span.style;
+  const profile = overpassProfile(span.total, span.h0, span.h1, crossings, span.lift, DECK_DEPTH[style], enters);
+  // A footbridge already high over its street (beside a highway bridge, say) stays as it is.
+  let raised = 0;
+  for (let i = 0; i < profile.length; i += 2) raised = Math.max(raised, profile[i + 1] - slopeAt(span, profile[i]));
+  if (raised < 0.05) return;
+  span.style = style;
+  span.crossings = crossings;
+  span.profile = profile;
+  span.flights = [];
+  for (const end of [0, 1] as const) {
+    if (enters[end]) continue;
+    const i = end ? n - 2 : 0, j = end ? n - 4 : 2;
+    const ox = p[i] - p[j], oz = p[i + 1] - p[j + 1];
+    const length = Math.hypot(ox, oz) || 1;
+    const top = slopeAt(span, end ? span.total : 0) + span.lift;
+    const flight = flightDown(p[i], p[i + 1], ox / length, oz / length, top, heightAt, span.lift);
+    if (flight) span.flights.push(flight);
+  }
 }
 
 /** The height of the slope a span's deck follows, `travelled` metres from its start. */
 function slopeAt(span: Span, travelled: number): number {
+  if (span.profile) return profileAt(span.profile, travelled);
   return span.h0 + (span.h1 - span.h0) * (span.total ? travelled / span.total : 0);
 }
 
@@ -92,14 +153,12 @@ function slopeAt(span: Span, travelled: number): number {
  */
 export function bridgeLayout(span: Span, heightAt: (x: number, z: number) => number): Placement[] {
   const out: Placement[] = [];
-  const { p, foot, width } = span;
-  const deck: BridgePiece = foot ? 'foot_deck' : 'road_deck';
-  const rail: BridgePiece = foot ? 'foot_rail' : 'road_rail';
+  const { p, width, style } = span;
+  const deck = DECK_PIECE[style];
+  const rail = RAIL_PIECE[style];
   // Railings stand just outside the deck's surface; the deck reaches out under them.
-  const railOut = width / 2 + (foot ? 0.03 : 0.15);
-  const deckWidth = width + (foot ? 0.1 : 0.6);
-  const slope = span.total ? (span.h1 - span.h0) / span.total : 0;
-  const pitch = -Math.atan(slope);
+  const railOut = width / 2 + RAIL_OUT[style];
+  const deckWidth = width + DECK_EXTRA[style];
   let travelled = 0;
   for (let i = 2; i < p.length; i += 2) {
     const x0 = p[i - 2], z0 = p[i - 1];
@@ -116,6 +175,8 @@ export function bridgeLayout(span: Span, heightAt: (x: number, z: number) => num
       const along = travelled + each * k;
       const x = x0 + ux * each * k, z = z0 + uz * each * k;
       const y = slopeAt(span, along) + span.lift;
+      // Each part tilts with the deck under it (an overpass's deck climbs and levels off along it).
+      const pitch = -Math.atan((slopeAt(span, along + each) - slopeAt(span, along)) / each);
       const stretch = each / PIECE_LENGTH;
       out.push({ piece: deck, x, y, z, heading, pitch, sx: deckWidth, sy: 1, sz: stretch });
       for (const side of [-1, 1]) {
@@ -139,14 +200,48 @@ export function bridgeLayout(span: Span, heightAt: (x: number, z: number) => num
       sx: deckWidth + 0.6, sy: Math.max(2.5, top - low + 1), sz: 1,
     });
   }
-  // Piers, evenly along long bridges, wherever the deck is well above the ground.
+  // Piers, evenly along long bridges, wherever the deck is well above the ground; an overpass's
+  // stand just off each street's kerbs instead, never in the traffic.
+  const pierAt = (s: number) => {
+    const at = pointAlong(p, s);
+    const top = slopeAt(span, s) + span.lift - DECK_DEPTH[style];
+    const ground = heightAt(at.x, at.z);
+    if (top - ground < 0.5) return;
+    out.push({ piece: 'pier', x: at.x, y: top, z: at.z, heading: at.heading, pitch: 0, sx: width * 0.75, sy: top - ground + 1, sz: 1 });
+  };
+  const crossings = span.crossings ?? [];
+  const clearOfStreets = (s: number) => crossings.every((c) => Math.abs(s - c.s) > c.half);
   const piers = Math.floor(span.total / PIER_EVERY);
   for (let k = 1; k <= piers; k++) {
-    const at = pointAlong(p, (span.total * k) / (piers + 1));
-    const top = slopeAt(span, (span.total * k) / (piers + 1)) + span.lift - DECK_DEPTH[foot ? 'foot' : 'road'];
-    const ground = heightAt(at.x, at.z);
-    if (top - ground < 0.5) continue;
-    out.push({ piece: 'pier', x: at.x, y: top, z: at.z, heading: at.heading, pitch: 0, sx: width * 0.75, sy: top - ground + 1, sz: 1 });
+    const s = (span.total * k) / (piers + 1);
+    if (clearOfStreets(s)) pierAt(s);
+  }
+  for (const c of crossings) {
+    for (const s of [c.s - c.half, c.s + c.half]) if (s > 1 && s < span.total - 1 && clearOfStreets(s - Math.sign(s - c.s) * 0.01)) pierAt(s);
+  }
+  for (const flight of span.flights ?? []) out.push(...flightLayout(flight, deckWidth, railOut, heightAt));
+  return out;
+}
+
+/** A flight of solid steps down from an overpass's end, railings either side tilted with it. */
+function flightLayout(flight: Flight, deckWidth: number, railOut: number, heightAt: (x: number, z: number) => number): Placement[] {
+  const out: Placement[] = [];
+  const heading = Math.atan2(flight.ux, flight.uz);
+  const rx = -flight.uz, rz = flight.ux;
+  for (let k = 1; k <= flight.steps; k++) {
+    const x = flight.x + flight.ux * flight.tread * (k - 1), z = flight.z + flight.uz * flight.tread * (k - 1);
+    const y = flight.top - flight.riser * k;
+    const ground = Math.min(heightAt(x, z), heightAt(x + flight.ux * flight.tread, z + flight.uz * flight.tread));
+    out.push({ piece: 'step', x, y, z, heading, pitch: 0, sx: deckWidth, sy: Math.max(0.3, y - ground + 0.3), sz: flight.tread });
+  }
+  const run = flight.tread * flight.steps;
+  const drop = flight.riser * flight.steps;
+  const pitch = Math.atan2(drop, run);
+  for (const side of [-1, 1]) {
+    out.push({
+      piece: 'walk_rail', x: flight.x + rx * railOut * side, y: flight.top, z: flight.z + rz * railOut * side,
+      heading, pitch, sx: 1, sy: 1, sz: Math.hypot(run, drop) / PIECE_LENGTH,
+    });
   }
   return out;
 }
@@ -217,26 +312,40 @@ export class BridgeDecks {
     for (const span of spans) {
       // Cars keep to the road's strip as on the ground; walkers step up onto the planks.
       const surface = span.foot ? span.lift - standLift : 0;
+      const half = span.width / 2 + margin;
       let travelled = 0;
       for (let i = 2; i < span.p.length; i += 2) {
         const ax = span.p[i - 2], az = span.p[i - 1], bx = span.p[i], bz = span.p[i + 1];
         const length = Math.hypot(bx - ax, bz - az);
-        const piece = {
-          ax, az, bx, bz,
-          ya: slopeAt(span, travelled) + surface, yb: slopeAt(span, travelled + length) + surface,
-          half: span.width / 2 + margin,
-        };
-        travelled += length;
-        const x0 = Math.floor((Math.min(ax, bx) - piece.half) / DECK_CELL), x1 = Math.floor((Math.max(ax, bx) + piece.half) / DECK_CELL);
-        const z0 = Math.floor((Math.min(az, bz) - piece.half) / DECK_CELL), z1 = Math.floor((Math.max(az, bz) + piece.half) / DECK_CELL);
-        for (let cx = x0; cx <= x1; cx++) {
-          for (let cz = z0; cz <= z1; cz++) {
-            const key = `${cx},${cz}`;
-            const list = this.cells.get(key);
-            if (list) list.push(piece);
-            else this.cells.set(key, [piece]);
-          }
+        // An overpass's deck bends as it climbs and levels off: follow it a few metres at a time.
+        const parts = span.profile ? Math.max(1, Math.ceil(length / 3)) : 1;
+        for (let k = 0; k < parts; k++) {
+          const t0 = k / parts, t1 = (k + 1) / parts;
+          this.add({
+            ax: ax + (bx - ax) * t0, az: az + (bz - az) * t0, bx: ax + (bx - ax) * t1, bz: az + (bz - az) * t1,
+            ya: slopeAt(span, travelled + length * t0) + surface, yb: slopeAt(span, travelled + length * t1) + surface,
+            half,
+          });
         }
+        travelled += length;
+      }
+      // Up and down an overpass's steps.
+      for (const f of span.flights ?? []) {
+        const run = f.tread * f.steps;
+        this.add({ ax: f.x, az: f.z, bx: f.x + f.ux * run, bz: f.z + f.uz * run, ya: f.top - span.lift + surface, yb: f.top - span.lift + surface - f.riser * f.steps, half });
+      }
+    }
+  }
+
+  private add(piece: DeckPiece): void {
+    const x0 = Math.floor((Math.min(piece.ax, piece.bx) - piece.half) / DECK_CELL), x1 = Math.floor((Math.max(piece.ax, piece.bx) + piece.half) / DECK_CELL);
+    const z0 = Math.floor((Math.min(piece.az, piece.bz) - piece.half) / DECK_CELL), z1 = Math.floor((Math.max(piece.az, piece.bz) + piece.half) / DECK_CELL);
+    for (let cx = x0; cx <= x1; cx++) {
+      for (let cz = z0; cz <= z1; cz++) {
+        const key = `${cx},${cz}`;
+        const list = this.cells.get(key);
+        if (list) list.push(piece);
+        else this.cells.set(key, [piece]);
       }
     }
   }
