@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { box, offsetOutline, paintedLight, profileSlab, roundedSlab, sideShape } from './vehicleKit';
+import { box, offsetOutline, paintedLight, profileSlab, roundedOutline, roundedSlab, sideShape } from './vehicleKit';
 
 /**
  * The storybook cars, built in code (docs/storybook-style.md: "a little rounder and shorter,
@@ -29,7 +29,49 @@ export interface CarSpec {
   bed?: number;
   /** A taxi's lit sign on the roof and a band of checks along each side. */
   taxi?: boolean;
+  /**
+   * The cabin is open inside, with seats, so the driver and a passenger show through its glass
+   * (the cars you drive: see `drive/riders.ts`). The traffic's cabins are solid.
+   */
+  open?: boolean;
 }
+
+/**
+ * Where the people sit in a car you drive, in its own space: each one's hips (the middle of the
+ * seat), the middle of the steering wheel, and how big the people are (a grown-up is 1).
+ */
+export interface Seats {
+  driver: [x: number, y: number, z: number];
+  /** Behind the front passenger seat in a car with a back seat, beside the driver in a pickup; none on the tractor. */
+  passenger: [x: number, y: number, z: number] | null;
+  wheel: [x: number, y: number, z: number];
+  size: number;
+}
+
+/** How big the people in a car are: a little smaller than the walkers, so their heads clear the roof. */
+const RIDER_SIZE = 0.9;
+/** Hips this far under the top of the body, so a rider's shoulders and head show above it. */
+const HIPS_UNDER_BELT = 0.36;
+
+/**
+ * Where the people sit in a car built from `spec`: the driver on the left (+x), as in America,
+ * under the front of the roof, with the wheel in front of them.
+ */
+export function seatsOf(spec: CarSpec): Seats {
+  const [, top, backTop] = spec.cabin;
+  const hip = spec.belt - HIPS_UNDER_BELT;
+  const z = top[0] - 0.45, x = cabinWidth(spec) / 4;
+  const backSeat = top[0] - backTop[0] > 1.1;
+  return {
+    driver: [x, hip, z],
+    passenger: [-x, hip, backSeat ? Math.max(z - 0.85, backTop[0] + 0.05) : z],
+    wheel: [x, spec.belt + 0.07, z + 0.4],
+    size: RIDER_SIZE,
+  };
+}
+
+/** The tractor's driver sits in the middle of its cab, high up; there's no room for anyone else. */
+export const TRACTOR_SEATS: Seats = { driver: [0, 1.42, -0.8], passenger: null, wheel: [0, 1.8, -0.4], size: RIDER_SIZE };
 
 const COLOURS = {
   glass: '#2c5566',
@@ -47,6 +89,8 @@ const COLOURS = {
   check_light: '#f4eedc',
   chassis: '#3f434c',
   roof: '#f4eedc',
+  interior: '#3a3d45',
+  seat: '#6b4a3a',
 };
 
 /** The three looks of the made-up traffic. */
@@ -76,17 +120,17 @@ export const DRIVE_CARS = {
   taxi: {
     name: 'taxi', paint: '#f2b632', length: 5.0, width: 2.1, belt: 0.95,
     cabin: [[0.95, 0.95], [0.2, 1.6], [-1.0, 1.6], [-1.65, 0.95]],
-    pillar: -0.4, wheel: 0.46, axles: [1.55, -1.55], taxi: true,
+    pillar: -0.4, wheel: 0.46, axles: [1.55, -1.55], taxi: true, open: true,
   },
   hatchback: {
     name: 'hatchback', paint: '#2a9d8f', length: 4.0, width: 1.95, belt: 0.95,
     cabin: [[0.55, 0.95], [-0.15, 1.62], [-1.65, 1.62], [-1.95, 0.95]],
-    pillar: -0.85, wheel: 0.44, axles: [1.22, -1.3],
+    pillar: -0.85, wheel: 0.44, axles: [1.22, -1.3], open: true,
   },
   pickup: {
     name: 'pickup', paint: '#b8402f', length: 5.6, width: 2.2, belt: 1.2,
     cabin: [[1.1, 1.2], [0.55, 1.95], [-0.35, 1.95], [-0.45, 1.2]],
-    pillar: 0.1, wheel: 0.54, axles: [1.8, -1.85], bed: -0.6,
+    pillar: 0.1, wheel: 0.54, axles: [1.8, -1.85], bed: -0.6, open: true,
   },
 } satisfies Record<string, CarSpec>;
 
@@ -132,7 +176,8 @@ export function buildCar(spec: CarSpec): THREE.Group {
   // The body up to the belt, rounded at the ends; the cabin on top, a little narrower, with soft corners.
   add('paint', roundedSlab(back, front, 0.3, belt, width, { topFront: 0.3, topBack: 0.26, bottomFront: 0.22, bottomBack: 0.22 }));
   const across = cabinWidth(spec);
-  add('paint', profileSlab(cabin, across, 0.16));
+  if (spec.open) openCabin(spec, add);
+  else add('paint', profileSlab(cabin, across, 0.16));
 
   // Glass: the windscreen and back window along the cabin's sloping ends, and a window each side split by a pillar.
   const [windscreenFoot, windscreenTop, backTop, backFoot] = cabin;
@@ -222,6 +267,9 @@ export function buildTractor(): THREE.Group {
   add('glass', box(1.02, 1.24, 0.03, 0, 1.1, -1.42));
   for (const side of [1, -1]) add('glass', box(0.03, 1.24, 1.38, side * 0.55, 1.1, -0.7));
   add('roof', roundedSlab(-1.6, 0.2, 2.36, 2.5, 1.36, { topFront: 0.07, topBack: 0.07, bottomFront: 0, bottomBack: 0 }));
+  // The driver's seat in the middle of the cab.
+  add('seat', box(0.5, 0.1, 0.42, 0, 1.3, -0.86));
+  add('seat', box(0.5, 0.48, 0.08, 0, 1.36, -1.1));
 
   // A bar across the back with the tail lamps.
   add('chassis', box(1.1, 0.24, 0.12, 0, 0.88, -1.5));
@@ -248,6 +296,52 @@ export function buildTractor(): THREE.Group {
   }
 
   return parts.group('tractor', { ...COLOURS, paint: '#c8372d', hub: '#e0b13a' }, tall);
+}
+
+/** How thick an open cabin's walls, roof and window frames are (metres). */
+const WALL = 0.06;
+
+/**
+ * An open cabin (see `CarSpec.open`): thin side walls with the windows cut out, a roof, a frame
+ * round the windscreen and back window, and inside a dark floor, a dashboard and the seats.
+ */
+function openCabin(spec: CarSpec, add: (part: string, geometry: THREE.BufferGeometry) => void): void {
+  const across = cabinWidth(spec);
+  const [foot, top, backTop, backFoot] = spec.cabin;
+  const tall = top[1];
+  const outline = roundedOutline(spec.cabin, 0.08);
+  outline.holes.push(new THREE.Path(sideWindow(spec).map(([z, y]) => new THREE.Vector2(z, y))));
+  for (const side of [1, -1]) {
+    // Drawn along the car (z) and up (y), then turned so it's pushed in across the car from its side.
+    const wall = new THREE.ExtrudeGeometry(outline, { depth: WALL, bevelEnabled: false, curveSegments: 3 }).rotateY(-Math.PI / 2);
+    add('paint', wall.translate(side > 0 ? across / 2 : -across / 2 + WALL, 0, 0));
+  }
+  add('paint', roundedSlab(backTop[0] - 0.03, top[0] + 0.03, tall - 0.1, tall, across, { topFront: 0.08, topBack: 0.08, bottomFront: 0, bottomBack: 0 }));
+  for (const [a, b, glass] of [[foot, top, across - 0.3], [backTop, backFoot, across - 0.34]] as const) {
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const edge = (across - glass) / 2 + 0.02;
+    for (const side of [1, -1]) add('paint', strip(a, b, 0, length, edge, (side * (across - edge)) / 2));
+    add('paint', strip(a, b, 0, 0.14, across, 0));
+    add('paint', strip(a, b, length - 0.14, length, across, 0));
+  }
+  const inside = across - 2 * WALL;
+  add('interior', box(inside, 0.02, foot[0] - backFoot[0] - 0.1, 0, spec.belt, (foot[0] + backFoot[0]) / 2));
+  add('interior', box(inside, 0.1, 0.3, 0, spec.belt, foot[0] - 0.3));
+  const seats = seatsOf(spec);
+  const [dx, , dz] = seats.driver;
+  for (const x of [dx, -dx]) add('seat', box(0.46, 0.34, 0.1, x, spec.belt - 0.02, dz - 0.2));
+  if (seats.passenger && seats.passenger[2] < dz) add('seat', box(inside - 0.1, 0.3, 0.1, 0, spec.belt - 0.02, seats.passenger[2] - 0.2));
+}
+
+/** A thin strip of frame lying along the cabin edge from `a` to `b` (z, y), from `from` to `to` metres along it, `width` across, centred at `x`, just inside the edge. */
+function strip(a: readonly [number, number], b: readonly [number, number], from: number, to: number, width: number, x: number): THREE.BufferGeometry {
+  const dz = b[0] - a[0], dy = b[1] - a[1];
+  const length = Math.hypot(dz, dy);
+  const nz = dy / length, ny = -dz / length;
+  const mid = (from + to) / 2 / length;
+  return new THREE.BoxGeometry(width, WALL, to - from)
+    .rotateX(-Math.atan2(dy, dz))
+    .translate(x, a[1] + dy * mid - ny * WALL / 2, a[0] + dz * mid - nz * WALL / 2);
 }
 
 /** A thin pane of glass lying along the cabin edge from `a` to `b` (z, y), `width` across, just outside it. */
