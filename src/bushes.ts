@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import type { GroundPainter } from './ground';
 import { seededRandom } from './random';
 import { paintedFinish } from './storybook';
-import { bareInWinter, bareShadows } from './bareTrees';
+import { bareBranchesFor, bareCrowns } from './bareTrees';
+import { bareShrub } from './bareBranches';
 import { evenlyThinned } from './water';
 import type { Season } from './seasons';
 
@@ -33,6 +34,8 @@ export const BUSH_COLOURS: Record<Season, string[]> = {
   // Bare twigs, grey-brown, a few with the red stems of dogwood.
   winter: ['#7a6a60', '#85746a', '#6f6259', '#8b5a4a'],
 };
+/** Bare bushes fade to a haze of their outline from this far off (m), fullest from this far on. */
+const BUSH_HAZE = { from: 25, full: 150 };
 /** Junipers, yews and arborvitae: dark green all year. */
 const EVERGREEN: string[] = ['#3f6b45', '#4a7650', '#386041', '#52805a'];
 export const EVERGREEN_BUSH_COLOURS: Record<Season, string[]> = { spring: EVERGREEN, summer: EVERGREEN, fall: EVERGREEN, winter: EVERGREEN };
@@ -60,6 +63,11 @@ export function shrubShape(): THREE.BufferGeometry {
   return fitAndPaint(merge([main, left, right]));
 }
 
+/** A leafy shrub's outline in one simple piece, for the faint haze a bare bush makes from afar. */
+export function shrubHull(): THREE.BufferGeometry {
+  return fitAndPaint(merge([new THREE.IcosahedronGeometry(0.8, 0)]));
+}
+
 /** An evergreen shrub, a metre tall and two across: one dense, rounded dome. */
 export function evergreenShape(): THREE.BufferGeometry {
   return fitAndPaint(merge([new THREE.IcosahedronGeometry(0.8, 1).scale(1, 0.75, 1).translate(0, 0.5, 0)]));
@@ -81,15 +89,16 @@ export function plantBushes(spots: readonly BushSpot[], ground: GroundPainter, m
   const evergreenMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   paintedFinish(leafyMaterial);
   paintedFinish(evergreenMaterial);
-  // Leafy bushes lose their leaves in winter, as the leafy trees do (decision 0022).
-  bareInWinter(leafyMaterial);
+  // Leafy bushes lose their leaves in winter, as the leafy trees do: bare stems close up, and
+  // a faint haze of their outline from a little way off, where the stems are too thin to see (decision 0130).
+  bareCrowns(leafyMaterial, BUSH_HAZE);
   const kinds = [
     { leafy: true, shape: shrubShape(), material: leafyMaterial, colours: BUSH_COLOURS, bushes: kept.filter((b) => !b.evergreen) },
     { leafy: false, shape: evergreenShape(), material: evergreenMaterial, colours: EVERGREEN_BUSH_COLOURS, bushes: kept.filter((b) => b.evergreen) },
   ].map(({ leafy, shape, material, colours, bushes }) => {
     const crowns = new THREE.InstancedMesh(shape, material, bushes.length);
     crowns.name = leafy ? 'leafy-bushes' : 'evergreen-bushes';
-    if (leafy) bareShadows(crowns);
+    if (leafy) bareBranchesFor(crowns, bareShrub(shrubHull()));
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), colour = new THREE.Color();
     bushes.forEach((b, i) => {
       q.setFromAxisAngle(up, b.turn);

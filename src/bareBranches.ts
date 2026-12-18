@@ -110,6 +110,57 @@ export function bareCrown(kind: LeafyKind, shape: TreeShape, detail: 'near' | 'f
   return withHaze(branches, shape.crown);
 }
 
+/**
+ * A leafy bush's bare winter stems (decision 0130), in the bush's own space: standing on y = 0,
+ * a unit tall and a unit out from its middle, as `shrubShape` is (each bush is sized from it).
+ * A fountain of thin stems springs up and out from the ground like a spirea's or a forsythia's,
+ * with twiggy side shoots along them, together filling out the bush's dome. `hull`, the leafy bush's outline, stays as a
+ * faint haze for bushes seen from afar.
+ */
+export function bareShrub(hull: THREE.BufferGeometry): THREE.BufferGeometry {
+  const rand = seededRandom(37);
+  const parts = new Parts();
+  for (let i = 0; i < SHRUB_STEMS; i++) {
+    const around = i * 2.39996 + rand() * 0.6;
+    // A fountain of thin stems from a clump at the middle, out to the bush's rounded outline:
+    // some nearly upright, the outer ones leaning far out, so together they fill a dome.
+    const tilt = 0.15 + 1.15 * ((i + rand()) / SHRUB_STEMS);
+    const foot = new THREE.Vector3(Math.cos(around) * 0.08, 0, Math.sin(around) * 0.08);
+    const tip = shrubDome(new THREE.Vector3(Math.cos(around) * Math.sin(tilt), Math.cos(tilt), Math.sin(around) * Math.sin(tilt)).multiplyScalar(0.92 + rand() * 0.08));
+    parts.limb(foot, tip, 0.05, 0.016, SHRUB_BARK.stem, 3, 0, rand);
+    // Side shoots all along the upper stem, angling out and up, each with a twig of its own.
+    // They are thin enough to be drawn as flat slivers, which costs far less.
+    const along = new THREE.Vector3().subVectors(tip, foot).normalize();
+    for (let f = 0; f < SHRUB_FORKS; f++) {
+      const from = new THREE.Vector3().lerpVectors(foot, tip, 0.35 + 0.45 * ((f + rand() * 0.6) / SHRUB_FORKS));
+      const out = along.clone().applyAxisAngle(UP, (f % 2 ? 1 : -1) * (0.5 + rand() * 0.5));
+      out.setY(out.y + 0.35).normalize();
+      const end = shrubDome(from.clone().addScaledVector(out, 0.28 + rand() * 0.16));
+      parts.sliver(from, end, 0.035, SHRUB_BARK.twig);
+      const twigFrom = new THREE.Vector3().lerpVectors(from, end, 0.5 + rand() * 0.3);
+      const twigOut = out.clone().applyAxisAngle(UP, (f % 2 ? -1 : 1) * (0.5 + rand() * 0.4)).setY(out.y + 0.3).normalize();
+      parts.sliver(twigFrom, shrubDome(twigFrom.clone().addScaledVector(twigOut, 0.14 + rand() * 0.1)), 0.025, SHRUB_BARK.twig);
+    }
+  }
+  return withHaze(parts.finish(0), hull);
+}
+
+/** Bush bark, multiplied by each bush's winter colour: greyer than a tree's, paler at the twigs. */
+const SHRUB_BARK = { stem: '#c9bdb6', twig: '#e6dedb' };
+
+/** How many stems a bare bush has. There are tens of thousands of bushes, so they stay few. */
+const SHRUB_STEMS = 9;
+/** How many side shoots each stem has. */
+const SHRUB_FORKS = 2;
+
+/** Brings a point inside a bush's rounded outline: a dome a unit tall and a unit out. */
+function shrubDome(p: THREE.Vector3): THREE.Vector3 {
+  const d = Math.hypot(p.x, p.y, p.z);
+  if (d > 0.97) p.multiplyScalar(0.97 / d);
+  p.y = Math.max(p.y, 0.05);
+  return p;
+}
+
 const UP = new THREE.Vector3(0, 1, 0);
 
 function lerp([a, b]: [number, number], t: number): number {
@@ -168,6 +219,25 @@ class Parts {
         this.positions.push(p.x, p.y, p.z);
         this.colours.push(c.r, c.g, c.b);
       }
+    }
+  }
+
+  /**
+   * A twig too thin to need a round stick: one flat, pointed sliver from `a` to `b`, `width`
+   * across at its foot, facing out from the plant's middle and drawn from both sides.
+   */
+  sliver(a: THREE.Vector3, b: THREE.Vector3, width: number, colour: string): void {
+    const axis = new THREE.Vector3().subVectors(b, a).normalize();
+    const outward = new THREE.Vector3(a.x + b.x, 0, a.z + b.z);
+    if (outward.lengthSq() < 1e-6) outward.set(1, 0, 0);
+    let across = new THREE.Vector3().crossVectors(axis, outward.normalize());
+    if (across.lengthSq() < 1e-6) across = new THREE.Vector3().crossVectors(axis, new THREE.Vector3(1, 0, 0));
+    across.normalize().multiplyScalar(width / 2);
+    const left = a.clone().sub(across), right = a.clone().add(across);
+    const c = new THREE.Color(colour);
+    for (const p of [left, right, b, right, left, b]) {
+      this.positions.push(p.x, p.y, p.z);
+      this.colours.push(c.r, c.g, c.b);
     }
   }
 
