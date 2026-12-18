@@ -197,8 +197,10 @@ export function shaken(s: Shove): boolean {
 
 /** What a crash into a traffic car does to each. */
 export interface Crash {
-  /** your speed afterwards (m/s) */
+  /** your speed afterwards (m/s), the way your car faces */
   speed: number;
+  /** how you're moving afterwards on the map (m/s): shoved aside as well as slowed, unless you missed it */
+  you?: { vx: number; vz: number; lost: number };
   /** the traffic car's slide (m/s) and spin (radians per second) */
   vx: number;
   vz: number;
@@ -228,11 +230,12 @@ export function crashInto(player: PlayerCar, weight: number, nx: number, nz: num
   // Your velocity loses what went into the crash, along the push.
   const lost = into - yours;
   const after = (vx + nx * lost) * fx + (vz + nz * lost) * fz;
+  const you = { vx: vx + nx * lost, vz: vz + nz * lost, lost };
   // It's shoved away from you; hit off-centre, it spins (positive spin turns its heading up).
   const jx = -nx * theirs, jz = -nz * theirs;
   const px = player.x - nx * 0.5 - tx, pz = player.z - nz * 0.5 - tz;
   const spin = Math.max(-MOST_SPIN, Math.min(MOST_SPIN, (pz * jx - px * jz) * 0.35));
-  return { speed: after, vx: jx, vz: jz, spin };
+  return { speed: after, vx: jx, vz: jz, spin, you };
 }
 
 /** A traffic car's two ends, as circles this big (radius, metres)... */

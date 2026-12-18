@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import type { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import type { Terrain } from '../terrain';
-import { bump, DRIFT_SPEED, easeSteer, glide, mph, scrubbing, stepCar, type CarInput, type CarState } from './car';
+import { bump, DRIFT_SPEED, easeSteer, glide, mph, scrubbing, stepCar, type CarInput, type CarState, MOST_SPIN, slideAt, spinFromKnock } from './car';
 import { grounded, stepAir, type Air } from './air';
 import { SkidMarks } from './skidMarks';
 import { Puffs } from './puffs';
-import { Headlights, standInLamps, type LampSpots } from './headlights';
+import { blinkLit, Headlights, nextSignal, NO_SIGNAL, standInLamps, type LampSpots, type TurnSignal } from './headlights';
 import { DRY, surfaceTip, type Surface } from './roadSurface';
 import { pushOutOfCircle, type BuildingIndex, type Push } from './obstacles';
 import { crashInto, honkLoudness, type ReactiveTraffic, type VehicleCircle } from './traffic';
@@ -32,7 +32,7 @@ import { AT_REST, BOB, curbCrossings, JELLY, kick, limit, MOST_BOB, ROCK, squash
 import { Debris } from './debris';
 import type { Scenery, Thing } from './scenery';
 import type { FestiveThings } from '../holidays';
-import { BUMPED, Chatter, GREET_EVERY, JUMPED_CLEAR, SHOUT_EVERY, streetShout, type Moment } from './chatter';
+import { BUMPED, Chatter, GREET_EVERY, HONKED, JUMPED_CLEAR, SHOUT_EVERY, streetShout, type Moment } from './chatter';
 import type { Startle } from './dodge';
 import { SpeechBubble } from './speechBubble';
 import { FreeDriveTally } from './freeDrive';
@@ -172,6 +172,12 @@ const PERSON_BUMP = 0.24;
 /** Speech bubbles sit this high over the car's base and over a walker's feet (metres). */
 const BUBBLE_OVER_CAR = 2.6;
 const BUBBLE_OVER_WALKER = 2.3;
+/** Each car's horn: how high it sounds (the taxi's is 1). The hatchback beeps, the tractor honks low. */
+const HORN_PITCH: Record<CarKind, number> = { taxi: 1, hatchback: 1.22, pickup: 0.84, tractor: 0.68 };
+/** The horn sounds at most this often (seconds), so holding the key doesn't drone. */
+const HORN_EVERY = 0.3;
+/** People out walking within this far (metres) hear the horn and say something. */
+const HORN_HEARD_WITHIN = 16;
 /** People out walking further than this (metres) don't notice you. */
 const NOTICED_WITHIN = 9;
 /** You overhear groups of friends chatting while you drive slower than this (m/s, about 18 mph). */
@@ -191,7 +197,7 @@ const GAME_BUTTONS: Record<Game, { words: string; title: string }> = {
   free: { words: '🌳 Free drive', title: 'No clock, no passengers: just cruise and smash' },
   trial: { words: '🏁 Time trial', title: `One lap of the ${DOWNTOWN.name.toLowerCase()} against the clock, through the gates in order` },
 };
-const PAD_HINT = '🎮 Stick or D-pad steer · RT/R2 go · LT/L2 brake · B/○ drift · Y/△ next game · LB/L1 car · View/Create stop';
+const PAD_HINT = '🎮 Stick or D-pad steer · RT/R2 go · LT/L2 brake · B/○ drift · X/□ horn · Y/△ next game · LB/L1 car · View/Create stop';
 /** Pulling the brake trigger past this, while steering past this, at speed, drifts (as Brake + steer does on the keyboard). */
 const PAD_BRAKE_DRIFT = 0.5;
 const PAD_STEER_DRIFT = 0.3;
@@ -262,6 +268,11 @@ export class DriveMode {
   private readonly tailpipeAt = new THREE.Vector3();
   /** How far the steering is turned (-1 to 1): it eases towards the keys rather than jumping. */
   private steerNow = 0;
+  /** The turn signal going, and whether it was lit last frame (for the relay's tick). */
+  private signal: TurnSignal = NO_SIGNAL;
+  private signalLit = false;
+  /** The horn can sound again from this time on the clock. */
+  private hornAfter = 0;
   /** The body's lean out of a turn and its nose dip under braking (radians), for the feel of weight. */
   private lean = 0;
   private dip = 0;
@@ -418,7 +429,7 @@ export class DriveMode {
         `<button type="button" data-car="${c.kind}" title="${c.name}: ${c.about} (key ${i + 1})"><span aria-hidden="true">${c.emoji}</span>${c.name}</button>`).join('')}</div>
       <button type="button" class="drive-again" hidden>Drive again</button>
       <div class="drive-modes"><button type="button" class="drive-mode"></button><button type="button" class="drive-mode"></button></div>
-      <div class="drive-hint">W A S D or arrow keys · Space to drift · M for sound · Esc to stop</div>
+      <div class="drive-hint">W A S D or arrow keys · Space to drift · H to honk · M for sound · Esc to stop</div>
       <button type="button" class="drive-stop">Stop driving</button>`;
     // On touch screens: pedals and steering along the bottom (kept outside the panel so they can sit there).
     this.pad = document.createElement('div');
@@ -520,6 +531,8 @@ export class DriveMode {
     this.sound.scrape(0);
     this.quiet();
     this.steerNow = this.lean = this.dip = this.droop = 0;
+    this.signal = NO_SIGNAL;
+    this.signalLit = false;
     this.settleSprings();
     this.wheelTurn = STILL_WHEELS;
     this.camera.fov = this.usualFov;
@@ -654,8 +667,15 @@ export class DriveMode {
     this.placeCar();
     this.scrapeAlong(dt);
     this.chat(dt);
+    // The turn signal blinks as you steer round a corner (not in a drift), with the relay's tick.
+    const drifting = !!input.handbrake || Math.abs(this.car.drift ?? 0) > 0.2;
+    this.signal = nextSignal(this.signal, steer, this.car.speed, drifting, dt);
+    const lit = this.signal.side !== 0 && blinkLit(this.clock);
+    if (lit !== this.signalLit) { if (this.signal.side !== 0 || this.signalLit) this.sound.signalTick(lit); this.signalLit = lit; }
+    // The brake lights glow while braking (not once you're backing up), the reversing lamps while backing up.
+    const reversing = this.car.speed < -0.3;
     this.lights.update(this.mesh, this.lamps, this.car.x, this.height, this.car.z, this.car.heading, this.ends.front, this.night,
-      input.pedal < 0 || !!input.handbrake, (gx, gz) => this.groundAt(gx, gz));
+      (input.pedal < 0 && !reversing) || !!input.handbrake, (gx, gz) => this.groundAt(gx, gz), reversing, this.signal, lit);
     this.leaveTyreMarks();
     this.kickUpPuffs(dt, onRoad);
     this.smokeFromBonnet(dt);
@@ -706,6 +726,7 @@ export class DriveMode {
       // Y cycles through the games, like the buttons: never mid-ride or mid-run.
       if (action === 'freeDrive' && this.canPickCar()) this.play(GAMES[(GAMES.indexOf(this.game) + 1) % GAMES.length]);
       if (action === 'sound') this.toggleSound();
+      if (action === 'horn') this.honkHorn();
       if (action === 'nextCar' && this.canPickCar()) {
         const at = CARS.findIndex((c) => c.kind === this.carInfo.kind);
         this.pickCar(CARS[(at + 1) % CARS.length].kind);
@@ -950,7 +971,7 @@ export class DriveMode {
     const { bodyRadius, bodyOffset, strength } = this.carInfo;
     let hit: Push | null = null;
     let tree: Thing | null = null;
-    let hitX = 0, hitZ = 0;
+    let hitX = 0, hitZ = 0, hitAlong = 0;
     this.scraping = 0;
     for (let pass = 0; pass < 2; pass++) {
       for (const along of [bodyOffset, -bodyOffset]) {
@@ -973,9 +994,10 @@ export class DriveMode {
         }
         if (!push) continue;
         car = { ...car, x: car.x + push.dx, z: car.z + push.dz };
-        if (vehicle?.car !== undefined) car = this.shove(car, push, vehicle, vehicle.car);
+        if (vehicle?.car !== undefined) car = this.shove(car, push, vehicle, vehicle.car, along);
         else {
           hit = push;
+          hitAlong = along;
           hitX = cx - push.nx * bodyRadius;
           hitZ = cz - push.nz * bodyRadius;
           if (vehicle) this.honkFromBus(vehicle);
@@ -983,7 +1005,10 @@ export class DriveMode {
       }
     }
     if (!hit) return car;
-    const after = bump(car, hit.nx, hit.nz);
+    const bounced = bump(car, hit.nx, hit.nz);
+    // Caught off the middle (clipping a corner), the car spins round as well.
+    const spin = THREE.MathUtils.clamp((car.spin ?? 0) + spinFromKnock(car.heading, hit.nx, hit.nz, car.speed - bounced.speed, hitAlong), -MOST_SPIN, MOST_SPIN);
+    const after: CarState = spin === 0 ? bounced : { ...bounced, spin };
     const jolt = Math.min(1, Math.abs(car.speed - after.speed) / 12);
     this.shake = Math.max(this.shake, jolt);
     this.sound.bump(jolt);
@@ -999,8 +1024,12 @@ export class DriveMode {
     return after;
   }
 
-  /** You hit a made-up traffic car: it's shoved and spun; you lose some speed, less in a heavier car. */
-  private shove(car: CarState, push: Push, vehicle: VehicleCircle, which: number): CarState {
+  /**
+   * You hit a made-up traffic car: it's shoved and spun, and so are you, the way the crash pushes
+   * you (a heavier car loses less and is pushed less), sliding aside and, caught off your middle
+   * (`along` metres in front of it), spinning.
+   */
+  private shove(car: CarState, push: Push, vehicle: VehicleCircle, which: number, along: number): CarState {
     const crash = crashInto(car, this.carInfo.weight, push.nx, push.nz, vehicle.mx, vehicle.mz);
     if (crash.vx === 0 && crash.vz === 0) return car;
     this.reactive?.()?.shove(which, crash);
@@ -1009,7 +1038,10 @@ export class DriveMode {
     this.sound.bump(jolt);
     this.hurt(push.nx, push.nz, car.heading, jolt, 'bumpCar');
     this.squashBy(push.nx, push.nz, car.heading, jolt);
-    return { ...car, speed: crash.speed };
+    if (!crash.you) return { ...car, speed: crash.speed };
+    const spin = THREE.MathUtils.clamp((car.spin ?? 0) + spinFromKnock(car.heading, push.nx, push.nz, crash.you.lost, along), -MOST_SPIN, MOST_SPIN);
+    const slid = slideAt(car, crash.you.vx, crash.you.vz);
+    return spin === 0 ? slid : { ...slid, spin };
   }
 
   /** Buses don't budge, but they let you know about it. */
@@ -1498,6 +1530,31 @@ export class DriveMode {
     this.sound.babble(shout.line.split(/\s+/).length, shout.near ? 1.1 : 1.0, 0.06);
   }
 
+  /**
+   * Honks the horn (each car has its own), and someone out walking close by says something
+   * about it, now and then.
+   */
+  private honkHorn(): void {
+    if (this.clock < this.hornAfter) return;
+    this.hornAfter = this.clock + HORN_EVERY;
+    this.sound.honk(HORN_PITCH[this.carInfo.kind], 1, false);
+    const people = this.reactive?.()?.peopleSpots;
+    if (!people || this.clock - this.shoutedAt < SHOUT_EVERY) return;
+    let nearest = -1, away = HORN_HEARD_WITHIN;
+    for (let i = 0; i * 5 < people.length; i++) {
+      if (people[i * 5 + 4] <= 0) continue;
+      const d = Math.hypot(people[i * 5] - this.car.x, people[i * 5 + 2] - this.car.z);
+      if (d < away) { away = d; nearest = i; }
+    }
+    if (nearest < 0) return;
+    const line = HONKED[Math.floor(Math.random() * HONKED.length) % HONKED.length];
+    this.shoutedAt = this.clock;
+    this.caller = nearest;
+    const o = nearest * 5;
+    this.streetBubble.say('🙉', line, this.clock, people[o], people[o + 1] + BUBBLE_OVER_WALKER, people[o + 2]);
+    this.sound.babble(line.split(/\s+/).length, 1.1, 0.06);
+  }
+
   /** Nobody's talking: the passenger's gone and the bubbles are down. */
   private quiet(): void {
     this.chatter.leave();
@@ -1700,6 +1757,8 @@ export class DriveMode {
       if (down) this.stop();
     } else if (e.code === 'KeyM') {
       if (down && !e.repeat) this.toggleSound();
+    } else if (e.code === 'KeyH') {
+      if (down) this.honkHorn();
     } else if (KEYS[e.code]) {
       this.held[KEYS[e.code]] = down;
     } else if (CAR_KEYS[e.code] && this.canPickCar()) {
