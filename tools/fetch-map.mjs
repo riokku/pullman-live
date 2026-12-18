@@ -118,6 +118,11 @@ const ROAD_KINDS = {
  * yards and utility sites; most say nothing about their type, so they're drawn as chain-link,
  * the commonest kind there (a fence that names another type is drawn as a plain fence).
  */
+// Buildings OpenStreetMap still maps that have since been torn down, by OSM way id (decision 0127).
+const DEMOLISHED = new Map([
+  [184798720, 'Johnson Hall, WSU, torn down in 2022 and 2023'],
+]);
+
 const BARRIER_KINDS = { fence: 'chain', wall: 'wall', retaining_wall: 'retaining', hedge: 'hedge' };
 
 /**
@@ -369,7 +374,7 @@ for (const el of osm.elements) {
     const p = toLocal(c.lat, c.lon);
     artworks.push({ x: round(p.x), z: round(p.z), ...artworkKind(tags) });
   }
-  if (tags.building) {
+  if (tags.building && !DEMOLISHED.has(el.id)) {
     const b = { p: flatPoints(el.geometry), h: round(buildingHeight(tags, footprintArea(el.geometry))), k: tags.building };
     if (tags.name) b.n = tags.name;
     if (tags['building:colour']) b.c = tags['building:colour'];
