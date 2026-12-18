@@ -132,6 +132,8 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Food Quality Building', model: 'models/landmarks/food_quality_building.glb', x: 1700.19, z: -171.84, rotationDegrees: 0 },
   { name: 'Thermal Fluids Research Lab', model: 'models/landmarks/thermal_fluids_lab.glb', x: 497.83, z: 67.35, rotationDegrees: 0 },
   { name: 'Johnson Hall', model: 'models/landmarks/johnson_hall.glb', x: 1467.72, z: -44.46, rotationDegrees: 0 },
+  // Not in OpenStreetMap yet: its outline is added in tools/fetch-map.mjs (decision 0127).
+  { name: 'USDA-ARS Plant Bioscience Research Building', model: 'models/landmarks/ars_plant_bioscience.glb', x: 1473.75, z: -90.25, rotationDegrees: 0 },
   { name: 'Heald Hall', model: 'models/landmarks/heald_hall.glb', x: 832.73, z: 163.99, rotationDegrees: 0 },
   { name: 'Hulbert Hall', model: 'models/landmarks/hulbert_hall.glb', x: 1666.83, z: -56.7, rotationDegrees: 0 },
   { name: 'Institute for Shock Physics', model: 'models/landmarks/shock_physics.glb', x: 1093.3, z: 255.45, rotationDegrees: 0 },
