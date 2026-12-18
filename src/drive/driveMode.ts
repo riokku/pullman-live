@@ -23,6 +23,7 @@ import { keptAfter, meet, PROPS } from './smashables';
 import { carOf, CARS, type CarInfo, type CarKind } from './cars';
 import { carParts, carShape, type CarParts } from './carShapes';
 import { CAR_MODELS, loadCarModel } from './carModels';
+import { DriftPops, exhaustRate, SpeedStreaks, tailpipe } from './exhaust';
 import { Riders } from './riders';
 import type { Seats } from '../carKit';
 import { paintedFinish } from '../storybook';
@@ -146,6 +147,12 @@ const SMASH_KNOCK = 0.7;
 const BONNET_SMOKE = [3, 10] as const;
 /** Bonnet smoke goes from pale grey to dark as the car gets more battered. */
 const LIGHT_SMOKE = new THREE.Color('#d6d6d6');
+/** Exhaust: pale wisps from a car's tailpipe, darker chugs from the tractor's stack. */
+const EXHAUST = new THREE.Color('#e4e4e4');
+const TRACTOR_EXHAUST = new THREE.Color('#5c5c5c');
+/** A backfire's flame: a hot core and an orange edge. */
+const POP_FLAME = ['#ffd45a', '#ff8a1e'] as const;
+const POP_SMOKE = '#6a6a6a';
 const DARK_SMOKE = new THREE.Color('#3b3b3b');
 /** Bits that fly off in a knock: chips of paint, dark trim and glass. */
 const TRIM = '#2b2b2b';
@@ -264,6 +271,11 @@ export class DriveMode {
   /** Bits thrown off the car in a hard knock. */
   private readonly debris = new Debris();
   private smokeDue = 0;
+  /** Exhaust puffs owed (see `puffExhaust`), when the drift pops, and the wind streaks at full speed. */
+  private exhaustDue = 0;
+  private readonly pops = new DriftPops();
+  private readonly streaks = new SpeedStreaks();
+  private readonly tailpipeAt = new THREE.Vector3();
   /** How far the steering is turned (-1 to 1): it eases towards the keys rather than jumping. */
   private steerNow = 0;
   /** The turn signal going, and whether it was lit last frame (for the relay's tick). */
@@ -493,7 +505,7 @@ export class DriveMode {
     this.active = true;
     this.controls.enabled = false;
     this.controls.autoRotate = false;
-    this.scene.add(this.mesh, this.wheelRig, this.markers.group, this.skids.mesh, this.scuffs.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.sparks.mesh, this.lights.lamps);
+    this.scene.add(this.mesh, this.wheelRig, this.markers.group, this.skids.mesh, this.scuffs.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.sparks.mesh, this.lights.lamps, this.streaks.mesh);
     if (!this.beamAdded) {
       this.scene.add(this.lights.beam, this.lights.beam.target);
       this.beamAdded = true;
@@ -517,7 +529,9 @@ export class DriveMode {
     if (!this.active) return;
     this.active = false;
     this.releaseAll();
-    this.scene.remove(this.mesh, this.wheelRig, this.markers.group, this.skids.mesh, this.scuffs.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.sparks.mesh, this.lights.lamps);
+    this.scene.remove(this.mesh, this.wheelRig, this.markers.group, this.skids.mesh, this.scuffs.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.sparks.mesh, this.lights.lamps, this.streaks.mesh);
+    this.streaks.clear();
+    this.pops.reset();
     this.lights.off();
     if (this.gates) this.scene.remove(this.gates.group);
     this.skids.clear();
@@ -680,6 +694,9 @@ export class DriveMode {
     this.leaveTyreMarks();
     this.kickUpPuffs(dt, onRoad);
     this.smokeFromBonnet(dt);
+    this.puffExhaust(dt, input.pedal);
+    this.popOutOfDrifts(dt);
+    this.streaks.update(this.car.x, this.height, this.car.z, this.car.heading, this.car.speed, this.carInfo.handling.topSpeed, dt);
     this.puffs.update(dt);
     this.spray.update(dt);
     this.debris.update(dt, (gx, gz) => this.groundAt(gx, gz));
@@ -1636,6 +1653,61 @@ export class DriveMode {
         x: at.x + (Math.random() - 0.5) * 0.4, y: at.y + 0.05, z: at.z + (Math.random() - 0.5) * 0.4,
         vx: (Math.random() - 0.5) * 0.5, vy: 2.6 + Math.random() * 1.2, vz: (Math.random() - 0.5) * 0.5,
         size: 0.45 + 0.4 * smoke + Math.random() * 0.25, life: 1.1 + 0.4 * smoke, colour,
+      });
+    }
+  }
+
+  /** Where the exhaust comes out, in the world, as the car sits this frame. */
+  private exhaustSpot(): THREE.Vector3 {
+    this.mesh.updateMatrixWorld();
+    return this.mesh.localToWorld(this.tailpipeAt.set(...tailpipe(this.carInfo.kind, this.ends.back)));
+  }
+
+  /** Little puffs from the tailpipe as you pull away (a trickle ticking over); the tractor chugs dark puffs from its stack. */
+  private puffExhaust(dt: number, pedal: number): void {
+    if (this.air.flying) return;
+    const tractor = this.carInfo.kind === 'tractor';
+    // Never a burst of catch-up puffs after a slow frame.
+    this.exhaustDue = Math.min(2, this.exhaustDue + exhaustRate(pedal, this.car.speed, this.carInfo.handling.topSpeed, tractor) * dt);
+    if (this.exhaustDue < 1) return;
+    const at = this.exhaustSpot();
+    const fx = Math.sin(this.car.heading), fz = Math.cos(this.car.heading);
+    // Drawn see-through and unlit, like the bonnet smoke, and dimmed by night.
+    const colour = this.smokeTint.copy(tractor ? TRACTOR_EXHAUST : EXHAUST).lerp(NIGHT_SPRAY, this.night * 0.5);
+    for (; this.exhaustDue >= 1; this.exhaustDue--) {
+      // Blown back out of the pipe (up, out of the tractor's stack), carried a little with the car.
+      const out = tractor ? 0.3 : 1.6;
+      this.spray.add({
+        x: at.x + (Math.random() - 0.5) * 0.1, y: at.y, z: at.z + (Math.random() - 0.5) * 0.1,
+        vx: fx * (this.car.speed * 0.5 - out) + (Math.random() - 0.5) * 0.4,
+        vy: (tractor ? 2.2 : 0.35) + Math.random() * 0.4,
+        vz: fz * (this.car.speed * 0.5 - out) + (Math.random() - 0.5) * 0.4,
+        size: (tractor ? 0.5 : 0.32) + Math.random() * 0.18, life: tractor ? 1.1 : 0.8, colour,
+      });
+    }
+  }
+
+  /** A fiery pop from the exhaust now and then through a big drift, and two as you straighten out of it. */
+  private popOutOfDrifts(dt: number): void {
+    const pops = this.air.flying ? 0 : this.pops.update(this.car.drift ?? 0, this.car.speed, dt);
+    if (pops === 0) return;
+    const at = this.exhaustSpot();
+    const fx = Math.sin(this.car.heading), fz = Math.cos(this.car.heading);
+    const back = this.carInfo.kind === 'tractor' ? 0 : 1;
+    for (let pop = 0; pop < pops; pop++) {
+      this.sound.backfire(1, pop * 0.14);
+      for (let i = 0; i < 5; i++) {
+        // A quick burst of flame out of the pipe (unlit, so it glows), then a dark puff.
+        this.spray.add({
+          x: at.x - fx * back * 0.25 * i, y: at.y + 0.05 * i, z: at.z - fz * back * 0.25 * i,
+          vx: -fx * back * 5 + (Math.random() - 0.5), vy: 0.6 + (1 - back) * 3, vz: -fz * back * 5 + (Math.random() - 0.5),
+          size: 0.6 + Math.random() * 0.3 - i * 0.06 + pop * 0.15, life: 0.18 + 0.05 * i, colour: POP_FLAME[i % 2],
+        });
+      }
+      this.puffs.add({
+        x: at.x, y: at.y + 0.1, z: at.z,
+        vx: -fx * back * 2, vy: 0.8, vz: -fz * back * 2,
+        size: 0.7 + Math.random() * 0.3, life: 0.7, colour: POP_SMOKE,
       });
     }
   }

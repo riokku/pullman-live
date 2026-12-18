@@ -321,6 +321,25 @@ export class DriveSound {
     }
   }
 
+  /** An exhaust backfire, `delay` seconds from now: a sharp crack over a low thump. */
+  backfire(loudness = 1, delay = 0): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime + delay;
+    const crack = ctx.createBufferSource();
+    crack.buffer = this.noiseBuffer(ctx);
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = 1300;
+    band.Q.value = 0.8;
+    crack.connect(band);
+    this.envelope(crack, t, 0.07, 0.6 * loudness, band);
+    const thump = ctx.createOscillator();
+    thump.frequency.setValueAtTime(150, t);
+    thump.frequency.exponentialRampToValueAtTime(50, t + 0.1);
+    this.envelope(thump, t, 0.13, 0.5 * loudness);
+  }
+
   /** The turn signal's relay: a soft tick as it lights (`on`) and a lower tock as it goes out. */
   signalTick(on: boolean): void {
     const ctx = this.ctx;
