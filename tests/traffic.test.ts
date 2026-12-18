@@ -39,6 +39,13 @@ describe('how traffic reacts to the car you drive', () => {
     expect(reactTo(car, player({ x: 3, z: 20, heading: Math.PI, speed: 3 })).aside).toBe(0);
   });
 
+  it('leaves you alone when you pass in your own lane, but not when you swerve into its lane', () => {
+    // Both keeping right: about 4.4 m apart, middle to middle.
+    expect(reactTo(car, player({ x: 4.4, z: 20, heading: Math.PI, speed: 20 })).aside).toBe(0);
+    // Heading across into its lane as you come.
+    expect(reactTo(car, player({ x: 4.4, z: 20, heading: Math.PI + 0.2, speed: 20 })).aside).toBeGreaterThan(0);
+  });
+
   it('honks when you scrape past fast', () => {
     expect(reactTo(car, player({ x: 2.5, z: 0, heading: Math.PI, speed: 15 })).honk).toBe('close');
     expect(reactTo(car, player({ x: 2.5, z: 0, heading: Math.PI, speed: 5 })).honk).toBeNull();

@@ -81,11 +81,11 @@ export class DriftPops {
 }
 
 /** Wind streaks start at this share of the car's top speed and are full by... */
-const STREAKS_FROM = 0.75;
+const STREAKS_FROM = 0.8;
 /** ...this much more of it. */
-const STREAKS_OVER = 0.17;
+const STREAKS_OVER = 0.15;
 /** How thick a streak is (metres): thick enough to see from the camera behind the car. */
-const STREAK_THICK = 0.1;
+const STREAK_THICK = 0.07;
 
 /** How strong the wind streaks are (0 to 1) at `speed` (m/s, forwards only) for a car with this `topSpeed`. */
 export function streakStrength(speed: number, topSpeed: number): number {
@@ -93,7 +93,7 @@ export function streakStrength(speed: number, topSpeed: number): number {
 }
 
 /** How many wind streaks there are, at most. */
-export const STREAKS = 48;
+export const STREAKS = 30;
 /** They come from this far ahead of the car (metres) and go this far behind it (past the camera). */
 const STREAK_AHEAD = 24;
 const STREAK_BEHIND = -12;
@@ -103,7 +103,7 @@ const STREAK_RUSH = 1.3;
 const STREAK_LENGTH = 1;
 const STREAK_STRETCH = 0.12;
 /** The most see-through they get (at full strength). */
-const STREAK_OPACITY = 0.75;
+const STREAK_OPACITY = 0.4;
 
 /** Whether the device asks for less motion: then there are no wind streaks. */
 function reduceMotion(): boolean {
