@@ -2,7 +2,7 @@
 
 ## Context
 
-The Plant Biosciences Building was painted in an early batch from a rough block model. It is WSU's Plant Sciences Building, opened in 2020, on the east side of campus north of where Johnson Hall stood, joined at its north-west corner to the Biotechnology/Life Sciences Building. WSU's photos of it, its design drawings and the 2024 lidar survey show the real building. After Goertzen Hall (decision 0108), it was the next landmark with good photos to rebuild.
+The Plant Biosciences Building was painted in an early batch from a rough block model. It is WSU's Plant Sciences Building, opened in 2020, on the east side of campus north of Johnson Hall, joined at its north-west corner to the Biotechnology/Life Sciences Building. WSU's photos of it, its design drawings and the 2024 lidar survey show the real building. After Goertzen Hall (decision 0108), it was the next landmark with good photos to rebuild.
 
 WSU's photos of its older neighbour by Stadium Way, the Vogel Plant BioSciences Building, have a similar name. That one, with its silver panels and louvred plant room, is a different landmark and gets its own rebuild.
 
