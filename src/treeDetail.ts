@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { patchShader } from './shaderPatch';
 import { swayTrees } from './treeSway';
-import { bareInWinter, bareShadows } from './bareTrees';
+import { bareBranchesFor, bareCrowns } from './bareTrees';
+import { bareCrown, type LeafyKind } from './bareBranches';
 import { paintedFinish } from './storybook';
 import type { TreeKind } from './treeKinds';
 import type { TreeCrowns, TreeShape } from './trees';
@@ -72,12 +73,13 @@ export class TreeDetail {
       drawTreesOnly(material, 'near');
       swayTrees(material);
     }
-    bareInWinter(leafyCrownMaterial);
+    bareCrowns(leafyCrownMaterial);
     for (const trees of forest) {
       const shape = shapes[trees.kind];
       if (!shape || !trees.spots.length) continue;
       const crowns = new THREE.InstancedMesh(shape.crown, trees.leafy ? leafyCrownMaterial : crownMaterial, trees.spots.length);
-      if (trees.leafy) bareShadows(crowns);
+      // Bare branches close up cast their shadows, as real bare trees do.
+      if (trees.leafy) bareBranchesFor(crowns, bareCrown(trees.kind as LeafyKind, shape, 'near'));
       const trunks = new THREE.InstancedMesh(shape.trunk, trunkMaterial, trees.spots.length);
       crowns.name = `${trees.kind}-crowns-near`;
       trunks.name = `${trees.kind}-trunks-near`;

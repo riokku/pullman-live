@@ -2,10 +2,12 @@ import * as THREE from 'three';
 import type { GroundPainter } from './ground';
 import { seededRandom } from './random';
 import { LEAFY, TREE_KINDS, type TreeKind } from './treeKinds';
+import type { LeafyKind } from './bareBranches';
 import { paintedFinish } from './storybook';
 import { drawTreesOnly, TreeDetail } from './treeDetail';
 import { swayTrees } from './treeSway';
-import { bareInWinter, bareShadows } from './bareTrees';
+import { bareBranchesFor, bareCrowns, bareShadows, forgetBare } from './bareTrees';
+import { bareCrown } from './bareBranches';
 import type { TreeModels } from './treeModels';
 
 /** Where one tree stands (x, z on the ground at height y) and how big it is. */
@@ -92,13 +94,16 @@ export function plantTrees(spots: TreeSpot[], kindOf: (tree: TreeSpot) => TreeKi
     drawTreesOnly(material, 'far');
     swayTrees(material);
   }
-  bareInWinter(leafyCrownMaterial);
+  bareCrowns(leafyCrownMaterial);
   const kinds = TREE_KINDS.map((kind) => {
     const trees = kept.filter((t) => kindOf(t) === kind);
     const shape = standInShape(kind);
     const crowns = new THREE.InstancedMesh(shape.crown, LEAFY[kind] ? leafyCrownMaterial : crownMaterial, trees.length);
     const trunks = new THREE.InstancedMesh(shape.trunk, trunkMaterial, trees.length);
-    if (LEAFY[kind]) bareShadows(crowns);
+    if (LEAFY[kind]) {
+      bareShadows(crowns);
+      bareBranchesFor(crowns, bareCrown(kind as LeafyKind, shape, 'far'));
+    }
     crowns.name = `${kind}-crowns`;
     trunks.name = `${kind}-trunks`;
     group.add(crowns, trunks);
@@ -131,10 +136,12 @@ export function reshapeTrees(forest: Forest, models: TreeModels): void {
     if (!shape) continue;
     // (A far shape is the near one's size, so both are placed the same way.)
     const drawn = models.far[trees.kind] ?? shape;
-    trees.crowns.geometry.dispose();
+    if (trees.leafy) forgetBare(trees.crowns);
+    else trees.crowns.geometry.dispose();
     trees.trunks.geometry.dispose();
     trees.crowns.geometry = drawn.crown;
     trees.trunks.geometry = drawn.trunk;
+    if (trees.leafy) bareBranchesFor(trees.crowns, bareCrown(trees.kind as LeafyKind, drawn, 'far'));
     placeTrees(trees, shape);
   }
   const withFar = forest.kinds.filter((trees) => models.far[trees.kind]);
