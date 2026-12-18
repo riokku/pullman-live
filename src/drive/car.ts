@@ -30,6 +30,12 @@ export interface CarState {
    * to get turning (see `steerLag`): it catches up with the steering rather than snapping to it.
    */
   yawRate?: number;
+  /**
+   * How fast a knock has set the car spinning (radians per second; + swings the nose to its
+   * left, the way heading grows). The nose spins round while the car slides on the way it was
+   * going, until the tyres grip and the spin fades (see `spinFromKnock`).
+   */
+  spin?: number;
 }
 
 export interface CarInput {
@@ -71,6 +77,13 @@ const SCRUB = 0.3;
  * this much at this speed (m/s) and above, less when slower, so parking isn't slippery.
  */
 const SLIPS_FROM = 12;
+/** A spin from a knock fades this fast (per second) on a dry road, slower on a slippery one... */
+const SPIN_FADE = 2.4;
+/** ...and stops once slower than this (radians per second). */
+const SPIN_STOPS = 0.05;
+/** Spinning scrubs off speed: this share per second at a fast spin (`FAST_SPIN` and up). */
+const SPIN_SCRUB = 0.7;
+const FAST_SPIN = 4;
 
 /**
  * Moves the car on by `dt` seconds, driving like `handling`, on a road whose
@@ -129,21 +142,25 @@ export function stepCar(car: CarState, input: CarInput, dt: number, onRoad: bool
     if (Math.abs(yawRate) < 1e-4) yawRate = 0;
     turn = yawRate * dt;
   }
-  const heading = car.heading - turn;
+  // A knock's spin swings the nose round while the car slides on the way it was going.
+  const spin = fadeSpin(car.spin ?? 0, grip, dt);
+  const heading = car.heading - turn + spin * dt;
 
   // Drifting: while sliding, the way the car moves lags behind its nose; once
   // the tyres grip again it pulls back in line.
-  let drift = car.drift ?? 0;
+  let drift = (car.drift ?? 0) + spin * dt;
   if (sliding) {
     drift = clamp((drift - turn) * Math.exp(-DRIFT_FOLLOW * grip * dt), -MOST_DRIFT, MOST_DRIFT);
   } else {
     // On a slippery road part of the turn becomes a slide, and the tyres take longer to pull it straight.
     const slip = (1 - grip) * Math.min(1, Math.abs(speed) / SLIPS_FROM);
-    drift = clamp((drift - turn * slip) * Math.exp(-REGRIP * grip * dt), -MOST_DRIFT, MOST_DRIFT);
+    // While the car spins from a knock the tyres hardly hold, so it slides on the way it was going.
+    drift = clamp((drift - turn * slip) * Math.exp(-REGRIP * grip * dt / (1 + Math.abs(spin))), -MOST_DRIFT, MOST_DRIFT);
     // A last sliver of slide snaps straight, unless you're steering into a slide right now.
     if ((Math.abs(drift) < 0.02 && turn * slip === 0) || Math.abs(speed) < 1) drift = 0;
   }
   if (drift !== 0) speed = Math.sign(speed) * Math.max(0, Math.abs(speed) * (1 - SCRUB * Math.abs(Math.sin(drift)) * dt));
+  if (spin !== 0) speed *= 1 - SPIN_SCRUB * Math.min(1, Math.abs(spin) / FAST_SPIN) * dt;
   const moving = heading - drift;
 
   const next: CarState = {
@@ -155,6 +172,53 @@ export function stepCar(car: CarState, input: CarInput, dt: number, onRoad: bool
   if (drift !== 0) next.drift = drift;
   if (pushing > 0) next.pushing = pushing;
   if (yawRate !== 0) next.yawRate = yawRate;
+  if (spin !== 0) next.spin = spin;
+  return next;
+}
+
+/** A spin fades as the tyres grip (slower on a slippery road), and stops once it's slow. */
+function fadeSpin(spin: number, grip: number, dt: number): number {
+  if (spin === 0) return 0;
+  const faded = spin * Math.exp(-SPIN_FADE * (0.4 + 0.6 * grip) * dt);
+  return Math.abs(faded) < SPIN_STOPS ? 0 : faded;
+}
+
+/** A knock spins the car this fast (radians per second) for every m/s of speed it costs, per metre off its middle, fully sideways... */
+const SPIN_PER_KNOCK = 0.42;
+/** ...when it costs at least this much speed (m/s): softer knocks don't spin it... */
+const SPINS_FROM = 2.5;
+/** ...and at most this fast. */
+export const MOST_SPIN = 6;
+
+/**
+ * How fast a knock sets the car spinning (radians per second; + swings its nose to its left).
+ * The knock pushes along (nx, nz), costs the car `impact` m/s, and lands `along` metres in front
+ * of the car's middle (behind, if negative). A knock straight on the nose or tail doesn't spin it;
+ * one that catches a corner at an angle does, more the further it is from the middle.
+ */
+export function spinFromKnock(heading: number, nx: number, nz: number, impact: number, along: number): number {
+  if (Math.abs(impact) < SPINS_FROM) return 0;
+  // How much of the push is sideways, towards the car's left (+) or right (-).
+  const sideways = nx * Math.cos(heading) - nz * Math.sin(heading);
+  return clamp(SPIN_PER_KNOCK * Math.abs(impact) * along * sideways, -MOST_SPIN, MOST_SPIN);
+}
+
+/**
+ * The car moving at (vx, vz) on the map after being shoved, facing the way it was: it slides
+ * the way it was pushed, as in a drift, rather than going straight on where its nose points.
+ */
+export function slideAt(car: CarState, vx: number, vz: number): CarState {
+  const fast = Math.hypot(vx, vz);
+  const next: CarState = { x: car.x, z: car.z, heading: car.heading, speed: car.speed };
+  if (car.spin) next.spin = car.spin;
+  if (car.yawRate) next.yawRate = car.yawRate;
+  if (fast < 0.5) { next.speed = 0; return next; }
+  const going = Math.atan2(vx, vz);
+  // Rolling backwards counts as reversing, sliding the other way from the tail.
+  const backwards = Math.abs(angleBetween(car.heading, going)) > Math.PI / 2;
+  next.speed = backwards ? -fast : fast;
+  const drift = clamp(angleBetween(backwards ? going + Math.PI : going, car.heading), -MOST_DRIFT, MOST_DRIFT);
+  if (Math.abs(drift) > 0.01) next.drift = drift;
   return next;
 }
 
@@ -183,8 +247,10 @@ const AIR_TURN = 0.8;
  */
 export function glide(car: CarState, steer: number, dt: number): CarState {
   const turn = clamp(steer, -1, 1) * AIR_TURN * Math.sign(car.speed || 1) * dt;
-  const heading = car.heading - turn;
-  const drift = clamp((car.drift ?? 0) - turn, -MOST_DRIFT, MOST_DRIFT);
+  // A spin carries on through the air: no tyres touch the ground to stop it.
+  const spin = car.spin ?? 0;
+  const heading = car.heading - turn + spin * dt;
+  const drift = clamp((car.drift ?? 0) - turn + spin * dt, -MOST_DRIFT, MOST_DRIFT);
   const moving = heading - drift;
   const next: CarState = {
     x: car.x + Math.sin(moving) * car.speed * dt,
@@ -193,6 +259,7 @@ export function glide(car: CarState, steer: number, dt: number): CarState {
     speed: car.speed,
   };
   if (drift !== 0) next.drift = drift;
+  if (spin !== 0) next.spin = spin;
   return next;
 }
 
