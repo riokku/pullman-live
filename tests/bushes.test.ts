@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BUSH_COLOURS, bushSpots, evergreenShape, plantBushes, shrubShape } from '../src/bushes';
+import { setBare } from '../src/bareTrees';
 import type { GroundPainter } from '../src/ground';
 // @ts-expect-error: plain JavaScript build tool, no type declarations
 import { bushSpacing, findBushes } from '../tools/bushes.mjs';
@@ -143,5 +144,16 @@ describe('plantBushes', () => {
   it('keeps no more than a device can draw', () => {
     const { kinds } = plantBushes(spots, ground, 2);
     expect(kinds.reduce((n, k) => n + k.crowns.count, 0)).toBe(2);
+  });
+
+  it('swaps the leafy bushes for bare stems in winter, and leaves the evergreens be', () => {
+    const { kinds } = plantBushes(spots, ground, 100);
+    const [leafy, evergreen] = kinds.map((k) => k.crowns.geometry);
+    setBare(true);
+    expect(kinds[0].crowns.geometry).not.toBe(leafy);
+    expect(kinds[0].crowns.geometry.getAttribute('bareHaze')).toBeDefined();
+    expect(kinds[1].crowns.geometry).toBe(evergreen);
+    setBare(false);
+    expect(kinds[0].crowns.geometry).toBe(leafy);
   });
 });

@@ -9,7 +9,7 @@ import { patchShader } from './shaderPatch';
  * branches: the purple-grey haze bare woods make from a distance. The evergreens stay as they
  * are. Bare crowns cast no shadow far off; close up, the branches do.
  *
- * The leafy bushes still use the older look: thin branch lines drawn across the bush.
+ * The leafy bushes go bare the same way, with a clump of stems (decision 0130).
  */
 const BARE = { value: 0 };
 
@@ -67,8 +67,8 @@ const HAZE_FULL = 750;
  * are drawn solid, and the outline marked as haze (`bareHaze` 1) as a sparse stipple that
  * fades in with distance.
  */
-export function bareCrowns(material: THREE.Material): void {
-  patchShader(material, 'bare-crowns', (shader) => {
+export function bareCrowns(material: THREE.Material, haze: { from: number; full: number } = { from: HAZE_FROM, full: HAZE_FULL }): void {
+  patchShader(material, `bare-crowns-${haze.from}-${haze.full}`, (shader) => {
     shader.uniforms.uBare = BARE;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float bareHaze;\nvarying float vBareHaze;')
@@ -77,7 +77,7 @@ export function bareCrowns(material: THREE.Material): void {
       .replace('#include <common>', '#include <common>\nuniform float uBare;\nvarying float vBareHaze;')
       .replace('#include <color_fragment>', `#include <color_fragment>
 if (uBare > 0.5 && vBareHaze > 0.5) {
-  float coverage = ${FAR_COVERAGE} * smoothstep(${HAZE_FROM}.0, ${HAZE_FULL}.0, length(vViewPosition));
+  float coverage = ${FAR_COVERAGE} * smoothstep(${haze.from.toFixed(1)}, ${haze.full.toFixed(1)}, length(vViewPosition));
   float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   if (dither >= coverage) discard;
   diffuseColor.rgb *= 0.95;
@@ -85,36 +85,6 @@ if (uBare > 0.5 && vBareHaze > 0.5) {
   });
 }
 
-
-/** Lets the leafy bushes drawn with `material` go bare in winter: thin branch lines across each bush. */
-export function bareInWinter(material: THREE.Material): void {
-  patchShader(material, 'bare-trees', (shader) => {
-    shader.uniforms.uBare = BARE;
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vTwig;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTwig = position;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uBare;\nvarying vec3 vTwig;')
-      .replace('#include <color_fragment>', `#include <color_fragment>
-if (uBare > 0.5) {
-  // Two fans of wavy sheets round the crown's upright middle: where they cross a face they draw
-  // branches that rise and spread outward, like a bare maple's.
-  vec3 p = vTwig;
-  float r = length(p.xz);
-  float around = atan(p.z, p.x);
-  float a = abs(sin(around * 7.0 + sin(p.y * 0.9 + r * 0.7) * 1.1 + r * 0.45));
-  float b = abs(sin(around * 12.0 - r * 0.8 + sin(p.y * 1.6 - r) * 1.3));
-  float twig = min(a, b * 1.15);
-  float line = 1.0 - smoothstep(0.04, 0.24, twig);
-  // Too small to see as lines: a sparse, even stipple instead.
-  float far = smoothstep(0.3, 0.75, fwidth(twig));
-  float coverage = mix(line, ${FAR_COVERAGE}, far);
-  float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-  if (dither >= coverage) discard;
-  diffuseColor.rgb *= mix(0.78, 1.0, far);
-}`);
-  });
-}
 
 const bareDepth = new THREE.MeshDepthMaterial();
 patchShader(bareDepth, 'bare-trees-depth', (shader) => {

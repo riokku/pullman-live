@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { describe, expect, it } from 'vitest';
-import { bareCrown, type LeafyKind } from '../src/bareBranches';
+import { bareCrown, bareShrub, type LeafyKind } from '../src/bareBranches';
+import { shrubHull, shrubShape } from '../src/bushes';
 import { bareBranchesFor, forgetBare, isBare, setBare } from '../src/bareTrees';
 import { TREE_MODELS_URL, treeShapes, type TreeModels } from '../src/treeModels';
 import { standInShape, type TreeShape } from '../src/trees';
@@ -122,5 +123,37 @@ describe('bare winter branches', () => {
     setBare(true);
     expect(mesh.geometry).toBe(leafy);
     setBare(false);
+  });
+});
+
+describe('bare winter bushes', () => {
+  const hull = shrubHull();
+  const bush = bareShrub(hull);
+
+  it('stays cheap: there are tens of thousands of bushes', () => {
+    expect(triangles(bush)).toBeGreaterThan(80);
+    expect(triangles(bush)).toBeLessThanOrEqual(150);
+    // The far haze is a simpler outline than the leafy bush itself.
+    expect(triangles(hull)).toBeLessThan(triangles(shrubShape()));
+  });
+
+  it('springs from the ground and stays within the bush', () => {
+    const points = branchPoints(bush);
+    expect(Math.min(...points.map((p) => p.y))).toBeLessThan(0.02);
+    for (const p of points) {
+      expect(p.y).toBeGreaterThanOrEqual(-0.05);
+      expect(p.length()).toBeLessThan(1.05);
+    }
+    // Wide as well as tall, like the leafy bush it stands in for.
+    const box = new THREE.Box3().setFromPoints(points);
+    expect(box.max.x - box.min.x).toBeGreaterThan(1.3);
+    expect(box.max.y).toBeGreaterThan(0.85);
+  });
+
+  it('marks only the outline as haze', () => {
+    const haze = Array.from(bush.getAttribute('bareHaze').array);
+    const outline = hull.getAttribute('position').count;
+    expect(haze.filter((h) => h === 1).length).toBe(outline);
+    expect(haze.slice(0, haze.length - outline).every((h) => h === 0)).toBe(true);
   });
 });
