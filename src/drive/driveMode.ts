@@ -23,6 +23,8 @@ import { keptAfter, meet, PROPS } from './smashables';
 import { carOf, CARS, type CarInfo, type CarKind } from './cars';
 import { carParts, carShape, type CarParts } from './carShapes';
 import { CAR_MODELS, loadCarModel } from './carModels';
+import { Riders } from './riders';
+import type { Seats } from '../carKit';
 import { paintedFinish } from '../storybook';
 import { RoadTops } from './roadTops';
 import { settleOnWheels, STILL_WHEELS, takeWheels, turnWheels, type Contact, type Wheel, type WheelTurn } from './wheels';
@@ -226,6 +228,14 @@ export class DriveMode {
   private readonly sprayTint = new THREE.Color();
   /** Dents, cracked windows and wear: just for fun, and put right each round. */
   private readonly damage = new CarDamage();
+  /** The car's paint (vertex colours), and its glass, see-through so the people inside show. */
+  private readonly paint: THREE.MeshLambertMaterial;
+  private readonly glass = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false });
+  /** The driver at the wheel and whoever's riding with you (see `riders.ts`). */
+  private readonly riders: Riders;
+  /** How many passengers have got in, so each new one looks different; and the one riding now. */
+  private passengersCarried = 0;
+  private ridingNow: unknown = null;
   /** Bits thrown off the car in a hard knock. */
   private readonly debris = new Debris();
   private smokeDue = 0;
@@ -354,11 +364,13 @@ export class DriveMode {
     private readonly roads: RoadIndex,
     private readonly buildings: BuildingIndex,
   ) {
-    const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const paint = this.paint = new THREE.MeshLambertMaterial({ vertexColors: true });
     // The town's brush strokes, like the traffic and the buses.
     paintedFinish(paint);
-    this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), paint);
+    this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), [paint, this.glass]);
     this.mesh.add(this.damage.cracks);
+    this.riders = new Riders(paint);
+    this.mesh.add(this.riders.group);
     this.mesh.name = 'drive-car';
     this.mesh.castShadow = true;
     this.wheelRig.name = 'drive-car-wheels';
@@ -478,6 +490,7 @@ export class DriveMode {
     this.sound.scrape(0);
     this.quiet();
     this.steerNow = this.lean = this.dip = this.droop = 0;
+    this.riders.settle();
     this.wheelTurn = STILL_WHEELS;
     this.camera.fov = this.usualFov;
     this.camera.updateProjectionMatrix();
@@ -590,6 +603,8 @@ export class DriveMode {
     const onRoad = this.roads.onRoad(this.car.x, this.car.z);
     const next = this.air.flying ? glide(this.car, steer, dt) : stepCar(this.car, input, dt, onRoad, this.carInfo.handling, this.surface.grip);
     this.leanInto(next, dt);
+    this.riders.update(steer, next.speed, dt);
+    this.carryPassenger();
     // The edge of the map is a wall.
     const t = this.terrain;
     const x = THREE.MathUtils.clamp(next.x, t.minX + 20, t.maxX - 20);
@@ -1102,10 +1117,16 @@ export class DriveMode {
     if (body !== shape) shape.dispose();
     this.mesh.geometry.dispose();
     this.mesh.geometry = body;
+    // The glass comes last in the model: drawn with the see-through material.
+    const glassFrom = glassStart(body);
+    body.clearGroups();
+    body.addGroup(0, glassFrom, 0);
+    if (glassFrom < body.getAttribute('position').count) body.addGroup(glassFrom, Infinity, 1);
+    this.riders.seat((body.userData.seats as Seats | undefined) ?? null);
     this.lamps = (body.userData.lamps as LampSpots | undefined) ?? standInLamps(this.ends.front, this.ends.back);
     for (const { mesh } of this.wheelParts) { mesh.geometry.dispose(); this.wheelRig.remove(mesh); }
     this.wheelParts = wheels.map((wheel) => {
-      const mesh = new THREE.Mesh(wheel.geometry, this.mesh.material);
+      const mesh = new THREE.Mesh(wheel.geometry, this.paint);
       mesh.name = wheel.front ? 'front-wheel' : 'back-wheel';
       mesh.castShadow = true;
       mesh.rotation.order = 'YXZ';
@@ -1379,6 +1400,14 @@ export class DriveMode {
     this.sound.babble(shout.line.split(/\s+/).length, shout.near ? 1.1 : 1.0, 0.06);
   }
 
+  /** Shows whoever's riding in the car (each new passenger a different walker), or nobody. */
+  private carryPassenger(): void {
+    const riding = this.shift?.riding ?? null;
+    if (riding && riding !== this.ridingNow) this.passengersCarried++;
+    this.ridingNow = riding;
+    this.riders.carry(riding ? this.passengersCarried : null);
+  }
+
   /** Nobody's talking: the passenger's gone and the bubbles are down. */
   private quiet(): void {
     this.chatter.leave();
@@ -1620,4 +1649,13 @@ function saveChoice(kind: CarKind): void {
 
 function passengers(n: number): string {
   return `${n} ${n === 1 ? 'passenger' : 'passengers'}`;
+}
+
+/** The first corner of a car's glass (see `flattenCar`), or its corner count if it has none. */
+function glassStart(body: THREE.BufferGeometry): number {
+  const glass = body.getAttribute('glass');
+  const count = body.getAttribute('position').count;
+  if (!glass) return count;
+  for (let i = 0; i < count; i++) if (glass.getX(i) > 0) return i;
+  return count;
 }
