@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { swayFrom } from './treeSway';
 import { TREE_KINDS, type TreeKind } from './treeKinds';
 import type { TreeShape } from './trees';
 
@@ -59,7 +60,7 @@ export function fitShape(shape: TreeShape, to: TreeShape): TreeShape {
   const trunk = shape.trunk.clone().scale(1, to.height / shape.height, 1);
   crown.computeVertexNormals();
   trunk.computeVertexNormals();
-  return { crown, trunk, height: to.height, radius: to.radius, crownMiddle: to.crownMiddle };
+  return { crown: swayFrom(crown, to.crownMiddle), trunk, height: to.height, radius: to.radius, crownMiddle: to.crownMiddle };
 }
 
 /**
@@ -104,7 +105,7 @@ export function treeShape(object: THREE.Object3D): TreeShape {
   const p = crown.getAttribute('position');
   let radius = 0;
   for (let i = 0; i < p.count; i++) radius = Math.max(radius, Math.hypot(p.getX(i), p.getZ(i)));
-  return { crown, trunk, height, radius, crownMiddle };
+  return { crown: swayFrom(crown, crownMiddle), trunk, height, radius, crownMiddle };
 }
 
 /**

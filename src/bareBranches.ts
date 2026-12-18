@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { seededRandom } from './random';
 import type { TreeShape } from './trees';
+import { swayFrom } from './treeSway';
 
 /**
  * Bare winter branches for the leafy trees (decision 0129), built in code: the trunk carries
@@ -18,7 +19,7 @@ import type { TreeShape } from './trees';
 export type LeafyKind = 'maple' | 'poplar' | 'cottonwood';
 
 interface Habit {
-  /** How far up the crown the trunk carries on before it gives out (share of the crown's height). */
+  /** How far up the crown the trunk carries on before it gives out (share of the crown's height; see `bareTrunk`). */
   leader: number;
   /** How many limbs, and where along the trunk they start (shares of the crown's height). */
   limbs: number;
@@ -43,13 +44,13 @@ const HABITS: Record<LeafyKind, Habit> = {
 };
 
 /** How thick the parts are (metres across, before the crown is sized to each tree), close up and far off. */
-const THICK: Record<'near' | 'far', { trunk: number; limb: number; branch?: number; twig?: number }> = {
-  near: { trunk: 0.42, limb: 0.24, branch: 0.11, twig: 0.05 },
-  far: { trunk: 0.5, limb: 0.36 },
+const THICK: Record<'near' | 'far', { limb: number; branch?: number; twig?: number }> = {
+  near: { limb: 0.24, branch: 0.11, twig: 0.05 },
+  far: { limb: 0.36 },
 };
 
-/** Bark colours, multiplied by each tree's winter colour: darker and warmer low down, paler out at the twigs. */
-const BARK = { trunk: '#d6b8a4', limb: '#e2cbbd', branch: '#f2e4dc', twig: '#fff6f8' };
+/** Bark colours, multiplied by each tree's winter colour: paler out at the twigs. */
+const BARK = { limb: '#e2cbbd', branch: '#f2e4dc', twig: '#fff6f8' };
 
 /** The bare branches standing in for a leafy kind's crown in winter, close up or far off. */
 export function bareCrown(kind: LeafyKind, shape: TreeShape, detail: 'near' | 'far'): THREE.BufferGeometry {
@@ -63,11 +64,7 @@ export function bareCrown(kind: LeafyKind, shape: TreeShape, detail: 'near' | 'f
   const parts = new Parts();
   const within = (p: THREE.Vector3) => inside(p, reachX, reachZ, bottom, height);
 
-  // The trunk, carrying on from below the crown.
-  const base = new THREE.Vector3(0, bottom - 0.6, 0);
-  const leaderTop = new THREE.Vector3(0, bottom + height * habit.leader, 0);
-  parts.limb(base, leaderTop, thick.trunk, thick.trunk * 0.45, BARK.trunk, near ? 4 : 3, near ? 0.04 : 0, rand);
-
+  // The trunk carries on up the middle (see `bareTrunk`): the limbs spring from it.
   // Far off, just a few chunky limbs: there are tens of thousands of these.
   const limbs = near ? habit.limbs : 3;
   for (let i = 0; i < limbs; i++) {
@@ -105,9 +102,76 @@ export function bareCrown(kind: LeafyKind, shape: TreeShape, detail: 'near' | 'f
     }
   }
   const branches = parts.finish(0);
-  if (near) return branches;
   // Far off, the leafy crown's outline as a faint haze round the branches.
-  return withHaze(branches, shape.crown);
+  return swayFrom(near ? branches : withHaze(branches, shape.crown), shape.crownMiddle);
+}
+
+/**
+ * A leafy tree's trunk in winter: its plain trunk (no limbs: `shape` should be the simple far
+ * shape) carrying on up the middle of the bare crown to where `bareCrown`'s limbs spring from
+ * it, so trunk and branches are one piece. It starts a little inside the trunk's top, as wide
+ * as the trunk there, all round it, and tapers as it climbs.
+ */
+export function bareTrunk(kind: LeafyKind, shape: TreeShape, detail: 'near' | 'far'): THREE.BufferGeometry {
+  const habit = HABITS[kind];
+  const near = detail === 'near';
+  const crown = new THREE.Box3().setFromBufferAttribute(shape.crown.getAttribute('position') as THREE.BufferAttribute);
+  const bottom = shape.crownMiddle + crown.min.y, height = crown.max.y - crown.min.y;
+  const column = trunkTop(shape.trunk);
+  const sides = 6;
+  // As wide as the trunk's top, a touch more so it doesn't show a seam.
+  const across = 2 * column.radius * 1.04;
+  const from = new THREE.Vector3(column.x, column.y - 0.6, column.z);
+  const top = new THREE.Vector3(0, Math.max(bottom + height * habit.leader, from.y + 1), 0);
+  const rand = seededRandom(near ? 41 : 43);
+  const parts = new Parts();
+  // Straight up to the crown, then (close up) bowing a little as it climbs through it.
+  const crownFoot = new THREE.Vector3(0, Math.min(Math.max(bottom, from.y), top.y - 0.5), 0);
+  const waist = across * (1 - 0.55 * ((crownFoot.y - from.y) / (top.y - from.y)));
+  if (crownFoot.y > from.y + 0.01) parts.limb(from, crownFoot, across, waist, column.colour, sides, 0, rand);
+  parts.limb(crownFoot, top, waist, across * 0.45, column.colour, sides, near ? 0.04 : 0, rand);
+  return joined(shape.trunk, parts.finish(0));
+}
+
+/**
+ * Where a plain trunk's column ends: its top, the middle of its top end (trunks lean a
+ * little), how far its corners reach out from that middle, and its bark colour there.
+ */
+function trunkTop(trunk: THREE.BufferGeometry): { x: number; y: number; z: number; radius: number; colour: string } {
+  const p = trunk.getAttribute('position');
+  const c = trunk.getAttribute('color');
+  let y = -Infinity;
+  for (let i = 0; i < p.count; i++) y = Math.max(y, p.getY(i));
+  const top: number[] = [];
+  for (let i = 0; i < p.count; i++) if (p.getY(i) > y - 0.5) top.push(i);
+  let x = 0, z = 0;
+  for (const i of top) {
+    x += p.getX(i) / top.length;
+    z += p.getZ(i) / top.length;
+  }
+  let radius = 0.05;
+  const colour = new THREE.Color(0, 0, 0);
+  for (const i of top) {
+    radius = Math.max(radius, Math.hypot(p.getX(i) - x, p.getZ(i) - z));
+    if (c) colour.add(new THREE.Color(c.getX(i), c.getY(i), c.getZ(i)).multiplyScalar(1 / top.length));
+  }
+  return { x, y, z, radius, colour: c ? '#' + colour.getHexString() : '#7a5a43' };
+}
+
+/** Two shapes as one, each keeping its colours. */
+function joined(a: THREE.BufferGeometry, b: THREE.BufferGeometry): THREE.BufferGeometry {
+  const flat = a.index ? a.toNonIndexed() : a;
+  const geometry = new THREE.BufferGeometry();
+  for (const name of ['position', 'color']) {
+    const first = flat.getAttribute(name)?.array ?? new Float32Array(flat.getAttribute('position').count * 3).fill(1);
+    const second = b.getAttribute(name).array;
+    const out = new Float32Array(first.length + second.length);
+    out.set(first);
+    out.set(second, first.length);
+    geometry.setAttribute(name, new THREE.Float32BufferAttribute(out, 3));
+  }
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
 /**

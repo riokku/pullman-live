@@ -5,9 +5,9 @@ import { LEAFY, TREE_KINDS, type TreeKind } from './treeKinds';
 import type { LeafyKind } from './bareBranches';
 import { paintedFinish } from './storybook';
 import { drawTreesOnly, TreeDetail } from './treeDetail';
-import { swayTrees } from './treeSway';
+import { swayFrom, swayTrees } from './treeSway';
 import { bareBranchesFor, bareCrowns, bareShadows, forgetBare } from './bareTrees';
-import { bareCrown } from './bareBranches';
+import { bareCrown, bareTrunk } from './bareBranches';
 import type { TreeModels } from './treeModels';
 
 /** Where one tree stands (x, z on the ground at height y) and how big it is. */
@@ -103,6 +103,7 @@ export function plantTrees(spots: TreeSpot[], kindOf: (tree: TreeSpot) => TreeKi
     if (LEAFY[kind]) {
       bareShadows(crowns);
       bareBranchesFor(crowns, bareCrown(kind as LeafyKind, shape, 'far'));
+      bareBranchesFor(trunks, bareTrunk(kind as LeafyKind, shape, 'far'));
     }
     crowns.name = `${kind}-crowns`;
     trunks.name = `${kind}-trunks`;
@@ -136,18 +137,26 @@ export function reshapeTrees(forest: Forest, models: TreeModels): void {
     if (!shape) continue;
     // (A far shape is the near one's size, so both are placed the same way.)
     const drawn = models.far[trees.kind] ?? shape;
-    if (trees.leafy) forgetBare(trees.crowns);
-    else trees.crowns.geometry.dispose();
-    trees.trunks.geometry.dispose();
+    if (trees.leafy) {
+      forgetBare(trees.crowns);
+      forgetBare(trees.trunks);
+    } else {
+      trees.crowns.geometry.dispose();
+      trees.trunks.geometry.dispose();
+    }
     trees.crowns.geometry = drawn.crown;
     trees.trunks.geometry = drawn.trunk;
-    if (trees.leafy) bareBranchesFor(trees.crowns, bareCrown(trees.kind as LeafyKind, drawn, 'far'));
+    if (trees.leafy) {
+      bareBranchesFor(trees.crowns, bareCrown(trees.kind as LeafyKind, drawn, 'far'));
+      bareBranchesFor(trees.trunks, bareTrunk(trees.kind as LeafyKind, drawn, 'far'));
+    }
     placeTrees(trees, shape);
   }
   const withFar = forest.kinds.filter((trees) => models.far[trees.kind]);
   if (!withFar.length) return;
   const near = Object.fromEntries(withFar.map((trees) => [trees.kind, models.near[trees.kind]]));
-  forest.detail = new TreeDetail(withFar, near, forest.kinds.some((trees) => trees.crowns.castShadow));
+  const far = Object.fromEntries(withFar.map((trees) => [trees.kind, models.far[trees.kind]]));
+  forest.detail = new TreeDetail(withFar, near, far, forest.kinds.some((trees) => trees.crowns.castShadow));
   forest.group.add(forest.detail.group);
 }
 
@@ -187,7 +196,7 @@ export function standInShape(kind: TreeKind): TreeShape {
   const trunk = new THREE.CylinderGeometry(0.12, 0.18, stem, 5).translate(0, stem / 2, 0).toNonIndexed();
   paint(crown, '#ffffff');
   paint(trunk, '#7a5a43');
-  return { crown, trunk, height, radius, crownMiddle: height - depth / 2 };
+  return { crown: swayFrom(crown, height - depth / 2), trunk, height, radius, crownMiddle: height - depth / 2 };
 }
 
 function paint(geometry: THREE.BufferGeometry, colour: string): void {
