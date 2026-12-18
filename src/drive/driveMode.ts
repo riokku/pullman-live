@@ -28,6 +28,7 @@ import { paintedFinish } from '../storybook';
 import { RoadTops } from './roadTops';
 import { settleOnWheels, STILL_WHEELS, takeWheels, turnWheels, type Contact, type Wheel, type WheelTurn } from './wheels';
 import { CarDamage, smokiness, type Hurt } from './damage';
+import { AT_REST, BOB, curbCrossings, JELLY, kick, limit, MOST_BOB, ROCK, squashFromKnock, squashScale, stepSpring, type Spring } from './springs';
 import { Debris } from './debris';
 import type { Scenery, Thing } from './scenery';
 import type { FestiveThings } from '../holidays';
@@ -106,6 +107,24 @@ const MOST_LEAN = 0.07;
 const MOST_DIP = 0.055;
 /** ...and settles this quickly (per second). */
 const SETTLE = 9;
+/** Landing a jump pushes the body down on its springs this fast (m/s), plus this much more for the hardest landing... */
+const LANDING_BOB = [0.6, 1.8] as const;
+/** ...and squashes it flat like a cartoon this hard (how fast the squash starts, per second), for the hardest landing. */
+const LANDING_SQUASH = 7;
+/** A knock at least this hard (0 to 1) squashes the body like a cartoon... */
+const SQUASHES_FROM = 0.15;
+/** ...this hard (how fast the squash starts, per second) for a full-strength knock. */
+const KNOCK_SQUASH = 9;
+/** A knock on the nose tips the car forward onto it (and one on the tail tips it back) this fast (radians per second), fully. */
+const KNOCK_TIP = 0.8;
+/** Wheels crossing a road's edge faster than this (m/s) hop the body... */
+const HOPS_FROM = 2;
+/** ...up this fast (m/s) at speed... */
+const CURB_HOP = 1.4;
+/** ...tipping that end of the car up this fast (radians per second)... */
+const CURB_TIP = 0.9;
+/** ...fully from this speed (m/s, about 22 mph). */
+const FULL_HOP = 10;
 /** Where a car with no wheels found sits on the ground: four corners, a little in from a car's (metres; left and front are +). */
 const STAND_IN_CONTACTS: Contact[] = [
   { x: 0.9, z: 1.5, front: true }, { x: -0.9, z: 1.5, front: true },
@@ -246,6 +265,14 @@ export class DriveMode {
   /** The body's lean out of a turn and its nose dip under braking (radians), for the feel of weight. */
   private lean = 0;
   private dip = 0;
+  /** How fast the lean and the nose dip are swinging (radians per second): they're on springs, so the car rocks back past level when you stop. */
+  private leanSpeed = 0;
+  private dipSpeed = 0;
+  /** The body bobbing up and down on its springs (metres above where it sits), and its cartoon squash (see `springs.ts`). */
+  private bob: Spring = AT_REST;
+  private squash: { side: Spring; tall: Spring; long: Spring } = { side: AT_REST, tall: AT_REST, long: AT_REST };
+  /** Whether the front and back wheels were on the street last frame, to hop the body as they cross its edge (null in the air). */
+  private wasOnRoad: { front: boolean; back: boolean } | null = null;
   /** How hard the car is scraping along a wall this frame (0 to 1), and where. */
   private scraping = 0;
   private readonly scrapeAt = { x: 0, z: 0, nx: 0, nz: 0 };
@@ -451,6 +478,7 @@ export class DriveMode {
     const asphalt = this.drawnRoads?.getObjectByName('asphalt');
     if (!this.roadTops && asphalt instanceof THREE.Mesh) this.roadTops = new RoadTops(asphalt.geometry);
     this.air = grounded(0);
+    this.settleSprings();
     this.active = true;
     this.controls.enabled = false;
     this.controls.autoRotate = false;
@@ -492,6 +520,7 @@ export class DriveMode {
     this.sound.scrape(0);
     this.quiet();
     this.steerNow = this.lean = this.dip = this.droop = 0;
+    this.settleSprings();
     this.wheelTurn = STILL_WHEELS;
     this.camera.fov = this.usualFov;
     this.camera.updateProjectionMatrix();
@@ -570,6 +599,7 @@ export class DriveMode {
     this.car = { x, z, heading, speed: 0 };
     this.height = Infinity;
     this.air = grounded(0);
+    this.settleSprings();
     this.wheels = null;
     this.steerNow = 0;
     if (this.active) {
@@ -613,6 +643,8 @@ export class DriveMode {
     this.shake = Math.max(0, this.shake - dt * 3);
     this.scenery?.update(dt, this.car.x, this.car.z);
     this.fly(dt);
+    this.hopCurbs();
+    this.bounce(dt);
     this.wheelTurn = turnWheels(this.wheelTurn, {
       speed: this.car.speed, steer, pedal: input.pedal, flying: this.air.flying, grip: this.surface.grip,
       locked: !!input.handbrake && this.car.speed > DRIFT_SPEED,
@@ -956,6 +988,7 @@ export class DriveMode {
     this.shake = Math.max(this.shake, jolt);
     this.sound.bump(jolt);
     this.hurt(hit.nx, hit.nz, car.heading, jolt);
+    this.squashBy(hit.nx, hit.nz, car.heading, jolt);
     if (tree) this.scenery?.sway(tree, Math.sin(car.heading) * Math.sign(car.speed), Math.cos(car.heading) * Math.sign(car.speed), jolt);
     if (hitBigTree) this.festive?.()?.rockTree(hit.nx, hit.nz, jolt);
     // Sliding on along a wall (or a bus), not bounced back off it: it grinds and throws sparks.
@@ -975,6 +1008,7 @@ export class DriveMode {
     this.shake = Math.max(this.shake, jolt);
     this.sound.bump(jolt);
     this.hurt(push.nx, push.nz, car.heading, jolt, 'bumpCar');
+    this.squashBy(push.nx, push.nz, car.heading, jolt);
     return { ...car, speed: crash.speed };
   }
 
@@ -1066,6 +1100,8 @@ export class DriveMode {
     this.shake = Math.max(this.shake, 0.25 + strength * 0.5);
     this.sound.bump(0.3 + strength * 0.7);
     this.car = { ...this.car, speed: this.car.speed * (1 - 0.15 * strength) };
+    this.bob = kick(this.bob, -(LANDING_BOB[0] + LANDING_BOB[1] * strength));
+    this.squash.tall = kick(this.squash.tall, LANDING_SQUASH * strength);
     this.landingDust(strength);
     this.tally.jump(landed.airtime);
     if (landed.airtime >= JUMP_TALK) this.react('jump');
@@ -1168,6 +1204,7 @@ export class DriveMode {
       this.mesh.position.set(x, this.height, z);
       this.euler.set(this.pitch, heading, 0);
       this.mesh.rotation.copy(this.euler);
+      this.squashBody();
       this.wheelRig.position.copy(this.mesh.position);
       this.wheelRig.rotation.copy(this.euler);
       this.springs = [];
@@ -1186,6 +1223,9 @@ export class DriveMode {
     this.wheelRig.rotation.set(this.pitch, heading, roll, 'YXZ');
     this.euler.set(this.pitch + this.dip, heading, roll + this.lean);
     this.mesh.rotation.copy(this.euler);
+    // The body bobs on its springs above the wheels.
+    this.mesh.position.y += this.bob.pos;
+    this.squashBody();
     this.placeWheels();
   }
 
@@ -1277,9 +1317,11 @@ export class DriveMode {
 
   /** The body leans out of turns and dips its nose under braking (squats a little pulling away), settling smoothly. */
   private leanInto(next: CarState, dt: number): void {
-    if (this.air.flying || dt <= 0) {
+    if (dt <= 0) return;
+    if (this.air.flying) {
       this.lean *= Math.exp(-SETTLE * dt);
       this.dip *= Math.exp(-SETTLE * dt);
+      this.leanSpeed = this.dipSpeed = 0;
       return;
     }
     const turning = Math.atan2(Math.sin(next.heading - this.car.heading), Math.cos(next.heading - this.car.heading)) / dt;
@@ -1289,9 +1331,69 @@ export class DriveMode {
     const overLimit = Math.sign(turning) * scrubbing(next) * SCRUB_LEAN;
     const lean = THREE.MathUtils.clamp(turning * next.speed * LEAN + overLimit, -MOST_LEAN, MOST_LEAN);
     const dip = THREE.MathUtils.clamp(-pulling * Math.sign(next.speed || 1) * DIP, -MOST_DIP, MOST_DIP);
-    const settle = 1 - Math.exp(-SETTLE * dt);
-    this.lean += (lean - this.lean) * settle;
-    this.dip += (dip - this.dip) * settle;
+    // On springs: the body swings towards its lean and dip and a little past, so it rocks
+    // forward and back again when you pull up, and side to side coming out of a turn.
+    const leaning = stepSpring({ pos: this.lean, vel: this.leanSpeed }, lean, ROCK, dt);
+    const dipping = stepSpring({ pos: this.dip, vel: this.dipSpeed }, dip, ROCK, dt);
+    ({ pos: this.lean, vel: this.leanSpeed } = limit(leaning, MOST_LEAN * 1.5));
+    ({ pos: this.dip, vel: this.dipSpeed } = limit(dipping, MOST_DIP * 1.5));
+  }
+
+  /** Swings the body's bob and cartoon squash back towards rest, wobbling as they go. */
+  private bounce(dt: number): void {
+    this.bob = limit(stepSpring(this.bob, 0, BOB, dt), MOST_BOB);
+    const { side, tall, long } = this.squash;
+    this.squash = { side: stepSpring(side, 0, JELLY, dt), tall: stepSpring(tall, 0, JELLY, dt), long: stepSpring(long, 0, JELLY, dt) };
+  }
+
+  /** A hard knock squashes the body like a cartoon, along the way it was hit; softer scrapes don't. */
+  private squashBy(nx: number, nz: number, heading: number, jolt: number): void {
+    if (jolt < SQUASHES_FROM) return;
+    const strength = Math.min(1, (jolt - SQUASHES_FROM) / (1 - SQUASHES_FROM) + 0.2);
+    const { side, long } = squashFromKnock(nx, nz, heading, strength);
+    this.squash.side = kick(this.squash.side, side * KNOCK_SQUASH);
+    this.squash.long = kick(this.squash.long, long * KNOCK_SQUASH);
+    // A knock pushing the car backwards is on its nose: it rocks forward onto it (positive dip is nose down).
+    const onNose = nx * Math.sin(heading) + nz * Math.cos(heading) < 0;
+    this.dipSpeed += (onNose ? 1 : -1) * long * KNOCK_TIP;
+  }
+
+  /** Shows the cartoon squash: the body flattened one way and bulging out the others, from its middle at ground level. */
+  private squashBody(): void {
+    const s = squashScale({ side: this.squash.side.pos, tall: this.squash.tall.pos, long: this.squash.long.pos });
+    this.mesh.scale.set(s.x, s.y, s.z);
+  }
+
+  /** As the front or back wheels cross a road's edge, that end of the car hops, with a little thump. */
+  private hopCurbs(): void {
+    const { x, z, heading, speed } = this.car;
+    if (this.air.flying) { this.wasOnRoad = null; return; }
+    const fx = Math.sin(heading), fz = Math.cos(heading);
+    const now = {
+      front: this.roads.onRoad(x + fx * this.frontWheels.axle, z + fz * this.frontWheels.axle),
+      back: this.roads.onRoad(x - fx * this.backWheels.axle, z - fz * this.backWheels.axle),
+    };
+    const was = this.wasOnRoad;
+    this.wasOnRoad = now;
+    if (!was || Math.abs(speed) < HOPS_FROM) return;
+    const crossed = curbCrossings(was, now);
+    const size = Math.min(1, Math.abs(speed) / FULL_HOP);
+    for (const end of ['front', 'back'] as const) {
+      if (!crossed[end]) continue;
+      this.bob = kick(this.bob, CURB_HOP * size);
+      // Nose up as the front wheels go over, tail up as the back ones follow (positive dip is nose down).
+      this.dipSpeed += (end === 'front' ? -1 : 1) * CURB_TIP * size;
+      this.sound.bump(0.12 + 0.18 * size);
+      this.shake = Math.max(this.shake, 0.06 * size);
+    }
+  }
+
+  /** Puts the body's springs at rest, for a fresh start. */
+  private settleSprings(): void {
+    this.leanSpeed = this.dipSpeed = 0;
+    this.bob = AT_REST;
+    this.squash = { side: AT_REST, tall: AT_REST, long: AT_REST };
+    this.wasOnRoad = null;
   }
 
   /** Grinding along a wall: a scrape you can hear, and sparks where the car touches it. */
