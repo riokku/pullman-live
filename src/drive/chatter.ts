@@ -272,6 +272,26 @@ export const JUMPED_CLEAR: readonly string[] = [
   'Not cool! Not cool at all!',
 ];
 
+/** What people out walking say when you honk at them. */
+export const HONKED: readonly string[] = [
+  'Beep beep to you too!',
+  'Okay, okay, I see you!',
+  'Was that for me?',
+  'Rude! I\'m on the sidewalk!',
+  'Honk if you love Pullman!',
+  'Go Cougs! Honk honk!',
+  'Who honks in Pullman? Chill!',
+  'Did a goose just drive by?',
+  'Aaah! My soul left my body!',
+  'Not the honk! Not on finals week!',
+  'I literally jumped out of my shoes!',
+  'Love the enthusiasm, hate the volume!',
+  'Hi to you too, I guess?',
+  'That horn is giving clown car!',
+  'Jumpscare in broad daylight!',
+  'Honk again and I\'m telling Butch!',
+];
+
 /** What people out walking say, getting up, after a cartoon bump from your car (nobody's hurt). */
 export const BUMPED: readonly string[] = [
   'Oof! I\'m okay!',
