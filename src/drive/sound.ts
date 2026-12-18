@@ -321,6 +321,18 @@ export class DriveSound {
     }
   }
 
+  /** The turn signal's relay: a soft tick as it lights (`on`) and a lower tock as it goes out. */
+  signalTick(on: boolean): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const click = ctx.createOscillator();
+    click.type = 'triangle';
+    click.frequency.setValueAtTime(on ? 1900 : 1500, t);
+    click.frequency.exponentialRampToValueAtTime(on ? 900 : 700, t + 0.025);
+    this.envelope(click, t, 0.035, 0.07);
+  }
+
   /** A soft thud, louder for a harder bump (`strength` 0 to 1). */
   bump(strength: number): void {
     const ctx = this.ctx;
