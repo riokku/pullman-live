@@ -46,6 +46,7 @@ as an app that opens without a connection.
   The heavy pickup and tractor take a moment to swing into a turn and to settle out of it; the hatchback turns the instant you steer.
   The road follows the weather: snow makes it slippery (half the grip, slower to stop, and the car slides wide in turns), and rain takes a little grip and throws up spray.
   Hard crashes dent and crumple the car where they hit, crack its windows and throw off bits, and a battered car smokes; it's just for looks, and each round starts with a fresh car.
+  The car is springy, like a cartoon: a hard crash squashes it flat along the way it hit, tips it onto its nose and wobbles it back into shape; a big landing squashes it down onto its wheels; it bobs on its springs and rocks back past level when you pull up; and its front and then back wheels hop as they go over a curb, with a little thump (see `src/drive/springs.ts`). It's just for looks: it doesn't change how the car drives.
   Follow the arrow to a yellow beam to pick up a passenger, then take them where they ask (a green beam): pull up slowly to stop.
   A clock starts with your first passenger; each drop-off pays a fare, a tip for being quick, and more time.
   Passengers under an orange beam are in a hurry and pay a rush bonus if you get them there in time.
