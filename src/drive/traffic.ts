@@ -1,6 +1,7 @@
 /**
  * How the made-up traffic reacts to the car you drive: it stops for you when
- * you're in its lane ahead, pulls over to the kerb when you come at it fast,
+ * you're in its lane ahead, pulls over to the kerb when you come at it fast
+ * on a line that would hit it (not when you pass in your own lane),
  * honks when you block it or scrape past, and gets shoved and spun when you
  * hit it, then sits a moment, honks and drives on. Just for fun: it doesn't
  * change your score. The real buses never get shoved, but they do honk.
@@ -59,8 +60,13 @@ const STOP_SHORT = 6;
 const PULL_OVER = 1.8;
 /** "Fast" is closing in quicker than this (m/s)... */
 const FAST_CLOSING = 6;
-/** ...within this distance. */
+/** ...within this distance... */
 const PULL_OVER_WITHIN = 28;
+/**
+ * ...on a line that would pass closer than this to its middle (metres). Two cars keeping right
+ * pass about 4.4 m apart, so oncoming traffic in your own lane is left alone.
+ */
+const MEETING_GAP = 3.2;
 /** Scraping past closer than this (metres between middles), at speed, earns a honk. */
 const CLOSE_SHAVE = 3.2;
 const CLOSE_SHAVE_SPEED = 11;
@@ -85,9 +91,18 @@ export function reactTo(car: TrafficCar, player: PlayerCar): Reaction {
   // How fast you're closing in on it (m/s): your velocity towards it.
   const pfx = Math.sin(player.heading) * player.speed, pfz = Math.cos(player.heading) * player.speed;
   const closing = away > 0.1 ? -(pfx * dx + pfz * dz) / away : 0;
-  const aside = away < PULL_OVER_WITHIN && closing > FAST_CLOSING ? PULL_OVER : 0;
+  const aside = away < PULL_OVER_WITHIN && closing > FAST_CLOSING && onCollisionLine(side, -pfx * fz + pfz * fx, away / closing) ? PULL_OVER : 0;
   if (!honk && away < CLOSE_SHAVE && Math.abs(player.speed) > CLOSE_SHAVE_SPEED) honk = 'close';
   return { pace, aside, honk };
+}
+
+/**
+ * Whether you're on a line to hit it: `side` is how far to its right you are now (metres),
+ * `drift` how fast you're moving to its right (m/s), `meetIn` how soon you'd reach it (seconds).
+ * Where you'll be beside it when you meet is what counts, so swerving into its lane does too.
+ */
+function onCollisionLine(side: number, drift: number, meetIn: number): boolean {
+  return Math.abs(side) < MEETING_GAP || Math.abs(side + drift * meetIn) < MEETING_GAP;
 }
 
 /** Another traffic car, as one giving way sees it. */

@@ -16,8 +16,8 @@ import { canBeBumped, dodged, dodgePose, sizeUp, type Dodge, type Pose, type Sta
 import type { PlayerCar } from './drive/traffic';
 
 /** How many circles chatting and frisbee pairs there are around town (fewer on a light device). */
-const CHATS = 44;
-const FRISBEES = 14;
+const CHATS = 29;
+const FRISBEES = 9;
 /** Shown out to this share of the walkers' reach around the view. */
 const SHOWN_REACH = 0.8;
 /** A group grows into view over this long (seconds), rather than popping in. */
@@ -115,7 +115,7 @@ export class GroupLife {
 
   constructor(map: MapData, busyness: Busyness, private readonly terrain: Terrain, clothes: readonly string[], private readonly lift: number, light: boolean) {
     const near = new Neighbours(map.roads, map.buildings);
-    this.gatherings = findGatherings(map.areas, near, (x, z) => busyness.at(x, z), light ? CHATS / 2 : CHATS, light ? FRISBEES / 2 : FRISBEES, seededRandom(31));
+    this.gatherings = findGatherings(map.areas, near, (x, z) => busyness.at(x, z), light ? Math.round(CHATS / 2) : CHATS, light ? Math.round(FRISBEES / 2) : FRISBEES, seededRandom(31));
     const shapes = buildPeople();
     this.strideLength = shapes.map((shape) => STRIDE * ((shape.userData.height as number | undefined) ?? 1));
     const counts = shapes.map(() => 0);

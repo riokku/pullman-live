@@ -32,17 +32,17 @@ as an app that opens without a connection.
   Take a sharp hill crest fast and the car flies, then lands with a thump.
   Before your first passenger, and between rounds, pick a car (or press 1–4): a taxi, a quick hatchback, a heavy pickup, or a slow tractor that flattens almost anything.
   Each car keeps its own best score.
-  Traffic stops for you, pulls over when you come at it fast, and honks.
+  Traffic stops for you, pulls over when you come at it fast on a line that would hit it (oncoming cars in their own lane carry on as normal while you keep to yours), and honks.
   On hills the traffic and the buses lean with the road, and garden fences follow the slope.
   The traffic's wheels roll as it drives.
   The cars give way to each other too, queueing behind slower cars and taking turns where streets cross, but now and then a driver isn't looking and bumps into another car.
   The traffic brakes like real drivers: each takes a moment to notice you (some quicker than others), slows steadily rather than stopping on the spot, and pulls away gently, and its brake lights glow red while it slows or waits, by day as well as after dark.
-  Little puffs come out of the exhaust as you pull away (the tractor chugs dark puffs from its stack), the exhaust pops with a flash of flame through a big drift and as you straighten out of it, and white wind streaks rush past when you're flat out (not with reduced motion turned on).
+  Little puffs come out of the exhaust as you pull away (the tractor chugs dark puffs from its stack), the exhaust pops with a flash of flame through a big drift and as you straighten out of it, and faint white wind streaks rush past when you're flat out (not with reduced motion turned on).
   It rounds corners on a smooth curve in its lane, slows down for a sharp turn and pulls away after it, and blinks its turn signal (amber, front and back) as it turns at a junction (see `docs/decisions/0032-traffic-rounds-corners.md`).
   Near you, now and then a driver wanders in their lane, drifting towards the middle of the road (wheels over the centre line) or the kerb, then steering back, so watch them when you overtake.
   Some drivers are in a hurry: they drive quicker and, on a clear straight, pull out round a slower car (or you) and pull back in once past, giving up if something comes the other way.
   The wheels roll on the road as drawn, each finding the ground under it; the front ones steer, the back ones lock in a drift and the body rocks on them in turns and under braking.
-  Each car has its own engine sound (the tractor putt-putts), and a speed dial in the corner shows its speed, gear and revs; the wind rushes and the view widens as you speed up, drifts trail tyre smoke, and grass and hard landings kick up dust.
+  Each car has its own engine sound (the tractor putt-putts), and a speed dial in the corner shows its speed, gear and revs; a soft rush of wind builds and the view widens as you speed up, drifts trail tyre smoke, and grass and hard landings kick up dust.
   After dark your headlights light the road ahead, and the brake lights glow red.
   White reversing lights come on when you back up, the amber turn signals blink (with a soft tick) as you steer round a corner, and each car has its own horn (the hatchback beeps, the tractor honks low); people walking close by say something when you honk at them.
   Each car has its own grip and brakes: steer too hard at speed and it runs wide with a squeal, its front tyres scuffing the road and smoking a little, so brake for fast corners or drift round them; the hatchback grips and stops best and the tractor least.

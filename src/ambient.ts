@@ -134,6 +134,14 @@ const QUIET_FLOOR = 0.12;
 const ARRIVAL_TRIES = 12;
 /** Around the view, the area counted for how busy it is is refreshed when the view moves this share of its size. */
 const RECOUNT_AFTER = 0.2;
+/**
+ * How many cars and walkers are out around town (fewer on a light device). Kept a little
+ * below a real busy day, so the streets feel lively without crowding the view.
+ */
+const CARS = 120;
+const CARS_LIGHT = 54;
+const WALKERS = 127;
+const WALKERS_LIGHT = 54;
 /** Over the number wanted, one beyond this share of the way to the edge leaves at its next corner, if the corner is quiet. */
 const LEAVE_BEYOND = 0.5;
 /** On each stretch of street, a car has this chance of not looking (and may bump into another car). */
@@ -1103,7 +1111,7 @@ export class AmbientLife implements ReactiveTraffic {
   private readonly lights: CarLights;
 
   constructor(map: MapData, private readonly terrain: Terrain, light: boolean) {
-    const carCount = light ? 80 : 180;
+    const carCount = light ? CARS_LIGHT : CARS;
     const streets = map.roads.filter((r) => r.k === 'major' || r.k === 'minor');
     const paths = map.roads.filter((r) => r.k === 'path').map((r) => r.p);
     // Cars and people gather where the town is busy (see `busyness.ts`), and cars keep to the main roads more.
@@ -1121,7 +1129,7 @@ export class AmbientLife implements ReactiveTraffic {
     this.cars.blinkSignals();
     this.cars.hurry(HURRIED_SHARE, HURRIED_SPEED);
     // The storybook people (see `peopleKit.ts`), each look in its own clothes, walking.
-    this.people = new Wanderers(pathNet, buildPeople(), CLOTHES, light ? 80 : 190, [1.0, 1.6], 0.6, PERSON_LIFT, terrain);
+    this.people = new Wanderers(pathNet, buildPeople(), CLOTHES, light ? WALKERS_LIGHT : WALKERS, [1.0, 1.6], 0.6, PERSON_LIFT, terrain);
     this.people.walk();
     this.people.dodgeCars = true;
     this.groups = new GroupLife(map, busyness, terrain, CLOTHES, PERSON_LIFT, light);

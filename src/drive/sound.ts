@@ -93,6 +93,8 @@ export function windLoudness(speed: number): number {
 
 /** The wind is loudest at this speed (m/s, about 60 mph). */
 const WIND_FULL = 27;
+/** How loud the wind is at its loudest: a soft rush under the engine, not a roar. */
+const WIND_VOLUME = 0.17;
 
 export class DriveSound {
   muted = readMuted();
@@ -266,7 +268,7 @@ export class DriveSound {
     this.chugGain!.gain.setTargetAtTime(1 - chug / 2, t, 0.05);
     this.chugDepth!.gain.setTargetAtTime(chug / 2, t, 0.05);
     this.chugBeat!.frequency.setTargetAtTime(chugRate, t, 0.05);
-    this.windGain!.gain.setTargetAtTime(windLoudness(speed) * 0.26, t, 0.1);
+    this.windGain!.gain.setTargetAtTime(windLoudness(speed) * WIND_VOLUME, t, 0.1);
   }
 
   /** Every frame: tyres hissing through water, louder for a wetter road and a faster car (`amount` 0 to 1). */
