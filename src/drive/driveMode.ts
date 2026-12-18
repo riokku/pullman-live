@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import type { Terrain } from '../terrain';
-import { bump, DRIFT_SPEED, easeSteer, glide, mph, scrubbing, stepCar, type CarInput, type CarState } from './car';
+import { bump, DRIFT_SPEED, easeSteer, glide, mph, scrubbing, stepCar, type CarInput, type CarState, MOST_SPIN, slideAt, spinFromKnock } from './car';
 import { grounded, stepAir, type Air } from './air';
 import { SkidMarks } from './skidMarks';
 import { Puffs } from './puffs';
@@ -901,7 +901,7 @@ export class DriveMode {
     const { bodyRadius, bodyOffset, strength } = this.carInfo;
     let hit: Push | null = null;
     let tree: Thing | null = null;
-    let hitX = 0, hitZ = 0;
+    let hitX = 0, hitZ = 0, hitAlong = 0;
     this.scraping = 0;
     for (let pass = 0; pass < 2; pass++) {
       for (const along of [bodyOffset, -bodyOffset]) {
@@ -924,9 +924,10 @@ export class DriveMode {
         }
         if (!push) continue;
         car = { ...car, x: car.x + push.dx, z: car.z + push.dz };
-        if (vehicle?.car !== undefined) car = this.shove(car, push, vehicle, vehicle.car);
+        if (vehicle?.car !== undefined) car = this.shove(car, push, vehicle, vehicle.car, along);
         else {
           hit = push;
+          hitAlong = along;
           hitX = cx - push.nx * bodyRadius;
           hitZ = cz - push.nz * bodyRadius;
           if (vehicle) this.honkFromBus(vehicle);
@@ -934,7 +935,10 @@ export class DriveMode {
       }
     }
     if (!hit) return car;
-    const after = bump(car, hit.nx, hit.nz);
+    const bounced = bump(car, hit.nx, hit.nz);
+    // Caught off the middle (clipping a corner), the car spins round as well.
+    const spin = THREE.MathUtils.clamp((car.spin ?? 0) + spinFromKnock(car.heading, hit.nx, hit.nz, car.speed - bounced.speed, hitAlong), -MOST_SPIN, MOST_SPIN);
+    const after: CarState = spin === 0 ? bounced : { ...bounced, spin };
     const jolt = Math.min(1, Math.abs(car.speed - after.speed) / 12);
     this.shake = Math.max(this.shake, jolt);
     this.sound.bump(jolt);
@@ -949,8 +953,12 @@ export class DriveMode {
     return after;
   }
 
-  /** You hit a made-up traffic car: it's shoved and spun; you lose some speed, less in a heavier car. */
-  private shove(car: CarState, push: Push, vehicle: VehicleCircle, which: number): CarState {
+  /**
+   * You hit a made-up traffic car: it's shoved and spun, and so are you, the way the crash pushes
+   * you (a heavier car loses less and is pushed less), sliding aside and, caught off your middle
+   * (`along` metres in front of it), spinning.
+   */
+  private shove(car: CarState, push: Push, vehicle: VehicleCircle, which: number, along: number): CarState {
     const crash = crashInto(car, this.carInfo.weight, push.nx, push.nz, vehicle.mx, vehicle.mz);
     if (crash.vx === 0 && crash.vz === 0) return car;
     this.reactive?.()?.shove(which, crash);
@@ -958,7 +966,10 @@ export class DriveMode {
     this.shake = Math.max(this.shake, jolt);
     this.sound.bump(jolt);
     this.hurt(push.nx, push.nz, car.heading, jolt, 'bumpCar');
-    return { ...car, speed: crash.speed };
+    if (!crash.you) return { ...car, speed: crash.speed };
+    const spin = THREE.MathUtils.clamp((car.spin ?? 0) + spinFromKnock(car.heading, push.nx, push.nz, crash.you.lost, along), -MOST_SPIN, MOST_SPIN);
+    const slid = slideAt(car, crash.you.vx, crash.you.vz);
+    return spin === 0 ? slid : { ...slid, spin };
   }
 
   /** Buses don't budge, but they let you know about it. */
