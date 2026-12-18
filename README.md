@@ -87,7 +87,7 @@ as an app that opens without a connection.
   Each shop with a name has a painted name board over its awning, lettered in raised, slightly tipsy letters that glow warm after dark, one board for each shop in a row; and a shop faces the street of its address, or its parking lot where it was checked by eye (see `docs/decisions/0024-shop-signs.md`).
   The hundred or so buildings OpenStreetMap leaves unlabelled were checked by eye and built as what they really are: country houses, townhouse rows, barns, sheds, small shops and offices, and the round water tank (see `docs/decisions/0021-surveyed-unlabelled-buildings.md`).
   The trees sway in Pullman's real wind, reported by the weather station at the Pullman–Moscow airport, and stand still when the device asks for reduced motion (see `docs/decisions/0020-trees-sway-in-real-wind.md`).
-  In winter the maples, poplars and cottonwoods are bare: their crowns become a see-through tangle of grey branches (see `docs/decisions/0022-bare-winter-trees.md`).
+  In winter the maples, poplars and cottonwoods are bare: real branches, shaped for each kind, that cast lacy shadows close up and fade into a purple-grey haze far off (see `docs/decisions/0129-bare-branches-in-winter.md`).
   Main Street's north sidewalk is lined with the young trees planted when downtown was rebuilt in 2024, each in a square iron grate, placed by hand where an aerial photo shows them (see `docs/decisions/0035-downtown-street-trees.md`).
   Downtown Main's sidewalks run from the curb to the shopfronts in pale concrete scored into squares, with a band of red brick along the curb and brick stripes across to the shops, as since the 2024 rebuild (see `docs/decisions/0037-downtown-sidewalks.md`).
   The streets crossing Main (Grand Avenue, Kamiaken Street and Pine Street) have plain concrete sidewalks of the same pale scored squares for a block each way, from the curb to the shopfronts (see `docs/decisions/0045-side-street-sidewalks.md`).
@@ -282,7 +282,7 @@ src/            The map (runs in the browser)
   paintedAtlas.ts  Hand-painted landmarks: their pictures in one shared atlas, glass and lamps that glow at night
   paintedSheet.ts  The shared painted sheet: seamless tiles (brick, stone, slate...) any model can repeat
   bushes.ts       Bushes and hedges from the lidar survey, coloured by the seasons
-  trees.ts        Trees (treeKinds.ts picks each one's kind, treeModels.ts loads the models, treeDetail.ts draws the full shapes near the camera, treeSway.ts sways them in the wind, bareTrees.ts strips the leafy ones in winter)
+  trees.ts        Trees (treeKinds.ts picks each one's kind, treeModels.ts loads the models, treeDetail.ts draws the full shapes near the camera, treeSway.ts sways them in the wind, bareTrees.ts and bareBranches.ts strip the leafy ones in winter)
   streetTrees.ts  Main Street's young street trees and their grates, placed by hand
   lampPosts.ts    Downtown's lamp posts, with their banners and hanging baskets
   streetLightPoles.ts  The street lights everywhere else: where they stand, and their poles, arms and lamp heads

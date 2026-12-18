@@ -30,8 +30,6 @@ const LEAVES: Record<Season, string[]> = {
   // Bare branches: grey-brown, some with the purple tinge of maple and cottonwood twigs.
   winter: ['#7f716a', '#8a7a80', '#77695f', '#857873'],
 };
-/** How big a bare winter crown is next to the summer one: the branches reach nearly as far as the leaves. */
-const BARE_CROWN = 0.88;
 const NEEDLES = ['#4f7f52', '#5a8a5a', '#476f4b', '#5d8f63'];
 
 /** How the grass looks: a colour multiplier for green ground, and how much to grey it. */
@@ -100,8 +98,8 @@ export class Seasons {
     this.groundUniforms.uGrey.value = ground.grey;
     this.countryside.color.set(fieldColour(season, snow));
     for (const kind of this.trees) {
-      if (kind.leafy) this.paint(kind, kind.colours?.[season] ?? LEAVES[season], snow ? 0.45 : 0, season === 'winter' ? BARE_CROWN : 1);
-      else this.paint(kind, kind.colours?.[season] ?? NEEDLES, snow ? 0.35 : 0, 1);
+      if (kind.leafy) this.paint(kind, kind.colours?.[season] ?? LEAVES[season], snow ? 0.45 : 0);
+      else this.paint(kind, kind.colours?.[season] ?? NEEDLES, snow ? 0.35 : 0);
     }
     for (const watcher of this.watchers) watcher(season, snow);
   }
@@ -112,17 +110,15 @@ export class Seasons {
     watcher(this.season, this.snow);
   }
 
-  private paint(trees: TreeMeshes, colours: string[], whiten: number, crownScale: number): void {
+  private paint(trees: TreeMeshes, colours: string[], whiten: number): void {
     if (!trees.shades.length) return;
     const colour = new THREE.Color(), white = new THREE.Color('#f4f7fb');
-    const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+    const m = new THREE.Matrix4();
     trees.shades.forEach((shade, i) => {
       // Mix the shade up so neighbouring trees turn different colours.
       const pick = Math.floor(((shade * 7.31) % 1) * colours.length);
       trees.crowns.setColorAt(i, colour.set(colours[pick]).lerp(white, whiten));
-      m.fromArray(trees.matrices, i * 16).decompose(p, q, s);
-      // Bare winter trees: a slightly smaller crown of branches (`bareTrees.ts`).
-      trees.crowns.setMatrixAt(i, m.compose(p, q, s.multiplyScalar(crownScale)));
+      trees.crowns.setMatrixAt(i, m.fromArray(trees.matrices, i * 16));
     });
     trees.crowns.instanceColor!.needsUpdate = true;
     trees.crowns.instanceMatrix.needsUpdate = true;
