@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { describe, expect, it } from 'vitest';
-import { bareCrown, bareShrub, bareTrunk, type LeafyKind } from '../src/bareBranches';
+import { bareCrown, bareShrub, bareTrunk, WINTER_TINTS, type LeafyKind } from '../src/bareBranches';
 import { shrubHull, shrubShape } from '../src/bushes';
 import { bareBranchesFor, forgetBare, isBare, setBare } from '../src/bareTrees';
 import { TREE_MODELS_URL, treeShapes, type TreeModels } from '../src/treeModels';
@@ -19,6 +19,23 @@ async function loadModels(): Promise<TreeModels> {
 
 const triangles = (g: THREE.BufferGeometry) => g.getAttribute('position').count / 3;
 const crownBox = (shape: TreeShape) => new THREE.Box3().setFromBufferAttribute(shape.crown.getAttribute('position') as THREE.BufferAttribute);
+
+const plainTop = (shape: TreeShape) => new THREE.Box3().setFromBufferAttribute(shape.trunk.getAttribute('position') as THREE.BufferAttribute).max.y;
+
+/** A trunk's middle, how far its corners reach from it, and its colour, at its top above `from`. */
+function columnAt(trunk: THREE.BufferGeometry, from: number): { x: number; z: number; radius: number; colour: THREE.Color } {
+  const p = trunk.getAttribute('position'), c = trunk.getAttribute('color');
+  const top: number[] = [];
+  for (let i = 0; i < p.count; i++) if (p.getY(i) > from) top.push(i);
+  let x = 0, z = 0, radius = 0;
+  const colour = new THREE.Color(0, 0, 0);
+  for (const i of top) { x += p.getX(i) / top.length; z += p.getZ(i) / top.length; }
+  for (const i of top) {
+    radius = Math.max(radius, Math.hypot(p.getX(i) - x, p.getZ(i) - z));
+    if (c) colour.add(new THREE.Color(c.getX(i), c.getY(i), c.getZ(i)).multiplyScalar(1 / top.length));
+  }
+  return { x, z, radius, colour };
+}
 
 /** The vertices drawn solid (the branches), leaving out the far haze. */
 function branchPoints(g: THREE.BufferGeometry): THREE.Vector3[] {
@@ -51,33 +68,71 @@ describe('bare winter branches', () => {
       for (const detail of ['near', 'far'] as const) {
         const shape = models[detail][kind]!;
         const box = crownBox(shape).expandByScalar(0.3);
-        for (const p of branchPoints(bareCrown(kind, shape, detail))) expect(box.containsPoint(p), `${kind} ${detail}`).toBe(true);
+        // Below the crown, only the trunk carrying on up from inside the plain trunk's top.
+        box.min.y = plainTop(models.far[kind]!) - shape.crownMiddle - 1.3;
+        for (const p of branchPoints(bareCrown(kind, shape, detail, models.far[kind]!.trunk))) expect(box.containsPoint(p), `${kind} ${detail}`).toBe(true);
       }
     }
   });
 
-  it('carries the trunk on up into the branches, so every limb springs from it', async () => {
+  it('carries the trunk on up into the branches as one piece, from inside the plain trunk', async () => {
     const models = await loadModels();
     for (const kind of LEAFY) {
       for (const detail of ['near', 'far'] as const) {
         const plain = models.far[kind]!;
-        const trunk = bareTrunk(kind, plain, detail);
-        const p = trunk.getAttribute('position');
-        const plainTop = new THREE.Box3().setFromBufferAttribute(plain.trunk.getAttribute('position') as THREE.BufferAttribute).max.y;
-        // The plain trunk is all still there, foot and all, and the rest starts inside its top.
-        const extra: THREE.Vector3[] = [];
-        for (let i = plain.trunk.getAttribute('position').count; i < p.count; i++) extra.push(new THREE.Vector3(p.getX(i), p.getY(i), p.getZ(i)));
-        const from = Math.min(...extra.map((v) => v.y)), top = Math.max(...extra.map((v) => v.y));
-        expect(from, `${kind} ${detail}`).toBeLessThan(plainTop);
-        // Each limb starts on the trunk's line, at a height the trunk reaches (both placed by the tree's foot).
         const shape = models[detail][kind]!;
-        const limbFeet = branchPoints(bareCrown(kind, shape, detail)).filter((v) => Math.hypot(v.x, v.z) < 0.15).map((v) => v.y + shape.crownMiddle);
-        expect(limbFeet.length, `${kind} ${detail}`).toBeGreaterThan(0);
-        for (const y of limbFeet) {
-          expect(y, `${kind} ${detail}`).toBeGreaterThan(from);
-          expect(y, `${kind} ${detail}`).toBeLessThan(top);
-        }
+        const points = branchPoints(bareCrown(kind, shape, detail, plain.trunk)).map((v) => v.setY(v.y + shape.crownMiddle));
+        const top = plainTop(plain);
+        // It starts inside the trunk's top, and down there it is no wider than the trunk.
+        const low = points.filter((v) => v.y < top);
+        expect(low.length, `${kind} ${detail}`).toBeGreaterThan(0);
+        const column = columnAt(plain.trunk, top - 0.4);
+        for (const v of low) expect(Math.hypot(v.x - column.x, v.z - column.z), `${kind} ${detail}`).toBeLessThan(column.radius * 1.12);
+        // The plain trunk is left as it is: the bare crown does the carrying on.
+        expect(triangles(bareTrunk(plain)), kind).toBe(triangles(plain.trunk));
       }
+    }
+  });
+
+  it('keeps every limb thinner than the trunk it springs from, and sizes them as the trunk is', async () => {
+    const models = await loadModels();
+    for (const kind of LEAFY) {
+      for (const detail of ['near', 'far'] as const) {
+        const shape = models[detail][kind]!;
+        const g = bareCrown(kind, shape, detail, models.far[kind]!.trunk);
+        const girth = g.getAttribute('bareGirth'), p = g.getAttribute('position');
+        const box = crownBox(shape);
+        let trunk = 0, limbs = 0;
+        for (let i = 0; i < girth.count; i++) {
+          const out = Math.hypot(girth.getX(i), girth.getZ(i));
+          expect(girth.getY(i)).toBe(0);
+          // The trunk's corners are marked from the tree's own middle line; a limb's from its own.
+          const onTrunkLine = Math.abs(girth.getX(i) - p.getX(i)) < 1e-6 && Math.abs(girth.getZ(i) - p.getZ(i)) < 1e-6;
+          if (onTrunkLine) trunk = Math.max(trunk, out);
+          else if (p.getY(i) > box.min.y) limbs = Math.max(limbs, out);
+        }
+        expect(limbs, `${kind} ${detail}`).toBeGreaterThan(0);
+        expect(limbs, `${kind} ${detail}`).toBeLessThan(trunk * 0.8);
+      }
+    }
+    // Bushes are sized as built.
+    expect(bareShrub(shrubHull()).getAttribute('bareGirth')).toBeUndefined();
+  });
+
+  it('colours the branches as the trunk, once the winter tints are on', async () => {
+    const models = await loadModels();
+    const tint = new THREE.Color(0, 0, 0);
+    for (const t of WINTER_TINTS) tint.add(new THREE.Color(t).multiplyScalar(1 / WINTER_TINTS.length));
+    for (const kind of LEAFY) {
+      const plain = models.far[kind]!.trunk;
+      const g = bareCrown(kind, models.near[kind]!, 'near', plain);
+      // The first part built is the trunk carried on up.
+      const c = g.getAttribute('color');
+      const shown = new THREE.Color(c.getX(0) * tint.r, c.getY(0) * tint.g, c.getZ(0) * tint.b);
+      const bark = columnAt(plain, plainTop(models.far[kind]!) - 0.2).colour;
+      expect(shown.r, kind).toBeCloseTo(bark.r, 2);
+      expect(shown.g, kind).toBeCloseTo(bark.g, 2);
+      expect(shown.b, kind).toBeCloseTo(bark.b, 2);
     }
   });
 
@@ -91,7 +146,7 @@ describe('bare winter branches', () => {
         expect(foot.getX(0), kind).toBeCloseTo(shape.crownMiddle);
       }
       // A trunk is placed by its foot already.
-      expect(bareTrunk(kind, models.far[kind]!, 'near').getAttribute('swayFoot'), kind).toBeUndefined();
+      expect(bareTrunk(models.far[kind]!).getAttribute('swayFoot'), kind).toBeUndefined();
     }
   });
 
@@ -124,7 +179,7 @@ describe('bare winter branches', () => {
       const shape = standInShape(kind);
       for (const detail of ['near', 'far'] as const) {
         expect(triangles(bareCrown(kind, shape, detail)), `${kind} ${detail}`).toBeGreaterThan(0);
-        expect(triangles(bareTrunk(kind, shape, detail)), `${kind} ${detail}`).toBeGreaterThan(triangles(shape.trunk));
+        expect(branchPoints(bareCrown(kind, shape, detail)).some((v) => v.y + shape.crownMiddle < plainTop(shape)), `${kind} ${detail}`).toBe(true);
       }
     }
   });

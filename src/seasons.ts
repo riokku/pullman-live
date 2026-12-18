@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { patchShader } from './shaderPatch';
 import { setBare } from './bareTrees';
+import { WINTER_TINTS } from './bareBranches';
 
 export type Season = 'spring' | 'summer' | 'fall' | 'winter';
 export const SEASONS: Season[] = ['spring', 'summer', 'fall', 'winter'];
@@ -27,8 +28,8 @@ const LEAVES: Record<Season, string[]> = {
   spring: ['#9ccf6a', '#a8d877', '#8fc460', '#b2dc80', '#f2c4d4', '#f7e1ea'],
   summer: ['#79a95b', '#8bb862', '#6e9e57', '#9cc06a', '#87ad5e'],
   fall: ['#e0a03a', '#d9712c', '#c4462e', '#e8c547', '#b8873a', '#9aa55a'],
-  // Bare branches: grey-brown, some with the purple tinge of maple and cottonwood twigs.
-  winter: ['#7f716a', '#8a7a80', '#77695f', '#857873'],
+  // Bare branches: tints round the trunk's own bark colour (see `bareBranches.ts`).
+  winter: WINTER_TINTS,
 };
 const NEEDLES = ['#4f7f52', '#5a8a5a', '#476f4b', '#5d8f63'];
 
@@ -92,13 +93,14 @@ export class Seasons {
     this.season = season;
     this.snow = snow;
     SNOW_UNIFORM.value = snow ? 1 : 0;
-    setBare(season === 'winter');
+    setBare(season === 'winter', snow);
     const ground = GROUND[season];
     this.groundUniforms.uTint.value.set(...ground.tint);
     this.groundUniforms.uGrey.value = ground.grey;
     this.countryside.color.set(fieldColour(season, snow));
     for (const kind of this.trees) {
-      if (kind.leafy) this.paint(kind, kind.colours?.[season] ?? LEAVES[season], snow ? 0.45 : 0);
+      // Snow on bare branches lies along their tops (`bareTrees.ts`), not all over them.
+      if (kind.leafy) this.paint(kind, kind.colours?.[season] ?? LEAVES[season], snow && season !== 'winter' ? 0.45 : 0);
       else this.paint(kind, kind.colours?.[season] ?? NEEDLES, snow ? 0.35 : 0);
     }
     for (const watcher of this.watchers) watcher(season, snow);
