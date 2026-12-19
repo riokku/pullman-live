@@ -83,11 +83,13 @@ export class TreeDetail {
       if (!shape || !trees.spots.length) continue;
       const crowns = new THREE.InstancedMesh(shape.crown, trees.leafy ? leafyCrownMaterial : crownMaterial, trees.spots.length);
       const trunks = new THREE.InstancedMesh(shape.trunk, trunkMaterial, trees.spots.length);
-      // Bare branches close up cast their shadows, as real bare trees do. In winter the trunk
-      // carries on up into them (the plain trunk: the full one's limbs end where its leaves were).
+      // Bare branches close up cast their shadows, as real bare trees do. In winter the tree is
+      // its plain trunk (the full one's limbs end where its leaves were), carried on up into
+      // the branches by the bare crown.
       if (trees.leafy) {
-        bareBranchesFor(crowns, bareCrown(trees.kind as LeafyKind, shape, 'near'));
-        bareBranchesFor(trunks, bareTrunk(trees.kind as LeafyKind, simple[trees.kind] ?? shape, 'near'));
+        const plain = simple[trees.kind] ?? shape;
+        bareBranchesFor(crowns, bareCrown(trees.kind as LeafyKind, shape, 'near', plain.trunk));
+        bareBranchesFor(trunks, bareTrunk(plain));
       }
       crowns.name = `${trees.kind}-crowns-near`;
       trunks.name = `${trees.kind}-trunks-near`;

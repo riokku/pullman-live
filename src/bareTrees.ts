@@ -12,6 +12,8 @@ import { patchShader } from './shaderPatch';
  * The leafy bushes go bare the same way, with a clump of stems (decision 0130).
  */
 const BARE = { value: 0 };
+/** Whether it's snowing on the bare trees (1) or not (0). */
+const BARE_SNOW = { value: 0 };
 
 /** How much of a bare crown is still drawn when seen from far away (0 to 1). */
 const FAR_COVERAGE = 0.32;
@@ -24,9 +26,10 @@ interface Swap {
 }
 const swaps: Swap[] = [];
 
-/** Turns bare winter crowns on (1) or off (0). */
-export function setBare(bare: boolean): void {
+/** Turns bare winter crowns on or off, and snow lying along their branches. */
+export function setBare(bare: boolean, snow = false): void {
   BARE.value = bare ? 1 : 0;
+  BARE_SNOW.value = snow ? 1 : 0;
   for (const swap of swaps) swap.mesh.geometry = bare ? swap.bare : swap.leafy;
 }
 
@@ -65,22 +68,44 @@ const HAZE_FULL = 750;
 /**
  * Lets crowns drawn with `material` go bare in winter with `bareBranchesFor`: the branches
  * are drawn solid, and the outline marked as haze (`bareHaze` 1) as a sparse stipple that
- * fades in with distance.
+ * fades in with distance. When it snows, snow lies along the tops of the branches and greys
+ * the haze.
+ *
+ * A tree's crown is stretched to its measured spread, its trunk only to its height (`trees.ts`),
+ * so the branches' thickness (marked by `bareGirth`, see `bareBranches.ts`) is sized here the
+ * way the trunk's is: branches and trunk stay in proportion, and meet as one piece.
  */
 export function bareCrowns(material: THREE.Material, haze: { from: number; full: number } = { from: HAZE_FROM, full: HAZE_FULL }): void {
   patchShader(material, `bare-crowns-${haze.from}-${haze.full}`, (shader) => {
     shader.uniforms.uBare = BARE;
+    shader.uniforms.uBareSnow = BARE_SNOW;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float bareHaze;\nvarying float vBareHaze;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBareHaze = bareHaze;');
+      .replace('#include <common>', '#include <common>\nattribute float bareHaze;\nattribute vec3 bareGirth;\nvarying float vBareHaze;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+vBareHaze = bareHaze;
+#ifdef USE_INSTANCING
+{
+  // As stout as the trunk: trunks are as wide as the tree is tall (at least half the model's).
+  float spread = max(length(instanceMatrix[0].xyz), 1e-3);
+  float stout = max(0.5, length(instanceMatrix[1].xyz));
+  transformed.xz += bareGirth.xz * (stout / spread - 1.0);
+}
+#endif`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uBare;\nvarying float vBareHaze;')
+      .replace('#include <common>', '#include <common>\nuniform float uBare;\nuniform float uBareSnow;\nvarying float vBareHaze;')
       .replace('#include <color_fragment>', `#include <color_fragment>
 if (uBare > 0.5 && vBareHaze > 0.5) {
   float coverage = ${FAR_COVERAGE} * smoothstep(${haze.from.toFixed(1)}, ${haze.full.toFixed(1)}, length(vViewPosition));
   float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   if (dither >= coverage) discard;
   diffuseColor.rgb *= 0.95;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.96, 0.97, 0.98), 0.45 * uBareSnow);
+}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+if (uBare > 0.5 && uBareSnow > 0.5 && vBareHaze < 0.5) {
+  // Snow settles on what faces the sky.
+  float up = dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.99), smoothstep(0.1, 0.55, up));
 }`);
   });
 }

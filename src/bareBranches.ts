@@ -43,19 +43,35 @@ const HABITS: Record<LeafyKind, Habit> = {
   cottonwood: { leader: 0.32, limbs: 5, limbFrom: 0.02, limbTo: 0.26, rise: [0.5, 0.7], reach: [0.7, 0.95], branches: 3, twigs: 2 },
 };
 
-/** How thick the parts are (metres across, before the crown is sized to each tree), close up and far off. */
-const THICK: Record<'near' | 'far', { limb: number; branch?: number; twig?: number }> = {
-  near: { limb: 0.24, branch: 0.11, twig: 0.05 },
-  far: { limb: 0.36 },
-};
+/** How thick a limb is where it springs from the trunk, as a share of the trunk's width there (close up, far off). */
+const LIMB_GIRTH = { near: 0.6, far: 0.75 };
+/** A branch's thickness where it forks off, as a share of its limb's there; a twig's, of its branch's. */
+const BRANCH_GIRTH = 0.55;
+const TWIG_GIRTH = 0.8;
 
-/** Bark colours, multiplied by each tree's winter colour: paler out at the twigs. */
-const BARK = { limb: '#e2cbbd', branch: '#f2e4dc', twig: '#fff6f8' };
+/**
+ * The winter colours the seasons give the leafy crowns (`seasons.ts`): each tree gets one, so
+ * neighbours differ a little. The branches' own colours are the trunk's bark divided by their
+ * average, so a tree's branches come out the colour of its trunk.
+ */
+export const WINTER_TINTS = ['#7f716a', '#8a7a80', '#77695f', '#857873'];
 
-/** The bare branches standing in for a leafy kind's crown in winter, close up or far off. */
-export function bareCrown(kind: LeafyKind, shape: TreeShape, detail: 'near' | 'far'): THREE.BufferGeometry {
+/** Out at the twigs the bark goes paler and greyer, toward this, by these shares. */
+const PALE_BARK = '#b9aca8';
+const PALER = { branch: 0.25, twig: 0.5 };
+
+/**
+ * The bare branches standing in for a leafy kind's crown in winter, close up or far off: the
+ * trunk carrying on up from the top of `plain` (the kind's plain trunk, with no limbs of its own)
+ * into the crown, and the limbs springing from it, as one piece in one bark colour.
+ *
+ * Each part is marked with how far each corner sits out from the part's middle line
+ * (`bareGirth`), so the crown's shader can size its thickness the way the trunk is sized
+ * (`bareTrees.ts`). Crowns are stretched to each tree's measured spread while trunks keep to
+ * its height: without that, a wide tree's limbs would come out fatter than its trunk.
+ */
+export function bareCrown(kind: LeafyKind, shape: TreeShape, detail: 'near' | 'far', plain: THREE.BufferGeometry = shape.trunk): THREE.BufferGeometry {
   const habit = HABITS[kind];
-  const thick = THICK[detail];
   const near = detail === 'near';
   const box = new THREE.Box3().setFromBufferAttribute(shape.crown.getAttribute('position') as THREE.BufferAttribute);
   const bottom = box.min.y, height = box.max.y - box.min.y;
@@ -63,13 +79,16 @@ export function bareCrown(kind: LeafyKind, shape: TreeShape, detail: 'near' | 'f
   const rand = seededRandom(detail === 'near' ? 29 : 31);
   const parts = new Parts();
   const within = (p: THREE.Vector3) => inside(p, reachX, reachZ, bottom, height);
+  const column = trunkTop(plain);
+  const bark = barkColours(column.colour);
+  const leader = trunkLeader(habit, column, shape.crownMiddle, bottom, height, near, parts, bark.limb);
 
-  // The trunk carries on up the middle (see `bareTrunk`): the limbs spring from it.
   // Far off, just a few chunky limbs: there are tens of thousands of these.
   const limbs = near ? habit.limbs : 3;
   for (let i = 0; i < limbs; i++) {
     const along = habit.limbFrom + ((habit.limbTo - habit.limbFrom) * (i + rand() * 0.6)) / limbs;
-    const start = new THREE.Vector3(0, bottom + height * along, 0);
+    // Each limb springs from the trunk's middle line, so its foot is hidden inside the trunk.
+    const start = leader.at(bottom + height * along);
     // Spread evenly round the trunk (the golden angle), with a little wobble.
     const around = i * 2.39996 + rand() * 0.5;
     const reach = lerp(habit.reach, rand());
@@ -78,26 +97,31 @@ export function bareCrown(kind: LeafyKind, shape: TreeShape, detail: 'near' | 'f
       start.y + height * lerp(habit.rise, rand()),
       Math.sin(around) * reachZ * reach,
     ));
-    const limbThick = thick.limb * (1 - along * 0.5);
-    const mid = parts.limb(start, tip, limbThick, limbThick * 0.4, BARK.limb, 3, near ? 0.12 : 0, rand);
+    const limbThick = leader.width(start.y) * LIMB_GIRTH[detail];
+    const limbTip = limbThick * 0.4;
+    // Round, even far off: the far shape still shows up close on slower devices and while the models load.
+    const mid = parts.limb(start, tip, limbThick, limbTip, bark.limb, 5, near ? 0.12 : 0, rand);
     if (!near) continue;
     const forks = habit.branches;
     for (let b = 0; b < forks; b++) {
       // Forking off partway along the limb, out to one side and up.
-      const from = new THREE.Vector3().lerpVectors(start, tip, 0.45 + 0.3 * ((b + rand() * 0.5) / forks));
+      const share = 0.45 + 0.3 * ((b + rand() * 0.5) / forks);
+      const from = new THREE.Vector3().lerpVectors(start, tip, share);
       if (b === 0) from.lerp(mid, 0.5);
       const side = (b % 2 ? 1 : -1) * (0.55 + rand() * 0.4);
       const out = new THREE.Vector3().subVectors(tip, start).normalize();
       out.applyAxisAngle(UP, side).setY(Math.abs(out.y) * 0.9 + 0.35).normalize();
       const length = start.distanceTo(tip) * (0.42 + rand() * 0.18);
       const end = within(from.clone().addScaledVector(out, length));
-      parts.limb(from, end, thick.branch!, thick.branch! * 0.45, BARK.branch, 3, 0, rand);
+      const branchThick = (limbThick + (limbTip - limbThick) * share) * BRANCH_GIRTH;
+      parts.limb(from, end, branchThick, branchThick * 0.45, bark.branch, 4, 0, rand);
 
+      // Twigs are thin enough to be drawn as crossed flat slivers, which costs far less.
       for (let t = 0; t < habit.twigs; t++) {
         const twigFrom = new THREE.Vector3().lerpVectors(from, end, 0.6 + 0.35 * (t / habit.twigs));
         const twigOut = out.clone().applyAxisAngle(UP, (t % 2 ? 0.7 : -0.7) + (rand() - 0.5) * 0.4).setY(out.y + 0.4).normalize();
         const twigEnd = within(twigFrom.clone().addScaledVector(twigOut, length * (0.38 + rand() * 0.2)));
-        parts.limb(twigFrom, twigEnd, thick.twig!, thick.twig! * 0.5, BARK.twig, 3, 0, rand);
+        parts.twig(twigFrom, twigEnd, branchThick * TWIG_GIRTH, bark.twig);
       }
     }
   }
@@ -107,30 +131,56 @@ export function bareCrown(kind: LeafyKind, shape: TreeShape, detail: 'near' | 'f
 }
 
 /**
- * A leafy tree's trunk in winter: its plain trunk (no limbs: `shape` should be the simple far
- * shape) carrying on up the middle of the bare crown to where `bareCrown`'s limbs spring from
- * it, so trunk and branches are one piece. It starts a little inside the trunk's top, as wide
- * as the trunk there, all round it, and tapers as it climbs.
+ * The trunk carried on up into the crown, in the crown's space: from a little inside the top of
+ * the plain trunk's column, as wide as the column there and all round it, straight up to the
+ * crown and then (close up) bowing a little as it climbs and tapers. Its corners are marked as
+ * sitting out from the tree's own middle line, so the shader sizes it, and where it stands, just
+ * as the trunk is sized and placed. Tells where its middle line is, and how wide it is, at a height.
  */
-export function bareTrunk(kind: LeafyKind, shape: TreeShape, detail: 'near' | 'far'): THREE.BufferGeometry {
-  const habit = HABITS[kind];
-  const near = detail === 'near';
-  const crown = new THREE.Box3().setFromBufferAttribute(shape.crown.getAttribute('position') as THREE.BufferAttribute);
-  const bottom = shape.crownMiddle + crown.min.y, height = crown.max.y - crown.min.y;
-  const column = trunkTop(shape.trunk);
-  const sides = 6;
-  // As wide as the trunk's top, a touch more so it doesn't show a seam.
+function trunkLeader(habit: Habit, column: ReturnType<typeof trunkTop>, crownMiddle: number, bottom: number, height: number, near: boolean, parts: Parts, colour: THREE.Color) {
+  // The trunk's space is the crown's, lifted by the crown's middle (both are placed from the tree's foot).
   const across = 2 * column.radius * 1.04;
-  const from = new THREE.Vector3(column.x, column.y - 0.6, column.z);
-  const top = new THREE.Vector3(0, Math.max(bottom + height * habit.leader, from.y + 1), 0);
+  const from = new THREE.Vector3(column.x, column.y - crownMiddle - 1, column.z);
+  const top = new THREE.Vector3(0, Math.max(bottom + height * habit.leader, from.y + 1.5), 0);
+  const foot = new THREE.Vector3(0, Math.min(Math.max(bottom, from.y + 1), top.y - 0.5), 0);
+  const waist = across * (1 - 0.55 * ((foot.y - from.y) / (top.y - from.y)));
+  const tip = across * 0.3;
   const rand = seededRandom(near ? 41 : 43);
-  const parts = new Parts();
-  // Straight up to the crown, then (close up) bowing a little as it climbs through it.
-  const crownFoot = new THREE.Vector3(0, Math.min(Math.max(bottom, from.y), top.y - 0.5), 0);
-  const waist = across * (1 - 0.55 * ((crownFoot.y - from.y) / (top.y - from.y)));
-  if (crownFoot.y > from.y + 0.01) parts.limb(from, crownFoot, across, waist, column.colour, sides, 0, rand);
-  parts.limb(crownFoot, top, waist, across * 0.45, column.colour, sides, near ? 0.04 : 0, rand);
-  return joined(shape.trunk, parts.finish(0));
+  const sides = 6;
+  const bowed = parts.limb(foot, top, waist, tip, colour, sides, near ? 0.04 : 0, rand, true);
+  parts.limb(from, foot, across, waist, colour, sides, 0, rand, true);
+  return {
+    /** The middle of the trunk at height `y`. */
+    at(y: number): THREE.Vector3 {
+      if (y <= foot.y) return new THREE.Vector3().lerpVectors(from, foot, THREE.MathUtils.clamp((y - from.y) / (foot.y - from.y), 0, 1));
+      if (y <= bowed.y) return new THREE.Vector3().lerpVectors(foot, bowed, (y - foot.y) / (bowed.y - foot.y));
+      return new THREE.Vector3().lerpVectors(bowed, top, THREE.MathUtils.clamp((y - bowed.y) / (top.y - bowed.y), 0, 1));
+    },
+    /** How wide the trunk is at height `y`. */
+    width(y: number): number {
+      if (y <= foot.y) return across;
+      return waist + (tip - waist) * THREE.MathUtils.clamp((y - foot.y) / (top.y - foot.y), 0, 1);
+    },
+  };
+}
+
+/** The bark colours for a tree whose trunk is `trunk`: divided by the winter tints, which multiply them back. */
+function barkColours(trunk: string): { limb: THREE.Color; branch: THREE.Color; twig: THREE.Color } {
+  const tint = new THREE.Color(0, 0, 0);
+  for (const t of WINTER_TINTS) tint.add(new THREE.Color(t).multiplyScalar(1 / WINTER_TINTS.length));
+  const own = (paler: number) => {
+    const c = new THREE.Color(trunk).lerp(new THREE.Color(PALE_BARK), paler);
+    return new THREE.Color(c.r / tint.r, c.g / tint.g, c.b / tint.b);
+  };
+  return { limb: own(0), branch: own(PALER.branch), twig: own(PALER.twig) };
+}
+
+/**
+ * A leafy tree's trunk in winter: its plain trunk (no limbs: `shape` should be the simple far
+ * shape), which `bareCrown`'s branches carry on up from. A copy, as each swap frees its own.
+ */
+export function bareTrunk(shape: TreeShape): THREE.BufferGeometry {
+  return shape.trunk.clone();
 }
 
 /**
@@ -156,22 +206,6 @@ function trunkTop(trunk: THREE.BufferGeometry): { x: number; y: number; z: numbe
     if (c) colour.add(new THREE.Color(c.getX(i), c.getY(i), c.getZ(i)).multiplyScalar(1 / top.length));
   }
   return { x, y, z, radius, colour: c ? '#' + colour.getHexString() : '#7a5a43' };
-}
-
-/** Two shapes as one, each keeping its colours. */
-function joined(a: THREE.BufferGeometry, b: THREE.BufferGeometry): THREE.BufferGeometry {
-  const flat = a.index ? a.toNonIndexed() : a;
-  const geometry = new THREE.BufferGeometry();
-  for (const name of ['position', 'color']) {
-    const first = flat.getAttribute(name)?.array ?? new Float32Array(flat.getAttribute('position').count * 3).fill(1);
-    const second = b.getAttribute(name).array;
-    const out = new Float32Array(first.length + second.length);
-    out.set(first);
-    out.set(second, first.length);
-    geometry.setAttribute(name, new THREE.Float32BufferAttribute(out, 3));
-  }
-  geometry.computeVertexNormals();
-  return geometry;
 }
 
 /**
@@ -206,7 +240,10 @@ export function bareShrub(hull: THREE.BufferGeometry): THREE.BufferGeometry {
       parts.sliver(twigFrom, shrubDome(twigFrom.clone().addScaledVector(twigOut, 0.14 + rand() * 0.1)), 0.025, SHRUB_BARK.twig);
     }
   }
-  return withHaze(parts.finish(0), hull);
+  // A bush keeps the thickness it's built with: only trees' crowns and trunks are sized apart.
+  const stems = parts.finish(0);
+  stems.deleteAttribute('bareGirth');
+  return withHaze(stems, hull);
 }
 
 /** Bush bark, multiplied by each bush's winter colour: greyer than a tree's, paler at the twigs. */
@@ -247,12 +284,15 @@ function inside(p: THREE.Vector3, reachX: number, reachZ: number, bottom: number
 class Parts {
   private readonly positions: number[] = [];
   private readonly colours: number[] = [];
+  /** How far each corner sits out from its part's middle line (see `bareCrown`). */
+  private readonly girths: number[] = [];
 
   /**
    * A tapered stick from `a` to `b`, `sides`-sided, bent a little at its middle by `bend`
-   * (a share of its length). Returns where its middle ended up, for forking from.
+   * (a share of its length). Returns where its middle ended up, for forking from. `trunk`
+   * marks it as part of the trunk, sized and placed about the tree's middle line.
    */
-  limb(a: THREE.Vector3, b: THREE.Vector3, ra: number, rb: number, colour: string, sides: number, bend: number, rand: () => number): THREE.Vector3 {
+  limb(a: THREE.Vector3, b: THREE.Vector3, ra: number, rb: number, colour: string | THREE.Color, sides: number, bend: number, rand: () => number, trunk = false): THREE.Vector3 {
     const mid = new THREE.Vector3().lerpVectors(a, b, 0.5);
     if (bend > 0) {
       const length = a.distanceTo(b);
@@ -261,15 +301,15 @@ class Parts {
       if (out.lengthSq() > 1e-6) out.normalize();
       mid.addScaledVector(out, length * bend * (0.5 + rand() * 0.5)).y += length * bend * 0.5;
       const rm = (ra + rb) / 2;
-      this.stick(a, mid, ra, rm, colour, sides);
-      this.stick(mid, b, rm, rb, colour, sides);
+      this.stick(a, mid, ra, rm, colour, sides, trunk);
+      this.stick(mid, b, rm, rb, colour, sides, trunk);
     } else {
-      this.stick(a, b, ra, rb, colour, sides);
+      this.stick(a, b, ra, rb, colour, sides, trunk);
     }
     return mid;
   }
 
-  private stick(a: THREE.Vector3, b: THREE.Vector3, ra: number, rb: number, colour: string, sides: number): void {
+  private stick(a: THREE.Vector3, b: THREE.Vector3, ra: number, rb: number, colour: string | THREE.Color, sides: number, trunk: boolean): void {
     const axis = new THREE.Vector3().subVectors(b, a).normalize();
     const side = Math.abs(axis.y) < 0.95 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
     const u = new THREE.Vector3().crossVectors(axis, side).normalize();
@@ -279,10 +319,8 @@ class Parts {
       at.clone().addScaledVector(u, Math.cos((k / sides) * Math.PI * 2) * r / 2).addScaledVector(v, Math.sin((k / sides) * Math.PI * 2) * r / 2);
     for (let k = 0; k < sides; k++) {
       const a0 = ring(a, ra, k), a1 = ring(a, ra, k + 1), b0 = ring(b, rb, k), b1 = ring(b, rb, k + 1);
-      for (const p of [a0, b0, a1, a1, b0, b1]) {
-        this.positions.push(p.x, p.y, p.z);
-        this.colours.push(c.r, c.g, c.b);
-      }
+      const corners: [THREE.Vector3, THREE.Vector3][] = [[a0, a], [b0, b], [a1, a], [a1, a], [b0, b], [b1, b]];
+      for (const [p, middle] of corners) this.add(p, c, trunk ? ZERO : middle);
     }
   }
 
@@ -290,19 +328,29 @@ class Parts {
    * A twig too thin to need a round stick: one flat, pointed sliver from `a` to `b`, `width`
    * across at its foot, facing out from the plant's middle and drawn from both sides.
    */
-  sliver(a: THREE.Vector3, b: THREE.Vector3, width: number, colour: string): void {
+  sliver(a: THREE.Vector3, b: THREE.Vector3, width: number, colour: string | THREE.Color, turned = false): void {
     const axis = new THREE.Vector3().subVectors(b, a).normalize();
     const outward = new THREE.Vector3(a.x + b.x, 0, a.z + b.z);
     if (outward.lengthSq() < 1e-6) outward.set(1, 0, 0);
     let across = new THREE.Vector3().crossVectors(axis, outward.normalize());
     if (across.lengthSq() < 1e-6) across = new THREE.Vector3().crossVectors(axis, new THREE.Vector3(1, 0, 0));
+    if (turned) across.crossVectors(axis, across);
     across.normalize().multiplyScalar(width / 2);
     const left = a.clone().sub(across), right = a.clone().add(across);
     const c = new THREE.Color(colour);
-    for (const p of [left, right, b, right, left, b]) {
-      this.positions.push(p.x, p.y, p.z);
-      this.colours.push(c.r, c.g, c.b);
-    }
+    for (const p of [left, right, b, right, left, b]) this.add(p, c, p === b ? b : a);
+  }
+
+  /** A twig seen from any side: two slivers crossed along it. */
+  twig(a: THREE.Vector3, b: THREE.Vector3, width: number, colour: string | THREE.Color): void {
+    this.sliver(a, b, width, colour);
+    this.sliver(a, b, width, colour, true);
+  }
+
+  private add(p: THREE.Vector3, c: THREE.Color, middle: THREE.Vector3): void {
+    this.positions.push(p.x, p.y, p.z);
+    this.colours.push(c.r, c.g, c.b);
+    this.girths.push(p.x - middle.x, 0, p.z - middle.z);
   }
 
   /** The parts as one geometry, every vertex marked `haze` (0: drawn solid). */
@@ -311,10 +359,13 @@ class Parts {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(this.colours, 3));
     geometry.setAttribute('bareHaze', new THREE.Float32BufferAttribute(new Float32Array(this.positions.length / 3).fill(haze), 1));
+    geometry.setAttribute('bareGirth', new THREE.Float32BufferAttribute(this.girths, 3));
     geometry.computeVertexNormals();
     return geometry;
   }
 }
+
+const ZERO = new THREE.Vector3();
 
 /** Branches with the leafy crown's outline added, marked to be drawn as haze. */
 function withHaze(branches: THREE.BufferGeometry, crown: THREE.BufferGeometry): THREE.BufferGeometry {
@@ -322,6 +373,7 @@ function withHaze(branches: THREE.BufferGeometry, crown: THREE.BufferGeometry): 
   const count = hull.getAttribute('position').count;
   const geometry = new THREE.BufferGeometry();
   const join = (name: string, size: number, fill?: number) => {
+    if (!branches.getAttribute(name)) return;
     const a = branches.getAttribute(name).array as Float32Array;
     const own = hull.getAttribute(name);
     const b = fill !== undefined || !own ? new Float32Array(count * size).fill(fill ?? 1) : Float32Array.from(own.array);
@@ -333,6 +385,7 @@ function withHaze(branches: THREE.BufferGeometry, crown: THREE.BufferGeometry): 
   join('position', 3);
   join('color', 3);
   join('bareHaze', 1, 1);
+  join('bareGirth', 3, 0);
   geometry.computeVertexNormals();
   return geometry;
 }
