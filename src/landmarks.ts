@@ -308,6 +308,7 @@ export const LANDMARKS: Landmark[] = [
   { note: 'Palouse Hills Computing (Computer Repair)', model: 'models/landmarks/palouse_hills_computing.glb', x: -371.75, z: 183.18, rotationDegrees: 0 },
   { note: 'Plasma Center', model: 'models/landmarks/plasma_center.glb', x: -178.8, z: 118.53, rotationDegrees: 0 },
   { note: 'Poppy Salon', model: 'models/landmarks/poppy_salon.glb', x: -371.65, z: 88.45, rotationDegrees: 0 },
+  { note: 'DQ Grill & Chill', model: 'models/landmarks/dq_grill_chill.glb', x: -479.01, z: 1570.15, rotationDegrees: 0 },
   { name: 'Porchlight Pizza', model: 'models/landmarks/porch_light_pizza.glb', x: -186.7, z: 84.86, rotationDegrees: 0 },
   { name: "McDonald's", model: 'models/landmarks/mcdonalds_bishop.glb', x: -357.82, z: 1793.48, rotationDegrees: 0 },
   { name: "O'Reilly Auto Parts", model: 'models/landmarks/oreilly_auto.glb', x: -252.05, z: 1778.38, rotationDegrees: 0 },
