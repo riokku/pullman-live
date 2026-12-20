@@ -187,6 +187,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Pullman Garden Inn', model: 'models/landmarks/pullman_garden_inn.glb', x: 591.17, z: 444.75, rotationDegrees: 0 },
   { name: 'Cougar Land Motel', model: 'models/landmarks/cougar_land_motel.glb', x: -419.1, z: 77.34, rotationDegrees: 0 },
   { name: 'Chevrolet', model: 'models/landmarks/chevrolet.glb', x: -249.46, z: 1662.49, rotationDegrees: 0 },
+  { note: 'Papa Murphy\'s and Shin\'s Asian Market', model: 'models/landmarks/papa_murphys_shins.glb', x: -486.85, z: 1520.08, rotationDegrees: 0 },
   { name: 'Wysup Chrysler Jeep Dodge', model: 'models/landmarks/wysup_chrysler.glb', x: -644.41, z: 1184.39, rotationDegrees: 0 },
   { name: 'Jess Ford', model: 'models/landmarks/jess_ford.glb', x: -1798.38, z: 2329.07, rotationDegrees: 0 },
   { name: 'SEL Manufacturing Facility', model: 'models/landmarks/sel_manufacturing_facility.glb', x: 1225.65, z: -2147.13, rotationDegrees: 0 },
