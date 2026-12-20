@@ -3,10 +3,12 @@ import type { MapData, MapRoad } from './data';
 import { PALETTE } from './palette';
 import { RibbonBuilder } from './ribbons';
 import { allMarkings } from './roadMarkings';
+import { SNOW_UNIFORM, WINTER_UNIFORM } from './seasons';
 import { patchShader } from './shaderPatch';
 import { paintedFinish } from './storybook';
 import type { Terrain } from './terrain';
 import { outsideCircles, type Bulb } from './turningCircles';
+import { PACKED_SNOW, SNOW_WHITE } from './winterPaving';
 
 /** How far a dead-end street reaches into its bulb (metres). */
 const BULB_OVERLAP = 1.5;
@@ -91,11 +93,49 @@ float roadNoise(vec2 p) {
              mix(roadHash(i + vec2(0.0, 1.0)), roadHash(i + vec2(1.0, 1.0)), f.x), f.y);
 }`;
 
+/**
+ * Streets in winter (decision 0135). All winter they're paler, with dried salt in streaks
+ * along the lanes and sand and grit swept into the gutters. When it snows they're ploughed:
+ * bare, wet tyre tracks in each lane, trodden slush and snow between them, and the plough's
+ * bank of fresh snow along each edge. Side streets and lanes (a coin toss per street) are
+ * ploughed less well than others.
+ */
+const WINTER_STREET = `
+  if (uRoadWinter > 0.5 || uRoadSnow > 0.5) {
+    float lum = dot(c, vec3(0.299, 0.587, 0.114));
+    // Bleached by salt: paler and greyer, with whiter streaks along each lane.
+    c = mix(c, vec3(lum) * vec3(1.18, 1.18, 1.21), 0.35);
+    float salt = smoothstep(0.5, 0.8, roadNoise(vec2(along * 0.045, across * 2.2 + vRoad.z * 13.0)));
+    c = mix(c, vec3(0.64, 0.65, 0.67), salt * 0.4);
+    // Grit and sand along the gutters.
+    float grit = smoothstep(0.7, 0.95, abs(across)) * (0.55 + 0.45 * roadNoise(vRoadWorld.xz * 0.6));
+    c = mix(c, vec3(0.55, 0.5, 0.44), grit * 0.55);
+  }
+  if (uRoadSnow > 0.5) {
+    // Where streets meet, everything's churned to slush: tracks and banks only show away from
+    // a strip's ends, which also hides where crossing streets' strips overlap.
+    float away = smoothstep(5.0, 14.0, vRoadEnd);
+    // Tyre tracks: two to a lane, wandering a little, soft-edged.
+    float wobble = (roadNoise(vec2(along * 0.06, vRoad.z * 5.0)) - 0.5) * 0.12;
+    float a = abs(across + wobble);
+    float tyres = max(smoothstep(0.17, 0.03, abs(a - 0.3)), smoothstep(0.17, 0.03, abs(a - 0.64))) * away;
+    // How well this street has been ploughed, and patches of slush (the same for overlapping streets).
+    float ploughed = mix(0.3, 0.8, roadHash(vec2(vRoad.z * 61.0, 3.0)));
+    float patchy = roadNoise(vRoadWorld.xz * 0.12) * 0.55 + roadNoise(vRoadWorld.xz * 0.5 + 4.0) * 0.3 + roadNoise(vRoadWorld.xz * 2.0) * 0.15;
+    float bare = clamp(tyres * (0.45 + ploughed * 0.5) + smoothstep(0.62, 0.38, patchy) * ploughed * 0.7, 0.0, 1.0);
+    vec3 wet = c * vec3(0.7, 0.73, 0.8);
+    vec3 slush = mix(${PACKED_SNOW} * 0.86, ${PACKED_SNOW}, smoothstep(0.4, 0.7, patchy));
+    c = mix(slush, wet, bare);
+    // The plough's bank of fresh snow over each gutter, with a ragged edge.
+    float edge = 0.86 - 0.08 * roadNoise(vec2(along * 0.3, sign(across) * 9.0 + vRoad.z));
+    c = mix(c, ${SNOW_WHITE}, smoothstep(edge, edge + 0.05, abs(across)) * away);
+  }`;
+
 /** Passes each point's place along and across its strip, and where it is in town, to the picture. */
 function roadVaryings(shader: Parameters<THREE.Material['onBeforeCompile']>[0]): void {
   shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', '#include <common>\nattribute vec3 roadCoord;\nvarying vec3 vRoad;\nvarying vec3 vRoadWorld;')
-    .replace('#include <project_vertex>', '#include <project_vertex>\nvRoad = roadCoord;\nvRoadWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    .replace('#include <common>', '#include <common>\nattribute vec3 roadCoord;\nattribute float roadEnd;\nvarying vec3 vRoad;\nvarying vec3 vRoadWorld;\nvarying float vRoadEnd;')
+    .replace('#include <project_vertex>', '#include <project_vertex>\nvRoad = roadCoord;\nvRoadWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvRoadEnd = roadEnd;');
 }
 
 /**
@@ -106,8 +146,9 @@ function roadVaryings(shader: Parameters<THREE.Material['onBeforeCompile']>[0]):
 export function paintedAsphalt(material: THREE.Material): void {
   patchShader(material, 'painted-asphalt', (shader) => {
     roadVaryings(shader);
+    Object.assign(shader.uniforms, { uRoadWinter: WINTER_UNIFORM, uRoadSnow: SNOW_UNIFORM });
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vRoad;\nvarying vec3 vRoadWorld;\n${NOISE}`)
+      .replace('#include <common>', `#include <common>\nuniform float uRoadWinter;\nuniform float uRoadSnow;\nvarying vec3 vRoad;\nvarying vec3 vRoadWorld;\nvarying float vRoadEnd;\n${NOISE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 {
   vec3 c = diffuseColor.rgb;
@@ -131,6 +172,7 @@ export function paintedAsphalt(material: THREE.Material): void {
     float inside = step(0.18, f.x) * step(f.x, 0.72) * step(0.15, f.y) * step(f.y, 0.85);
     c *= mix(1.0, 0.86, inside * (0.4 + 0.6 * near));
   }
+${WINTER_STREET}
   diffuseColor.rgb = c;
 }`);
   });
@@ -141,12 +183,19 @@ function wornPaint(material: THREE.Material): void {
   paintedFinish(material);
   patchShader(material, 'worn-paint', (shader) => {
     roadVaryings(shader);
+    Object.assign(shader.uniforms, { uRoadWinter: WINTER_UNIFORM, uRoadSnow: SNOW_UNIFORM });
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vRoad;\nvarying vec3 vRoadWorld;\n${NOISE}`)
+      .replace('#include <common>', `#include <common>\nuniform float uRoadWinter;\nuniform float uRoadSnow;\nvarying vec3 vRoad;\nvarying vec3 vRoadWorld;\n${NOISE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 {
   float wear = roadNoise(vRoadWorld.xz * 0.9) * roadNoise(vRoadWorld.xz * 0.21 + 5.0);
   diffuseColor.rgb *= 1.0 - 0.22 * smoothstep(0.25, 0.6, wear);
+  // Winter's salt dulls the paint, and snow hides it in patches.
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.73, 0.75), 0.1 * max(uRoadWinter, uRoadSnow));
+  if (uRoadSnow > 0.5) {
+    float hidden = smoothstep(0.4, 0.6, roadNoise(vRoadWorld.xz * 0.35) * 0.7 + roadNoise(vRoadWorld.xz * 1.3) * 0.3);
+    diffuseColor.rgb = mix(diffuseColor.rgb, ${PACKED_SNOW}, hidden);
+  }
 }`);
   });
 }
