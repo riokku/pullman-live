@@ -251,6 +251,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Crimson & Gray', model: 'models/landmarks/crimson_and_gray.glb', x: 889.08, z: 1801.9, rotationDegrees: 0 },
   { name: 'Adams Mall', model: 'models/landmarks/adams_mall.glb', x: 490.45, z: -359.19, rotationDegrees: 0 },
   { name: 'Town Centre', model: 'models/landmarks/town_centre.glb', x: -243.3, z: 184.2, rotationDegrees: 0 },
+  { name: 'Chase', model: 'models/landmarks/chase_bank.glb', x: -296.65, z: -13.85, rotationDegrees: 0 },
   { name: 'Community Action Center', model: 'models/landmarks/community_action_center.glb', x: -209.81, z: 2083.93, rotationDegrees: 0 },
   { name: 'Early Learning Services', model: 'models/landmarks/early_learning_services.glb', x: -509.05, z: 34.25, rotationDegrees: 0 },
   // Downtown storefronts, each hand-modelled from street-level photos (blocks 1 to 6b).
