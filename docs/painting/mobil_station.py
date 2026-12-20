@@ -1,16 +1,21 @@
 # Builds the Mobil station on North Grand Avenue for Pullman Live (decision 0137): the food mart to
-# its true shape, and the fuel canopy and pumps in front of it, painted in the storybook style.
+# its true shape, and the fuel canopy and pumps in front of it, painted in the storybook style and
+# matched to street-level notes.
 #
 # The food mart's outline is OpenStreetMap's. The canopy isn't mapped as a building, so its place
 # and size are read from the aerial view: a bright white square of about 16 m, about 3 m in front
-# of the shop, square to it. The look is read from the aerial view too (no photo of its own was to
-# hand, so the colours and the lettering are estimates, as decision 0137 says):
-#   - a low, flat-roofed shop with a glass front and doors facing the canopy and Grand Avenue, its
-#     walls tan over a darker foot, with a blue band and FOOD MART along the top of its front;
-#   - a grey flat roof with a few units on it, as in the aerial view;
-#   - the fuel canopy: a white flat roof on four posts, its deep white edge banded in blue with
-#     MOBIL on the sides facing the street and the shop, lights under it that glow after dark;
-#   - two pump islands under it, each with two pumps, and bollards at their ends.
+# of the shop, square to it. The look follows written notes taken from street-level photos (July
+# 2025):
+#   - a low, flat-roofed shop behind a deep fascia of two beige-tan bands; its walls beige ribbed
+#     panels over a tan split-face block base, with split-face block piers;
+#   - a glass front and doors facing the pumps and Grand Avenue, FOOD MART in white capitals on a
+#     dark navy panel over them, and a blank panelled wall at the south end with a FREE poster;
+#   - the fuel canopy: white, with a thick royal-blue band along its top edge, MOBIL on the white
+#     end facing the street, red SYNERGY pennant boards on its square white columns, and lights
+#     under it that glow after dark;
+#   - two pump islands, the pumps white on top and blue below;
+#   - a tan wooden shed with a gable roof just south-east of the shop. No pole sign.
+# The letters are plain block capitals (the brand's own lettering and marks are not copied).
 #
 # 1 unit = 1 m, origin at the food mart's outline's centre, +X east, +Y north, Z = 0 at the lowest
 # ground under the outline's corners (where the map seats it). The station is built square in the
@@ -66,27 +71,36 @@ def ground_l(u, v):
 
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
-BLUE = (0.02, 0.07, 0.3)
-RED = (0.5, 0.03, 0.03)
+BLUE = (0.015, 0.07, 0.42)          # royal blue
+RED = (0.55, 0.03, 0.03)
 MATS = {  # key: (tile, colour)
-    'cream': ('stone', (0.62, 0.52, 0.38)),           # the shop's tan walls
-    'brick': ('brick', (0.28, 0.2, 0.15)),            # its darker foot
-    'coping': ('trim', (0.74, 0.72, 0.68)),           # the pale trim, sills and coping
+    'panel': ('siding', (0.94, 0.8, 0.56)),           # the beige ribbed wall panels (ribs upright)
+    'split': ('stone', (0.8, 0.62, 0.41)),           # the tan split-face block base and piers
+    'fascia_hi': ('trim', (0.93, 0.81, 0.6)),          # the fascia's upper band, beige
+    'fascia_lo': ('trim', (0.78, 0.64, 0.45)),         # its lower band, tan
+    'navy': ('trim', (0.02, 0.03, 0.12)),             # the FOOD MART panel
+    'coping': ('trim', (0.74, 0.72, 0.68)),           # the pale sills and coping
     'flat': ('flat_roof', (0.5, 0.5, 0.49)),          # the shop's grey flat roof
     'kit': ('iron', (0.5, 0.5, 0.49)),                # the units on the roof
     'frame': ('iron', (0.1, 0.09, 0.09)),             # the dark window frames
-    'door': ('siding', (0.36, 0.36, 0.36)),           # the back door, painted grey
-    'band': ('trim', BLUE),                           # the blue band along the shop's front and the canopy's edge
-    'stripe': ('trim', RED),                          # the thin red stripe under it
-    'white': ('trim', (0.8, 0.8, 0.78)),              # the canopy's white edge and roof
+    'door': ('siding', (0.5, 0.44, 0.34)),            # the back door, painted to match
+    'band': ('trim', BLUE),                           # the canopy's blue band and the pumps' blue bodies
+    'stripe': ('trim', RED),                          # the red pennant boards
+    'white': ('trim', (0.82, 0.82, 0.8)),             # the canopy's white edge
     'canroof': ('flat_roof', (0.78, 0.78, 0.76)),     # the canopy's white roof
-    'post': ('iron', (0.75, 0.75, 0.74)),             # its white posts
+    'post': ('iron', (0.8, 0.8, 0.79)),               # its square white columns
     'island': ('stone', (0.55, 0.54, 0.5)),           # the concrete pump islands
     'pad': ('stone', (0.46, 0.45, 0.42)),             # the concrete forecourt under the canopy
-    'pump': ('trim', (0.78, 0.78, 0.76)),             # the pumps
+    'pump': ('trim', (0.82, 0.82, 0.8)),              # the pumps' white tops
     'bollard': ('iron', (0.6, 0.45, 0.05)),           # the yellow bollards
+    'poster': ('trim', (0.85, 0.85, 0.83)),           # the FREE poster
+    'shed': ('wood', (0.6, 0.44, 0.27)),              # the tan wooden shed
+    'shedroof': ('shingle', (0.25, 0.2, 0.16)),       # its roof
     'lamp': ('lamp', (0.95, 0.93, 0.85)),             # the lights under the canopy, lit after dark
     'letters_lit': ('lamp', (0.95, 0.95, 0.92)),      # the white letters, lit after dark
+    'mobil_lit': ('lamp', (0.05, 0.16, 0.62)),        # MOBIL in blue, lit after dark
+    'mobil_o': ('lamp', (0.75, 0.06, 0.04)),          # its red O
+    'letters_red': ('trim', RED),                     # FREE in red
     'screen': ('lamp', (0.3, 0.5, 0.6)),              # the pumps' little screens
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),     # rooms left dark at night
@@ -179,9 +193,11 @@ def pier(side, s, w, out, z0, z1, mat):
 
 # ---- 1. the heights ------------------------------------------------------------------------
 FL = max(ground_l(u, v) for u in (-HU, HU) for v in (-HV, HV))   # the floor, at its highest corner
-WT = FL + 4.2          # the parapet's top
+WT = FL + 4.2          # the fascia's top
+FB = FL + 3.0          # its foot: two bands, tan below and beige above
+FM = FL + 3.6
 RF = FL + 3.9          # the flat roof behind it
-SILL = FL + 0.6        # the darker foot's top
+SILL = FL + 0.6        # the split-face base's top
 HEAD = FL + 2.7        # the glass's head
 def rect(out):
     return [(-HU - out, -HV - out), (HU + out, -HV - out), (HU + out, HV + out), (-HU - out, HV + out)]
@@ -205,21 +221,21 @@ def glass_wall(side, s0, s1, z0, z1, step=1.5):
     for s, sg in ((s0, 1), (s1, -1)):
         a, b = side.at(s, 0), side.at(s, -0.06)
         if sg > 0:
-            M.quad((*b, z0), (*a, z0), (*a, z1), (*b, z1), 'cream')
+            M.quad((*b, z0), (*a, z0), (*a, z1), (*b, z1), 'panel')
         else:
-            M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), 'cream')
+            M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), 'panel')
     a, b, c, d = side.at(s0, 0), side.at(s1, 0), side.at(s1, -0.06), side.at(s0, -0.06)
     M.quad((*a, z0), (*b, z0), (*c, z0), (*d, z0), 'coping')     # the sill
-    M.quad((*d, z1), (*c, z1), (*b, z1), (*a, z1), 'cream')      # the head
+    M.quad((*d, z1), (*c, z1), (*b, z1), (*a, z1), 'panel')      # the head
 
 
 def openings_wall(side, holes):
-    """The cream wall above the brick foot, round its openings (s0, s1, z0, z1)."""
+    """The ribbed panels above the split-face base, up to the fascia, round its openings (s0, s1, z0, z1)."""
     edges = sorted({0.0, side.L} | {h[0] for h in holes} | {h[1] for h in holes})
     for s0, s1 in zip(edges, edges[1:]):
         zs = [SILL, WT]
         cut = [h for h in holes if h[0] <= s0 + 1e-6 and h[1] >= s1 - 1e-6]
-        spans = [(SILL, WT)]
+        spans = [(SILL, FB)]
         for h in cut:
             new = []
             for z0, z1 in spans:
@@ -233,7 +249,7 @@ def openings_wall(side, holes):
             spans = new
         a, b = side.at(s0), side.at(s1)
         for z0, z1 in spans:
-            M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), 'cream')
+            M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), 'panel')
 
 
 def brick_foot(side, gaps=()):
@@ -242,9 +258,7 @@ def brick_foot(side, gaps=()):
     for s0, s1 in zip(edges, edges[1:]):
         if any(g[0] <= s0 + 1e-6 and g[1] >= s1 - 1e-6 for g in gaps):
             continue
-        wall(side.at(s0), side.at(s1), ZB, SILL, 'brick')
-    a, b = side.at(0, 0.04), side.at(side.L, 0.04)   # a pale cap along its top
-    M.quad((*a, SILL - 0.04), (*b, SILL - 0.04), (*b, SILL + 0.03), (*a, SILL + 0.03), 'coping')
+        wall(side.at(s0), side.at(s1), ZB, SILL, 'split')
 
 
 def door(side, s0, s1, mat, glazed=False):
@@ -261,15 +275,16 @@ def door(side, s0, s1, mat, glazed=False):
     for s, sg in ((s0, 1), (s1, -1)):   # its reveals
         p, q = side.at(s, 0), side.at(s, -0.05)
         if sg > 0:
-            M.quad((*q, ZB), (*p, ZB), (*p, g + 2.25), (*q, g + 2.25), 'cream')
+            M.quad((*q, ZB), (*p, ZB), (*p, g + 2.25), (*q, g + 2.25), 'panel')
         else:
-            M.quad((*p, ZB), (*q, ZB), (*q, g + 2.25), (*p, g + 2.25), 'cream')
+            M.quad((*p, ZB), (*q, ZB), (*q, g + 2.25), (*p, g + 2.25), 'panel')
     p, q = side.at(s0, 0), side.at(s1, 0)
-    M.quad((*side.at(s1, -0.05), g + 2.25), (*side.at(s0, -0.05), g + 2.25), (*p, g + 2.25), (*q, g + 2.25), 'cream')
+    M.quad((*side.at(s1, -0.05), g + 2.25), (*side.at(s0, -0.05), g + 2.25), (*p, g + 2.25), (*q, g + 2.25), 'panel')
 
 
 # ---- 3. the lettering: square block capitals ---------------------------------------------------
 FONT = {
+    'S': ['.XXXX', 'X....', 'X....', '.XXX.', '....X', '....X', 'XXXX.'],
     'B': ['XXXX.', 'X...X', 'X...X', 'XXXX.', 'X...X', 'X...X', 'XXXX.'],
     'F': ['XXXXX', 'X....', 'X....', 'XXXX.', 'X....', 'X....', 'X....'],
     'L': ['X....', 'X....', 'X....', 'X....', 'X....', 'X....', 'XXXXX'],
@@ -342,8 +357,9 @@ SIDES = {k: Side(R0[i], R0[(i + 1) % 4]) for i, k in enumerate('SENW')}
 
 # ---- 2. the food mart ------------------------------------------------------------------------
 N = SIDES['N']
-FRONT = (3.6, N.L - 3.6)
-DOORS = (N.L / 2 - 1.0, N.L / 2 + 1.0)
+BLANK = 4.6                                    # the blank panelled wall at the south end of the front
+FRONT = (1.0, N.L - BLANK)
+DOORS = (6.2, 8.2)
 brick_foot(N, gaps=[DOORS])
 openings_wall(N, [(FRONT[0], DOORS[0], SILL, HEAD), (DOORS[0], DOORS[1], FL, HEAD), (DOORS[1], FRONT[1], SILL, HEAD)])
 glass_wall(N, FRONT[0], DOORS[0], SILL, HEAD)
@@ -351,11 +367,22 @@ glass_wall(N, DOORS[1], FRONT[1], SILL, HEAD)
 door(N, *DOORS, 'glass', glazed=True)
 a, b = N.at(DOORS[0], -0.05), N.at(DOORS[1], -0.05)            # the glass over the doors
 M.quad((*a, FL + 2.25), (*b, FL + 2.25), (*b, HEAD), (*a, HEAD), lit())
-# the blue band along the top of the front, with FOOD MART on it and a red stripe under it
-BZ0, BZ1 = WT - 1.1, WT + 0.1
-band(N.at(-0.15), N.at(N.L + 0.15), BZ0, BZ1, 0.18, 'band')
-band(N.at(-0.15, 0.18), N.at(N.L + 0.15, 0.18), BZ0 - 0.14, BZ0, 0.02, 'stripe')
-letters(N, N.L / 2, 0.2, (BZ0 + BZ1) / 2, 'FOOD MART', 0.1, 'letters_lit', tip=0.08)
+# FOOD MART in white capitals on a dark navy panel over the doors, on the fascia's lower band
+nm = (DOORS[0] + DOORS[1]) / 2
+p0, p1 = N.at(nm - 1.9, 0.2), N.at(nm + 1.9, 0.2)
+M.quad((*p0, FB + 0.04), (*p1, FB + 0.04), (*p1, FM - 0.04), (*p0, FM - 0.04), 'navy')
+letters(N, nm, 0.22, (FB + FM) / 2, 'FOOD MART', 0.055, 'letters_lit')
+# the FREE poster on the blank wall
+pc = N.L - BLANK / 2
+p0, p1 = N.at(pc - 0.45, 0.02), N.at(pc + 0.45, 0.02)
+M.quad((*p0, FL + 0.9), (*p1, FL + 0.9), (*p1, FL + 2.2), (*p0, FL + 2.2), 'poster')
+letters(N, pc, 0.03, FL + 1.85, 'FREE', 0.03, 'letters_red')
+# the split-face block piers
+for k, at in (('N', [0.25, FRONT[1] + 0.25, N.L - 0.25]), ('S', [0.25, 8.5, 16.75]), ('E', [0.25, 7.6]), ('W', [7.6])):
+    sd = SIDES[k]
+    for s0 in at:
+        if s0 <= sd.L:
+            pier(sd, min(max(s0, 0.25), sd.L - 0.25), 0.5, 0.12, ZB, FB, 'split')
 
 for k, holes in (('E', [(2.6, 4.6, FL + 1.4, HEAD)]), ('W', []), ('S', [(13.6, 14.6, FL, FL + 2.25)])):
     sd = SIDES[k]
@@ -367,12 +394,17 @@ for k, holes in (('E', [(2.6, 4.6, FL + 1.4, HEAD)]), ('W', []), ('S', [(13.6, 1
             door(sd, h[0], h[1], 'door')
         else:
             glass_wall(sd, h[0], h[1], h[2], h[3], step=1.0)
-# the coping along the parapet's top, and its inner face
+# the deep fascia all round: two bands, tan below and beige above, standing a little proud
+for k in 'SENW':
+    sd = SIDES[k]
+    band(sd.at(0), sd.at(sd.L), FB, FM, 0.2, 'fascia_lo')
+    band(sd.at(0), sd.at(sd.L), FM, WT, 0.17, 'fascia_hi')
+# the coping along the fascia's top, and its inner face
 for k in 'SENW':
     sd = SIDES[k]
     M.quad((*sd.at(-0.05, 0.05), WT), (*sd.at(sd.L + 0.05, 0.05), WT), (*sd.at(sd.L, -0.25), WT), (*sd.at(0, -0.25), WT), 'coping')
     M.quad((*sd.at(-0.05, 0.05), WT - 0.2), (*sd.at(sd.L + 0.05, 0.05), WT - 0.2), (*sd.at(sd.L + 0.05, 0.05), WT), (*sd.at(-0.05, 0.05), WT), 'coping')
-    M.quad((*sd.at(sd.L, -0.25), RF), (*sd.at(0, -0.25), RF), (*sd.at(0, -0.25), WT), (*sd.at(sd.L, -0.25), WT), 'cream')
+    M.quad((*sd.at(sd.L, -0.25), RF), (*sd.at(0, -0.25), RF), (*sd.at(0, -0.25), WT), (*sd.at(sd.L, -0.25), WT), 'fascia_hi')
 M.poly([(*p, RF) for p in rect(-0.25)], 'flat')
 M.box(-4.5, -2.9, -1.8, -0.4, RF, RF + 0.9, 'kit', skip=('B',))
 M.box(2.0, 3.2, -1.6, -0.6, RF, RF + 0.7, 'kit', skip=('B',))
@@ -388,12 +420,15 @@ M.box(CU0, CU1, CV0, CV1, CZ0, CZ1, 'white', skip=('T',))
 M.poly([(CU0, CV0, CZ1), (CU1, CV0, CZ1), (CU1, CV1, CZ1), (CU0, CV1, CZ1)], 'canroof')
 csides = {'S': Side((CU0, CV0), (CU1, CV0)), 'E': Side((CU1, CV0), (CU1, CV1)),
           'N': Side((CU1, CV1), (CU0, CV1)), 'W': Side((CU0, CV1), (CU0, CV0))}
-for k, sd in csides.items():
-    a, b = sd.at(0, 0.03), sd.at(sd.L, 0.03)
-    M.quad((*a, CZ0 + 0.3), (*b, CZ0 + 0.3), (*b, CZ0 + 0.85), (*a, CZ0 + 0.85), 'band')
-    M.quad((*a, CZ0 + 0.2), (*b, CZ0 + 0.2), (*b, CZ0 + 0.3), (*a, CZ0 + 0.3), 'stripe')
-    if k in ('N', 'E', 'W'):
-        letters(sd, sd.L / 2, 0.05, CZ0 + 0.575, 'MOBIL', 0.076, 'letters_lit', tip=0.06)
+for k, sd in csides.items():   # the thick royal-blue band along its top edge
+    a, b = sd.at(-0.03, 0.03), sd.at(sd.L + 0.03, 0.03)
+    M.quad((*a, CZ1 - 0.45), (*b, CZ1 - 0.45), (*b, CZ1 + 0.02), (*a, CZ1 + 0.02), 'band')
+# MOBIL on the white end facing the street, in blue with a red O
+sd = csides['N']
+U = 0.062
+x0 = sd.L / 2 - U * (6 * 5 - 1) / 2
+for i, ch in enumerate('MOBIL'):
+    letters(sd, x0 + U * (6 * i + 2.5), 0.05, (CZ0 + CZ1 - 0.45) / 2, ch, U, 'mobil_o' if ch == 'O' else 'mobil_lit')
 # the lights under it
 for i in range(4):
     for j in range(4):
@@ -417,15 +452,33 @@ for iv in (11.2, 18.2):
     M.box(-0.8, 6.8, iv - 0.6, iv + 0.6, ig - 0.3, ig + 0.2, 'island', skip=('B',))
     for pu in (-0.2, 5.8):
         M.box(pu - 0.2, pu + 0.2, iv - 0.2, iv + 0.2, ig + 0.2, CZ0, 'post', skip=('B', 'T'))
+        # a red SYNERGY pennant board on the column, facing the street
+        pv = iv + 0.22
+        z0 = ig + 2.3
+        M.poly([(pu - 0.3, pv, z0 + 0.25), (pu, pv, z0), (pu + 0.3, pv, z0 + 0.25), (pu + 0.3, pv, z0 + 1.3), (pu - 0.3, pv, z0 + 1.3)], 'stripe')
+        letters(Side((pu - 0.3, pv), (pu + 0.3, pv)), 0.3, -0.01, z0 + 0.85, 'SYNERGY', 0.012, 'letters_lit')
     for pu in (1.6, 4.0):
-        M.box(pu - 0.45, pu + 0.45, iv - 0.28, iv + 0.28, ig + 0.2, ig + 1.75, 'pump', skip=('B',))
-        M.box(pu - 0.47, pu + 0.47, iv - 0.3, iv + 0.3, ig + 1.45, ig + 1.8, 'band', skip=('B',))
+        M.box(pu - 0.45, pu + 0.45, iv - 0.28, iv + 0.28, ig + 0.2, ig + 0.95, 'band', skip=('B', 'T'))   # blue below
+        M.box(pu - 0.45, pu + 0.45, iv - 0.28, iv + 0.28, ig + 0.95, ig + 1.8, 'pump', skip=('B',))      # white on top
         for sg in (-1, 1):
             yv = iv + sg * 0.29
             pts = [(pu - 0.22, yv, ig + 1.05), (pu + 0.22, yv, ig + 1.05), (pu + 0.22, yv, ig + 1.35), (pu - 0.22, yv, ig + 1.35)]
             M.poly(pts if sg < 0 else list(reversed(pts)), 'screen')
     for bu in (-1.2, 7.2):
         M.box(bu - 0.1, bu + 0.1, iv - 0.1, iv + 0.1, ig - 0.3, ig + 1.0, 'bollard', skip=('B',))
+# the tan wooden shed with a gable roof, just south-east of the shop
+SU0, SU1, SV0, SV1 = -HU - 3.4, -HU - 1.0, -HV + 0.2, -HV + 2.4
+sg = min(ground_l(u, v) for u in (SU0, SU1) for v in (SV0, SV1))
+EZ, RZ_ = sg + 2.0, sg + 2.7
+M.box(SU0, SU1, SV0, SV1, sg - 0.5, EZ, 'shed', skip=('B', 'T'))
+for u0, sgn in ((SU0, 1), (SU1, -1)):   # its gable ends
+    pts = [(u0, SV0, EZ), (u0, SV1, EZ), (u0, (SV0 + SV1) / 2, RZ_)]
+    M.poly(pts if sgn < 0 else list(reversed(pts)), 'shed')
+for v0, v1 in ((SV0 - 0.2, (SV0 + SV1) / 2), (SV1 + 0.2, (SV0 + SV1) / 2)):
+    e = EZ - 0.12
+    pts = [(SU0 - 0.2, v0, e), (SU1 + 0.2, v0, e), (SU1 + 0.2, v1, RZ_ + 0.05), (SU0 - 0.2, v1, RZ_ + 0.05)]
+    M.poly(pts if v0 < v1 else list(reversed(pts)), 'shedroof')
+    M.poly(list(reversed(pts)) if v0 < v1 else pts, 'shedroof')
 # ---- 4. into a Blender mesh, turned to the map: texture positions and painted light --------
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new('UVMap')
@@ -440,7 +493,8 @@ for pts, mat in M.faces:
 bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.002)
 bm.normal_update()
 TILE = {'brick': (2.7, 2.88), 'stone': (3.0, 1.5), 'trim': (3.0, 3.0), 'slate': (2.4, 2.4),
-        'flat_roof': (6.0, 6.0), 'glass': (2.0, 2.0), 'iron': (2.0, 2.0), 'wood': (1.6, 1.6), 'siding': (2.4, 2.4)}
+        'flat_roof': (6.0, 6.0), 'glass': (2.0, 2.0), 'iron': (2.0, 2.0), 'wood': (1.6, 1.6), 'siding': (2.4, 2.4),
+        'shingle': (2.4, 2.4)}
 for f in bm.faces:
     tile = MATS[keys[f.material_index]][0]
     if tile not in TILE:
@@ -454,6 +508,8 @@ for f in bm.faces:
     else:
         tx = Z.cross(n).normalized()
         ty = n.cross(tx).normalized()
+    if keys[f.material_index] == 'panel':   # the siding's lines turned upright: ribbed panels
+        tx, ty = ty, tx
     for l in f.loops:
         p = l.vert.co
         l[uvl].uv = (p.dot(tx) / tw, p.dot(ty) / th)
@@ -466,7 +522,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 6.0             # a low building: its walls get most of the warm daylight
 
 
 def occlusion(p, n):
