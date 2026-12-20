@@ -225,6 +225,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Kappa Delta', model: 'models/landmarks/kappa_delta.glb', x: 439.43, z: -379.17, rotationDegrees: 0 },
   { name: 'Sigma Phi Epsilon', model: 'models/landmarks/sigma_phi_epsilon.glb', x: 512.47, z: -334.43, rotationDegrees: 0 },
   { name: 'Theta Xi', model: 'models/landmarks/theta_xi.glb', x: 319.89, z: -384.11, rotationDegrees: 0 },
+  { note: 'Valhalla Bar & Grill', model: 'models/landmarks/valhalla.glb', x: 785.13, z: -289.1, rotationDegrees: 0 },
   { name: 'Theta Chi', model: 'models/landmarks/theta_chi.glb', x: 760, z: -377.06, rotationDegrees: 0 },
   { name: 'Delta Gamma', model: 'models/landmarks/delta_gamma.glb', x: 555.16, z: -210.63, rotationDegrees: 0 },
   { name: 'Lamda Chi Alpha', model: 'models/landmarks/lamda_chi_alpha.glb', x: 753.15, z: -297.55, rotationDegrees: 0 },
