@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { patchShader } from './shaderPatch';
 import { swayTrees } from './treeSway';
+import { markBoughs, snowyBoughs } from './snowyBoughs';
 import { bareBranchesFor, bareCrowns } from './bareTrees';
 import { bareCrown, bareTrunk, type LeafyKind } from './bareBranches';
 import { paintedFinish } from './storybook';
@@ -78,10 +79,13 @@ export class TreeDetail {
       swayTrees(material);
     }
     bareCrowns(leafyCrownMaterial);
+    snowyBoughs(crownMaterial);
     for (const trees of forest) {
       const shape = shapes[trees.kind];
       if (!shape || !trees.spots.length) continue;
-      const crowns = new THREE.InstancedMesh(shape.crown, trees.leafy ? leafyCrownMaterial : crownMaterial, trees.spots.length);
+      const crowns = trees.leafy
+        ? new THREE.InstancedMesh(shape.crown, leafyCrownMaterial, trees.spots.length)
+        : new THREE.InstancedMesh(markBoughs(shape.crown), crownMaterial, trees.spots.length);
       const trunks = new THREE.InstancedMesh(shape.trunk, trunkMaterial, trees.spots.length);
       // Bare branches close up cast their shadows, as real bare trees do. In winter the tree is
       // its plain trunk (the full one's limbs end where its leaves were), carried on up into
