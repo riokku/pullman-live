@@ -300,6 +300,7 @@ export const LANDMARKS: Landmark[] = [
   { note: 'Tan block with the medallion', model: 'models/landmarks/main_tan_medallion.glb', x: -191.3, z: 124, rotationDegrees: 0 },
   { name: 'Market on Main', model: 'models/landmarks/market_on_main.glb', x: -202.07, z: 129.23, rotationDegrees: 0 },
   { name: 'Market Square', model: 'models/landmarks/market_square.glb', x: -410.65, z: 156.97, rotationDegrees: 0 },
+  { note: 'Minh\'s Restaurant, in a row of shops on Stadium Way', model: 'models/landmarks/minhs_restaurant.glb', x: 304.34, z: -1017.92, rotationDegrees: 0 },
   { note: 'My Office Bar & Grill, bar side', model: 'models/landmarks/my_office_bar.glb', x: -442.2, z: 218.75, rotationDegrees: 0 },
   { note: 'My Office Bar & Grill, grill side', model: 'models/landmarks/my_office_grill.glb', x: -448.38, z: 228.22, rotationDegrees: 0 },
   { note: 'Neill\'s Coffee & Ice Cream', model: 'models/landmarks/neills_coffee.glb', x: -287.63, z: 119.38, rotationDegrees: 0 },
