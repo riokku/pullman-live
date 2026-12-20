@@ -1,18 +1,24 @@
-# Builds Cougar Country Drive-In for Pullman Live (decision 0136): its true shape, painted in the
-# storybook style.
+# Builds Cougar Country Drive In for Pullman Live (decision 0136): its true shape, painted in the
+# storybook style, matched to street-level notes.
 #
-# Cougar Country has stood on North Grand Avenue since 1973, a small square drive-in known for its
-# Cub Burger and its milkshakes. Its outline is OpenStreetMap's; its look is read from the aerial
-# view (no photo of its own was to hand, so the walls' colours and the sign's lettering are
-# estimates, as decision 0136 says):
-#   - a square, single-storey drive-in, turned about 48 degrees to the map, its glass front onto
-#     Grand Avenue (north-west) and its door on the parking lot (south-west);
-#   - cream walls over a red-brown brick foot;
-#   - a red shingled mansard band all round the top, over a flat white roof with a row of
-#     units on it, as in the aerial view;
-#   - a drive-thru window under a little canopy on the north-east side, with a lit menu board;
-#   - the tall pole sign by Grand Avenue: COUGAR COUNTRY in lit cream letters on a crimson box,
-#     and DRIVE IN on a cream board under it.
+# Cougar Country has stood on North Grand Avenue since 1973, a small drive-in known for its Cub
+# Burger and its milkshakes. Its outline is OpenStreetMap's and its height is read from the aerial
+# view; its look follows written notes taken from street-level photos (July 2025):
+#   - a long, low drive-in, turned about 48 degrees to the map, its front onto Grand Avenue
+#     (north-west);
+#   - pale cream painted concrete-block walls, with square block piers between the windows;
+#   - a flat top with a deep sloping skirt of bright red standing-seam metal all round;
+#   - on the front, a row of six large dark windows on the north half and a single glass door
+#     near the middle;
+#   - at the south end, the red roof carries on as a flat drive-up canopy on thin grey posts over
+#     the order and pick-up lane, with more glass under it and a CLEARANCE 8'-0" board;
+#   - the pole sign at the south-west corner of the lot: a tall, narrow red box leaning back, with
+#     a white border, a gold cougar's head in a roundel on top, COUGAR COUNTRY in cream letters
+#     with a wobble and DRIVE IN in cream block capitals, and an electronic message screen under
+#     it, all on one dark grey steel pole;
+#   - two white sandwich boards with red tops by the windows, a red wooden fence screen at the
+#     south end and a small white shed at the north end.
+# The letters are plain block capitals (the real sign's script and the cougar are not copied).
 #
 # 1 unit = 1 m, origin at the OpenStreetMap outline's centre, +X east, +Y north, Z = 0 at the lowest
 # ground under the outline's corners (where the map seats it). The drive-in is built square in its
@@ -66,26 +72,37 @@ def ground_l(u, v):
     return ground(*world(u, v))
 
 
+
+
 # ---- colours (linear) and materials -------------------------------------------------------
-GLASS = (0.06, 0.16, 0.2)
-CRIMSON = (0.31, 0.015, 0.033)
+GLASS = (0.05, 0.13, 0.17)
+RED = (0.6, 0.025, 0.02)            # the bright red metal roof
+SIGNRED = (0.5, 0.02, 0.02)         # the pole sign's red box
 MATS = {  # key: (tile, colour)
-    'cream': ('stone', (0.8, 0.68, 0.46)),            # the cream stucco walls
-    'brick': ('brick', (0.3, 0.1, 0.06)),             # the red-brown brick foot
-    'mansard': ('slate', (0.42, 0.075, 0.04)),        # the red shingled band round the top
-    'coping': ('trim', (0.74, 0.72, 0.66)),           # the pale trim, soffits and coping
+    'block': ('brick', (1.0, 0.86, 0.58)),            # the pale cream painted concrete block
+    'seam': ('siding', RED),                          # the red standing-seam metal skirt and canopy
+    'coping': ('trim', (0.78, 0.76, 0.7)),            # the pale soffits and coping
     'flat': ('flat_roof', (0.7, 0.7, 0.68)),          # the flat white roof
     'kit': ('iron', (0.5, 0.5, 0.49)),                # the units on the roof
     'frame': ('iron', (0.1, 0.09, 0.09)),             # the dark window frames
     'door': ('siding', (0.32, 0.05, 0.04)),           # the back doors, painted red
-    'awning': ('trim', CRIMSON),                      # the crimson canopies over the door and the drive-thru
-    'pole': ('iron', (0.42, 0.42, 0.42)),             # the sign's grey poles
-    'signbox': ('trim', CRIMSON),                     # the crimson box of the pole sign
-    'letters_lit': ('lamp', (0.95, 0.86, 0.62)),      # its cream letters, lit after dark
-    'board_lit': ('lamp', (0.9, 0.85, 0.72)),         # the DRIVE IN board and the menu board, lit after dark
-    'letters_red': ('trim', CRIMSON),                 # the crimson letters on the boards
+    'post': ('iron', (0.45, 0.46, 0.47)),             # the canopy's thin grey posts
+    'pole': ('iron', (0.1, 0.1, 0.11)),               # the sign's dark grey steel pole
+    'signbox': ('trim', SIGNRED),                     # the red box of the pole sign
+    'border': ('trim', (0.86, 0.85, 0.82)),           # its white border
+    'gold': ('trim', (0.75, 0.48, 0.07)),             # the gold roundel
+    'cougar': ('trim', (0.28, 0.13, 0.04)),           # the cougar's head on it
+    'letters_lit': ('lamp', (0.96, 0.9, 0.72)),       # the cream letters, lit after dark
+    'screen_lit': ('lamp', (0.85, 0.55, 0.3)),        # the message screen
+    'screen_red': ('lamp', (0.8, 0.12, 0.06)),
+    'screen_green': ('lamp', (0.25, 0.6, 0.2)),
+    'board_lit': ('lamp', (0.9, 0.85, 0.72)),         # the menu board, lit after dark
+    'board': ('trim', (0.85, 0.84, 0.8)),             # the pale CLEARANCE board and the sandwich boards
+    'ink': ('trim', (0.08, 0.08, 0.08)),              # dark letters
+    'fence': ('wood', (0.4, 0.05, 0.03)),             # the red wooden fence screen
+    'shed': ('siding', (0.85, 0.85, 0.82)),           # the white shed
     'glass': ('glass', GLASS),
-    'glass_dark': ('glass', (0.035, 0.09, 0.11)),     # rooms left dark at night
+    'glass_dark': ('glass', (0.03, 0.08, 0.1)),       # rooms left dark at night
 }
 # ---- the mesh builder (in the hall's own frame) -------------------------------------------
 class Mesh:
@@ -173,22 +190,43 @@ def pier(side, s, w, out, z0, z1, mat):
     M.quad((*A, z1), (*B, z1), (*b, z1), (*a, z1), mat)
 
 
+
+def prism(M_, pts, z0, z1, mat, top=True):
+    """An upright prism over a ring of points (anticlockwise), its sides and top."""
+    n = len(pts)
+    for k in range(n):
+        a, b = pts[k], pts[(k + 1) % n]
+        M_.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), mat)
+    if top:
+        M_.poly([(*p, z1) for p in pts], mat)
+
+
+def cyl(cx, cy, r, z0, z1, mat, segs=8):
+    prism(M, [(cx + r * math.cos(2 * math.pi * k / segs), cy + r * math.sin(2 * math.pi * k / segs)) for k in range(segs)],
+          z0, z1, mat)
+
+
 # ---- 1. the heights ------------------------------------------------------------------------
 FL = max(ground_l(u, v) for u in (-HU, HU) for v in (-HV, HV))   # the floor, at its highest corner
-WT = FL + 3.0          # the walls' top, under the mansard's soffit
-MB = FL + 3.2          # the mansard's foot
-MT = FL + 4.6          # its top: the drive-in's height, from the aerial view's shadows
-RF = FL + 4.3          # the flat roof inside it
-SILL = FL + 0.85       # the brick foot's top and the windows' sills
-HEAD = FL + 2.55       # the windows' heads
+WT = FL + 2.75         # the walls' top, under the skirt's soffit
+MB = FL + 2.95         # the red skirt's foot
+MT = FL + 4.5          # its top: the drive-in's height, from the aerial view's shadows
+RF = FL + 4.2          # the flat roof inside it
+SILL = FL + 0.7        # the windows' sills
+HEAD = FL + 2.45       # the windows' heads
+CW = 3.4               # the drive-up canopy's width, over the lane along the south-west end
+UW = -HU + CW          # the shop's south-west wall, under the canopy
+CT = MB - 0.02         # the canopy's top
+CF = CT - 0.42         # its red fascia's foot (2.5 m clear, over the CLEARANCE 8'-0" board's 2.44)
 
 
-def rect(out):
-    return [(-HU - out, -HV - out), (HU + out, -HV - out), (HU + out, HV + out), (-HU - out, HV + out)]
+def rect(out, u0=None):
+    u0 = UW if u0 is None else u0
+    return [(u0 - out, -HV - out), (HU + out, -HV - out), (HU + out, HV + out), (u0 - out, HV + out)]
 
 
-# the walls, sides anticlockwise: S (the back, to the south-east), E (the drive-thru, north-east),
-# N (the glass front on Grand Avenue, north-west), W (the door on the lot, south-west)
+# the walls, sides anticlockwise: S (the back, to the south-east), E (the north-east end),
+# N (the front on Grand Avenue, north-west), W (the order windows, under the canopy)
 R0 = rect(0)
 SIDES = {k: Side(R0[i], R0[(i + 1) % 4]) for i, k in enumerate('SENW')}
 
@@ -198,34 +236,32 @@ def glass_wall(side, s0, s1, z0, z1, step=1.5):
     n = max(1, round((s1 - s0) / step))
     w = (s1 - s0) / n
     for k in range(n):
-        a, b = side.at(s0 + k * w, -0.06), side.at(s0 + (k + 1) * w, -0.06)
+        a, b = side.at(s0 + k * w, -0.08), side.at(s0 + (k + 1) * w, -0.08)
         M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), lit())
     for k in range(n + 1):
         s = s0 + k * w
-        a, b = side.at(s - 0.05, 0.02), side.at(s + 0.05, 0.02)
+        a, b = side.at(s - 0.04, -0.06), side.at(s + 0.04, -0.06)
         M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), 'frame')
-    for z in (z0 + 0.04, z1 - 0.04):
-        a, b = side.at(s0, 0.02), side.at(s1, 0.02)
-        M.quad((*a, z - 0.04), (*b, z - 0.04), (*b, z + 0.04), (*a, z + 0.04), 'frame')
-    # the reveals round the opening, back to the glass
-    for s, sg in ((s0, 1), (s1, -1)):
-        a, b = side.at(s, 0), side.at(s, -0.06)
+    for z in (z0 + 0.03, z1 - 0.03):
+        a, b = side.at(s0, -0.06), side.at(s1, -0.06)
+        M.quad((*a, z - 0.03), (*b, z - 0.03), (*b, z + 0.03), (*a, z + 0.03), 'frame')
+    for s, sg in ((s0, 1), (s1, -1)):   # the reveals round the opening, back to the glass
+        a, b = side.at(s, 0), side.at(s, -0.08)
         if sg > 0:
-            M.quad((*b, z0), (*a, z0), (*a, z1), (*b, z1), 'cream')
+            M.quad((*b, z0), (*a, z0), (*a, z1), (*b, z1), 'block')
         else:
-            M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), 'cream')
-    a, b, c, d = side.at(s0, 0), side.at(s1, 0), side.at(s1, -0.06), side.at(s0, -0.06)
+            M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), 'block')
+    a, b, c, d = side.at(s0, 0), side.at(s1, 0), side.at(s1, -0.08), side.at(s0, -0.08)
     M.quad((*a, z0), (*b, z0), (*c, z0), (*d, z0), 'coping')     # the sill
-    M.quad((*d, z1), (*c, z1), (*b, z1), (*a, z1), 'cream')      # the head
+    M.quad((*d, z1), (*c, z1), (*b, z1), (*a, z1), 'block')      # the head
 
 
-def openings_wall(side, holes):
-    """The cream wall above the brick foot, round its openings (s0, s1, z0, z1)."""
+def block_wall(side, holes):
+    """The block wall from below the ground to the soffit, round its openings (s0, s1, z0, z1)."""
     edges = sorted({0.0, side.L} | {h[0] for h in holes} | {h[1] for h in holes})
     for s0, s1 in zip(edges, edges[1:]):
-        zs = [SILL, WT]
         cut = [h for h in holes if h[0] <= s0 + 1e-6 and h[1] >= s1 - 1e-6]
-        spans = [(SILL, WT)]
+        spans = [(ZB, WT)]
         for h in cut:
             new = []
             for z0, z1 in spans:
@@ -239,123 +275,131 @@ def openings_wall(side, holes):
             spans = new
         a, b = side.at(s0), side.at(s1)
         for z0, z1 in spans:
-            M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), 'cream')
-
-
-def brick_foot(side, gaps=()):
-    """The brick foot from below the ground up to the sills, with gaps for the doors."""
-    edges = sorted({0.0, side.L} | {g[0] for g in gaps} | {g[1] for g in gaps})
-    for s0, s1 in zip(edges, edges[1:]):
-        if any(g[0] <= s0 + 1e-6 and g[1] >= s1 - 1e-6 for g in gaps):
-            continue
-        wall(side.at(s0), side.at(s1), ZB, SILL, 'brick')
-    a, b = side.at(0, 0.04), side.at(side.L, 0.04)   # a pale cap along its top
-    M.quad((*a, SILL - 0.04), (*b, SILL - 0.04), (*b, SILL + 0.03), (*a, SILL + 0.03), 'coping')
+            M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), 'block')
 
 
 def door(side, s0, s1, mat, glazed=False):
-    a, b = side.at(s0, -0.05), side.at(s1, -0.05)
+    a, b = side.at(s0, -0.06), side.at(s1, -0.06)
     g = FL
-    M.quad((*a, ZB), (*b, ZB), (*b, g + 2.25), (*a, g + 2.25), 'glass' if glazed else mat)
-    if glazed:   # the frames of a pair of glass doors
-        for s in (s0, (s0 + s1) / 2, s1):
-            p, q = side.at(s - 0.05, 0.0), side.at(s + 0.05, 0.0)
-            M.quad((*p, g), (*q, g), (*q, g + 2.25), (*p, g + 2.25), 'frame')
-        for z in (g + 0.05, g + 1.05, g + 2.2):
-            p, q = side.at(s0, 0.0), side.at(s1, 0.0)
+    M.quad((*a, ZB), (*b, ZB), (*b, g + 2.2), (*a, g + 2.2), 'glass' if glazed else mat)
+    if glazed:   # the frame of a single glass door, and its push bar
+        for s in (s0, s1):
+            p, q = side.at(s - 0.05, -0.02), side.at(s + 0.05, -0.02)
+            M.quad((*p, g), (*q, g), (*q, g + 2.2), (*p, g + 2.2), 'frame')
+        for z in (g + 0.1, g + 1.0, g + 2.15):
+            p, q = side.at(s0, -0.02), side.at(s1, -0.02)
             M.quad((*p, z - 0.05), (*q, z - 0.05), (*q, z + 0.05), (*p, z + 0.05), 'frame')
     for s, sg in ((s0, 1), (s1, -1)):   # its reveals
-        p, q = side.at(s, 0), side.at(s, -0.05)
+        p, q = side.at(s, 0), side.at(s, -0.06)
         if sg > 0:
-            M.quad((*q, ZB), (*p, ZB), (*p, g + 2.25), (*q, g + 2.25), 'cream')
+            M.quad((*q, ZB), (*p, ZB), (*p, g + 2.2), (*q, g + 2.2), 'block')
         else:
-            M.quad((*p, ZB), (*q, ZB), (*q, g + 2.25), (*p, g + 2.25), 'cream')
+            M.quad((*p, ZB), (*q, ZB), (*q, g + 2.2), (*p, g + 2.2), 'block')
     p, q = side.at(s0, 0), side.at(s1, 0)
-    M.quad((*side.at(s1, -0.05), g + 2.25), (*side.at(s0, -0.05), g + 2.25), (*p, g + 2.25), (*q, g + 2.25), 'cream')
+    M.quad((*side.at(s1, -0.06), g + 2.2), (*side.at(s0, -0.06), g + 2.2), (*p, g + 2.2), (*q, g + 2.2), 'block')
 
 
-def canopy(side, s0, s1, z, out, mat='awning'):
-    """A little flat canopy standing out from the wall, with a crimson edge."""
-    a, b = side.at(s0), side.at(s1)
-    A, B = side.at(s0, out), side.at(s1, out)
-    M.quad((*a, z + 0.3), (*A, z + 0.3), (*B, z + 0.3), (*b, z + 0.3), mat)          # its top (sloping a touch)
-    M.quad((*b, z), (*B, z), (*A, z), (*a, z), 'coping')                              # its underside
-    M.quad((*A, z), (*B, z), (*B, z + 0.3), (*A, z + 0.3), mat)                      # its front edge
-    M.quad((*a, z), (*A, z), (*A, z + 0.3), (*a, z + 0.3), mat)
-    M.quad((*B, z), (*b, z), (*b, z + 0.3), (*B, z + 0.3), mat)
+def piers(side, at, w=0.42, out=0.16):
+    for s in at:
+        pier(side, s, w, out, ZB, WT, 'block')
 
 
-# the front on Grand Avenue (N side runs from the north corner to the west corner): the dining
-# room's big windows over most of it, the kitchen's end blank
+# the front on Grand Avenue (N side runs from the north corner to the canopy): six big dark
+# windows between block piers on the north half, then the single glass door near the middle
 N = SIDES['N']
-FRONT = (6.2, N.L - 0.9)
-brick_foot(N)
-openings_wall(N, [(FRONT[0], FRONT[1], SILL, HEAD), (2.2, 3.4, FL + 1.5, HEAD)])
-glass_wall(N, FRONT[0], FRONT[1], SILL, HEAD)
-glass_wall(N, 2.2, 3.4, FL + 1.5, HEAD, step=1.2)          # a small kitchen window
+PS = [0.55 + 1.5 * k for k in range(7)]                       # the piers
+WINS = [(PS[k] + 0.21, PS[k + 1] - 0.21) for k in range(6)]   # the six windows between them
+DOOR = (PS[-1] + 0.65, PS[-1] + 1.65)
+block_wall(N, [(a, b, SILL, HEAD) for a, b in WINS] + [(DOOR[0], DOOR[1], FL, FL + 2.2)])
+for a, b in WINS:
+    glass_wall(N, a, b, SILL, HEAD, step=2.0)
+door(N, *DOOR, 'glass', glazed=True)
+piers(N, PS + [DOOR[1] + 0.6, N.L - 0.21])
+# a crimson-and-grey team roundel stuck on the window by the door
+dc = N.at(WINS[-1][1] - 0.5, -0.07)
+for k in range(10):
+    a0, a1 = 2 * math.pi * k / 10, 2 * math.pi * (k + 1) / 10
+    for r0, r1, mat in ((0.0, 0.2, 'signbox'), (0.2, 0.26, 'coping')):
+        pts = [(r0, a0), (r1, a0), (r1, a1), (r0, a1)] if r0 else [(0, 0), (r1, a0), (r1, a1)]
+        M.poly([(*(dc + N.t * (r * math.cos(t))), FL + 1.6 + r * math.sin(t)) for r, t in pts], mat)
 
-# the lot side (W side, from the west corner to the south corner): the glass doors under a canopy
-# by the west corner, then a run of windows
+# under the canopy (W side, from the front to the back): the order and pick-up windows, the lit
+# menu board, and a staff door
 W = SIDES['W']
-DOOR = (1.4, 3.4)
-brick_foot(W, gaps=[DOOR])
-openings_wall(W, [(DOOR[0], DOOR[1], FL, FL + 2.25), (4.4, 10.4, SILL, HEAD)])
-door(W, *DOOR, 'glass', glazed=True)
-glass_wall(W, 4.4, 10.4, SILL, HEAD)
-canopy(W, DOOR[0] - 0.6, DOOR[1] + 0.6, FL + 2.6, 1.4)
+OW = (1.6, 10.6)
+MENU = (11.4, 13.4)
+SD_ = (14.4, 15.3)
+block_wall(W, [(OW[0], OW[1], FL + 0.95, HEAD), (SD_[0], SD_[1], FL, FL + 2.2)])
+glass_wall(W, OW[0], OW[1], FL + 0.95, HEAD, step=1.5)
+piers(W, [OW[0] - 0.21, (OW[0] + OW[1]) / 2, OW[1] + 0.21])
+door(W, *SD_, 'door')
+sh0, sh1 = W.at(OW[0]), W.at(OW[1])        # a pick-up shelf under the windows
+sh2, sh3 = W.at(OW[1], 0.3), W.at(OW[0], 0.3)
+M.quad((*sh0, FL + 0.95), (*sh1, FL + 0.95), (*sh2, FL + 0.95), (*sh3, FL + 0.95), 'coping')
+M.quad((*sh3, FL + 0.88), (*sh2, FL + 0.88), (*sh2, FL + 0.95), (*sh3, FL + 0.95), 'coping')
+a, b = W.at(MENU[0], 0.06), W.at(MENU[1], 0.06)
+M.quad((*a, FL + 0.9), (*b, FL + 0.9), (*b, FL + 2.2), (*a, FL + 2.2), 'board_lit')
+for s in (MENU[0], MENU[1]):
+    p, q = W.at(s - 0.04, 0.08), W.at(s + 0.04, 0.08)
+    M.quad((*p, FL + 0.85), (*q, FL + 0.85), (*q, FL + 2.25), (*p, FL + 2.25), 'signbox')
 
-# the drive-thru side (E side, from the south corner to the north corner): the drive-thru window
-# under its canopy, and a high window
+# the north-east end (E side): plain block, with two small high windows
 E = SIDES['E']
-DT = (5.0, 6.6)
-brick_foot(E)
-openings_wall(E, [(DT[0], DT[1], FL + 1.0, FL + 2.2), (10.5, 12.5, FL + 1.6, HEAD)])
-glass_wall(E, DT[0], DT[1], FL + 1.0, FL + 2.2, step=0.8)
-# the drive-thru window's little shelf
-sh0, sh1, sh2, sh3 = E.at(DT[0] - 0.1), E.at(DT[1] + 0.1), E.at(DT[1] + 0.1, 0.35), E.at(DT[0] - 0.1, 0.35)
-M.quad((*sh0, FL + 1.0), (*sh1, FL + 1.0), (*sh2, FL + 1.0), (*sh3, FL + 1.0), 'coping')
-M.quad((*sh3, FL + 0.92), (*sh2, FL + 0.92), (*sh2, FL + 1.0), (*sh3, FL + 1.0), 'coping')
-glass_wall(E, 10.5, 12.5, FL + 1.6, HEAD, step=1.0)
-canopy(E, DT[0] - 1.6, DT[1] + 1.6, FL + 2.7, 1.6)
+block_wall(E, [(4.0, 5.4, FL + 1.6, HEAD), (10.7, 12.1, FL + 1.6, HEAD)])
+glass_wall(E, 4.0, 5.4, FL + 1.6, HEAD, step=2.0)
+glass_wall(E, 10.7, 12.1, FL + 1.6, HEAD, step=2.0)
+piers(E, [0.21, E.L / 2, E.L - 0.21])
 
 # the back (S side): the kitchen's red back door and a vent
 S = SIDES['S']
-BACK = (12.6, 13.6)
-brick_foot(S, gaps=[BACK])
-openings_wall(S, [(BACK[0], BACK[1], FL, FL + 2.25)])
+BACK = (S.L - 3.2, S.L - 2.2)
+block_wall(S, [(BACK[0], BACK[1], FL, FL + 2.2)])
 door(S, *BACK, 'door')
+piers(S, [0.21, S.L / 2, S.L - 0.21])
 p0, p1 = S.at(5.4, 0.0), S.at(6.4, 0.0)
 q0, q1 = S.at(5.4, 0.25), S.at(6.4, 0.25)
-for z0, z1 in ((FL + 1.9, FL + 2.6),):
+for z0, z1 in ((FL + 1.9, FL + 2.5),):
     M.quad((*q0, z0), (*q1, z0), (*q1, z1), (*q0, z1), 'kit')
     M.quad((*p0, z0), (*q0, z0), (*q0, z1), (*p0, z1), 'kit')
     M.quad((*q1, z0), (*p1, z0), (*p1, z1), (*q1, z1), 'kit')
     M.quad((*q0, z1), (*q1, z1), (*p1, z1), (*p0, z1), 'kit')
     M.quad((*p0, z0), (*p1, z0), (*q1, z0), (*q0, z0), 'kit')
 
-# ---- 2. the red mansard band round the top, and the flat roof inside it ----------------------
-LO, HI_ = rect(0.75), rect(0.12)
-IN = rect(-0.22)
+# ---- 2. the red metal skirt round the top, and the flat roof inside it ------------------------
+LO, HI_ = rect(0.85), rect(0.12)
+IN = rect(-0.2)
 for k in range(4):
     a, b = Vector(LO[k]), Vector(LO[(k + 1) % 4])
     c, d = Vector(HI_[(k + 1) % 4]), Vector(HI_[k])
-    M.quad((*a, MB), (*b, MB), (*c, MT), (*d, MT), 'mansard')                        # the shingled slope
-    M.quad((*a, WT), (*b, WT), (*b, MB), (*a, MB), 'coping')                         # the pale fascia at its foot
+    M.quad((*a, MB), (*b, MB), (*c, MT), (*d, MT), 'seam')                           # the sloping red metal
+    M.quad((*a, MB - 0.12), (*b, MB - 0.12), (*b, MB), (*a, MB), 'seam')              # its drip edge
     e, f = Vector(R0[k]), Vector(R0[(k + 1) % 4])
-    M.quad((*e, WT), (*f, WT), (*b, WT), (*a, WT), 'coping')                         # the soffit underneath
+    if k != 3:   # the soffits underneath (on the canopy side the skirt sits on the canopy)
+        M.quad((*e, WT), (*f, WT), (*b, MB - 0.12), (*a, MB - 0.12), 'coping')
     g, h = Vector(IN[k]), Vector(IN[(k + 1) % 4])
     M.quad((*d, MT), (*c, MT), (*h, MT), (*g, MT), 'coping')                         # the coping along its top
-    M.quad((*g, MT), (*h, MT), (*h, RF), (*g, RF), 'cream')                          # the parapet's inner face
+    M.quad((*g, MT), (*h, MT), (*h, RF), (*g, RF), 'block')                          # the parapet's inner face
 M.poly([(*p, RF) for p in IN], 'flat')
 # the row of units on the roof, as in the aerial view, and the kitchen's exhaust hood
-for u in (-3.0, -1.0, 1.0, 3.0, 5.0):
+for u in (-1.5, 0.5, 2.5, 4.5):
     M.box(u - 0.75, u + 0.75, -2.1, -0.3, RF, RF + 0.95, 'kit', skip=('B',))
-M.box(-6.6, -5.6, -5.4, -4.4, RF, RF + 1.4, 'kit', skip=('B',))
-M.box(-6.8, -5.4, -5.6, -4.2, RF + 1.4, RF + 1.55, 'kit', skip=('B',))
+M.box(-4.6, -3.6, -5.4, -4.4, RF, RF + 1.4, 'kit', skip=('B',))
+M.box(-4.8, -3.4, -5.6, -4.2, RF + 1.4, RF + 1.55, 'kit', skip=('B',))
 M.box(5.8, 6.4, 4.2, 4.8, RF, RF + 0.7, 'kit', skip=('B',))
 
+# ---- 3. the drive-up canopy over the lane, on thin grey posts ---------------------------------
+C0, C1 = -HV - 0.3, HV + 0.3            # its ends, a touch past the shop's back and front
+CU0 = -HU                               # its outer edge
+M.poly([(CU0, C0, CT), (UW, C0, CT), (UW, C1, CT), (CU0, C1, CT)], 'seam')        # its red top
+M.poly([(CU0, C1, CF), (UW, C1, CF), (UW, C0, CF), (CU0, C0, CF)], 'coping')       # its underside
+M.quad((CU0, C1, CF), (CU0, C0, CF), (CU0, C0, CT + 0.06), (CU0, C1, CT + 0.06), 'seam')   # the fascia, outer side
+M.quad((CU0, C0, CF), (UW, C0, CF), (UW, C0, CT + 0.06), (CU0, C0, CT + 0.06), 'seam')     # the back end
+M.quad((UW, C1, CF), (CU0, C1, CF), (CU0, C1, CT + 0.06), (UW, C1, CT + 0.06), 'seam')     # the front end
+for v in (C0 + 0.25, 0.0, C1 - 0.25):
+    M.box(CU0 + 0.12, CU0 + 0.24, v - 0.06, v + 0.06, ZB, CF, 'post', skip=('B', 'T'))
 
-# ---- 3. the lettering: square block capitals ---------------------------------------------------
+
+# ---- 4. the lettering: square block capitals ---------------------------------------------------
 FONT = {
     'A': ['.XXX.', 'X...X', 'X...X', 'XXXXX', 'X...X', 'X...X', 'X...X'],
     'C': ['.XXXX', 'X....', 'X....', 'X....', 'X....', 'X....', '.XXXX'],
@@ -363,6 +407,7 @@ FONT = {
     'E': ['XXXXX', 'X....', 'X....', 'XXXX.', 'X....', 'X....', 'XXXXX'],
     'G': ['.XXXX', 'X....', 'X....', 'X..XX', 'X...X', 'X...X', '.XXX.'],
     'I': ['.XXX.', '..X..', '..X..', '..X..', '..X..', '..X..', '.XXX.'],
+    'L': ['X....', 'X....', 'X....', 'X....', 'X....', 'X....', 'XXXXX'],
     'N': ['X...X', 'XX..X', 'X.X.X', 'X.X.X', 'X..XX', 'X...X', 'X...X'],
     'O': ['.XXX.', 'X...X', 'X...X', 'X...X', 'X...X', 'X...X', '.XXX.'],
     'R': ['XXXX.', 'X...X', 'X...X', 'XXXX.', 'X.X..', 'X..X.', 'X...X'],
@@ -370,6 +415,11 @@ FONT = {
     'U': ['X...X', 'X...X', 'X...X', 'X...X', 'X...X', 'X...X', '.XXX.'],
     'V': ['X...X', 'X...X', 'X...X', 'X...X', '.X.X.', '.X.X.', '..X..'],
     'Y': ['X...X', 'X...X', '.X.X.', '..X..', '..X..', '..X..', '..X..'],
+    '0': ['.XXX.', 'X...X', 'X..XX', 'X.X.X', 'XX..X', 'X...X', '.XXX.'],
+    '8': ['.XXX.', 'X...X', 'X...X', '.XXX.', 'X...X', 'X...X', '.XXX.'],
+    '-': ['.....', '.....', '.....', 'XXXXX', '.....', '.....', '.....'],
+    "'": ['..X..', '..X..', '.....', '.....', '.....', '.....', '.....'],
+    '"': ['.X.X.', '.X.X.', '.....', '.....', '.....', '.....', '.....'],
 }
 
 
@@ -417,44 +467,88 @@ def letters(side, s_mid, out, z_mid, text, U, mat, tip=0.0):
         st += U * 6
 
 
-# ---- 4. the pole sign by Grand Avenue -------------------------------------------------------
+# the CLEARANCE 8'-0" board on the canopy's front fascia, over the lane
+cl = Side((UW, C1), (CU0, C1))
+a, b = cl.at(0.15, 0.02), cl.at(cl.L - 0.15, 0.02)
+M.quad((*a, CF + 0.06), (*b, CF + 0.06), (*b, CT - 0.02), (*a, CT - 0.02), 'board')
+letters(cl, cl.L / 2, 0.035, (CF + CT) / 2 + 0.02, 'CLEARANCE 8\'-0"', 0.028, 'ink')
+
+# ---- 5. the pole sign at the south-west corner of the lot --------------------------------------
 PU, PV = HU - 12.8, HV + 4.9          # where its shadow falls in the aerial view
 pg = ground_l(PU, PV)
-SW_, SD = 2.5, 0.35                   # the box's half-width (along Grand Avenue's traffic: v) and depth
-BZ0, BZ1 = pg + 6.4, pg + 8.4         # the crimson box
-DZ0, DZ1 = pg + 5.2, pg + 6.1         # the DRIVE IN board
-for dv in (-1.7, 1.7):                # the two poles
-    M.box(PU - 0.13, PU + 0.13, PV + dv - 0.13, PV + dv + 0.13, pg - 0.3, BZ0, 'pole', skip=('B', 'T'))
-M.box(PU - SD, PU + SD, PV - SW_, PV + SW_, BZ0, BZ1, 'signbox')
-M.box(PU - SD - 0.04, PU + SD + 0.04, PV - SW_ - 0.04, PV + SW_ + 0.04, BZ1, BZ1 + 0.1, 'coping')
-M.box(PU - 0.22, PU + 0.22, PV - 2.1, PV + 2.1, DZ0, DZ1, 'board_lit')
-# the faces look up and down Grand Avenue, to the north-east (+u) and the south-west (-u)
-for face in (Side((PU + SD, PV - SW_), (PU + SD, PV + SW_)), Side((PU - SD, PV + SW_), (PU - SD, PV - SW_))):
-    letters(face, face.L / 2, 0.03, BZ0 + 1.47, 'COUGAR', 0.1, 'letters_lit', tip=0.12)
-    letters(face, face.L / 2, 0.03, BZ0 + 0.55, 'COUNTRY', 0.1, 'letters_lit', tip=0.12)
-for face in (Side((PU + 0.22, PV - 2.1), (PU + 0.22, PV + 2.1)), Side((PU - 0.22, PV + 2.1), (PU - 0.22, PV - 2.1))):
-    letters(face, face.L / 2, 0.03, (DZ0 + DZ1) / 2, 'DRIVE IN', 0.075, 'letters_red', tip=0.1)
+SW_, SD = 1.0, 0.3                    # the red box's half-width (its faces look along Grand: v) and depth
+BZ0, BZ1 = pg + 5.2, pg + 8.4         # the red box
+TZ0, TZ1 = pg + 3.7, pg + 4.95        # the message screen under it
+RZ = BZ1 + 0.85                       # the roundel's centre
+RR = 0.8                              # and its radius
+LEAN = 0.1                            # the box leans back from the street: this much sideways per metre up
+cyl(PU, PV, 0.16, pg - 0.3, BZ0 + 0.2, 'pole')
+SIGN0 = len(M.faces)                  # (from here, everything leans with the box)
+M.box(PU - SD, PU + SD, PV - SW_, PV + SW_, BZ0, BZ1, 'border')
+M.box(PU - 0.06, PU + 0.06, PV - 0.12, PV + 0.12, BZ1, RZ - RR + 0.1, 'border', skip=('B', 'T'))   # the roundel's neck
+faces = (Side((PU + SD, PV - SW_), (PU + SD, PV + SW_)), Side((PU - SD, PV + SW_), (PU - SD, PV - SW_)))
+for face in faces:
+    a, b = face.at(0.12, 0.01), face.at(face.L - 0.12, 0.01)
+    M.quad((*a, BZ0 + 0.12), (*b, BZ0 + 0.12), (*b, BZ1 - 0.12), (*a, BZ1 - 0.12), 'signbox')
+    letters(face, face.L / 2, 0.03, BZ0 + 2.45, 'COUGAR', 0.045, 'letters_lit', tip=0.22)
+    letters(face, face.L / 2, 0.03, BZ0 + 1.72, 'COUNTRY', 0.039, 'letters_lit', tip=0.22)
+    letters(face, face.L / 2, 0.03, BZ0 + 0.7, 'DRIVE IN', 0.033, 'letters_lit')
+# the roundel: a gold disc with a white rim, both faces, and a simple cougar's head on it
+for sx in (1, -1):
+    def rp(r, t, out, sx=sx):
+        return (PU + sx * (SD * 0.5 + out), PV + sx * r * math.cos(t), RZ + r * math.sin(t))
+    segs = 16
+    for k in range(segs):
+        t0, t1 = 2 * math.pi * k / segs, 2 * math.pi * (k + 1) / segs
+        M.poly([rp(0, 0, 0.0), rp(RR - 0.1, t0, 0.0), rp(RR - 0.1, t1, 0.0)], 'gold')
+        M.poly([rp(RR - 0.1, t0, -0.01), rp(RR, t0, -0.01), rp(RR, t1, -0.01), rp(RR - 0.1, t1, -0.01)], 'border')
+    head = [(0.0, -0.42), (0.26, -0.24), (0.34, 0.08), (0.3, 0.36), (0.18, 0.22), (0.0, 0.26),
+            (-0.18, 0.22), (-0.3, 0.36), (-0.34, 0.08), (-0.26, -0.24)]   # chin, cheeks, ears
+    M.poly([(PU + sx * (SD * 0.5 + 0.02), PV + sx * x, RZ + y) for x, y in head], 'cougar')
+    for ex in (-0.12, 0.12):   # its eyes
+        M.poly([(PU + sx * (SD * 0.5 + 0.03), PV + sx * (ex + dx), RZ + 0.06 + dy)
+                for dx, dy in ((-0.05, 0), (0.0, -0.025), (0.05, 0), (0.0, 0.025))], 'gold')
+# the disc's edge, between the two faces
+for k in range(16):
+    t0, t1 = 2 * math.pi * k / 16, 2 * math.pi * (k + 1) / 16
+    p0 = (PV + RR * math.cos(t0), RZ + RR * math.sin(t0))
+    p1 = (PV + RR * math.cos(t1), RZ + RR * math.sin(t1))
+    M.quad((PU - SD * 0.5 - 0.01, *p0), (PU + SD * 0.5 + 0.01, *p0), (PU + SD * 0.5 + 0.01, *p1), (PU - SD * 0.5 - 0.01, *p1), 'border')
+for i in range(SIGN0, len(M.faces)):   # lean the box and its roundel back, away from the street
+    pts, mat = M.faces[i]
+    M.faces[i] = ([Vector((p.x, p.y - LEAN * max(p.z - BZ0, 0), p.z)) for p in pts], mat)
+# the message screen: a dark frame round a bright, many-coloured face
+M.box(PU - 0.2, PU + 0.2, PV - 1.0, PV + 1.0, TZ0, TZ1, 'pole')
+for face in (Side((PU + 0.2, PV - 1.0), (PU + 0.2, PV + 1.0)), Side((PU - 0.2, PV + 1.0), (PU - 0.2, PV - 1.0))):
+    a, b = face.at(0.08, 0.01), face.at(face.L - 0.08, 0.01)
+    M.quad((*a, TZ0 + 0.08), (*b, TZ0 + 0.08), (*b, TZ1 - 0.08), (*a, TZ1 - 0.08), 'screen_lit')
+    for s0, s1, z0, z1, mat in ((0.25, 0.85, 0.2, 0.75, 'screen_red'), (1.1, 1.75, 0.3, 0.9, 'screen_green')):
+        a, b = face.at(s0, 0.02), face.at(s1, 0.02)
+        M.quad((*a, TZ0 + z0), (*b, TZ0 + z0), (*b, TZ0 + z1), (*a, TZ0 + z1), mat)
 
-# the name over the glass front, on a cream board on the mansard
-nb0, nb1 = N.at(N.L / 2 - 4.4, 0.62), N.at(N.L / 2 + 4.4, 0.62)
-zb0, zb1 = MB + 0.12, MB + 1.02
-M.quad((*nb0, zb0), (*nb1, zb0), (*nb1, zb1), (*nb0, zb1), 'board_lit')
-p, q = N.at(N.L / 2 - 4.4, 0.62), N.at(N.L / 2 - 4.4, 0.3)   # its ends
-M.quad((*q, zb0), (*p, zb0), (*p, zb1), (*q, zb1), 'coping')
-p, q = N.at(N.L / 2 + 4.4, 0.62), N.at(N.L / 2 + 4.4, 0.3)
-M.quad((*p, zb0), (*q, zb0), (*q, zb1), (*p, zb1), 'coping')
-M.quad((*N.at(N.L / 2 - 4.4, 0.3), zb1), (*N.at(N.L / 2 + 4.4, 0.3), zb1), (*nb1, zb1), (*nb0, zb1), 'coping')
-letters(N, N.L / 2, 0.65, (zb0 + zb1) / 2, 'COUGAR COUNTRY', 0.085, 'letters_red', tip=0.1)
+# ---- 6. round the lot: sandwich boards, the fence screen and the shed ------------------------
+for s in (2.0, 5.0):   # two white A-frame boards with red tops, out by the windows
+    c = N.at(s, 1.3)
+    cg = ground(*world(c.x, c.y))
+    for sg in (1, -1):
+        f0, f1 = N.at(s - 0.3, 1.3 + sg * 0.03), N.at(s + 0.3, 1.3 + sg * 0.03)
+        g0, g1 = N.at(s - 0.3, 1.3 + sg * 0.3), N.at(s + 0.3, 1.3 + sg * 0.3)
+        pts = [(*g0, cg), (*g1, cg), (*f1, cg + 0.95), (*f0, cg + 0.95)]
+        M.poly(pts if sg > 0 else list(reversed(pts)), 'board')
+        h0, h1 = N.at(s - 0.3, 1.3 + sg * 0.06), N.at(s + 0.3, 1.3 + sg * 0.06)
+        top = [(*h0, cg + 0.75), (*h1, cg + 0.75), (*f1, cg + 0.96), (*f0, cg + 0.96)]
+        M.poly([(x, y, z) for x, y, z in (top if sg > 0 else list(reversed(top)))], 'signbox')
+# the red wooden fence screen at the south end, past the canopy's back
+fg = min(ground_l(u, -HV - 0.6) for u in (-HU - 4.2, -HU - 2.3, -HU - 0.4))
+M.box(-HU - 4.2, -HU - 0.4, -HV - 0.7, -HV - 0.6, fg - 0.3, fg + 2.0, 'fence', skip=('B',))
+for u in (-HU - 4.2, -HU - 2.3, -HU - 0.4):
+    M.box(u - 0.06, u + 0.06, -HV - 0.76, -HV - 0.54, fg - 0.3, fg + 2.1, 'fence', skip=('B',))
+# the small white shed at the north end
+sg_ = min(ground_l(HU + 1.4, v) for v in (-1.0, 1.0))
+M.box(HU + 1.2, HU + 3.0, -1.2, 1.2, sg_ - 0.3, sg_ + 2.0, 'shed', skip=('B', 'T'))
+M.quad((HU + 1.05, -1.35, sg_ + 2.0), (HU + 3.15, -1.35, sg_ + 2.25), (HU + 3.15, 1.35, sg_ + 2.25), (HU + 1.05, 1.35, sg_ + 2.0), 'kit')
+M.quad((HU + 1.05, 1.35, sg_ + 2.0), (HU + 3.15, 1.35, sg_ + 2.25), (HU + 3.15, -1.35, sg_ + 2.25), (HU + 1.05, -1.35, sg_ + 2.0), 'kit')
 
-# ---- 5. the drive-thru's menu board in the lot ------------------------------------------------
-MU, MV = HU + 4.4, 3.6
-mg = ground_l(MU, MV)
-M.box(MU - 0.08, MU + 0.08, MV - 0.7, MV - 0.56, mg - 0.3, mg + 1.0, 'pole', skip=('B', 'T'))
-M.box(MU - 0.08, MU + 0.08, MV + 0.56, MV + 0.7, mg - 0.3, mg + 1.0, 'pole', skip=('B', 'T'))
-M.box(MU - 0.12, MU + 0.12, MV - 0.95, MV + 0.95, mg + 1.0, mg + 2.4, 'signbox')
-face = Side((MU - 0.12, MV + 0.85), (MU - 0.12, MV - 0.85))
-a, b = face.at(0, 0.02), face.at(face.L, 0.02)
-M.quad((*a, mg + 1.1), (*b, mg + 1.1), (*b, mg + 2.2), (*a, mg + 2.2), 'board_lit')
 # ---- 6. into a Blender mesh, turned to the map: texture positions and painted light --------
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new('UVMap')
@@ -470,19 +564,23 @@ bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.002)
 bm.normal_update()
 TILE = {'brick': (2.7, 2.88), 'stone': (3.0, 1.5), 'trim': (3.0, 3.0), 'slate': (2.4, 2.4),
         'flat_roof': (6.0, 6.0), 'glass': (2.0, 2.0), 'iron': (2.0, 2.0), 'wood': (1.6, 1.6), 'siding': (2.4, 2.4)}
+SIZE = {'block': (5.4, 7.7)}   # the concrete block: the brick tile, drawn larger
 for f in bm.faces:
-    tile = MATS[keys[f.material_index]][0]
+    kind = keys[f.material_index]
+    tile = MATS[kind][0]
     if tile not in TILE:
         for l in f.loops:
             l[uvl].uv = (0.5, 0.5)
         continue
-    tw, th = TILE[tile]
+    tw, th = SIZE.get(kind, TILE[tile])
     n = f.normal
     if abs(n.z) > 0.97:
         tx, ty = Vector((1, 0, 0)), Vector((0, 1, 0))
     else:
         tx = Z.cross(n).normalized()
         ty = n.cross(tx).normalized()
+    if kind == 'seam':   # the siding's boards turned to run down the slope: standing seams
+        tx, ty = ty, tx
     for l in f.loops:
         p = l.vert.co
         l[uvl].uv = (p.dot(tx) / tw, p.dot(ty) / th)
@@ -495,7 +593,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 5.0            # a low building: its walls get most of the warm daylight
 
 
 def occlusion(p, n):
