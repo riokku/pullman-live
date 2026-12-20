@@ -337,6 +337,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Esser, Sandberg & Boyd', model: 'models/landmarks/esser_sandberg_boyd.glb', x: 11.37, z: 138.45, rotationDegrees: 0 },
   { name: 'The Church in Pullman', model: 'models/landmarks/church_in_pullman.glb', x: -1327.97, z: 2192.38, rotationDegrees: 0 },
   { name: 'Resonate Church', model: 'models/landmarks/resonate_church.glb', x: -436.1, z: 990.33, rotationDegrees: 0 },
+  { note: 'Bristol Bay Flooring', model: 'models/landmarks/bristol_bay_flooring.glb', x: -601.2, z: 863.65, rotationDegrees: 0 },
   { name: 'Sacred Heart Catholic Church', model: 'models/landmarks/sacred_heart_house.glb', x: 38.38, z: -223.15, rotationDegrees: 0 },
   { name: 'Parish Office', model: 'models/landmarks/parish_office.glb', x: 183.37, z: -188.97, rotationDegrees: 0 },
   { name: "President's House", model: 'models/landmarks/presidents_house.glb', x: 563.03, z: -108.66, rotationDegrees: 0 },
