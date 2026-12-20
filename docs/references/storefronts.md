@@ -134,3 +134,91 @@ August 2025.
   glass entry doors and ATM under the right gable; punched windows along the side.
 - **Distinctive:** a bed of white river rock along the front; parking lot to the right (north).
 - **Status:** open as Chase Bank.
+
+## Group 2: Stadium Way near North Grand
+
+### Red Bento's row of shops (#455)
+
+395 NE Stadium Way: a long single-storey strip on the corner of Stadium Way and Kamiaken St,
+facing its own parking lot (north-east), with its back to Kamiaken St. The newest pictures from
+the street (September 2025, from Kamiaken St) only show the back; the front was seen in older
+pictures taken in the parking lot in **August 2018**, so the shop line-up may have changed.
+
+- **Signs**
+  - Red Bento (the west end unit, nearest Kamiaken): "RED BENTO" in large red serif capitals
+    (individual letters) on the upper wall; under it "Sushi & Asian Fusion" in white serif
+    letters on a dark band, with a small white fish mark on the left.
+  - Red Bento windows: red panels inside the glass with small white words naming cuisines
+    ("JAPANESE" and others, too small to read all of them), and a red "OPEN" neon sign.
+  - Next unit east: a round dark navy badge (white illustration inside, the name starting
+    "Big D…", not readable) followed by "NUTRITION" in red block capitals.
+  - Further east: one more red sign over a unit that couldn't be read at that distance.
+  - Pole sign: none could be seen.
+- **Walls:** smooth grey-beige stucco (EIFS) panels, one plain colour, with a faint horizontal
+  joint line. The back wall is grey painted concrete block with a dark grey metal band at the
+  top.
+- **Roof:** flat, behind a tall plain parapet that steps up slightly at the ends of the row.
+- **Awnings and canopies:** one continuous flat metal canopy along the whole front, painted
+  blue-grey, with a row of small white triangular "teeth" (a zigzag trim) along its top edge.
+- **Doors and windows:** glass storefronts across every unit, in aluminium frames, each with a
+  glass door; square grey piers between units hold up the canopy.
+- **Distinctive:** young street trees in planting islands in the lot. A Taco Bell stands
+  across the lot to the east.
+- **Status:** Red Bento open (Google lists it as Red Bento Pullman). The other units were not
+  checked against newer pictures.
+
+### Minh's Restaurant (#456)
+
+Google lists it at 102 NW Stadium Way: the corner building at Stadium Way and North Grand
+(WA-27), facing Stadium Way. Street View: September 2025.
+
+- **Signs**
+  - Main sign: "MINH'S RESTAURANT & CAFE" in dark navy serif capitals on a long white fascia
+    board along the front canopy.
+  - Over the corner window, a curved red fabric awning (a rounded hood) with "RESTAURANT &
+    CAFE" in white serif capitals.
+  - Large window banner: black panel with "Minh's" in big red-orange serif letters, "Vietnamese &
+    Asian Fusion Cuisine" in white, and the phone number in white.
+  - On the left (west) end wall, a small cream projecting sign with "MINH'S" and smaller dark
+    lettering.
+  - Above the canopy, on the upper wall, a billboard-style panel for an injury law firm
+    ("IN A MESS? CALL HESS." in white on dark red/black). The law firm (Hess Injury Law) has a
+    white monument sign with a red logo next door to the west.
+- **Walls:** cream / off-white painted concrete block, with a glass-block panel under the corner
+  window. Upper level white with maroon trim.
+- **Roof:** flat, with maroon/dark red metal trim along the edges; a second storey is set back
+  above part of the building. Rooftop vents and units.
+- **Awnings and canopies:** a deep flat canopy along the front on dark red / maroon steel posts,
+  with a maroon edge band and the white sign board; the red rounded awning at the corner.
+- **Doors and windows:** punched windows with dark frames along the front, and a large window at
+  the corner; the door is under the canopy.
+- **Distinctive:** maroon-and-cream colour scheme; blue planters by the corner.
+- **Status:** open as Minh's Restaurant (Google: "Minh's Restaurant | Pan-Asian").
+
+### Evergreen Tire and Auto Repair (#457)
+
+300 NE Stadium Way, just east of Minh's, on the corner of Stadium Way and a side lane. Street
+View: September 2025.
+
+- **Signs**
+  - Pole sign at the corner by Stadium Way: a white sign box with a black tyre-tread stripe
+    down each side; in the middle a black emblem (a winged badge with an engine part and small
+    text, too small to read), and under it "Service · Tires · Repairs" in black script. Below
+    the box, a dark electronic message board, all on one dark steel pole. A small blue-and-white
+    ASE sign is fixed to the pole.
+  - Front sign: "EVERGREEN TIRE" in white serif capitals on a navy panel set into the awning,
+    with white tyre-tread stripes either side, and "FULL SERVICE • AUTO REPAIR • TIRES" in
+    smaller white capitals below.
+  - Window banners (red and white) for alignment and tyre brands, partly readable.
+  - Red, white and blue pennant bunting along the awning; an inflatable stars-and-stripes tube
+    man by the service bays.
+- **Walls:** white corrugated metal siding on the upper walls; lower walls painted white, with a
+  blue base and a thin red stripe along the side wall.
+- **Roof:** low-pitched metal gable roof running back from the street.
+- **Awnings and canopies:** a mansard-style awning across the front, split into segments: red
+  top band and faces printed with a black-and-white tyre-tread pattern; the navy sign panel sits
+  in the middle.
+- **Doors and windows:** glass shop windows across the front (wheels and tyres displayed inside)
+  and a glass door; along the side facing the lane, two or three white roll-up garage doors for
+  the service bays.
+- **Status:** open as Evergreen Tire.
