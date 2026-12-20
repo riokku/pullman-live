@@ -25,4 +25,4 @@ No photo of the building could be fetched from the sites this project can reach.
 ## Consequences
 
 - The building now reads as a restaurant with its red roof edge and name facing Grand Avenue, instead of a grey box.
-- Without a photo, these are estimates: the colours, the heights, the doors and windows, and the signs. If photos turn up, the script can be changed and run again.
+- Without a photo, these are estimates: the colors, the heights, the doors and windows, and the signs. If photos turn up, the script can be changed and run again.
