@@ -2,18 +2,23 @@
 # shape, painted in the storybook style.
 #
 # Its outline is OpenStreetMap's: a long, narrow building of about 47 m by 12 m between the railway
-# and its service yard, narrower for its last 8 m at the north-east end. Its look is read from the
-# aerial view and the outline (no photo of it could be fetched from the sites this project can
-# reach, so the colours, the doors and the signs are estimates, as decision 0142 says):
-#   - a metal shop building with a low gable roof running its length, as the ribbed roof and the
-#     ridge down its middle in the aerial view show;
-#   - six roll-up service bays along the south-east side, onto the service yard where the aerial
-#     view shows cars waiting, and the office at the south-west end by the parking spaces, towards
-#     Stadium Way, with a glass door under a little canopy;
-#   - a long green board with EVERGREEN TIRE AND AUTO REPAIR in lit letters on the north-west side,
-#     facing the railway and the Grand Avenue Greenway trail;
+# and its service yard, narrower for its last 8 m at the north-east end, its south-west end facing
+# Stadium Way. Its look follows written notes taken from street-level photos (September 2025):
+#   - white corrugated metal on the upper walls, the lower walls painted white over a blue base,
+#     with a thin red stripe along the side walls; a low metal gable roof running back from the street;
+#   - across the front, glass shop windows and a glass door under a mansard awning in segments, with
+#     a red top band and faces printed with a black-and-white tyre-tread pattern, and a navy sign
+#     panel set into its middle: EVERGREEN TIRE in white between white tread stripes, and FULL
+#     SERVICE, AUTO REPAIR, TIRES under it; red, white and blue pennants along the awning, and red
+#     and white banners in the windows;
+#   - white roll-up doors for the service bays along the side, onto the yard, and a stars-and-stripes
+#     tube man by them;
+#   - a pole sign at the corner by Stadium Way: a white box with black tread stripes down its sides, a
+#     black winged badge and SERVICE TIRES REPAIRS in black, over a dark message board, on a dark
+#     steel pole with a small blue and white plate;
 #   - a taller flat-roofed block at the north-east end, brighter in the aerial view, with its own
 #     roll-up door.
+# The letters are plain block capitals and the badge is a simple shape; no logos are copied.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The building is built in its own frame (u along
@@ -61,19 +66,36 @@ def ground_l(u, v):
 
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
-GREEN = (0.04, 0.17, 0.09)
+BLUE = (0.03, 0.09, 0.38)
+RED = (0.58, 0.03, 0.02)
 MATS = {  # key: (tile, colour)
-    'wall': ('siding', (0.76, 0.74, 0.67)),           # the cream metal walls
-    'wainscot': ('siding', GREEN),                    # the green metal along their foot
-    'trim': ('trim', GREEN),                          # the green corner and eave trims
+    'wall': ('siding', (0.86, 0.86, 0.84)),           # the white corrugated metal on the upper walls
+    'lower': ('stone', (0.84, 0.83, 0.8)),            # the lower walls, painted white
+    'wainscot': ('trim', BLUE),                       # the blue base
+    'stripe': ('trim', RED),                          # the thin red stripe along the side walls
+    'trim': ('trim', (0.84, 0.84, 0.82)),             # the white corner and eave trims
     'roof': ('slate', (0.6, 0.62, 0.62)),             # the pale metal roof
     'flat': ('flat_roof', (0.78, 0.78, 0.76)),        # the north-east block's white roof
     'coping': ('trim', (0.78, 0.76, 0.7)),            # its coping, the sills
-    'roller': ('siding', (0.84, 0.84, 0.82)),         # the white roll-up doors
+    'roller': ('siding', (0.88, 0.88, 0.86)),         # the white roll-up doors
     'frame': ('iron', (0.12, 0.12, 0.13)),            # the dark window frames, the doors' ribs
-    'door': ('siding', (0.5, 0.48, 0.42)),            # the side doors
-    'board': ('trim', GREEN),                         # the sign's green board
-    'letters_lit': ('lamp', (1.0, 0.96, 0.86)),       # its letters, lit after dark
+    'door': ('siding', (0.5, 0.5, 0.5)),              # the side doors
+    'awning_red': ('trim', RED),                      # the awning's red top band
+    'tread': ('trim', (0.05, 0.05, 0.055)),           # the awning's faces, black...
+    'tread_white': ('trim', (0.9, 0.9, 0.88)),        # ...with the white tread marks printed on
+    'board': ('trim', (0.02, 0.04, 0.16)),            # the navy sign panel
+    'banner_red': ('trim', RED),                      # the window banners
+    'banner_white': ('trim', (0.92, 0.92, 0.9)),
+    'sign_white': ('trim', (0.94, 0.94, 0.92)),       # the pole sign's white box
+    'black': ('trim', (0.03, 0.03, 0.03)),            # its tread stripes, badge and letters
+    'pole': ('iron', (0.12, 0.12, 0.13)),             # the dark steel pole
+    'plate_blue': ('trim', BLUE),                     # the small plate on the pole
+    'pennant_red': ('trim', RED),
+    'pennant_white': ('trim', (0.92, 0.92, 0.9)),
+    'pennant_blue': ('trim', BLUE),
+    'screen': ('lamp', (1.0, 0.55, 0.12)),            # the message board, lit
+    'letters_lit': ('lamp', (1.0, 0.98, 0.94)),       # the white letters, lit after dark
+    'sign_lit': ('lamp', (1.0, 0.98, 0.94)),          # the pole sign's box, lit from inside after dark
     'walllight': ('lamp', (1.0, 0.86, 0.6)),          # the lights over the bays
     'kit': ('iron', (0.55, 0.55, 0.54)),              # the vents and the unit on the roof
     'glass': ('glass', GLASS),
@@ -248,6 +270,7 @@ def door(side, s0, s1, mat, glazed=False):
 
 # ---- the lettering: square block capitals ---------------------------------------------------
 FONT = {
+    '*': ['.....', '.....', '.....', '..X..', '.....', '.....', '.....'],
     'B': ['XXXX.', 'X...X', 'X...X', 'XXXX.', 'X...X', 'X...X', 'XXXX.'],
     'F': ['XXXXX', 'X....', 'X....', 'XXXX.', 'X....', 'X....', 'X....'],
     'L': ['X....', 'X....', 'X....', 'X....', 'X....', 'X....', 'XXXXX'],
@@ -339,7 +362,8 @@ NWB = Side((U2, V2), (U1, V2))        # the north-east block's railway side
 ROAD = Side((U1, V2), (U0, V2))       # the main block's railway side
 SWE = Side((U0, V2), (U0, V0))        # the south-west end, by the parking spaces, towards Stadium Way
 FL = max(ground_l(*p) for p in OUT)   # the floor, at the highest corner
-WS = FL + 1.0          # the green wainscot's top
+WS = FL + 0.45         # the blue base's top
+WL = FL + 2.4          # where the white corrugated metal starts above the painted lower walls
 EH = FL + 4.6          # the main block's eaves
 RH = FL + 6.0          # its ridge
 VR = (V0 + V2) / 2     # where the ridge runs
@@ -373,10 +397,20 @@ def holed(side, z0, z1, holes, mat):
             wall(side.at(s0), side.at(s1), a, b, mat)
 
 
-def clad(side, top, holes):
-    """The green wainscot and the cream metal wall above it, round the openings."""
+def clad(side, top, holes, stripe=False):
+    """The blue base, the painted lower wall and the white corrugated metal above it, round the
+    openings, with the thin red stripe along a side wall."""
     holed(side, ZB, WS, holes, 'wainscot')
-    holed(side, WS, top, holes, 'wall')
+    holed(side, WS, WL, holes, 'lower')
+    holed(side, WL, top, holes, 'wall')
+    if stripe:
+        cuts = sorted((h[0], h[1]) for h in holes if h[2] < FL + 0.7)
+        s0 = 0.0
+        for c0, c1 in cuts + [(side.L, side.L)]:
+            if c0 > s0:
+                a, b = side.at(s0, 0.03), side.at(c0, 0.03)
+                M.quad((*a, FL + 0.55), (*b, FL + 0.55), (*b, FL + 0.67), (*a, FL + 0.67), 'stripe')
+            s0 = max(s0, c1)
 
 
 def roller(side, s0, s1, h):
@@ -398,7 +432,7 @@ def roller(side, s0, s1, h):
         else:
             M.quad((*p, ZB), (*q, ZB), (*q, FL + h), (*p, FL + h), 'trim')
     M.quad((*side.at(s1, -0.12), FL + h), (*side.at(s0, -0.12), FL + h), (*side.at(s0), FL + h), (*side.at(s1), FL + h), 'trim')
-    p, q = side.at(s0 - 0.12, 0.05), side.at(s1 + 0.12, 0.05)          # a green trim round it
+    p, q = side.at(s0 - 0.12, 0.05), side.at(s1 + 0.12, 0.05)          # a white trim over it
     M.quad((*p, FL + h), (*q, FL + h), (*q, FL + h + 0.15), (*p, FL + h + 0.15), 'trim')
 
 
@@ -419,49 +453,126 @@ def L(u, v):
     return u, v
 
 
-# ---- 2. the yard side: the office windows and six service bays ---------------------------------
-BAYS = [(-19.5 + 5.0 * k - 1.9 - U0, -19.5 + 5.0 * k + 1.9 - U0) for k in range(6)]
+# ---- 2. the yard side: a window by the front, three service bays, a side door further back -----
+BAYS = [(8.5, 12.3), (13.5, 17.3), (18.5, 22.3)]
 BH = 3.8               # the bays' height
-OFFICE = [(0.6, 2.1, FL + 0.9, FL + 2.4), (2.4, 4.2, FL, FL + 2.25), (4.5, 6.3, FL + 0.9, FL + 2.4)]
-clad(YARD, EH, [(s0, s1, FL, FL + BH) for s0, s1 in BAYS] + OFFICE)
+SIDE_HOLES = [(1.0, 4.0, FL + 0.9, FL + 2.4), (30.0, 31.0, FL, FL + 2.25), (33.0, 35.0, FL + 1.2, FL + 2.4)]
+clad(YARD, EH, [(s0, s1, FL, FL + BH) for s0, s1 in BAYS] + SIDE_HOLES, stripe=True)
 for s0, s1 in BAYS:
     roller(YARD, s0, s1, BH)
     lamp_box(YARD, (s0 + s1) / 2, FL + BH + 0.35)
-window(YARD, 0.6, 2.1, FL + 0.9, FL + 2.4)
-window(YARD, 4.5, 6.3, FL + 0.9, FL + 2.4)
-door(YARD, 2.4, 4.2, 'glass', glazed=True)
+window(YARD, 1.0, 4.0, FL + 0.9, FL + 2.4)
+door(YARD, 30.0, 31.0, 'door')
+window(YARD, 33.0, 35.0, FL + 1.2, FL + 2.4)
+# the stars-and-stripes tube man by the bays: a wavy stack of red, white and blue, arms out
+tx, ty = L(U0 + 25.0, V0 - 2.2)
+g = ground_l(U0 + 25.0, V0 - 2.2)
+M.box(tx - 0.3, tx + 0.3, ty - 0.3, ty + 0.3, g, g + 0.35, 'black', skip=('B',))
+for k, (mat, dx) in enumerate((('pennant_blue', 0.0), ('pennant_white', 0.08), ('pennant_red', 0.16),
+                               ('pennant_white', 0.1), ('pennant_red', 0.0), ('pennant_blue', -0.12))):
+    z0 = g + 0.35 + k * 0.6
+    M.box(tx + dx - 0.2, tx + dx + 0.2, ty - 0.2, ty + 0.2, z0, z0 + 0.6, mat, skip=('B',))
+for sg in (1, -1):
+    z = g + 2.9
+    v0_, v1_ = sorted((ty + sg * 0.2, ty + sg * 1.0))
+    M.box(tx - 0.08, tx + 0.08, v0_, v1_, z + 0.1 * sg, z + 0.25 + 0.3 * sg, 'pennant_red', skip=())
+M.box(tx - 0.16, tx + 0.16, ty - 0.16, ty + 0.16, g + 3.95, g + 4.25, 'pennant_white', skip=('B',))
 
-# ---- 3. the south-west end: the office's front door under a canopy, and a sign over it ---------
-SWE_HOLES = [(1.2, 4.2, FL + 0.9, FL + 2.4), (5.2, 7.0, FL, FL + 2.25), (8.0, 11.0, FL + 0.9, FL + 2.4)]
-clad(SWE, EH, SWE_HOLES)
-window(SWE, 1.2, 4.2, FL + 0.9, FL + 2.4)
-window(SWE, 8.0, 11.0, FL + 0.9, FL + 2.4)
-door(SWE, 5.2, 7.0, 'glass', glazed=True)
-a, b, A, B = SWE.at(4.6, 0.0), SWE.at(7.6, 0.0), SWE.at(4.6, 1.5), SWE.at(7.6, 1.5)
-zc = FL + 2.7
-M.quad((*a, zc + 0.3), (*A, zc + 0.12), (*B, zc + 0.12), (*b, zc + 0.3), 'trim')
-M.quad((*b, zc), (*B, zc), (*A, zc), (*a, zc), 'coping')
-M.quad((*A, zc), (*B, zc), (*B, zc + 0.12), (*A, zc + 0.12), 'trim')
-M.quad((*a, zc), (*A, zc), (*A, zc + 0.12), (*a, zc + 0.3), 'trim')
-M.quad((*B, zc), (*b, zc), (*b, zc + 0.3), (*B, zc + 0.12), 'trim')
-# the gable over it, and the sign board on the gable
+# ---- 3. the front, on Stadium Way: shop windows, a glass door, the tread awning and the sign -----
+FRONT_HOLES = [(0.6, 4.9, FL + 0.6, FL + 2.7), (5.3, 7.1, FL, FL + 2.25), (7.5, 11.7, FL + 0.6, FL + 2.7)]
+clad(SWE, EH, FRONT_HOLES)
+window(SWE, 0.6, 4.9, FL + 0.6, FL + 2.7)
+window(SWE, 7.5, 11.7, FL + 0.6, FL + 2.7)
+door(SWE, 5.3, 7.1, 'glass', glazed=True)
+M.quad((*SWE.at(5.3, -0.05), FL + 2.25), (*SWE.at(7.1, -0.05), FL + 2.25), (*SWE.at(7.1, -0.05), FL + 2.7), (*SWE.at(5.3, -0.05), FL + 2.7), 'glass')
+for s0_, s1_, mat in ((1.0, 2.6, 'banner_red'), (2.8, 4.4, 'banner_white'), (8.0, 9.6, 'banner_white'), (9.8, 11.4, 'banner_red')):
+    a, b = SWE.at(s0_, -0.03), SWE.at(s1_, -0.03)                # the banners inside the windows
+    M.quad((*a, FL + 1.7), (*b, FL + 1.7), (*b, FL + 2.4), (*a, FL + 2.4), mat)
+letters(SWE, 1.8, -0.02, FL + 2.05, 'TIRES', 0.04, 'banner_white')
+letters(SWE, 3.6, -0.02, FL + 2.05, 'TIRES', 0.04, 'banner_red')
+letters(SWE, 8.8, -0.02, FL + 2.05, 'ALIGN', 0.04, 'banner_red')
+letters(SWE, 10.6, -0.02, FL + 2.05, 'ALIGN', 0.04, 'banner_white')
+# the gable over the front
 M.poly([(*SWE.at(0), EH), (*SWE.at(SWE.L), EH), (*SWE.at(V2 - VR), RH)], 'wall')
+# the mansard awning in segments: black faces with white tread marks, a red band along the top
+AD, A0, A1 = 0.9, FL + 2.9, FL + 4.0      # its depth, its foot and its top
 mid = SWE.L / 2
-rbx = [SWE.at(mid - 4.2, 0.1), SWE.at(mid + 4.2, 0.1)]
-M.quad((*rbx[0], FL + 3.2), (*rbx[1], FL + 3.2), (*rbx[1], FL + 4.3), (*rbx[0], FL + 4.3), 'board')
-letters(SWE, mid, 0.13, FL + 3.75, 'EVERGREEN TIRE', 0.1, 'letters_lit', tip=0.03)
+SEGS = [(0.1, 3.0), (3.1, mid - 2.6), (mid + 2.6, SWE.L - 3.1), (SWE.L - 3.0, SWE.L - 0.1)]
 
-# ---- 4. the railway side: plain metal under the long lit sign ------------------------------
-clad(ROAD, EH, [(12.0, 13.0, FL, FL + 2.25)])
+
+def on_face(s, t, lift=0.01):
+    """A point on the awning's sloping face: s along the front, t from its foot (0) to its top (1)."""
+    p = SWE.at(s, AD * (1 - t) + lift)
+    return (*p, A0 + (A1 - A0) * t + lift * 0.5)
+
+
+for s0_, s1_ in SEGS:
+    M.quad(on_face(s0_, 0, 0), on_face(s1_, 0, 0), on_face(s1_, 1, 0), on_face(s0_, 1, 0), 'tread')
+    for sx, sg in ((s0_, -1), (s1_, 1)):                       # its ends
+        q = [(*SWE.at(sx, 0.0), A0), (*SWE.at(sx, AD), A0), (*SWE.at(sx, 0.0), A1)]
+        M.poly(q if sg > 0 else q[::-1], 'tread')
+    M.quad((*SWE.at(s1_, AD), A0), (*SWE.at(s0_, AD), A0), (*SWE.at(s0_, 0.0), A0), (*SWE.at(s1_, 0.0), A0), 'tread')
+    n = int((s1_ - s0_) / 0.36)
+    for k in range(n):                                         # the tread: little white chevrons
+        sc = s0_ + (s1_ - s0_) * (k + 0.5) / n
+        for t0, t1, dx in ((0.12, 0.45, 0.1), (0.55, 0.88, -0.1)):
+            M.quad(on_face(sc - 0.07, t0), on_face(sc + 0.07, t0), on_face(sc + 0.07 + dx, t1), on_face(sc - 0.07 + dx, t1), 'tread_white')
+    a, b = SWE.at(s0_, 0.02), SWE.at(s1_, 0.02)                # the red band along its top
+    M.quad((*a, A1), (*b, A1), (*b, A1 + 0.32), (*a, A1 + 0.32), 'awning_red')
+# the navy sign panel set into its middle: EVERGREEN TIRE between white tread stripes, the services under
+rbox_pts = [SWE.at(mid - 2.55, 0.15), SWE.at(mid + 2.55, 0.15)]
+a, b = rbox_pts
+M.quad((*a, FL + 2.75), (*b, FL + 2.75), (*b, A1 + 0.32), (*a, A1 + 0.32), 'board')
+for sx in (mid - 2.55, mid + 2.55):
+    M.quad((*SWE.at(sx, 0.0), FL + 2.75), (*SWE.at(sx, 0.15), FL + 2.75), (*SWE.at(sx, 0.15), A1 + 0.32), (*SWE.at(sx, 0.0), A1 + 0.32), 'board')
+letters(SWE, mid, 0.17, FL + 3.85, 'EVERGREEN TIRE', 0.052, 'letters_lit')
+letters(SWE, mid, 0.17, FL + 3.2, 'FULL SERVICE * AUTO REPAIR * TIRES', 0.021, 'letters_lit')
+for sx in (mid - 2.35, mid + 2.2):                             # the white tread stripes either side
+    for k in range(5):
+        z = FL + 2.95 + k * 0.27
+        M.quad((*SWE.at(sx, 0.16), z), (*SWE.at(sx + 0.15, 0.16), z), (*SWE.at(sx + 0.15, 0.16), z + 0.15), (*SWE.at(sx, 0.16), z + 0.15), 'letters_lit')
+# red, white and blue pennants strung along the awning's foot
+cols = ('pennant_red', 'pennant_white', 'pennant_blue')
+n = int((SWE.L - 0.4) / 0.45)
+for k in range(n):
+    sa = 0.2 + k * 0.45
+    for out, flip in ((AD + 0.03, False), (AD + 0.01, True)):    # a face each way, a hair apart
+        a, b, c = SWE.at(sa, out), SWE.at(sa + 0.36, out), SWE.at(sa + 0.18, out)
+        tri = [(*b, A0 - 0.02), (*a, A0 - 0.02), (*c, A0 - 0.38)]
+        M.poly(tri[::-1] if flip else tri, cols[k % 3])
+
+# the pole sign at the corner by Stadium Way: a white box with black tread stripes and a badge,
+# SERVICE TIRES REPAIRS in black, a dark message board under it, on a dark steel pole
+PU, PV = U0 - 5.0, V0 - 1.0
+gp = ground_l(PU, PV)
+x, y = L(PU, PV)
+M.box(x - 0.13, x + 0.13, y - 0.13, y + 0.13, gp - 0.5, gp + 3.0, 'pole', skip=('B', 'T'))
+M.box(PU - 0.1, PU + 0.1, PV - 1.1, PV + 1.1, gp + 3.0, gp + 3.75, 'pole', skip=())
+M.box(PU - 0.15, PU + 0.15, PV - 1.3, PV + 1.3, gp + 3.85, gp + 5.55, 'sign_white', skip=())
+for face in (Side((PU, PV + 1.3), (PU, PV - 1.3)), Side((PU, PV - 1.3), (PU, PV + 1.3))):   # both faces
+    out = 0.11
+    a, b = face.at(0.15, out), face.at(2.45, out)
+    M.quad((*a, gp + 3.1), (*b, gp + 3.1), (*b, gp + 3.65), (*a, gp + 3.65), 'screen')
+    for s0_ in (0.05, 2.15):                                   # the black tread stripes down its sides
+        a, b = face.at(s0_, out + 0.06), face.at(s0_ + 0.4, out + 0.06)
+        M.quad((*a, gp + 3.95), (*b, gp + 3.95), (*b, gp + 5.45), (*a, gp + 5.45), 'black')
+        for k in range(6):
+            z = gp + 4.0 + k * 0.24
+            a, b = face.at(s0_ + 0.08, out + 0.065), face.at(s0_ + 0.32, out + 0.065)
+            M.quad((*a, z), (*b, z), (*b, z + 0.1), (*a, z + 0.1), 'sign_white')
+    c = face.at(1.3, out + 0.06)                               # the winged badge: a disc and two wings
+    M.poly([(*face.at(1.3 + 0.28 * math.cos(2 * math.pi * k / 10), out + 0.06), gp + 5.0 + 0.28 * math.sin(2 * math.pi * k / 10)) for k in range(10)], 'black')
+    for sg in (1, -1):
+        w = [face.at(1.3 + sg * 0.25, out + 0.06), face.at(1.3 + sg * 0.75, out + 0.06)]
+        q = [(*w[0], gp + 4.92), (*w[1], gp + 5.12), (*w[1], gp + 5.22), (*w[0], gp + 5.18)]
+        M.poly(q if sg > 0 else [q[1], q[0], q[3], q[2]], 'black')
+    letters(face, 1.3, out + 0.06, gp + 4.3, 'SERVICE TIRES REPAIRS', 0.013, 'black')
+M.quad((*Side((PU, PV + 0.12), (PU, PV - 0.12)).at(0.0, 0.14), gp + 2.0), (*Side((PU, PV + 0.12), (PU, PV - 0.12)).at(0.24, 0.14), gp + 2.0),
+       (*Side((PU, PV + 0.12), (PU, PV - 0.12)).at(0.24, 0.14), gp + 2.3), (*Side((PU, PV + 0.12), (PU, PV - 0.12)).at(0.0, 0.14), gp + 2.3), 'plate_blue')
+
+# ---- 4. the railway side: plain metal with a side door and the red stripe ----------------------
+clad(ROAD, EH, [(12.0, 13.0, FL, FL + 2.25)], stripe=True)
 door(ROAD, 12.0, 13.0, 'door')
-sm = ROAD.L / 2
-p, q = ROAD.at(sm - 10.6, 0.1), ROAD.at(sm + 10.6, 0.1)
-M.quad((*p, FL + 2.6), (*q, FL + 2.6), (*q, FL + 3.8), (*p, FL + 3.8), 'board')
-pp, qq = ROAD.at(sm - 10.6, 0.0), ROAD.at(sm + 10.6, 0.0)
-M.quad((*pp, FL + 3.8), (*qq, FL + 3.8), (*q, FL + 3.8), (*p, FL + 3.8), 'board')
-M.quad((*p, FL + 2.6), (*pp, FL + 2.6), (*pp, FL + 3.8), (*p, FL + 3.8), 'board')
-M.quad((*qq, FL + 2.6), (*q, FL + 2.6), (*q, FL + 3.8), (*qq, FL + 3.8), 'board')
-letters(ROAD, sm, 0.13, FL + 3.2, 'EVERGREEN TIRE AND AUTO REPAIR', 0.11, 'letters_lit', tip=0.03)
 
 # ---- 5. the main block's roof: a low gable along its length, with eaves and green trims ---------
 O = 0.4                # the overhang
@@ -555,7 +666,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):
