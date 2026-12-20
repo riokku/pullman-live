@@ -1,16 +1,20 @@
 # Builds the Chase bank on North Grand Avenue, for Pullman Live (decision 0168): its true shape,
-# painted in the storybook style.
+# painted in the storybook style and matched to street-level notes.
 #
 # Its outline is OpenStreetMap's: about 22.4 m by 15.4 m, turned about 31 degrees to the map, its
 # south-east end facing North Grand Avenue, its long north-east side on the parking lot and its
-# south-west side on the lawn by Northwest Davis Way. Its look is read from the aerial view and the
-# outline (no photo of it could be fetched from the sites this project can reach, so the colours and
-# the signs are estimates, as decision 0168 says):
-#   - a dark grey flat roof inside a parapet with a pale coping all round, and a few roof units;
-#   - tan brick walls over a dark stone foot, with tall windows;
-#   - glass front doors under a canopy on the end facing North Grand Avenue, a side door and a cash
-#     machine on the parking side;
-#   - CHASE in white letters on dark blue boards, facing Grand and the parking lot, lit after dark.
+# south-west side on the lawn by Northwest Davis Way. Its look follows written notes taken from
+# street-level photos (August 2025):
+#   - tan-brown brick walls, with grey ribbed metal panels round the entrance;
+#   - a dark grey shingled hip roof with two steep, pointed gables facing Grand Avenue, their thick
+#     off-white stucco fascias sweeping down and kicking outward at the bottom like upturned wings,
+#     and their deep overhangs sheltering the front;
+#   - tall gridded glass filling the left-hand gable end; the glass entry doors and a walk-up cash
+#     machine with a small blue canopy under the right-hand one;
+#   - CHASE in royal-blue capitals on the grey ribbed panel inside the right-hand gable;
+#   - punched windows along the sides, a bed of white river rock along the front, parking to the
+#     north-east.
+# The letters are plain block capitals; the bank's octagon logo is left out.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The building is built in its own frame (u along
@@ -57,24 +61,26 @@ def ground_l(u, v):
 
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
+BLUE = (0.02, 0.09, 0.5)            # royal blue
 MATS = {  # key: (tile, colour)
-    'wall': ('brick', (0.62, 0.46, 0.3)),             # the tan brick walls
-    'wainscot': ('stone', (0.3, 0.28, 0.26)),         # the dark stone foot
-    'trim': ('trim', (0.78, 0.76, 0.7)),              # the pale band and sills
-    'coping': ('trim', (0.82, 0.8, 0.75)),            # the pale coping round the roof, which the aerial view shows
-    'parapet': ('stone', (0.5, 0.48, 0.45)),
-    'roof': ('flat_roof', (0.24, 0.24, 0.25)),        # the dark grey flat roof
-    'unit': ('iron', (0.58, 0.58, 0.58)),
-    'canopy': ('trim', (0.8, 0.79, 0.75)),
-    'post': ('iron', (0.2, 0.2, 0.22)),
+    'wall': ('brick', (0.6, 0.4, 0.25)),              # the tan-brown brick walls
+    'wainscot': ('brick', (0.52, 0.34, 0.21)),        # the brick foot, a shade darker
+    'ribbed': ('siding', (0.55, 0.56, 0.58)),         # the grey ribbed metal panels (ribs upright)
+    'stucco': ('stone', (0.9, 0.88, 0.82)),           # the gables' off-white stucco fascias
+    'trim': ('trim', (0.78, 0.76, 0.7)),              # the pale sills and eave trim
+    'roof': ('shingle', (0.2, 0.2, 0.21)),            # the dark grey shingled roof
+    'soffit': ('trim', (0.72, 0.7, 0.66)),            # the undersides of the overhangs
     'frame': ('iron', (0.18, 0.18, 0.2)),
     'door': ('iron', (0.3, 0.3, 0.32)),
-    'board': ('trim', (0.03, 0.12, 0.32)),            # the dark blue sign boards
-    'atm': ('iron', (0.35, 0.36, 0.4)),
+    'atm': ('iron', (0.06, 0.06, 0.08)),              # the cash machine's dark panel
+    'atm_canopy': ('trim', BLUE),                     # its small blue canopy
+    'coping': ('trim', (0.78, 0.76, 0.7)),
     'step': ('stone', (0.6, 0.59, 0.55)),
+    'rock': ('stone', (0.88, 0.88, 0.85)),            # the white river rock bed
     'lamp': ('lamp', (1.0, 0.9, 0.65)),
     'screen': ('lamp', (0.5, 0.75, 1.0)),
-    'letters_lit': ('lamp', (1.0, 1.0, 0.96)),        # white letters, lit after dark
+    'chase_lit': ('lamp', (0.05, 0.2, 0.75)),         # CHASE in royal blue, lit after dark
+    'letters_lit': ('lamp', (1.0, 1.0, 0.96)),        # white letters on the cash machine, lit after dark
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),
 }
@@ -335,8 +341,13 @@ U0, U1 = -11.2, 11.2      # the north-west end and the south-east end, facing No
 V0, V1 = -7.7, 7.7        # the south-west side, on the lawn, and the north-east side, on the lot
 FL = max(ground_l(u, v) for u in (U0, 0, U1) for v in (V0, V1)) + 0.12   # the floor
 WS = FL + 0.5             # the foot's top
-RF = FL + 4.3             # the flat roof
-PZ = FL + 5.0             # the parapet's top
+WT = FL + 3.0             # the walls' top, under the eaves
+EZ = FL + 3.3             # the hip roof's eaves
+OV = 0.7                  # how far they overhang
+PITCH = math.radians(27)
+GU = U1 + 1.8             # how far the two front gables reach out over the front
+GZ = FL + 2.9             # the foot of their sloping edges
+AZ = FL + 8.4             # their pointed tops
 def holed(side, z0, z1, holes, mat):
     """A wall from z0 to z1 round its openings (s0, s1, z0, z1)."""
     edges = sorted({0.0, side.L} | {h[0] for h in holes} | {h[1] for h in holes})
@@ -395,65 +406,152 @@ def barge(u, pts, face):
 
 # ---- 2. the walls -----------------------------------------------------------------------------
 SW = Side((U0, V0), (U1, V0))        # on the lawn by Northwest Davis Way
-SE = Side((U1, V0), (U1, V1))        # the front, facing North Grand Avenue
+SE = Side((U1, V0), (U1, V1))        # the front, facing North Grand Avenue (s = 0 at its left)
 NE = Side((U1, V1), (U0, V1))        # on the parking lot
 NW = Side((U0, V1), (U0, V0))        # the north-west end
+VM = 0.0                             # where the two gables meet, over the middle of the front
+HW = (V1 - V0) / 4 + OV / 2          # each gable's half-width at its foot
+GC = ((V0 - OV + VM) / 2, (VM + V1 + OV) / 2)   # the two gables' middles
+
+
+def gable_z(v, c):
+    """The height of a gable's sloping edge above v (c is its middle)."""
+    return AZ - (AZ - GZ) * min(abs(v - c) / HW, 1.0)
+
+
+# the front: the left gable end filled with tall gridded glass, right up into its point; the right
+# half brick round grey ribbed panels, with the doors and the cash machine
+sL = VM - V0                          # the left half's width along the front
+DOORS = (sL + 1.9, sL + 4.1)
+ATM = (sL + 5.6, sL + 6.6)
+clad(SE, WT, [(0.35, sL - 0.25, FL + 0.35, WT), (DOORS[0], DOORS[1], FL, FL + 2.25),
+              (DOORS[0], DOORS[1], FL + 2.4, WT - 0.1)])
+glass_wall(SE, 0.35, sL - 0.25, FL + 0.35, WT, step=1.2)
+for z in (FL + 1.2, FL + 2.1):        # the grid's transoms
+    a, b = SE.at(0.35, 0.02), SE.at(sL - 0.25, 0.02)
+    M.quad((*a, z - 0.04), (*b, z - 0.04), (*b, z + 0.04), (*a, z + 0.04), 'frame')
+# the glass in the left gable's point, a grid of panes
+c = GC[0]
+for k in range(6):
+    v0_, v1_ = V0 + 0.35 + k * (sL - 0.6) / 6, V0 + 0.35 + (k + 1) * (sL - 0.6) / 6
+    z0_, z1_ = gable_z(v0_, c) - 0.35, gable_z(v1_, c) - 0.35
+    vm_ = (v0_ + v1_) / 2
+    zm_ = gable_z(vm_, c) - 0.35 if abs(vm_ - c) > 1e-6 else AZ - 0.35
+    pts = [(U1 - 0.06, v0_, WT), (U1 - 0.06, v1_, WT), (U1 - 0.06, v1_, z1_), (U1 - 0.06, v0_, z0_)]
+    if v0_ < c < v1_:
+        pts = [(U1 - 0.06, v0_, WT), (U1 - 0.06, v1_, WT), (U1 - 0.06, v1_, z1_), (U1 - 0.06, c, AZ - 0.35), (U1 - 0.06, v0_, z0_)]
+    M.poly(pts, 'glass')
+    M.box(U1 - 0.05, U1, v1_ - 0.04, v1_ + 0.04, WT, max(z1_, WT + 0.05), 'frame', skip=('B',))
+for z in (WT + 1.2, WT + 2.4, WT + 3.6):   # its transoms, as far as they fit
+    vs = [v for v in (V0 + 0.35 + k * 0.05 for k in range(int((sL - 0.6) / 0.05) + 1)) if gable_z(v, c) - 0.35 > z + 0.05]
+    if vs:
+        M.quad((U1, vs[0], z - 0.04), (U1, vs[-1], z - 0.04), (U1, vs[-1], z + 0.04), (U1, vs[0], z + 0.04), 'frame')
+M.quad((U1, V0, WT - 0.05), (U1, VM, WT - 0.05), (U1, VM, WT + 0.05), (U1, V0, WT + 0.05), 'frame')
+
+# the right half: the glass doors in the middle of a grey ribbed panel, the cash machine to their right
+door(SE, *DOORS, 'glass', glazed=True)
+glass_wall(SE, DOORS[0], DOORS[1], FL + 2.4, WT - 0.1, step=1.1)
+# the grey ribbed metal round the entrance, a touch proud of the brick
+for a0, a1 in ((sL + 0.9, DOORS[0]), (DOORS[1], ATM[0] - 0.3)):
+    a, b = SE.at(a0, 0.03), SE.at(a1, 0.03)
+    M.quad((*a, WS), (*b, WS), (*b, WT), (*a, WT), 'ribbed')
+a, b = SE.at(sL + 0.9, 0.03), SE.at(ATM[0] - 0.3, 0.03)
+M.quad((*a, FL + 2.25), (*b, FL + 2.25), (*b, FL + 2.4), (*a, FL + 2.4), 'ribbed')
+# the walk-up cash machine: a dark panel with its screen and CHASE in white, under a small blue canopy
+a, b = SE.at(ATM[0], 0.04), SE.at(ATM[1], 0.04)
+M.quad((*a, FL + 0.6), (*b, FL + 0.6), (*b, FL + 2.3), (*a, FL + 2.3), 'atm')
+a, b = SE.at(ATM[0] + 0.25, 0.05), SE.at(ATM[1] - 0.25, 0.05)
+M.quad((*a, FL + 1.25), (*b, FL + 1.25), (*b, FL + 1.6), (*a, FL + 1.6), 'screen')
+letters(SE, (ATM[0] + ATM[1]) / 2, 0.05, FL + 2.0, 'CHASE', 0.022, 'letters_lit')
+p0, p1, q0, q1 = SE.at(ATM[0] - 0.2), SE.at(ATM[1] + 0.2), SE.at(ATM[0] - 0.2, 0.8), SE.at(ATM[1] + 0.2, 0.8)
+M.quad((*p0, FL + 2.6), (*q0, FL + 2.45), (*q1, FL + 2.45), (*p1, FL + 2.6), 'atm_canopy')
+M.quad((*p1, FL + 2.5), (*q1, FL + 2.35), (*q0, FL + 2.35), (*p0, FL + 2.5), 'atm_canopy')
+M.quad((*q0, FL + 2.35), (*q1, FL + 2.35), (*q1, FL + 2.45), (*q0, FL + 2.45), 'atm_canopy')
+# the right gable's point: a grey ribbed panel with CHASE in royal blue
+c = GC[1]
+M.poly([(U1, VM, WT), (U1, V1, WT), (U1, V1, gable_z(V1, c)), (U1, c, AZ), (U1, VM, gable_z(VM, c))], 'ribbed')
+letters(SE, sL + (c - VM), 0.05, WT + 1.6, 'CHASE', 0.1, 'chase_lit')
+
+# the sides and the back: brick with punched windows, and the side door on the lot
 holes = []
-windows(SE, [(1.4, 4.8), (10.6, 14.0)], holes, FL + 0.8, FL + 3.2)
-door(SE, 6.2, 9.2, 'glass', glazed=True)
-holes.append((6.2, 9.2, FL, FL + 2.25))
-glass_wall(SE, 6.2, 9.2, FL + 2.45, FL + 3.2, step=1.5)
-holes.append((6.2, 9.2, FL + 2.45, FL + 3.2))
-clad(SE, PZ, holes)
-holes = []
-windows(NE, [(1.5, 4.5), (5.5, 8.5), (13.5, 16.5)], holes, FL + 0.8, FL + 3.2)
+windows(NE, [(1.5, 4.5), (5.5, 8.5), (13.5, 16.5)], holes, FL + 0.8, FL + 2.5)
 door(NE, 18.4, 20.0, 'glass', glazed=True)
 holes.append((18.4, 20.0, FL, FL + 2.25))
-clad(NE, PZ, holes)
+clad(NE, WT, holes)
 holes = []
-windows(SW, [(2.0, 5.0), (6.5, 9.5), (12.9, 15.9), (17.4, 20.4)], holes, FL + 0.8, FL + 3.2)
-clad(SW, PZ, holes)
+windows(SW, [(2.0, 5.0), (6.5, 9.5), (12.9, 15.9), (17.4, 20.4)], holes, FL + 0.8, FL + 2.5)
+clad(SW, WT, holes)
 holes = []
 door(NW, 4.0, 5.1, 'door')
 holes.append((4.0, 5.1, FL, FL + 2.25))
-windows(NW, [(8.5, 12.0)], holes, FL + 1.4, FL + 3.2)
-clad(NW, PZ, holes)
-# a pale band under the parapet
-for side in (SW, SE, NE, NW):
-    a, b = side.at(-0.06, 0.06), side.at(side.L + 0.06, 0.06)
-    M.quad((*a, RF - 0.35), (*b, RF - 0.35), (*b, RF - 0.15), (*a, RF - 0.15), 'trim')
+windows(NW, [(8.5, 12.0)], holes, FL + 1.2, FL + 2.5)
+clad(NW, WT, holes)
 
-# ---- 3. the canopy over the front doors, the walk, the signs and the cash machine --------------------
-M.box(U1, U1 + 3.0, V0 + 1.0, V1 - 1.0, ZB, FL - 0.02, 'step', skip=('B', 'W'))
-M.box(U1, U1 + 2.2, -2.6, 2.6, FL + 3.35, FL + 3.6, 'canopy', skip=())
-for v in (-2.4, 2.4):
-    M.box(U1 + 1.9, U1 + 2.1, v - 0.1, v + 0.1, FL, FL + 3.35, 'post', skip=('B',))
-board(SE, 4.9, 10.5, FL + 3.75, FL + 4.6, out=0.14)
-letters(SE, 7.7, 0.16, FL + 4.18, 'CHASE', 0.1, 'letters_lit')
-board(NE, 8.9, 13.1, FL + 3.4, FL + 4.15, out=0.14)
-letters(NE, 11.0, 0.16, FL + 3.78, 'CHASE', 0.08, 'letters_lit')
-for s in (5.8, 9.6):
-    p = SE.at(s, 0.15)
-    M.box(p.x - 0.11, p.x + 0.11, p.y - 0.11, p.y + 0.11, FL + 2.5, FL + 2.78, 'lamp', skip=())
-M.box(U1 - 11.5, U1 - 10.4, V1, V1 + 0.55, FL, FL + 1.9, 'atm', skip=('B',))      # the cash machine
-p = NE.at(10.95, 0.56)
-M.box(p.x - 0.3, p.x + 0.3, p.y - 0.01, p.y + 0.01, FL + 1.15, FL + 1.5, 'screen', skip=('B',))
-M.box(U1 - 11.9, U1 - 10.0, V1, V1 + 1.2, FL + 2.4, FL + 2.55, 'canopy', skip=())
-M.box(U1 - 12.4, U1 - 9.0, V1, V1 + 2.0, ZB, FL - 0.02, 'step', skip=('B', 'S'))
-M.box(U1 - 20.6, U1 - 17.8, V1, V1 + 1.8, ZB, FL - 0.02, 'step', skip=('B', 'S'))   # by the side door
+# ---- 3. the hip roof, the two pointed front gables and their winged fascias -------------------
+E0, E1, F0, F1 = U0 - OV, U1 + OV, V0 - OV, V1 + OV
+RH = (F1 - F0) / 2 * math.tan(PITCH)
+RZ = EZ + RH                              # the ridge
+R0, R1 = E0 + (F1 - F0) / 2, E1 - (F1 - F0) / 2
+ring = [(E0, F0), (E1, F0), (E1, F1), (E0, F1)]
+M.poly([(E1, F0, EZ), (E1, F1, EZ), (R1, 0, RZ)], 'roof')                 # the hips at the ends
+M.poly([(E0, F1, EZ), (E0, F0, EZ), (R0, 0, RZ)], 'roof')
+M.poly([(E0, F0, EZ), (E1, F0, EZ), (R1, 0, RZ), (R0, 0, RZ)], 'roof')    # the long slopes
+M.poly([(E1, F1, EZ), (E0, F1, EZ), (R0, 0, RZ), (R1, 0, RZ)], 'roof')
+M.poly([(E0, F0, EZ - 0.02), (E0, F1, EZ - 0.02), (E1, F1, EZ - 0.02), (E1, F0, EZ - 0.02)], 'soffit')
+for k in range(4):                        # a pale trim along the eaves
+    a, b = ring[k], ring[(k + 1) % 4]
+    d = Vector((b[0] - a[0], b[1] - a[1])).normalized()
+    n = Vector((d.y, -d.x)) * 0.02
+    M.quad((a[0] + n.x, a[1] + n.y, EZ - 0.18), (b[0] + n.x, b[1] + n.y, EZ - 0.18), (b[0] + n.x, b[1] + n.y, EZ + 0.02), (a[0] + n.x, a[1] + n.y, EZ + 0.02), 'trim')
 
-# ---- 4. the dark grey flat roof inside its parapet -------------------------------------------------
-IN = 0.35
-inner = [(U0 + IN, V0 + IN), (U1 - IN, V0 + IN), (U1 - IN, V1 - IN), (U0 + IN, V1 - IN)]
-outer = [(U0, V0), (U1, V0), (U1, V1), (U0, V1)]
-M.poly([(*p, RF) for p in inner], 'roof')
-for k in range(4):
-    a, b = inner[k], inner[(k + 1) % 4]
-    M.quad((*b, RF), (*a, RF), (*a, PZ), (*b, PZ), 'parapet')
-    A, B = outer[k], outer[(k + 1) % 4]
-    M.quad((*A, PZ), (*B, PZ), (*b, PZ), (*a, PZ), 'coping')
-for u, v, w, d, h in ((-3.0, 2.0, 1.6, 1.4, 0.9), (2.0, -1.5, 1.4, 1.4, 0.8), (5.5, 3.0, 1.0, 1.0, 0.5)):
-    M.box(u - w / 2, u + w / 2, v - d / 2, v + d / 2, RF, RF + h, 'unit', skip=('B',))
+UB = U1 - 6.0                             # how far back the gables run into the hip roof
+KICK = 1.1                                # how far their fascias kick out at the bottom
+BW, BT = 0.6, 0.35                        # the fascias' depth and thickness
+for gi, c in enumerate(GC):
+    lo, hi = c - HW, c + HW
+    for (va, za), (vb, zb) in (((lo, GZ), (c, AZ)), ((c, AZ), (hi, GZ))):   # the two slopes
+        up = [(GU, va, za), (GU, vb, zb), (UB, vb, zb), (UB, va, za)]
+        M.poly(up if va < vb else up, 'roof')
+        dn = [(GU, va, za - 0.15), (UB, va, za - 0.15), (UB, vb, zb - 0.15), (GU, vb, zb - 0.15)]
+        M.poly(dn, 'soffit')
+    # the off-white fascia: up one slope to the point and down the other, kicking outward at the
+    # outer foot (where the gables meet in the middle they simply meet)
+    prof = [(c, AZ)]
+    k_out = lo if gi == 0 else hi
+    k_in = hi if gi == 0 else lo
+    sg = -1 if gi == 0 else 1
+    side_out = [(c + sg * HW * f, AZ - (AZ - GZ) * f) for f in (0.33, 0.66, 1.0)] + \
+               [(k_out + sg * KICK * 0.55, GZ - 0.05), (k_out + sg * KICK, GZ + 0.3)]
+    side_in = [(c - sg * HW, GZ)]
+    for pts in (side_out, side_in):
+        line = [(c, AZ)] + pts
+        for (va, za), (vb, zb) in zip(line, line[1:]):
+            # its front face, top and underside
+            fr = [(GU + BT, va, za - BW), (GU + BT, vb, zb - BW), (GU + BT, vb, zb), (GU + BT, va, za)]
+            M.poly(fr if vb > va else [fr[1], fr[0], fr[3], fr[2]], 'stucco')
+            tp = [(GU + BT, va, za), (GU + BT, vb, zb), (GU, vb, zb), (GU, va, za)]
+            M.poly(tp if vb > va else [tp[1], tp[0], tp[3], tp[2]], 'stucco')
+            bt = [(GU, va, za - BW), (GU, vb, zb - BW), (GU + BT, vb, zb - BW), (GU + BT, va, za - BW)]
+            M.poly(bt if vb > va else [bt[1], bt[0], bt[3], bt[2]], 'stucco')
+        ve, ze = line[-1]                 # the end of the fascia
+        dirn = sg if pts is side_out else -sg
+        cap = [(GU, ve, ze - BW), (GU + BT, ve, ze - BW), (GU + BT, ve, ze), (GU, ve, ze)]
+        M.poly(cap if dirn < 0 else cap[::-1], 'stucco')
+    # the gable's back end, where it rises out of the hip roof
+    M.poly([(UB, hi, GZ), (UB, lo, GZ), (UB, c, AZ)], 'ribbed')
+# the walk and step in front of the doors, the step by the side door, and the white rock bed
+M.box(U1, U1 + 2.6, VM + 1.4, VM + 5.0, ZB, FL - 0.02, 'step', skip=('B', 'W'))
+M.box(U1 - 20.6, U1 - 17.8, V1, V1 + 1.8, ZB, FL - 0.02, 'step', skip=('B', 'S'))
+rr = random.Random(8)
+for k in range(16):
+    v0_, v1_ = V0 + k * (VM + 1.2 - V0) / 16, V0 + (k + 1) * (VM + 1.2 - V0) / 16
+    for u0_, u1_ in ((U1, U1 + 0.35), (U1 + 0.35, U1 + 0.7)):   # a narrow bed tight to the wall
+        pts = [(u0_, v0_), (u1_, v0_), (u1_, v1_), (u0_, v1_)]
+        M.poly([(x, y, FL - 0.07 + rr.uniform(0, 0.05)) for x, y in pts], 'rock')
+    M.box(U1, U1 + 0.72, v0_, v1_, ZB, FL - 0.08, 'step', skip=('B', 'W', 'T'))
+for v in (VM + 1.6, VM + 4.8):            # lamps either side of the doors
+    M.box(U1 + 0.02, U1 + 0.2, v - 0.1, v + 0.1, FL + 2.3, FL + 2.55, 'lamp', skip=())
+
 # ---- 4. into a Blender mesh, turned to the map: texture positions and painted light --------
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new('UVMap')
@@ -467,7 +565,7 @@ for pts, mat in M.faces:
     f.material_index = keys.index(mat)
 bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.002)
 bm.normal_update()
-TILE = {'brick': (2.7, 2.88), 'stone': (3.0, 1.5), 'trim': (3.0, 3.0), 'slate': (2.4, 2.4),
+TILE = {'brick': (2.7, 2.88), 'stone': (3.0, 1.5), 'trim': (3.0, 3.0), 'slate': (2.4, 2.4), 'shingle': (2.4, 2.4),
         'flat_roof': (6.0, 6.0), 'glass': (2.0, 2.0), 'iron': (2.0, 2.0), 'wood': (1.6, 1.6), 'siding': (2.4, 2.4)}
 for f in bm.faces:
     tile = MATS[keys[f.material_index]][0]
