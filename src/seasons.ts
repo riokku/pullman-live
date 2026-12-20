@@ -32,6 +32,8 @@ const LEAVES: Record<Season, string[]> = {
   winter: WINTER_TINTS,
 };
 const NEEDLES = ['#4f7f52', '#5a8a5a', '#476f4b', '#5d8f63'];
+/** In the cold, pines and spruces go a deeper, cooler green (decision 0133). */
+const WINTER_NEEDLES = ['#3c6650', '#446e5c', '#375c49', '#48755f'];
 
 /** How the grass looks: a colour multiplier for green ground, and how much to grey it. */
 const GROUND: Record<Season, { tint: [number, number, number]; grey: number; fields: string }> = {
@@ -101,7 +103,8 @@ export class Seasons {
     for (const kind of this.trees) {
       // Snow on bare branches lies along their tops (`bareTrees.ts`), not all over them.
       if (kind.leafy) this.paint(kind, kind.colours?.[season] ?? LEAVES[season], snow && season !== 'winter' ? 0.45 : 0);
-      else this.paint(kind, kind.colours?.[season] ?? NEEDLES, snow ? 0.35 : 0);
+      // Evergreen trees hold snow on their boughs (`snowyBoughs.ts`); evergreen bushes pale.
+      else this.paint(kind, kind.colours?.[season] ?? (season === 'winter' ? WINTER_NEEDLES : NEEDLES), snow && kind.colours ? 0.35 : 0);
     }
     for (const watcher of this.watchers) watcher(season, snow);
   }

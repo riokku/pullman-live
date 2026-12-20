@@ -6,6 +6,7 @@ import { bareCrown, type LeafyKind } from './bareBranches';
 import { paintedFinish } from './storybook';
 import { drawTreesOnly, TreeDetail } from './treeDetail';
 import { swayFrom, swayTrees } from './treeSway';
+import { markBoughs, snowyBoughs } from './snowyBoughs';
 import { bareBranchesFor, bareCrowns, bareShadows, forgetBare } from './bareTrees';
 import type { TreeModels } from './treeModels';
 
@@ -94,10 +95,13 @@ export function plantTrees(spots: TreeSpot[], kindOf: (tree: TreeSpot) => TreeKi
     swayTrees(material);
   }
   bareCrowns(leafyCrownMaterial);
+  snowyBoughs(crownMaterial);
   const kinds = TREE_KINDS.map((kind) => {
     const trees = kept.filter((t) => kindOf(t) === kind);
     const shape = standInShape(kind);
-    const crowns = new THREE.InstancedMesh(shape.crown, LEAFY[kind] ? leafyCrownMaterial : crownMaterial, trees.length);
+    const crowns = LEAFY[kind]
+      ? new THREE.InstancedMesh(shape.crown, leafyCrownMaterial, trees.length)
+      : new THREE.InstancedMesh(markBoughs(shape.crown), crownMaterial, trees.length);
     const trunks = new THREE.InstancedMesh(shape.trunk, trunkMaterial, trees.length);
     if (LEAFY[kind]) {
       bareShadows(crowns);
@@ -139,7 +143,7 @@ export function reshapeTrees(forest: Forest, models: TreeModels): void {
     if (trees.leafy) forgetBare(trees.crowns);
     else trees.crowns.geometry.dispose();
     trees.trunks.geometry.dispose();
-    trees.crowns.geometry = drawn.crown;
+    trees.crowns.geometry = trees.leafy ? drawn.crown : markBoughs(drawn.crown);
     trees.trunks.geometry = drawn.trunk;
     if (trees.leafy) {
       bareBranchesFor(trees.crowns, bareCrown(trees.kind as LeafyKind, drawn, 'far'));
