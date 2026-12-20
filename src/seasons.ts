@@ -8,6 +8,8 @@ export const SEASONS: Season[] = ['spring', 'summer', 'fall', 'winter'];
 
 /** Shared with the buildings' shader, which puts snow on roofs. */
 export const SNOW_UNIFORM = { value: 0 };
+/** 1 in winter, 0 otherwise: the streets are salted and gritted all winter, snow or not. */
+export const WINTER_UNIFORM = { value: 0 };
 
 /**
  * The season in Pullman for a date. Leaves turn in late September and are
@@ -132,6 +134,7 @@ float snowNoise(vec2 p) {
     this.season = season;
     this.snow = snow;
     SNOW_UNIFORM.value = snow ? 1 : 0;
+    WINTER_UNIFORM.value = season === 'winter' ? 1 : 0;
     setBare(season === 'winter', snow);
     const ground = GROUND[season];
     this.groundUniforms.uTint.value.set(...ground.tint);

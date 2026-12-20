@@ -6,6 +6,7 @@ import { PALETTE } from './palette';
 import { seededRandom } from './random';
 import { SNOW_UNIFORM } from './seasons';
 import { patchShader } from './shaderPatch';
+import { shovelledSnow } from './winterPaving';
 import { paintedFinish } from './storybook';
 import { MAIN } from './streetTrees';
 
@@ -357,7 +358,7 @@ export function buildBulbOuts(places: readonly BulbOut[], groundAt: (x: number, 
   const curbMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const pavingMaterial = new THREE.MeshLambertMaterial({ map: brickTexture(maxAnisotropy) });
   paintedFinish(pavingMaterial);
-  snowy(pavingMaterial, 'bulb-paving-snow', 0.7);
+  shovelledSnow(pavingMaterial, 0.4);
   const bedMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   paintedFinish(bedMaterial);
   snowy(bedMaterial, 'bulb-bed-snow', 0.5);

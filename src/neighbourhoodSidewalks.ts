@@ -3,8 +3,7 @@ import type { FlatPoints, MapRoad } from './data';
 import { CURB_WIDTH, type StreetSides } from './curbs';
 import { offsetLine } from './lines';
 import { densify, stripOnGround } from './ribbons';
-import { patchShader } from './shaderPatch';
-import { SNOW_UNIFORM } from './seasons';
+import { shovelledSnow } from './winterPaving';
 import { paintedFinish } from './storybook';
 import type { Terrain } from './terrain';
 import { bulbArc, outsideCircles, type Bulb } from './turningCircles';
@@ -164,13 +163,8 @@ export function buildNeighbourhoodSidewalks(lines: readonly SidewalkLine[], terr
   texture.anisotropy = maxAnisotropy;
   const material = new THREE.MeshLambertMaterial({ map: texture });
   paintedFinish(material);
-  // Snow lies on them too, a little thinner than on the ground (they get shovelled), as downtown.
-  patchShader(material, 'sidewalk-snow', (shader) => {
-    shader.uniforms.uSidewalkSnow = SNOW_UNIFORM;
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uSidewalkSnow;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.99), uSidewalkSnow * 0.7);');
-  });
+  // Snow lies on them too, shovelled clear in stretches, less often than downtown (`winterPaving.ts`).
+  shovelledSnow(material, 0.6);
   const mesh = new THREE.Mesh(sidewalkGeometry(lines, terrain), material);
   mesh.name = 'neighbourhood-sidewalks';
   return mesh;

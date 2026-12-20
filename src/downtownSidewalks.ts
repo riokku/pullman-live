@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import type { MapBuilding, MapRoad } from './data';
-import { SNOW_UNIFORM } from './seasons';
-import { patchShader } from './shaderPatch';
+import { shovelledSnow } from './winterPaving';
 import { paintedFinish } from './storybook';
 import { mainAt, MAIN } from './streetTrees';
 
@@ -282,13 +281,8 @@ export function pavingMaterial(withBricks: boolean, maxAnisotropy = 1): THREE.Me
   texture.anisotropy = maxAnisotropy;
   const material = new THREE.MeshLambertMaterial({ map: texture, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   paintedFinish(material);
-  // Snow lies on the sidewalks too, a little thinner than on the ground (they get shovelled).
-  patchShader(material, 'sidewalk-snow', (shader) => {
-    shader.uniforms.uSidewalkSnow = SNOW_UNIFORM;
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uSidewalkSnow;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.99), uSidewalkSnow * 0.7);');
-  });
+  // Snow lies on the sidewalks too, shovelled clear in stretches by the shops (`winterPaving.ts`).
+  shovelledSnow(material, 0.4);
   return material;
 }
 

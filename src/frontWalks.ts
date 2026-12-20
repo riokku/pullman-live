@@ -6,8 +6,7 @@ import { DRIVEWAY_WIDTH, type Driveway } from './driveways';
 import { pointInRing } from './houseKit';
 import { SpatialGrid, stretchGrid, type Stretch } from './lines';
 import { densify, stripOnGround } from './ribbons';
-import { SNOW_UNIFORM } from './seasons';
-import { patchShader } from './shaderPatch';
+import { shovelledSnow } from './winterPaving';
 import { paintedFinish } from './storybook';
 import type { Terrain } from './terrain';
 
@@ -339,15 +338,6 @@ export function paintWalkSlab(ctx: CanvasRenderingContext2D, size: number): void
   ctx.fillRect(0, 0, Math.max(1, Math.round(size * 0.03)), size);
 }
 
-/** Snow lies on the steps and walks too, a little thinner (they get shovelled). */
-function snowy(material: THREE.MeshLambertMaterial, name: string): void {
-  patchShader(material, name, (shader) => {
-    shader.uniforms.uWalkSnow = SNOW_UNIFORM;
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uWalkSnow;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.99), uWalkSnow * 0.7);');
-  });
-}
 
 /** The front steps and walks, ready to add to the scene. */
 export function buildFrontWalks(
@@ -362,14 +352,14 @@ export function buildFrontWalks(
   texture.anisotropy = maxAnisotropy;
   const walkMaterial = new THREE.MeshLambertMaterial({ map: texture });
   paintedFinish(walkMaterial);
-  snowy(walkMaterial, 'front-walk-snow');
+  shovelledSnow(walkMaterial, 0.5);
   const walkMesh = new THREE.Mesh(walkGeometry(walks, terrain), walkMaterial);
   walkMesh.name = 'front-walks';
   walkMesh.receiveShadow = true;
 
   const stepMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
   paintedFinish(stepMaterial);
-  snowy(stepMaterial, 'front-step-snow');
+  shovelledSnow(stepMaterial, 0.5);
   const steps = new THREE.Mesh(stepGeometry(walks, (x, z) => terrain.heightAt(x, z)), stepMaterial);
   steps.name = 'front-steps';
   steps.castShadow = steps.receiveShadow = true;
