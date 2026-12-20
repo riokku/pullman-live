@@ -289,6 +289,8 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Jack in the Box', model: 'models/landmarks/jack_in_the_box.glb', x: 370.43, z: -984.35, rotationDegrees: 0 },
   { name: "McDonald's", model: 'models/landmarks/mcdonalds_grand.glb', x: 438.45, z: -952.55, rotationDegrees: 0 },
   { name: 'Taco Bell', model: 'models/landmarks/taco_bell.glb', x: 453.6, z: -855.92, rotationDegrees: 0 },
+  { note: 'Jin\'s Mart', model: 'models/landmarks/jins_mart.glb', x: -595.7, z: 541.25, rotationDegrees: 0 },
+  { name: 'Texaco', model: 'models/landmarks/texaco.glb', x: -603.97, z: 535.97, rotationDegrees: 0 },
   { name: 'Starbucks', model: 'models/landmarks/starbucks_grand.glb', x: 502.55, z: -905.9, rotationDegrees: 0 },
   { name: 'Pullman Family Medicine', model: 'models/landmarks/pullman_family_medicine.glb', x: 734.62, z: -795.8, rotationDegrees: 0 },
   { note: 'JJ\'s Garage', model: 'models/landmarks/jjs_garage.glb', x: -454.45, z: 239.1, rotationDegrees: 0 },
