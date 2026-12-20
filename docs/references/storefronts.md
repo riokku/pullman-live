@@ -609,3 +609,220 @@ trail. Street View: July 2025.
 - **Distinctive:** a fenced patio with a weathered board fence on a rounded-stone base, picnic
   tables and a cable-spool table; dog water bowls by the wall.
 - **Status:** open.
+
+## Group 6: South Grand Avenue
+
+### DQ Grill & Chill (#458)
+
+1485 S Grand Ave. Street View: the close views from the car park are August 2018; a distant
+September 2022 view from Grand Ave shows the building unchanged.
+
+- **Signs**
+  - On a stacked-stone tower at the corner: the red oval logo with white "DQ" letters and an
+    orange and blue swoosh.
+  - A black sign with an orange-gold border reading "Grill & Chill" in white script, the "&"
+    in red.
+- **Walls:** tan stucco below, tan vertical ribbed panels above; a band of orange-red stucco
+  along the top; the stone tower has a tan flat cap.
+- **Roof:** flat, hidden behind the parapet and the stone tower.
+- **Awnings and canopies:** a dark navy canopy band with a bright blue edge runs over the
+  windows.
+- **Doors and windows:** a long run of large glass storefront windows and a glass entry door.
+- **Distinctive:** black picnic tables on a patio in front.
+- **Status:** open.
+
+### Papa Murphy's and Shin's Asian Market (#460)
+
+Both at 1475 S Grand Ave, in one white single-storey strip. Street View: car-park side
+September 2022, Grand Ave side September 2025.
+
+- **Signs**
+  - Papa Murphy's (corner end): a red rectangle with a thin white border, "PAPA MURPHY'S" in
+    white block capitals and "TAKE 'N' BAKE PIZZA" small underneath. The same red sign shows on
+    the Grand Ave side.
+  - Shin's: a navy panel with a light border, "Shin's" in white script above "ASIAN MARKET" in
+    tall, narrow white capitals.
+  - The middle unit has a round "Inspired Martial Arts" window decal.
+- **Walls:** white or beige stucco; a charcoal split-face block wall beside Papa Murphy's; on
+  the Grand Ave side a green metal cap band runs along the top.
+- **Roof:** flat behind a parapet.
+- **Awnings and canopies:** a dark grey standing-seam shed awning at Papa Murphy's; green
+  standing-seam shed awnings along the Grand Ave side.
+- **Doors and windows:** Papa Murphy's has a glass storefront. Shin's windows are covered
+  with white panels, with an "OPEN" sign in one, and its street door carries a "THIS DOOR
+  BLOCKED" notice.
+- **Status:** both open.
+
+### Grocery Outlet and Harbor Freight (#459)
+
+1450 S Grand Ave, one big-box building with Grocery Outlet on the left and Harbor Freight
+(suite 3) on the right. Street View: September 2022, from the car park.
+
+- **Signs**
+  - Grocery Outlet: a red panel reading "GROCERY OUTLET" (GROCERY in heavy white capitals,
+    OUTLET in lighter white) with "bargain market" in yellow-gold script. Beneath it, on a
+    darker grey band, white words "Produce Dairy Meat Organics Wine".
+  - Harbor Freight: "HARBOR FREIGHT" in red block capitals with a dark outline, over a blue
+    band reading "QUALITY TOOLS LOWEST PRICES" in white capitals.
+- **Walls:** Grocery Outlet's part is pale grey block with a darker grey band and a red strip
+  along the bottom. Harbor Freight's part is a taller tan box of square-scored panels with a
+  thin navy stripe across it and a navy cap.
+- **Roof:** flat behind the parapets.
+- **Awnings and canopies:** a bright blue standing-seam shed awning over Harbor Freight's
+  doors; none at Grocery Outlet.
+- **Doors and windows:** Grocery Outlet has a row of windows filled with promotional posters
+  and glass doors at its right end. Harbor Freight has white-framed glass double doors
+  marked "STE 3" and "1450".
+- **Distinctive:** cart corrals and stacked bags of soil on pallets along the front; yellow
+  bollards. No pole sign was seen from the car park.
+- **Status:** both open.
+
+### Thai Ginger (#466)
+
+Thai Ginger Restaurant, 300 S Grand Ave. Street View: July 2025.
+
+- **Signs**
+  - On the front of the awning, a cream panel: "Thai Ginger" in red serif letters, "a
+    Restaurant & Bar" small underneath in dark letters.
+  - On the side of the awning, a small cream panel reading "Authentic Thai Cuisine".
+  - A tall, narrow maroon pole box at the street edge of the car park; it looked blank in the
+    photo.
+- **Walls:** grey textured stucco; maroon trim around the entry.
+- **Roof:** a low barrel-vaulted (curved) roof in pale grey over the main room, with rooftop
+  units; a flat section at the back.
+- **Awnings and canopies:** a coral-red fabric awning that wraps the front corner, with a
+  rounded top.
+- **Doors and windows:** a glass door in a maroon frame with narrow sidelights at the corner;
+  two dark-tinted punched windows on the street side, one with a neon "OPEN" sign.
+- **Status:** open.
+
+### Old European (#467)
+
+The Old European Restaurant, 455 S Grand Ave. Street View: July 2025.
+
+- **Signs**
+  - Pole sign: a cream panel with a red frame. "The" small in pink script, "Old European" in
+    large red blackletter (old German style), "Restaurant" small, then "BREAKFAST & LUNCH" in
+    red serif small capitals. Blue, pink and grey folk-painted flourishes in the corners.
+  - Below it, a white reader board in black capitals ("FREE KID HOTCAKES / MONDAY THRU SUNDAY"
+    when photographed).
+- **Walls:** blue-green (teal) lap siding with red corner trim.
+- **Roof:** red standing-seam metal. A row of gables faces the street, each with a cream gable
+  end crossed by red half-timber boards in a criss-cross pattern.
+- **Awnings and canopies:** none; each window has its own little shingled hood.
+- **Doors and windows:** a row of white bay windows with divided panes, red frames and small
+  red flower boxes beneath.
+- **Distinctive:** a white picket fence and potted plants along the side; the whole thing
+  reads like a Central European cottage.
+- **Status:** open.
+
+### Zelda's Pet Grooming, Blades and Fades, Wildflower Aesthetics and AugyTek (#479)
+
+360 to 370 S Grand Ave, two buildings side by side by SW Blaine St. Street View: July 2025.
+
+- **Signs**
+  - Zelda's (360): "Zelda's Pet Grooming" in white rounded, hand-drawn style letters with a
+    white paw print, along the black upper band.
+  - A shared pole sign by the street: a black box reading "CROSSFIT" in pink-red, a second
+    box with a logo, and a reader board.
+  - 362: a white panel on the wall reading "BARBERSHOP" in heavy black block capitals with a
+    phone number, and a small barber-pole emblem at the left with "Epic Fades" in it.
+  - Wildflower (364): a square taupe panel with a white lotus outline and "WILDFLOWER" in small
+    white capitals; the same lotus is on the glass door.
+  - AugyTek (370): a black vinyl banner with "AugyTek" in gold, a winged emblem in the middle,
+    and a list of services in white and gold (electronics, web design, tablets, computers,
+    cell phone repairs, security systems).
+- **Walls:** Zelda's building is charcoal-black with a black sloped metal band (fake mansard)
+  across the top. The second building is white painted stucco or block, and its AugyTek end is
+  a rounded corner.
+- **Roof:** flat behind the black mansard band on Zelda's; flat with a white parapet edge on
+  the second building, curving around the AugyTek corner.
+- **Awnings and canopies:** none; a string of lights hangs along Zelda's eave.
+- **Doors and windows:** Zelda's has dark-framed punched windows and a door at the right.
+  362 and 364 have dark-framed glass storefronts with "S. 362" and "S. 364" on the doors and
+  hanging flower baskets. AugyTek has tall glass windows in bright red frames.
+- **Status:** Zelda's, Wildflower and AugyTek are open. **Blades and Fades has changed name:**
+  the barbershop at 362 is signed and listed on Google as Epic Fades, and no Blades and Fades
+  listing appears.
+
+### Texaco and Jin's Mart (#480)
+
+507 S Grand Ave area, on the east side of Grand below a basalt rock cut. Street View:
+July 2025.
+
+- **Signs**
+  - Canopy: a black fascia with a red band that fades from dark red to bright red, and the
+    red Texaco star in a white circle at the corner.
+  - Pole sign: a tall slim column with the red Texaco star at the top and fuel prices below in
+    green and red digits.
+  - On the hillside, a big billboard: Pepsi on a blue panel and Mtn Dew on a green panel
+    above a white strip reading "JIN'S MART" in red serif capitals.
+  - A Monster energy billboard further along the rock cut.
+- **Walls:** the store is a small single-storey box with grey siding.
+- **Roof:** a red standing-seam gable roof on the store; the canopy is flat.
+- **Awnings and canopies:** the Texaco canopy over the pumps; a small red flat porch roof
+  over the store door.
+- **Doors and windows:** a glass door and a few small punched windows with posters.
+- **Distinctive:** red and white pumps, a white "ICE" chest, a blue propane-exchange cage,
+  a chain-link fence along the road and the dark basalt cliff behind.
+- **Status:** open. Google has no store listing for Jin's Mart, only a bus stop with that name.
+
+### Heritage Auto Repair (#481)
+
+520 S Grand Ave. Street View: July 2025.
+
+- **Signs**
+  - Pole sign: a white box with a black outline drawing of a sports car, "HERITAGE" in heavy
+    black italic capitals, and "AUTO REPAIR" smaller in red italic. Under it, an LED screen
+    with a green frame, showing "TIRES" in orange-red when photographed.
+  - No sign was seen on the building itself.
+- **Walls:** a large steel building with white or light grey corrugated metal sides.
+- **Roof:** a low-pitched gable in tan metal.
+- **Awnings and canopies:** across the front, a blue steel canopy on blue square posts runs
+  over the service bays.
+- **Doors and windows:** open service bays under the canopy; few windows.
+- **Distinctive:** stacks of tyres in the bays, cars parked in a row along the front.
+- **Status:** open.
+
+### Phikun's Thai Cuisine and the State Liquor Store (#482)
+
+1020 S Grand Ave, in a small row with Largent's appliance store. Street View: July 2025.
+
+- **Signs**
+  - Phikun's: a sign over the door with a navy Pepsi header strip and, below it,
+    "PHIKUN'S THAI CUISINE" in red serif capitals on white.
+  - The address "1020" in black numbers runs vertically down the white door surround.
+  - The unit where the map places the liquor store has a white panel reading "DEPARTMENT OF
+    LICENSING" in green capitals.
+  - Next door, Largent's: a red-and-white box sign ("LARGENT'S" with a red house shape reading
+    "BRAND SOURCE"), with appliance brand names in the windows.
+- **Walls:** Phikun's is cream or tan with a brown brick base. The licensing office front is
+  beige panels with a white block end wall and a big stacked-stone feature panel.
+- **Roof:** Phikun's has a red standing-seam mansard that wraps the building, with a little
+  hipped gable over the door. The neighbours have a long low-sloped roof with a wide
+  overhanging eave.
+- **Awnings and canopies:** none apart from the mansard and eave.
+- **Doors and windows:** Phikun's has glass double doors in brown frames and punched windows
+  with blinds. Largent's has a full glass storefront.
+- **Status:** Phikun's is open. **No state liquor store was found:** the unit where the map
+  places it is signed Department of Licensing, and Google lists no liquor store on S Grand
+  (Washington ended state-run liquor stores in 2012).
+
+### Bristol Bay Flooring (#483)
+
+810 S Grand Ave. Street View: September 2025 (a lorry parked in front hides the building in
+one pass).
+
+- **Signs**
+  - A white sign on a post above the roof line at the front: a grey line drawing of a leaping
+    salmon, "BRISTOL BAY FLOORING" in small dark serif capitals, and a smaller line of text
+    underneath.
+- **Walls:** a steel building with light grey corrugated metal walls and a red brick base along
+  the street side.
+- **Roof:** a deep blue standing-seam mansard band runs all the way around, with a flat roof
+  behind.
+- **Awnings and canopies:** none.
+- **Doors and windows:** a white roll-up door and a grey side door on the south end; a
+  white-framed window on the front.
+- **Distinctive:** a red shipping container and stacked building materials at the side.
+- **Status:** open.
