@@ -370,3 +370,130 @@ a second Tin Tan Tacos at 600 NE Colorado St.) Street View: July 2025.
   pumps could be seen under or around it in September 2025, so it may be a former fuel canopy or
   wash bay that has been closed in.
 - **Status:** open as Cougs Corner Mart.
+
+## Group 4: Downtown and East Main
+
+### Zoe Coffee and Kitchen (#469)
+
+1005 E Main St, on the south side of E Main St at the east end of town, beside a Texaco fuel
+stop. Street View: July 2025 (from the parking lot to the south-east); an older picture from
+2022 shows the drive-through side.
+
+- **Signs**
+  - Front wall: a round dark charcoal badge high on the white fascia band, with "ZOE" in white
+    block letters in the middle and small white lettering running round the ring.
+  - Pole sign by the road: a red box on top carrying the same round charcoal ZOE badge, with a
+    full-colour LED screen under it (it was showing "…PM TO CLOSE").
+  - A red "OPEN" neon in a front window.
+- **Walls:** a white band across the top of the front; below it, stained wood boards set
+  vertically. Window frames are trimmed in red.
+- **Roof:** flat, with a thin orange trim strip along the top edge.
+- **Awnings and canopies:** a dark charcoal canopy band runs along the front under the white
+  fascia. In 2022 the drive-through side had a deep flat canopy on round white posts, with a
+  grey wall and a red bollard under it.
+- **Doors and windows:** a row of large windows across the front, framed in red.
+- **Distinctive:** black gooseneck barn lamps arching over the white fascia; a front patio with
+  planters and red-and-white umbrellas.
+- **Status:** open.
+
+### Tokyo Seoul (#470)
+
+905 E Main St, in the Pullman Garden Inn building on the north side of E Main St. Street View:
+May 2026.
+
+- **Signs**
+  - Front wall, left of the entry: a black-framed board holding five orange square tiles, each
+    with one black brush-stroke letter spelling "TOKYO"; "SEOUL" runs underneath in small, widely
+    spaced white block letters on the orange.
+  - Pole sign by the road, shared with the hotel: the top panel is dark grey-blue with "pullman"
+    in thin white lower-case letters and "GARDEN INN" in white capitals under it. The lower
+    panel is dark navy with the same orange TOKYO tiles at the left, "SUSHI & KOREAN BBQ" in
+    white block letters, and two red squares each holding one gold East Asian character.
+  - Further left on the same wall, a pale panel for another tenant with a black top-hat
+    picture and dark lettering starting "MR. K…" (too small to read).
+  - A blue and red "OPEN" neon in a right-hand window.
+- **Walls:** white horizontal lap siding; two storeys, with dark brown posts and trim on the
+  right-hand part.
+- **Roof:** low-pitched gable with dark brown shingles and several round metal vents on top.
+- **Awnings and canopies:** a small gabled porch over the entry, with a dark shingled roof and
+  white trim.
+- **Doors and windows:** a single glass door under the porch with "905" beside it; punched
+  windows on the upper floor and a wide window on the ground floor at the right. Handrails lead
+  up two short sets of steps.
+- **Status:** open.
+
+### Sella's (#476)
+
+Sella's Calzone & Pizza, 1115 E Main St, on the south side of E Main St. Street View: May 2026.
+
+- **Signs**
+  - Front, in the gable of the entry: a triangular glass window holding a red neon script
+    "Sella's" inside an oval, with "CALZONE PIZZA" in small neon letters underneath.
+  - Left of the entry: a white reader board with black letters ("THANK YOU! WE ARE … YOU WELL.
+    GO COUGS!" when photographed).
+  - "1115" in white numbers running down the entry wall beside the door.
+- **Walls:** the entry block is painted deep maroon red; the rest of the building is grey
+  horizontal siding over a low stone-block base.
+- **Roof:** flat on the main building; the maroon entry block rises above it in a tall pointed
+  gable.
+- **Awnings and canopies:** none; the entry is recessed into the maroon block.
+- **Doors and windows:** a glass double door with glass side panels in the recessed entry, up a
+  few wide steps with handrails. A long band of windows runs along the front at the left.
+- **Distinctive:** a patio at the right with a black metal railing, small tables and
+  black-and-white striped umbrellas; stone-block planters along the front.
+- **Status:** open.
+
+### Mang's Sushi and Lilly Bee's at 400 E Main (#484)
+
+400 E Main St, on the corner of E Main St and SE Spring St downtown. Street View: July 2025.
+
+- **Signs**
+  - In July 2025 the corner shop was still Thomas Hammer Coffee Roasters: "THOMAS HAMMER" in
+    big white block letters on the grey-blue painted upper wall; a tall orange vertical blade
+    sign at the corner spelling "COFFEE" in white letters with a small flame on top; a smaller
+    orange "COFFEE" blade under the canopy; and an oval window decal. No Mang's Sushi sign was
+    showing yet.
+  - Lilly Bee's, the next shop east: "Lily Bee's" (spelt with one l on the glass) in large gold
+    script on the main window, with a small bee beside it; a black A-frame sign on the pavement
+    with a white "LB" monogram.
+  - "400" in grey numbers on the corner pier.
+- **Walls:** a single-storey downtown block. The upper wall is painted white (peeling in
+  places) with two square diamond-lattice vents; the corner section is painted grey-blue. Red
+  brick under the shop windows.
+- **Roof:** flat, behind a plain parapet.
+- **Awnings and canopies:** a flat metal canopy along the whole front, hung from the wall on
+  diagonal rods, painted white with a slate-blue band and a thin teal edge.
+- **Doors and windows:** full glass storefronts; Lilly Bee's has a recessed glass door at the
+  left of its windows, with wedding dresses and clothing racks on display.
+- **Distinctive:** a paved plaza to the west of the corner with teal chairs and navy umbrellas;
+  a red-brick cycle lane and new street trees out front.
+- **Status:** Thomas Hammer at 400 E Main St is marked permanently closed on Google, and Mang's
+  Sushi is now listed at that address, so Mang's is in the old coffee shop. Its signs were not
+  visible in any photo yet. Lilly Bee's was open.
+
+### Via Family Chiropractic and Heros and Sports on Kamiaken St (#478)
+
+Both on NE Kamiaken St, just north of downtown beside the old steel railway truss bridge.
+Street View: July 2025.
+
+- **Signs**
+  - Heros N Sports (245 NE Kamiaken St, the name Google uses): a long board with rounded ends on
+    the brick parapet, faded red with cream serif capitals reading "HEROS N SPORTS" and a navy
+    star at the left end; an "OPEN" neon in the window; a white A-frame by the kerb ("DAILY
+    SPECIALS … GO COUGS").
+  - Via Family Chiropractic (240 NE Kamiaken St, across the street): a white rectangular panel
+    on the side wall facing the street, with "VIA" in large dark bold letters, "family" in
+    script, "CHIROPRACTIC" in grey block capitals, a small dark tree picture, a script tagline,
+    the phone number and the website.
+- **Walls:** Heros N Sports is red brick. Via Family Chiropractic is dark grey horizontal lap
+  siding with bright red corner boards and red window surrounds.
+- **Roof:** both flat; Heros has metal coping on the brick parapet, and Via has a red fascia
+  along the roof edge.
+- **Awnings and canopies:** Heros has a rounded barrel awning striped maroon, green and cream,
+  torn and sagging in places. Via has none.
+- **Doors and windows:** Heros has a glass shop front and a wooden panelled door with "245" on
+  the frame beside it. Via has white-framed punched windows, a door up a few steps with red
+  handrails, and "240" by the door.
+- **Distinctive:** the rusty steel truss railway bridge right beside Heros N Sports; red cable
+  spools used as outdoor tables. A green-roofed red-brick former railway depot is up the street.
+- **Status:** both open.
