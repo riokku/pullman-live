@@ -40,7 +40,8 @@ const GROUND: Record<Season, { tint: [number, number, number]; grey: number; fie
   spring: { tint: [0.96, 1.07, 0.92], grey: 0, fields: '#a9c47a' },
   summer: { tint: [1.12, 1.02, 0.8], grey: 0.1, fields: '#d6c07f' },
   fall: { tint: [1.14, 0.97, 0.78], grey: 0.15, fields: '#c4b089' },
-  winter: { tint: [1.04, 0.96, 0.88], grey: 0.4, fields: '#b3a993' },
+  // Winter's straw and olive are painted with the grass (`paintedGrass.ts`): this only dulls what green is left.
+  winter: { tint: [1.0, 0.97, 0.9], grey: 0.2, fields: '#b3a993' },
 };
 
 /** The colour of the wheat fields and the countryside for the season (white under snow). */
@@ -74,8 +75,27 @@ export class Seasons {
     const uniforms = this.groundUniforms;
     patchShader(terrainMaterial, 'seasons', (shader) => {
       Object.assign(shader.uniforms, uniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vSnowWorld;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvSnowWorld = (modelMatrix * vec4(transformed, 1.0)).xz;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform vec3 uTint;\nuniform float uGrey;\nuniform float uSnow;')
+        .replace('#include <common>', `#include <common>
+uniform vec3 uTint;
+uniform float uGrey;
+uniform float uSnow;
+varying vec2 vSnowWorld;
+float snowHash(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+float snowNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(snowHash(i), snowHash(i + vec2(1.0, 0.0)), f.x),
+             mix(snowHash(i + vec2(0.0, 1.0)), snowHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}`)
         .replace('#include <map_fragment>', `#include <map_fragment>
 {
   vec3 c = diffuseColor.rgb;
@@ -85,8 +105,25 @@ export class Seasons {
   vec3 seasonal = mix(c * uTint, vec3(lum) * vec3(1.08, 1.0, 0.86), uGrey);
   c = mix(c, seasonal, plant);
   // Snow covers the ground (roads, and the water with its own ice, are drawn on top).
-  vec3 snow = vec3(0.93, 0.95, 0.99) * (0.8 + 0.25 * lum);
-  diffuseColor.rgb = mix(c, snow, uSnow);
+  if (uSnow > 0.5) {
+    vec2 p = vSnowWorld;
+    float spread = length(fwidth(p));
+    // Soft drifts, tens of metres across: brighter on their backs, bluer in the dips between.
+    float drift = snowNoise(p * 0.025) * 0.6 + snowNoise(p * 0.09 + 7.0) * 0.4;
+    vec3 snow = mix(vec3(0.76, 0.83, 0.97), vec3(0.98, 0.98, 1.0), smoothstep(0.25, 0.7, drift));
+    // Wind-swept ripples, laid by Pullman's south-west wind, close up.
+    vec2 q = vec2(dot(p, vec2(0.71, 0.71)) * 0.35, dot(p, vec2(-0.71, 0.71)) * 1.6);
+    snow *= 1.0 + (snowNoise(q) - 0.5) * 0.07 * (1.0 - smoothstep(0.3, 1.5, spread));
+    // A hint of the ground beneath, and tiny sparkles right by the camera.
+    snow *= 0.92 + 0.1 * lum;
+    vec2 cell = floor(p / 0.3);
+    vec2 spot = vec2(snowHash(cell + 3.0), snowHash(cell + 11.0)) * 0.8 + 0.1;
+    float dot = 1.0 - smoothstep(0.03, 0.07, length(fract(p / 0.3) - spot));
+    float glint = step(0.9, snowHash(cell + 19.0)) * dot * (1.0 - smoothstep(0.004, 0.02, spread));
+    snow = mix(snow, vec3(1.15), glint * 0.8);
+    c = snow;
+  }
+  diffuseColor.rgb = c;
 }`);
     });
   }

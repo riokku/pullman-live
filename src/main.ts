@@ -74,7 +74,7 @@ import { buildPicnicTablesAndFirePits, firePitsOf, picnicCircles, tableSpots } f
 import { buildHydrantsAndPostBoxes, clearOfStreetThings, HYDRANT_RADIUS, hydrantSpots, POST_BOX_RADIUS, postBoxSpots } from './hydrantsAndPostBoxes';
 import { TimeControl } from './timeControl';
 import { Seasons, seasonFor } from './seasons';
-import { FLOWERS, paintGrass } from './paintedGrass';
+import { DORMANT, FLOWERS, paintGrass } from './paintedGrass';
 import { hollowness, paintHills } from './paintedHills';
 import { SunShadows } from './sunShadows';
 import { buildStreetNames } from './streetNames';
@@ -263,7 +263,7 @@ async function start(): Promise<void> {
   terrainMesh.geometry.setAttribute('aHollow', new THREE.BufferAttribute(
     hollowness(Array.from({ length: terrainHeights.count }, (_, i) => terrainHeights.getY(i)), terrain.cols, terrain.rows), 1));
   paintHills(terrainMesh.material as THREE.MeshLambertMaterial);
-  seasons.watch((season, snow) => setGrassFlowers(snow ? 0 : FLOWERS[season]));
+  seasons.watch((season, snow) => setGrassFlowers(snow ? 0 : FLOWERS[season], DORMANT[season]));
   // The trees' Blender models in place of the simple shapes, once they've downloaded.
   loadTreeModels().then((models) => {
     reshapeTrees(forest, models);
