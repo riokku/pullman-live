@@ -2,16 +2,18 @@
 # true shape, painted in the storybook style.
 #
 # Its outline is OpenStreetMap's: about 15.5 m along Colorado Street by 10 m deep, on ground that
-# rises 3 m from the street to the back. Its look is read from the aerial view and the outline (no
-# photo of it could be fetched from the sites this project can reach, so the colours and the sign
-# are estimates, as decision 0149 says):
-#   - a grey shingle roof with its ridge along the street and two smaller gables facing the street,
-#     whose valleys show in the aerial view as two pale Vs;
-#   - crimson board walls with white trim over a concrete foot, set into the slope;
-#   - the bar's windows under each gable and its door between them, with THE COUG on a black board,
-#     lit after dark;
-#   - the patio along the front: a wooden deck over the falling ground, with steps down to the
-#     sidewalk, a railing, picnic tables and a red awning over its west end, as in the aerial view.
+# rises 3 m from the street to the back. Its look follows written notes taken from street-level
+# photos (July 2025):
+#   - a Tudor-style cottage: red-brown brick on the ground floor, the gables above in cream stucco
+#     with dark brown half-timbering, upright posts and curved braces;
+#   - a steep grey shingle roof with two large gables facing the street and a small gabled dormer
+#     between them, and a brick chimney at the back;
+#   - the door in the middle under the left-hand gable, with a small round-arched window either
+#     side and 900 on the timber beam over it; larger dark-framed windows along the ground floor,
+#     with neon beer signs and a round orange sticker; small multi-pane windows in each gable;
+#   - no sign board: THE COUG is lettered in white on the glass door;
+#   - a raised brick patio along the street with brick piers, black iron railings and high-top
+#     tables, and brick steps with a concrete-capped wall at its west end.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The building is built in its own frame (u along
@@ -60,21 +62,26 @@ def ground_l(u, v):
 GLASS = (0.06, 0.16, 0.2)
 WHITE = (0.82, 0.8, 0.74)
 MATS = {  # key: (tile, colour)
-    'wall': ('siding', (0.33, 0.05, 0.05)),           # the crimson board walls
-    'wainscot': ('stone', (0.42, 0.4, 0.38)),         # the concrete foot
-    'trim': ('trim', WHITE),                          # the white trim, fascias and barge boards
-    'coping': ('trim', WHITE),
-    'roof': ('slate', (0.24, 0.24, 0.26)),            # the grey shingle roof
-    'soffit': ('wood', (0.6, 0.56, 0.5)),
-    'frame': ('iron', (0.1, 0.1, 0.1)),
-    'door': ('siding', (0.08, 0.08, 0.09)),           # the black doors
-    'board': ('trim', (0.05, 0.05, 0.06)),            # the black sign board
-    'deck': ('wood', (0.36, 0.25, 0.15)),             # the patio deck and steps
-    'rail': ('wood', (0.24, 0.16, 0.09)),             # its railing and posts
-    'awning': ('trim', (0.55, 0.06, 0.04)),           # the red awning
-    'table': ('wood', (0.45, 0.3, 0.16)),
+    'wall': ('brick', (0.42, 0.15, 0.08)),            # the red-brown brick ground floor
+    'wainscot': ('brick', (0.36, 0.13, 0.07)),        # its foot, a shade darker
+    'stucco': ('stone', (0.86, 0.8, 0.64)),           # the cream stucco in the gables
+    'timber': ('wood', (0.16, 0.08, 0.04)),           # the dark brown half-timbering
+    'trim': ('trim', (0.2, 0.11, 0.06)),              # the dark fascias and barge boards
+    'coping': ('trim', (0.74, 0.72, 0.66)),           # the concrete caps and sills
+    'roof': ('slate', (0.26, 0.26, 0.28)),            # the grey shingle roof
+    'soffit': ('wood', (0.45, 0.36, 0.26)),
+    'frame': ('iron', (0.06, 0.06, 0.06)),            # the dark window frames
+    'door': ('siding', (0.08, 0.08, 0.09)),           # the back door
+    'patio': ('brick', (0.42, 0.15, 0.08)),           # the raised brick patio, its piers and steps
+    'paving': ('stone', (0.55, 0.5, 0.45)),           # the patio's floor
+    'iron': ('iron', (0.04, 0.04, 0.04)),             # the black iron railings
+    'table': ('iron', (0.1, 0.1, 0.1)),               # the high-top tables
+    'tabletop': ('wood', (0.4, 0.26, 0.14)),
+    'sticker': ('trim', (0.9, 0.38, 0.04)),           # the round orange sticker
+    'neon_red': ('lamp', (1.0, 0.15, 0.1)),           # the neon beer signs, lit
+    'neon_blue': ('lamp', (0.25, 0.5, 1.0)),
     'lamp': ('lamp', (1.0, 0.9, 0.65)),
-    'letters_lit': ('lamp', (1.0, 0.97, 0.9)),        # the white letters, lit after dark
+    'letters_lit': ('lamp', (1.0, 0.97, 0.9)),        # THE COUG on the door, lit after dark
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),
 }
@@ -247,6 +254,8 @@ def door(side, s0, s1, mat, glazed=False):
 
 # ---- the lettering: square block capitals ---------------------------------------------------
 FONT = {
+    '9': ['.XXX.', 'X...X', 'X...X', '.XXXX', '....X', '...X.', '.XX..'],
+    '0': ['.XXX.', 'X...X', 'X..XX', 'X.X.X', 'XX..X', 'X...X', '.XXX.'],
     'B': ['XXXX.', 'X...X', 'X...X', 'XXXX.', 'X...X', 'X...X', 'XXXX.'],
     'F': ['XXXXX', 'X....', 'X....', 'XXXX.', 'X....', 'X....', 'X....'],
     'K': ['X...X', 'X..X.', 'X.X..', 'XX...', 'X.X..', 'X..X.', 'X...X'],
@@ -336,13 +345,13 @@ V0, V1 = -4.9, 4.9        # the front on Colorado Street and the back
 FL = ground_l(0, 0) + 0.1  # the floor, set into the slope: the ground rises 3 m from the front to the back
 WS = FL + 0.45            # the foot's top
 EZ = FL + 3.0             # the eaves
-RZ = EZ + 2.9             # the main ridge, along the building
+RZ = EZ + 4.2             # the main ridge, along the building: a steep roof
 O = 0.45                  # how far the roofs overhang
 KM = (RZ - EZ) / V1       # the main roof's pitch
 ZE = EZ - O * KM          # its eave edge
 GC = (-3.8, 3.8)          # the two gables facing the street
 GW = 3.0                  # their half-width
-CZ = EZ + 2.7             # their ridges
+CZ = EZ + 3.6             # their ridges
 def holed(side, z0, z1, holes, mat):
     """A wall from z0 to z1 round its openings (s0, s1, z0, z1)."""
     edges = sorted({0.0, side.L} | {h[0] for h in holes} | {h[1] for h in holes})
@@ -404,24 +413,72 @@ FRONT = Side((U0, V0), (U1, V0))     # on Colorado Street, west to east
 EAST = Side((U1, V0), (U1, V1))      # against Insomnia Cookies
 BACK = Side((U1, V1), (U0, V1))
 WEST = Side((U0, V1), (U0, V0))      # on B Street
-# the front: the bar's windows under each gable and the door between them
+# the front: the door under the left gable with an arched window either side, larger windows
+# under the right gable and between the gables, and the gables above in stucco and half-timber
+DS = GC[0] - U0                       # the door's middle, along the front
 holes = []
-windows(FRONT, [(1.4, 3.4), (4.4, 6.4), (9.3, 11.3), (12.3, 14.3)], holes, FL + 0.9, FL + 2.1)
-door(FRONT, 7.05, 8.25, 'door')
-holes.append((7.05, 8.25, FL, FL + 2.25))
+windows(FRONT, [(0.6, 1.9), (6.4, 8.6), (9.3, 11.1), (11.9, 13.7)], holes, FL + 0.9, FL + 2.4)
+for s0_ in (DS - 1.45, DS + 0.75):    # the small round-arched windows: a pane and a round head
+    w = 0.7
+    holes.append((s0_, s0_ + w, FL + 1.0, FL + 2.05))
+    glass_wall(FRONT, s0_, s0_ + w, FL + 1.0, FL + 2.05, step=1.0)
+    M.poly([(*FRONT.at(s0_ + w / 2 - w / 2 * math.cos(math.pi * k / 6), 0.01), FL + 2.05 + w / 2 * math.sin(math.pi * k / 6))
+            for k in range(7)], 'glass')
+door(FRONT, DS - 0.55, DS + 0.55, 'glass', glazed=True)
+holes.append((DS - 0.55, DS + 0.55, FL, FL + 2.25))
+letters(FRONT, DS, 0.01, FL + 1.85, 'THE COUG', 0.022, 'letters_lit')
 clad(FRONT, EZ, holes)
-for uc in GC:     # the gables' walls over the eaves
-    M.poly([(uc - GW, V0, EZ), (uc + GW, V0, EZ), (uc, V0, CZ)], 'wall')
-uc = GC[1]        # a white vent in the east gable, and the name on the west one
-M.poly([(uc - 0.9, V0 - 0.03, EZ + 0.55), (uc + 0.9, V0 - 0.03, EZ + 0.55), (uc, V0 - 0.03, EZ + 1.37)], 'trim')
-s = GC[0] - U0
-board(FRONT, s - 1.95, s + 1.95, EZ + 0.22, EZ + 0.86)
-letters(FRONT, s, 0.14, EZ + 0.54, 'THE COUG', 0.075, 'letters_lit')
+# neon beer signs in the windows and a round orange sticker in the left one
+for s_, mat in ((7.0, 'neon_red'), (8.0, 'neon_blue'), (10.2, 'neon_red'), (12.8, 'neon_blue')):
+    a, b = FRONT.at(s_ - 0.3, -0.03), FRONT.at(s_ + 0.3, -0.03)
+    M.quad((*a, FL + 1.55), (*b, FL + 1.55), (*b, FL + 1.85), (*a, FL + 1.85), mat)
+M.poly([(*FRONT.at(1.25 + 0.15 * math.cos(2 * math.pi * k / 8), -0.03), FL + 1.3 + 0.15 * math.sin(2 * math.pi * k / 8)) for k in range(8)], 'sticker')
+
+
+def timber_strip(side, pts, w=0.16, out=0.03):
+    """A dark timber along a line of (s, z) points on a face, w wide."""
+    for (sa, za), (sb, zb) in zip(pts, pts[1:]):
+        d = Vector((sb - sa, zb - za)).normalized()
+        n = Vector((-d.y, d.x)) * (w / 2)
+        q = [(sa - n.x, za - n.y), (sb - n.x, zb - n.y), (sb + n.x, zb + n.y), (sa + n.x, za + n.y)]
+        M.poly([(*side.at(sq, out), zq) for sq, zq in q], 'timber')
+
+
+def gable_face(side, sc, half, z0, z1, window=True):
+    """A stucco gable on a face, centred at sc, half wide at z0 and peaking at z1, with its
+    half-timbering (a beam along its foot, upright posts, curved braces) and a small window."""
+    M.poly([(*side.at(sc - half), z0), (*side.at(sc + half), z0), (*side.at(sc), z1)], 'stucco')
+    top = lambda s_: z1 - (z1 - z0) * abs(s_ - sc) / half
+    timber_strip(side, [(sc - half + 0.1, z0 + 0.1), (sc + half - 0.1, z0 + 0.1)], w=0.2)
+    wz = (z0 + 0.55, z0 + 1.45)
+    for ds in (-0.85, 0.85, -0.5 * half - 0.9, 0.5 * half + 0.9):
+        if abs(ds) < half - 0.3 and top(sc + ds) > z0 + 0.4:
+            timber_strip(side, [(sc + ds, z0 + 0.2), (sc + ds, top(sc + ds) - 0.05)])
+    timber_strip(side, [(sc, wz[1] + 0.1 if window else z0 + 0.2), (sc, z1 - 0.1)])
+    for sg in (-1, 1):                 # the curved braces, from the outer posts up towards the middle
+        p0 = sc + sg * (0.5 * half + 0.9)
+        if abs(p0 - sc) < half - 0.3:
+            arc = [(p0 - sg * 0.9 * (1 - math.cos(math.pi / 2 * k / 4)), z0 + 0.2 + 0.9 * math.sin(math.pi / 2 * k / 4)) for k in range(5)]
+            timber_strip(side, arc, w=0.13)
+    if window:                         # the small multi-pane window, with its glazing bars
+        a, b = side.at(sc - 0.5, 0.02), side.at(sc + 0.5, 0.02)
+        M.quad((*a, wz[0]), (*b, wz[0]), (*b, wz[1]), (*a, wz[1]), lit())
+        for k in range(1, 3):
+            p_, q_ = side.at(sc - 0.5 + k / 3 - 0.02, 0.03), side.at(sc - 0.5 + k / 3 + 0.02, 0.03)
+            M.quad((*p_, wz[0]), (*q_, wz[0]), (*q_, wz[1]), (*p_, wz[1]), 'frame')
+        zm = (wz[0] + wz[1]) / 2
+        M.quad((*side.at(sc - 0.5, 0.03), zm - 0.02), (*side.at(sc + 0.5, 0.03), zm - 0.02), (*side.at(sc + 0.5, 0.03), zm + 0.02), (*side.at(sc - 0.5, 0.03), zm + 0.02), 'frame')
+        timber_strip(side, [(sc - 0.62, wz[0] - 0.06), (sc + 0.62, wz[0] - 0.06)], w=0.12)
+
+
+for uc in GC:     # the two street gables over the eaves
+    gable_face(FRONT, uc - U0, GW, EZ, CZ)
+letters(FRONT, DS, 0.04, EZ + 0.1, '900', 0.02, 'coping')
 # the west end on B Street: windows, the side door and the gable
 holes = []
 windows(WEST, [(2.0, 3.6), (6.2, 7.8)], holes, FL + 0.9, FL + 2.1)
 clad(WEST, EZ, holes)
-M.poly([(*WEST.at(0), EZ), (*WEST.at(WEST.L), EZ), (U0, 0, RZ)], 'wall')
+gable_face(WEST, WEST.L / 2, WEST.L / 2, EZ, RZ, window=True)
 # the back, set into the slope, and the east end against the cookie shop
 holes = []
 windows(BACK, [(3.0, 4.4), (10.5, 11.9)], holes, FL + 1.2, FL + 2.1)
@@ -429,7 +486,7 @@ door(BACK, 7.0, 8.0, 'door')
 holes.append((7.0, 8.0, FL, FL + 2.25))
 clad(BACK, EZ, holes)
 clad(EAST, EZ, [])
-M.poly([(*EAST.at(0), EZ), (*EAST.at(EAST.L), EZ), (U1, 0, RZ)], 'wall')
+gable_face(EAST, EAST.L / 2, EAST.L / 2, EZ, RZ, window=False)
 
 # ---- 3. the roofs: the main gable roof and the two gables facing the street ---------------------
 ue0, ue1 = U0 - O, U1 + O
@@ -458,43 +515,74 @@ for uc in GC:
                 [(c.x, c.y, c.z - 0.2), (a.x, a.y, a.z - 0.2), (a.x, a.y, a.z), (c.x, c.y, c.z)]), 'trim')
     M.box(uc - 0.1, uc + 0.1, V0 - O, VR, CZ - 0.04, CZ + 0.08, 'roof', skip=('B',))
 
-# ---- 4. the front patio: a deck on posts over the falling ground, with steps, a railing, tables and an awning
-PV = V0 - 3.4             # the deck's front edge
+# the small gabled dormer between the two street gables, on the main roof
+zr = ZE + 1.1                          # where its front meets the roof
+VD = (zr - RZ) / KM                    # how far forward it stands (v at the roof there)
+DW, DH, DP = 0.8, 1.0, 0.55            # its half-width, its wall height and its roof's rise
+M.quad((-DW, VD, zr - 0.2), (DW, VD, zr - 0.2), (DW, VD, zr + DH), (-DW, VD, zr + DH), 'stucco')
+M.quad((-0.45, VD - 0.02, zr + 0.15), (0.45, VD - 0.02, zr + 0.15), (0.45, VD - 0.02, zr + 0.8), (-0.45, VD - 0.02, zr + 0.8), lit())
+M.quad((-0.02, VD - 0.03, zr + 0.15), (0.02, VD - 0.03, zr + 0.15), (0.02, VD - 0.03, zr + 0.8), (-0.02, VD - 0.03, zr + 0.8), 'frame')
+M.poly([(-DW, VD, zr + DH), (DW, VD, zr + DH), (0, VD, zr + DH + DP)], 'stucco')
+vb = VD + (DH + 0.2) / KM              # where its cheeks die into the roof
+for sg in (-1, 1):
+    q = [(sg * DW, VD, zr - 0.2), (sg * DW, vb, zr + DH), (sg * DW, VD, zr + DH)]
+    M.poly(q if sg > 0 else q[::-1], 'stucco')
+    vr = VD + (DH + DP + 0.2) / KM
+    r = [(0, VD - 0.2, zr + DH + DP), (sg * (DW + 0.15), VD - 0.2, zr + DH - 0.1), (sg * (DW + 0.15), vr, zr + DH - 0.1), (0, vr, zr + DH + DP)]
+    M.poly(r if sg < 0 else [r[1], r[0], r[3], r[2]], 'roof')
+
+# the brick chimney at the back
+M.box(1.6, 2.4, V1 - 1.0, V1 - 0.3, FL, RZ + 1.0, 'wall', skip=('B',))
+M.box(1.5, 2.5, V1 - 1.1, V1 - 0.2, RZ + 1.0, RZ + 1.15, 'coping', skip=('B',))
+
+# ---- 4. the raised brick patio along the street: brick piers, black iron railings, high-top
+# tables, and brick steps with a concrete-capped wall at its west end
+PV = V0 - 3.4             # the patio's front edge
 PU0, PU1 = U0 - 1.6, U1 - 0.6
-M.box(PU0, PU1, PV, V0, ZB, FL - 0.02, 'deck', skip=('B', 'N'))
-for k in range(7):        # the steps down to the sidewalk, in front of the door
-    z = FL - 0.02 - (k + 1) * 0.17
-    M.box(-1.05, 1.05, PV - (k + 1) * 0.3, PV - k * 0.3, ZB, z, 'deck', skip=('B', 'N'))
-# the railing round the deck, open at the steps
-RZT = FL + 1.0
-for a, b in (((PU0, PV), (-1.05, PV)), ((1.05, PV), (PU1, PV)), ((PU1, PV), (PU1, V0)), ((PU0, V0), (PU0, PV))):
-    a, b = Vector(a), Vector(b)
-    d = b - a
-    n = max(1, round(d.length / 1.6))
-    if abs(d.x) > abs(d.y):
-        M.box(min(a.x, b.x), max(a.x, b.x), a.y - 0.05, a.y + 0.05, RZT - 0.08, RZT, 'rail', skip=())
-    else:
-        M.box(a.x - 0.05, a.x + 0.05, min(a.y, b.y), max(a.y, b.y), RZT - 0.08, RZT, 'rail', skip=())
+PZ = FL - 0.02            # its floor
+M.box(PU0, PU1, PV, V0, ZB, PZ, 'patio', skip=('B', 'N', 'T'))
+M.quad((PU0, PV, PZ), (PU1, PV, PZ), (PU1, V0, PZ), (PU0, V0, PZ), 'paving')
+SU0, SU1 = PU0 + 0.45, PU0 + 2.25         # the steps, at the west end of the front edge
+for k in range(7):
+    z = PZ - (k + 1) * 0.17
+    M.box(SU0, SU1, PV - (k + 1) * 0.3, PV - k * 0.3, ZB, z, 'patio', skip=('B', 'N'))
+for k in range(3):                         # the capped wall beside them, stepping down
+    v0_, v1_ = PV - (k + 1) * 0.7, PV - k * 0.7
+    z = PZ + 0.45 - k * 0.36
+    M.box(PU0, SU0, v0_, v1_, ZB, z, 'patio', skip=('B', 'N', 'T'))
+    M.box(PU0 - 0.04, SU0 + 0.04, v0_, v1_, z, z + 0.08, 'coping', skip=('B',))
+# brick piers round its edge, and black iron railings between them, open at the steps
+RZT = PZ + 1.05
+piers = [(PU0 + 0.2, PV + 0.2), (SU0 - 0.2, PV + 0.2), (SU1 + 0.2, PV + 0.2), (-2.5, PV + 0.2), (1.5, PV + 0.2),
+         (PU1 - 0.2, PV + 0.2), (PU1 - 0.2, V0 - 0.2), (PU0 + 0.2, V0 - 0.2)]
+for u, v in piers:
+    M.box(u - 0.2, u + 0.2, v - 0.2, v + 0.2, PZ, RZT + 0.1, 'patio', skip=('B', 'T'))
+    M.box(u - 0.24, u + 0.24, v - 0.24, v + 0.24, RZT + 0.1, RZT + 0.18, 'coping', skip=('B',))
+runs = [(piers[2], piers[3]), (piers[3], piers[4]), (piers[4], piers[5]), (piers[5], piers[6]), (piers[7], piers[0])]
+for (ua, va), (ub, vb_) in runs:
+    a, b = Vector((ua, va)), Vector((ub, vb_))
+    d = (b - a).normalized()
+    a, b = a + d * 0.2, b - d * 0.2
+    for z0, z1 in ((RZT - 0.06, RZT), (PZ + 0.12, PZ + 0.16)):
+        if abs(d.x) > abs(d.y):
+            M.box(min(a.x, b.x), max(a.x, b.x), a.y - 0.03, a.y + 0.03, z0, z1, 'iron', skip=())
+        else:
+            M.box(a.x - 0.03, a.x + 0.03, min(a.y, b.y), max(a.y, b.y), z0, z1, 'iron', skip=())
+    n = max(1, int((b - a).length / 0.25))
     for k in range(n + 1):
-        p = a + d * (k / n)
-        M.box(p.x - 0.06, p.x + 0.06, p.y - 0.06, p.y + 0.06, FL - 0.02, RZT, 'rail', skip=('T', 'B'))
-# the red awning over the deck's west end, on two posts
-AU0, AU1, AZ0, AZ1 = PU0, U0 + 4.0, FL + 2.75, FL + 2.3
-aw = [(AU0, PV, AZ1), (AU1, PV, AZ1), (AU1, V0, AZ0), (AU0, V0, AZ0)]
-M.poly(aw, 'awning')
-M.poly([(x, y, z - 0.04) for x, y, z in reversed(aw)], 'awning')
-M.quad((AU0, PV, AZ1 - 0.3), (AU1, PV, AZ1 - 0.3), (AU1, PV, AZ1), (AU0, PV, AZ1), 'awning')    # its valance
-for u in (AU0 + 0.15, AU1 - 0.15):
-    M.box(u - 0.06, u + 0.06, PV + 0.1, PV + 0.22, FL - 0.02, AZ1, 'rail', skip=('T', 'B'))
-# picnic tables on the deck
-for u in (-7.2, -3.8, 3.0, 5.8):
+        p = a + (b - a) * (k / n)
+        M.box(p.x - 0.015, p.x + 0.015, p.y - 0.015, p.y + 0.015, PZ + 0.16, RZT - 0.06, 'iron', skip=('T', 'B'))
+# high-top tables, each with two tall stools
+for u in (-4.0, -1.5, 2.6, 5.4):
     v = (PV + V0) / 2
-    M.box(u - 0.75, u + 0.75, v - 0.36, v + 0.36, FL + 0.7, FL + 0.76, 'table', skip=())
-    for dv in (-0.64, 0.64):
-        M.box(u - 0.75, u + 0.75, v + dv - 0.13, v + dv + 0.13, FL + 0.4, FL + 0.45, 'table', skip=('B',))
-    M.box(u - 0.5, u + 0.5, v - 0.05, v + 0.05, FL - 0.02, FL + 0.7, 'table', skip=('T', 'B'))
+    M.box(u - 0.05, u + 0.05, v - 0.05, v + 0.05, PZ, PZ + 1.05, 'table', skip=('T', 'B'))
+    M.poly([(u + 0.4 * math.cos(2 * math.pi * k / 8), v + 0.4 * math.sin(2 * math.pi * k / 8), PZ + 1.08) for k in range(8)], 'tabletop')
+    M.poly([(u + 0.4 * math.cos(2 * math.pi * k / 8), v + 0.4 * math.sin(2 * math.pi * k / 8), PZ + 1.04) for k in range(8)][::-1], 'tabletop')
+    for du in (-0.7, 0.7):
+        M.box(u + du - 0.03, u + du + 0.03, v - 0.03, v + 0.03, PZ, PZ + 0.72, 'table', skip=('T', 'B'))
+        M.box(u + du - 0.19, u + du + 0.19, v - 0.19, v + 0.19, PZ + 0.72, PZ + 0.78, 'tabletop', skip=())
 # a lamp over the door
-M.box(-0.2, 0.2, V0 - 0.25, V0, FL + 2.45, FL + 2.7, 'lamp', skip=())
+M.box(GC[0] - 0.2, GC[0] + 0.2, V0 - 0.25, V0, FL + 2.45, FL + 2.7, 'lamp', skip=())
 # ---- 4. into a Blender mesh, turned to the map: texture positions and painted light --------
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new('UVMap')
@@ -535,7 +623,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 7.0
 
 
 def occlusion(p, n):

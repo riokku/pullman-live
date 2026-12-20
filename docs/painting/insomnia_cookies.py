@@ -2,14 +2,16 @@
 # (decision 0149): its true shape, painted in the storybook style.
 #
 # Its outline is OpenStreetMap's: about 8 m along Colorado Street by 10 m deep, on ground that rises
-# 2.3 m from the street to the back. Its look is read from the aerial view and the outline (no photo
-# of it could be fetched from the sites this project can reach, so the colours and the sign are
-# estimates, as decision 0149 says):
-#   - a dark flat roof inside a low parapet, as in the aerial view, with two units;
-#   - white-painted brick walls over a concrete foot, its ends standing against its neighbours;
-#   - the shop front on the street: windows either side of a glass door under a blue awning, with
-#     INSOMNIA COOKIES in two lines on a dark blue board above, lit after dark, and a concrete step;
-#   - a back door, set into the slope.
+# 2.3 m from the street to the back. Its look follows written notes taken from street-level photos
+# (July 2025):
+#   - two storeys of red-brown brick, the ground floor's base in a stone veneer of many-coloured
+#     slate tiles, under a grey shingle gable roof with a white soffit and trim at the eaves;
+#   - INSOMNIA COOKIES in purple-violet letters fixed straight to the brick over the shop front;
+#   - a glass shop front with a glass door in the middle, a black-and-white wavy-stripe graphic
+#     along the foot of its windows, WARM COOKIES in white on the right-hand window, a small teal
+#     U UP? sign in the left-hand one, and 902 on the frame at the left; no awning;
+#   - flats upstairs, with large white-framed windows.
+# The letters are plain block capitals; the shop's round logo is not copied.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The shop is built in its own frame (u along
@@ -58,20 +60,23 @@ def ground_l(u, v):
 GLASS = (0.06, 0.16, 0.2)
 BLUE = (0.02, 0.05, 0.2)
 MATS = {  # key: (tile, colour)
-    'wall': ('brick', (0.7, 0.68, 0.64)),             # the white-painted brick walls
-    'wainscot': ('stone', (0.42, 0.4, 0.38)),         # the concrete foot
-    'trim': ('trim', BLUE),
-    'coping': ('trim', (0.75, 0.74, 0.7)),            # the sills and the parapet's coping
-    'parapet': ('brick', (0.6, 0.58, 0.55)),
-    'roof': ('flat_roof', (0.22, 0.22, 0.23)),        # the dark flat roof
-    'unit': ('iron', (0.55, 0.55, 0.55)),
+    'wall': ('brick', (0.42, 0.15, 0.08)),            # the red-brown brick
+    'wainscot': ('stone', (0.34, 0.33, 0.33)),        # the slate-tile stone veneer at the foot
+    'slate_a': ('stone', (0.42, 0.32, 0.24)),         # its many-coloured tiles
+    'slate_b': ('stone', (0.26, 0.3, 0.34)),
+    'trim': ('trim', (0.86, 0.86, 0.84)),             # the white soffit, fascias and window frames
+    'coping': ('trim', (0.75, 0.74, 0.7)),            # the sills
+    'roof': ('slate', (0.3, 0.3, 0.32)),              # the grey shingle roof
+    'soffit': ('trim', (0.86, 0.86, 0.84)),
     'frame': ('iron', (0.1, 0.1, 0.1)),
     'door': ('siding', (0.08, 0.08, 0.09)),
-    'board': ('trim', BLUE),                          # the dark blue sign board
-    'awning': ('trim', (0.04, 0.09, 0.3)),            # the blue awning
+    'stripe_black': ('trim', (0.03, 0.03, 0.03)),     # the wavy-stripe graphic on the windows
+    'stripe_white': ('trim', (0.92, 0.92, 0.9)),
     'step': ('stone', (0.55, 0.54, 0.5)),
     'lamp': ('lamp', (1.0, 0.9, 0.65)),
-    'letters_lit': ('lamp', (1.0, 0.97, 0.9)),
+    'purple_lit': ('lamp', (0.42, 0.12, 0.7)),        # INSOMNIA COOKIES, lit after dark
+    'teal_lit': ('lamp', (0.1, 0.8, 0.75)),           # the little U UP? neon
+    'letters_lit': ('lamp', (1.0, 0.97, 0.9)),        # WARM COOKIES in white
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),
 }
@@ -244,6 +249,10 @@ def door(side, s0, s1, mat, glazed=False):
 
 # ---- the lettering: square block capitals ---------------------------------------------------
 FONT = {
+    '?': ['.XXX.', 'X...X', '....X', '...X.', '..X..', '.....', '..X..'],
+    '9': ['.XXX.', 'X...X', 'X...X', '.XXXX', '....X', '...X.', '.XX..'],
+    '0': ['.XXX.', 'X...X', 'X..XX', 'X.X.X', 'XX..X', 'X...X', '.XXX.'],
+    '2': ['.XXX.', 'X...X', '....X', '...X.', '..X..', '.X...', 'XXXXX'],
     'B': ['XXXX.', 'X...X', 'X...X', 'XXXX.', 'X...X', 'X...X', 'XXXX.'],
     'F': ['XXXXX', 'X....', 'X....', 'XXXX.', 'X....', 'X....', 'X....'],
     'K': ['X...X', 'X..X.', 'X.X..', 'XX...', 'X.X..', 'X..X.', 'X...X'],
@@ -331,9 +340,10 @@ def ground_l(u, v):
 U0, U1 = -4.0, 4.0        # the west end, against The Coug, and the east end
 V0, V1 = -4.96, 4.96      # the shop front on Colorado Street and the back
 FL = ground_l(0, V0 + 1.0) + 0.15   # the floor, at the street: the ground rises 2.3 m to the back
-WS = FL + 0.35            # the foot's top
-RF = FL + 4.0             # the flat roof
-PZ = FL + 4.35            # the parapet's top
+WS = FL + 0.6             # the stone veneer's top
+EZ = FL + 6.4             # the eaves, over two storeys
+RZ = EZ + 2.6             # the ridge, running back from the street
+O = 0.4                   # the roof's overhang
 def holed(side, z0, z1, holes, mat):
     """A wall from z0 to z1 round its openings (s0, s1, z0, z1)."""
     edges = sorted({0.0, side.L} | {h[0] for h in holes} | {h[1] for h in holes})
@@ -395,40 +405,82 @@ FRONT = Side((U0, V0), (U1, V0))
 EAST = Side((U1, V0), (U1, V1))
 BACK = Side((U1, V1), (U0, V1))
 WEST = Side((U0, V1), (U0, V0))
-# the shop front: windows either side of a glass door, under a blue awning, with the name above
+# the shop front: glass either side of a glass door, the wavy stripes along the windows' foot,
+# the window lettering, and INSOMNIA COOKIES in purple on the brick above; no awning
 holes = []
-windows(FRONT, [(0.7, 3.5), (5.0, 7.3)], holes, FL + 0.45, FL + 2.45)
-door(FRONT, 3.75, 4.75, 'glass', glazed=True)
-holes.append((3.75, 4.75, FL, FL + 2.25))
-clad(FRONT, PZ, holes)
-board(FRONT, 2.25, 5.75, FL + 2.95, FL + 4.15)
-letters(FRONT, 4.0, 0.14, FL + 3.82, 'INSOMNIA', 0.05, 'letters_lit')
-letters(FRONT, 4.0, 0.14, FL + 3.28, 'COOKIES', 0.05, 'letters_lit')
-AD = 1.1                  # the awning's depth
-aw = [(U0 + 0.5, V0 - AD, FL + 2.45), (U1 - 0.5, V0 - AD, FL + 2.45), (U1 - 0.5, V0, FL + 2.85), (U0 + 0.5, V0, FL + 2.85)]
-M.poly(aw, 'awning')
-M.poly([(x, y, z - 0.04) for x, y, z in reversed(aw)], 'awning')
-M.quad((U0 + 0.5, V0 - AD, FL + 2.2), (U1 - 0.5, V0 - AD, FL + 2.2), (U1 - 0.5, V0 - AD, FL + 2.45), (U0 + 0.5, V0 - AD, FL + 2.45), 'awning')
+windows(FRONT, [(0.6, 3.5), (4.6, 7.4)], holes, FL + 0.5, FL + 2.9)
+door(FRONT, 3.55, 4.55, 'glass', glazed=True)
+M.quad((*FRONT.at(3.55, -0.05), FL + 2.25), (*FRONT.at(4.55, -0.05), FL + 2.25), (*FRONT.at(4.55, -0.05), FL + 2.9), (*FRONT.at(3.55, -0.05), FL + 2.9), 'glass')
+holes.append((3.55, 4.55, FL, FL + 2.9))
+upper = [(1.0, 3.2, FL + 4.0, FL + 5.7), (4.8, 7.0, FL + 4.0, FL + 5.7)]
+holes += upper
+clad(FRONT, EZ, holes)
+for s0_, s1_ in ((0.6, 3.5), (4.6, 7.4)):              # the black band with its white waves
+    a, b = FRONT.at(s0_ + 0.05, -0.03), FRONT.at(s1_ - 0.05, -0.03)
+    M.quad((*a, FL + 0.55), (*b, FL + 0.55), (*b, FL + 0.95), (*a, FL + 0.95), 'stripe_black')
+    n = int((s1_ - s0_) / 0.3)
+    for row in (0.67, 0.83):
+        pts = [(s0_ + 0.05 + (s1_ - s0_ - 0.1) * k / (2 * n), FL + row + (0.05 if k % 2 else -0.05)) for k in range(2 * n + 1)]
+        for (sa, za), (sb, zb) in zip(pts, pts[1:]):
+            q = [(*FRONT.at(sa, -0.02), za - 0.025), (*FRONT.at(sb, -0.02), zb - 0.025), (*FRONT.at(sb, -0.02), zb + 0.025), (*FRONT.at(sa, -0.02), za + 0.025)]
+            M.poly(q, 'stripe_white')
+letters(FRONT, 6.0, -0.02, FL + 2.2, 'WARM', 0.05, 'letters_lit')
+letters(FRONT, 6.0, -0.02, FL + 1.7, 'COOKIES', 0.05, 'letters_lit')
+letters(FRONT, 2.0, -0.02, FL + 1.9, 'U UP?', 0.03, 'teal_lit')
+letters(FRONT, 0.35, 0.03, FL + 2.6, '902', 0.016, 'letters_lit')
+letters(FRONT, 4.0, 0.04, FL + 3.4, 'INSOMNIA COOKIES', 0.055, 'purple_lit')
+# the slate-tile veneer's coloured tiles, scattered over the foot
+rr = random.Random(902)
+for k in range(26):
+    s_ = rr.uniform(0.1, FRONT.L - 0.5)
+    if any(h[0] - 0.4 < s_ < h[1] and h[2] < WS for h in holes):
+        continue
+    z = FL + rr.uniform(-0.3, 0.35)
+    a, b = FRONT.at(s_, 0.015), FRONT.at(s_ + rr.uniform(0.25, 0.45), 0.015)
+    M.quad((*a, z), (*b, z), (*b, z + 0.16), (*a, z + 0.16), rr.choice(('slate_a', 'slate_b')))
+for s0_, s1_, z0_, z1_ in upper:                       # the flats' big white-framed windows
+    glass_wall(FRONT, s0_, s1_, z0_, z1_, step=1.1)
+    for z in (z0_ - 0.06, z1_):
+        a, b = FRONT.at(s0_ - 0.1, 0.03), FRONT.at(s1_ + 0.1, 0.03)
+        M.quad((*a, z), (*b, z), (*b, z + 0.08), (*a, z + 0.08), 'trim')
+    for sx in (s0_ - 0.1, s1_):
+        a, b = FRONT.at(sx, 0.03), FRONT.at(sx + 0.1, 0.03)
+        M.quad((*a, z0_ - 0.06), (*b, z0_ - 0.06), (*b, z1_ + 0.08), (*a, z1_ + 0.08), 'trim')
 M.box(U0 + 0.3, U1 - 0.3, V0 - 1.4, V0, ZB, FL - 0.02, 'step', skip=('B', 'N'))   # the concrete step at the door
-# the ends stand against the neighbours: plain walls; the back has a door, set into the slope
-clad(EAST, PZ, [])
-clad(WEST, PZ, [])
+# the gable over the front, in brick, with a small attic window
+M.poly([(*FRONT.at(0), EZ), (*FRONT.at(FRONT.L), EZ), (*FRONT.at(FRONT.L / 2), RZ)], 'wall')
+a, b = FRONT.at(3.5, 0.02), FRONT.at(4.5, 0.02)
+M.quad((*a, EZ + 0.5), (*b, EZ + 0.5), (*b, EZ + 1.3), (*a, EZ + 1.3), lit())
+# the ends stand against the neighbours: plain brick, with upstairs windows on the east; the back
+# has a door, set into the slope, and the gable
+clad(EAST, EZ, [(3.0, 4.4, FL + 4.0, FL + 5.5), (6.5, 7.9, FL + 4.0, FL + 5.5)])
+for s0_ in (3.0, 6.5):
+    glass_wall(EAST, s0_, s0_ + 1.4, FL + 4.0, FL + 5.5, step=1.4)
+clad(WEST, EZ, [])
 door(BACK, 5.5, 6.5, 'door')
-clad(BACK, PZ, [(5.5, 6.5, FL, FL + 2.25)])
+clad(BACK, EZ, [(5.5, 6.5, FL, FL + 2.25), (2.0, 3.4, FL + 4.0, FL + 5.5)])
+glass_wall(BACK, 2.0, 3.4, FL + 4.0, FL + 5.5, step=1.4)
+M.poly([(*BACK.at(0), EZ), (*BACK.at(BACK.L), EZ), (*BACK.at(BACK.L / 2), RZ)], 'wall')
 
-# ---- 3. the flat roof inside its parapet ----------------------------------------------------------
-IN = 0.25
-inner = [(U0 + IN, V0 + IN), (U1 - IN, V0 + IN), (U1 - IN, V1 - IN), (U0 + IN, V1 - IN)]
-outer = [(U0, V0), (U1, V0), (U1, V1), (U0, V1)]
-M.poly([(*p, RF) for p in inner], 'roof')
-for k in range(4):
-    a, b = inner[k], inner[(k + 1) % 4]
-    M.quad((*b, RF), (*a, RF), (*a, PZ), (*b, PZ), 'parapet')       # its inner faces
-    A, B = outer[k], outer[(k + 1) % 4]
-    M.quad((*A, PZ), (*B, PZ), (*b, PZ), (*a, PZ), 'coping')        # its coping
-M.box(-1.6, -0.2, 0.5, 1.9, RF, RF + 0.8, 'unit', skip=('B',))       # the units
-M.box(1.0, 2.0, -2.5, -1.5, RF, RF + 0.6, 'unit', skip=('B',))
-M.box(-0.2, 0.2, V0 - 0.22, V0, FL + 2.0, FL + 2.2, 'lamp', skip=())
+# ---- 3. the grey shingle gable roof, its ridge running back from the street, white at the eaves --
+KR = (RZ - EZ) / (U1 - U0) * 2
+ZE = EZ - O * KR
+for sg in (-1, 1):
+    ue = sg * ((U1 - U0) / 2 + O)
+    r = [(ue, V0 - O, ZE), (0, V0 - O, RZ), (0, V1 + O, RZ), (ue, V1 + O, ZE)]
+    if sg > 0:
+        r = [r[1], r[0], r[3], r[2]]
+    M.poly(r, 'roof')
+    M.poly([(x, y, z - 0.05) for x, y, z in reversed(r)], 'soffit')
+    M.quad((ue, V1 + O, ZE - 0.2), (ue, V0 - O, ZE - 0.2), (ue, V0 - O, ZE), (ue, V1 + O, ZE), 'trim') if sg < 0 else \
+        M.quad((ue, V0 - O, ZE - 0.2), (ue, V1 + O, ZE - 0.2), (ue, V1 + O, ZE), (ue, V0 - O, ZE), 'trim')
+for v, face in ((V0 - O, -1), (V1 + O, 1)):             # the white barge boards on the gables
+    pts = [(U0 - O, ZE), (0, RZ), (U1 + O, ZE)]
+    seq = pts if face < 0 else pts[::-1]
+    for (ua, za), (ub, zb) in zip(seq, seq[1:]):
+        M.quad((ua, v, za - 0.22), (ub, v, zb - 0.22), (ub, v, zb), (ua, v, za), 'trim')
+M.box(-0.1, 0.1, V0 - O, V1 + O, RZ - 0.04, RZ + 0.08, 'roof', skip=('B',))
+M.box(-0.2, 0.2, V0 - 0.22, V0, FL + 3.0, FL + 3.15, 'lamp', skip=())
 # ---- 4. into a Blender mesh, turned to the map: texture positions and painted light --------
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new('UVMap')
@@ -469,7 +521,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):
