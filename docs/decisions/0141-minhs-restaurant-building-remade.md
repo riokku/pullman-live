@@ -9,22 +9,30 @@ Minh's Restaurant, at 1235 NW Stadium Way, is in a one-storey row of shops on th
 
 The ground falls about 2 m along the parking-lot side, and rises about 4 m to the back. The aerial view shows a white flat roof in sections, with units dotted about.
 
-Minh's is the only business in the building that the map names. Its point is near the south corner. No photo of the building could be fetched from the sites this project can reach, so its look is read from the aerial view and from how strip shops like it are usually built.
+Minh's is the only business in the building that the map names. Its point is near the south corner, at the traffic lights. A first version was read from the aerial view alone. Since then, written street-level notes were taken by hand from Street View pictures of September 2025 (December 2026). Google gives Minh's address as 102 NW Stadium Way, on the corner with North Grand Avenue, facing Stadium Way. The notes describe:
+
+- cream painted concrete block walls with maroon trim along the roof edges, and a white upper storey with maroon trim set back above part of the building;
+- a deep flat canopy along the front on maroon steel posts, with a maroon edge band and a long white sign board reading MINH'S RESTAURANT & CAFE in dark navy capitals;
+- a large corner window over a glass-block panel, under a rounded red fabric awning with RESTAURANT & CAFE in white;
+- a black window banner with Minh's in big red-orange letters and "Vietnamese & Asian Fusion Cuisine" in white;
+- punched windows with dark frames, the door under the canopy, a small cream sign on the west end wall and blue planters by the corner;
+- on the upper wall above the canopy, a dark red billboard for an injury law firm: IN A MESS? CALL HESS. in white.
 
 ## Decision
 
-- **True shape, built from a script.** `docs/painting/minhs_restaurant.py` builds the building in Blender. Its walls follow the outline's nine sides, so it's built straight in the map's frame. It builds:
-  - one storey under one flat roof, with the parapet 6.1 m above the lowest ground, at the south corner;
-  - five shops along the parking lot and three along Stadium Way. Each shop's floor sits just above the ground in front of it, so the shops step down the slope. Each has shop windows over a brick foot, glass doors, and a dark metal awning;
-  - a dark band along the top of the walls, with a sign board over each shop. Minh's has red boards with lit letters: MINH'S RESTAURANT on the parking lot and MINH'S on Stadium Way, where its windows wrap round the corner. The other shops' names aren't in the map, so their boards are left plain;
-  - plain pale walls round the back, with downpipes and two back doors on the north-east end, where the ground is low enough. The hill comes up against the rest of the back;
+- **True shape, built from a script, matched to the notes.** `docs/painting/minhs_restaurant.py` builds the building in Blender. Its walls follow the outline's nine sides, so it's built straight in the map's frame. It builds:
+  - one storey under one flat roof, with the parapet 6.1 m above the lowest ground, at the south corner, and maroon trim along it;
+  - Minh's at the south corner, facing Stadium Way, with everything in the notes above. Its west end, on the parking lot, is a block wall with the corner window turning onto it, a punched window and the small cream sign standing out from the wall;
+  - the white upper storey set back above Minh's, with two windows and the billboard on its front;
+  - four more shops along the parking lot and two along Stadium Way. Each shop's floor sits just above the ground in front of it, so the shops step down the slope. Each has shop windows, glass doors, a maroon awning, a maroon band along the top of the wall and a plain sign board, since the notes don't name them;
+  - plain cream walls round the back, with downpipes and two back doors on the north-east end, where the ground is low enough;
   - the white flat roof, with two seams and ten units, as in the aerial view.
 
-  It's about 1,400 triangles.
-- **The signs light up after dark.** Their letters use the map's lamp material. About a quarter of the shop windows stay dark at night, chosen with a fixed seed.
-- **Plain block letters**, as on the other built signs (decisions 0113, 0136), with an apostrophe added.
+  It's about 2,380 triangles.
+- **The signs light up after dark.** Minh's sign board, the white and red-orange letters and the billboard's letters use the map's lamp material. About a quarter of the windows stay dark at night, chosen with a fixed seed.
+- **Plain block letters**, as on the other built signs (decisions 0113, 0136), with an apostrophe, an ampersand, a question mark and a full stop added. No logos are copied.
 
 ## Consequences
 
-- The building now reads as a row of shops stepping down its lot, with Minh's sign on the corner, instead of a grey box.
-- Without a photo, these are estimates: the colours, the number of shops and where their doors are, the awnings, Minh's signs and the back doors. If photos turn up, or other shops are added to the map, the script can be changed and run again.
+- Minh's corner now looks like the real one: cream and maroon, the white sign board on its canopy, the red rounded awning and the billboard above.
+- Still estimates: the other shops and their doors, the size of the upper storey, the back doors and the phone number on the banner, which is left off. If newer notes turn up, the script can be changed and run again.

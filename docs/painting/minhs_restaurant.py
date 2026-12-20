@@ -3,18 +3,21 @@
 #
 # Its outline is OpenStreetMap's: a one-storey row of shops of about 45 m along its parking lot
 # (south-west) and 40 m along Stadium Way (south-east), with a jagged north side cut into the hill.
-# Minh's Restaurant is the only shop in it that the map names, at its south corner. Its look is read
-# from the aerial view and the outline (no photo of it could be fetched from the sites this project
-# can reach, so the colours and the signs are estimates, as decision 0141 says):
-#   - shop fronts along the parking lot and Stadium Way, each shop's floor stepping down with the
-#     ground, which falls about 2 m along the lot; a dark metal awning over each shop front and a
-#     dark band along the top of the wall with a sign board over each shop;
-#   - Minh's Restaurant in the south corner, its windows wrapping round onto Stadium Way, with a
-#     red board and lit letters on both sides; the other shops' names are not in the map, so their
-#     boards are left plain;
-#   - plain pale walls round the back, the hill rising against them, with back doors where the
-#     ground is low enough;
-#   - a white flat roof with units dotted about, as in the aerial view.
+# Minh's Restaurant is at its south corner, facing Stadium Way. Its look follows written notes
+# taken from street-level photos (September 2025):
+#   - cream painted concrete block walls with maroon trim along the roof edges; a white upper
+#     storey with maroon trim set back above Minh's, with a dark red billboard on it;
+#   - Minh's: a deep flat canopy on maroon steel posts with a maroon edge band and a long white
+#     sign board, MINH'S RESTAURANT & CAFE on it in dark navy; a big corner window over a glass-block
+#     panel under a rounded red awning with RESTAURANT & CAFE in white; a black banner in its
+#     window with MINH'S in red-orange; punched windows with dark frames, and the door under the
+#     canopy; a small cream sign standing out from its west end wall; blue planters by the corner;
+#   - the other shops' fronts along the parking lot and Stadium Way, each shop's floor stepping
+#     down with the ground, which falls about 2 m along the lot, in the same cream and maroon;
+#     their names are not in the notes, so their sign boards are left plain;
+#   - plain walls round the back, the hill rising against them, with back doors where the ground
+#     is low enough, and a white flat roof with units dotted about, as in the aerial view.
+# The letters are plain block capitals; no logos are copied.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The walls follow the outline's sides, so the
@@ -62,18 +65,30 @@ def ground_l(u, v):
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
 MATS = {  # key: (tile, colour)
-    'wall': ('stone', (0.62, 0.6, 0.54)),             # the pale walls
-    'brick': ('brick', (0.32, 0.17, 0.1)),            # the brick foot under the shop windows
-    'coping': ('trim', (0.78, 0.76, 0.7)),            # the coping and sills
-    'band': ('siding', (0.15, 0.09, 0.06)),           # the dark band along the top of the wall
-    'awning': ('slate', (0.13, 0.09, 0.07)),          # the dark metal awnings
+    'wall': ('brick', (0.86, 0.78, 0.6)),             # the cream painted concrete block
+    'brick': ('brick', (0.74, 0.66, 0.5)),            # the block foot under the shop windows
+    'coping': ('trim', (0.36, 0.05, 0.05)),           # the maroon trim along the roof edges
+    'sill': ('trim', (0.8, 0.77, 0.7)),               # the pale sills
+    'band': ('siding', (0.36, 0.05, 0.05)),           # the maroon band along the top of the wall
+    'awning': ('iron', (0.36, 0.05, 0.05)),           # the maroon canopies and posts
+    'upper': ('stone', (0.9, 0.87, 0.78)),            # the white upper storey
+    'glassblock': ('trim', (0.7, 0.78, 0.8)),         # the glass-block panel under the corner window
+    'red_awning': ('wood', (0.6, 0.04, 0.03)),        # the rounded red fabric awning
+    'banner': ('trim', (0.03, 0.03, 0.035)),          # the black window banner
+    'hess': ('trim', (0.3, 0.02, 0.02)),              # the dark red billboard
+    'hess_edge': ('trim', (0.03, 0.03, 0.03)),        # its black edge
+    'planter': ('trim', (0.08, 0.2, 0.5)),            # the blue planters
+    'shrub': ('wood', (0.12, 0.3, 0.08)),
     'flat': ('flat_roof', (0.76, 0.76, 0.74)),        # the white flat roof
     'kit': ('iron', (0.55, 0.55, 0.54)),              # the units on the roof
-    'frame': ('iron', (0.12, 0.12, 0.13)),            # the dark shop-window frames
+    'frame': ('iron', (0.12, 0.12, 0.13)),            # the dark window frames
     'door': ('siding', (0.42, 0.38, 0.3)),            # the back doors
-    'board': ('trim', (0.84, 0.8, 0.7)),              # the other shops' plain sign boards
-    'minh': ('trim', (0.5, 0.05, 0.03)),              # Minh's red board
-    'letters_lit': ('lamp', (1.0, 0.85, 0.35)),       # its letters, lit after dark
+    'board': ('trim', (0.86, 0.84, 0.78)),            # the other shops' plain sign boards
+    'cream_sign': ('trim', (0.9, 0.84, 0.66)),        # the small sign on the west end wall
+    'navy': ('trim', (0.02, 0.03, 0.12)),             # navy letters
+    'board_lit': ('lamp', (1.0, 0.98, 0.94)),         # Minh's white sign board, lit after dark
+    'white_lit': ('lamp', (1.0, 0.98, 0.94)),         # white letters, lit after dark
+    'orange_lit': ('lamp', (1.0, 0.3, 0.06)),         # MINH'S in red-orange, lit after dark
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),     # rooms left dark at night
 }
@@ -246,6 +261,9 @@ def door(side, s0, s1, mat, glazed=False):
 
 # ---- the lettering: square block capitals ---------------------------------------------------
 FONT = {
+    '&': ['.XX..', 'X..X.', '.XX..', '.X...', 'X.X.X', 'X..X.', '.XX.X'],
+    '?': ['.XXX.', 'X...X', '....X', '...X.', '..X..', '.....', '..X..'],
+    '.': ['.....', '.....', '.....', '.....', '.....', '.....', '..X..'],
     'B': ['XXXX.', 'X...X', 'X...X', 'XXXX.', 'X...X', 'X...X', 'XXXX.'],
     'F': ['XXXXX', 'X....', 'X....', 'XXXX.', 'X....', 'X....', 'X....'],
     'L': ['X....', 'X....', 'X....', 'X....', 'X....', 'X....', 'XXXXX'],
@@ -368,7 +386,7 @@ def side_ground(side, s0, s1):
 def shop(side, s0, s1, door_at, sign=None, wide=False):
     """One shop between s0 and s1, its floor just above the highest ground along it: shop windows
     over a brick foot, a pair of glass doors at door_at (a fraction of its width; None for none),
-    a dark awning, and the wall above with the dark band and a sign board."""
+    a maroon awning, and the wall above with the maroon band and a sign board."""
     global FL
     FL = side_ground(side, s0, s1) + 0.08
     sill, head = FL + 0.45, FL + 2.9
@@ -384,7 +402,7 @@ def shop(side, s0, s1, door_at, sign=None, wide=False):
         wall(side.at(p), side.at(q), sill, head, 'wall')
     wall(side.at(s0), side.at(s1), head, WT, 'wall')
     c, d = side.at(s0, 0.04), side.at(s1, 0.04)
-    M.quad((*c, sill - 0.04), (*d, sill - 0.04), (*d, sill + 0.03), (*c, sill + 0.03), 'coping')
+    M.quad((*c, sill - 0.04), (*d, sill - 0.04), (*d, sill + 0.03), (*c, sill + 0.03), 'sill')
     if m is None:
         glass_wall(side, a0, a1, sill, head, step=1.8)
     else:
@@ -395,8 +413,8 @@ def shop(side, s0, s1, door_at, sign=None, wide=False):
         glass_wall(side, m + 1.0, a1, sill, head, step=1.8)
     # the awning over the shop front
     rbox(side, s0 + 0.15, s1 - 0.15, -1.6, 0.0, FL + 3.0, FL + 3.18, 'awning', skip_bottom=False)
-    # the dark band along the top of the wall, and the sign board on it
-    band(side.at(s0), side.at(s1), FL + 3.35, WT - 0.15, 0.1, 'band', ends=False)
+    # the maroon band along the top of the wall, and the sign board on it
+    band(side.at(s0), side.at(s1), WT - 0.6, WT - 0.15, 0.08, 'band', ends=False)
     z0, z1 = FL + 3.55, min(FL + 4.55, WT - 0.35)
     mid = (s0 + s1) / 2
     if sign:
@@ -409,16 +427,133 @@ def shop(side, s0, s1, door_at, sign=None, wide=False):
 
 
 LOT_CUTS = [0.0, 8.0, 16.0, 24.0, 31.0, LOT.L]
-for k, (s0, s1) in enumerate(zip(LOT_CUTS, LOT_CUTS[1:])):
-    shop(LOT, s0, s1, [0.5, 0.35, 0.65, 0.5, 0.3][k], sign="MINH'S RESTAURANT" if k == 4 else None)
+for k, (s0, s1) in enumerate(zip(LOT_CUTS, LOT_CUTS[1:4 + 1])):
+    if k < 4:
+        shop(LOT, s0, s1, [0.5, 0.35, 0.65, 0.5][k])
 ST_CUTS = [0.0, 13.0, 26.0, ST.L]
 for k, (s0, s1) in enumerate(zip(ST_CUTS, ST_CUTS[1:])):
-    shop(ST, s0, s1, [None, 0.4, 0.6][k], sign="MINH'S" if k == 0 else None)
+    if k > 0:
+        shop(ST, s0, s1, [None, 0.4, 0.6][k])
 for sd, cuts in ((LOT, LOT_CUTS), (ST, ST_CUTS)):    # the piers between the shops, to the top
     for c in cuts[1:-1]:
         pier(sd, c, 0.6, 0.14, ZB, WT - 0.15, 'wall')
-# the corner pier where the two fronts meet, at the south corner
-pier(ST, 0.25, 0.5, 0.14, ZB, WT - 0.15, 'wall')
+
+
+# ---- 2b. Minh's, at the south corner: its front on Stadium Way and its west end on the lot -----
+def punched(side, s0, s1, z0, z1, banner=False):
+    """A punched window with a dark frame and a pale sill (the wall round it is built separately)."""
+    glass_wall(side, s0, s1, z0, z1, step=1.2)
+    a, b = side.at(s0 - 0.05, 0.05), side.at(s1 + 0.05, 0.05)
+    M.quad((*a, z0 - 0.08), (*b, z0 - 0.08), (*b, z0), (*a, z0), 'sill')
+
+
+MF = side_ground(ST, 0.0, 13.0) + 0.08         # Minh's floor
+FL = MF
+CW = (0.25, 3.4)                               # the corner window, along Stadium Way
+W1, DR, W2 = (4.2, 6.0), (6.6, 8.4), (9.0, 12.4)
+CZ = MF + 3.0                                  # the canopy's underside
+holes = [(CW[0], CW[1], MF + 0.9, MF + 2.8), (W1[0], W1[1], MF + 0.9, MF + 2.5),
+         (DR[0], DR[1], MF, MF + 2.25), (W2[0], W2[1], MF + 0.9, MF + 2.5)]
+holed_wall = sorted({0.0, 13.0} | {h[0] for h in holes} | {h[1] for h in holes})
+for p, q in zip(holed_wall, holed_wall[1:]):
+    spans = [(ZB, WT)]
+    for h in holes:
+        if h[0] <= p + 1e-6 and h[1] >= q - 1e-6:
+            spans = [(ZB, h[2]), (h[3], WT)]
+    for z0, z1 in spans:
+        wall(ST.at(p), ST.at(q), z0, z1, 'wall')
+glass_wall(ST, CW[0], CW[1], MF + 0.9, MF + 2.8, step=1.0)
+a, b = ST.at(CW[0], 0.02), ST.at(CW[1], 0.02)                  # the glass-block panel under it
+M.quad((*a, MF + 0.12), (*b, MF + 0.12), (*b, MF + 0.85), (*a, MF + 0.85), 'glassblock')
+for k in range(1, 8):
+    p_ = ST.at(CW[0] + (CW[1] - CW[0]) * k / 8, 0.03)
+    q_ = ST.at(CW[0] + (CW[1] - CW[0]) * k / 8 + 0.03, 0.03)
+    M.quad((*p_, MF + 0.12), (*q_, MF + 0.12), (*q_, MF + 0.85), (*p_, MF + 0.85), 'sill')
+punched(ST, *W1, MF + 0.9, MF + 2.5)
+punched(ST, *W2, MF + 0.9, MF + 2.5)
+door(ST, *DR, 'glass', glazed=True)
+# the black banner inside the right-hand window: MINH'S in red-orange, the cuisine in white
+a, b = ST.at(W2[0] + 0.15, -0.03), ST.at(W2[1] - 0.15, -0.03)
+M.quad((*a, MF + 1.0), (*b, MF + 1.0), (*b, MF + 2.35), (*a, MF + 2.35), 'banner')
+mid = (W2[0] + W2[1]) / 2
+letters(ST, mid, -0.02, MF + 1.95, "MINH'S", 0.075, 'orange_lit')
+letters(ST, mid, -0.02, MF + 1.45, 'VIETNAMESE & ASIAN', 0.026, 'white_lit')
+letters(ST, mid, -0.02, MF + 1.2, 'FUSION CUISINE', 0.026, 'white_lit')
+# the deep flat canopy along the rest of the front on maroon posts, its maroon edge band and the
+# long white sign board with MINH'S RESTAURANT & CAFE in dark navy
+CD = 2.4
+rbox(ST, 3.7, 13.0, -CD, 0.0, CZ, CZ + 0.3, 'awning', skip_bottom=False)
+for sp in (4.0, 8.5, 12.7):
+    a = ST.at(sp, CD - 0.15)
+    M.box(a.x - 0.09, a.x + 0.09, a.y - 0.09, a.y + 0.09, MF, CZ, 'awning', skip=('T', 'B'))
+rbox(ST, 3.8, 12.9, -(CD + 0.12), -CD, CZ + 0.3, CZ + 1.05, 'board_lit')
+letters(ST, 8.35, CD + 0.13, CZ + 0.67, "MINH'S RESTAURANT & CAFE", 0.06, 'navy')
+# the rounded red awning over the corner window, with RESTAURANT & CAFE in white on its front
+prof = [(0.0, CZ + 0.15), (0.45, CZ - 0.05), (0.8, CZ - 0.35), (1.0, CZ - 0.75), (1.05, CZ - 1.05)]
+for (oa, za), (ob, zb) in zip(prof, prof[1:]):
+    p0, p1, q0, q1 = ST.at(CW[0] - 0.1, oa), ST.at(CW[1] + 0.1, oa), ST.at(CW[0] - 0.1, ob), ST.at(CW[1] + 0.1, ob)
+    M.quad((*p0, za), (*q0, zb), (*q1, zb), (*p1, za), 'red_awning')
+    M.quad((*p1, za - 0.02), (*q1, zb - 0.02), (*q0, zb - 0.02), (*p0, za - 0.02), 'red_awning')
+for s_, sg in ((CW[0] - 0.1, -1), (CW[1] + 0.1, 1)):           # its rounded ends
+    pts = [(*ST.at(s_, o), z) for o, z in prof] + [(*ST.at(s_, 0.0), CZ - 1.05)]
+    M.poly(pts if sg > 0 else pts[::-1], 'red_awning')
+letters(ST, (CW[0] + CW[1]) / 2, 1.07, CZ - 0.86, 'RESTAURANT & CAFE', 0.028, 'white_lit')
+# blue planters by the corner, each with a shrub
+for sp in (0.6, 3.0):
+    a = ST.at(sp, 1.0)
+    g = ground(*a)
+    M.box(a.x - 0.35, a.x + 0.35, a.y - 0.35, a.y + 0.35, g - 0.2, g + 0.55, 'planter', skip=('B',))
+    M.sphere((a.x, a.y, g + 0.85), 0.42, 'shrub')
+
+# Minh's west end, on the lot: block wall with the corner window turning onto it, a punched
+# window, and the small cream sign standing out from the wall
+L0 = LOT_CUTS[4]
+FE = side_ground(LOT, L0, LOT.L) + 0.08
+holes = [(LOT.L - 2.6, LOT.L - 0.25, MF + 0.9, MF + 2.8), (L0 + 4.0, L0 + 6.0, FE + 0.9, FE + 2.5)]
+edges = sorted({L0, LOT.L} | {h[0] for h in holes} | {h[1] for h in holes})
+for p, q in zip(edges, edges[1:]):
+    spans = [(ZB, WT)]
+    for h in holes:
+        if h[0] <= p + 1e-6 and h[1] >= q - 1e-6:
+            spans = [(ZB, h[2]), (h[3], WT)]
+    for z0, z1 in spans:
+        wall(LOT.at(p), LOT.at(q), z0, z1, 'wall')
+glass_wall(LOT, LOT.L - 2.6, LOT.L - 0.25, MF + 0.9, MF + 2.8, step=1.0)
+a, b = LOT.at(LOT.L - 2.6, 0.02), LOT.at(LOT.L - 0.25, 0.02)
+M.quad((*a, MF + 0.12), (*b, MF + 0.12), (*b, MF + 0.85), (*a, MF + 0.85), 'glassblock')
+punched(LOT, L0 + 4.0, L0 + 6.0, FE + 0.9, FE + 2.5)
+sp = LOT.L - 4.2                                    # the small cream sign, sticking out from the wall
+a, b = LOT.at(sp, 0.1), LOT.at(sp, 1.3)
+for off, sgn in ((0.06, 1), (-0.06, -1)):
+    t = LOT.t * off
+    q = [(*(a + t), MF + 2.9), (*(b + t), MF + 2.9), (*(b + t), MF + 3.8), (*(a + t), MF + 3.8)]
+    M.poly(q if sgn > 0 else q[::-1], 'cream_sign')
+for sgn in (1, -1):
+    blade = Side(a + LOT.t * 0.07 * sgn, b + LOT.t * 0.07 * sgn) if sgn > 0 else Side(b - LOT.t * 0.07, a - LOT.t * 0.07)
+    letters(blade, 0.6, 0.0, MF + 3.45, "MINH'S", 0.032, 'navy')
+
+# the corner pier where the two fronts meet
+pier(ST, 0.12, 0.25, 0.1, ZB, WT - 0.15, 'wall')
+# the band along the top of Minh's walls, in maroon
+band(ST.at(0.0), ST.at(13.0), WT - 0.6, WT - 0.15, 0.08, 'band', ends=False)
+band(LOT.at(L0), LOT.at(LOT.L), WT - 0.6, WT - 0.15, 0.08, 'band', ends=False)
+
+# the white upper storey set back above Minh's, with maroon trim, two windows on Stadium Way and
+# the dark red billboard on its front
+UZ = RF + 3.0
+rbox(ST, 1.5, 12.0, 3.0, 11.0, RF, UZ, 'upper')
+c = [ST.at(1.4, -2.9), ST.at(12.1, -2.9), ST.at(12.1, -11.1), ST.at(1.4, -11.1)]
+for k in range(4):
+    a, b = c[k], c[(k + 1) % 4]
+    M.quad((*b, UZ - 0.3), (*a, UZ - 0.3), (*a, UZ), (*b, UZ), 'coping')
+M.poly([(*p_, UZ + 0.001) for p_ in reversed(c)], 'coping')
+for w0, w1 in ((2.2, 3.6), (10.0, 11.4)):
+    a, b = ST.at(w0, -2.98), ST.at(w1, -2.98)
+    M.quad((*a, RF + 1.0), (*b, RF + 1.0), (*b, RF + 2.3), (*a, RF + 2.3), lit())
+rbox(ST, 4.0, 9.6, 2.75, 3.0, RF + 0.6, RF + 2.4, 'hess_edge')
+rbox(ST, 4.1, 9.5, 2.73, 2.75, RF + 0.7, RF + 2.3, 'hess')
+letters(ST, 6.8, -2.71, RF + 1.85, 'IN A MESS?', 0.06, 'white_lit')
+letters(ST, 6.8, -2.71, RF + 1.2, 'CALL HESS.', 0.06, 'white_lit')
 
 # ---- 3. the back: plain walls, the hill against them, back doors where the ground allows -------
 for sd in (N1, N2, N3, N4, N5, NW):
@@ -492,7 +627,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):
