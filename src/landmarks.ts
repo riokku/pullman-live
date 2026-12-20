@@ -317,6 +317,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Chipotle', model: 'models/landmarks/chipotle.glb', x: -61.1, z: 1927.07, rotationDegrees: 0 },
   { name: 'Safeway Fuel Station', model: 'models/landmarks/safeway_fuel.glb', x: -20.99, z: 1766.53, rotationDegrees: 0 },
   { name: 'Starbucks', model: 'models/landmarks/starbucks_bishop.glb', x: -21.55, z: 1854.37, rotationDegrees: 0 },
+  { name: 'Zoe Coffee and Kitchen', model: 'models/landmarks/zoe_coffee.glb', x: 660.7, z: 517.58, rotationDegrees: 0 },
   { name: 'Family Eye Clinic', model: 'models/landmarks/family_eye_clinic.glb', x: 12.82, z: 1793.3, rotationDegrees: 0 },
   { name: 'Washington Trust', model: 'models/landmarks/washington_trust.glb', x: 211.45, z: 1822.25, rotationDegrees: 0 },
   { name: 'Jiffy Lube', model: 'models/landmarks/jiffy_lube.glb', x: 282.55, z: 1848.3, rotationDegrees: 0 },
