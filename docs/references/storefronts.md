@@ -222,3 +222,151 @@ View: September 2025.
   and a glass door; along the side facing the lane, two or three white roll-up garage doors for
   the service bays.
 - **Status:** open as Evergreen Tire.
+
+## Group 3: North of campus
+
+### The Coug and Insomnia Cookies (#464)
+
+The Coug is at 900 NE Colorado St and Insomnia Cookies next door at 902, on the north side of
+Colorado St. Street View: July 2025.
+
+**The Coug**
+
+- **Signs**
+  - No signboard on the walls. "the Coug" is lettered in white serif type (lower-case "the",
+    capital C) across the top of the glass front door.
+  - House number "900" in small dark numerals on the timber beam over the door.
+  - Neon beer signs in the windows, and a round orange sticker badge in the left window.
+- **Walls:** a Tudor-style cottage: red-brown brick on the ground floor; the gables above are
+  cream stucco with dark brown half-timbering (upright posts and curved braces).
+- **Roof:** steep grey asphalt-shingle roof with two large front-facing gables and a small
+  gabled dormer between them; a brick chimney stack at the back.
+- **Awnings and canopies:** none.
+- **Doors and windows:** the door sits in the middle under the left gable, with a small
+  round-arched window on each side; larger rectangular windows with dark frames on the ground
+  floor; small dark-framed multi-pane windows in each gable.
+- **Distinctive:** a raised brick front patio along the street with brick piers, black iron
+  railings and high-top tables; brick steps with a concrete-capped wall at the left (west) end.
+- **Status:** open as The Coug.
+
+**Insomnia Cookies**
+
+- **Signs**
+  - "insomnia cookies" in purple-violet lower-case rounded sans-serif letters, fixed straight to
+    the brick above the shop front, with the round logo on the left: a navy disc with a white
+    rim and a tan crescent-moon cookie inside.
+  - Window lettering: "WARM COOKIES" in white capitals on the right window; a small teal neon
+    "u up?" in a speech-bubble outline in the left window; the round logo on the door.
+  - "902" on the frame at the left.
+- **Walls:** two storeys of red-brown brick; the ground floor base is a multicoloured slate-tile
+  stone veneer.
+- **Roof:** grey shingle gable, with a white soffit and trim at the eaves.
+- **Awnings and canopies:** none.
+- **Doors and windows:** glass storefront with a central glass door on the ground floor; the
+  lower part of the windows has a black-and-white wavy-stripe graphic. Upstairs (flats), large
+  white-framed windows.
+- **Status:** open as Insomnia Cookies.
+
+### Valhalla Bar & Grill (#465)
+
+1000 NE Colorado St, on the corner a block east of The Coug. Street View: September 2025.
+
+- **Signs**
+  - "Valhalla" in dark brown flowing script on a cream panel, with "BAR & GRILL" in small capitals
+    beneath, set into the canopy band on the Colorado St front (and repeated on the corner side).
+  - "COCKTAILS" in white letters on a dark panel low on the front at the left.
+- **Walls:** the upper floor is white board-and-batten siding; the right-hand (east) part of the
+  building is red-brown brick, two storeys, with a tall metal exhaust duct up its side.
+- **Roof:** flat, with a thin dark edge.
+- **Awnings and canopies:** a deep fascia band along the ground floor, grey-tan with a dark red
+  stripe at top and bottom and white panels; a small dark red canopy over the brick entrance at
+  the right.
+- **Doors and windows:** ground floor has glass roll-up garage-door style windows (white grid
+  frames) opening onto the patio. Upstairs, a balcony along the front with a black steel railing
+  decorated with rings, and black-framed glass doors and windows.
+- **Distinctive:** street-level patio fenced with grey metal mesh panels, lined with metal bar
+  stools.
+- **Status:** open as Valhalla Bar & Grill.
+
+### Domino's on NE Monroe St (#468)
+
+845 NE Monroe St, a small stand-alone building on the west side of Monroe with parking around
+it. Street View: July 2025 (from Monroe) and July 2023 (from the parking lot behind).
+
+- **Signs**
+  - "Domino's" in white letters on a navy panel, with the red-and-blue domino tile logo to its
+    left, on the wall facing Monroe St, just under the eaves.
+  - On the back corner, a smaller domino-tile logo sign and a red scrolling LED message board
+    ("NOW HIRING").
+  - A blue Domino's poster board in a window, and white notices on the walls.
+  - No pole sign.
+- **Walls:** grey-taupe scored concrete block (looks like square tiles).
+- **Roof:** green standing-seam metal hip roof with dark green snow-guard bars in rows, and a
+  white gutter.
+- **Awnings and canopies:** none.
+- **Doors and windows:** narrow punched windows with dark frames on the Monroe side, a glass
+  door under the sign; a plain grey steel back door; outdoor lamps at the corners.
+- **Status:** open as Domino's Pizza.
+
+### The Land bar (#473)
+
+1525 NE Merman Dr, in the small commercial pocket where Merman Dr meets Terre View Dr. Street
+View: July 2025.
+
+- **Signs**
+  - Pole sign by the Merman Dr sidewalk: a black box with "THE" in small gold capitals stacked
+    upright on the left and "LAND" in big gold-orange capitals made to look like marquee
+    light-bulb letters (dotted with bulbs). Under it, a white changeable-letter reader board:
+    "OPEN DAILY AT 1100" in black capitals. One black steel pole.
+  - No sign could be seen on the building's street side.
+- **Walls:** tan split-face concrete block, with block pilasters dividing the front.
+- **Roof:** flat, with a deep mansard band of blue-grey shingle siding all along the top, and
+  small black gooseneck lamps over it.
+- **Awnings and canopies:** none.
+- **Doors and windows:** a row of small dark punched windows and one grey steel door on the
+  Merman Dr side; a ramp and steel handrails along the front; faint address numbers above the
+  door.
+- **Status:** open as The Land (Google: restaurant/bar).
+
+### Tin Tan Tacos (#474)
+
+The Merman Dr Tin Tan Tacos (Google: 1515 NE Merman Dr), next to The Land on the west. (There is
+a second Tin Tan Tacos at 600 NE Colorado St.) Street View: July 2025.
+
+- **Signs**
+  - Over the entrance: a white board with a red border, "TIN TAN" in red sans-serif capitals
+    split by a small black silhouette of a dapper standing figure in a hat, "TACOS" in red
+    capitals below, and a line of small red text under that (unreadable).
+- **Walls:** bright red. The walls are a frame of red pilasters and a red top band, with
+  charcoal-black panels filling the bays between them and pale panels at the bottom. It is not
+  brick from the street.
+- **Roof:** flat, with the red band as a parapet; a large dark grey shingled mansard section at
+  the right-hand (north) end; a big boxy dark rooftop vent unit.
+- **Awnings and canopies:** a small projecting entry vestibule with a dark grey shingled
+  mansard roof carries the sign.
+- **Doors and windows:** a glass door in the vestibule; the windows look covered with dark panels
+  or screens.
+- **Status:** open (Google: Tin Tan Tacos, 1515 NE Merman Dr).
+
+### Cougs Corner Mart and its fuel canopy (#472)
+
+1960 NE Terre View Dr, on the corner of Terre View Dr and Merman Dr. Street View: September 2025
+(from Terre View Dr); older pictures from the lot are from August 2018.
+
+- **Signs**
+  - Roof-edge sign at the right (east) end of the front: a white board with "Cougs / Corner /
+    Mart" in red serif letters on three lines, a picture of a tan cougar beside them, and
+    "Beer Wine Soda" in dark letters along the bottom.
+  - A white "ICE" freezer by the door; posters in the windows.
+- **Walls:** white horizontal lap siding.
+- **Roof:** flat, with a sloping red standing-seam metal mansard band all round and a white
+  trim strip along its bottom edge.
+- **Awnings and canopies:** the red mansard band overhangs the shop front.
+- **Doors and windows:** glass storefront along the front (facing the lot and Merman Dr), with
+  the door near the right end. A low white board fence wraps a raised front deck at the left
+  end, with wooden steps and a door in it.
+- **The canopy beside it:** east of the shop stands a separate white structure under the same
+  red metal mansard roof with white trim: white painted block walls with one open end. No fuel
+  pumps could be seen under or around it in September 2025, so it may be a former fuel canopy or
+  wash bay that has been closed in.
+- **Status:** open as Cougs Corner Mart.
