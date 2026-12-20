@@ -1,23 +1,26 @@
 # Builds Sunshine North Laundromat on North Grand Avenue for Pullman Live (decision 0138): its true
-# shape, painted in the storybook style.
+# shape, painted in the storybook style and matched to street-level notes.
 #
-# Its outline is OpenStreetMap's; its look is read from the aerial view (no photo of its own was to
-# hand, so the colours and the sign are estimates, as decision 0138 says):
+# Its outline is OpenStreetMap's; its look follows written notes taken from street-level photos
+# (July 2025):
 #   - a long, low, single-storey laundromat, its long front onto Grand Avenue (north-west);
-#   - pale painted block walls over a darker foot, with a band of big windows along the front so
-#     the machines show through, and glass doors in the middle;
-#   - a deep yellow fascia along the top of the front, with SUNSHINE LAUNDROMAT on it in lit
-#     letters, and a little sun at each end;
-#   - a dark flat roof dotted with the dryers' vents and a pale plant box at its south-west end, as
-#     in the aerial view;
-#   - its back to the creek, where the ground falls away and more of its foot shows.
+#   - red-brown brick at both ends and along the base under the windows, and a band of pale grey
+#     panels above the windows;
+#   - a low-pitched gable roof with wide overhanging eaves, a maroon fascia board and dark red beam
+#     ends showing under the eaves, two air-conditioner boxes and a round onion-shaped vent;
+#   - about six tall glass panes along the front on a low brick wall, and a single glass door with
+#     a tall glass side panel at the right-hand end of the glass;
+#   - no signboard: SUNSHINE NORTH (arched) over LAUNDROMAT in black capitals on the second window
+#     from the left, and OPEN 24 HRS on the next;
+#   - a small white-sided lean-to at the south end with a blue bin, and big concrete planters with
+#     shrubs along the front walk.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). It's built square in its own frame (u along its
 # front, to the north-east; v out of its front, towards the street) and turned onto the map by world().
 #
 # Materials: tiles of the shared painted sheet ('..._paint_<tile>') with the painted light in the
-# vertex colours, windows that glow at night and a sign that lights up ('..._lamp').
+# vertex colours, and windows that glow at night (it's open 24 hours, so all of them).
 #
 # usage: python -I sunshine_laundromat.py <ground.json> <out.blend> <out.glb>
 #   ground.json from node tools/landmark-footprint.mjs --at 107.6,-516 --grid 5 --json
@@ -65,22 +68,26 @@ def ground_l(u, v):
 
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
-YELLOW = (0.75, 0.48, 0.04)
+BRICK = (0.42, 0.15, 0.08)          # red-brown brick
+MAROON = (0.25, 0.03, 0.03)
 MATS = {  # key: (tile, colour)
-    'cream': ('stone', (0.72, 0.7, 0.64)),            # the pale painted block walls
-    'brick': ('brick', (0.3, 0.24, 0.2)),             # the darker foot
-    'coping': ('trim', (0.74, 0.72, 0.68)),           # the pale trim, sills and coping
-    'flat': ('flat_roof', (0.2, 0.2, 0.21)),          # the dark flat roof
-    'kit': ('iron', (0.55, 0.55, 0.54)),              # the vents and units on the roof
-    'plant': ('siding', (0.68, 0.64, 0.56)),          # the pale plant box on the roof
+    'cream': ('brick', BRICK),                        # the brick ends and walls (and the openings' reveals)
+    'brick': ('brick', BRICK),                        # the brick base under the windows
+    'panel': ('siding', (0.74, 0.75, 0.76)),          # the pale grey panels above the windows
+    'coping': ('trim', (0.74, 0.72, 0.68)),           # the pale sills
+    'roof': ('shingle', (0.22, 0.21, 0.21)),          # the low gable roof
+    'soffit': ('trim', (0.62, 0.6, 0.57)),            # the underside of the eaves
+    'fascia': ('trim', MAROON),                       # the maroon fascia board
+    'beam': ('wood', (0.3, 0.05, 0.04)),              # the dark red beam ends under the eaves
+    'kit': ('iron', (0.6, 0.6, 0.59)),                # the air-conditioners and the vent
     'frame': ('iron', (0.1, 0.09, 0.09)),             # the dark window frames
     'door': ('siding', (0.36, 0.36, 0.36)),           # the back door, painted grey
-    'band': ('trim', YELLOW),                         # the yellow fascia along the front
-    'edge': ('trim', (0.2, 0.12, 0.05)),              # its brown edging
-    'letters_lit': ('lamp', (0.32, 0.12, 0.02)),      # its brown letters, lit after dark
-    'sun': ('lamp', (0.95, 0.62, 0.1)),               # the little suns at its ends, lit after dark
+    'ink': ('trim', (0.04, 0.04, 0.04)),              # the black window lettering
+    'leanto': ('siding', (0.86, 0.86, 0.84)),         # the white-sided lean-to
+    'bin': ('iron', (0.06, 0.18, 0.5)),               # the blue bin
+    'planter': ('stone', (0.62, 0.61, 0.58)),         # the concrete planters
+    'shrub': ('trim', (0.16, 0.32, 0.1)),             # the shrubs in them
     'glass': ('glass', GLASS),
-    'glass_dark': ('glass', (0.035, 0.09, 0.11)),     # rooms left dark at night
 }
 # ---- the mesh builder (in the hall's own frame) -------------------------------------------
 class Mesh:
@@ -143,7 +150,7 @@ def band(a, b, z0, z1, out, mat, ends=True):
 
 
 def lit():
-    return 'glass_dark' if RNG.random() < 0.25 else 'glass'
+    return 'glass'   # open 24 hours: every window stays lit at night
 
 
 class Side:
@@ -170,10 +177,12 @@ def pier(side, s, w, out, z0, z1, mat):
 
 # ---- 1. the heights ------------------------------------------------------------------------
 FL = max(ground_l(u, v) for u in (-HU, HU) for v in (-HV, HV))   # the floor, at its highest corner
-WT = FL + 4.4          # the parapet's top
-RF = FL + 4.1          # the flat roof behind it
-SILL = FL + 0.6        # the darker foot's top
-HEAD = FL + 2.6        # the glass's head
+WT = FL + 3.4          # the walls' top, under the eaves
+SILL = FL + 0.5        # the low brick wall under the glass
+HEAD = FL + 2.75       # the glass's head
+EAVE = 1.1             # how far the eaves overhang the front and back
+RAKE = 0.6             # and the ends
+PITCH = math.radians(11)
 def rect(out):
     return [(-HU - out, -HV - out), (HU + out, -HV - out), (HU + out, HV + out), (-HU - out, HV + out)]
 
@@ -279,6 +288,9 @@ FONT = {
     'T': ['XXXXX', '..X..', '..X..', '..X..', '..X..', '..X..', '..X..'],
     'U': ['X...X', 'X...X', 'X...X', 'X...X', 'X...X', 'X...X', '.XXX.'],
     'V': ['X...X', 'X...X', 'X...X', 'X...X', '.X.X.', '.X.X.', '..X..'],
+    'P': ['XXXX.', 'X...X', 'X...X', 'XXXX.', 'X....', 'X....', 'X....'],
+    '2': ['.XXX.', 'X...X', '....X', '...X.', '..X..', '.X...', 'XXXXX'],
+    '4': ['...X.', '..XX.', '.X.X.', 'X..X.', 'XXXXX', '...X.', '...X.'],
     'Y': ['X...X', 'X...X', '.X.X.', '..X..', '..X..', '..X..', '..X..'],
 }
 
@@ -337,39 +349,39 @@ SIDES = {k: Side(R0[i], R0[(i + 1) % 4]) for i, k in enumerate('SENW')}
 
 # ---- 1. the walls and the glass front ------------------------------------------------------------
 N = SIDES['N']
-FRONT = (1.8, N.L - 1.8)
-DOORS = (N.L / 2 - 1.0, N.L / 2 + 1.0)
-brick_foot(N, gaps=[DOORS])
-openings_wall(N, [(FRONT[0], DOORS[0], SILL, HEAD), (DOORS[0], DOORS[1], FL, HEAD), (DOORS[1], FRONT[1], SILL, HEAD)])
-glass_wall(N, FRONT[0], DOORS[0], SILL, HEAD)
-glass_wall(N, DOORS[1], FRONT[1], SILL, HEAD)
-door(N, *DOORS, 'glass', glazed=True)
-a, b = N.at(DOORS[0], -0.05), N.at(DOORS[1], -0.05)            # the glass over the doors
+PANES = [(3.6 + 1.9 * k, 3.6 + 1.9 * (k + 1)) for k in range(6)]   # six tall panes, left to right
+DOOR = (PANES[-1][1] + 0.15, PANES[-1][1] + 1.15)
+SIDEP = (DOOR[1] + 0.1, DOOR[1] + 0.9)                              # the tall glass side panel
+brick_foot(N, gaps=[DOOR])
+openings_wall(N, [(PANES[0][0], PANES[-1][1], SILL, HEAD), (DOOR[0], DOOR[1], FL, HEAD), (SIDEP[0], SIDEP[1], SILL, HEAD)])
+for a, b in PANES:
+    glass_wall(N, a, b, SILL, HEAD, step=3.0)
+door(N, *DOOR, 'glass', glazed=True)
+a, b = N.at(DOOR[0], -0.05), N.at(DOOR[1], -0.05)                  # the glass over the door
 M.quad((*a, FL + 2.25), (*b, FL + 2.25), (*b, HEAD), (*a, HEAD), lit())
-
-# the yellow fascia along the top of the front, with brown edging, the name and a sun at each end
-BZ0, BZ1 = WT - 1.35, WT + 0.15
-band(N.at(-0.3), N.at(N.L + 0.3), BZ0, BZ1, 0.35, 'band')
-for z0, z1 in ((BZ0 - 0.02, BZ0 + 0.1), (BZ1 - 0.1, BZ1 + 0.02)):
-    band(N.at(-0.3, 0.35), N.at(N.L + 0.3, 0.35), z0, z1, 0.03, 'edge')
-letters(N, N.L / 2, 0.37, (BZ0 + BZ1) / 2, 'SUNSHINE LAUNDROMAT', 0.088, 'letters_lit', tip=0.08)
+glass_wall(N, SIDEP[0], SIDEP[1], SILL, HEAD, step=3.0)
+# the pale grey panels above the glass, a touch proud of the brick
+a, b = N.at(PANES[0][0] - 0.2, 0.03), N.at(SIDEP[1] + 0.2, 0.03)
+M.quad((*a, HEAD + 0.02), (*b, HEAD + 0.02), (*b, WT), (*a, WT), 'panel')
 
 
-def sun(side, s, out, zc, r):
-    """A little sun: a disc with eight pointed rays round it, on a face."""
-    k = 10
-    disc = [(*side.at(s + r * math.cos(2 * math.pi * i / k), out), zc + r * math.sin(2 * math.pi * i / k)) for i in range(k)]
-    M.poly(disc, 'sun')
-    for i in range(8):
-        a0 = 2 * math.pi * (i + 0.5) / 8
-        p = lambda ang, rr: (*side.at(s + rr * math.cos(ang), out), zc + rr * math.sin(ang))
-        M.poly([p(a0 - 0.2, r * 1.15), p(a0 + 0.2, r * 1.15), p(a0, r * 1.7)], 'sun')
+def window_text(s_mid, z_mid, text, U, arch=0.0):
+    """Black capitals painted on the glass, the line bowed up into an arch by `arch` metres."""
+    n = len(text)
+    for i, ch in enumerate(text):
+        if ch == ' ':
+            continue
+        x = (i - (n - 1) / 2) / max((n - 1) / 2, 1)
+        letters(N, s_mid + (i - (n - 1) / 2) * 6 * U, -0.03, z_mid + arch * (1 - x * x), ch, U, 'ink')
 
 
-for s in (2.0, N.L - 2.0):
-    sun(N, s, 0.38, (BZ0 + BZ1) / 2, 0.36)
+w2 = sum(PANES[1]) / 2
+window_text(w2, FL + 2.05, 'SUNSHINE NORTH', 0.021, arch=0.12)
+window_text(w2, FL + 1.8, 'LAUNDROMAT', 0.027)
+window_text(sum(PANES[2]) / 2, FL + 1.95, 'OPEN 24 HRS', 0.024)
 
-for k, holes in (('E', [(2.0, 4.0, FL + 1.3, HEAD)]), ('W', [(9.0, 10.0, FL, FL + 2.25)]), ('S', [(5.0, 6.0, FL, FL + 2.25), (15.0, 17.0, FL + 1.6, HEAD)])):
+# the ends and the back: brick, with a high window at the north end and a grey back door
+for k, holes in (('E', [(4.6, 6.4, FL + 1.5, HEAD)]), ('W', []), ('S', [(5.0, 6.0, FL, FL + 2.25), (15.0, 17.0, FL + 1.6, HEAD)])):
     sd = SIDES[k]
     gaps = [(h[0], h[1]) for h in holes if h[2] <= FL]
     brick_foot(sd, gaps=gaps)
@@ -383,29 +395,76 @@ for k, holes in (('E', [(2.0, 4.0, FL + 1.3, HEAD)]), ('W', [(9.0, 10.0, FL, FL 
 S_ = SIDES['S']
 for s in (8.0, 10.0, 12.0):
     p0, p1, q0, q1 = S_.at(s - 0.3), S_.at(s + 0.3), S_.at(s - 0.3, 0.35), S_.at(s + 0.3, 0.35)
-    z0, z1 = FL + 2.6, FL + 3.1
+    z0, z1 = FL + 2.4, FL + 2.9
     M.quad((*q0, z0), (*q1, z0), (*q1, z1), (*q0, z1), 'kit')
     M.quad((*p0, z0), (*q0, z0), (*q0, z1), (*p0, z1), 'kit')
     M.quad((*q1, z0), (*p1, z0), (*p1, z1), (*q1, z1), 'kit')
     M.quad((*q0, z1), (*q1, z1), (*p1, z1), (*p0, z1), 'kit')
 
-# ---- 2. the parapet, the dark flat roof and what stands on it ----------------------------------
-for k in 'SENW':
-    sd = SIDES[k]
-    M.quad((*sd.at(-0.05, 0.05), WT), (*sd.at(sd.L + 0.05, 0.05), WT), (*sd.at(sd.L, -0.25), WT), (*sd.at(0, -0.25), WT), 'coping')
-    M.quad((*sd.at(-0.05, 0.05), WT - 0.2), (*sd.at(sd.L + 0.05, 0.05), WT - 0.2), (*sd.at(sd.L + 0.05, 0.05), WT), (*sd.at(-0.05, 0.05), WT), 'coping')
-    M.quad((*sd.at(sd.L, -0.25), RF), (*sd.at(0, -0.25), RF), (*sd.at(0, -0.25), WT), (*sd.at(sd.L, -0.25), WT), 'cream')
-M.poly([(*p, RF) for p in rect(-0.25)], 'flat')
-M.box(-3.4, 0.2, 2.6, 5.6, RF, RF + 1.4, 'plant', skip=('B',))          # the pale plant box, as in the aerial view
-M.box(-3.6, 0.4, 2.4, 5.8, RF + 1.4, RF + 1.5, 'coping', skip=())
-VR = random.Random(5)
-for i in range(5):                                                       # the dryers' vents
-    for j in range(3):
-        u, v = 1.6 + i * 2.0 + VR.uniform(-0.3, 0.3), -3.6 + j * 2.6 + VR.uniform(-0.3, 0.3)
-        M.box(u - 0.18, u + 0.18, v - 0.18, v + 0.18, RF, RF + 0.6, 'kit', skip=('B',))
-        M.box(u - 0.3, u + 0.3, v - 0.3, v + 0.3, RF + 0.6, RF + 0.72, 'kit', skip=())
-M.box(-9.0, -7.2, -3.6, -1.8, RF, RF + 1.0, 'kit', skip=('B',))
-M.box(-6.6, -5.4, -4.4, -3.2, RF, RF + 0.8, 'kit', skip=('B',))
+# ---- 2. the low gable roof with its deep eaves ------------------------------------------------
+EZ = WT + 0.15                                   # the eaves' edge
+RZ = EZ + (HV + EAVE) * math.tan(PITCH)          # the ridge, along the middle of the building
+
+
+def roof_z(v):
+    return EZ + (HV + EAVE - abs(v)) * math.tan(PITCH)
+
+
+U0, U1 = -HU - RAKE, HU + RAKE
+for sg in (1, -1):   # the two slopes, front and back
+    ve = sg * (HV + EAVE)
+    pts = [(U0, ve, EZ), (U1, ve, EZ), (U1, 0, RZ), (U0, 0, RZ)]
+    M.poly(pts if sg < 0 else list(reversed(pts)), 'roof')
+    T = 0.22   # its thickness at the edge
+    und = [(U0, ve, EZ - T), (U0, 0, RZ - T), (U1, 0, RZ - T), (U1, ve, EZ - T)]
+    M.poly(und if sg < 0 else list(reversed(und)), 'soffit')
+    # the maroon fascia board along the eaves
+    a, b = (U0, ve), (U1, ve)
+    if sg > 0:
+        M.quad((*b, EZ - T - 0.05), (*a, EZ - T - 0.05), (*a, EZ + 0.03), (*b, EZ + 0.03), 'fascia')
+    else:
+        M.quad((*a, EZ - T - 0.05), (*b, EZ - T - 0.05), (*b, EZ + 0.03), (*a, EZ + 0.03), 'fascia')
+    # the dark red beam ends under the eaves, every 1.2 m
+    n = int((2 * HU) / 1.2)
+    for k in range(n + 1):
+        u = -HU + 0.3 + k * (2 * HU - 0.6) / n
+        v0, v1 = sorted((sg * HV, sg * (HV + EAVE - 0.08)))
+        zt = roof_z(sg * HV) - T
+        M.box(u - 0.08, u + 0.08, v0, v1, zt - 0.28, zt, 'beam', skip=('T',))
+# the rakes' fascia boards and the gable ends (brick, up under the roof)
+for u, sg in ((U0, -1), (U1, 1)):
+    for vs in (1, -1):
+        ve = vs * (HV + EAVE)
+        pts = [(u, ve, EZ - 0.27), (u, 0, RZ - 0.27), (u, 0, RZ + 0.03), (u, ve, EZ + 0.03)]
+        M.poly(pts if (sg * vs) < 0 else list(reversed(pts)), 'fascia')
+    uw = sg * HU
+    tri = [(uw, -HV, WT), (uw, HV, WT), (uw, 0, roof_z(0) - 0.22)]
+    M.poly(tri if sg > 0 else list(reversed(tri)), 'cream')
+# the roof's kit on the back slope: two air-conditioner boxes and the onion vent
+for u in (-4.0, 3.5):
+    v = -HV * 0.45
+    z = roof_z(v)
+    M.box(u - 0.6, u + 0.6, v - 0.5, v + 0.5, z - 0.3, z + 0.8, 'kit', skip=('B',))
+ov, ou = -HV * 0.35, 8.0
+oz = roof_z(ov)
+M.box(ou - 0.08, ou + 0.08, ov - 0.08, ov + 0.08, oz - 0.2, oz + 0.35, 'kit', skip=('B', 'T'))
+M.sphere((ou, ov, oz + 0.62), 0.3, 'kit', rings=5, segs=8)
+M.poly([(ou - 0.08, ov - 0.08, oz + 0.85), (ou + 0.08, ov - 0.08, oz + 0.85), (ou, ov, oz + 1.15)], 'kit')
+M.poly([(ou + 0.08, ov + 0.08, oz + 0.85), (ou - 0.08, ov + 0.08, oz + 0.85), (ou, ov, oz + 1.15)], 'kit')
+
+# ---- 3. the lean-to at the south end, and the planters along the front walk -------------------
+LV0, LV1 = -HV + 0.8, -HV + 4.8
+lg = min(ground_l(-HU - d, v) for d in (0.0, 2.0) for v in (LV0, LV1))
+M.box(-HU - 2.0, -HU, LV0, LV1, lg - 0.3, FL + 2.3, 'leanto', skip=('B', 'T', 'E'))
+M.poly([(-HU, LV0 - 0.15, FL + 2.75), (-HU, LV1 + 0.15, FL + 2.75), (-HU - 2.2, LV1 + 0.15, FL + 2.25), (-HU - 2.2, LV0 - 0.15, FL + 2.25)], 'roof')
+M.poly([(-HU - 2.2, LV0 - 0.15, FL + 2.15), (-HU - 2.2, LV1 + 0.15, FL + 2.15), (-HU, LV1 + 0.15, FL + 2.65), (-HU, LV0 - 0.15, FL + 2.65)], 'soffit')
+bg = ground_l(-HU - 3.0, LV1 + 0.8)
+M.box(-HU - 3.6, -HU - 2.8, LV1 + 0.3, LV1 + 1.3, bg - 0.2, bg + 1.2, 'bin', skip=('B',))
+for s in (1.5, 9.0, 13.5, N.L - 2.0):
+    c = N.at(s, 2.0)
+    pg = ground(*world(c.x, c.y))
+    M.box(c.x - 0.5, c.x + 0.5, c.y - 0.5, c.y + 0.5, pg - 0.2, pg + 0.6, 'planter', skip=('B',))
+    M.sphere((c.x, c.y, pg + 0.95), 0.5, 'shrub', rings=4, segs=7)
 
 # ---- 3. into a Blender mesh, turned to the map: texture positions and painted light --------
 bm = bmesh.new()
@@ -420,7 +479,7 @@ for pts, mat in M.faces:
     f.material_index = keys.index(mat)
 bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.002)
 bm.normal_update()
-TILE = {'brick': (2.7, 2.88), 'stone': (3.0, 1.5), 'trim': (3.0, 3.0), 'slate': (2.4, 2.4),
+TILE = {'brick': (2.7, 2.88), 'stone': (3.0, 1.5), 'trim': (3.0, 3.0), 'slate': (2.4, 2.4), 'shingle': (2.4, 2.4),
         'flat_roof': (6.0, 6.0), 'glass': (2.0, 2.0), 'iron': (2.0, 2.0), 'wood': (1.6, 1.6), 'siding': (2.4, 2.4)}
 for f in bm.faces:
     tile = MATS[keys[f.material_index]][0]

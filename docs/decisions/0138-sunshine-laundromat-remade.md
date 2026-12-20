@@ -2,29 +2,30 @@
 
 ## Context
 
-Sunshine North Laundromat sits on North Grand Avenue, across the parking lot from Cougar Country (decision 0136). On the map it was a plain 6.5 m box. OpenStreetMap's outline is a rectangle of about 23.4 × 12.9 m, turned about 52 degrees so its long front faces Grand Avenue. The aerial view shows:
+Sunshine North Laundromat stands on North Grand Avenue, south of Cougar Country (decision 0136). On the map it was a generic shop built in code. OpenStreetMap's outline is a long rectangle of about 23 × 13 m, its long front onto Grand Avenue.
 
-- a dark flat roof, dotted with small vents (a laundromat's dryers vent through the roof);
-- a pale box on the roof towards its south-west end;
-- a pale wall along its back, where the ground falls away to the creek.
+The look comes from written notes on street-level photos (Street View, July 2025), taken in December 2026. No pictures were saved or committed. The notes describe:
 
-No photo of it could be fetched from the sites this project can reach. Its look is read from the aerial view and from how small laundromats like it are usually built.
+- red-brown brick at both ends and along the base under the windows, and a band of pale grey panels above the windows;
+- a low-pitched gable roof with wide overhanging eaves, a maroon fascia board and dark red beam ends under the eaves, two air-conditioner boxes and a round onion-shaped vent;
+- about six tall glass panes along the front on a low brick wall, and a single glass door with a tall side panel at the right-hand end of the glass;
+- no signboard: SUNSHINE NORTH (arched) over LAUNDROMAT in black capitals on the second window from the left, and OPEN 24 HRS on the next;
+- a small white-sided lean-to at the south end with a blue bin, and big concrete planters with shrubs along the front walk.
 
 ## Decision
 
-- **True shape, built from a script.** `docs/painting/sunshine_laundromat.py` builds the laundromat in Blender, square in its own frame and turned onto the outline. It builds:
-  - pale painted block walls over a darker foot, 4.4 m high;
-  - a band of big windows along the front, so the machines show through, with glass doors in the middle;
-  - a deep yellow fascia along the top of the front, with brown edging, SUNSHINE LAUNDROMAT in brown letters, and a little sun at each end;
-  - a window at its north end, and doors at its south end and back;
-  - the dryers' vent hoods on the back wall;
-  - the parapet and the dark flat roof, with fifteen vents, the pale plant box from the aerial view, and two units.
+- **True shape, built from a script.** `docs/painting/sunshine_laundromat.py` builds the laundromat in Blender, square in its own frame and turned onto the outline.
+- **Matched to the notes.** The model has:
+  - the brick ends and base, the six panes, the door and its side panel, and the grey panel band;
+  - the low gable roof, with its ridge along the building, 1.1 m eaves, the maroon fascia, a row of beam ends front and back, the two air-conditioners and the onion vent;
+  - the black window lettering, painted on the glass with the top line bowed into an arch;
+  - the lean-to, the bin and four planters with shrubs.
 
-  It's about 880 triangles.
-- **The sign lights up after dark.** The letters and the suns use the map's lamp material. About a quarter of the windows stay dark at night, chosen with a fixed seed.
-- **Plain block letters**, as on the other built signs (decisions 0113, 0136).
+  It's about 1,300 triangles.
+- **Every window glows at night.** The laundromat is open 24 hours, so none of its windows go dark.
 
 ## Consequences
 
-- From Grand Avenue it now reads as a cheerful little laundromat, not a grey box.
-- Without a photo, the wall colours, the yellow fascia, the suns and the doors on the other sides are estimates, suggested by its name. If Chris has a photo, the script is quick to change.
+- From Grand Avenue the laundromat now reads as the real one: a low brick building with a shallow roof and deep eaves, its name on the glass.
+- The lettering is small and dark, as on the real windows, so it's easiest to read at night against the lit glass.
+- Still guesses: the back and the ends (the notes describe the front), where the roof units sit, the lean-to's size and the number of planters. The red machines inside don't show, because the map's glass isn't see-through.
