@@ -171,6 +171,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Heald-Abelson Walkway', model: 'models/landmarks/heald_abelson_walkway.glb', x: 862.4, z: 159.93, rotationDegrees: 0 },
   { name: 'Walmart Supercenter', model: 'models/landmarks/walmart_supercenter.glb', x: 134.29, z: 2112.96, rotationDegrees: 0 },
   { name: 'Safeway', model: 'models/landmarks/safeway.glb', x: -62.13, z: 1669.59, rotationDegrees: 0 },
+  { note: 'Grocery Outlet and Harbor Freight Tools', model: 'models/landmarks/grocery_outlet_harbor_freight.glb', x: -200.55, z: 1551.84, rotationDegrees: 0 },
   { name: 'Rosauers', model: 'models/landmarks/rosauers.glb', x: 221.24, z: -930.3, rotationDegrees: 0 },
   { name: 'Village Centre Cinemas', model: 'models/landmarks/village_centre_cinemas.glb', x: 981.26, z: 2066.04, rotationDegrees: 0 },
   { name: 'Planet Fitness', model: 'models/landmarks/planet_fitness.glb', x: -278.83, z: 1958.42, rotationDegrees: 0 },
