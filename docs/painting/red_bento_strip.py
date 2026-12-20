@@ -2,18 +2,19 @@
 # shape, painted in the storybook style.
 #
 # Its outline is OpenStreetMap's: a one-storey row of shops of about 52 m by 39 m, cut into the
-# hill behind it, with two steps in its back wall. Red Bento is the only shop in it that the map
-# names. Its look is read from the aerial view and the outline (no photo of it could be fetched
-# from the sites this project can reach, so the colours and the signs are estimates, as decision
-# 0140 says):
-#   - shop fronts along the north-east side (onto the parking lot and Stadium Way) and the
-#     north-west side (onto the west lot), under a covered walk with a grey-blue metal mansard,
-#     as the grey band along those sides in the aerial view suggests;
-#   - Red Bento in the north corner, with a red sign board and lit letters; the other shops'
-#     names are not in the map, so their sign boards are left plain;
-#   - plain tan walls round the back and the south-east end, the hill rising against them, with
-#     doors and a loading door where the ground is low enough;
+# hill behind it, with two steps in its back wall. Its look follows written notes taken from
+# street-level photos (the front from August 2018, the back from September 2025):
+#   - smooth grey-beige stucco walls with a faint joint line, the parapet stepping up a little at
+#     the ends of the row; the back in grey painted concrete block with a dark grey metal band;
+#   - glass shop fronts in aluminium frames across every unit, each with a glass door, under one
+#     continuous flat blue-grey metal canopy with a row of small white teeth along its top edge,
+#     held up by square grey piers between the units;
+#   - Red Bento in the west end unit: RED BENTO in big red letters on the wall, SUSHI & ASIAN
+#     FUSION in white on a dark band under it with a little white fish, red panels with white
+#     words inside its windows and a red OPEN sign;
+#   - the next unit east: a dark navy badge and NUTRITION in red; one more red sign further east;
 #   - a white flat roof with units dotted about, as in the aerial view.
+# The letters are plain block capitals; the shops' own logos are not copied.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The walls follow the outline's sides, so the
@@ -61,22 +62,27 @@ def ground_l(u, v):
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
 MATS = {  # key: (tile, colour)
-    'wall': ('stone', (0.64, 0.53, 0.38)),            # the tan walls
-    'brick': ('brick', (0.36, 0.19, 0.11)),           # the brick foot under the shop windows
-    'coping': ('trim', (0.78, 0.75, 0.68)),           # the coping, sills and fascia trim
-    'metal': ('slate', (0.15, 0.19, 0.24)),           # the grey-blue metal mansard over the walk
-    'soffit': ('trim', (0.72, 0.7, 0.64)),            # the walk's ceiling
-    'post': ('trim', (0.7, 0.66, 0.58)),              # the walk's posts
+    'wall': ('stone', (0.66, 0.59, 0.47)),             # the smooth grey-beige stucco
+    'brick': ('stone', (0.5, 0.46, 0.39)),            # the stucco foot under the shop windows
+    'block': ('brick', (0.46, 0.46, 0.44)),           # the grey painted block at the back
+    'band': ('iron', (0.2, 0.21, 0.22)),              # the dark grey metal band along the back's top
+    'coping': ('trim', (0.74, 0.71, 0.64)),           # the coping, sills and joint line
+    'canopy': ('iron', (0.3, 0.37, 0.45)),            # the blue-grey metal canopy
+    'teeth': ('trim', (0.9, 0.9, 0.88)),              # the white teeth along its top
+    'soffit': ('trim', (0.66, 0.68, 0.7)),            # its underside
+    'pier': ('stone', (0.46, 0.46, 0.45)),            # the square grey piers
     'walk': ('trim', (0.56, 0.56, 0.54)),             # the concrete walk
     'flat': ('flat_roof', (0.76, 0.76, 0.74)),        # the white flat roof
     'kit': ('iron', (0.55, 0.55, 0.54)),              # the units on the roof
-    'frame': ('iron', (0.12, 0.12, 0.13)),            # the dark shop-window frames
-    'door': ('siding', (0.4, 0.34, 0.26)),            # the back doors
+    'frame': ('iron', (0.55, 0.56, 0.58)),            # the aluminium shop-window frames
+    'door': ('siding', (0.4, 0.4, 0.4)),              # the back doors
     'roller': ('siding', (0.56, 0.56, 0.54)),         # the loading door
-    'board': ('trim', (0.84, 0.8, 0.7)),              # the other shops' plain sign boards
-    'bento': ('trim', (0.48, 0.04, 0.03)),            # Red Bento's red board
-    'letters_lit': ('lamp', (1.0, 0.93, 0.8)),        # its letters, lit after dark
-    'downlight': ('lamp', (1.0, 0.86, 0.62)),         # the lights in the walk's ceiling
+    'dark_band': ('trim', (0.06, 0.06, 0.07)),        # the dark band under RED BENTO
+    'panel_red': ('trim', (0.5, 0.03, 0.02)),         # the red panels inside its windows
+    'navy': ('trim', (0.03, 0.04, 0.14)),             # the round navy badge
+    'red_lit': ('lamp', (0.85, 0.06, 0.04)),          # the red letters, lit after dark
+    'letters_lit': ('lamp', (1.0, 0.97, 0.92)),       # white letters, lit after dark
+    'downlight': ('lamp', (1.0, 0.86, 0.62)),         # the lights under the canopy
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),     # rooms left dark at night
 }
@@ -249,6 +255,9 @@ def door(side, s0, s1, mat, glazed=False):
 
 # ---- the lettering: square block capitals ---------------------------------------------------
 FONT = {
+    '&': ['.XX..', 'X..X.', '.XX..', '.X...', 'X.X.X', 'X..X.', '.XX.X'],
+    'J': ['..XXX', '...X.', '...X.', '...X.', '...X.', 'X..X.', '.XX..'],
+    'P': ['XXXX.', 'X...X', 'X...X', 'XXXX.', 'X....', 'X....', 'X....'],
     'B': ['XXXX.', 'X...X', 'X...X', 'XXXX.', 'X...X', 'X...X', 'XXXX.'],
     'F': ['XXXXX', 'X....', 'X....', 'XXXX.', 'X....', 'X....', 'X....'],
     'L': ['X....', 'X....', 'X....', 'X....', 'X....', 'X....', 'XXXXX'],
@@ -324,11 +333,10 @@ BACK, STEP1, BACK2, STEP2, BACK3, SE, FRONT, NW = SIDES   # the back (in three p
                                                          # the south-east end, the north-east front,
                                                          # the north-west side
 FL = max(ground(*p) for p in (OUT[0], OUT[6], OUT[7]))   # the floor, at the front's highest corner
-SILL = FL + 0.45       # the brick foot's top
+SILL = FL + 0.35       # the stucco foot's top
 HEAD = FL + 2.9        # the shop windows' heads
 CZ = FL + 3.2          # the walk's ceiling
-D = 3.0                # how far the walk reaches out from the wall
-MH = 1.4               # the mansard's height
+D = 2.6                # how far the canopy reaches out from the wall
 WT = FL + 6.0          # the parapet's top
 RF = FL + 5.6          # the flat roof behind it
 
@@ -387,7 +395,7 @@ def shop_fronts(side, cuts, door_at):
         glass_wall(side, s0, m - 1.0, SILL, HEAD, step=1.8)
         glass_wall(side, m + 1.0, s1, SILL, HEAD, step=1.8)
     for c in cuts[1:-1]:                         # the piers between the shops
-        pier(side, c, 0.7, 0.12, ZB, CZ, 'wall')
+        pier(side, c, 0.7, 0.2, ZB, CZ, 'pier')
 
 
 FRONT_CUTS = [0.0, 9.0, 17.0, 25.0, 34.0, 43.0, FRONT.L]
@@ -396,10 +404,13 @@ shop_fronts(FRONT, FRONT_CUTS, [0.5, 0.3, 0.7, 0.5, 0.3, 0.55])
 shop_fronts(NW, NW_CUTS, [0.4, 0.6, 0.5, 0.35])
 
 
-# ---- 3. the covered walk: concrete underfoot, posts, a ceiling with lights, the mansard ---------
+# ---- 3. the walk and the canopy: one flat blue-grey canopy along the whole front, white teeth on top
+CT = CZ + 0.35         # the canopy's top
+
+
 def walk(side, s0, s1, e0, e1, end0=False, end1=False):
-    """The covered walk along a side from s0 to s1 at the wall; e0, e1 are where its outer edge
-    starts and ends (they reach past the wall's ends at a corner, mitred)."""
+    """The walk and the canopy along a side from s0 to s1 at the wall; e0, e1 are where the
+    canopy's outer edge starts and ends (past the wall's ends at a corner)."""
     w0, w1 = side.at(s0), side.at(s1)
     o0, o1 = side.at(e0, D + 0.3), side.at(e1, D + 0.3)
     zt = FL + 0.12
@@ -409,60 +420,68 @@ def walk(side, s0, s1, e0, e1, end0=False, end1=False):
         M.quad((*w0, ZB), (*o0, ZB), (*o0, zt), (*w0, zt), 'walk')
     if end1:
         M.quad((*o1, ZB), (*w1, ZB), (*w1, zt), (*o1, zt), 'walk')
-    # the ceiling, the mansard sloping up and back from its outer edge, and the deck behind it
     c0, c1 = side.at(e0, D), side.at(e1, D)
-    t0 = side.at(e0 + (0.7 if e0 < s0 else 0), D - 0.7)
-    t1 = side.at(e1 - (0.7 if e1 > s1 else 0), D - 0.7)
-    M.quad((*w1, CZ), (*c1, CZ), (*c0, CZ), (*w0, CZ), 'soffit')
-    M.quad((*c0, CZ), (*c1, CZ), (*t1, CZ + MH), (*t0, CZ + MH), 'metal')
-    M.quad((*w0, CZ + MH), (*t0, CZ + MH), (*t1, CZ + MH), (*w1, CZ + MH), 'metal')
-    f0, f1 = side.at(e0, D + 0.05), side.at(e1, D + 0.05)                     # a pale trim below it
-    M.quad((*f0, CZ - 0.25), (*f1, CZ - 0.25), (*f1, CZ + 0.02), (*f0, CZ + 0.02), 'coping')
-    M.quad((*c1, CZ - 0.25), (*c0, CZ - 0.25), (*f0, CZ - 0.25), (*f1, CZ - 0.25), 'coping')
-    for e, at_end, w, c, t in ((e0, end0, w0, c0, t0), (e1, end1, w1, c1, t1)):
-        if at_end:   # the mansard's open end, closed with a sloping cheek
-            if e is e0:
-                M.poly([(*w, CZ), (*c, CZ), (*t, CZ + MH), (*w, CZ + MH)], 'metal')
-            else:
-                M.poly([(*w, CZ + MH), (*t, CZ + MH), (*c, CZ), (*w, CZ)], 'metal')
-    # the posts along its outer edge, and the lights in its ceiling
-    n = max(1, round((e1 - e0) / 4.4))
-    for k in range(n + 1):
-        s = e0 + (e1 - e0) * k / n
-        s = min(max(s, e0 + 0.3), e1 - 0.3)
-        a = side.at(s, D - 0.3)
-        M.box(a.x - 0.14, a.x + 0.14, a.y - 0.14, a.y + 0.14, FL + 0.12, CZ, 'post', skip=('T', 'B'))
+    M.quad((*w1, CZ), (*c1, CZ), (*c0, CZ), (*w0, CZ), 'soffit')            # its underside
+    M.quad((*w0, CT), (*c0, CT), (*c1, CT), (*w1, CT), 'canopy')            # its top
+    M.quad((*c0, CZ), (*c1, CZ), (*c1, CT), (*c0, CT), 'canopy')            # its fascia
+    for e, at_end, w, c in ((e0, end0, w0, c0), (e1, end1, w1, c1)):
+        if at_end:
+            q = [(*w, CZ), (*c, CZ), (*c, CT), (*w, CT)]
+            M.quad(*(q if e is e1 else q[::-1]), 'canopy')
+    # the row of small white teeth along its top edge
+    n = int((e1 - e0) / 0.55)
     for k in range(n):
-        s = e0 + (e1 - e0) * (k + 0.5) / n
-        if s < s0 + 0.5 or s > s1 - 0.5:
-            continue
-        p, q, r, u = side.at(s - 0.2, 1.3), side.at(s + 0.2, 1.3), side.at(s + 0.2, 1.7), side.at(s - 0.2, 1.7)
+        sa, sb = e0 + (e1 - e0) * k / n, e0 + (e1 - e0) * (k + 1) / n
+        a, b, m = side.at(sa, D + 0.01), side.at(sb, D + 0.01), side.at((sa + sb) / 2, D + 0.01)
+        M.poly([(*a, CT), (*b, CT), (*m, CT + 0.26)], 'teeth')
+        M.poly([(*b, CT), (*a, CT), (*m, CT + 0.26)], 'teeth')
+    # the lights under it
+    for k in range(int((s1 - s0) / 4.4)):
+        s = s0 + 2.2 + 4.4 * k
+        p, q, r, u = side.at(s - 0.2, 1.1), side.at(s + 0.2, 1.1), side.at(s + 0.2, 1.5), side.at(s - 0.2, 1.5)
         M.quad((*u, CZ - 0.02), (*r, CZ - 0.02), (*q, CZ - 0.02), (*p, CZ - 0.02), 'downlight')
 
 
 walk(FRONT, 0.0, FRONT.L, -0.3, FRONT.L + D, end0=True)       # it turns the north corner
 walk(NW, 0.0, NW.L, -D, NW.L + 0.3, end1=True)
+for sd, cuts in ((FRONT, FRONT_CUTS), (NW, NW_CUTS)):          # the faint joint line in the stucco
+    a, b = sd.at(0, 0.02), sd.at(sd.L, 0.02)
+    M.quad((*a, WT - 1.0), (*b, WT - 1.0), (*b, WT - 0.96), (*a, WT - 0.96), 'coping')
 
+# Red Bento, in the west end unit: RED BENTO in big red letters, SUSHI & ASIAN FUSION in white on a
+# dark band under it with a little white fish, red panels with white words inside the windows and
+# a red OPEN sign
+c0, c1 = FRONT_CUTS[-2], FRONT_CUTS[-1]
+rb = (c0 + c1) / 2
+letters(FRONT, rb, 0.06, CT + 1.75, 'RED BENTO', 0.13, 'red_lit')
+a, b = FRONT.at(rb - 3.4, 0.04), FRONT.at(rb + 3.4, 0.04)
+M.quad((*a, CT + 0.62), (*b, CT + 0.62), (*b, CT + 1.08), (*a, CT + 1.08), 'dark_band')
+letters(FRONT, rb + 0.35, 0.06, CT + 0.85, 'SUSHI & ASIAN FUSION', 0.045, 'letters_lit')
+fx = rb - 2.95                                     # the fish: a diamond body and a tail
+f = [FRONT.at(fx - 0.22, 0.06), FRONT.at(fx, 0.06), FRONT.at(fx + 0.22, 0.06), FRONT.at(fx + 0.34, 0.06)]
+M.poly([(*f[0], CT + 0.85), (*f[1], CT + 0.75), (*f[2], CT + 0.85), (*f[1], CT + 0.95)], 'letters_lit')
+M.poly([(*f[2], CT + 0.85), (*f[3], CT + 0.77), (*f[3], CT + 0.93)], 'letters_lit')
+for k, (s0_, s1_) in enumerate(((c0 + 0.6, c0 + 2.2), (c1 - 2.2, c1 - 0.6))):
+    a, b = FRONT.at(s0_, -0.03), FRONT.at(s1_, -0.03)
+    M.quad((*a, HEAD - 0.75), (*b, HEAD - 0.75), (*b, HEAD - 0.15), (*a, HEAD - 0.15), 'panel_red')
+    letters(FRONT, (s0_ + s1_) / 2, -0.02, HEAD - 0.45, 'JAPANESE' if k == 0 else 'SUSHI', 0.028, 'letters_lit')
+letters(FRONT, c0 + 1.4, -0.02, SILL + 1.1, 'OPEN', 0.05, 'red_lit')
 
-def sign_board(side, s0, s1, mat):
-    """A sign board standing on the mansard's face over a shop."""
-    rbox(side, s0, s1, -(D + 0.08), -(D - 0.25), CZ + 0.12, CZ + 1.12, mat)
-
-
-for sd, cuts in ((FRONT, FRONT_CUTS), (NW, NW_CUTS)):
-    for k, (c0, c1) in enumerate(zip(cuts, cuts[1:])):
-        if sd is FRONT and k == len(cuts) - 2:
-            continue                                       # Red Bento's, below
-        m, half = (c0 + c1) / 2, min(2.6, (c1 - c0) / 2 - 1.0)
-        sign_board(sd, m - half, m + half, 'board')
-# Red Bento, in the north corner: a red board with warm lit letters
-rb = (FRONT_CUTS[-2] + FRONT_CUTS[-1]) / 2
-sign_board(FRONT, rb - 3.6, rb + 3.6, 'bento')
-letters(FRONT, rb, D + 0.11, CZ + 0.62, 'RED BENTO', 0.1, 'letters_lit', tip=0.05)
+# the next unit east: a round navy badge with a white ring, and NUTRITION in red
+c0, c1 = FRONT_CUTS[-3], FRONT_CUTS[-2]
+m = (c0 + c1) / 2
+bx = m - 3.0
+for r_, mat, out in ((0.55, 'navy', 0.05), (0.38, 'letters_lit', 0.06), (0.3, 'navy', 0.07)):
+    M.poly([(*FRONT.at(bx + r_ * math.cos(2 * math.pi * k / 12), out), CT + 1.4 + r_ * math.sin(2 * math.pi * k / 12))
+            for k in range(12)], mat)
+letters(FRONT, m + 0.6, 0.06, CT + 1.4, 'NUTRITION', 0.09, 'red_lit')
+# one more red sign further east, too far off in the photos to read: a plain red board
+m = (FRONT_CUTS[2] + FRONT_CUTS[3]) / 2
+rbox(FRONT, m - 2.2, m + 2.2, -0.12, 0.0, CT + 1.0, CT + 1.8, 'panel_red')
 
 # ---- 4. the back and the south-east end: plain walls, the hill against them --------------------
 for sd in (BACK, STEP1, BACK2, STEP2, BACK3):
-    wall(sd.a, sd.b, ZB, WT, 'wall')
+    wall(sd.a, sd.b, ZB, WT, 'block')
 # the south-east end: a loading door and two back doors near its low (front) end
 SE_HOLES = [(21.0, 22.0, FL, FL + 2.25), (26.0, 27.0, FL, FL + 2.25), (30.5, 34.0, FL, FL + 3.4)]
 edges = sorted({0.0, SE.L} | {h[0] for h in SE_HOLES} | {h[1] for h in SE_HOLES})
@@ -470,9 +489,9 @@ for s0, s1 in zip(edges, edges[1:]):
     hole = next((h for h in SE_HOLES if h[0] <= s0 + 1e-6 and h[1] >= s1 - 1e-6), None)
     a, b = SE.at(s0), SE.at(s1)
     if hole:
-        wall(a, b, hole[3], WT, 'wall')
+        wall(a, b, hole[3], WT, 'block')
     else:
-        wall(a, b, ZB, WT, 'wall')
+        wall(a, b, ZB, WT, 'block')
 for s0, s1, z0, z1 in SE_HOLES:
     if z1 - z0 > 3:   # the loading door: a roller door with its ribs, and a concrete apron
         a, b = SE.at(s0, -0.1), SE.at(s1, -0.1)
@@ -492,12 +511,12 @@ for s0, s1, z0, z1 in SE_HOLES:
         door(SE, s0, s1, 'door')
         p, q = SE.at(s0 - 0.3, 0.0), SE.at(s1 + 0.3, 0.0)           # a little hood over it
         P, Q = SE.at(s0 - 0.3, 0.8), SE.at(s1 + 0.3, 0.8)
-        M.quad((*p, FL + 2.75), (*q, FL + 2.75), (*Q, FL + 2.55), (*P, FL + 2.55), 'metal')
+        M.quad((*p, FL + 2.75), (*q, FL + 2.75), (*Q, FL + 2.55), (*P, FL + 2.55), 'band')
         M.quad((*P, FL + 2.48), (*Q, FL + 2.48), (*q, FL + 2.48), (*p, FL + 2.48), 'soffit')
-        M.quad((*P, FL + 2.48), (*Q, FL + 2.48), (*Q, FL + 2.55), (*P, FL + 2.55), 'metal')
+        M.quad((*P, FL + 2.48), (*Q, FL + 2.48), (*Q, FL + 2.55), (*P, FL + 2.55), 'band')
 # the parapet's coping round the back and the south-east end, a band proud of the wall
 for sd in (BACK, STEP1, BACK2, STEP2, BACK3, SE):
-    band(sd.a, sd.b, WT - 0.3, WT, 0.08, 'coping', ends=False)
+    band(sd.a, sd.b, WT - 0.5, WT, 0.08, 'band', ends=False)
 # downpipes down the back
 for sd, s in ((BACK, 8.0), (BACK, 18.0), (BACK2, 9.0), (SE, 6.0), (SE, 18.0), (SE, 36.0)):
     a = sd.at(s, 0.12)
@@ -511,6 +530,11 @@ for i in range(len(OUT)):
     M.quad((*a, WT), (*b, WT), (*c, WT), (*d, WT), 'coping')
     M.quad((*d, WT), (*c, WT), (*c, RF), (*d, RF), 'wall')
 flat(IN, RF, 'flat')
+# the parapet steps up a little at the ends of the row: a raised block at each end of the front
+for s0_, s1_ in ((0.0, 5.0), (FRONT.L - 6.0, FRONT.L)):
+    rbox(FRONT, s0_, s1_, -0.06, 0.3, WT, WT + 0.6, 'wall')
+    a, b = FRONT.at(s0_, 0.1), FRONT.at(s1_, 0.1)
+    rbox(FRONT, s0_ - 0.05, s1_ + 0.05, -0.1, 0.35, WT + 0.6, WT + 0.72, 'coping')
 # the seams between the roof's sections, and the units dotted over it, as in the aerial view
 rbox(FRONT, 22.0, 22.4, 1.0, 37.0, RF, RF + 0.15, 'coping')
 rbox(NW, 1.0, 26.0, 21.0, 21.4, RF, RF + 0.15, 'coping')
@@ -559,7 +583,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):
