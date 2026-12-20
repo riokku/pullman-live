@@ -497,3 +497,115 @@ Street View: July 2025.
 - **Distinctive:** the rusty steel truss railway bridge right beside Heros N Sports; red cable
   spools used as outdoor tables. A green-roofed red-brick former railway depot is up the street.
 - **Status:** both open.
+
+## Group 5: Bishop Boulevard area
+
+### WSECU on SE Brelsford Dr (#461)
+
+Google lists it at 405 SE Bishop Blvd; the building sits on the corner of Brelsford Dr, and Street
+View labels the spot 405 Brelsford Dr. Street View: July 2025 (from Brelsford Dr).
+
+- **Signs**
+  - Front wall: a green box sign with "WSECU" in white block capitals, high on the wall facing
+    Brelsford Dr.
+  - A smaller green sign with white letters on the entry porch at the right.
+- **Walls:** tan-beige horizontal lap siding with white trim, over a stacked stone base; square
+  stacked-stone pillars hold up the entry porch.
+- **Roof:** flat main roof with a plain edge; the entry porch has its own pitched roof of brown
+  standing-seam metal.
+- **Awnings and canopies:** brown standing-seam metal shed awnings on dark brackets over each
+  window. Google notes a drive-through, which was not in view.
+- **Doors and windows:** punched windows in pairs, with dark frames; a glass entry under the
+  porch at the right-hand corner.
+- **Distinctive:** neat landscaping with shrubs, a lawn and gravel beds along the street.
+- **Status:** open.
+
+### Dollar Tree and Pets Are People Too (#462)
+
+Both at 1670 S Grand Ave, in the Wheatland Shopping Center (the strip mall by Bishop Blvd).
+Street View: July 2023 (from the parking lot); the newest photo here.
+
+- **Signs**
+  - Dollar Tree: "DOLLAR TREE" in green slanted block capitals mounted on the white fascia.
+  - Pets Are People Too, next door to the left: a long dark charcoal panel on the white fascia,
+    with "PETS" in gold serif capitals, then "are people too" in gold serif lower case. Between
+    the two words stands a tall grey cut-out of a sitting animal seen from the side.
+- **Walls:** white stucco fascia with two thin maroon stripes, one near the top and one along the
+  bottom edge; darker brown panels where the storefronts end.
+- **Roof:** flat. A section of terracotta-tile mansard roof caps the next part of the centre to
+  the right of Dollar Tree.
+- **Awnings and canopies:** the fascia overhangs a covered walkway along the shop fronts, held up
+  by square columns clad in dark ribbed block.
+- **Doors and windows:** full glass storefronts set back behind the columns, with glass doors.
+- **Status:** both open.
+
+### Sunset Mart (#471)
+
+Pullman Chevron Sunset Mart, 1455 SE Bishop Blvd, at the north end of Bishop Blvd near E Main.
+Street View: July 2025.
+
+- **Signs**
+  - Front gable: "Sunset" in blue script with a thin red outline, in front of a red half-sun arc;
+    "MARTS" in red block capitals underneath.
+  - Pole sign by Bishop Blvd: a tall grey frame. At the top, a white panel with "Chevron" in blue
+    letters and the blue-and-red chevron badge; under it, blue panels reading "TECHRON",
+    "Gasoline Self Serve" with an LED price, and "ATM"; a small Sunset Marts badge at the bottom.
+  - Fuel canopy: "Chevron" in white letters on the blue fascia.
+  - "1455" over the door; a white "ICE" freezer by the wall.
+- **Walls:** cream-white stucco over a tan split-face block base, with a red stripe and a blue
+  stripe running round under the roof edge.
+- **Roof:** green standing-seam metal roof, hipped, with a tall white gable at the entry that
+  rises above it and has its own green metal edge.
+- **Awnings and canopies:** a separate fuel canopy with a blue fascia, white top and bottom
+  edges and a red strip at the end, on white columns over the pumps.
+- **Doors and windows:** glass double doors in the gable front under a blue band; a row of large
+  windows along the side.
+- **Distinctive:** picnic tables and rental scooters on the corner; a row of yellow-railed vacuum
+  stands beside the lot; a small car-wash building behind the canopy; a basalt rock cut across
+  the road.
+- **Status:** open.
+
+### Imported Car Service and Green Nugget (#475)
+
+Imported Car Services, 1315 SE Bishop Blvd, on the west side of Bishop Blvd; The Green Nugget
+(the name Google uses), 1340 SE Bishop Blvd, across the road by the railway crossing. Street View:
+July 2025 (Imported Car Services) and September 2025 (Green Nugget).
+
+- **Signs**
+  - Imported Car Services: a small white oval sign with a dark rim over the office door, with
+    "IMPORTED CAR SERVICE" in black block capitals.
+  - The Green Nugget: a white board along the roof edge over the front, with "The" small and
+    "Green Nugget" in dark serif script.
+- **Walls:** Imported Car Services is tan horizontal siding with brown trim. The Green Nugget is
+  dark charcoal grey siding with white window trim.
+- **Roof:** both have low gable roofs with grey shingles.
+- **Awnings and canopies:** none on either.
+- **Doors and windows:** Imported Car Services has one large picture window and a glass office
+  door at the left, then a row of white roll-up garage doors with window strips, in brown
+  frames. The Green Nugget has a grey front door with a small window, two narrow white-framed
+  windows on the left and one wider frosted window on the right.
+- **Distinctive:** a railway level crossing with crossbuck signs just east of Imported Car
+  Services.
+- **Status:** both open.
+
+### Paradise Creek Brewery Trailside Taproom on SE Riverview St (#463)
+
+Trailside Taproom by Paradise Creek Brewery, 505 SE Riverview St (suite C), beside the rail
+trail. Street View: July 2025.
+
+- **Signs**
+  - A big mural across the light-blue block wall: "BREWERY" in huge black block capitals with a
+    hooked black arrow at the end pointing down to the door, above a painted Palouse landscape
+    of golden rolling hills over rows of green crops.
+  - Beside the door, a small wood-look plaque shaped like a cut-out of the state, reading
+    "Paradise Creek" in dark serif letters with "Trailside Taproom" smaller underneath.
+  - A grey banner on the fence with pink capitals ("GO COUGGS!" when photographed).
+- **Walls:** painted concrete block, sky blue above and covered by the mural below; the
+  neighbouring units along the same building are plain grey with roll-up doors.
+- **Roof:** flat, with a dark edge strip; floodlights along the top of the wall.
+- **Awnings and canopies:** none; strings of café lights are hung over the patio.
+- **Doors and windows:** a green door with a window, a small wood-framed window, and a glass
+  roll-up garage door at the right, plus a dark side door.
+- **Distinctive:** a fenced patio with a weathered board fence on a rounded-stone base, picnic
+  tables and a cable-spool table; dog water bowls by the wall.
+- **Status:** open.
