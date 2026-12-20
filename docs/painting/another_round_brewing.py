@@ -1,23 +1,29 @@
 # Builds Another Round Brewing's building on North Grand Avenue for Pullman Live (decision 0139):
-# its true shape, painted in the storybook style.
+# its true shape, painted in the storybook style and matched to street-level notes.
 #
 # Its outline is OpenStreetMap's: a long block of about 54 m along Grand Avenue, its back wider at
-# the south-west end, with a step in the back wall. Its look is read from the aerial view (no photo
-# of its own was to hand, so the colours and the sign are estimates, as decision 0139 says):
-#   - one tall storey, its front onto Grand Avenue (south-east) and its south-west end onto the
-#     parking lot: cream piers between tall shop windows with transoms over them, a cream cornice,
-#     and the brewery's entrance under a canopy with ANOTHER ROUND BREWING over it;
-#   - a dark green metal band sloping round the top of its back and north-east end, as the aerial
-#     view shows;
-#   - a white flat roof with a long skylight near the front and units dotted about, as in the
-#     aerial view.
+# the south-west end, with a step in the back wall. Its look follows written notes taken from
+# street-level photos (July 2025), with the back read from the aerial view:
+#   - one tall storey with a flat roof behind a simple stucco parapet and a thin cornice line;
+#   - tan stucco walls divided by red brick pilasters with stepped brick caps; the north (right-
+#     hand) end a full red brick section with a soldier-course cornice and two small wall lamps;
+#   - big dark punched windows between the pilasters; the brewery's four bays with its door on the
+#     left and three dark forest-green shed awnings, the right one wider;
+#   - ANOTHER ROUND BREWING CO. in black capitals on a long white board with a thin black border,
+#     high on the stucco; LOCAL CRAFT BEER in white across the big right-hand window, and a round
+#     white badge on a left window;
+#   - a little patio of black bistro tables, beds of red bark with purple-leaved shrubs, and a
+#     yellow FOR LEASE sign on posts;
+#   - a dark green metal band sloping round the top of its back and north-east end, and a white
+#     flat roof with a long skylight and units, as in the aerial view.
+# The letters are plain block capitals standing in for the sign's serif ones.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The walls follow the outline's sides, so the
 # building is built straight in the map's frame.
 #
 # Materials: tiles of the shared painted sheet ('..._paint_<tile>') with the painted light in the
-# vertex colours, windows that glow at night and a sign that lights up ('..._lamp').
+# vertex colours, windows that glow at night and lamps that light up ('..._lamp').
 #
 # usage: python -I another_round_brewing.py <ground.json> <out.blend> <out.glb>
 #   ground.json from node tools/landmark-footprint.mjs --at 85.2,-566.7 --grid 5 --json
@@ -56,23 +62,31 @@ def ground_l(u, v):
 
 
 # ---- colours (linear) and materials -------------------------------------------------------
-GLASS = (0.06, 0.16, 0.2)
+GLASS = (0.045, 0.12, 0.19)          # big dark windows (still blue enough to glow at night)
 GREEN = (0.03, 0.11, 0.08)
+FOREST = (0.03, 0.14, 0.06)          # the forest-green awnings
 MATS = {  # key: (tile, colour)
-    'cream': ('stone', (0.72, 0.64, 0.5)),            # the cream walls and piers
-    'brick': ('brick', (0.34, 0.16, 0.09)),           # the brick foot
-    'coping': ('trim', (0.78, 0.74, 0.66)),           # the cornice, sills and coping
+    'cream': ('stone', (0.94, 0.76, 0.5)),            # the tan stucco walls
+    'brick': ('brick', (0.46, 0.14, 0.08)),           # the red brick pilasters, foot and north end
+    'coping': ('trim', (0.8, 0.74, 0.62)),            # the cornice line, sills and coping
     'metal': ('slate', GREEN),                        # the dark green metal band round the back
     'flat': ('flat_roof', (0.74, 0.74, 0.72)),        # the white flat roof
     'kit': ('iron', (0.55, 0.55, 0.54)),              # the units on the roof
     'sky': ('glass', (0.08, 0.14, 0.16)),             # the long skylight
-    'frame': ('iron', (0.1, 0.09, 0.09)),             # the dark window frames
+    'frame': ('iron', (0.06, 0.06, 0.06)),            # the dark window frames
     'door': ('siding', (0.12, 0.2, 0.15)),            # the back doors, painted green
-    'awning': ('trim', GREEN),                        # the canopy over the entrance
-    'letters_lit': ('lamp', (0.95, 0.8, 0.45)),       # the sign's warm letters, lit after dark
-    'board': ('trim', GREEN),                         # the dark green board behind them
+    'awning': ('trim', FOREST),                       # the fabric shed awnings
+    'board': ('trim', (0.88, 0.88, 0.86)),            # the long white sign board, and the badge
+    'ink': ('trim', (0.03, 0.03, 0.03)),              # black letters and the board's thin border
+    'paint': ('trim', (0.92, 0.92, 0.9)),             # white lettering on the glass
+    'lease': ('trim', (0.85, 0.6, 0.05)),             # the yellow FOR LEASE sign
+    'post': ('iron', (0.3, 0.3, 0.3)),                # its posts
+    'bark': ('stone', (0.36, 0.12, 0.06)),            # the red bark mulch in the beds
+    'purple': ('trim', (0.26, 0.06, 0.18)),           # the purple-leaved shrubs
+    'bistro': ('iron', (0.04, 0.04, 0.04)),           # the black bistro tables and chairs
+    'lamp': ('lamp', (0.98, 0.85, 0.55)),             # the wall lamps, lit after dark
     'glass': ('glass', GLASS),
-    'glass_dark': ('glass', (0.035, 0.09, 0.11)),     # rooms left dark at night
+    'glass_dark': ('glass', (0.025, 0.06, 0.07)),     # rooms left dark at night
 }
 # ---- the mesh builder (in the hall's own frame) -------------------------------------------
 class Mesh:
@@ -262,6 +276,8 @@ FONT = {
     'U': ['X...X', 'X...X', 'X...X', 'X...X', 'X...X', 'X...X', '.XXX.'],
     'V': ['X...X', 'X...X', 'X...X', 'X...X', '.X.X.', '.X.X.', '..X..'],
     'W': ['X...X', 'X...X', 'X...X', 'X.X.X', 'X.X.X', 'XX.XX', 'X...X'],
+    'K': ['X...X', 'X..X.', 'X.X..', 'XX...', 'X.X..', 'X..X.', 'X...X'],
+    '.': ['.....', '.....', '.....', '.....', '.....', '.....', '..X..'],
     'Y': ['X...X', 'X...X', '.X.X.', '..X..', '..X..', '..X..', '..X..'],
 }
 
@@ -317,11 +333,10 @@ BACK, STEP, BACK2, LOT, FRONT, NE = SIDES       # the back, the step in it, the 
                                                 # end, the lot end, the Grand Avenue front, the north-east end
 FL = max(ground(*p) for p in OUT)               # the floor, at the highest corner
 SILL = FL + 0.5        # the brick foot's top
-HEAD = FL + 3.2        # the shop windows' heads
-TR0, TR1 = FL + 3.45, FL + 4.6                  # the transoms over them
+HEAD = FL + 3.4        # the big windows' heads
 WT = FL + 7.0          # the parapet's top
 RF = FL + 6.6          # the flat roof behind it
-CB = FL + 6.0          # the cornice's foot on the front and the lot end
+CB = FL + 6.2          # the thin cornice line on the front and the lot end
 
 
 def inset(poly, d):
@@ -356,60 +371,126 @@ def rbox(side, s0, s1, d0, d1, z0, z1, mat):
         M.quad((*b, z0), (*a, z0), (*a, z1), (*b, z1), mat)
 
 
-# ---- 2. the shop fronts: Grand Avenue and the lot end ------------------------------------------
-def shop_front(side, bays, door_bays=(), pier_w=0.8):
-    """Cream piers between tall shop windows with transoms, over a brick foot; glass doors in
-    the bays named in door_bays."""
-    w = side.L / bays
-    holes, gaps = [], []
+# ---- 2. the stucco fronts: Grand Avenue and the lot end ---------------------------------------
+PW = 0.7                                         # the brick pilasters' width
+BRICK_END = 9.6                                  # the full brick section at the north end of the front
+
+
+def pilaster(side, s, w=PW):
+    """A red brick pilaster standing proud of the stucco, with a stepped brick cap above the parapet."""
+    s = min(max(s, w / 2), side.L - w / 2)
+    pier(side, s, w, 0.2, ZB, WT - 0.35, 'brick')
+    pier(side, s, w + 0.2, 0.3, WT - 0.35, WT, 'brick')
+    pier(side, s, w - 0.1, 0.22, WT, WT + 0.3, 'brick')
+
+
+def stucco_front(side, s_end, bays, door_at=None):
+    """Tan stucco from 0 to s_end, divided into bays by brick pilasters, with a big dark window in
+    each bay (and a door at the left of the bay door_at names). Returns the bays' (s0, s1)."""
+    w = s_end / bays
+    holes, gaps, spans = [], [], []
     for k in range(bays):
-        s0, s1 = k * w + pier_w / 2, (k + 1) * w - pier_w / 2
-        if k in door_bays:
-            holes.append((s0, s1, FL, HEAD))
-            gaps.append((s0, s1))
+        s0, s1 = k * w + PW / 2 + 0.35, (k + 1) * w - PW / 2 - 0.35
+        spans.append((s0, s1))
+        if k == door_at:
+            holes += [(s0, s0 + 1.8, FL, HEAD), (s0 + 2.0, s1, SILL, HEAD)]
+            gaps.append((s0, s0 + 1.8))
         else:
             holes.append((s0, s1, SILL, HEAD))
-        holes.append((s0, s1, TR0, TR1))
     brick_foot(side, gaps=gaps)
     openings_wall(side, holes)
-    for k in range(bays):
-        s0, s1 = k * w + pier_w / 2, (k + 1) * w - pier_w / 2
-        if k in door_bays:
-            m = (s0 + s1) / 2
-            door(side, m - 1.0, m + 1.0, 'glass', glazed=True)
-            for a, b in ((s0, m - 1.0), (m + 1.0, s1)):
-                if b - a > 0.3:
-                    glass_wall(side, a, b, FL, HEAD, step=2.0)
-            p, q = side.at(m - 1.0, -0.05), side.at(m + 1.0, -0.05)
+    for k, (s0, s1) in enumerate(spans):
+        if k == door_at:
+            door(side, s0, s0 + 1.8, 'glass', glazed=True)
+            p, q = side.at(s0, -0.05), side.at(s0 + 1.8, -0.05)
             M.quad((*p, FL + 2.25), (*q, FL + 2.25), (*q, HEAD), (*p, HEAD), lit())
+            glass_wall(side, s0 + 2.0, s1, SILL, HEAD, step=2.4)
         else:
-            glass_wall(side, s0, s1, SILL, HEAD, step=1.6)
-        glass_wall(side, s0, s1, TR0, TR1, step=1.6)
-    for k in range(bays + 1):                     # the piers stand a little proud of the wall
-        s = min(max(k * w, 0.25), side.L - 0.25)
-        pier(side, s, pier_w * (0.6 if k in (0, bays) else 1.0), 0.18, ZB, CB, 'cream')
-    band(side.at(-0.3), side.at(side.L + 0.3), CB, CB + 0.35, 0.3, 'coping')      # the cornice
-    band(side.at(-0.2), side.at(side.L + 0.2), WT - 0.2, WT, 0.12, 'coping')      # the coping
+            glass_wall(side, s0, s1, SILL, HEAD, step=2.4)
+    for k in range(bays + 1):
+        pilaster(side, k * w)
+    band(side.at(0), side.at(s_end), CB, CB + 0.14, 0.08, 'coping', ends=False)     # the thin cornice line
+    return spans
 
 
-ENTRY = 4                                          # the bay with the brewery's doors
-shop_front(FRONT, 12, door_bays=(ENTRY, 9))
-shop_front(LOT, 6, door_bays=(2,))
-# the canopy over the brewery's doors, and its sign: a dark green board with warm lit letters
-w = FRONT.L / 12
-c0, c1 = ENTRY * w - 0.6, (ENTRY + 1) * w + 0.6
-a, b, A, B = FRONT.at(c0, 0.2), FRONT.at(c1, 0.2), FRONT.at(c0, 2.2), FRONT.at(c1, 2.2)
-zc = FL + 3.3
-M.quad((*a, zc + 0.35), (*A, zc + 0.2), (*B, zc + 0.2), (*b, zc + 0.35), 'awning')
-M.quad((*b, zc), (*B, zc), (*A, zc), (*a, zc), 'coping')
-M.quad((*A, zc), (*B, zc), (*B, zc + 0.2), (*A, zc + 0.2), 'awning')
-M.quad((*a, zc), (*A, zc), (*A, zc + 0.2), (*a, zc + 0.35), 'awning')
-M.quad((*B, zc), (*b, zc), (*b, zc + 0.35), (*B, zc + 0.2), 'awning')
-sm = (ENTRY + 0.5) * w
-bz0, bz1 = TR1 + 0.15, CB - 0.1
-p, q = FRONT.at(sm - 7.2, 0.2), FRONT.at(sm + 7.2, 0.2)
-M.quad((*p, bz0), (*q, bz0), (*q, bz1), (*p, bz1), 'board')
-letters(FRONT, sm, 0.23, (bz0 + bz1) / 2, 'ANOTHER ROUND BREWING', 0.1, 'letters_lit', tip=0.08)
+def shed_awning(side, s0, s1, z, out=1.3, drop=0.55):
+    """A fabric shed awning sloping out from the wall at z, with a short valance."""
+    a, b, A, B = side.at(s0, 0.02), side.at(s1, 0.02), side.at(s0, out), side.at(s1, out)
+    M.quad((*a, z), (*A, z - drop), (*B, z - drop), (*b, z), 'awning')
+    M.quad((*b, z - 0.02), (*B, z - drop - 0.02), (*A, z - drop - 0.02), (*a, z - 0.02), 'awning')
+    M.quad((*A, z - drop - 0.28), (*B, z - drop - 0.28), (*B, z - drop), (*A, z - drop), 'awning')
+    M.poly([(*a, z), (*A, z - drop - 0.28), (*A, z - drop)], 'awning')
+    M.poly([(*b, z), (*B, z - drop), (*B, z - drop - 0.28)], 'awning')
+
+
+# the Grand Avenue front: eight stucco bays, the brewery in bays 2 to 5, then the brick north end
+BAYS = stucco_front(FRONT, FRONT.L - BRICK_END, 8, door_at=2)
+# the full brick section at the north end, its soldier-course cornice and two wall lamps
+be0 = FRONT.L - BRICK_END
+p, q = FRONT.at(be0, 0.04), FRONT.at(FRONT.L, 0.04)
+M.quad((*p, ZB), (*q, ZB), (*q, WT), (*p, WT), 'brick')
+band(FRONT.at(be0 + 0.4), FRONT.at(FRONT.L), WT - 0.75, WT - 0.4, 0.14, 'brick')
+for s_ in (be0 + 3.0, FRONT.L - 2.6):
+    c = FRONT.at(s_, 0.04)
+    M.box(c.x - 0.12, c.x + 0.12, c.y - 0.12, c.y + 0.12, FL + 2.7, FL + 3.1, 'lamp')
+# the brewery's three forest-green awnings: over the door bay, the next, and a wider one over two
+zA = HEAD + 0.55
+shed_awning(FRONT, BAYS[2][0] - 0.2, BAYS[2][1] + 0.2, zA)
+shed_awning(FRONT, BAYS[3][0] - 0.2, BAYS[3][1] + 0.2, zA)
+shed_awning(FRONT, BAYS[4][0] - 0.2, BAYS[5][1] + 0.2, zA)
+# its sign: black capitals on a long white board with a thin black border, high on the stucco
+sm = (BAYS[2][0] + BAYS[5][1]) / 2
+bz0, bz1 = FL + 4.5, FL + 5.6
+for (o, d, mat) in ((0.22, 0.0, 'ink'), (0.24, 0.07, 'board')):
+    p, q = FRONT.at(sm - 8.4 + d, o), FRONT.at(sm + 8.4 - d, o)
+    M.quad((*p, bz0 + d), (*q, bz0 + d), (*q, bz1 - d), (*p, bz1 - d), mat)
+for s0_, s1_ in ((sm - 8.4, sm + 8.4),):   # the board's ends, back to the wall
+    for ss, sg in ((s0_, 1), (s1_, -1)):
+        p, q = FRONT.at(ss, 0.0), FRONT.at(ss, 0.22)
+        pts = [(*p, bz0), (*q, bz0), (*q, bz1), (*p, bz1)]
+        M.poly(pts if sg > 0 else list(reversed(pts)), 'ink')
+letters(FRONT, sm, 0.26, (bz0 + bz1) / 2, 'ANOTHER ROUND BREWING CO.', 0.105, 'ink')
+# LOCAL CRAFT BEER in white across the big right-hand window, and the round badge on a left one
+letters(FRONT, (BAYS[5][0] + BAYS[5][1]) / 2, -0.03, FL + 2.3, 'LOCAL CRAFT BEER', 0.042, 'paint')
+bc = FRONT.at((BAYS[3][0] + BAYS[3][1]) / 2, -0.03)
+for k in range(14):
+    t0, t1 = 2 * math.pi * k / 14, 2 * math.pi * (k + 1) / 14
+    for r0, r1, mat in ((0.0, 0.32, 'board'), (0.32, 0.38, 'ink'), (0.38, 0.46, 'board')):
+        ring = [(r0, t0), (r1, t0), (r1, t1), (r0, t1)] if r0 else [(0, 0), (r1, t0), (r1, t1)]
+        M.poly([(*(bc + FRONT.t * (r * math.cos(t))), FL + 2.0 + r * math.sin(t)) for r, t in ring], mat)
+
+# the lot end: stucco bays with windows, under the same cornice line
+stucco_front(LOT, LOT.L, 5)
+
+# the beds of red bark with purple shrubs along the front, the patio and the FOR LEASE sign
+PATIO = (BAYS[2][0] - 0.4, BAYS[3][1] + 0.4)
+for k, (s0, s1) in enumerate(BAYS + [(be0 + 0.4, FRONT.L - 0.4)]):
+    if s1 > PATIO[0] and s0 < PATIO[1]:
+        continue
+    pts = [FRONT.at(s0, 0.25), FRONT.at(s1, 0.25), FRONT.at(s1, 1.5), FRONT.at(s0, 1.5)]
+    M.poly([(*p, ground(*p) + 0.05) for p in pts], 'bark')
+    for j in range(2):
+        c = FRONT.at(s0 + (j + 0.5) * (s1 - s0) / 2, 0.85)
+        M.sphere((c.x, c.y, ground(*c) + 0.4), 0.45, 'purple', rings=3, segs=6)
+for j in range(3):   # three black bistro tables, each with two chairs
+    c = FRONT.at(PATIO[0] + 1.4 + j * 2.6, 2.4)
+    g = ground(*c)
+    M.box(c.x - 0.04, c.x + 0.04, c.y - 0.04, c.y + 0.04, g, g + 0.72, 'bistro', skip=('B', 'T'))
+    M.poly([(*(c + Vector((0.35 * math.cos(2 * math.pi * k / 8), 0.35 * math.sin(2 * math.pi * k / 8)))), g + 0.74) for k in range(8)], 'bistro')
+    for sg in (-1, 1):
+        q = c + FRONT.t * (sg * 0.6)
+        M.box(q.x - 0.2, q.x + 0.2, q.y - 0.2, q.y + 0.2, g + 0.42, g + 0.46, 'bistro', skip=())
+        b = q + FRONT.t * (sg * 0.2)
+        M.box(b.x - 0.03, b.x + 0.03, b.y - 0.2, b.y + 0.2, g, g + 0.85, 'bistro', skip=('B',))
+lc = (BAYS[6][0] + BAYS[6][1]) / 2
+lg = ground(*FRONT.at(lc, 0.9))
+for d in (-0.5, 0.5):
+    pp = FRONT.at(lc + d, 0.9)
+    M.box(pp.x - 0.04, pp.x + 0.04, pp.y - 0.04, pp.y + 0.04, lg - 0.2, lg + 1.6, 'post', skip=('B',))
+p, q = FRONT.at(lc - 0.65, 0.96), FRONT.at(lc + 0.65, 0.96)
+M.quad((*p, lg + 0.95), (*q, lg + 0.95), (*q, lg + 1.6), (*p, lg + 1.6), 'lease')
+M.quad((*q, lg + 0.95), (*p, lg + 0.95), (*p, lg + 1.6), (*q, lg + 1.6), 'lease')
+letters(Side(FRONT.at(lc - 0.65, 0.96), FRONT.at(lc + 0.65, 0.96)), 0.65, 0.01, lg + 1.27, 'FOR LEASE', 0.022, 'ink')
 
 # ---- 3. the back, the north-east end, the green metal band and the roof ------------------------
 for sd, holes in ((NE, [(4.0, 6.0, FL, FL + 2.25), (9.0, 12.0, FL + 1.2, HEAD), (14.0, 17.0, FL + 1.2, HEAD)]),
@@ -485,7 +566,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 9.0             # a one-storey block: its walls get most of the warm daylight
 
 
 def occlusion(p, n):

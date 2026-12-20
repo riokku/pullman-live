@@ -2,31 +2,31 @@
 
 ## Context
 
-Another Round Brewing Company's building is a long commercial block on North Grand Avenue, across the street from Cougar Country (decision 0136). On the map it was a plain 8 m box. Its OpenStreetMap outline has six sides: a 54 m front along Grand Avenue, a 28 m end onto the parking lot, and a back wall with a step in it, so the south-west end is deeper. The aerial view shows:
+Another Round Brewing Company's building is a long commercial block on North Grand Avenue, across the street from Cougar Country (decision 0136). On the map it was a generic shop built in code. Its OpenStreetMap outline has six sides: a 54 m front along Grand Avenue, a 28 m end onto the parking lot, and a back wall with a step in it, so the south-west end is deeper. The aerial view shows a white flat roof with units and a long skylight, and a dark green band along the top of the back and the north-east end.
 
-- a white flat roof, with units dotted about and a long skylight near the front;
-- along the Grand Avenue front and the lot end, a row of piers with deep window bays between them;
-- a dark green band along the top of the back and the north-east end.
+The look of the front comes from written notes on street-level photos (Street View, July 2025), taken in December 2026. No pictures were saved or committed. The notes describe:
 
-No photo of the building could be fetched from the sites this project can reach. Its look is read from the aerial view and from how shop blocks like it are usually built.
+- tan stucco walls divided by red brick pilasters with stepped brick caps, and a full red brick section at the north (right-hand) end with a soldier-course cornice and two small wall lamps;
+- a flat roof behind a simple stucco parapet with a thin cornice line;
+- big dark punched windows between the pilasters, about four bays for the brewery, with its door on the left, and three dark forest-green shed awnings, the right one wider;
+- ANOTHER ROUND BREWING CO. in black serif capitals on a long white board with a thin black border, high on the stucco, LOCAL CRAFT BEER in white across the big right-hand window, and a round white badge on a left window;
+- a small patio with black bistro tables, beds of red bark with purple-leaved shrubs, and a yellow FOR LEASE sign on posts.
 
 ## Decision
 
-- **True shape, built from a script.** `docs/painting/another_round_brewing.py` builds the building in Blender. Its walls follow the outline's six sides, so it's built straight in the map's frame. It builds:
-  - one tall storey: the parapet is at 7 m;
-  - along Grand Avenue (12 bays) and the lot end (6 bays):
-    - cream piers standing proud of the wall, with tall shop windows over a brick foot between them, and transoms above;
-    - a cream cornice and coping;
-    - glass doors in three of the bays;
-  - the brewery's entrance under a green canopy, with a dark green board above it and ANOTHER ROUND BREWING in warm letters;
-  - on the back and the north-east end, back doors, a loading door and a few windows, under a dark green metal band that slopes out from the parapet;
-  - the white flat roof, with the long skylight and nine units, as in the aerial view.
+- **True shape, built from a script.** `docs/painting/another_round_brewing.py` builds the building in Blender. Its walls follow the outline's six sides, so it's built straight in the map's frame.
+- **Matched to the notes.** The model has:
+  - along Grand Avenue, eight stucco bays between brick pilasters, then the 9.6 m brick north end with its cornice and lamps;
+  - the brewery in bays 3 to 6 from the south, with its door, awnings, sign board, window lettering and badge;
+  - the lot end in five stucco bays to match;
+  - the patio, the bark beds and shrubs, and the FOR LEASE sign in a bed further north;
+  - on the back and the north-east end, back doors, a loading door and a few windows under the dark green metal band, and the white roof with its skylight and units, as in the aerial view.
 
-  It's about 1,700 triangles.
-- **The sign lights up after dark.** The letters use the map's lamp material. About a quarter of the windows stay dark at night, chosen with a fixed seed.
-- **Plain block letters**, as on the other built signs (decisions 0113, 0136).
+  It's about 2,100 triangles.
+- **Lights after dark.** The windows glow (a quarter stay dark, chosen with a fixed seed) and the two wall lamps light up. The sign board isn't lit.
+- **Plain block letters** stand in for the sign's serif capitals, as on the other built signs (decision 0113).
 
 ## Consequences
 
-- The building now reads as a busy shop block on Grand Avenue, with the brewery's sign over its door, instead of a grey box.
-- Without a photo, these are estimates: the colours, which bay the brewery's door is in, the sign, and the doors on the back. Other businesses may share the building, but only the brewery is mapped, so only its sign is shown.
+- From Grand Avenue the building now reads as the real one: tan stucco and red brick, green awnings and the long white sign.
+- Still guesses: which bays the brewery fills along the long front, the number of bays, the patio's place, the lot end, and the back.
