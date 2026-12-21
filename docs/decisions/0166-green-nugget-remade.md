@@ -2,28 +2,28 @@
 
 ## Context
 
-Green Nugget is a shop on Southeast Bishop Boulevard, a short way north of Imported Car Service (decision 0165). On the map the building was a generic shop with a sign, built in code. Its OpenStreetMap outline is about 14.4 m by 12.3 m, square to the map, with Bishop Boulevard along its west side. The aerial view shows:
+The Green Nugget is a shop on Southeast Bishop Boulevard, a short way north of Imported Car Service (decision 0165). Its OpenStreetMap outline is about 14.4 m by 12.3 m, square to the map, with Bishop Boulevard along its west side. The aerial view shows a dark roof and a pale walk along the south side.
 
-- a dark flat roof;
-- a pale strip along the south side, like a concrete walk in front of a door;
-- a big tree against the north side, and the parking lot to the east and south.
+The first model was read from the aerial view alone: dark boards with green trim, a flat roof and green signs. Written notes taken by hand from Street View pictures of September 2025 now describe it:
 
-No photo of the building could be fetched from the sites this project can reach. Its look is read from the aerial view, the outline and how small shops like it are usually built.
+- dark charcoal grey siding with white window trim, under a low gable roof with grey shingles;
+- a white board along the roof edge over the front, with "The" small and "Green Nugget" in dark serif script;
+- a grey front door with a small window, two narrow white-framed windows on the left and one wider frosted window on the right;
+- no awnings.
 
 ## Decision
 
-- **True shape, built from a script.** `docs/painting/green_nugget.py` builds the building in Blender, in its own frame, turned to the map. It builds:
-  - dark grey board walls with green trim over a stone foot, and a green band round the top;
-  - the dark flat roof inside a low parapet with a pale coping, with two roof units;
-  - the concrete walk along the south side, with the glass door under a green canopy on two posts, two lamps and two planters;
-  - windows on all four sides and a back door on the parking side;
-  - GREEN NUGGET in cream letters on green boards: a big one facing Bishop Boulevard and a smaller one over the door.
+- **Matched to the notes.** `docs/painting/green_nugget.py` keeps the true shape and builds:
+  - charcoal siding with white corner boards, white trim round every window and door, and a concrete foot;
+  - a low grey shingle gable roof, its ridge running east to west, with white fascia;
+  - on the front, along the walk: the two narrow windows, the grey door with its small window and two lamps, and the wide frosted window;
+  - the white board with THE GREEN NUGGET in dark letters along the roof edge over the front.
 
-  It's about 650 triangles.
-- **The signs light up after dark.** They use the map's lamp material. Some windows stay dark at night, chosen with a fixed seed.
-- **Plain block letters**, as on the other built signs (decisions 0113, 0136). The shop's own logo isn't copied.
+  It's about 530 triangles.
+- **The front faces south**, onto the walk the aerial view shows. The notes don't say which side it's on.
+- **Plain block letters** stand in for the serif script (decisions 0113, 0136). The board isn't lit.
 
 ## Consequences
 
-- The building now reads as a small shop with its name facing Bishop Boulevard, instead of a tan block with a sign.
-- Without a photo, these are estimates: the colors, the heights, the doors and windows, the canopy and the signs. If photos turn up, the script can be changed and run again.
+- The shop now reads as the real one: dark with white trim and its white name board, instead of a green-signed box.
+- Still estimates: which side the front is on, the heights, the side and back windows, and the lamps.
