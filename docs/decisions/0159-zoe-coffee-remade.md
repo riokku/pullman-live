@@ -2,28 +2,34 @@
 
 ## Context
 
-Zoe Coffee and Kitchen is a café in a single-storey building near East Main Street, where it meets Northeast Stadium Way. On the map the building was a plain box. Its OpenStreetMap outline is about 23 m by 14 m, turned about 42 degrees to the map, with its north-east end towards East Main Street and its parking lot along the north-west side. The aerial view shows:
+Zoe Coffee and Kitchen is a café at 1005 East Main Street, on the south side of the street at the east end of town, beside a Texaco fuel stop. On the map the building was a plain box. Its OpenStreetMap outline is about 23 m by 14 m, turned about 42 degrees to the map, with its north-east end towards East Main Street, a patio along its north-west side and a drive lane round it.
 
-- a white flat roof with a few units;
-- a patio of tables under red umbrellas along the north-west side, near the street end;
-- a small part standing out from the south-east side, like an entry porch.
+An earlier version of this model had to guess its look from the aerial view. Since then, written street-level notes were taken by hand from Street View pictures of July 2025 (from the parking lot) and 2022 (the drive-through side), in December 2026. They say:
 
-No photo of the building could be fetched from the sites this project can reach. Its look is read from the aerial view, the outline and how cafés like it are usually built.
+- a white fascia band runs across the top, with stained wood boards set upright below it and a concrete foot; the flat roof has a thin orange trim strip along its top edge;
+- a row of large windows runs across the front, framed in red, with a red OPEN neon in one;
+- a dark charcoal canopy band runs along the front under the white fascia, with black gooseneck barn lamps arching over the fascia;
+- a round dark charcoal badge sits high on the fascia, with ZOE in white block letters and small white lettering running round the ring;
+- a pole sign by the road has a red box on top carrying the same badge, over a full-colour LED screen;
+- the front patio has planters and red-and-white umbrellas;
+- the drive-through side has a deep flat canopy on round white posts, with a grey wall and a red bollard under it.
 
 ## Decision
 
-- **True shape, built from a script.** `docs/painting/zoe_coffee.py` builds the building in Blender, in its own frame, turned to the map. It builds:
-  - pale grey walls over a dark foot, up to a parapet round the white flat roof, with roof units and a coping;
-  - big windows on the street end and the patio side, a glass door onto the patio, and warm wood panels;
-  - a small entry porch on the south-east side;
-  - a paved patio with four tables under red umbrellas along the north-west side;
-  - ZOE COFFEE & KITCHEN in pale letters on a dark board facing East Main Street.
+- **Matched to the notes, built from a script.** `docs/painting/zoe_coffee.py` builds the building in Blender, in its own frame, turned to the map. It builds:
+  - the concrete foot, the stained upright boards with dark joints, the white fascia band and the thin orange strip along the top, round a white flat roof with its units;
+  - the red-framed windows on the end facing East Main Street and on the patio side, with a glass door onto the patio and the red OPEN sign in a window;
+  - the charcoal canopy band along both, with nine black barn lamps arching over the fascia;
+  - the round ZOE badge high on the fascia of the end facing East Main Street;
+  - the pole sign by East Main Street: a red box with the badge on both faces, over a screen lit in blue and orange;
+  - the patio with three planters and four tables under red-and-white umbrellas;
+  - the drive-through canopy on the south-east side: a deep white top on two round white posts, over a grey wall with the drive-through window and a red bollard.
 
-  It's about 780 triangles.
-- **The sign lights up after dark.** It uses the map's lamp material. Some windows stay dark at night, chosen with a fixed seed.
-- **Plain block letters**, as on the other built signs (decisions 0113, 0136). The café's own logo isn't copied.
+  It's about 1,460 triangles.
+- **Lit after dark.** The badge's letters, the OPEN sign, the barn lamps, the screen and the lights under the drive-through canopy use the map's lamp material. Some windows stay dark at night, chosen with a fixed seed.
+- **Plain block letters**, as on the other built signs (decisions 0113, 0136). The small lettering round the badge's ring is shown as a plain white ring, and the café's own logo isn't copied.
 
 ## Consequences
 
-- The building now reads as a café with its patio and name facing East Main Street, instead of a grey box.
-- Without a photo, these are estimates: the colors, the heights, the doors and windows, the porch and the sign. If photos turn up, the script can be changed and run again.
+- The building now reads as the real café: wood and white with red-framed windows, its badge and pole sign facing East Main Street, the patio beside it and the drive-through canopy at the side.
+- Some things are still guesses: the heights, which faces count as the front (the model treats the street end and the patio side as the front), the sides the notes don't describe, how deep the drive-through canopy is, where exactly the pole sign stands, and what its screen shows. If new pictures turn up, the script can be changed and run again.

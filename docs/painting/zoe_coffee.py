@@ -1,16 +1,21 @@
-# Builds Zoe Coffee and Kitchen, near East Main Street, for Pullman Live (decision 0159): its true
-# shape, painted in the storybook style.
+# Builds Zoe Coffee and Kitchen, on East Main Street beside the Texaco, for Pullman Live (decision
+# 0159): its true shape, matched to street-level notes and painted in the storybook style.
 #
 # Its outline is OpenStreetMap's: about 23 m by 14 m, turned about 42 degrees to the map, its north
-# end towards East Main Street and its parking lot along the north-west side. Its look is read from
-# the aerial view and the outline (no photo of it could be fetched from the sites this project can
-# reach, so the colours and the sign are estimates, as decision 0159 says):
-#   - a white flat roof inside a low parapet, with a few units;
-#   - a patio of tables under red umbrellas along the north-west side near the north end, which the
-#     aerial view shows clearly;
-#   - a small entry porch standing out from the south-east side;
-#   - pale grey walls over a dark foot with warm wood panels, big windows and a glass door onto the
-#     patio, and ZOE COFFEE & KITCHEN on a board facing the street end, lit after dark.
+# end towards East Main Street, the patio along the north-west side and a drive lane round it. Its
+# look follows written notes taken by hand from Street View pictures of July 2025 and 2022
+# (decision 0159 says what is still a guess):
+#   - a concrete foot, stained wood boards set upright, and a white fascia band on top with a thin
+#     orange strip along the top edge, round a white flat roof with a few units;
+#   - big red-framed windows on the street end and the patio side, a glass door onto the patio and
+#     a red OPEN sign in a window;
+#   - a dark charcoal canopy band under the fascia, with black barn lamps arching over it;
+#   - a round charcoal ZOE badge high on the fascia of the street end (the small lettering round
+#     its ring is a plain white ring here);
+#   - a drive-through canopy on round white posts on the south-east side, over a grey wall with
+#     the window and a red bollard;
+#   - the patio with planters and red-and-white umbrellas;
+#   - the pole sign by the road: a red box with the badge on both faces, over a full-colour screen.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The building is built in its own frame (u along it
@@ -58,24 +63,36 @@ def ground_l(u, v):
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
 MATS = {  # key: (tile, colour)
-    'wall': ('stone', (0.7, 0.71, 0.7)),              # the pale grey walls
-    'wood': ('wood', (0.45, 0.24, 0.1)),              # the warm wood panels
-    'wainscot': ('stone', (0.25, 0.25, 0.25)),        # the dark foot
-    'trim': ('trim', (0.1, 0.1, 0.11)),
-    'coping': ('trim', (0.82, 0.8, 0.76)),
-    'parapet': ('stone', (0.66, 0.67, 0.66)),
+    'white': ('trim', (0.95, 0.95, 0.93)),            # the white fascia band
+    'wall': ('trim', (0.8, 0.8, 0.78)),               # the reveals round the windows and doors
+    'coping': ('trim', (0.82, 0.8, 0.76)),            # the sills
+    'boards': ('wood', (0.34, 0.18, 0.08)),           # the stained wood boards, set upright
+    'batten': ('wood', (0.17, 0.08, 0.03)),           # the joints between the boards
+    'wainscot': ('stone', (0.42, 0.42, 0.4)),         # the concrete foot
+    'orange': ('trim', (0.8, 0.3, 0.05)),             # the thin orange strip along the top
+    'charcoal': ('trim', (0.06, 0.06, 0.065)),        # the canopy band and the badge
+    'grey': ('stone', (0.5, 0.5, 0.49)),              # the wall under the drive-through canopy
     'roof': ('flat_roof', (0.82, 0.82, 0.8)),         # the white flat roof
+    'parapet': ('stone', (0.66, 0.67, 0.66)),
     'unit': ('iron', (0.55, 0.55, 0.55)),
-    'frame': ('iron', (0.1, 0.1, 0.11)),
+    'frame': ('iron', (0.45, 0.03, 0.025)),           # the red window frames
     'door': ('iron', (0.3, 0.3, 0.32)),
-    'board': ('trim', (0.08, 0.08, 0.09)),            # the black sign board
-    'patio': ('stone', (0.6, 0.58, 0.54)),
-    'table': ('wood', (0.4, 0.22, 0.1)),
-    'umbrella': ('trim', (0.6, 0.06, 0.04)),          # the red umbrellas
+    'black': ('iron', (0.035, 0.035, 0.04)),          # the barn lamps and the screen's case
+    'post': ('iron', (0.85, 0.85, 0.83)),             # the round white posts
+    'bollard': ('iron', (0.6, 0.04, 0.03)),
+    'signred': ('trim', (0.55, 0.04, 0.03)),          # the red box on the pole sign
     'pole': ('iron', (0.2, 0.2, 0.2)),
-    'step': ('stone', (0.55, 0.54, 0.5)),
+    'patio': ('stone', (0.6, 0.58, 0.54)),
+    'planter': ('stone', (0.3, 0.3, 0.3)),
+    'shrub': ('trim', (0.12, 0.3, 0.08)),
+    'table': ('wood', (0.4, 0.22, 0.1)),
+    'umbrella': ('trim', (0.6, 0.06, 0.04)),          # the red-and-white umbrellas
+    'umbrella_w': ('trim', (0.85, 0.85, 0.82)),
     'lamp': ('lamp', (1.0, 0.9, 0.65)),
     'letters_lit': ('lamp', (1.0, 0.97, 0.88)),
+    'neon': ('lamp', (0.95, 0.06, 0.04)),             # the OPEN sign in the window
+    'screen': ('lamp', (0.25, 0.45, 0.85)),           # the full-colour screen on the pole sign
+    'screen2': ('lamp', (0.95, 0.55, 0.15)),
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),
 }
@@ -155,16 +172,6 @@ class Side:
         return self.a + self.t * s + self.n * out
 
 
-def pier(side, s, w, out, z0, z1, mat):
-    """An upright pier standing `out` metres proud of the wall at s: its front, ends and top."""
-    a, b = side.at(s - w / 2), side.at(s + w / 2)
-    A, B = side.at(s - w / 2, out), side.at(s + w / 2, out)
-    wall(A, B, z0, z1, mat)
-    wall(a, A, z0, z1, mat)
-    wall(B, b, z0, z1, mat)
-    M.quad((*A, z1), (*B, z1), (*b, z1), (*a, z1), mat)
-
-
 def glass_wall(side, s0, s1, z0, z1, step=1.5):
     """A run of windows from s0 to s1, between dark mullions, set a little into the wall."""
     n = max(1, round((s1 - s0) / step))
@@ -189,40 +196,6 @@ def glass_wall(side, s0, s1, z0, z1, step=1.5):
     a, b, c, d = side.at(s0, 0), side.at(s1, 0), side.at(s1, -0.06), side.at(s0, -0.06)
     M.quad((*a, z0), (*b, z0), (*c, z0), (*d, z0), 'coping')     # the sill
     M.quad((*d, z1), (*c, z1), (*b, z1), (*a, z1), 'wall')      # the head
-
-
-def openings_wall(side, holes):
-    """The cream wall above the brick foot, round its openings (s0, s1, z0, z1)."""
-    edges = sorted({0.0, side.L} | {h[0] for h in holes} | {h[1] for h in holes})
-    for s0, s1 in zip(edges, edges[1:]):
-        zs = [SILL, WT]
-        cut = [h for h in holes if h[0] <= s0 + 1e-6 and h[1] >= s1 - 1e-6]
-        spans = [(SILL, WT)]
-        for h in cut:
-            new = []
-            for z0, z1 in spans:
-                if h[3] <= z0 or h[2] >= z1:
-                    new.append((z0, z1))
-                    continue
-                if h[2] > z0:
-                    new.append((z0, h[2]))
-                if h[3] < z1:
-                    new.append((h[3], z1))
-            spans = new
-        a, b = side.at(s0), side.at(s1)
-        for z0, z1 in spans:
-            M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), 'wall')
-
-
-def brick_foot(side, gaps=()):
-    """The brick foot from below the ground up to the sills, with gaps for the doors."""
-    edges = sorted({0.0, side.L} | {g[0] for g in gaps} | {g[1] for g in gaps})
-    for s0, s1 in zip(edges, edges[1:]):
-        if any(g[0] <= s0 + 1e-6 and g[1] >= s1 - 1e-6 for g in gaps):
-            continue
-        wall(side.at(s0), side.at(s1), ZB, SILL, 'brick')
-    a, b = side.at(0, 0.04), side.at(side.L, 0.04)   # a pale cap along its top
-    M.quad((*a, SILL - 0.04), (*b, SILL - 0.04), (*b, SILL + 0.03), (*a, SILL + 0.03), 'coping')
 
 
 def door(side, s0, s1, mat, glazed=False):
@@ -339,6 +312,7 @@ U0, U1 = -11.35, 11.35    # the south-west end and the north-east end, towards E
 V0, V1 = -6.95, 6.95      # the south-east side and the north-west side, on the lot and the patio
 FL = max(ground_l(u, v) for u in (U0, 0, U1) for v in (V0, V1)) + 0.12
 WS = FL + 0.45            # the foot's top
+WT = FL + 3.3             # the boards' top, under the white fascia band
 RF = FL + 4.3             # the flat roof
 PZ = FL + 4.8             # the parapet's top
 def holed(side, z0, z1, holes, mat):
@@ -362,99 +336,179 @@ def holed(side, z0, z1, holes, mat):
             wall(side.at(s0), side.at(s1), a, b, mat)
 
 
-def clad(side, top, holes, mat='wall'):
-    """The concrete foot and the board wall above it, round the openings, with a trim line between."""
-    holed(side, ZB, WS, holes, 'wainscot')
-    holed(side, WS, top, holes, mat)
-    cuts = sorted((h[0], h[1]) for h in holes if h[2] < WS)    # the trim stops at the doors
-    s0 = 0.0
-    for c0, c1 in cuts + [(side.L, side.L)]:
-        if c0 > s0:
-            a, b = side.at(s0, 0.04), side.at(c0, 0.04)
-            M.quad((*a, WS - 0.04), (*b, WS - 0.04), (*b, WS + 0.06), (*a, WS + 0.06), 'trim')
-        s0 = max(s0, c1)
+# ---- 2. the walls: a concrete foot, stained upright boards, the white fascia band on top --------
+SE = Side((U0, V0), (U1, V0))        # the drive-through side
+NE = Side((U1, V0), (U1, V1))        # the end towards East Main Street
+NW = Side((U1, V1), (U0, V1))        # on the patio
+SW = Side((U0, V1), (U0, V0))
 
 
-def windows(side, spans, holes, z0=FL + 1.0, z1=FL + 2.6):
+def windows(side, spans, holes, z0, z1):
     for s0, s1 in spans:
         glass_wall(side, s0, s1, z0, z1, step=1.3)
         holes.append((s0, s1, z0, z1))
 
 
-def board(side, s0, s1, z0, z1, out=0.12):
-    a, b, A, B = side.at(s0), side.at(s1), side.at(s0, out), side.at(s1, out)
-    M.quad((*A, z0), (*B, z0), (*B, z1), (*A, z1), 'board')
-    M.quad((*a, z0), (*A, z0), (*A, z1), (*a, z1), 'board')
-    M.quad((*B, z0), (*b, z0), (*b, z1), (*B, z1), 'board')
-    M.quad((*A, z1), (*B, z1), (*b, z1), (*a, z1), 'board')
-    M.quad((*a, z0), (*b, z0), (*B, z0), (*A, z0), 'board')
+def battens(side, holes, skip=()):
+    """Dark joints between the upright boards, every 0.9 m, stopping at the openings."""
+    k = 1
+    while k * 0.9 < side.L - 0.2:
+        s = k * 0.9
+        k += 1
+        if any(a <= s <= b for a, b in skip):
+            continue
+        spans = [(WS, WT)]
+        for h in holes:
+            if h[0] - 0.05 <= s <= h[1] + 0.05:
+                new = []
+                for z0, z1 in spans:
+                    if h[3] <= z0 or h[2] >= z1:
+                        new.append((z0, z1))
+                        continue
+                    if h[2] > z0:
+                        new.append((z0, h[2]))
+                    if h[3] < z1:
+                        new.append((h[3], z1))
+                spans = new
+        a, b = side.at(s - 0.025, 0.02), side.at(s + 0.025, 0.02)
+        for z0, z1 in spans:
+            M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), 'batten')
 
 
-def barge(u, pts, face):
-    """The green barge boards along a gable's sloping edges, facing +u (face 1) or -u (face -1)."""
-    seq = pts if face < 0 else list(reversed(pts))
-    for (va, za), (vb, zb) in zip(seq, seq[1:]):
-        M.quad((u, va, za - 0.24), (u, vb, zb - 0.24), (u, vb, zb), (u, va, za), 'trim')
+def clad(side, holes, skip=()):
+    holed(side, ZB, WS, holes, 'wainscot')
+    holed(side, WS, WT, holes, 'boards')
+    holed(side, WT, PZ, holes, 'white')
+    battens(side, holes, skip)
+    a, b = side.at(-0.03, 0.03), side.at(side.L + 0.03, 0.03)     # the thin orange strip along the top
+    M.quad((*a, PZ - 0.12), (*b, PZ - 0.12), (*b, PZ), (*a, PZ), 'orange')
 
 
-# ---- 2. the walls -----------------------------------------------------------------------------
-SE = Side((U0, V0), (U1, V0))
-NE = Side((U1, V0), (U1, V1))        # the end towards East Main Street
-NW = Side((U1, V1), (U0, V1))        # on the patio and the lot
-SW = Side((U0, V1), (U0, V0))
+def disc(side, s, zc, r, out, mat, n=16):
+    """A round badge standing `out` metres proud of a face: its front and its rim."""
+    ring = [(s + r * math.cos(2 * math.pi * k / n), zc + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+    M.poly([(*side.at(q, out), z) for q, z in ring], mat)
+    for k in range(n):
+        (q0, z0), (q1, z1) = ring[k], ring[(k + 1) % n]
+        M.quad((*side.at(q0, 0), z0), (*side.at(q1, 0), z1), (*side.at(q1, out), z1), (*side.at(q0, out), z0), mat)
 
 
-def wood_panel(side, s0, s1):
-    """A warm wood panel on the wall, from the foot to the parapet."""
-    a, b = side.at(s0, 0.05), side.at(s1, 0.05)
-    M.quad((*a, WS), (*b, WS), (*b, PZ - 0.2), (*a, PZ - 0.2), 'wood')
+def badge(side, s, zc, r, out=0.1):
+    """The round charcoal ZOE badge: white ZOE in the middle and a thin white ring for the words round it."""
+    disc(side, s, zc, r, out, 'charcoal')
+    n, ri, ro = 16, r * 0.76, r * 0.86
+    for k in range(n):
+        a0, a1 = 2 * math.pi * k / n, 2 * math.pi * (k + 1) / n
+        pts = [(ri, a0), (ro, a0), (ro, a1), (ri, a1)]
+        M.poly([(*side.at(s + rr * math.cos(aa), out + 0.01), zc + rr * math.sin(aa)) for rr, aa in pts], 'umbrella_w')
+    letters(side, s, out + 0.01, zc, 'ZOE', r * 0.066, 'letters_lit')
 
 
+def barn_lamp(side, s):
+    """A black gooseneck barn lamp arching out over the white fascia band, lit underneath."""
+    a, b = side.at(s - 0.03, 0.0), side.at(s + 0.03, 0.0)
+    A, B = side.at(s - 0.03, 0.08), side.at(s + 0.03, 0.08)
+    wall(A, B, PZ - 0.35, PZ + 0.3, 'black')                     # the riser up the wall
+    M.quad((*A, PZ + 0.3), (*B, PZ + 0.3), (*b, PZ + 0.3), (*a, PZ + 0.3), 'black')
+    p, q = side.at(s - 0.03, 0.55), side.at(s + 0.03, 0.55)
+    M.quad((*A, PZ + 0.3), (*B, PZ + 0.3), (*q, PZ + 0.22), (*p, PZ + 0.22), 'black')   # the arm out
+    c = side.at(s, 0.55)
+    for k in range(6):                                           # the shade, a low cone
+        a0, a1 = 2 * math.pi * k / 6, 2 * math.pi * (k + 1) / 6
+        r0 = Vector((c.x + 0.2 * math.cos(a0), c.y + 0.2 * math.sin(a0)))
+        r1 = Vector((c.x + 0.2 * math.cos(a1), c.y + 0.2 * math.sin(a1)))
+        M.poly([(*r0, PZ - 0.02), (*r1, PZ - 0.02), (c.x, c.y, PZ + 0.24)], 'black')
+    M.poly([(c.x + 0.18 * math.cos(-2 * math.pi * k / 6), c.y + 0.18 * math.sin(-2 * math.pi * k / 6), PZ - 0.01) for k in range(6)], 'lamp')
+
+
+def post(u, v, z0, z1, r, mat, n=6):
+    """A round post or bollard."""
+    ring = [(u + r * math.cos(2 * math.pi * k / n), v + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+    for k in range(n):
+        a, b = ring[k], ring[(k + 1) % n]
+        M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), mat)
+    M.poly([(*p, z1) for p in ring], mat)
+
+
+# the end towards East Main Street: a row of big red-framed windows, the badge on the fascia
 holes = []
-windows(NW, [(0.6, 7.6), (10.6, 15.0)], holes, FL + 0.5, FL + 3.0)
+windows(NE, [(0.8, 6.5), (7.4, 13.1)], holes, FL + 0.5, FL + 2.6)
+clad(NE, holes)
+letters(NE, 3.6, -0.03, FL + 1.9, 'OPEN', 0.035, 'neon')
+badge(NE, 6.95, (WT + PZ) / 2, 0.66)
+# the patio side: big windows and a glass door, all framed in red
+holes = []
+windows(NW, [(0.6, 7.6), (10.6, 15.0)], holes, FL + 0.5, FL + 2.6)
 door(NW, 8.2, 10.0, 'glass', glazed=True)
 holes.append((8.2, 10.0, FL, FL + 2.25))
-clad(NW, PZ, holes)
-wood_panel(NW, 15.6, 18.0)
+clad(NW, holes)
+# the dark charcoal canopy band under the white fascia, along both, with the barn lamps above
+band(NE.a, NE.b, FL + 2.95, WT, 0.8, 'charcoal')
+band(NW.a, NW.b + Vector((7.0, 0)), FL + 2.95, WT, 0.8, 'charcoal')
+for side, ss in ((NE, (1.8, 5.2, 8.7, 12.1)), (NW, (1.6, 5.0, 8.4, 11.8, 15.2))):
+    for s in ss:
+        barn_lamp(side, s)
+# the drive-through side: a grey wall with its window under a deep flat canopy on round white posts
+D0, D1, DD = 9.0, 16.0, 3.2
 holes = []
-windows(NE, [(1.0, 6.4), (7.6, 12.9)], holes, FL + 0.5, FL + 2.4)
-clad(NE, PZ, holes)
-holes = []
-windows(SE, [(3.0, 8.0), (16.6, 21.0)], holes, FL + 0.8, FL + 2.6)
-door(SE, 12.0, 13.6, 'glass', glazed=True)
-holes.append((12.0, 13.6, FL, FL + 2.25))
-clad(SE, PZ, holes)
-holes = []
-door(SW, 2.0, 3.0, 'door')
+windows(SE, [(3.0, 8.0)], holes, FL + 0.8, FL + 2.6)
+holes_dt = [(11.6, 13.2, FL + 0.9, FL + 2.1)]
+glass_wall(SE, 11.6, 13.2, FL + 0.9, FL + 2.1, step=1.6)
+clad(SE, holes + holes_dt, skip=((D0, D1),))
+for s0, s1 in ((D0, 11.6), (13.2, D1)):
+    a, b = SE.at(s0, 0.025), SE.at(s1, 0.025)
+    M.quad((*a, WS), (*b, WS), (*b, WT), (*a, WT), 'grey')
+for z0, z1 in ((WS, FL + 0.9), (FL + 2.1, WT)):
+    a, b = SE.at(11.6, 0.025), SE.at(13.2, 0.025)
+    M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), 'grey')
+cu0, cu1 = U0 + D0, U0 + D1
+M.box(cu0, cu1, V0 - DD, V0, FL + 3.0, FL + 3.4, 'white', skip=('N',))
+a, b = SE.at(D0 - 0.01, 0.0), SE.at(D1 + 0.01, 0.0)
+M.quad((*a, FL + 3.32), (*b, FL + 3.32), (*b, FL + 3.4), (*a, FL + 3.4), 'orange')
+for u in (cu0 + 2.0, cu1 - 2.0):
+    M.poly([(u - 0.3, V0 - 1.3, FL + 2.99), (u - 0.3, V0 - 1.9, FL + 2.99), (u + 0.3, V0 - 1.9, FL + 2.99), (u + 0.3, V0 - 1.3, FL + 2.99)], 'lamp')
+for u in (cu0 + 0.3, cu1 - 0.3):
+    post(u, V0 - DD + 0.3, ZB, FL + 3.0, 0.14, 'post', n=8)
+post(U0 + 11.0, V0 - 0.45, ZB, FL + 1.0, 0.11, 'bollard')
+# the back end: a plain door
 holes = [(2.0, 3.0, FL, FL + 2.25)]
-clad(SW, PZ, holes)
-wood_panel(SW, 5.0, 9.0)
+door(SW, 2.0, 3.0, 'door')
+clad(SW, holes)
 
-# ---- 3. the entry porch on the south-east side --------------------------------------------------
-p0, p1, PD = U0 + 10.8, U0 + 14.8, 2.0
-M.box(p0, p1, V0 - PD, V0, FL + 2.7, FL + 3.1, 'wood', skip=('N',))
-M.poly([(p0, V0, FL + 2.66), (p1, V0, FL + 2.66), (p1, V0 - PD, FL + 2.66), (p0, V0 - PD, FL + 2.66)], 'trim')
-for u in (p0 + 0.1, p1 - 0.1):
-    M.box(u - 0.1, u + 0.1, V0 - PD + 0.05, V0 - PD + 0.25, FL, FL + 2.7, 'frame', skip=('B', 'T'))
-M.box(p0, p1, V0 - PD, V0, ZB, FL - 0.02, 'step', skip=('B', 'N'))
+# ---- 3. the pole sign by East Main Street: a red box with the badge, over a full-colour screen ----
+PU, PV = U1 + 7.3, V1 + 2.0
+gz = ground_l(PU, PV)
+M.box(PU - 0.12, PU + 0.12, PV - 0.12, PV + 0.12, gz - 0.5, gz + 4.3, 'pole', skip=('B', 'T'))
+M.box(PU - 1.1, PU + 1.1, PV - 0.15, PV + 0.15, gz + 3.0, gz + 4.2, 'black')
+for v, sg in ((PV + 0.16, 1), (PV - 0.16, -1)):
+    for z0, z1, mat in ((gz + 3.62, gz + 4.1, 'screen'), (gz + 3.1, gz + 3.58, 'screen2')):
+        if sg > 0:
+            M.quad((PU + 1.0, v, z0), (PU - 1.0, v, z0), (PU - 1.0, v, z1), (PU + 1.0, v, z1), mat)
+        else:
+            M.quad((PU - 1.0, v, z0), (PU + 1.0, v, z0), (PU + 1.0, v, z1), (PU - 1.0, v, z1), mat)
+M.box(PU - 1.2, PU + 1.2, PV - 0.22, PV + 0.22, gz + 4.3, gz + 6.2, 'signred')
+badge(Side((PU + 1.2, PV + 0.22), (PU - 1.2, PV + 0.22)), 1.2, gz + 5.25, 0.78, out=0.06)
+badge(Side((PU - 1.2, PV - 0.22), (PU + 1.2, PV - 0.22)), 1.2, gz + 5.25, 0.78, out=0.06)
 
-# ---- 4. the patio along the north-west side, with tables under red umbrellas ------------------------
-P0, P1, PV = U0 + 12.6, U1 + 1.2, V1 + 4.0
-pz = max(ground_l(u, v) for u in (P0, P1) for v in (V1, PV)) + 0.05
-M.box(P0, P1, V1, PV, ZB, pz, 'patio', skip=('B', 'S'))
-for k, (u, v) in enumerate(((P0 + 1.4, V1 + 1.5), (P0 + 4.4, V1 + 2.7), (P0 + 7.4, V1 + 1.5), (P0 + 10.2, V1 + 2.6))):
+# ---- 4. the front patio along the north-west side: planters and red-and-white umbrellas ----------
+P0, P1, PV2 = U0 + 12.6, U1 + 1.2, V1 + 4.0
+pz = max(ground_l(u, v) for u in (P0, P1) for v in (V1, PV2)) + 0.05
+M.box(P0, P1, V1, PV2, ZB, pz, 'patio', skip=('B', 'S'))
+for u in (P0 + 0.6, P0 + 5.9, P1 - 0.6):
+    M.box(u - 0.4, u + 0.4, PV2 - 0.85, PV2 - 0.05, pz, pz + 0.55, 'planter', skip=('B',))
+    M.box(u - 0.32, u + 0.32, PV2 - 0.77, PV2 - 0.13, pz + 0.55, pz + 0.95, 'shrub', skip=('B',))
+for k, (u, v) in enumerate(((P0 + 2.0, V1 + 1.5), (P0 + 4.4, V1 + 2.7), (P0 + 7.6, V1 + 1.5), (P0 + 10.2, V1 + 2.6))):
     M.box(u - 0.45, u + 0.45, v - 0.45, v + 0.45, pz + 0.7, pz + 0.76, 'table', skip=())
     M.box(u - 0.06, u + 0.06, v - 0.06, v + 0.06, pz, pz + 2.3, 'pole', skip=('B', 'T'))
     r, top, rim = 1.3, pz + 2.6, pz + 2.1
     ring = [(u + r * math.cos(a * math.pi / 4), v + r * math.sin(a * math.pi / 4)) for a in range(8)]
     for i in range(8):
         a, b = ring[i], ring[(i + 1) % 8]
-        M.poly([(*a, rim), (*b, rim), (u, v, top)], 'umbrella')
-        M.poly([(u, v, rim + 0.2), (*b, rim), (*a, rim)], 'umbrella')
+        mat = 'umbrella' if i % 2 == 0 else 'umbrella_w'
+        M.poly([(*a, rim), (*b, rim), (u, v, top)], mat)
+        M.poly([(u, v, rim + 0.2), (*b, rim), (*a, rim)], mat)
 
-# ---- 5. the sign and the flat roof inside its parapet -----------------------------------------------
-board(NE, 1.2, 12.7, FL + 3.15, FL + 4.15, out=0.1)
-letters(NE, 6.95, 0.12, FL + 3.65, 'ZOE COFFEE & KITCHEN', 0.07, 'letters_lit')
+# ---- 5. the flat roof inside its parapet ----------------------------------------------------------
 IN = 0.3
 inner = [(U0 + IN, V0 + IN), (U1 - IN, V0 + IN), (U1 - IN, V1 - IN), (U0 + IN, V1 - IN)]
 outer = [(U0, V0), (U1, V0), (U1, V1), (U0, V1)]
@@ -463,13 +517,10 @@ for k in range(4):
     a, b = inner[k], inner[(k + 1) % 4]
     M.quad((*b, RF), (*a, RF), (*a, PZ), (*b, PZ), 'parapet')
     A, B = outer[k], outer[(k + 1) % 4]
-    M.quad((*A, PZ), (*B, PZ), (*b, PZ), (*a, PZ), 'coping')
+    M.quad((*A, PZ), (*B, PZ), (*b, PZ), (*a, PZ), 'orange')
 for u, v, w, d, h in ((-1.5, -1.0, 1.8, 1.4, 0.9), (2.5, 2.0, 1.2, 1.2, 0.6), (-5.0, 2.0, 1.4, 1.2, 0.7)):
     M.box(u - w / 2, u + w / 2, v - d / 2, v + d / 2, RF, RF + h, 'unit', skip=('B',))
-for s in (7.8, 10.4):
-    p = NW.at(s, 0.15)
-    M.box(p.x - 0.12, p.x + 0.12, p.y - 0.12, p.y + 0.12, FL + 2.35, FL + 2.65, 'lamp', skip=())
-# ---- 4. into a Blender mesh, turned to the map: texture positions and painted light --------
+# ---- 6. into a Blender mesh, turned to the map: texture positions and painted light --------
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new('UVMap')
 keys = list(MATS)
@@ -509,7 +560,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):
