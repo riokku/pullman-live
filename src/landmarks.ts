@@ -300,6 +300,7 @@ export const LANDMARKS: Landmark[] = [
   { note: 'J & H Printing', model: 'models/landmarks/jh_printing.glb', x: -293.2, z: 170.88, rotationDegrees: 0 },
   { name: 'Nye Street Professional Building', model: 'models/landmarks/nye_street_professional.glb', x: 169.45, z: -890.6, rotationDegrees: 0 },
   { name: 'Palouse Treasures', model: 'models/landmarks/palouse_treasures.glb', x: 172.22, z: -803.55, rotationDegrees: 0 },
+  { name: 'Tin Tan Tacos', model: 'models/landmarks/tin_tan_tacos.glb', x: 1710.5, z: -1421.42, rotationDegrees: 0 },
   { name: 'Enterprise', model: 'models/landmarks/enterprise_rental.glb', x: 276.56, z: -825.22, rotationDegrees: 0 },
   { name: 'Nuevo Vallarta', model: 'models/landmarks/nuevo_vallarta.glb', x: 296.3, z: -868.48, rotationDegrees: 0 },
   { name: 'Pizza Hut', model: 'models/landmarks/pizza_hut.glb', x: 323.02, z: -1045.02, rotationDegrees: 0 },
