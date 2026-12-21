@@ -2,26 +2,33 @@
 
 ## Context
 
-The Domino's pizza shop near campus stands on its own on Northeast Monroe Street, with parking to its north and south-west. On the map the building was a plain box. Its OpenStreetMap outline isn't square: it's a four-sided wedge about 15 m by 20 m, wide at the north end and coming to a blunt point at the south, with its east side along Monroe Street. The aerial view shows:
+The Domino's pizza shop at 845 NE Monroe Street stands on its own on the west side of Monroe, with parking round it. On the map the building was a plain box. Its OpenStreetMap outline isn't square: it's a four-sided wedge about 15 m by 20 m, wide at the north end and coming to a blunt point at the south, with its east side along Monroe Street.
 
-- a teal roof over the whole wedge, shaded like a low hip roof, with its edges standing out past the walls;
-- parking along its north and south-west sides.
+A first version was guessed from the aerial view: pale walls, a teal roof and the door facing the lot. Since then, written street-level notes were taken by hand from Street View pictures of July 2025 (from Monroe) and July 2023 (from the lot behind) (December 2026). They show:
 
-No photo of the building could be fetched from the sites this project can reach. Its look is read from the aerial view, the outline and how small takeout shops like it are usually built.
+- walls of grey-taupe scored concrete block that looks like square tiles;
+- a green standing-seam metal hip roof with rows of dark green snow-guard bars and a white gutter;
+- "Domino's" in white letters on a navy panel just under the eaves on the Monroe Street wall, with the company's domino logo to its left;
+- a glass door under that sign, and narrow punched windows with dark frames along Monroe;
+- on the back corner, a smaller logo sign and a red scrolling message board reading NOW HIRING;
+- a blue poster board in a window, and white notices on the walls;
+- a plain grey steel back door and outdoor lamps at the corners;
+- no awnings and no pole sign.
 
 ## Decision
 
-- **True shape, built from a script.** `docs/painting/dominos.py` builds the building in Blender, straight from the outline's four corners. It builds:
-  - pale walls over a dark foot, with a blue trim line between them, up to 3 m;
-  - a low teal metal hip roof over the whole wedge, with a short ridge along its length, eaves 0.6 m out, a pale soffit and a dark fascia;
-  - the glass front door and windows on the north side, facing the parking lot, with a step and two lamps; windows along Monroe Street at the north end; and a plain back with a kitchen door;
-  - DOMINO'S in white letters on blue boards, one facing the lot and one the street.
+- **Rebuilt to the notes.** `docs/painting/dominos.py` builds the building in Blender, straight from the outline's four corners. It builds:
+  - grey-taupe block walls up to 3 m, with a slightly darker course near the foot;
+  - the green metal hip roof over the whole wedge, with a short ridge along its length, two rows of dark green snow-guard bars on each slope, eaves 0.6 m out, a pale soffit and a white gutter;
+  - on Monroe Street: DOMINO'S in white on a navy panel under the eaves, the glass door below it with a concrete step, four narrow dark-framed windows (one with the blue poster board) and three white notices by the door;
+  - two narrow windows on the lot side, and at the back corner the black message board with NOW HIRING in red and a plain smaller sign beside it;
+  - the grey steel back door with its step, and six small lamps at the corners.
 
-  It's about 410 triangles.
-- **The signs light up after dark.** They use the map's lamp material. Some windows stay dark at night, chosen with a fixed seed.
-- **Plain block letters**, as on the other built signs (decisions 0113, 0136). The company's logo isn't copied; the blue is a nod to its colors.
+  It's about 580 triangles.
+- **The signs, the message board and the lamps light up after dark**, using the map's lamp material, which glows a warm white at night like the other lit signs. Some windows stay dark at night, chosen with a fixed seed.
+- **Plain block letters, no logo**, as on the other built signs (decisions 0113, 0136). The domino logo isn't copied: the smaller sign at the back corner is left plain, and there's no logo beside the name.
 
 ## Consequences
 
-- The building now reads as a small takeout shop with its unusual wedge shape and teal roof, instead of a grey box.
-- Without a photo, these are estimates: the wall colors, the heights, the doors and windows, and the signs. If photos turn up, the script can be changed and run again.
+- The shop now looks like the real one from Monroe Street: a grey block building under a green metal roof, with its navy sign over the door.
+- Some parts are still guesses, because the notes don't cover them: how many windows there are on each side, the lot side and the back, exactly where the message board hangs, and the heights. If better pictures turn up, the script can be changed and run again.

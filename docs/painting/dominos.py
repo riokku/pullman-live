@@ -2,15 +2,15 @@
 # painted in the storybook style.
 #
 # Its outline is OpenStreetMap's: a four-sided wedge about 15 m by 20 m, wide at the north end and
-# coming to a blunt point at the south, its east side along Monroe Street. Its look is read from the
-# aerial view and the outline (no photo of it could be fetched from the sites this project can reach,
-# so the colours and the signs are estimates, as decision 0153 says):
-#   - a low teal metal hip roof over the whole wedge, which the aerial view shows clearly, with its
-#     eaves standing out past the walls;
-#   - pale walls over a dark foot, with a blue trim line between them;
-#   - the front door and windows on the north side, facing the parking lot, windows along Monroe
-#     Street, and a plain back with a kitchen door;
-#   - DOMINO'S in white letters on blue boards on the north and east sides, lit after dark.
+# coming to a blunt point at the south, its east side along Monroe Street. Its look follows street-level
+# notes taken by hand from Street View pictures of July 2025 and July 2023 (decision 0153):
+#   - grey-taupe scored concrete block walls;
+#   - a green standing-seam metal hip roof with rows of dark green snow-guard bars and a white gutter;
+#   - DOMINO'S in white on a navy panel under the eaves on Monroe Street (plain block letters, and the
+#     logo beside it isn't copied), over a glass door, with narrow dark-framed windows, a blue poster
+#     board in one and white notices on the wall;
+#   - a red NOW HIRING message board at the back corner, a plain grey steel back door and lamps at the
+#     corners.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The outline isn't square, so the building is built
@@ -58,20 +58,24 @@ def ground_l(u, v):
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
 MATS = {  # key: (tile, colour)
-    'wall': ('stone', (0.8, 0.78, 0.72)),             # the pale walls
-    'wainscot': ('stone', (0.3, 0.29, 0.28)),         # the dark foot
-    'trim': ('trim', (0.04, 0.18, 0.42)),             # the blue trim line
-    'roof': ('siding', (0.08, 0.36, 0.38)),           # the teal metal roof
+    'wall': ('stone', (0.44, 0.4, 0.36)),             # the grey-taupe scored concrete block
+    'wainscot': ('stone', (0.38, 0.35, 0.32)),        # its lowest courses
+    'trim': ('trim', (0.33, 0.3, 0.27)),              # a darker course between them
+    'roof': ('siding', (0.035, 0.15, 0.055)),            # the green standing-seam metal roof
+    'guard': ('iron', (0.015, 0.06, 0.02)),            # its dark green snow-guard bars
+    'gutter': ('trim', (0.86, 0.86, 0.83)),           # the white gutter
     'soffit': ('trim', (0.75, 0.74, 0.7)),
-    'coping': ('trim', (0.82, 0.8, 0.76)),            # the window sills
-    'fascia': ('trim', (0.05, 0.25, 0.27)),
-    'frame': ('iron', (0.12, 0.12, 0.13)),
-    'door': ('iron', (0.3, 0.3, 0.32)),
-    'board': ('trim', (0.0, 0.2, 0.5)),               # the blue sign boards
+    'coping': ('trim', (0.5, 0.47, 0.43)),            # the window sills
+    'frame': ('iron', (0.06, 0.06, 0.07)),            # the dark window frames
+    'door': ('iron', (0.4, 0.41, 0.42)),              # the plain grey steel back door
+    'board': ('trim', (0.01, 0.06, 0.2)),             # the navy sign panel, the dark message board
+    'led': ('trim', (0.02, 0.02, 0.02)),              # the black message board
+    'poster': ('trim', (0.02, 0.2, 0.55)),            # the blue poster board in a window
+    'notice': ('trim', (0.86, 0.86, 0.84)),           # the white notices on the walls
     'step': ('stone', (0.55, 0.54, 0.5)),
-    'unit': ('iron', (0.55, 0.55, 0.55)),
     'lamp': ('lamp', (1.0, 0.9, 0.65)),
     'letters_lit': ('lamp', (1.0, 1.0, 1.0)),         # white letters, lit after dark
+    'red_lit': ('lamp', (1.0, 0.1, 0.06)),            # the red message board's letters
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),
 }
@@ -374,13 +378,13 @@ def windows(side, spans, holes, z0=FL + 1.0, z1=FL + 2.6):
         holes.append((s0, s1, z0, z1))
 
 
-def board(side, s0, s1, z0, z1, out=0.12):
+def board(side, s0, s1, z0, z1, out=0.12, mat='board'):
     a, b, A, B = side.at(s0), side.at(s1), side.at(s0, out), side.at(s1, out)
-    M.quad((*A, z0), (*B, z0), (*B, z1), (*A, z1), 'board')
-    M.quad((*a, z0), (*A, z0), (*A, z1), (*a, z1), 'board')
-    M.quad((*B, z0), (*b, z0), (*b, z1), (*B, z1), 'board')
-    M.quad((*A, z1), (*B, z1), (*b, z1), (*a, z1), 'board')
-    M.quad((*a, z0), (*b, z0), (*B, z0), (*A, z0), 'board')
+    M.quad((*A, z0), (*B, z0), (*B, z1), (*A, z1), mat)
+    M.quad((*a, z0), (*A, z0), (*A, z1), (*a, z1), mat)
+    M.quad((*B, z0), (*b, z0), (*b, z1), (*B, z1), mat)
+    M.quad((*A, z1), (*B, z1), (*b, z1), (*a, z1), mat)
+    M.quad((*a, z0), (*b, z0), (*B, z0), (*A, z0), mat)
 
 
 def barge(u, pts, face):
@@ -391,28 +395,44 @@ def barge(u, pts, face):
 
 
 # ---- 2. the walls -----------------------------------------------------------------------------
-NORTH = Side(NE, NW)       # on the parking lot: the front
-WSIDE = Side(NW, W)        # the short west side
+NORTH = Side(NE, NW)       # on the parking lot
+WSIDE = Side(NW, W)        # the short west side, the back corner on the lot
 SW = Side(W, S)            # the long side on the back lot
-EAST = Side(S, NE)         # on Monroe Street
+EAST = Side(S, NE)         # on Monroe Street: the front
+# Monroe Street: a glass door under the sign and narrow punched windows with dark frames
 holes = []
-windows(NORTH, [(0.8, 3.0), (5.2, 7.3)], holes, FL + 0.9, FL + 2.4)
-door(NORTH, 3.4, 4.8, 'glass', glazed=True)
-holes.append((3.4, 4.8, FL, FL + 2.25))
-clad(NORTH, EZ, holes)
-holes = []
-windows(EAST, [(13.4, 15.6), (16.4, 18.6)], holes, FL + 0.9, FL + 2.4)
+windows(EAST, [(3.6, 4.3), (5.4, 6.1), (14.2, 14.9), (16.0, 16.7)], holes, FL + 0.9, FL + 2.4)
+door(EAST, 10.0, 11.2, 'glass', glazed=True)
+holes.append((10.0, 11.2, FL, FL + 2.25))
 clad(EAST, EZ, holes)
-holes = []
-clad(WSIDE, EZ, holes)
-door(SW, 4.0, 5.0, 'door')
-holes = [(4.0, 5.0, FL, FL + 2.25)]
-clad(SW, EZ, holes)
-p = NORTH.at(4.1, 0.0)
-q = NORTH.at(4.1, 1.4)
-M.box(min(p.x, q.x) - 1.0, max(p.x, q.x) + 1.0, min(p.y, q.y), max(p.y, q.y), ZB, FL - 0.02, 'step', skip=('B',))
+p, q = EAST.at(14.25, -0.05), EAST.at(14.85, -0.05)       # the blue poster board in a window
+M.quad((*p, FL + 1.0), (*q, FL + 1.0), (*q, FL + 1.9), (*p, FL + 1.9), 'poster')
+for s, z in ((9.2, FL + 1.3), (12.0, FL + 1.45), (12.5, FL + 1.25)):   # white notices on the wall
+    p, q = EAST.at(s - 0.15, 0.01), EAST.at(s + 0.15, 0.01)
+    M.quad((*p, z - 0.2), (*q, z - 0.2), (*q, z + 0.2), (*p, z + 0.2), 'notice')
 
-# ---- 3. the teal hip roof over the wedge ---------------------------------------------------------
+
+def step(side, s0, s1, d):
+    """A concrete step d deep in front of a door, from s0 to s1 along the wall."""
+    a, b, c, e = side.at(s0, 0), side.at(s1, 0), side.at(s1, d), side.at(s0, d)
+    z = FL - 0.02
+    M.quad((*a, z), (*e, z), (*c, z), (*b, z), 'step')   # its top
+    wall(e, c, ZB, z, 'step')
+    wall(c, b, ZB, z, 'step')
+    wall(a, e, ZB, z, 'step')
+
+
+step(EAST, 9.6, 11.6, 1.2)
+# the lot side: two more narrow windows
+holes = []
+windows(NORTH, [(2.0, 2.7), (5.2, 5.9)], holes, FL + 0.9, FL + 2.4)
+clad(NORTH, EZ, holes)
+clad(WSIDE, EZ, [])
+door(SW, 4.0, 5.0, 'door')            # the plain grey steel back door
+clad(SW, EZ, [(4.0, 5.0, FL, FL + 2.25)])
+step(SW, 3.8, 5.2, 0.9)
+
+# ---- 3. the green standing-seam metal hip roof over the wedge ------------------------------------
 def offset_corner(a, b, c, d):
     """Where the lines a-b and b-c, each moved out by d, meet."""
     def outn(p, q):
@@ -434,24 +454,41 @@ eave = [offset_corner(ring[k - 1], ring[k], ring[(k + 1) % 4], OV) for k in rang
 # a short ridge along the wedge's length, from the north end's middle towards the point
 top_n = (0.9, 2.4)
 top_s = (1.6, -3.6)
-tops = [top_n, top_n, top_s, top_s]      # the apex each corner's hip runs up to
-M.poly([(*eave[0], EZ), (*eave[1], EZ), (*top_n, RZ)], 'roof')                       # the north face
-M.poly([(*eave[1], EZ), (*eave[2], EZ), (*top_s, RZ), (*top_n, RZ)], 'roof')          # the west faces
-M.poly([(*eave[2], EZ), (*eave[3], EZ), (*top_s, RZ)], 'roof')                        # the point
-M.poly([(*eave[3], EZ), (*eave[0], EZ), (*top_n, RZ), (*top_s, RZ)], 'roof')          # the east face
+faces = [((eave[0], eave[1]), (top_n, top_n)),      # the north face
+         ((eave[1], eave[2]), (top_n, top_s)),      # the west face
+         ((eave[2], eave[3]), (top_s, top_s)),      # the point
+         ((eave[3], eave[0]), (top_s, top_n))]      # the east face, over Monroe Street
+for (e0, e1), (t0, t1) in faces:
+    pts = [(*e0, EZ), (*e1, EZ), (*t1, RZ)] + ([] if t0 == t1 else [(*t0, RZ)])
+    M.poly(pts, 'roof')
+    # rows of dark green snow-guard bars across the slope
+    for f in (0.18, 0.5):
+        lerp = lambda a, b, k: (a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k)
+        a, b = lerp(e0, t0, f), lerp(e1, t1, f)
+        a, b = Vector(lerp(a, b, 0.07)), Vector(lerp(a, b, 0.93))
+        z = EZ + (RZ - EZ) * f + 0.02
+        M.quad((*a, z), (*b, z), (*b, z + 0.09), (*a, z + 0.09), 'guard')
+        M.quad((*b, z + 0.09), (*a, z + 0.09), (*a, z), (*b, z), 'guard')
 M.poly([(x, y, EZ - 0.04) for x, y in reversed(eave)], 'soffit')
-for k in range(4):                                                                   # the fascia
-    a, b = eave[k], eave[(k + 1) % 4]
-    M.quad((*b, EZ - 0.22), (*a, EZ - 0.22), (*a, EZ), (*b, EZ), 'fascia')
+for k in range(4):                                                                   # the white gutter
+    a, b = Vector(eave[k]), Vector(eave[(k + 1) % 4])
+    t = (b - a).normalized()
+    n = Vector((t.y, -t.x)) * 0.08
+    M.quad((*b, EZ - 0.2), (*a, EZ - 0.2), (*a, EZ + 0.02), (*b, EZ + 0.02), 'gutter')
+    M.quad((*(a + n), EZ - 0.2), (*(b + n), EZ - 0.2), (*(b + n), EZ + 0.02), (*(a + n), EZ + 0.02), 'gutter')
+    M.quad((*a, EZ - 0.2), (*b, EZ - 0.2), (*(b + n), EZ - 0.2), (*(a + n), EZ - 0.2), 'gutter')
 
 # ---- 4. the signs, the lamps -------------------------------------------------------------------
-board(NORTH, 1.2, 6.8, EZ - 1.35, EZ - 0.55, out=0.1)
-letters(NORTH, 4.0, 0.12, EZ - 0.95, "DOMINO'S", 0.075, 'letters_lit')
-board(EAST, 8.0, 13.0, EZ - 1.35, EZ - 0.55, out=0.1)
-letters(EAST, 10.5, 0.12, EZ - 0.95, "DOMINO'S", 0.075, 'letters_lit')
-for s in (3.0, 5.2):
-    p = NORTH.at(s, 0.15)
-    M.box(p.x - 0.12, p.x + 0.12, p.y - 0.12, p.y + 0.12, FL + 2.3, FL + 2.6, 'lamp', skip=())
+# DOMINO'S in white on a navy panel just under the eaves on Monroe Street (the logo isn't copied)
+board(EAST, 8.0, 13.2, EZ - 0.95, EZ - 0.2, out=0.1)
+letters(EAST, 10.6, 0.12, EZ - 0.575, "DOMINO'S", 0.07, 'letters_lit')
+# the back corner on the lot: a red scrolling message board reading NOW HIRING
+board(NORTH, 6.3, 7.85, FL + 1.9, FL + 2.35, out=0.1, mat='led')
+letters(NORTH, 7.075, 0.12, FL + 2.125, 'NOW HIRING', 0.024, 'red_lit')
+board(WSIDE, 0.15, 1.15, FL + 1.85, FL + 2.45, out=0.08)    # the smaller sign beside it, left plain
+for side, s in ((EAST, 0.6), (EAST, EAST.L - 0.6), (NORTH, 0.6), (NORTH, NORTH.L - 0.4), (SW, 0.6), (SW, SW.L - 0.6)):
+    p = side.at(s, 0.13)     # outdoor lamps at the corners
+    M.box(p.x - 0.1, p.x + 0.1, p.y - 0.1, p.y + 0.1, FL + 2.45, FL + 2.7, 'lamp', skip=())
 # ---- 4. into a Blender mesh, turned to the map: texture positions and painted light --------
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new('UVMap')
@@ -492,7 +529,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):
