@@ -1,16 +1,15 @@
-# Builds the little shop with Blades and Fades and Wildflower Aesthetics on South Grand Avenue, by
-# Southwest Blaine Street, for Pullman Live (decision 0170): its true shape, painted in the storybook
-# style.
+# Builds the little shop building with the barbershop (now Epic Fades, which the map still calls
+# Blades and Fades) and Wildflower Aesthetics on South Grand Avenue, by Southwest Blaine Street, for
+# Pullman Live (decision 0170): its true shape, matched to street-level notes and painted in the
+# storybook style.
 #
-# Its outline is OpenStreetMap's: about 10.7 m along South Grand Avenue and 8.3 m deep, turned about
-# 33 degrees to the map, the middle of a row of three shops. Its look is read from the aerial view and
-# the outline (no photo of it could be fetched from the sites this project can reach, so the colours
-# and the signs are estimates, as decision 0170 says):
-#   - a white flat roof inside a parapet, with units;
-#   - grey board walls with white trim over a stone foot;
-#   - two shop fronts facing South Grand Avenue, each with a glass door and a window;
-#   - BLADES AND FADES and WILDFLOWER AESTHETICS in white letters on boards over the two doors, lit
-#     after dark.
+# Its outline is OpenStreetMap's: about 10.7 m by 8.3 m, turned about 33 degrees to the map, the
+# middle of a row of three shops. Written notes taken by hand from Street View pictures of July 2025
+# describe it, and it builds:
+#   - white painted walls with a white parapet edge round a flat roof;
+#   - two dark-framed glass storefronts, S. 362 and S. 364 on their doors, and hanging baskets;
+#   - over 362, a white panel with BARBERSHOP in heavy black capitals and a little barber pole;
+#   - over 364, a square taupe panel with a white lotus and WILDFLOWER, lit after dark.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The building is built round its outline's corners
@@ -58,18 +57,25 @@ def ground_l(u, v):
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
 MATS = {  # key: (tile, colour)
-    'wall': ('siding', (0.5, 0.48, 0.45)),            # the grey board walls
-    'trim': ('trim', (0.82, 0.82, 0.78)),             # the white trim
+    'wall': ('trim', (0.8, 0.8, 0.77)),               # the white painted walls
+    'trim': ('trim', (0.86, 0.86, 0.83)),             # the white parapet edge
     'roof': ('flat_roof', (0.84, 0.84, 0.82)),        # the white flat roof, which the aerial view shows
-    'awning': ('siding', (0.12, 0.12, 0.14)),
-    'board': ('trim', (0.08, 0.08, 0.1)),             # the black board over the barber's door
-    'board2': ('trim', (0.36, 0.14, 0.3)),            # the plum board over the other door
-    'letters_lit': ('lamp', (1.0, 1.0, 0.95)),
-    'wainscot': ('stone', (0.4, 0.38, 0.35)),         # the stone foot, following the ground
-    'coping': ('trim', (0.84, 0.83, 0.8)),
+    'panel': ('trim', (0.9, 0.9, 0.88)),              # the barbershop's white panel
+    'taupe': ('trim', (0.4, 0.33, 0.27)),             # Wildflower's square taupe panel
+    'ink': ('trim', (0.03, 0.03, 0.03)),              # BARBERSHOP in heavy black capitals
+    'letters_lit': ('lamp', (1.0, 1.0, 0.96)),        # Wildflower's white lotus and letters, lit after dark
+    'decal': ('trim', (0.92, 0.92, 0.9)),             # the white numbers and lotus on the doors' glass
+    'pole_red': ('trim', (0.7, 0.05, 0.05)),          # the little barber pole's stripes
+    'pole_white': ('trim', (0.9, 0.9, 0.88)),
+    'pole_blue': ('trim', (0.08, 0.15, 0.6)),
+    'basket': ('wood', (0.3, 0.2, 0.1)),              # the hanging baskets
+    'leaf': ('trim', (0.1, 0.32, 0.08)),
+    'flower': ('trim', (0.85, 0.3, 0.5)),
+    'wainscot': ('stone', (0.4, 0.38, 0.35)),         # the concrete foot, following the ground
+    'coping': ('trim', (0.86, 0.86, 0.83)),
     'parapet': ('stone', (0.64, 0.63, 0.6)),
     'unit': ('iron', (0.6, 0.6, 0.6)),
-    'frame': ('iron', (0.2, 0.2, 0.22)),
+    'frame': ('iron', (0.05, 0.05, 0.06)),            # the dark storefront frames
     'door': ('iron', (0.35, 0.35, 0.37)),
     'step': ('stone', (0.6, 0.59, 0.55)),
     'lamp': ('lamp', (1.0, 0.9, 0.65)),
@@ -270,6 +276,11 @@ FONT = {
     'V': ['X...X', 'X...X', 'X...X', 'X...X', '.X.X.', '.X.X.', '..X..'],
     'W': ['X...X', 'X...X', 'X...X', 'X.X.X', 'X.X.X', 'XX.XX', 'X...X'],
     'Y': ['X...X', 'X...X', '.X.X.', '..X..', '..X..', '..X..', '..X..'],
+    '2': ['.XXX.', 'X...X', '....X', '...X.', '..X..', '.X...', 'XXXXX'],
+    '3': ['XXXX.', '....X', '....X', '.XXX.', '....X', '....X', 'XXXX.'],
+    '4': ['...X.', '..XX.', '.X.X.', 'X..X.', 'XXXXX', '...X.', '...X.'],
+    '6': ['.XXX.', 'X....', 'X....', 'XXXX.', 'X...X', 'X...X', '.XXX.'],
+    '.': ['.....', '.....', '.....', '.....', '.....', '.....', '..X..'],
     'Z': ['XXXXX', '....X', '...X.', '..X..', '.X...', 'X....', 'XXXXX'],
 }
 
@@ -456,17 +467,59 @@ def awning(side, s0, s1, z, out, drop, mat='awning'):
     M.quad((*A, z - drop - 0.3), (*B, z - drop - 0.3), (*B, z - drop), (*A, z - drop), mat)
     M.poly([(*a, z), (*A, z - drop), (*A, z - drop - 0.3)], mat)
     M.poly([(*B, z - drop - 0.3), (*B, z - drop), (*b, z)], mat)
+def panel(side, s0, s1, z0, z1, mat, out=0.06):
+    a, b, A, B = side.at(s0), side.at(s1), side.at(s0, out), side.at(s1, out)
+    M.quad((*A, z0), (*B, z0), (*B, z1), (*A, z1), mat)
+    M.quad((*a, z0), (*A, z0), (*A, z1), (*a, z1), mat)
+    M.quad((*B, z0), (*b, z0), (*b, z1), (*B, z1), mat)
+    M.quad((*A, z1), (*B, z1), (*b, z1), (*a, z1), mat)
+
+
+def lotus(side, s, z, r, out, mat):
+    """A simple lotus: three pointed petals over a base, flat on a face."""
+    def petal(cs, cz, w, h, lean):
+        tip = (cs + lean * h, cz + h)
+        M.poly([(*side.at(cs, out), cz), (*side.at(cs + w / 2 + lean * h * 0.4, out), cz + h * 0.45),
+                (*side.at(tip[0], out), tip[1]), (*side.at(cs - w / 2 + lean * h * 0.4, out), cz + h * 0.45)], mat)
+    petal(s, z - r * 0.4, r * 0.55, r * 1.2, 0.0)
+    petal(s - r * 0.25, z - r * 0.45, r * 0.5, r * 0.95, -0.55)
+    petal(s + r * 0.25, z - r * 0.45, r * 0.5, r * 0.95, 0.55)
+    a, b = side.at(s - r * 0.8, out), side.at(s + r * 0.8, out)
+    M.quad((*a, z - r * 0.55), (*b, z - r * 0.55), (*b, z - r * 0.45), (*a, z - r * 0.45), mat)
+
+
+def basket(side, s, z):
+    """A hanging flower basket on a bracket from the wall."""
+    p, q = side.at(s - 0.02), side.at(s + 0.02)
+    P, Q = side.at(s - 0.02, 0.5), side.at(s + 0.02, 0.5)
+    M.quad((*P, z + 0.42), (*Q, z + 0.42), (*q, z + 0.42), (*p, z + 0.42), 'frame')
+    M.quad((*p, z + 0.38), (*q, z + 0.38), (*Q, z + 0.38), (*P, z + 0.38), 'frame')
+    c = side.at(s, 0.5)
+    M.box(c.x - 0.01, c.x + 0.01, c.y - 0.01, c.y + 0.01, z + 0.05, z + 0.4, 'frame', skip=('T', 'B'))
+    M.sphere((c.x, c.y, z), 0.22, 'basket', rings=3, segs=6)
+    M.sphere((c.x, c.y, z + 0.1), 0.24, 'leaf', rings=3, segs=6)
+    for k in range(4):
+        d = side.at(s + 0.16 * math.cos(k * 1.57), 0.5 + 0.16 * math.sin(k * 1.57))
+        M.box(d.x - 0.05, d.x + 0.05, d.y - 0.05, d.y + 0.05, z + 0.18, z + 0.3, 'flower', skip=('B',))
+
+
 # ---- 2. the walls, the signs and the roof ----------------------------------------------------
 BACK = Side(PTS[0], PTS[1])          # the south-east side, towards the river
 NE = Side(PTS[1], PTS[2])            # the north-east end, beside Zelda's
-FRONT = Side(PTS[2], PTS[3])         # facing South Grand Avenue
-SW = Side(PTS[3], PTS[0])            # the south-west end, beside the big shop
+FRONT = Side(PTS[2], PTS[3])         # facing South Grand Avenue (362 on the left, 364 on the right)
+SW = Side(PTS[3], PTS[0])            # the south-west end, beside AugyTek
 holes = []
-windows(FRONT, [(0.6, 2.8), (7.9, 10.1)], holes, FL + 0.7, FL + 2.3)
-door(FRONT, 3.2, 4.4, 'glass', glazed=True)
-door(FRONT, 6.3, 7.5, 'glass', glazed=True)
-holes += [(3.2, 4.4, FL, FL + 2.25), (6.3, 7.5, FL, FL + 2.25)]
+windows(FRONT, [(0.5, 3.2), (7.5, 10.2)], holes, FL + 0.5, FL + 2.5)    # the dark-framed storefronts
+door(FRONT, 3.5, 4.7, 'glass', glazed=True)
+door(FRONT, 6.1, 7.3, 'glass', glazed=True)
+holes += [(3.5, 4.7, FL, FL + 2.25), (6.1, 7.3, FL, FL + 2.25)]
+glass_wall(FRONT, 3.5, 4.7, FL + 2.25, FL + 2.5, step=2.0)
+glass_wall(FRONT, 6.1, 7.3, FL + 2.25, FL + 2.5, step=2.0)
+holes += [(3.5, 4.7, FL + 2.25, FL + 2.5), (6.1, 7.3, FL + 2.25, FL + 2.5)]
 foot_clad(FRONT, PZ, holes)
+letters(FRONT, 4.1, 0.03, FL + 1.75, 'S. 362', 0.022, 'decal')    # the numbers on the doors
+letters(FRONT, 6.7, 0.03, FL + 1.75, 'S. 364', 0.022, 'decal')
+lotus(FRONT, 6.7, FL + 1.35, 0.16, 0.03, 'decal')
 holes = []
 door(BACK, 5.0, 6.0, 'door')
 holes.append((5.0, 6.0, FL, FL + 2.25))
@@ -476,16 +529,23 @@ holes = []
 windows(SW, [(3.0, 5.0)], holes, FL + 1.2, FL + 2.2)
 foot_clad(SW, PZ, holes)
 for side in (FRONT, NE, BACK, SW):
-    top_band(side, PZ - 0.55, PZ - 0.4, 'trim')
-board(FRONT, 0.3, 5.3, FL + 2.55, FL + 3.25, out=0.12)
-letters(FRONT, 2.8, 0.14, FL + 2.9, 'BLADES AND FADES', 0.045, 'letters_lit')
-n0 = len(M.faces)
-board(FRONT, 5.4, 10.4, FL + 2.55, FL + 3.25, out=0.12)
-for k in range(n0, len(M.faces)):
-    M.faces[k] = (M.faces[k][0], 'board2')
-letters(FRONT, 7.9, 0.14, FL + 2.9, 'WILDFLOWER AESTHETICS', 0.036, 'letters_lit')
-for s in (3.8, 6.9):
-    lamp(FRONT, s, FL + 2.3)
+    top_band(side, PZ - 0.2, PZ, 'trim')
+# 362, the barbershop (now Epic Fades): a white panel with BARBERSHOP in heavy black capitals and a
+# little barber pole at its left
+panel(FRONT, 0.3, 5.1, FL + 2.75, FL + 3.55, 'panel')
+letters(FRONT, 2.95, 0.07, FL + 3.15, 'BARBERSHOP', 0.06, 'ink')
+for k in range(6):
+    z0 = FL + 2.85 + k * 0.1
+    a, b = FRONT.at(0.48, 0.07), FRONT.at(0.68, 0.07)
+    M.quad((*a, z0), (*b, z0), (*b, z0 + 0.1), (*a, z0 + 0.1), ('pole_red', 'pole_white', 'pole_blue')[k % 3])
+# 364, Wildflower: a square taupe panel with a white lotus and WILDFLOWER in small capitals
+panel(FRONT, 7.2, 8.4, FL + 2.65, FL + 3.85, 'taupe')
+lotus(FRONT, 7.8, FL + 3.4, 0.3, 0.07, 'letters_lit')
+letters(FRONT, 7.8, 0.07, FL + 2.88, 'WILDFLOWER', 0.016, 'letters_lit')
+for s_ in (0.9, 5.6, 9.8):
+    basket(FRONT, s_, FL + 2.3)
+for s_ in (3.3, 7.5):
+    lamp(FRONT, s_, FL + 2.3)
 flat_roof(PTS)
 for x, y, w_, d, h in ((1.0, 0.5, 1.2, 1.2, 0.7), (-2.0, -1.0, 1.0, 1.0, 0.5)):
     M.box(x - w_ / 2, x + w_ / 2, y - d / 2, y + d / 2, RF, RF + h, 'unit', skip=('B',))
@@ -529,7 +589,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):

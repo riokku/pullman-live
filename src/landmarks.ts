@@ -174,7 +174,7 @@ export const LANDMARKS: Landmark[] = [
   { note: 'Grocery Outlet and Harbor Freight Tools', model: 'models/landmarks/grocery_outlet_harbor_freight.glb', x: -200.55, z: 1551.84, rotationDegrees: 0 },
   { name: 'Rosauers', model: 'models/landmarks/rosauers.glb', x: 221.24, z: -930.3, rotationDegrees: 0 },
   { note: 'Zelda\'s Pet Grooming', model: 'models/landmarks/zeldas_pet_grooming.glb', x: -501.9, z: 392.8, rotationDegrees: 0 },
-  { note: 'Blades and Fades and Wildflower Aesthetics', model: 'models/landmarks/blades_and_wildflower.glb', x: -513.3, z: 403.98, rotationDegrees: 0 },
+  { note: 'Epic Fades (was Blades and Fades) and Wildflower Aesthetics', model: 'models/landmarks/blades_and_wildflower.glb', x: -513.3, z: 403.98, rotationDegrees: 0 },
   { note: 'AugyTek', model: 'models/landmarks/augytek.glb', x: -524.16, z: 417.34, rotationDegrees: 0 },
   { name: 'Village Centre Cinemas', model: 'models/landmarks/village_centre_cinemas.glb', x: 981.26, z: 2066.04, rotationDegrees: 0 },
   { name: 'Planet Fitness', model: 'models/landmarks/planet_fitness.glb', x: -278.83, z: 1958.42, rotationDegrees: 0 },
