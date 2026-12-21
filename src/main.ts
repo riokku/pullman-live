@@ -92,6 +92,7 @@ import { KeyboardMap, MAP_KEYS } from './keyboardMap';
 import { WeatherEffects } from './weatherEffects';
 import { updateTreeWind } from './treeSway';
 import { fillSurveyedTags } from './buildingSurvey';
+import { addSiteFixes, buildSiteFixes, siteAisles } from './siteFixes';
 import { DriveMode } from './drive/driveMode';
 import { surfaceFor } from './drive/roadSurface';
 import { BusAlertWatcher } from './busAlertWatcher';
@@ -145,6 +146,8 @@ async function start(): Promise<void> {
   ]);
   // Fill in what the unlabelled buildings really are, before anything reads their tags.
   fillSurveyedTags(map.buildings);
+  // The paved forecourts and lots round the shops that the map leaves out, traced by hand.
+  addSiteFixes(map);
 
   // Build the streets' embankments back up at each end of every bridge, before anything is placed on the ground.
   levelBridgeApproaches(map.roads, terrain);
@@ -403,9 +406,13 @@ async function start(): Promise<void> {
     },
     () => {
       // The parking lots, with white lines for the spaces along their aisles.
-      const lots = buildParkingLots(map, terrain, renderer.capabilities.getMaxAnisotropy());
+      const lots = buildParkingLots(map, terrain, renderer.capabilities.getMaxAnisotropy(), siteAisles());
       lots.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
       scene.add(lots);
+      // The curbed islands in the shops' lots and the curbs along their edges, traced by hand.
+      const siteFixes = buildSiteFixes(groundAt);
+      siteFixes.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
+      scene.add(siteFixes);
     },
     () => {
       // A driveway beside each storybook house, kept off the trees and bushes the survey found.
