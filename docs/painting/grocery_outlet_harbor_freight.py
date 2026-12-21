@@ -1,17 +1,20 @@
 # Builds the building on South Grand Avenue that holds Grocery Outlet and Harbor Freight Tools for
-# Pullman Live (decision 0144): its true shape, painted in the storybook style.
+# Pullman Live (decision 0144): its true shape, matched to street-level notes and painted in the
+# storybook style.
 #
 # Its outline is OpenStreetMap's: a big box of about 82 m by 82 m, with a strip 4.4 m deep along
-# most of its west front, onto the parking lot. Its look is read from the aerial view and the outline
-# (no photo of it could be fetched from the sites this project can reach, so the colours and the
-# signs are estimates, as decision 0144 says):
-#   - tan block walls with a darker foot, pilasters and a cornice band, under a dark flat roof
-#     dotted with units, as in the aerial view;
-#   - along the west front, the strip as a covered arcade with a pale roof (it shows pale in the
-#     aerial view), square piers on its outer edge and the shop fronts behind them;
-#   - two entry towers rising over the arcade: Grocery Outlet's to the north, with a green-blue
-#     board, and Harbor Freight's to the south, with a red one, their names in lit letters;
-#   - side doors on the south side, loading docks in the low ground along the east side.
+# most of its west front, onto the parking lot. Written notes taken by hand from Street View pictures
+# from the car park (September 2022) describe it, and it builds:
+#   - the front strip as part of the building, under the dark flat roof and its units;
+#   - Grocery Outlet's front to the north: pale grey block with a red strip along its foot and a
+#     darker grey band naming the departments, a row of windows full of posters, glass doors at its
+#     south end, and its red GROCERY OUTLET panel with BARGAIN MARKET in yellow-gold;
+#   - Harbor Freight's taller tan box to the south: square-scored panels with a thin navy stripe and
+#     a navy cap, white-framed glass doors marked STE 3 and 1450 under a bright blue standing-seam
+#     awning, HARBOR FREIGHT in red with a dark outline over a blue QUALITY TOOLS LOWEST PRICES band;
+#   - the back and sides in plain grey block, with side doors and loading docks in the low ground
+#     along the east side;
+#   - cart corrals, soil bags on pallets and yellow bollards along the front.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The walls follow the outline's sides, so the
@@ -59,22 +62,40 @@ def ground_l(u, v):
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
 MATS = {  # key: (tile, colour)
-    'wall': ('stone', (0.66, 0.58, 0.45)),            # the tan block walls
-    'wainscot': ('brick', (0.36, 0.27, 0.19)),        # their darker foot
-    'coping': ('trim', (0.8, 0.77, 0.7)),             # the coping, cornice band and sills
-    'arcade': ('flat_roof', (0.7, 0.7, 0.68)),        # the arcade's pale roof
-    'soffit': ('trim', (0.74, 0.72, 0.66)),           # its ceiling
+    'wall': ('stone', (0.6, 0.61, 0.6)),              # the pale grey block (Grocery Outlet's part and the back)
+    'go_band': ('stone', (0.3, 0.31, 0.32)),          # the darker grey band across Grocery Outlet's front
+    'red_strip': ('trim', (0.6, 0.04, 0.03)),         # the red strip along its foot
+    'hf_wall': ('trim', (0.68, 0.56, 0.38)),          # Harbor Freight's tan square-scored panels
+    'score': ('trim', (0.46, 0.37, 0.24)),            # the panels' scored lines
+    'navy': ('trim', (0.02, 0.04, 0.14)),             # Harbor Freight's thin navy stripe and cap
+    'coping': ('trim', (0.8, 0.79, 0.76)),            # the parapets' coping, the sills
     'flat': ('flat_roof', (0.17, 0.18, 0.19)),        # the dark main roof
     'kit': ('iron', (0.6, 0.6, 0.59)),                # the units on the roof
     'frame': ('iron', (0.12, 0.12, 0.13)),            # the dark window frames
-    'door': ('siding', (0.5, 0.46, 0.38)),            # the side and back doors
+    'frame_white': ('trim', (0.9, 0.9, 0.88)),        # Harbor Freight's white door frames
+    'door': ('siding', (0.5, 0.48, 0.44)),            # the side and back doors
     'dock': ('siding', (0.62, 0.62, 0.6)),            # the loading-dock doors
     'bumper': ('iron', (0.08, 0.08, 0.08)),           # the docks' black bumpers
     'step': ('trim', (0.6, 0.6, 0.58)),               # the concrete stoops
-    'go_board': ('trim', (0.02, 0.22, 0.3)),          # Grocery Outlet's green-blue board
-    'hf_board': ('trim', (0.55, 0.03, 0.03)),         # Harbor Freight's red board
+    'awn_blue': ('iron', (0.02, 0.18, 0.72)),         # the bright blue standing-seam awning over Harbor Freight's doors
+    'seam_blue': ('iron', (0.08, 0.3, 0.85)),         # its seams
+    'soffit': ('trim', (0.55, 0.55, 0.52)),           # its underside
+    'go_board': ('trim', (0.6, 0.03, 0.03)),          # Grocery Outlet's red panel
+    'hf_band': ('trim', (0.03, 0.14, 0.6)),           # Harbor Freight's blue band
+    'outline': ('trim', (0.05, 0.04, 0.04)),          # the dark outline round Harbor Freight's red letters
+    'poster_y': ('trim', (0.9, 0.68, 0.05)),          # the promotional posters in Grocery Outlet's windows
+    'poster_r': ('trim', (0.72, 0.06, 0.04)),
+    'poster_g': ('trim', (0.12, 0.42, 0.1)),
+    'poster_w': ('trim', (0.86, 0.86, 0.82)),
+    'rail': ('iron', (0.55, 0.55, 0.55)),             # the cart corrals' rails
+    'pallet': ('wood', (0.45, 0.32, 0.18)),           # the pallets
+    'bags': ('siding', (0.28, 0.19, 0.1)),            # the stacked bags of soil
+    'bags_g': ('siding', (0.1, 0.26, 0.08)),
+    'bollard': ('iron', (0.85, 0.62, 0.02)),          # the yellow bollards
     'letters_lit': ('lamp', (1.0, 0.97, 0.9)),        # the white letters, lit after dark
-    'downlight': ('lamp', (1.0, 0.86, 0.62)),         # the lights in the arcade's ceiling
+    'gold_lit': ('lamp', (1.0, 0.72, 0.1)),           # Grocery Outlet's yellow-gold 'bargain market'
+    'red_lit': ('lamp', (0.9, 0.05, 0.04)),           # Harbor Freight's red letters
+    'downlight': ('lamp', (1.0, 0.86, 0.62)),         # the lights over the loading docks
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),     # rooms left dark at night
 }
@@ -164,7 +185,7 @@ def pier(side, s, w, out, z0, z1, mat):
     M.quad((*A, z1), (*B, z1), (*b, z1), (*a, z1), mat)
 
 
-def glass_wall(side, s0, s1, z0, z1, step=1.5):
+def glass_wall(side, s0, s1, z0, z1, step=1.5, frame='frame'):
     """A run of windows from s0 to s1, between dark mullions, set a little into the wall."""
     n = max(1, round((s1 - s0) / step))
     w = (s1 - s0) / n
@@ -174,10 +195,10 @@ def glass_wall(side, s0, s1, z0, z1, step=1.5):
     for k in range(n + 1):
         s = s0 + k * w
         a, b = side.at(s - 0.05, 0.02), side.at(s + 0.05, 0.02)
-        M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), 'frame')
+        M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), frame)
     for z in (z0 + 0.04, z1 - 0.04):
         a, b = side.at(s0, 0.02), side.at(s1, 0.02)
-        M.quad((*a, z - 0.04), (*b, z - 0.04), (*b, z + 0.04), (*a, z + 0.04), 'frame')
+        M.quad((*a, z - 0.04), (*b, z - 0.04), (*b, z + 0.04), (*a, z + 0.04), frame)
     # the reveals round the opening, back to the glass
     for s, sg in ((s0, 1), (s1, -1)):
         a, b = side.at(s, 0), side.at(s, -0.06)
@@ -224,17 +245,17 @@ def brick_foot(side, gaps=()):
     M.quad((*a, SILL - 0.04), (*b, SILL - 0.04), (*b, SILL + 0.03), (*a, SILL + 0.03), 'coping')
 
 
-def door(side, s0, s1, mat, glazed=False):
+def door(side, s0, s1, mat, glazed=False, frame='frame'):
     a, b = side.at(s0, -0.05), side.at(s1, -0.05)
     g = FL
     M.quad((*a, ZB), (*b, ZB), (*b, g + 2.25), (*a, g + 2.25), 'glass' if glazed else mat)
     if glazed:   # the frames of a pair of glass doors
         for s in (s0, (s0 + s1) / 2, s1):
             p, q = side.at(s - 0.05, 0.0), side.at(s + 0.05, 0.0)
-            M.quad((*p, g), (*q, g), (*q, g + 2.25), (*p, g + 2.25), 'frame')
+            M.quad((*p, g), (*q, g), (*q, g + 2.25), (*p, g + 2.25), frame)
         for z in (g + 0.05, g + 1.05, g + 2.2):
             p, q = side.at(s0, 0.0), side.at(s1, 0.0)
-            M.quad((*p, z - 0.05), (*q, z - 0.05), (*q, z + 0.05), (*p, z + 0.05), 'frame')
+            M.quad((*p, z - 0.05), (*q, z - 0.05), (*q, z + 0.05), (*p, z + 0.05), frame)
     for s, sg in ((s0, 1), (s1, -1)):   # its reveals
         p, q = side.at(s, 0), side.at(s, -0.05)
         if sg > 0:
@@ -248,6 +269,11 @@ def door(side, s0, s1, mat, glazed=False):
 # ---- the lettering: square block capitals ---------------------------------------------------
 FONT = {
     'B': ['XXXX.', 'X...X', 'X...X', 'XXXX.', 'X...X', 'X...X', 'XXXX.'],
+    '0': ['.XXX.', 'X...X', 'X..XX', 'X.X.X', 'XX..X', 'X...X', '.XXX.'],
+    '1': ['..X..', '.XX..', '..X..', '..X..', '..X..', '..X..', '.XXX.'],
+    '3': ['XXXX.', '....X', '....X', '.XXX.', '....X', '....X', 'XXXX.'],
+    '4': ['...X.', '..XX.', '.X.X.', 'X..X.', 'XXXXX', '...X.', '...X.'],
+    '5': ['XXXXX', 'X....', 'XXXX.', '....X', '....X', 'X...X', '.XXX.'],
     'F': ['XXXXX', 'X....', 'X....', 'XXXX.', 'X....', 'X....', 'X....'],
     'K': ['X...X', 'X..X.', 'X.X..', 'XX...', 'X.X..', 'X..X.', 'X...X'],
     'L': ['X....', 'X....', 'X....', 'X....', 'X....', 'X....', 'XXXXX'],
@@ -318,28 +344,41 @@ def letters(side, s_mid, out, z_mid, text, U, mat, tip=0.0):
         st += U * 6
 
 
+def outlined(side, s_mid, out, z_mid, text, U, mat, omat, e=0.35):
+    """Block capitals with a dark outline: each stroke drawn again a little bigger just behind it."""
+    width = U * (6 * len(text) - 1)
+    st = s_mid - width / 2
+    for ch in text:
+        if ch != ' ':
+            cx = st + 2.5 * U
+            for q0, q1, r0, r1 in glyph_rects(ch):
+                for m, ee, o in ((omat, e, out - 0.01), (mat, 0.0, out)):
+                    pts = []
+                    for qq, rr in ((q0 - ee, r1 + ee), (q1 + ee, r1 + ee), (q1 + ee, r0 - ee), (q0 - ee, r0 - ee)):
+                        p = side.at(cx + (qq - 2.5) * U, o)
+                        pts.append((*p, z_mid + (3.5 - rr) * U))
+                    M.poly(pts, m)
+        st += U * 6
+
+
 # ---- 1. the outline (OpenStreetMap's, anticlockwise) and the heights ------------------------
 OUT = [(-18.85, 40.64), (-18.95, 32.74), (-23.35, 32.74), (-24.05, -30.46), (-20.15, -30.56),
        (-20.35, -41.86), (62.35, -42.86), (63.35, 39.64)]
-BODY = [OUT[0], OUT[1], OUT[4], OUT[5], OUT[6], OUT[7]]     # the box behind the arcade
-NWC = Side(OUT[0], OUT[1])            # the short west wall north of the arcade
+BODY = OUT                             # the whole box, the strip along the front included
+NWC = Side(OUT[0], OUT[1])            # the short west wall north of the front strip
 SWC = Side(OUT[4], OUT[5])            # and south of it
-SHOP = Side(OUT[1], OUT[4])           # the shop fronts, behind the arcade
-ARC = Side(OUT[2], OUT[3])            # the arcade's outer edge
+ARC = Side(OUT[2], OUT[3])            # the front strip's face onto the parking lot: the shop fronts
 ARN = Side(OUT[1], OUT[2])            # its north end
 ARS = Side(OUT[3], OUT[4])            # its south end
 SOUTH = Side(OUT[5], OUT[6])
 EAST = Side(OUT[6], OUT[7])
 NORTH = Side(OUT[7], OUT[0])
 FL = max(ground(*p) for p in (OUT[1], OUT[2], OUT[3], OUT[4])) + 0.05   # the floor, at the west front
-WS = FL + 1.0          # the darker foot's top
 WT = FL + 7.0          # the parapet's top
 RF = FL + 6.5          # the main roof
-AZ = FL + 4.2          # the arcade's ceiling
-AT = FL + 5.0          # the arcade's roof
-TT = FL + 9.6          # the entry towers' tops
-GO_S = (22.0, 34.0)    # Grocery Outlet's entry, along the shop fronts (from the north)
-HF_S = (48.0, 58.0)    # Harbor Freight's
+HT = FL + 9.2          # the top of Harbor Freight's taller box
+SPLIT = 38.0           # where Grocery Outlet's front gives way to Harbor Freight's, along the front strip
+XB = -6.0              # how far back Harbor Freight's taller box reaches
 
 
 def inset(poly, d):
@@ -386,21 +425,91 @@ def holed(side, z0, z1, holes, mat):
             wall(side.at(s0), side.at(s1), a, b, mat)
 
 
-def clad(side, top, holes, pilasters=8.0):
-    """The darker foot and the tan block wall above it, round the openings, with pilasters and a
-    cornice band."""
-    holed(side, ZB, WS, holes, 'wainscot')
-    holed(side, WS, top, holes, 'wall')
-    a, b = side.at(0, 0.04), side.at(side.L, 0.04)
-    M.quad((*a, WS - 0.03), (*b, WS - 0.03), (*b, WS + 0.04), (*a, WS + 0.04), 'coping')
-    if pilasters:
-        n = max(1, round(side.L / pilasters))
-        for k in range(1, n):
-            s = side.L * k / n
-            if any(h[0] - 0.4 < s < h[1] + 0.4 for h in holes):
-                continue
-            pier(side, s, 0.6, 0.15, ZB, top - 0.6, 'wall')
-    band(side.at(0), side.at(side.L), top - 0.9, top - 0.6, 0.12, 'coping', ends=False)
+def clad(side, top, holes):
+    """Plain pale grey block from below the ground up to `top`, round the openings."""
+    holed(side, ZB, top, holes, 'wall')
+
+
+def go_clad(side, holes):
+    """Grocery Outlet's pale grey block, with the red strip along its foot and the darker grey band."""
+    holed(side, ZB, FL + 0.5, holes, 'red_strip')
+    holed(side, FL + 0.5, FL + 4.2, holes, 'wall')
+    holed(side, FL + 4.2, FL + 5.0, holes, 'go_band')
+    holed(side, FL + 5.0, WT, holes, 'wall')
+
+
+def cut(s0, s1, z, holes, along):
+    """The pieces of a scored line (along s at height z, or up at s from z0 to z1) that miss the openings."""
+    if along:
+        pieces = [(s0, s1)]
+        for h in holes:
+            if h[2] <= z <= h[3]:
+                pieces = [q for p0, p1 in pieces for q in ((p0, min(p1, h[0])), (max(p0, h[1]), p1)) if q[1] - q[0] > 0.05]
+        return pieces
+    return [(s0, s1)]
+
+
+def hf_clad(side, top, holes):
+    """Harbor Freight's tan box of square-scored panels, with its thin navy stripe and navy cap."""
+    holed(side, ZB, top, holes, 'hf_wall')
+    k = 1.5
+    while k < side.L - 0.3:              # the upright score lines, stopping at the openings
+        z0 = FL
+        for h in holes:
+            if h[0] - 0.05 <= k <= h[1] + 0.05:
+                z0 = max(z0, h[3])
+        a, b = side.at(k - 0.025, 0.02), side.at(k + 0.025, 0.02)
+        if top - 0.45 > z0:
+            M.quad((*a, z0), (*b, z0), (*b, top - 0.45), (*a, top - 0.45), 'score')
+        k += 1.5
+    z = FL + 1.5
+    while z < top - 0.6:                 # and the level ones
+        if not (FL + 4.5 < z < FL + 4.9):
+            for p0, p1 in cut(0.0, side.L, z, holes, True):
+                a, b = side.at(p0, 0.02), side.at(p1, 0.02)
+                M.quad((*a, z - 0.025), (*b, z - 0.025), (*b, z + 0.025), (*a, z + 0.025), 'score')
+        z += 1.5
+    band(side.at(0), side.at(side.L), FL + 4.62, FL + 4.78, 0.03, 'navy', ends=False)
+    band(side.at(0), side.at(side.L), top - 0.4, top, 0.08, 'navy', ends=False)
+
+
+def awning(side, s0, s1, mat, seam, zt, out=1.6, drop=0.55):
+    """A standing-seam metal shed awning from s0 to s1: its slope, seams, front edge, ends and underside."""
+    a, b = side.at(s0), side.at(s1)
+    A, B = side.at(s0, out), side.at(s1, out)
+    zf = zt - drop
+    M.quad((*A, zf), (*B, zf), (*b, zt), (*a, zt), mat)
+    M.quad((*a, zt - 0.04), (*b, zt - 0.04), (*B, zf - 0.04), (*A, zf - 0.04), 'soffit')
+    M.quad((*A, zf - 0.2), (*B, zf - 0.2), (*B, zf), (*A, zf), mat)
+    M.poly([(*a, zt), (*A, zf), (*A, zf - 0.2)], mat)
+    M.poly([(*B, zf - 0.2), (*B, zf), (*b, zt)], mat)
+    k = s0 + 0.45
+    while k < s1 - 0.2:
+        p, q = side.at(k - 0.03, 0.02), side.at(k + 0.03, 0.02)
+        P, Q = side.at(k - 0.03, out), side.at(k + 0.03, out)
+        M.quad((*P, zf + 0.03), (*Q, zf + 0.03), (*q, zt + 0.03), (*p, zt + 0.03), seam)
+        k += 0.45
+
+
+def panel(side, s0, s1, z0, z1, mat, out=0.15):
+    """A sign panel standing proud of a wall: its face, ends, top and underside."""
+    a, b, A, B = side.at(s0), side.at(s1), side.at(s0, out), side.at(s1, out)
+    M.quad((*A, z0), (*B, z0), (*B, z1), (*A, z1), mat)
+    M.quad((*a, z0), (*A, z0), (*A, z1), (*a, z1), mat)
+    M.quad((*B, z0), (*b, z0), (*b, z1), (*B, z1), mat)
+    M.quad((*A, z1), (*B, z1), (*b, z1), (*a, z1), mat)
+    M.quad((*a, z0), (*b, z0), (*B, z0), (*A, z0), mat)
+
+
+def ring(poly, top, roof, mat):
+    """A parapet's coping and inner face round an outline, and the flat roof inside it."""
+    IN = inset(poly, 0.3)
+    for i in range(len(poly)):
+        a, b = Vector(poly[i]), Vector(poly[(i + 1) % len(poly)])
+        c, d = Vector(IN[(i + 1) % len(poly)]), Vector(IN[i])
+        M.quad((*a, top), (*b, top), (*c, top), (*d, top), 'coping')
+        M.quad((*d, top), (*c, top), (*c, roof), (*d, roof), mat)
+    flat(IN, roof, 'flat')
 
 
 def stoop(side, s0, s1):
@@ -411,75 +520,82 @@ def stoop(side, s0, s1):
         M.quad((*p, ZB), (*q, ZB), (*q, FL), (*p, FL), 'step')
 
 
-# ---- 2. the west front: the shop fronts behind the arcade, the arcade, the entry towers ---------
-SHOP_HOLES = []
-for s0, s1 in (GO_S, HF_S):
-    SHOP_HOLES.append((s0 + 1.0, s1 - 1.0, FL, FL + 3.2))
-for s0, s1 in ((4.0, 14.0), (38.0, 44.0)):           # more shop windows along the front
-    SHOP_HOLES.append((s0, s1, FL + 0.8, FL + 3.0))
-clad(SHOP, WT, SHOP_HOLES, pilasters=0)
-for s0, s1 in (GO_S, HF_S):
-    m = (s0 + s1) / 2
-    for a, b in ((m - 3.0, m - 0.2), (m + 0.2, m + 3.0)):     # two pairs of sliding glass doors
-        door(SHOP, a, b, 'glass', glazed=True)
-    glass_wall(SHOP, s0 + 1.0, m - 3.0, FL, FL + 3.2, step=1.6)
-    glass_wall(SHOP, m + 3.0, s1 - 1.0, FL, FL + 3.2, step=1.6)
-    p, q = SHOP.at(m - 3.0, -0.05), SHOP.at(m + 3.0, -0.05)
-    M.quad((*p, FL + 2.25), (*q, FL + 2.25), (*q, FL + 3.2), (*p, FL + 3.2), lit())
-for s0, s1 in ((4.0, 14.0), (38.0, 44.0)):
-    glass_wall(SHOP, s0, s1, FL + 0.8, FL + 3.0, step=1.6)
-clad(NWC, WT, [])
-clad(SWC, WT, [])
-# the arcade: square piers along its outer edge, a ceiling with lights, a pale roof and a fascia
-n = round(ARC.L / 5.3)
-for k in range(n + 1):
-    s = min(max(ARC.L * k / n, 0.35), ARC.L - 0.35)
-    c = ARC.at(s, -0.35)
-    M.box(c.x - 0.35, c.x + 0.35, c.y - 0.35, c.y + 0.35, ZB, AZ, 'wall', skip=('T', 'B'))
-    if k < n:
-        lp = ARC.at(ARC.L * (k + 0.5) / n, -2.2)
-        M.box(lp.x - 0.2, lp.x + 0.2, lp.y - 0.2, lp.y + 0.2, AZ - 0.04, AZ - 0.02, 'downlight', skip=('T',))
-ACORNERS = [OUT[1], OUT[2], OUT[3], OUT[4]]
-M.poly([(*p, AZ) for p in reversed(ACORNERS)], 'soffit')          # the ceiling, facing down
-flat(ACORNERS, AT, 'arcade')
-for sd in (ARC, ARN, ARS):                                        # the fascia round its edge
-    wall(sd.a, sd.b, AZ, AT + 0.2, 'wall')
-    band(sd.a, sd.b, AT - 0.1, AT + 0.2, 0.08, 'coping', ends=False)
-M.quad((*ARC.a, FL + 0.1), (*ARC.b, FL + 0.1), (*SHOP.b, FL + 0.1), (*SHOP.a, FL + 0.1), 'step')   # the walk under it
-wall(ARC.a, ARC.b, ZB, FL + 0.1, 'step')
+# ---- 2. the west front: Grocery Outlet to the north, Harbor Freight's taller box to the south ------
+RNG_P = random.Random(11)
+# Grocery Outlet: its row of windows full of posters, glass doors at its right (south) end
+GO_HOLES = [(3.0, 27.0, FL + 0.9, FL + 3.0), (29.6, 36.4, FL, FL + 3.0)]
+GOF = Side(ARC.a, ARC.at(SPLIT))
+go_clad(GOF, GO_HOLES)
+glass_wall(GOF, 3.0, 27.0, FL + 0.9, FL + 3.0, step=2.0)
+for k in range(12):                       # the posters, filling most of the panes
+    if RNG_P.random() < 0.8:
+        s0 = 3.0 + k * 2.0 + 0.2
+        h = RNG_P.uniform(1.1, 1.7)
+        p, q = GOF.at(s0, -0.035), GOF.at(s0 + 1.6, -0.035)
+        M.quad((*p, FL + 1.1), (*q, FL + 1.1), (*q, FL + 1.1 + h), (*p, FL + 1.1 + h), RNG_P.choice(['poster_y', 'poster_r', 'poster_g', 'poster_w']))
+for a, b in ((29.8, 32.8), (33.2, 36.2)):  # two pairs of sliding glass doors
+    door(GOF, a, b, 'glass', glazed=True)
+glass_wall(GOF, 29.6, 36.4, FL + 2.25, FL + 3.0, step=3.4)
+go_clad(NWC, [])
+go_clad(ARN, [])
+# Grocery Outlet's red panel, and the departments on the darker band under it
+panel(GOF, 9.0, 25.0, FL + 5.15, FL + 6.85, 'go_board')
+letters(GOF, 17.0, 0.17, FL + 6.32, 'GROCERY OUTLET', 0.15, 'letters_lit')
+letters(GOF, 17.0, 0.17, FL + 5.55, 'BARGAIN MARKET', 0.05, 'gold_lit')
+letters(GOF, 17.0, 0.02, FL + 4.6, 'PRODUCE DAIRY MEAT ORGANICS WINE', 0.045, 'letters_lit')
+# Harbor Freight: the taller tan box, its white-framed glass doors under the blue awning
+HFF = Side(ARC.at(SPLIT), ARC.b)          # s on it is SPLIT less than along the front
+HF_DOOR = (11.0, 13.4)
+HF_HOLES = [(10.2, 14.2, FL, FL + 3.0)]
+hf_clad(HFF, HT, HF_HOLES)
+door(HFF, *HF_DOOR, 'glass', glazed=True, frame='frame_white')
+glass_wall(HFF, 10.2, 11.0, FL, FL + 2.25, step=0.8, frame='frame_white')
+glass_wall(HFF, 13.4, 14.2, FL, FL + 2.25, step=0.8, frame='frame_white')
+glass_wall(HFF, 10.2, 14.2, FL + 2.25, FL + 3.0, step=4.0, frame='frame_white')
+letters(HFF, 11.6, 0.01, FL + 2.62, 'STE 3', 0.035, 'letters_lit')
+letters(HFF, 13.2, 0.01, FL + 2.62, '1450', 0.035, 'letters_lit')
+awning(HFF, 9.4, 15.0, 'awn_blue', 'seam_blue', FL + 3.55)
+outlined(HFF, 12.6, 0.06, FL + 7.6, 'HARBOR FREIGHT', 0.15, 'red_lit', 'outline')
+panel(HFF, 6.0, 19.2, FL + 5.7, FL + 6.55, 'hf_band', out=0.1)
+letters(HFF, 12.6, 0.12, FL + 6.12, 'QUALITY TOOLS LOWEST PRICES', 0.062, 'letters_lit')
+hf_clad(ARS, HT, [])
+hf_clad(SWC, HT, [])
+# the box's other faces, standing above the main roof, and its own roof
+YS = HFF.a.y
+P_S = Vector((XB, OUT[5][1] + (OUT[6][1] - OUT[5][1]) * (XB - OUT[5][0]) / (OUT[6][0] - OUT[5][0])))
+hf_clad(Side((XB, YS), HFF.a), HT, [])
+hf_clad(Side(P_S, (XB, YS)), HT, [])
+ring([tuple(HFF.a), OUT[3], OUT[4], OUT[5], tuple(P_S), (XB, YS)], HT, HT - 0.4, 'hf_wall')
 
-
-def tower(s0, s1, mat, name, U):
-    """An entry tower rising over the arcade, from its outer edge back to the shop fronts, with a
-    sign board and lit letters on its west face."""
-    a0, a1 = ARC.at(s0 * ARC.L / SHOP.L), ARC.at(s1 * ARC.L / SHOP.L)
-    b0, b1 = SHOP.at(s0), SHOP.at(s1)
-    face = Side(a0, a1)
-    for p, q in ((a0, a1), (a1, b1), (b0, a0)):                   # west face and its two sides
-        wall(p, q, AZ, TT, 'wall')
-    wall(b1, b0, WT, TT, 'wall')                                  # its back, above the main roof
-    M.poly([(*a1, AZ), (*a0, AZ), (*b0, AZ), (*b1, AZ)][::-1], 'soffit')
-    for p, q in ((a0, a1), (a1, b1), (b1, b0), (b0, a0)):
-        band(p, q, TT - 0.25, TT, 0.1, 'coping', ends=False)
-    M.poly([(*b0, TT), (*b1, TT), (*a1, TT), (*a0, TT)], 'flat')
-    m = face.L / 2
-    w = U * (6 * len(name) - 1) / 2 + 0.6
-    p, q = face.at(m - w, 0.12), face.at(m + w, 0.12)
-    z0, z1 = TT - 2.6, TT - 0.8
-    M.quad((*p, z0), (*q, z0), (*q, z1), (*p, z1), mat)
-    pp, qq = face.at(m - w, 0), face.at(m + w, 0)
-    M.quad((*pp, z1), (*qq, z1), (*q, z1), (*p, z1), mat)
-    M.quad((*pp, z0), (*p, z0), (*p, z1), (*pp, z1), mat)
-    M.quad((*q, z0), (*qq, z0), (*qq, z1), (*q, z1), mat)
-    letters(face, m, 0.15, (z0 + z1) / 2, name, U, 'letters_lit', tip=0.02)
-
-
-tower(*GO_S, 'go_board', 'GROCERY OUTLET', 0.12)
-tower(*HF_S, 'hf_board', 'HARBOR FREIGHT', 0.12)
+# ---- along the front (on the map's own paving): the cart corrals, the soil on pallets and the yellow bollards
+for s0 in (25.6, 37.0):                   # two cart corrals by Grocery Outlet's doors
+    corners = [GOF.at(s0, 0.9), GOF.at(s0 + 2.6, 0.9), GOF.at(s0 + 2.6, 2.1), GOF.at(s0, 2.1)] if s0 < 30 else \
+              [ARC.at(s0, 0.9), ARC.at(s0 + 2.6, 0.9), ARC.at(s0 + 2.6, 2.1), ARC.at(s0, 2.1)]
+    for c in corners:
+        M.box(c.x - 0.03, c.x + 0.03, c.y - 0.03, c.y + 0.03, FL, FL + 1.0, 'rail', skip=('B', 'T'))
+    for i, j in ((0, 1), (2, 3), (1, 2)):
+        for z in (FL + 0.5, FL + 0.97):
+            p, q = corners[i], corners[j]
+            M.quad((*p, z - 0.03), (*q, z - 0.03), (*q, z + 0.03), (*p, z + 0.03), 'rail')
+            M.quad((*q, z - 0.03), (*p, z - 0.03), (*p, z + 0.03), (*q, z + 0.03), 'rail')
+for k, s0 in enumerate((4.0, 6.6, 9.2, 14.0, 16.6, 21.0)):   # stacked bags of soil on pallets
+    p0, p1, p2 = GOF.at(s0, 0.4), GOF.at(s0 + 1.2, 0.4), GOF.at(s0, 1.4)
+    u0, u1 = min(p0.x, p1.x, p2.x), max(p0.x, p1.x, p2.x)
+    v0, v1 = min(p0.y, p1.y, p2.y), max(p0.y, p1.y, p2.y)
+    M.box(u0, u1, v0, v1, FL, FL + 0.14, 'pallet', skip=('B',))
+    M.box(u0 + 0.05, u1 - 0.05, v0 + 0.05, v1 - 0.05, FL + 0.14, FL + 0.14 + (0.7 if k % 2 else 0.95), 'bags_g' if k % 3 == 1 else 'bags', skip=('B',))
+for sd, ss in ((GOF, (29.6, 31.2, 32.8, 34.4, 36.0)), (HFF, (9.6, 11.2, 12.8, 14.4))):   # the yellow bollards
+    for s_ in ss:
+        c = sd.at(s_, 2.7)
+        M.box(c.x - 0.1, c.x + 0.1, c.y - 0.1, c.y + 0.1, FL - 0.2, FL + 0.95, 'bollard', skip=('B',))
 
 # ---- 3. the south side, the east side (loading docks) and the north side ----------------------
 SOUTH_DOORS = [(62.0, 64.0), (74.0, 75.0)]
-clad(SOUTH, WT, [(a, b, FL, FL + 2.25) for a, b in SOUTH_DOORS])
+SOUTH_A = Side(OUT[5], P_S)
+SOUTH_B = Side(P_S, OUT[6])
+SO = SOUTH_A.L
+hf_clad(SOUTH_A, HT, [])
+clad(SOUTH_B, WT, [(a - SO, b - SO, FL, FL + 2.25) for a, b in SOUTH_DOORS])
 door(SOUTH, 62.0, 64.0, 'glass', glazed=True)
 door(SOUTH, 74.0, 75.0, 'door')
 for a, b in SOUTH_DOORS:
@@ -492,7 +608,7 @@ for a, b in DOCKS:
     for k in range(1, 6):
         z = FL + 3.0 * k / 6
         M.quad((*EAST.at(a, -0.08), z - 0.025), (*EAST.at(b, -0.08), z - 0.025), (*EAST.at(b, -0.08), z + 0.025), (*EAST.at(a, -0.08), z + 0.025), 'frame')
-    wall(EAST.at(a), EAST.at(b), ZB, FL, 'wainscot')
+    wall(EAST.at(a), EAST.at(b), ZB, FL, 'wall')
     for s in (a + 0.2, b - 0.2):                                  # the black bumpers
         c = EAST.at(s, 0.12)
         M.box(c.x - 0.15, c.x + 0.15, c.y - 0.15, c.y + 0.15, FL - 1.0, FL - 0.2, 'bumper', skip=('B',))
@@ -556,7 +672,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):
