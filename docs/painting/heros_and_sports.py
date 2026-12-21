@@ -1,22 +1,24 @@
-# Builds Heros and Sports, by Northeast Kamiaken Street and the Downtown Riverwalk, for Pullman Live
-# (decision 0169): its true shape, painted in the storybook style.
+# Builds Heros N Sports (245 NE Kamiaken St), by Northeast Kamiaken Street and the Downtown
+# Riverwalk, for Pullman Live (decision 0169): its true shape, painted in the storybook style.
 #
 # Its outline is OpenStreetMap's: a wedge about 14 m long, 6.5 m wide at its south-east end, which
 # faces Kamiaken Street, and 2 m at its north-west end, turned about 32 degrees to the map. Its look is
-# read from the aerial view and the outline (no photo of it could be fetched from the sites this
-# project can reach, so the colours and the signs are estimates, as decision 0169 says):
-#   - a white flat roof inside a low parapet, with a dark band along the north-east side;
-#   - dark red board walls with white trim over a stone foot that follows the ground;
-#   - the door under a navy awning along the north-east side, with windows;
-#   - HEROS AND SPORTS in white letters on navy boards, on the end facing Kamiaken Street and over
-#     the awning, lit after dark.
+# matched to written street-level notes taken from Street View pictures of July 2025:
+#   - red brick over a concrete foot that follows the ground, metal coping on the parapet;
+#   - on the end facing Kamiaken Street, a glass shop front with an OPEN neon and a wooden panelled
+#     door with 245 beside it, under a rounded barrel awning striped maroon, green and cream;
+#   - a long faded red board with rounded ends on the parapet, HEROS N SPORTS in cream capitals and
+#     a navy star at its left end;
+#   - a white A-frame out front and red cable spools used as tables beside the building.
+# The door's side of the shop front, the side and back walls and the spools' spot are guesses
+# (decision 0169).
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The building is built round its outline's corners
 # as the map gives them.
 #
 # Materials: tiles of the shared painted sheet ('..._paint_<tile>') with the painted light in the
-# vertex colours, windows that glow at night and the signs that light up ('..._lamp').
+# vertex colours, windows that glow at night and the OPEN neon that lights up ('..._lamp').
 #
 # usage: python -I heros_and_sports.py <ground.json> <out.blend> <out.glb>
 #   ground.json from node tools/landmark-footprint.mjs "Heros and Sports" --grid 5 --json
@@ -57,20 +59,29 @@ def ground_l(u, v):
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
 MATS = {  # key: (tile, colour)
-    'wall': ('siding', (0.42, 0.1, 0.08)),            # the dark red board walls
-    'wainscot': ('stone', (0.4, 0.38, 0.35)),         # the stone foot
-    'trim': ('trim', (0.82, 0.82, 0.78)),             # the white trim
-    'coping': ('trim', (0.84, 0.83, 0.8)),
+    'wall': ('brick', (0.4, 0.12, 0.08)),             # the red brick
+    'wainscot': ('stone', (0.42, 0.41, 0.39)),        # the concrete foot
+    'trim': ('stone', (0.5, 0.49, 0.47)),
+    'coping': ('iron', (0.58, 0.58, 0.58)),           # the metal coping on the parapet
     'parapet': ('stone', (0.62, 0.6, 0.58)),
-    'roof': ('flat_roof', (0.84, 0.84, 0.82)),        # the white flat roof
+    'roof': ('flat_roof', (0.8, 0.8, 0.78)),
     'unit': ('iron', (0.6, 0.6, 0.6)),
-    'awning': ('siding', (0.04, 0.07, 0.2)),          # the navy awning, the dark band the aerial view shows
-    'frame': ('iron', (0.85, 0.85, 0.82)),
-    'door': ('wood', (0.04, 0.07, 0.2)),
-    'board': ('trim', (0.04, 0.07, 0.22)),            # the navy sign boards
+    'maroon': ('trim', (0.28, 0.03, 0.05)),           # the barrel awning's stripes
+    'green': ('trim', (0.04, 0.2, 0.08)),
+    'cream': ('trim', (0.82, 0.76, 0.58)),
+    'board': ('trim', (0.4, 0.1, 0.08)),              # the faded red sign board
+    'letters': ('trim', (0.86, 0.8, 0.62)),           # its cream capitals
+    'star': ('trim', (0.04, 0.07, 0.24)),             # the navy star
+    'frame': ('iron', (0.12, 0.12, 0.13)),
+    'door': ('wood', (0.34, 0.2, 0.1)),               # the wooden panelled door
+    'door_panel': ('wood', (0.26, 0.15, 0.07)),
+    'numbers': ('trim', (0.9, 0.9, 0.88)),
+    'neon': ('lamp', (0.95, 0.15, 0.1)),              # the OPEN neon
+    'spool': ('wood', (0.5, 0.08, 0.06)),             # the red cable spools used as tables
+    'aframe': ('trim', (0.9, 0.9, 0.88)),             # the white A-frame
+    'aframe_ink': ('trim', (0.1, 0.1, 0.1)),
     'step': ('stone', (0.6, 0.59, 0.55)),
     'lamp': ('lamp', (1.0, 0.9, 0.65)),
-    'letters_lit': ('lamp', (1.0, 1.0, 0.95)),
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),
 }
@@ -243,6 +254,10 @@ def door(side, s0, s1, mat, glazed=False):
 
 # ---- the lettering: square block capitals ---------------------------------------------------
 FONT = {
+    '0': ['.XXX.', 'X...X', 'X..XX', 'X.X.X', 'XX..X', 'X...X', '.XXX.'],
+    '2': ['.XXX.', 'X...X', '....X', '...X.', '..X..', '.X...', 'XXXXX'],
+    '4': ['...X.', '..XX.', '.X.X.', 'X..X.', 'XXXXX', '...X.', '...X.'],
+    '5': ['XXXXX', 'X....', 'XXXX.', '....X', '....X', 'X...X', '.XXX.'],
     'B': ['XXXX.', 'X...X', 'X...X', 'XXXX.', 'X...X', 'X...X', 'XXXX.'],
     'F': ['XXXXX', 'X....', 'X....', 'XXXX.', 'X....', 'X....', 'X....'],
     'K': ['X...X', 'X..X.', 'X.X..', 'XX...', 'X.X..', 'X..X.', 'X...X'],
@@ -453,19 +468,105 @@ def awning(side, s0, s1, z, out, drop, mat='awning'):
     M.quad((*A, z - drop - 0.3), (*B, z - drop - 0.3), (*B, z - drop), (*A, z - drop), mat)
     M.poly([(*a, z), (*A, z - drop), (*A, z - drop - 0.3)], mat)
     M.poly([(*B, z - drop - 0.3), (*B, z - drop), (*b, z)], mat)
+def rounded_board(side, s0, s1, zc, h, out, mat):
+    """A sign board with rounded ends standing `out` metres proud of the wall: its face and its edge."""
+    r, loop = h / 2, []
+    for k in range(7):                       # anticlockwise in (s, z): the right end, then the left
+        t = -math.pi / 2 + math.pi * k / 6
+        loop.append((s1 - r + r * math.cos(t), zc + r * math.sin(t)))
+    for k in range(7):
+        t = math.pi / 2 + math.pi * k / 6
+        loop.append((s0 + r + r * math.cos(t), zc + r * math.sin(t)))
+    M.poly([(*side.at(q, out), z) for q, z in loop], mat)
+    for (qa, za), (qb, zb) in zip(loop, loop[1:] + loop[:1]):
+        M.quad((*side.at(qa, 0.0), za), (*side.at(qb, 0.0), zb), (*side.at(qb, out), zb), (*side.at(qa, out), za), mat)
+
+
+def star(side, s, z, r, out, mat):
+    pts = []
+    for k in range(10):
+        t = math.pi / 2 + math.pi * k / 5
+        rr = r if k % 2 == 0 else r * 0.42
+        pts.append((*side.at(s + rr * math.cos(t), out), z + rr * math.sin(t)))
+    c = (*side.at(s, out), z)
+    for k in range(10):
+        M.poly([c, pts[k], pts[(k + 1) % 10]], mat)
+
+
+def barrel_awning(side, s0, s1, zt, R, drop, stripes):
+    """A rounded awning: a quarter round from the wall at zt out to R and down to zt - R, then a short
+    valance, in stripes running out from the wall. Both faces, so it reads from the street and below."""
+    prof = [(R * math.sin(math.pi / 2 * k / 5), zt - R + R * math.cos(math.pi / 2 * k / 5)) for k in range(6)]
+    prof.append((R, zt - R - drop))
+    n = max(1, round((s1 - s0) / 0.36))
+    w = (s1 - s0) / n
+    for i in range(n):
+        a0, a1, mat = s0 + i * w, s0 + (i + 1) * w, stripes[i % len(stripes)]
+        for (oa, za), (ob, zb) in zip(prof, prof[1:]):
+            A, B = (*side.at(a0, oa), za), (*side.at(a1, oa), za)
+            C, D = (*side.at(a1, ob), zb), (*side.at(a0, ob), zb)
+            M.quad(A, D, C, B, mat)
+            M.quad(A, B, C, D, mat)
+    for q, mat in ((s0, stripes[0]), (s1, stripes[(n - 1) % len(stripes)])):
+        cap = [(*side.at(q, 0.0), zt - R - drop)] + [(*side.at(q, o), z) for o, z in prof]
+        M.poly(cap, mat)
+        M.poly(list(reversed(cap)), mat)
+
+
+def cyl(cx, cy, r, z0, z1, mat, n=8):
+    ring = [(cx + r * math.cos(2 * math.pi * k / n), cy + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+    M.poly([(*p, z1) for p in ring], mat)
+    M.poly([(*p, z0) for p in reversed(ring)], mat)
+    for k in range(n):
+        a, b = ring[k], ring[(k + 1) % n]
+        M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), mat)
+
+
+def spool(u, v):
+    g = ground_l(u, v)
+    cyl(u, v, 0.42, g, g + 0.07, 'spool')
+    cyl(u, v, 0.14, g + 0.07, g + 0.6, 'spool', n=6)
+    cyl(u, v, 0.5, g + 0.6, g + 0.68, 'spool')
+
+
+def a_frame(side, s, out, mat):
+    """A pavement A-frame, its boards facing the street and back to the shop."""
+    g = ground_l(*side.at(s, out))
+    w, h, d = 0.3, 0.9, 0.22
+    for sg in (1, -1):
+        lo0, lo1 = side.at(s - w, out + sg * d), side.at(s + w, out + sg * d)
+        hi0, hi1 = side.at(s - w, out), side.at(s + w, out)
+        face = [(*lo0, g), (*lo1, g), (*hi1, g + h), (*hi0, g + h)]
+        M.poly(face if sg > 0 else list(reversed(face)), mat)
+        M.poly(list(reversed(face)) if sg > 0 else face, mat)
+    for k, zz in enumerate((0.62, 0.48, 0.34)):   # chalked lines of writing on the street face
+        f = zz / h
+        q = out + d * (1 - f) + 0.01
+        a, b = side.at(s - 0.2 + 0.04 * k, q), side.at(s + 0.2 - 0.04 * k, q)
+        M.quad((*a, g + zz - 0.025), (*b, g + zz - 0.025), (*b, g + zz + 0.025), (*a, g + zz + 0.025), 'aframe_ink')
+
+
 # ---- 2. the walls -----------------------------------------------------------------------------
-NE = Side(PTS[0], PTS[1])            # the long north-east side, with the door under the awning
+NE = Side(PTS[0], PTS[1])            # the long north-east side
 NW = Side(PTS[1], PTS[2])            # the narrow north-west end
 SW = Side(PTS[2], PTS[3])            # the long south-west side
-SE = Side(PTS[3], PTS[0])            # the wide south-east end, facing Kamiaken Street
+SE = Side(PTS[3], PTS[0])            # the wide south-east end: the shop front on Kamiaken Street
 holes = []
 windows(NE, [(1.2, 4.2), (8.0, 11.0)], holes, FL + 0.8, FL + 2.3)
 door(NE, 5.4, 6.8, 'glass', glazed=True)
 holes.append((5.4, 6.8, FL, FL + 2.25))
 foot_clad(NE, PZ, holes)
 holes = []
-windows(SE, [(1.0, 2.6), (3.9, 5.5)], holes, FL + 0.9, FL + 2.3)
+glass_wall(SE, 0.45, 4.6, FL + 0.5, FL + 2.3, step=1.4)     # the glass shop front
+holes.append((0.45, 4.6, FL + 0.5, FL + 2.3))
+door(SE, 4.95, 5.95, 'door')                                # the wooden panelled door
+holes.append((4.95, 5.95, FL, FL + 2.25))
+for z0, z1 in ((FL + 0.2, FL + 1.0), (FL + 1.2, FL + 2.05)):
+    a, b = SE.at(5.1, -0.03), SE.at(5.8, -0.03)
+    M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), 'door_panel')
 foot_clad(SE, PZ, holes)
+letters(SE, 6.2, 0.02, FL + 1.95, '245', 0.016, 'numbers')
+letters(SE, 1.4, 0.03, FL + 1.4, 'OPEN', 0.035, 'neon')
 holes = []
 windows(SW, [(4.0, 5.6), (9.0, 10.6)], holes, FL + 1.2, FL + 2.2)
 door(SW, 12.0, 13.0, 'door')
@@ -473,20 +574,20 @@ holes.append((12.0, 13.0, FL, FL + 2.25))
 foot_clad(SW, PZ, holes)
 foot_clad(NW, PZ, [])
 for side in (NE, NW, SW, SE):
-    top_band(side, PZ - 0.55, PZ - 0.38, 'trim')
+    top_band(side, PZ - 0.12, PZ + 0.02, 'coping')
 
-# ---- 3. the awning, the walk along it and the signs ----------------------------------------------
-awning(NE, 0.4, 12.6, FL + 2.75, 1.3, 0.45)
+# ---- 3. the barrel awning, the sign on the parapet, the walk and the things out front ----------------
+barrel_awning(SE, 0.25, 6.22, FL + 3.0, 0.75, 0.22, ('maroon', 'green', 'cream'))
+rounded_board(SE, 0.3, 6.17, FL + 3.47, 0.66, 0.1, 'board')
+star(SE, 0.78, FL + 3.47, 0.24, 0.115, 'star')
+letters(SE, 3.6, 0.115, FL + 3.47, 'HEROS N SPORTS', 0.054, 'letters')
 w = list(reversed([NE.at(0.0, 0), NE.at(NE.L, 0), NE.at(NE.L, 1.8), NE.at(0.0, 1.8)]))
 M.poly([(*p, FL - 0.02) for p in w], 'step')
 for k in range(3):
     wall(w[k], w[k + 1], ZB, FL - 0.02, 'step')
-board(SE, 0.5, 5.97, FL + 2.55, FL + 3.25, out=0.12)
-letters(SE, 3.235, 0.14, FL + 2.9, 'HEROS AND SPORTS', 0.048, 'letters_lit')
-board(NE, 3.2, 9.4, FL + 2.85, FL + 3.4, out=0.12)
-letters(NE, 6.3, 0.14, FL + 3.12, 'HEROS AND SPORTS', 0.05, 'letters_lit')
-for s in (5.0, 7.2):
-    lamp(NE, s, FL + 2.0)
+for s_, o_ in ((1.4, 2.9), (3.5, 3.1)):
+    spool(*NE.at(s_, o_))
+a_frame(SE, 1.6, 2.4, 'aframe')
 
 # ---- 4. the white flat roof inside its parapet --------------------------------------------------
 flat_roof(PTS)
@@ -532,7 +633,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):

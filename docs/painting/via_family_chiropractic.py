@@ -1,22 +1,23 @@
-# Builds Via Family Chiropractic, by Northeast Kamiaken Street and the Downtown Riverwalk, for
-# Pullman Live (decision 0169): its true shape, painted in the storybook style.
+# Builds Via Family Chiropractic (240 NE Kamiaken St), by Northeast Kamiaken Street and the Downtown
+# Riverwalk, for Pullman Live (decision 0169): its true shape, painted in the storybook style.
 #
-# Its outline is OpenStreetMap's: a long wedge about 26 m long, 9 m wide at its north-west end and
-# 4.4 m at its south-east end, turned about 34 degrees to the map, with its parking lot along the
-# south-west side and the Riverwalk beyond the north-east side. Its look is read from the aerial view
-# and the outline (no photo of it could be fetched from the sites this project can reach, so the
-# colours and the sign are estimates, as decision 0169 says):
-#   - a white flat roof inside a parapet, with a dark band along the north-west end;
-#   - pale sage stucco walls with white trim over a stone foot that follows the ground;
-#   - the glass front door under a canopy on the parking side, with windows along it;
-#   - VIA FAMILY CHIROPRACTIC in white letters on a dark teal board over the door, lit after dark.
+# Its outline is OpenStreetMap's: a long wedge about 26 m long, 9 m wide at its north-west end, which
+# faces the street, and 4.4 m at its south-east end, turned about 34 degrees to the map, with its
+# parking lot along the south-west side. Its look is matched to written street-level notes taken from
+# Street View pictures of July 2025:
+#   - dark grey horizontal lap siding over a concrete foot, bright red corner boards, red surrounds
+#     round white-framed windows, and a red fascia along the flat roof's edge;
+#   - the door up a few steps with red handrails, 240 beside it, and no canopy;
+#   - a white panel on the end facing the street: VIA in large dark letters, FAMILY, CHIROPRACTIC in
+#     grey, a small dark tree, and the tagline, phone number and website drawn as thin grey lines.
+# The window positions and the back are guesses (decision 0169).
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The building is built round its outline's corners
 # as the map gives them.
 #
 # Materials: tiles of the shared painted sheet ('..._paint_<tile>') with the painted light in the
-# vertex colours, windows that glow at night and the sign that lights up ('..._lamp').
+# vertex colours, windows that glow at night and the lamp over the door ('..._lamp').
 #
 # usage: python -I via_family_chiropractic.py <ground.json> <out.blend> <out.glb>
 #   ground.json from node tools/landmark-footprint.mjs "Via Family Chiropractic" --grid 5 --json
@@ -57,22 +58,23 @@ def ground_l(u, v):
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
 MATS = {  # key: (tile, colour)
-    'wall': ('stone', (0.6, 0.66, 0.56)),             # the pale sage stucco walls
-    'wainscot': ('stone', (0.4, 0.38, 0.35)),         # the stone foot
-    'trim': ('trim', (0.82, 0.82, 0.78)),             # the white trim
-    'coping': ('trim', (0.84, 0.83, 0.8)),
-    'band': ('trim', (0.05, 0.16, 0.18)),             # the dark band along the north-west end, which the aerial view shows
-    'parapet': ('stone', (0.68, 0.68, 0.64)),
-    'roof': ('flat_roof', (0.84, 0.84, 0.82)),        # the white flat roof
+    'wall': ('siding', (0.15, 0.16, 0.17)),           # the dark grey lap siding
+    'wainscot': ('stone', (0.42, 0.41, 0.39)),        # the concrete foot
+    'trim': ('stone', (0.42, 0.41, 0.39)),
+    'red': ('trim', (0.6, 0.05, 0.04)),               # the bright red corner boards, window surrounds and fascia
+    'coping': ('trim', (0.6, 0.05, 0.04)),
+    'parapet': ('stone', (0.6, 0.6, 0.58)),
+    'roof': ('flat_roof', (0.8, 0.8, 0.78)),
     'unit': ('iron', (0.6, 0.6, 0.6)),
-    'canopy': ('trim', (0.05, 0.16, 0.18)),
-    'post': ('iron', (0.15, 0.15, 0.16)),
-    'frame': ('iron', (0.85, 0.85, 0.82)),
-    'door': ('iron', (0.4, 0.42, 0.4)),
-    'board': ('trim', (0.04, 0.15, 0.17)),            # the dark teal sign board
+    'frame': ('iron', (0.88, 0.88, 0.86)),            # the white window frames
+    'door': ('iron', (0.86, 0.86, 0.84)),
+    'panel': ('trim', (0.92, 0.92, 0.9)),             # the white sign panel on the street end
+    'ink': ('trim', (0.06, 0.07, 0.08)),              # VIA, FAMILY and the little tree, in dark
+    'grey_letters': ('trim', (0.42, 0.43, 0.44)),     # CHIROPRACTIC and the small print, in grey
+    'numbers': ('trim', (0.88, 0.88, 0.86)),
+    'rail': ('iron', (0.6, 0.05, 0.04)),              # the red handrails
     'step': ('stone', (0.6, 0.59, 0.55)),
     'lamp': ('lamp', (1.0, 0.9, 0.65)),
-    'letters_lit': ('lamp', (1.0, 1.0, 0.95)),
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),
 }
@@ -245,6 +247,9 @@ def door(side, s0, s1, mat, glazed=False):
 
 # ---- the lettering: square block capitals ---------------------------------------------------
 FONT = {
+    '0': ['.XXX.', 'X...X', 'X..XX', 'X.X.X', 'XX..X', 'X...X', '.XXX.'],
+    '2': ['.XXX.', 'X...X', '....X', '...X.', '..X..', '.X...', 'XXXXX'],
+    '4': ['...X.', '..XX.', '.X.X.', 'X..X.', 'XXXXX', '...X.', '...X.'],
     'B': ['XXXX.', 'X...X', 'X...X', 'XXXX.', 'X...X', 'X...X', 'XXXX.'],
     'F': ['XXXXX', 'X....', 'X....', 'XXXX.', 'X....', 'X....', 'X....'],
     'K': ['X...X', 'X..X.', 'X.X..', 'XX...', 'X.X..', 'X..X.', 'X...X'],
@@ -330,7 +335,7 @@ def ground_l(u, v):
 
 
 PTS = [(-8.07, 12.08), (-12.77, 4.48), (9.23, -10.12), (11.63, -6.42)]
-FL = max(ground(*p) for p in PTS[1:3]) + 0.12   # the floor, level with the parking lot
+FL = max(ground(*p) for p in PTS[1:3]) + 0.62   # the floor, a few steps up from the parking lot
 WS = FL + 0.45            # the foot's top
 RF = FL + 3.8             # the flat roof
 PZ = FL + 4.3             # the parapet's top
@@ -455,48 +460,88 @@ def awning(side, s0, s1, z, out, drop, mat='awning'):
     M.quad((*A, z - drop - 0.3), (*B, z - drop - 0.3), (*B, z - drop), (*A, z - drop), mat)
     M.poly([(*a, z), (*A, z - drop), (*A, z - drop - 0.3)], mat)
     M.poly([(*B, z - drop - 0.3), (*B, z - drop), (*b, z)], mat)
+def strip(side, s0, s1, z0, z1, out, mat):
+    a, b = side.at(s0, out), side.at(s1, out)
+    M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), mat)
+
+
+def surround(side, s0, s1, z0, z1, w=0.12):
+    """The red boards round a window."""
+    strip(side, s0 - w, s1 + w, z1, z1 + w, 0.03, 'red')
+    strip(side, s0 - w, s1 + w, z0 - w, z0, 0.03, 'red')
+    strip(side, s0 - w, s0, z0, z1, 0.03, 'red')
+    strip(side, s1, s1 + w, z0, z1, 0.03, 'red')
+
+
+def red_windows(side, spans, holes, z0, z1):
+    windows(side, spans, holes, z0, z1)
+    for s0, s1 in spans:
+        surround(side, s0, s1, z0, z1)
+
+
+def side_box(side, s0, s1, o0, o1, z0, z1, mat):
+    """A block against or out from a wall: its top, its front and its two ends."""
+    M.quad((*side.at(s0, o1), z1), (*side.at(s1, o1), z1), (*side.at(s1, o0), z1), (*side.at(s0, o0), z1), mat)
+    wall(side.at(s0, o1), side.at(s1, o1), z0, z1, mat)
+    wall(side.at(s0, o0), side.at(s0, o1), z0, z1, mat)
+    wall(side.at(s1, o1), side.at(s1, o0), z0, z1, mat)
+
+
+def rail(side, s, o0, z0, o1, z1, mat='rail'):
+    """A handrail running out from the wall at s, from height z0 at o0 to z1 at o1, with its posts."""
+    q = [(*side.at(s, o0), z0 - 0.05), (*side.at(s, o1), z1 - 0.05), (*side.at(s, o1), z1), (*side.at(s, o0), z0)]
+    M.poly(q, mat)
+    M.poly(list(reversed(q)), mat)
+    for o, z in ((o0 + 0.1, z0), (o1 - 0.05, z1)):
+        side_box(side, s - 0.03, s + 0.03, o - 0.03, o + 0.03, z - 0.9, z, mat)
+
+
 # ---- 2. the walls -----------------------------------------------------------------------------
-NW = Side(PTS[0], PTS[1])            # the wide north-west end, towards Kamiaken Street
-SW = Side(PTS[1], PTS[2])            # on the parking lot: the front
+NW = Side(PTS[0], PTS[1])            # the wide north-west end, facing Kamiaken Street: the sign panel
+SW = Side(PTS[1], PTS[2])            # on the parking lot: the front, with the door up its steps
 SE = Side(PTS[2], PTS[3])            # the narrow south-east end
 NE = Side(PTS[3], PTS[0])            # towards the Riverwalk
+D0, D1 = 11.7, 12.7                  # the front door
 holes = []
-windows(SW, [(1.5, 5.5), (6.6, 9.4), (15.6, 18.4), (19.6, 23.0)], holes, FL + 0.8, FL + 2.5)
-door(SW, 11.0, 13.4, 'glass', glazed=True)
-holes.append((11.0, 13.4, FL, FL + 2.25))
+red_windows(SW, [(1.5, 5.5), (6.6, 9.4), (15.6, 18.4), (19.6, 23.0)], holes, FL + 0.8, FL + 2.4)
+door(SW, D0, D1, 'door')
+holes.append((D0, D1, FL, FL + 2.25))
+surround(SW, D0, D1, FL, FL + 2.25)
 foot_clad(SW, PZ, holes)
+foot_clad(NW, PZ, [])
 holes = []
-windows(NW, [(1.4, 3.8), (5.0, 7.4)], holes, FL + 0.8, FL + 2.5)
-foot_clad(NW, PZ, holes)
-holes = []
-windows(NE, [(3.0, 5.4), (8.0, 10.4), (13.0, 15.4), (18.0, 20.4)], holes, FL + 1.0, FL + 2.4)
+red_windows(NE, [(3.0, 5.4), (8.0, 10.4), (13.0, 15.4), (18.0, 20.4)], holes, FL + 1.0, FL + 2.4)
 foot_clad(NE, PZ, holes)
 holes = []
 door(SE, 1.6, 2.7, 'door')
 holes.append((1.6, 2.7, FL, FL + 2.25))
 foot_clad(SE, PZ, holes)
-top_band(NW, PZ - 0.9, PZ, 'band')
-for side in (SW, SE, NE):
-    top_band(side, PZ - 0.75, PZ - 0.55, 'trim')
+for side in (NW, SW, SE, NE):
+    top_band(side, PZ - 0.45, PZ + 0.02, 'red')            # the red fascia along the roof edge
+    strip(side, 0.0, 0.16, WS, PZ - 0.45, 0.04, 'red')    # the red corner boards
+    strip(side, side.L - 0.16, side.L, WS, PZ - 0.45, 0.04, 'red')
 
-# ---- 3. the canopy over the door, the walk and the sign ------------------------------------------
-c = [SW.at(9.8, 0), SW.at(14.6, 0), SW.at(14.6, 2.0), SW.at(9.8, 2.0)]   # clockwise from above
-M.poly([(*p, FL + 2.75) for p in c], 'canopy')
-c2 = list(reversed(c))
-M.poly([(*p, FL + 2.95) for p in c2], 'canopy')
-for k in range(4):
-    wall(c2[k], c2[(k + 1) % 4], FL + 2.75, FL + 2.95, 'canopy')
-for s in (10.0, 14.4):
-    p = SW.at(s, 1.85)
-    M.box(p.x - 0.07, p.x + 0.07, p.y - 0.07, p.y + 0.07, FL - 0.1, FL + 2.75, 'post', skip=('B',))
-w = list(reversed([SW.at(0.5, 0), SW.at(SW.L - 0.5, 0), SW.at(SW.L - 0.5, 2.4), SW.at(0.5, 2.4)]))
-M.poly([(*p, FL - 0.02) for p in w], 'step')
-for k in range(3):                    # its edges, but not along the wall
-    wall(w[k], w[k + 1], ZB, FL - 0.02, 'step')
-board(SW, 7.0, 17.4, FL + 3.05, FL + 3.7, out=0.12)
-letters(SW, 12.2, 0.14, FL + 3.38, 'VIA FAMILY CHIROPRACTIC', 0.055, 'letters_lit')
-for s in (10.6, 13.8):
-    lamp(SW, s, FL + 2.2)
+# ---- 3. the steps up to the door, the sign panel on the street end -------------------------------
+side_box(SW, D0 - 0.5, D1 + 0.5, 0.0, 1.0, ZB, FL - 0.02, 'step')     # the landing
+for k in range(3):
+    o0 = 1.0 + 0.3 * k
+    side_box(SW, D0 - 0.5, D1 + 0.5, o0, o0 + 0.3, ZB, FL - 0.02 - 0.167 * (k + 1), 'step')
+for s_ in (D0 - 0.45, D1 + 0.45):
+    rail(SW, s_, 0.0, FL + 0.9, 1.9, FL - 0.5 + 0.9)
+letters(SW, D1 + 0.35, 0.02, FL + 1.8, '240', 0.022, 'numbers')
+lamp(SW, (D0 + D1) / 2, FL + 2.45)
+
+P0, P1, PB, PT = 1.6, 7.3, FL + 1.0, FL + 3.5     # the white panel
+side_box(NW, P0, P1, 0.0, 0.06, PB, PT, 'panel')
+M.quad((*NW.at(P0, 0.0), PB), (*NW.at(P1, 0.0), PB), (*NW.at(P1, 0.06), PB), (*NW.at(P0, 0.06), PB), 'panel')
+strip(NW, 2.33, 2.47, FL + 1.9, FL + 2.35, 0.07, 'ink')               # the little tree
+crown = [(*NW.at(2.4 + 0.34 * math.cos(2 * math.pi * k / 8), 0.07), FL + 2.62 + 0.34 * math.sin(2 * math.pi * k / 8)) for k in range(8)]
+M.poly(crown, 'ink')
+letters(NW, 4.7, 0.07, FL + 2.95, 'VIA', 0.11, 'ink')
+letters(NW, 4.7, 0.07, FL + 2.33, 'FAMILY', 0.035, 'ink')
+letters(NW, 4.7, 0.07, FL + 1.95, 'CHIROPRACTIC', 0.04, 'grey_letters')
+for z, w_ in ((FL + 1.56, 2.6), (FL + 1.4, 1.5), (FL + 1.24, 2.0)):    # the tagline, the phone number and the website
+    strip(NW, 4.7 - w_ / 2, 4.7 + w_ / 2, z - 0.035, z + 0.035, 0.07, 'grey_letters')
 
 # ---- 4. the white flat roof inside its parapet --------------------------------------------------
 flat_roof(PTS)
@@ -542,7 +587,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):
