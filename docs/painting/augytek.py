@@ -1,14 +1,14 @@
 # Builds the shop with AugyTek on South Grand Avenue, by Southwest Blaine Street, for Pullman Live
-# (decision 0170): its true shape, painted in the storybook style.
+# (decision 0170): its true shape, matched to street-level notes and painted in the storybook style.
 #
 # Its outline is OpenStreetMap's: five-sided, about 24.4 m along South Grand Avenue and 11 m deep,
-# turned about 32 degrees to the map, the south-west end of a row of three shops. Its look is read
-# from the aerial view and the outline (no photo of it could be fetched from the sites this project
-# can reach, so the colours and the sign are estimates, as decision 0170 says):
-#   - a big white flat roof inside a parapet, with units;
-#   - pale blue-grey ribbed metal walls with dark trim over a stone foot;
-#   - a glass door and shop windows facing South Grand Avenue, and a roll-up door at the back;
-#   - AUGYTEK in white letters on a dark blue board facing South Grand Avenue, lit after dark.
+# turned about 33 degrees to the map, the south-west end of a row of three shops. Written notes taken
+# by hand from Street View pictures of July 2025 describe it, and it builds:
+#   - white painted walls with a white parapet edge round a flat roof, its south-west corner rounded;
+#   - tall glass windows in bright red frames round the corner, and red-framed windows and door
+#     along the front, with a roll-up door at the back;
+#   - a black banner with AUGYTEK and a winged emblem in gold, lit after dark, and its services
+#     listed in white and gold.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The building is built round its outline's corners
@@ -56,18 +56,19 @@ def ground_l(u, v):
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
 MATS = {  # key: (tile, colour)
-    'wall': ('siding', (0.56, 0.62, 0.66)),           # the pale blue-grey ribbed metal walls
-    'trim': ('trim', (0.12, 0.14, 0.18)),             # the dark trim
+    'wall': ('trim', (0.8, 0.8, 0.77)),               # the white painted stucco
+    'trim': ('trim', (0.88, 0.88, 0.85)),             # the white parapet edge
     'roof': ('flat_roof', (0.84, 0.84, 0.82)),        # the big white flat roof, which the aerial view shows
-    'awning': ('siding', (0.08, 0.12, 0.25)),
-    'board': ('trim', (0.05, 0.1, 0.28)),             # the dark blue sign board
+    'banner': ('trim', (0.03, 0.03, 0.035)),          # the black vinyl banner
+    'gold': ('lamp', (1.0, 0.72, 0.18)),              # AUGYTEK and its winged emblem in gold, lit after dark
+    'gold_flat': ('trim', (0.8, 0.55, 0.12)),         # the gold lines of services
+    'white_txt': ('trim', (0.92, 0.92, 0.9)),         # the white lines of services
     'rollup': ('siding', (0.8, 0.8, 0.78)),
-    'letters_lit': ('lamp', (1.0, 1.0, 0.95)),
-    'wainscot': ('stone', (0.4, 0.38, 0.35)),         # the stone foot, following the ground
-    'coping': ('trim', (0.84, 0.83, 0.8)),
+    'wainscot': ('stone', (0.4, 0.38, 0.35)),         # the concrete foot, following the ground
+    'coping': ('trim', (0.88, 0.88, 0.85)),
     'parapet': ('stone', (0.64, 0.63, 0.6)),
     'unit': ('iron', (0.6, 0.6, 0.6)),
-    'frame': ('iron', (0.2, 0.2, 0.22)),
+    'frame': ('trim', (0.8, 0.04, 0.03)),             # the bright red window and door frames
     'door': ('iron', (0.35, 0.35, 0.37)),
     'step': ('stone', (0.6, 0.59, 0.55)),
     'lamp': ('lamp', (1.0, 0.9, 0.65)),
@@ -454,18 +455,45 @@ def awning(side, s0, s1, z, out, drop, mat='awning'):
     M.quad((*A, z - drop - 0.3), (*B, z - drop - 0.3), (*B, z - drop), (*A, z - drop), mat)
     M.poly([(*a, z), (*A, z - drop), (*A, z - drop - 0.3)], mat)
     M.poly([(*B, z - drop - 0.3), (*B, z - drop), (*b, z)], mat)
+def round_corner(pts, i, r, n=4):
+    """The outline with its corner i rounded off by an arc of radius r, in n segments."""
+    P, A, B = Vector(pts[i]), Vector(pts[i - 1]), Vector(pts[(i + 1) % len(pts)])
+    da, db = (A - P).normalized(), (B - P).normalized()
+    half = math.acos(max(-1.0, min(1.0, da.dot(db)))) / 2
+    t = r / math.tan(half)                          # from the corner to where the arc meets each side
+    ta, tb = P + da * t, P + db * t
+    c = P + (da + db).normalized() * (r / math.sin(half))
+    a0 = math.atan2(ta.y - c.y, ta.x - c.x)
+    a1 = math.atan2(tb.y - c.y, tb.x - c.x)
+    while a1 > a0:
+        a1 -= 2 * math.pi
+    if a0 - a1 > math.pi:                           # the short way round
+        a1 += 2 * math.pi
+    arc = [tuple(c + Vector((math.cos(a0 + (a1 - a0) * k / n), math.sin(a0 + (a1 - a0) * k / n))) * r) for k in range(n + 1)]
+    return pts[:i] + arc + pts[i + 1:]
+
+
 # ---- 2. the walls, the signs and the roof ----------------------------------------------------
-BACK = Side(PTS[0], PTS[1])          # the south-east side, towards the river
-NE = Side(PTS[1], PTS[2])            # the north-east end, beside the little shop
-NOOK = Side(PTS[2], PTS[3])          # the short wall in the corner
-FRONT = Side(PTS[3], PTS[4])         # facing South Grand Avenue
-SW = Side(PTS[4], PTS[0])            # the south-west end
+OUT = round_corner(PTS, 4, 3.5)      # the south-west end of the front rounds its corner
+BACK = Side(OUT[0], OUT[1])          # the south-east side, towards the river
+NE = Side(OUT[1], OUT[2])            # the north-east end, beside the little shop
+NOOK = Side(OUT[2], OUT[3])          # the short wall in the corner
+FRONT = Side(OUT[3], OUT[4])         # facing South Grand Avenue
+ARC = [Side(OUT[k], OUT[k + 1]) for k in range(4, 8)]   # the rounded corner
+SW = Side(OUT[8], OUT[0])            # the south-west end
 holes = []
-windows(FRONT, [(2.0, 7.0), (10.6, 16.0)], holes, FL + 0.7, FL + 2.7)
-door(FRONT, 8.0, 9.6, 'glass', glazed=True)
-holes.append((8.0, 9.6, FL, FL + 2.25))
-windows(FRONT, [(18.5, 21.5)], holes, FL + 1.2, FL + 2.7)
+windows(FRONT, [(1.5, 6.8), (10.4, 13.8)], holes, FL + 0.6, FL + 2.6)
+door(FRONT, 7.8, 9.4, 'glass', glazed=True)
+holes.append((7.8, 9.4, FL, FL + 2.25))
+windows(FRONT, [(15.0, FRONT.L - 0.3)], holes, FL + 0.4, FL + 3.6)    # tall windows towards the corner
 foot_clad(FRONT, PZ, holes)
+for seg in ARC:                      # tall windows all round the corner
+    holes = []
+    windows(seg, [(0.12, seg.L - 0.12)], holes, FL + 0.4, FL + 3.6)
+    foot_clad(seg, PZ, holes, n=1)
+holes = []
+windows(SW, [(0.3, 3.3)], holes, FL + 0.4, FL + 3.6)
+foot_clad(SW, PZ, holes)
 holes = []
 a, b = BACK.at(9.0, -0.08), BACK.at(12.6, -0.08)
 M.quad((*a, FL), (*b, FL), (*b, FL + 3.4), (*a, FL + 3.4), 'rollup')
@@ -473,19 +501,31 @@ holes.append((9.0, 12.6, FL, FL + 3.4))
 door(BACK, 16.0, 17.0, 'door')
 holes.append((16.0, 17.0, FL, FL + 2.25))
 foot_clad(BACK, PZ, holes)
-holes = []
-windows(SW, [(3.5, 7.5)], holes, FL + 1.2, FL + 2.6)
-foot_clad(SW, PZ, holes)
 foot_clad(NE, PZ, [])
 foot_clad(NOOK, PZ, [])
-for side in (FRONT, NE, NOOK, BACK, SW):
-    top_band(side, PZ - 0.5, PZ - 0.3, 'trim')
-awning(FRONT, 6.5, 11.1, FL + 2.9, 1.2, 0.35)
-board(FRONT, 5.0, 12.6, FL + 3.3, FL + 4.3, out=0.12)
-letters(FRONT, 8.8, 0.14, FL + 3.8, 'AUGYTEK', 0.1, 'letters_lit')
-for s in (7.6, 10.0):
-    lamp(FRONT, s, FL + 2.2)
-flat_roof(PTS)
+for side in [FRONT, NE, NOOK, BACK, SW] + ARC:
+    top_band(side, PZ - 0.25, PZ, 'trim')
+# the black vinyl banner: AUGYTEK in gold across the top, a winged emblem in the middle, and the
+# services listed either side in white and gold
+B0, B1, BZ0, BZ1 = 1.2, 14.0, FL + 2.85, FL + 4.85
+a, b = FRONT.at(B0, 0.03), FRONT.at(B1, 0.03)
+M.quad((*a, BZ0), (*b, BZ0), (*b, BZ1), (*a, BZ1), 'banner')
+BM = (B0 + B1) / 2
+letters(FRONT, BM, 0.05, BZ1 - 0.42, 'AUGYTEK', 0.075, 'gold')
+c, z = BM, BZ0 + 0.62
+M.poly([(*FRONT.at(c - 0.18, 0.05), z - 0.3), (*FRONT.at(c + 0.18, 0.05), z - 0.3), (*FRONT.at(c + 0.18, 0.05), z + 0.2), (*FRONT.at(c, 0.05), z + 0.34), (*FRONT.at(c - 0.18, 0.05), z + 0.2)], 'gold')
+for sg in (-1, 1):                   # its wings
+    pts = [(c + sg * 0.22, z + 0.15), (c + sg * 1.1, z + 0.38), (c + sg * 0.95, z + 0.12), (c + sg * 0.8, z - 0.05), (c + sg * 0.22, z - 0.15)]
+    pts = [(*FRONT.at(u, 0.05), zz) for u, zz in pts]
+    M.poly(pts[::-1] if sg > 0 else pts, 'gold')
+for k, (left, right) in enumerate((('ELECTRONICS', 'COMPUTERS'), ('WEB DESIGN', 'CELL PHONE REPAIRS'), ('TABLETS', 'SECURITY SYSTEMS'))):
+    zl = BZ0 + 1.0 - k * 0.33
+    mat = ('white_txt', 'gold_flat')[k % 2]
+    letters(FRONT, B0 + 2.4, 0.05, zl, left, 0.03, mat)
+    letters(FRONT, B1 - 2.4, 0.05, zl, right, 0.03, mat)
+for s_ in (7.4, 9.8):
+    lamp(FRONT, s_, FL + 2.2)
+flat_roof(OUT)
 for x, y, w_, d, h in ((0.0, -3.0, 1.8, 1.6, 1.0), (4.0, 4.0, 1.4, 1.4, 0.8), (-5.0, -10.0, 1.2, 1.2, 0.6)):
     M.box(x - w_ / 2, x + w_ / 2, y - d / 2, y + d / 2, RF, RF + h, 'unit', skip=('B',))
 # ---- 4. into a Blender mesh, turned to the map: texture positions and painted light --------
@@ -528,7 +568,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):
