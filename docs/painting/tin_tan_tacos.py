@@ -447,7 +447,7 @@ pt = [(U0 + VA + 0.2, V0), (U0 + VA + 0.2, V0 - PO + 0.2), (U0 + VB - 0.2, V0 - 
 for k in range(3):
     M.quad((*pb[k], VZ), (*pb[k + 1], VZ), (*pt[k + 1], BZ), (*pt[k], BZ), 'shingle')
     wb = [(U0 + VA, V0), (U0 + VA, V0 - PO), (U0 + VB, V0 - PO), (U0 + VB, V0)]
-    M.quad((*wb[k], VZ), (*pb[k], VZ), (*pb[k + 1], VZ), (*wb[k + 1], VZ), 'soffit')
+    M.quad((*wb[k + 1], VZ), (*pb[k + 1], VZ), (*pb[k], VZ), (*wb[k], VZ), 'soffit')   # faces down
 M.poly([(*p, BZ) for p in pt], 'roof')
 M.box(U0 + VA - 0.6, U0 + VB + 0.6, V0 - PO - 1.3, V0 - PO, ZB, FL - 0.02, 'step', skip=('B', 'N'))
 for s in (0.5, 3.3):
@@ -488,7 +488,7 @@ mt = [(MU, V0 + 0.5), (U1 - 0.5, V0 + 0.5), (U1 - 0.5, V1 - 0.5), (MU, V1 - 0.5)
 mw = [(MU, V0), (U1, V0), (U1, V1), (MU, V1)]
 for k in range(3):
     M.quad((*mb[k], BZ), (*mb[k + 1], BZ), (*mt[k + 1], TZ), (*mt[k], TZ), 'shingle')
-    M.quad((*mw[k], BZ), (*mb[k], BZ), (*mb[k + 1], BZ), (*mw[k + 1], BZ), 'soffit')
+    M.quad((*mw[k + 1], BZ), (*mb[k + 1], BZ), (*mb[k], BZ), (*mw[k], BZ), 'soffit')   # faces down
     M.quad((*mb[k], BZ - 0.12), (*mb[k + 1], BZ - 0.12), (*mb[k + 1], BZ), (*mb[k], BZ), 'shingle_edge')
 M.poly([(*mt[0], TZ), (*mt[1], TZ), (*mt[2], TZ), (*mt[3], TZ)], 'roof')
 M.poly([(*mb[3], RF), (*mb[0], RF), (*mt[0], TZ), (*mt[3], TZ)], 'shingle_edge')    # its inner end, over the roof
