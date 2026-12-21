@@ -83,9 +83,10 @@ export function segmentsNear(a: SpaceLine, b: SpaceLine, gap: number): boolean {
  * The lines of the parking spaces: across both sides of every parking aisle, a space's width
  * apart, each running out a space's length from the aisle's edge. A line is kept only if it lies
  * inside a parking lot all the way and keeps clear of every street and aisle strip; where it
- * would be too long, a shorter one is tried, then none.
+ * would be too long, a shorter one is tried, then none. `extraAisles` are aisles the map leaves
+ * out, traced by hand (`siteFixes.ts`): spaces are painted along them, but no road is drawn.
  */
-export function spaceLines(map: Pick<MapData, 'roads' | 'areas'>): SpaceLine[] {
+export function spaceLines(map: Pick<MapData, 'roads' | 'areas'> & Partial<Pick<MapData, 'buildings'>>, extraAisles: readonly { p: FlatPoints; w: number; a: 1 }[] = []): SpaceLine[] {
   const lots = new SpatialGrid<FlatPoints>(50);
   for (const area of map.areas) {
     if (area.k !== 'parking') continue;
@@ -97,6 +98,17 @@ export function spaceLines(map: Pick<MapData, 'roads' | 'areas'>): SpaceLine[] {
     lots.add(minX, minZ, maxX, maxZ, area.p);
   }
   const inLot = (x: number, z: number) => lots.at(x, z).some((ring) => insideRing(x, z, ring));
+  // No space runs under a building (a lot traced round a shop takes in its footprint).
+  const footprints = new SpatialGrid<FlatPoints>(50);
+  for (const b of map.buildings ?? []) {
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (let i = 0; i < b.p.length; i += 2) {
+      minX = Math.min(minX, b.p[i]); maxX = Math.max(maxX, b.p[i]);
+      minZ = Math.min(minZ, b.p[i + 1]); maxZ = Math.max(maxZ, b.p[i + 1]);
+    }
+    footprints.add(minX, minZ, maxX, maxZ, b.p);
+  }
+  const open = (x: number, z: number) => !footprints.at(x, z).some((ring) => insideRing(x, z, ring));
   const streets = map.roads.map((road, owner) => ({ p: road.p, half: road.w / 2, owner })).filter((_, i) => map.roads[i].k !== 'path');
   const grid = stretchGrid(streets, 25);
   const clear = (x: number, z: number) => grid.at(x, z).every((s) => distanceToSegment(x, z, s.x0, s.z0, s.x1, s.z1) > s.half + ROAD_CLEAR);
@@ -107,7 +119,7 @@ export function spaceLines(map: Pick<MapData, 'roads' | 'areas'>): SpaceLine[] {
   // that could come near a new one is found from the new line's starting point alone.
   const reach = SPACE_LENGTH + 1;
   const crosses = (l: SpaceLine) => placed.at(l.x0, l.z0).some((o) => segmentsNear(l, o, LINE_GAP));
-  for (const road of map.roads) {
+  for (const road of [...map.roads, ...extraAisles]) {
     if (!road.a) continue;
     const p = road.p, n = p.length / 2;
     for (let i = 1; i < n; i++) {
@@ -129,7 +141,7 @@ export function spaceLines(map: Pick<MapData, 'roads' | 'areas'>): SpaceLine[] {
             const x1 = x0 + ox * length, z1 = z0 + oz * length;
             const xm = (x0 + x1) / 2, zm = (z0 + z1) / 2;
             const line = { x0, z0, x1, z1 };
-            if (inLot(x0, z0) && inLot(x1, z1) && inLot(xm, zm) && clear(xm, zm) && clear(x1, z1) && !crosses(line)) {
+            if (inLot(x0, z0) && inLot(x1, z1) && inLot(xm, zm) && clear(xm, zm) && clear(x1, z1) && open(x0, z0) && open(xm, zm) && open(x1, z1) && !crosses(line)) {
               lines.push(line);
               placed.add(Math.min(x0, x1) - reach, Math.min(z0, z1) - reach, Math.max(x0, x1) + reach, Math.max(z0, z1) + reach, line);
               break;
@@ -238,14 +250,14 @@ function lotMaterial(surface: LotSurface, maxAnisotropy: number): THREE.MeshLamb
 }
 
 /** The parking lots and their painted spaces, ready to add to the scene. */
-export function buildParkingLots(map: Pick<MapData, 'roads' | 'areas'>, terrain: Terrain, maxAnisotropy = 1): THREE.Group {
+export function buildParkingLots(map: Pick<MapData, 'roads' | 'areas'> & Partial<Pick<MapData, 'buildings'>>, terrain: Terrain, maxAnisotropy = 1, extraAisles: readonly { p: FlatPoints; w: number; a: 1 }[] = []): THREE.Group {
   const group = new THREE.Group();
   group.name = 'parking-lots';
   const lots = new THREE.Mesh(lotGeometry(map, terrain), LOT_SURFACES.map((s) => lotMaterial(s, maxAnisotropy)));
   lots.name = 'parking-lot-surfaces';
   const paint = new THREE.MeshLambertMaterial({ color: '#efece4', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   snowOn(paint, 'lot-line-snow', 0.9);
-  const lines = new THREE.Mesh(spaceLineGeometry(spaceLines(map), terrain), paint);
+  const lines = new THREE.Mesh(spaceLineGeometry(spaceLines(map, extraAisles), terrain), paint);
   lines.name = 'parking-space-lines';
   group.add(lots, lines);
   return group;
