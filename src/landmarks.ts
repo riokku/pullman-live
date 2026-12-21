@@ -243,6 +243,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Kamiak Elementary School', model: 'models/landmarks/kamiak_elementary_school.glb', x: -1368.34, z: -1997.77, rotationDegrees: 0 },
   { name: 'Muse on Main', model: 'models/landmarks/muse_on_main.glb', x: -102.38, z: 217.99, rotationDegrees: 0 },
   { name: 'Meter Group', model: 'models/landmarks/meter_group.glb', x: 830.5, z: -2244.72, rotationDegrees: 0 },
+  { note: 'WSECU', model: 'models/landmarks/wsecu.glb', x: -173.86, z: 1820.44, rotationDegrees: 0 },
   { name: "Brian's Body Shop", model: 'models/landmarks/brians_body_shop.glb', x: -1662.75, z: 2209.75, rotationDegrees: 0 },
   { name: 'Pullman School District 267', model: 'models/landmarks/pullman_school_district_267.glb', x: -303.32, z: 713.52, rotationDegrees: 0 },
   { name: 'Schweitzer Wellbeing Center', model: 'models/landmarks/schweitzer_wellbeing_center.glb', x: -389.02, z: -1583.43, rotationDegrees: 0 },
