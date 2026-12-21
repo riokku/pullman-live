@@ -210,6 +210,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Phi Sigma Kappa', model: 'models/landmarks/phi_sigma_kappa.glb', x: 504.89, z: -453.9, rotationDegrees: 0 },
   { name: 'Pi Kappa Phi', model: 'models/landmarks/pi_kappa_phi.glb', x: 404.48, z: -332.66, rotationDegrees: 0 },
   { name: 'Kappa Alpha Theta', model: 'models/landmarks/kappa_alpha_theta.glb', x: 570.34, z: -392.16, rotationDegrees: 0 },
+  { note: 'Old European', model: 'models/landmarks/old_european.glb', x: -623.33, z: 490.9, rotationDegrees: 0 },
   { name: 'Gamma Phi Beta', model: 'models/landmarks/gamma_phi_beta.glb', x: 437, z: -260.1, rotationDegrees: 0 },
   { name: 'Sigma Alpha Epsilon', model: 'models/landmarks/sigma_alpha_epsilon.glb', x: 672.4, z: -382.97, rotationDegrees: 0 },
   { name: 'Acacia', model: 'models/landmarks/acacia.glb', x: 562.7, z: -313.2, rotationDegrees: 0 },
