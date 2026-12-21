@@ -274,6 +274,7 @@ export const LANDMARKS: Landmark[] = [
   { note: 'Cougs Corner Mart fuel canopy', model: 'models/landmarks/cougs_corner_canopy.glb', x: 1691.35, z: -1401.8, rotationDegrees: 0 },
   { name: 'Early Learning Services', model: 'models/landmarks/early_learning_services.glb', x: -509.05, z: 34.25, rotationDegrees: 0 },
   // Downtown storefronts, each hand-modelled from street-level photos (blocks 1 to 6b).
+  { note: 'Another Round Brewing', model: 'models/landmarks/another_round_brewing.glb', x: 80.7, z: -567.8, rotationDegrees: 0 },
   { note: 'Audian Theater (Sugar Babe Bakery, Scusi)', model: 'models/landmarks/audian_theater.glb', x: -168.42, z: 186.67, rotationDegrees: 0 },
   { note: 'B & L Bicycles', model: 'models/landmarks/bl_bicycles.glb', x: -299.25, z: 170.5, rotationDegrees: 0 },
   { note: 'The Black Cypress and Etsi Bravo\'s brick neighbour', model: 'models/landmarks/black_cypress_block.glb', x: -312.4, z: 178.51, rotationDegrees: 0 },
