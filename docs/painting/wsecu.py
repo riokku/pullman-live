@@ -1,24 +1,28 @@
-# Builds the WSECU building on SE Brelsford Drive, by Bishop Boulevard, for Pullman Live
-# (decision 0146): its true shape, painted in the storybook style.
+# Builds the WSECU building on the corner of SE Brelsford Drive, by Bishop Boulevard, for Pullman
+# Live (decision 0146): its true shape, painted in the storybook style.
 #
 # Its outline is OpenStreetMap's: about 43 m by 29 m, made of three parts, a west block, a longer
-# east block and a wing standing out to the south into the parking lot. Its look is read from the
-# aerial view and the outline (no photo of it could be fetched from the sites this project can
-# reach, so the colours and the signs are estimates, as decision 0146 says):
-#   - a white flat roof with units, as in the aerial view, behind a sloping dark blue-grey metal
-#     mansard that runs all the way round (it shows dark along the north edges from above);
-#   - tan walls over a darker stone foot, with rows of office windows;
-#   - the main entrance at the south end of the wing, glass doors and windows under a canopy with
-#     WSECU on a blue board over it, lit after dark;
-#   - a north door under a gabled canopy (the grey roof by the north side in the aerial view), an
-#     ATM on the east side and a second WSECU board facing Brelsford Drive.
+# east block and a wing standing out to the south into the parking lot; its east end faces Brelsford
+# Drive. Its look is matched to written street-level notes taken from Street View pictures of July
+# 2025, from Brelsford Drive:
+#   - tan-beige lap siding with white trim over a stacked stone base, and a flat roof with a plain
+#     edge;
+#   - punched windows in pairs with dark frames, each under a brown standing-seam metal shed awning
+#     on dark brackets;
+#   - a green box sign with WSECU in white capitals high on the end facing Brelsford Drive, lit
+#     after dark;
+#   - the glass entry at that end's right-hand corner, under a porch with a pitched brown metal roof
+#     on square stacked-stone pillars, with a smaller green sign on its gable;
+#   - gravel beds and shrubs along the street.
+# The other sides weren't in view: their doors and windows, the gabled porch on the north side (from
+# the aerial view, perhaps the drive-through) and the awning over the wing's doors are guesses.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The building is built in its own frame (u along
 # it, a little south of east, v across it towards the north) and turned to the map.
 #
 # Materials: tiles of the shared painted sheet ('..._paint_<tile>') with the painted light in the
-# vertex colours, windows that glow at night and signs that light up ('..._lamp').
+# vertex colours, windows that glow at night and the signs' letters that light up ('..._lamp').
 #
 # usage: python -I wsecu.py <ground.json> <out.blend> <out.glb>
 #   ground.json from node tools/landmark-footprint.mjs --at -173.86,1820.44 --grid 5 --json
@@ -59,22 +63,22 @@ def ground_l(u, v):
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
 MATS = {  # key: (tile, colour)
-    'wall': ('stone', (0.62, 0.5, 0.34)),             # the tan walls
-    'wainscot': ('stone', (0.36, 0.3, 0.24)),         # the darker stone foot
-    'coping': ('trim', (0.82, 0.8, 0.74)),            # the sills, the cap on the foot, the roof's edge
-    'mansard': ('siding', (0.05, 0.08, 0.11)),        # the dark blue-grey metal mansard
-    'soffit': ('trim', (0.62, 0.6, 0.55)),            # its underside, the canopies' ceilings
-    'flat': ('flat_roof', (0.72, 0.72, 0.7)),         # the white flat roof
+    'wall': ('siding', (0.6, 0.5, 0.36)),             # the tan-beige lap siding
+    'wainscot': ('stone', (0.4, 0.36, 0.31)),         # the stacked stone base and pillars
+    'coping': ('trim', (0.84, 0.83, 0.8)),            # the white trim: corner boards, the roof's edge, the cap on the stone
+    'flat': ('flat_roof', (0.72, 0.72, 0.7)),         # the flat roof
     'kit': ('iron', (0.55, 0.55, 0.54)),              # the units on the roof
+    'metal': ('siding', (0.24, 0.13, 0.06)),          # the brown standing-seam metal of the porch roofs and the awnings
+    'soffit': ('trim', (0.62, 0.6, 0.55)),            # the porch ceilings
+    'bracket': ('iron', (0.08, 0.08, 0.09)),          # the dark awning brackets
     'frame': ('iron', (0.12, 0.12, 0.13)),            # the dark window frames
     'door': ('siding', (0.42, 0.4, 0.36)),            # the service door
-    'board': ('trim', (0.02, 0.1, 0.32)),             # the blue WSECU boards
-    'canopy': ('siding', (0.05, 0.08, 0.11)),         # the canopies' roofs
-    'column': ('trim', (0.72, 0.68, 0.6)),            # their posts
-    'atm': ('iron', (0.3, 0.32, 0.34)),               # the ATM
+    'green': ('trim', (0.02, 0.22, 0.1)),             # the green WSECU signs
     'walk': ('trim', (0.6, 0.6, 0.58)),               # the concrete walks
+    'gravel': ('stone', (0.5, 0.48, 0.44)),           # the gravel beds
+    'shrub': ('stone', (0.1, 0.22, 0.07)),
     'letters_lit': ('lamp', (1.0, 0.97, 0.9)),        # the white letters, lit after dark
-    'screen': ('lamp', (0.6, 0.85, 1.0)),             # the ATM's screen
+    'lamp': ('lamp', (1.0, 0.9, 0.65)),
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),     # rooms left dark at night
 }
@@ -337,10 +341,8 @@ OUT = [(-22.15, 13.25), (-22.15, -3.26), (-3.4, -3.26), (-3.45, -5.1), (1.38, -5
 SIDES = [Side(OUT[i], OUT[(i + 1) % len(OUT)]) for i in range(len(OUT))]
 FL = max(ground_l(*p) for p in OUT) + 0.05
 WS = FL + 0.7          # the stone foot's top
-WL, WH = FL + 0.9, FL + 2.7          # the office windows' sills and heads
-Z0 = FL + 3.6          # the mansard's foot, where the walls stop
-Z1 = FL + 5.0          # its top, at the roof's edge
-MO = 1.0               # how far its foot stands out from the walls
+WL, WH = FL + 0.9, FL + 2.5          # the office windows' sills and heads
+ZT = FL + 4.4          # the flat roof's plain edge, where the walls stop
 
 
 def convex(i):
@@ -372,7 +374,7 @@ def holed(side, z0, z1, holes, mat):
 def clad(side, holes):
     """The brick foot and the cream wall above it, up to the mansard, round the openings."""
     holed(side, ZB, WS, holes, 'wainscot')
-    holed(side, WS, Z0, holes, 'wall')
+    holed(side, WS, ZT, holes, 'wall')
     a, b = side.at(0, 0.04), side.at(side.L, 0.04)
     M.quad((*a, WS - 0.03), (*b, WS - 0.03), (*b, WS + 0.04), (*a, WS + 0.04), 'coping')
 
@@ -410,56 +412,76 @@ def flat(poly, z, mat):
 
 
 
-def mansard(i):
-    """The sloping metal mansard along side i, mitred to its neighbours, and its underside."""
-    side = SIDES[i]
-    e0 = -MO if convex(i) else MO
-    e1 = side.L + (MO if convex((i + 1) % len(OUT)) else -MO)
-    A, B = side.at(e0, MO), side.at(e1, MO)
-    a, b = side.at(0), side.at(side.L)
-    M.quad((*A, Z0), (*B, Z0), (*b, Z1), (*a, Z1), 'mansard')
-    M.quad((*a, Z0), (*b, Z0), (*B, Z0), (*A, Z0), 'soffit')
-    d0, d1 = e0 + (-0.06 if e0 < 0 else 0.06), e1 + (0.06 if e1 > side.L else -0.06)
-    A2, B2 = side.at(d0, MO + 0.06), side.at(d1, MO + 0.06)
-    M.quad((*A2, Z0 - 0.12), (*B2, Z0 - 0.12), (*B, Z0), (*A, Z0), 'coping')     # a little drip edge
-    M.quad((*A, Z0 - 0.12), (*B, Z0 - 0.12), (*B2, Z0 - 0.12), (*A2, Z0 - 0.12), 'coping')
+def pairs(spans):
+    """Each wide opening as a pair of windows with a strip of wall between."""
+    out = []
+    for s0, s1 in spans:
+        m = (s0 + s1) / 2
+        out += [(s0, m - 0.15), (m + 0.15, s1)]
+    return out
 
 
-def board(side, s0, s1, z0, z1, out):
-    """A blue sign board standing in front of the mansard: its face, ends and top."""
-    a, b, A, B = side.at(s0, 0.1), side.at(s1, 0.1), side.at(s0, out), side.at(s1, out)
-    M.quad((*A, z0), (*B, z0), (*B, z1), (*A, z1), 'board')
-    M.quad((*a, z0), (*A, z0), (*A, z1), (*a, z1), 'board')
-    M.quad((*B, z0), (*b, z0), (*b, z1), (*B, z1), 'board')
-    M.quad((*A, z1), (*B, z1), (*b, z1), (*a, z1), 'board')
-    M.quad((*a, z0), (*b, z0), (*B, z0), (*A, z0), 'board')
+def shed_awning(side, s0, s1, z, out=0.75, drop=0.35):
+    """A brown metal shed awning over a window, on two dark brackets."""
+    a, b = side.at(s0 - 0.12, 0), side.at(s1 + 0.12, 0)
+    A, B = side.at(s0 - 0.12, out), side.at(s1 + 0.12, out)
+    M.quad((*A, z - drop), (*B, z - drop), (*b, z), (*a, z), 'metal')
+    M.quad((*a, z - 0.03), (*b, z - 0.03), (*B, z - drop - 0.03), (*A, z - drop - 0.03), 'metal')
+    wall(A, B, z - drop - 0.1, z - drop, 'metal')
+    for q in (s0, s1):
+        tri = [(*side.at(q, 0), z - 0.5), (*side.at(q, out * 0.85), z - drop * 0.9), (*side.at(q, 0), z - 0.05)]
+        M.poly(tri, 'bracket')
+        M.poly(list(reversed(tri)), 'bracket')
 
 
-def sign(side, s0, s1, text, U):
-    z0, z1 = Z0 + 0.15, Z1 - 0.15
-    board(side, s0, s1, z0, z1, MO + 0.1)
-    letters(side, (s0 + s1) / 2, MO + 0.13, (z0 + z1) / 2, text, U, 'letters_lit')
+def porch(side, g0, g1, gd, ze, zr, pillars=True):
+    """A porch standing out from a wall, its gable facing out, under a brown metal roof on stone pillars."""
+    L1, R1 = side.at(g0, gd), side.at(g1, gd)
+    m0, m1 = side.at((g0 + g1) / 2, 0), side.at((g0 + g1) / 2, gd + 0.3)
+    L1o, R1o = side.at(g0 - 0.3, gd + 0.3), side.at(g1 + 0.3, gd + 0.3)
+    L0o, R0o = side.at(g0 - 0.3, 0), side.at(g1 + 0.3, 0)
+    M.poly([(*L0o, ze), (*L1o, ze), (*m1, zr), (*m0, zr)], 'metal')
+    M.poly([(*R1o, ze), (*R0o, ze), (*m0, zr), (*m1, zr)], 'metal')
+    M.poly([(*m0, zr), (*m1, zr), (*L1o, ze), (*L0o, ze)], 'soffit')
+    M.poly([(*m1, zr), (*m0, zr), (*R0o, ze), (*R1o, ze)], 'soffit')
+    mg = side.at((g0 + g1) / 2, gd)
+    M.poly([(*L1, ze), (*R1, ze), (*mg, zr - 0.15)], 'wall')        # the gable's face, in siding
+    M.poly([(*R1, ze), (*L1, ze), (*mg, zr - 0.15)], 'soffit')
+    wall(L1, R1, ze - 0.25, ze, 'coping')                          # a white beam along its foot
+    wall(R1, L1, ze - 0.25, ze, 'coping')
+    if pillars:
+        for q in (g0 + 0.3, g1 - 0.3):
+            p = side.at(q, gd - 0.3)
+            M.box(p.x - 0.28, p.x + 0.28, p.y - 0.28, p.y + 0.28, FL - 0.6, ze - 0.25, 'wainscot', skip=('B',))
+    return mg
 
 
 # ---- 2. the walls, side by side round the outline ------------------------------------------------
-WINDOWS = {   # side: office windows (s0, s1)
+WINDOWS = {   # side: office windows (s0, s1), each a pair
     0: [(2.0, 5.0), (6.75, 9.75), (11.5, 14.5)],                 # the west block's west end
     1: [(1.5, 4.5), (6.0, 9.0), (10.5, 13.5)],                   # its south side, by the lot
     3: [(1.0, 3.8)],
     4: [(1.5, 4.5), (6.0, 9.0)],                                 # the wing's west side
     6: [(1.65, 4.65), (6.15, 9.15)],                             # its east side
     7: [(1.5, 4.0), (5.0, 7.5)],
-    8: [(5.0, 8.0), (9.5, 12.0)],                                # the east end, towards the road
+    8: [(1.4, 4.4), (5.6, 8.6)],                                 # the east end, facing Brelsford Drive
     9: [(1.5, 4.5), (6.0, 9.0), (10.5, 13.0), (19.0, 22.0)],     # the north side
     12: [(1.5, 4.7)],
     13: [(1.5, 4.5), (6.0, 9.0), (10.5, 13.5)],                  # the west block's north side
 }
 holes = {i: [] for i in range(len(SIDES))}
 for i, ws in WINDOWS.items():
-    for s0, s1 in ws:
+    for s0, s1 in pairs(ws):
         glass_wall(SIDES[i], s0, s1, WL, WH, step=1.5)
         holes[i].append((s0, s1, WL, WH))
-# the main entrance, at the south end of the wing: glass doors in a wall of windows
+        shed_awning(SIDES[i], s0, s1, WH + 0.5)
+# the glass entry under the porch at the right-hand corner of the end facing Brelsford Drive
+E8 = SIDES[8]
+glass_wall(E8, 10.0, 10.7, WS, WH, step=1.0)
+door(E8, 10.9, 12.7, 'glass', glazed=True)
+glass_wall(E8, 10.9, 12.7, FL + 2.25, WH, step=2.0)
+holes[8] += [(10.0, 10.7, WS, WH), (10.9, 12.7, FL, WH)]
+# the doors at the south end of the wing, on the parking lot, in a wall of windows
 holes[5] += shopfront(SIDES[5], 1.0, 4.24, 6.24, 9.47)
 # a glass side door by the west block's south-east corner, the north door, a service door
 door(SIDES[1], 15.25, 17.25, 'glass', glazed=True)
@@ -470,71 +492,58 @@ door(SIDES[0], 15.0, 16.0, 'door')
 holes[0].append((15.0, 16.0, FL, FL + 2.25))
 for i, sd in enumerate(SIDES):
     clad(sd, holes[i])
+    for q in ((0.0, 0.16), (sd.L - 0.16, sd.L)):               # the white corner boards
+        a, b = sd.at(q[0], 0.03), sd.at(q[1], 0.03)
+        M.quad((*a, WS), (*b, WS), (*b, ZT - 0.3), (*a, ZT - 0.3), 'coping')
+    a, b = sd.at(-0.05, 0.05), sd.at(sd.L + 0.05, 0.05)        # the plain white edge round the roof
+    M.quad((*a, ZT - 0.3), (*b, ZT - 0.3), (*b, ZT), (*a, ZT), 'coping')
+    M.quad((*sd.at(-0.05, 0), ZT - 0.3), (*sd.at(sd.L + 0.05, 0), ZT - 0.3), (*b, ZT - 0.3), (*a, ZT - 0.3), 'coping')
 
-# ---- 3. the mansard, the roof and its units ------------------------------------------------------
-for i in range(len(SIDES)):
-    mansard(i)
+# ---- 3. the flat roof and its units ------------------------------------------------------------
 IN = inset(OUT, 0.25)
 for i in range(len(OUT)):
     a, b, c, d = OUT[i], OUT[(i + 1) % len(OUT)], IN[(i + 1) % len(OUT)], IN[i]
-    M.poly([(*a, Z1), (*b, Z1), (*c, Z1), (*d, Z1)], 'coping')
-    M.poly([(*d, Z1), (*c, Z1), (*c, Z1 - 0.3), (*d, Z1 - 0.3)], 'mansard')
-flat(IN, Z1 - 0.3, 'flat')
-for u, v, s in ((-17.0, 5.0, 1.6), (-10.5, 3.5, 1.4), (-1.0, 1.0, 1.2), (5.5, 2.0, 1.6), (13.5, 0.5, 1.4), (11.0, 5.0, 1.0), (5.5, -10.5, 1.2)):
-    M.box(u, u + s, v, v + s * 0.8, Z1 - 0.3, Z1 + 0.6, 'kit', skip=('B',))
+    M.poly([(*a, ZT), (*b, ZT), (*c, ZT), (*d, ZT)], 'coping')
+    M.poly([(*d, ZT), (*c, ZT), (*c, ZT - 0.3), (*d, ZT - 0.3)], 'coping')
+flat(IN, ZT - 0.3, 'flat')
+for u, v, s_ in ((-17.0, 5.0, 1.6), (-10.5, 3.5, 1.4), (-1.0, 1.0, 1.2), (5.5, 2.0, 1.6), (13.5, 0.5, 1.4), (11.0, 5.0, 1.0), (5.5, -10.5, 1.2)):
+    M.box(u, u + s_, v, v + s_ * 0.8, ZT - 0.3, ZT + 0.6, 'kit', skip=('B',))
 
-# ---- 4. the signs, the canopies and the ATM -------------------------------------------------------
-sign(SIDES[5], 1.5, 8.97, 'WSECU', 0.15)
-sign(SIDES[8], 3.5, 11.5, 'WSECU', 0.15)
-# a flat canopy over the main doors, on two posts
-F = SIDES[5]
-zc = FL + 2.9
-c = [F.at(2.9, 0), F.at(7.6, 0), F.at(7.6, 2.4), F.at(2.9, 2.4)]
-M.poly([(*p, zc + 0.25) for p in c], 'canopy')
-M.poly([(*p, zc) for p in reversed(c)], 'soffit')
-for k in range(4):
-    p, q = c[k], c[(k + 1) % 4]
-    if k != 3:     # its edges (the fourth side is against the wall)
-        M.quad((*p, zc), (*q, zc), (*q, zc + 0.25), (*p, zc + 0.25), 'canopy')
-for s in (3.1, 7.4):
-    p = F.at(s, 2.2)
-    M.box(p.x - 0.12, p.x + 0.12, p.y - 0.12, p.y + 0.12, FL - 0.05, zc, 'column', skip=('T', 'B'))
-# the gabled canopy over the north door, on four posts
+# ---- 4. the signs, the porches and the awnings over the doors --------------------------------------
+# the green box sign high on the end facing Brelsford Drive
+z0, z1 = WH + 0.95, ZT - 0.4
+a, b, A, B = E8.at(2.4, 0), E8.at(7.6, 0), E8.at(2.4, 0.16), E8.at(7.6, 0.16)
+M.quad((*A, z0), (*B, z0), (*B, z1), (*A, z1), 'green')
+M.quad((*a, z0), (*A, z0), (*A, z1), (*a, z1), 'green')
+M.quad((*B, z0), (*b, z0), (*b, z1), (*B, z1), 'green')
+M.quad((*A, z1), (*B, z1), (*b, z1), (*a, z1), 'green')
+M.quad((*a, z0), (*b, z0), (*B, z0), (*A, z0), 'green')
+letters(E8, 5.0, 0.18, (z0 + z1) / 2, 'WSECU', 0.105, 'letters_lit')
+# the entry porch at the right-hand corner, with a smaller green sign on its gable
+ze, zr = FL + 3.0, FL + 4.2
+mg = porch(E8, 9.7, 13.25, 2.8, ze, zr)
+wall(E8.at(10.6, 2.84), E8.at(12.35, 2.84), ze + 0.08, ze + 0.48, 'green')
+letters(E8, 11.475, 2.86, ze + 0.28, 'WSECU', 0.045, 'letters_lit')
+p = E8.at(11.8, 1.2)
+M.box(p.x - 0.12, p.x + 0.12, p.y - 0.12, p.y + 0.12, ze - 0.42, ze - 0.3, 'lamp', skip=('T',))
+# the gabled porch over the north door, on four stone pillars
 N9 = SIDES[9]
-g0, g1, gd = 12.94, 18.94, 4.0
-ze, zr = FL + 3.0, FL + 4.3
-L0, R0, L1, R1 = N9.at(g0, 0), N9.at(g1, 0), N9.at(g0, gd), N9.at(g1, gd)
-m0, m1 = N9.at((g0 + g1) / 2, 0), N9.at((g0 + g1) / 2, gd + 0.3)
-L1o, R1o = N9.at(g0 - 0.3, gd + 0.3), N9.at(g1 + 0.3, gd + 0.3)
-L0o, R0o = N9.at(g0 - 0.3, 0), N9.at(g1 + 0.3, 0)
-M.poly([(*L0o, ze), (*L1o, ze), (*m1, zr), (*m0, zr)], 'canopy')
-M.poly([(*R1o, ze), (*R0o, ze), (*m0, zr), (*m1, zr)], 'canopy')
-M.poly([(*m0, zr), (*m1, zr), (*L1o, ze), (*L0o, ze)], 'soffit')
-M.poly([(*m1, zr), (*m0, zr), (*R0o, ze), (*R1o, ze)], 'soffit')
-mg = N9.at((g0 + g1) / 2, gd)
-M.poly([(*L1, ze), (*R1, ze), (*mg, zr - 0.15)], 'wall')        # the gable's face
-M.poly([(*R1, ze), (*L1, ze), (*mg, zr - 0.15)], 'soffit')
-for s, o in ((g0 + 0.2, gd - 0.2), (g1 - 0.2, gd - 0.2), (g0 + 0.2, 0.5), (g1 - 0.2, 0.5)):
-    p = N9.at(s, o)
-    M.box(p.x - 0.12, p.x + 0.12, p.y - 0.12, p.y + 0.12, FL - 0.05, ze, 'column', skip=('T', 'B'))
-# the ATM, set into the east end under a little canopy
-E8 = SIDES[8]
-a, b = E8.at(1.6, 0), E8.at(3.0, 0)
-A, B = E8.at(1.6, 0.5), E8.at(3.0, 0.5)
-M.quad((*A, FL), (*B, FL), (*B, FL + 1.9), (*A, FL + 1.9), 'atm')
-M.quad((*a, FL), (*A, FL), (*A, FL + 1.9), (*a, FL + 1.9), 'atm')
-M.quad((*B, FL), (*b, FL), (*b, FL + 1.9), (*B, FL + 1.9), 'atm')
-M.quad((*A, FL + 1.9), (*B, FL + 1.9), (*b, FL + 1.9), (*a, FL + 1.9), 'atm')
-s0, s1 = E8.at(1.9, 0.52), E8.at(2.7, 0.52)
-M.quad((*s0, FL + 1.1), (*s1, FL + 1.1), (*s1, FL + 1.6), (*s0, FL + 1.6), 'screen')
-c = [E8.at(1.3, 0), E8.at(3.3, 0), E8.at(3.3, 1.2), E8.at(1.3, 1.2)]
-M.poly([(*p, FL + 2.5) for p in c], 'canopy')
-M.poly([(*p, FL + 2.4) for p in reversed(c)], 'soffit')
+porch(N9, 12.94, 18.94, 4.0, FL + 3.0, FL + 4.3, pillars=False)
+for q, o in ((13.24, 3.7), (18.64, 3.7), (13.24, 0.5), (18.64, 0.5)):
+    p = N9.at(q, o)
+    M.box(p.x - 0.28, p.x + 0.28, p.y - 0.28, p.y + 0.28, FL - 0.6, FL + 2.75, 'wainscot', skip=('B',))
+# a brown metal awning over the doors at the south end of the wing
+shed_awning(SIDES[5], 3.2, 7.28, WH + 0.6, out=1.4, drop=0.45)
 
-# ---- 5. the walks round the doors --------------------------------------------------------------
+# ---- 5. the walks round the doors, and the gravel beds and shrubs along Brelsford Drive ------------
 M.box(-22.15, -3.4, -5.6, -3.26, FL - 0.45, FL - 0.02, 'walk', skip=('B',))
 M.box(-1.0, 14.5, -18.5, -15.5, FL - 0.45, FL - 0.02, 'walk', skip=('B',))
 M.box(1.6, 8.6, 8.4, 12.8, FL - 0.45, FL - 0.02, 'walk', skip=('B',))
+M.box(20.94, 24.2, 4.5, 8.4, FL - 0.45, FL - 0.02, 'walk', skip=('B',))
+for v0, v1 in ((-4.85, 4.3),):
+    M.box(20.94, 22.2, v0, v1, FL - 0.45, FL - 0.06, 'gravel', skip=('B',))
+for v in (-3.6, -1.0, 2.6):
+    M.sphere((21.6, v, FL + 0.15), 0.45, 'shrub')
 # ---- 4. into a Blender mesh, turned to the map: texture positions and painted light --------
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new('UVMap')
@@ -575,7 +584,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):
