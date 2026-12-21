@@ -1,18 +1,22 @@
 # Builds the shop building on South Grand Avenue that holds Papa Murphy's and Shin's Asian Market
-# for Pullman Live (decision 0145): its true shape, painted in the storybook style.
+# for Pullman Live (decision 0145): its true shape, matched to street-level notes and painted in
+# the storybook style.
 #
 # Its outline is OpenStreetMap's: a box of about 27 m by 18 m, its long sides running a little
-# west of north beside Grand Avenue. Its look is read from the aerial view and the outline (no
-# photo of it could be fetched from the sites this project can reach, so the colours and the signs
-# are estimates, as decision 0145 says):
-#   - a white flat roof with five units down its middle, as in the aerial view, behind a sloping
-#     dark teal metal mansard that runs all the way round (it shows along the edges from above);
-#   - cream walls over a red-brown brick foot;
-#   - two shop fronts on the parking lot on the west side, Papa Murphy's at the north end and
-#     Shin's Asian Market at the south end, each with big windows, glass doors and its name on a
-#     board in front of the mansard, lit after dark;
-#   - more windows and a second door for the market at the south end, onto the wide walk there;
-#   - both names again over the Grand Avenue side, and back doors on the north and east sides.
+# west of north beside Grand Avenue. Written notes taken by hand from Street View pictures (the
+# parking lot side September 2022, the Grand Avenue side September 2025) describe it, and it builds:
+#   - white stucco walls up to a parapet round the flat roof and its five units, with a green metal
+#     cap band along the top of the Grand Avenue side;
+#   - charcoal split-face block at Papa Murphy's corner (north) end;
+#   - on the parking lot side, Papa Murphy's glass shop front under a dark grey standing-seam shed
+#     awning, the middle unit's glass front with a round window decal, and Shin's front with its
+#     windows covered by white panels and a lit OPEN sign in one;
+#   - Shin's covered windows and second doors at the south end;
+#   - green standing-seam shed awnings along the Grand Avenue side, over Shin's street door (with
+#     its notice) and windows and Papa Murphy's windows;
+#   - Papa Murphy's red sign with a thin white border (the name over TAKE 'N' BAKE PIZZA) and Shin's
+#     navy sign with a light border (SHIN'S over ASIAN MARKET in tall, narrow capitals) on both long
+#     sides, lit after dark; the walks and bollards along the fronts.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The building is built in its own frame (u across
@@ -59,22 +63,29 @@ def ground_l(u, v):
 
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
-TEAL = (0.03, 0.17, 0.16)
 MATS = {  # key: (tile, colour)
-    'wall': ('stone', (0.74, 0.68, 0.55)),            # the cream walls
-    'wainscot': ('brick', (0.32, 0.12, 0.08)),        # the red-brown brick foot
-    'coping': ('trim', (0.82, 0.8, 0.74)),            # the sills, the cap on the foot, the roof's edge
-    'mansard': ('siding', TEAL),                      # the dark teal metal mansard
-    'soffit': ('trim', (0.62, 0.6, 0.55)),            # its underside
+    'wall': ('trim', (0.8, 0.78, 0.71)),              # the white stucco
+    'block': ('stone', (0.16, 0.16, 0.17)),           # the charcoal split-face block beside Papa Murphy's
+    'coping': ('trim', (0.86, 0.85, 0.8)),            # the sills, the parapet's cap
+    'cap_green': ('iron', (0.04, 0.2, 0.1)),          # the green metal cap band on the Grand Avenue side
+    'awn_grey': ('iron', (0.055, 0.058, 0.062)),      # Papa Murphy's dark grey standing-seam awning
+    'awn_green': ('iron', (0.04, 0.2, 0.1)),          # the green standing-seam awnings on Grand Avenue
+    'seam': ('iron', (0.3, 0.31, 0.32)),              # the green awnings' seams catching the light
+    'seam_grey': ('iron', (0.1, 0.105, 0.11)),        # the grey awning's seams
+    'soffit': ('trim', (0.55, 0.55, 0.52)),           # the awnings' undersides
     'flat': ('flat_roof', (0.72, 0.72, 0.7)),         # the white flat roof
     'kit': ('iron', (0.55, 0.55, 0.54)),              # the units on the roof
     'frame': ('iron', (0.12, 0.12, 0.13)),            # the dark window frames
     'door': ('siding', (0.42, 0.4, 0.36)),            # the back doors
-    'pm_board': ('trim', (0.55, 0.04, 0.03)),         # Papa Murphy's red board
-    'shin_board': ('trim', (0.04, 0.2, 0.08)),        # Shin's green board
+    'panel': ('trim', (0.86, 0.86, 0.84)),            # the white panels over Shin's windows, the notice on its door
+    'pm_board': ('trim', (0.6, 0.03, 0.03)),          # Papa Murphy's red sign
+    'shin_board': ('trim', (0.02, 0.04, 0.16)),       # Shin's navy sign
+    'border': ('trim', (0.85, 0.85, 0.82)),           # the signs' light borders
+    'decal_ring': ('trim', (0.55, 0.06, 0.05)),       # the ring of the martial-arts school's round window decal
     'walk': ('trim', (0.6, 0.6, 0.58)),               # the concrete walks
     'post': ('iron', (0.2, 0.2, 0.21)),               # the bollards
     'letters_lit': ('lamp', (1.0, 0.97, 0.9)),        # the white letters, lit after dark
+    'open_lit': ('lamp', (0.95, 0.1, 0.06)),          # the OPEN sign in Shin's window
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),     # rooms left dark at night
 }
@@ -248,6 +259,7 @@ def door(side, s0, s1, mat, glazed=False):
 # ---- the lettering: square block capitals ---------------------------------------------------
 FONT = {
     'B': ['XXXX.', 'X...X', 'X...X', 'XXXX.', 'X...X', 'X...X', 'XXXX.'],
+    'Z': ['XXXXX', '....X', '...X.', '..X..', '.X...', 'X....', 'XXXXX'],
     'F': ['XXXXX', 'X....', 'X....', 'XXXX.', 'X....', 'X....', 'X....'],
     'K': ['X...X', 'X..X.', 'X.X..', 'XX...', 'X.X..', 'X..X.', 'X...X'],
     "'": ['..X..', '..X..', '.X...', '.....', '.....', '.....', '.....'],
@@ -298,7 +310,7 @@ def glyph_rects(ch):
     return merged
 
 
-def letters(side, s_mid, out, z_mid, text, U, mat, tip=0.0):
+def letters(side, s_mid, out, z_mid, text, U, mat, tip=0.0, tall=1.0):
     """A line of block capitals centred at s_mid, z_mid on a face, each a little tipsy."""
     width = U * (6 * len(text) - 1)
     st = s_mid - width / 2
@@ -311,7 +323,7 @@ def letters(side, s_mid, out, z_mid, text, U, mat, tip=0.0):
             for q0, q1, r0, r1 in glyph_rects(ch):
                 pts = []
                 for qq, rr in ((q0, r1), (q1, r1), (q1, r0), (q0, r0)):
-                    du, dz = (qq - 2.5) * U, (3.5 - rr) * U
+                    du, dz = (qq - 2.5) * U, (3.5 - rr) * U * tall
                     du, dz = du * math.cos(lean) - dz * math.sin(lean), du * math.sin(lean) + dz * math.cos(lean)
                     p = side.at(cx + du, out)
                     pts.append((*p, cz + dz))
@@ -337,9 +349,9 @@ OUT = [(U0, V0), (U1, V0), (U1, V1), (U0, V1)]
 FL = max(ground_l(*p) for p in OUT) + 0.05
 WS = FL + 0.5          # the brick foot's top, under the shop windows
 WH = FL + 2.9          # the shop windows' heads
-Z0 = FL + 3.4          # the mansard's foot, where the walls stop
-Z1 = FL + 4.9          # its top, at the roof's edge
-MO = 1.0               # how far its foot stands out from the walls
+Z1 = FL + 4.7          # the parapet's top
+ZR = FL + 4.4          # the flat roof behind it
+AW = FL + 3.3          # where the awnings meet the wall
 
 
 def holed(side, z0, z1, holes, mat):
@@ -363,12 +375,9 @@ def holed(side, z0, z1, holes, mat):
             wall(side.at(s0), side.at(s1), a, b, mat)
 
 
-def clad(side, holes):
-    """The brick foot and the cream wall above it, up to the mansard, round the openings."""
-    holed(side, ZB, WS, holes, 'wainscot')
-    holed(side, WS, Z0, holes, 'wall')
-    a, b = side.at(0, 0.04), side.at(side.L, 0.04)
-    M.quad((*a, WS - 0.03), (*b, WS - 0.03), (*b, WS + 0.04), (*a, WS + 0.04), 'coping')
+def clad(side, holes, mat='wall'):
+    """The stucco wall (or block) from below the ground up to the parapet's top, round the openings."""
+    holed(side, ZB, Z1, holes, mat)
 
 
 def shopfront(side, s0, d0, d1, s1):
@@ -380,31 +389,68 @@ def shopfront(side, s0, d0, d1, s1):
     return [(s0, d0, WS, WH), (d0, d1, FL, WH), (d1, s1, WS, WH)]
 
 
-def mansard(side):
-    """The sloping metal mansard along one side, mitred to meet its neighbours, and its underside."""
-    A, B = side.at(-MO, MO), side.at(side.L + MO, MO)
-    a, b = side.at(0), side.at(side.L)
-    M.quad((*A, Z0), (*B, Z0), (*b, Z1), (*a, Z1), 'mansard')
-    M.quad((*a, Z0), (*b, Z0), (*B, Z0), (*A, Z0), 'soffit')
-    A2, B2 = side.at(-MO - 0.06, MO + 0.06), side.at(side.L + MO + 0.06, MO + 0.06)
-    M.quad((*A2, Z0 - 0.12), (*B2, Z0 - 0.12), (*B, Z0), (*A, Z0), 'coping')     # a little drip edge
-    M.quad((*A, Z0 - 0.12), (*B, Z0 - 0.12), (*B2, Z0 - 0.12), (*A2, Z0 - 0.12), 'coping')
+def awning(side, s0, s1, mat, out=1.3, drop=0.5, seam='seam'):
+    """A standing-seam metal shed awning from s0 to s1: its slope, seams, front edge, ends and underside."""
+    a, b = side.at(s0), side.at(s1)
+    A, B = side.at(s0, out), side.at(s1, out)
+    zt, zf = AW, AW - drop
+    M.quad((*A, zf), (*B, zf), (*b, zt), (*a, zt), mat)
+    M.quad((*a, zt - 0.04), (*b, zt - 0.04), (*B, zf - 0.04), (*A, zf - 0.04), 'soffit')
+    M.quad((*A, zf - 0.18), (*B, zf - 0.18), (*B, zf), (*A, zf), mat)     # the front edge
+    for p, q, P in ((a, A, 1), (B, b, 1)):
+        M.poly([(*p, zt), (*q, zf), (*q, zf - 0.18)] if p is a else [(*p, zf - 0.18), (*p, zf), (*q, zt)], mat)
+    k = s0 + 0.45
+    while k < s1 - 0.2:   # the seams
+        p, q = side.at(k - 0.025, 0.02), side.at(k + 0.025, 0.02)
+        P, Q = side.at(k - 0.025, out), side.at(k + 0.025, out)
+        M.quad((*P, zf + 0.03), (*Q, zf + 0.03), (*q, zt + 0.03), (*p, zt + 0.03), seam)
+        k += 0.45
 
 
-def board(side, s0, s1, z0, z1, mat, out):
-    """A sign board standing in front of the mansard: its face, ends and top."""
-    a, b, A, B = side.at(s0, 0.1), side.at(s1, 0.1), side.at(s0, out), side.at(s1, out)
+def board(side, s0, s1, z0, z1, mat, out=0.12):
+    """A sign standing proud of the parapet: its face, ends, top and a light border round its face."""
+    a, b, A, B = side.at(s0), side.at(s1), side.at(s0, out), side.at(s1, out)
     M.quad((*A, z0), (*B, z0), (*B, z1), (*A, z1), mat)
     M.quad((*a, z0), (*A, z0), (*A, z1), (*a, z1), mat)
     M.quad((*B, z0), (*b, z0), (*b, z1), (*B, z1), mat)
     M.quad((*A, z1), (*B, z1), (*b, z1), (*a, z1), mat)
     M.quad((*a, z0), (*b, z0), (*B, z0), (*A, z0), mat)
+    t = 0.06
+    for (c0, c1, d0, d1) in ((s0, s1, z0, z0 + t), (s0, s1, z1 - t, z1), (s0, s0 + t, z0, z1), (s1 - t, s1, z0, z1)):
+        p, q = side.at(c0, out + 0.01), side.at(c1, out + 0.01)
+        M.quad((*p, d0), (*q, d0), (*q, d1), (*p, d1), 'border')
 
 
-def sign(side, s0, s1, text, U, mat):
-    z0, z1 = Z0 + 0.15, Z1 - 0.15
-    board(side, s0, s1, z0, z1, mat, MO + 0.1)
-    letters(side, (s0 + s1) / 2, MO + 0.13, (z0 + z1) / 2, text, U, 'letters_lit')
+def pm_sign(side, m):
+    """Papa Murphy's red sign with a thin white border: the name over TAKE 'N' BAKE PIZZA."""
+    board(side, m - 3.2, m + 3.2, FL + 3.4, FL + 4.5, 'pm_board')
+    letters(side, m, 0.14, FL + 4.12, "PAPA MURPHY'S", 0.068, 'letters_lit')
+    letters(side, m, 0.14, FL + 3.66, "TAKE 'N' BAKE PIZZA", 0.026, 'letters_lit')
+
+
+def shin_sign(side, m):
+    """Shin's navy sign with a light border: SHIN'S over ASIAN MARKET in tall, narrow capitals."""
+    board(side, m - 2.6, m + 2.6, FL + 3.4, FL + 4.5, 'shin_board')
+    letters(side, m, 0.14, FL + 4.18, "SHIN'S", 0.06, 'letters_lit')
+    letters(side, m, 0.14, FL + 3.7, 'ASIAN MARKET', 0.042, 'letters_lit', tall=1.6)
+
+
+def covered(side, s0, s1, open_at=None):
+    """Windows covered from inside with white panels, with a lit OPEN sign in one of them."""
+    n = max(1, round((s1 - s0) / 1.5))
+    w = (s1 - s0) / n
+    for k in range(n):
+        p, q = side.at(s0 + k * w + 0.08, -0.04), side.at(s0 + (k + 1) * w - 0.08, -0.04)
+        M.quad((*p, WS + 0.08), (*q, WS + 0.08), (*q, WH - 0.08), (*p, WH - 0.08), 'panel')
+    if open_at is not None:
+        letters(side, open_at, -0.03, FL + 1.7, 'OPEN', 0.05, 'open_lit')
+
+
+def decal(side, m, zc, r=0.55):
+    """A round window decal: a dark red ring round a white disc."""
+    n = 12
+    M.poly([(*side.at(m + r * math.cos(2 * math.pi * k / n), 0.035), zc + r * math.sin(2 * math.pi * k / n)) for k in range(n)], 'decal_ring')
+    M.poly([(*side.at(m + 0.75 * r * math.cos(2 * math.pi * k / n), 0.04), zc + 0.75 * r * math.sin(2 * math.pi * k / n)) for k in range(n)], 'panel')
 
 
 def parapet(poly, top, roof, inset_d=0.25):
@@ -415,7 +461,7 @@ def parapet(poly, top, roof, inset_d=0.25):
     for i in range(4):
         a, b, d, e = c[i], c[(i + 1) % 4], n[(i + 1) % 4], n[i]
         M.poly([(*a, top), (*b, top), (*d, top), (*e, top)], 'coping')
-        M.poly([(*e, top), (*d, top), (*d, roof), (*e, roof)], 'mansard')
+        M.poly([(*e, top), (*d, top), (*d, roof), (*e, roof)], 'wall')
     M.poly([(*p, roof) for p in n], 'flat')
 
 
@@ -424,35 +470,48 @@ WEST = Side((U0, V1), (U0, V0))      # the parking lot, from the north end to th
 SOUTH = Side((U0, V0), (U1, V0))     # the wide walk, from the west to Grand Avenue
 EAST = Side((U1, V0), (U1, V1))      # Grand Avenue, from the south end to the north end
 NORTH = Side((U1, V1), (U0, V1))     # the north end, from Grand Avenue to the lot
-# the parking lot side: Papa Murphy's shop front at the north end, Shin's at the south end
-holes = shopfront(WEST, 1.5, 6.0, 8.0, 12.0) + shopfront(WEST, 14.9, 19.0, 21.0, 25.4)
-clad(WEST, holes)
-# the south end: Shin's windows either side of its second pair of doors, the stock room's plain wall
+# the parking lot side, from the north end: the charcoal block beside Papa Murphy's, Papa Murphy's
+# glass shop front, the middle unit (a martial-arts school) and Shin's, its windows covered
+clad(Side(WEST.at(0.0), WEST.at(1.4)), [], 'block')
+REST = Side(WEST.at(1.4), WEST.b)          # s on it is 1.4 less than on WEST
+holes = shopfront(REST, 0.4, 3.6, 5.6, 8.4) + shopfront(REST, 9.0, 11.2, 13.2, 15.2) + shopfront(REST, 15.9, 20.6, 22.6, 25.1)
+clad(REST, holes)
+decal(REST, 9.9, FL + 1.75)
+covered(REST, 15.9, 20.6, open_at=19.6)
+covered(REST, 22.6, 25.1)
+# the south end: Shin's covered windows either side of its second pair of doors, the stock room's plain wall
 holes = shopfront(SOUTH, 1.0, 6.4, 8.4, 13.0)
 clad(SOUTH, holes)
-# Grand Avenue: a plain wall with a few high windows and the market's delivery door
+covered(SOUTH, 1.0, 6.4)
+covered(SOUTH, 8.4, 13.0)
+# Grand Avenue: Shin's street door (with its notice) and windows at the south end, Papa Murphy's at the north
 holes = [(2.0, 3.2, FL, FL + 2.25)]
-door(EAST, 2.0, 3.2, 'door')
-for s0 in (6.0, 9.0, 16.5, 19.5, 22.5):
-    glass_wall(EAST, s0, s0 + 1.6, FL + 1.6, FL + 2.6, step=1.6)
-    holes.append((s0, s0 + 1.6, FL + 1.6, FL + 2.6))
+door(EAST, 2.0, 3.2, 'glass', glazed=False)
+p, q = EAST.at(2.3, 0.02), EAST.at(2.9, 0.02)
+M.quad((*p, FL + 1.2), (*q, FL + 1.2), (*q, FL + 1.75), (*p, FL + 1.75), 'panel')     # THIS DOOR BLOCKED
+for s0, s1, cov in ((4.2, 9.6, True), (10.6, 15.4, True), (17.2, 25.4, False)):
+    glass_wall(EAST, s0, s1, WS, WH, step=1.5)
+    holes.append((s0, s1, WS, WH))
+    if cov:
+        covered(EAST, s0, s1)
 clad(EAST, holes)
-# the north end: Papa Murphy's back door and a window towards the lot
-holes = [(3.0, 4.0, FL, FL + 2.25), (12.5, 16.5, WS, WH)]
+# the north end: Papa Murphy's back door in the charcoal block
+holes = [(3.0, 4.0, FL, FL + 2.25)]
 door(NORTH, 3.0, 4.0, 'door')
-glass_wall(NORTH, 12.5, 16.5, WS, WH, step=1.4)
-clad(NORTH, holes)
+clad(NORTH, holes, 'block')
 
-# ---- 3. the mansard, the signs, the roof and its units -----------------------------------------
-for sd in (WEST, SOUTH, EAST, NORTH):
-    mansard(sd)
-sign(WEST, 1.5, 12.0, "PAPA MURPHY'S", 0.1, 'pm_board')
-sign(WEST, 14.9, 25.4, "SHIN'S ASIAN MARKET", 0.075, 'shin_board')
-sign(EAST, 1.5, 12.0, "SHIN'S ASIAN MARKET", 0.075, 'shin_board')
-sign(EAST, 14.9, 25.4, "PAPA MURPHY'S", 0.1, 'pm_board')
-parapet(((U0, V0), (U1, V1)), Z1, Z1 - 0.3)
-for u, v, s in ((-1.6, 7.6, 1.6), (-1.2, 4.2, 1.0), (-0.9, 0.6, 1.4), (-0.6, -3.4, 1.4), (-0.4, -7.0, 1.2)):
-    M.box(u, u + s, v, v + s * 0.8, Z1 - 0.3, Z1 + 0.6, 'kit', skip=('B',))
+# ---- 3. the awnings, the signs, the parapet and the roof --------------------------------------
+awning(Side(WEST.at(1.4), WEST.b), 0.2, 8.6, 'awn_grey', seam='seam_grey')
+for s0, s1 in ((1.6, 3.6), (4.0, 9.8), (10.4, 15.6), (17.0, 25.6)):
+    awning(EAST, s0, s1, 'awn_green', out=1.1, drop=0.45)
+pm_sign(REST, 4.6)
+shin_sign(REST, 20.5)
+shin_sign(EAST, 7.0)
+pm_sign(EAST, 21.3)
+parapet(((U0, V0), (U1, V1)), Z1, ZR)
+band(EAST.at(-0.05), EAST.at(EAST.L + 0.05), Z1 - 0.3, Z1 + 0.05, 0.06, 'cap_green')      # the green cap band
+for u, v, sz in ((-1.6, 7.6, 1.6), (-1.2, 4.2, 1.0), (-0.9, 0.6, 1.4), (-0.6, -3.4, 1.4), (-0.4, -7.0, 1.2)):
+    M.box(u, u + sz, v, v + sz * 0.8, ZR, ZR + 0.9, 'kit', skip=('B',))
 
 # ---- 4. the walks along the shop fronts and the south end, and bollards by the doors ------------
 M.box(U0 - 2.4, U0, V0 - 3.6, V1, FL - 0.45, FL - 0.02, 'walk', skip=('B',))
@@ -499,7 +558,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):
