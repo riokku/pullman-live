@@ -1,18 +1,19 @@
 # Builds the DQ Grill & Chill on South Grand Avenue for Pullman Live (decision 0143): its true
-# shape, painted in the storybook style.
+# shape, matched to street-level notes and painted in the storybook style.
 #
 # Its outline is OpenStreetMap's: a box of about 23 m by 10 m along Grand Avenue, with the
-# drive-thru window's bump on its west side. Its look is read from the aerial view and the outline
-# (no photo of it could be fetched from the sites this project can reach, so the colours and the
-# signs are estimates, as decision 0143 says):
-#   - a dark flat roof in two parts behind a pale parapet, as in the aerial view: the kitchen at the
-#     north end and the dining room, a little taller, at the south end;
-#   - beige walls over a brown stone foot, a red band round the dining room, big windows and glass
-#     doors onto Grand Avenue and the patio at the south end;
-#   - a taller corner tower with DQ on red boards, and GRILL & CHILL along the front, lit after
-#     dark;
-#   - the drive-thru window under a little canopy on the west side, a lit menu board along the
-#     drive-thru lane, and the patio's tables and umbrellas at the south end.
+# drive-thru window's bump on its west side. Written notes taken by hand from Street View pictures
+# (August 2018 close up, September 2022 from Grand Avenue) describe it, and it builds:
+#   - the kitchen at the north end and the taller dining room at the south end, in tan stucco under
+#     tan ribbed panels, with a band of orange-red stucco along the top of every wall;
+#   - long runs of big windows and a glass entry door under a dark navy canopy with a bright blue
+#     edge;
+#   - the stacked-stone tower in the south-east corner with a tan flat cap, carrying a red oval
+#     sign with DQ in white and an orange and a blue swoosh (plain shapes, not the brand's logo);
+#   - a black Grill & Chill sign with an orange-gold border, the '&' in red, over the front and the
+#     patio windows; the signs light up after dark;
+#   - the drive-thru window under its canopy, a lit menu board by the lane, the walk-in cooler at
+#     the north end, and black picnic tables on the patio at the south end.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The building is built in its own frame (u along
@@ -61,22 +62,29 @@ def ground_l(u, v):
 GLASS = (0.06, 0.16, 0.2)
 RED = (0.55, 0.03, 0.03)
 MATS = {  # key: (tile, colour)
-    'wall': ('stone', (0.68, 0.57, 0.42)),            # the beige walls
-    'wainscot': ('brick', (0.3, 0.19, 0.12)),         # the brown stone foot
-    'band': ('trim', RED),                            # the red band round the dining room
-    'coping': ('trim', (0.82, 0.8, 0.74)),            # the pale parapet coping, the sills
+    'wall': ('trim', (0.7, 0.5, 0.27)),             # the tan stucco below
+    'ribbed': ('trim', (0.76, 0.57, 0.32)),            # the tan ribbed panels above
+    'rib': ('trim', (0.38, 0.27, 0.15)),              # their ribs, in shadow
+    'band': ('trim', (0.72, 0.2, 0.06)),              # the orange-red stucco band along the top
+    'stone': ('stone', (0.46, 0.38, 0.3)),            # the stacked-stone tower
+    'coping': ('trim', (0.74, 0.64, 0.48)),           # the tower's tan flat cap, the sills
     'flat': ('flat_roof', (0.2, 0.2, 0.21)),          # the dark flat roof
     'kit': ('iron', (0.55, 0.55, 0.54)),              # the units on the roof
     'frame': ('iron', (0.12, 0.12, 0.13)),            # the dark window frames
     'door': ('siding', (0.5, 0.46, 0.38)),            # the back door
     'cooler': ('siding', (0.82, 0.82, 0.8)),          # the white walk-in cooler
-    'canopy': ('trim', RED),                          # the drive-thru canopy
-    'board': ('trim', RED),                           # the red sign boards
-    'post': ('iron', (0.2, 0.2, 0.21)),               # the menu board's and umbrellas' posts
+    'canopy': ('trim', (0.02, 0.03, 0.1)),            # the dark navy canopy band over the windows
+    'canopy_edge': ('trim', (0.03, 0.22, 0.72)),      # its bright blue edge
+    'board': ('trim', (0.025, 0.025, 0.03)),          # the black sign boards
+    'gold': ('trim', (0.8, 0.48, 0.06)),              # the Grill & Chill sign's orange-gold border
+    'post': ('iron', (0.2, 0.2, 0.21)),               # the menu board's posts
     'patio': ('trim', (0.6, 0.6, 0.58)),              # the patio's concrete
-    'table': ('iron', (0.15, 0.15, 0.16)),            # the patio tables
-    'umbrella': ('trim', RED),                        # their umbrellas
+    'table': ('iron', (0.04, 0.04, 0.045)),           # the black picnic tables
+    'oval': ('lamp', (0.85, 0.03, 0.04)),             # the red oval of the DQ sign, lit after dark
+    'swoosh_o': ('lamp', (1.0, 0.45, 0.04)),          # its orange swoosh
+    'swoosh_b': ('lamp', (0.05, 0.3, 0.95)),          # its blue swoosh
     'letters_lit': ('lamp', (1.0, 0.97, 0.9)),        # the white letters, lit after dark
+    'letters_red': ('lamp', (0.9, 0.06, 0.05)),       # the red '&'
     'menu': ('lamp', (0.95, 0.85, 0.6)),              # the menu board's lit face
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),     # rooms left dark at night
@@ -346,6 +354,7 @@ WS = FL + 0.9          # the stone foot's top
 KT, KR = FL + 5.0, FL + 4.6           # the kitchen's parapet top and roof
 DT, DR = FL + 5.5, FL + 5.1           # the dining room's
 TT = FL + 7.0          # the corner tower's top
+RB = FL + 3.3          # where the stucco meets the ribbed panels
 T_U0, T_V0 = 8.4, 4.8  # the tower's inner corner (it stands in the south-east corner)
 
 
@@ -370,12 +379,17 @@ def holed(side, z0, z1, holes, mat):
             wall(side.at(s0), side.at(s1), a, b, mat)
 
 
-def clad(side, top, holes):
-    """The stone foot and the beige wall above it, round the openings."""
-    holed(side, ZB, WS, holes, 'wainscot')
-    holed(side, WS, top, holes, 'wall')
-    a, b = side.at(0, 0.04), side.at(side.L, 0.04)
-    M.quad((*a, WS - 0.03), (*b, WS - 0.03), (*b, WS + 0.04), (*a, WS + 0.04), 'coping')
+def clad(side, top, holes, ribs=True):
+    """Tan stucco up past the window heads, tan ribbed panels above, the orange-red band along the top."""
+    holed(side, ZB, RB, holes, 'wall')
+    holed(side, RB, top - 0.7, holes, 'ribbed')
+    if ribs:
+        k = 0.35
+        while k < side.L - 0.2:
+            a, b = side.at(k - 0.05, 0.03), side.at(k + 0.05, 0.03)
+            M.quad((*a, RB), (*b, RB), (*b, top - 0.7), (*a, top - 0.7), 'rib')
+            k += 0.6
+    band(side.a, side.b, top - 0.7, top, 0.05, 'band', ends=False)
 
 
 def window(side, s0, s1, z0, z1, step=1.4):
@@ -409,21 +423,20 @@ def parapet(poly, top, roof, inset_d=0.25):
 # doors, then the kitchen's plain wall
 EAST_D = Side((US, VE), (UK, VE))
 EAST_K = Side((UK, VE), (UN, VE))
-clad(EAST_D, DT, [(0.4, 2.6, FL, FL + 2.25), (3.0, 8.2, FL + 0.9, FL + 2.7)])
-door(EAST_D, 0.4, 2.6, 'glass', glazed=True)
-window(EAST_D, 3.0, 8.2, FL + 0.9, FL + 2.7)
-clad(EAST_K, KT, [(3.0, 5.0, FL + 1.2, FL + 2.4)])
-window(EAST_K, 3.0, 5.0, FL + 1.2, FL + 2.4)
+clad(EAST_D, DT, [(3.6, 5.6, FL, FL + 2.25), (5.9, 8.5, FL + 0.6, FL + 2.7)])
+door(EAST_D, 3.6, 5.6, 'glass', glazed=True)
+window(EAST_D, 5.9, 8.5, FL + 0.6, FL + 2.7)
+clad(EAST_K, KT, [(0.2, 4.6, FL + 0.6, FL + 2.7)])
+window(EAST_K, 0.2, 4.6, FL + 0.6, FL + 2.7)
 # the south end, onto the patio: windows either side of a pair of glass doors
 SOUTH = Side((US, VW), (US, VE))
-clad(SOUTH, DT, [(0.6, 3.4, FL + 0.9, FL + 2.7), (3.9, 5.9, FL, FL + 2.25), (6.4, 9.4, FL + 0.9, FL + 2.7)])
-window(SOUTH, 0.6, 3.4, FL + 0.9, FL + 2.7)
-door(SOUTH, 3.9, 5.9, 'glass', glazed=True)
-window(SOUTH, 6.4, 9.4, FL + 0.9, FL + 2.7)
+clad(SOUTH, DT, [(0.5, 3.6, FL + 0.6, FL + 2.7), (3.9, 6.4, FL + 0.6, FL + 2.7)])
+window(SOUTH, 0.5, 3.6, FL + 0.6, FL + 2.7)
+window(SOUTH, 3.9, 6.4, FL + 0.6, FL + 2.7)
 # the west side: the dining room's windows, the drive-thru bump, the kitchen with its back door
 WEST_D = Side((BW1, VW), (US, VW))
-clad(WEST_D, DT, [(2.0, 8.6, FL + 0.9, FL + 2.7)])
-window(WEST_D, 2.0, 8.6, FL + 0.9, FL + 2.7)
+clad(WEST_D, DT, [(2.0, 8.6, FL + 0.6, FL + 2.7)])
+window(WEST_D, 2.0, 8.6, FL + 0.6, FL + 2.7)
 BUMP = [Side((BW0, VW), (BW0, BV)), Side((BW0, BV), (BW1, BV)), Side((BW1, BV), (BW1, VW))]
 clad(BUMP[0], KT, [])
 clad(BUMP[1], KT, [(1.0, 2.9, FL + 1.0, FL + 2.2)])
@@ -440,36 +453,82 @@ door(NORTH, 4.0, 5.0, 'door')
 M.poly([(UK, VW, KT), (UK, VE, KT), (UK, VE, DT), (UK, VW, DT)], 'wall')
 M.poly([(UK, VE, KT), (UK, VW, KT), (UK, VW, DT), (UK, VE, DT)], 'wall')
 
-# ---- 3. the red band, the parapets and roofs, the corner tower --------------------------------
-for sd in (EAST_D, SOUTH, WEST_D):
-    band(sd.a, sd.b, FL + 3.3, FL + 3.75, 0.1, 'band', ends=False)
+# ---- 3. the parapets and roofs, the stacked-stone tower, the signs ---------------------------
 parapet(((UN, VW), (UK, VE)), KT, KR)
 parapet(((BW0, BV), (BW1, VW)), KT, KR, inset_d=0.2)
 parapet(((UK, VW), (US, VE)), DT, DR)
-# the corner tower: beige, a red top with DQ on its Grand Avenue and patio faces
+# the stacked-stone tower in the south-east corner, standing a little proud, with a tan flat cap
+TO = 0.15
 TE = Side((US, VE), (T_U0, VE))
 TS = Side((US, T_V0), (US, VE))
 TN = Side((T_U0, VE), (T_U0, T_V0))
 TW = Side((T_U0, T_V0), (US, T_V0))
-for sd in (TE, TS):
-    wall(sd.a, sd.b, DT, TT, 'wall')
-    band(sd.a, sd.b, TT - 1.5, TT - 0.15, 0.08, 'band', ends=False)
+c0 = [(US + TO, T_V0), (US + TO, VE + TO), (T_U0, VE + TO)]
+wall(Vector(c0[0]), Vector(c0[1]), ZB, TT, 'stone')        # the patio face
+wall(Vector(c0[1]), Vector(c0[2]), ZB, TT, 'stone')        # the Grand Avenue face
+M.quad((T_U0, VE + TO, ZB), (T_U0, VE, ZB), (T_U0, VE, TT), (T_U0, VE + TO, TT), 'stone')
+M.quad((US, T_V0, ZB), (US + TO, T_V0, ZB), (US + TO, T_V0, TT), (US, T_V0, TT), 'stone')
 for sd in (TN, TW):
-    wall(sd.a, sd.b, DR, TT, 'wall')
-parapet(((T_U0, T_V0), (US, VE)), TT, TT - 0.3, inset_d=0.2)
-for sd in (TE, TS):
-    m = sd.L / 2
-    letters(sd, m, 0.12, TT - 0.82, 'DQ', 0.15, 'letters_lit')
-# GRILL & CHILL on a red board along the front, over the dining room's windows
-board(EAST_D, 3.0, 8.2, FL + 3.9, FL + 4.9)
-letters(EAST_D, 5.6, 0.14, FL + 4.4, 'GRILL & CHILL', 0.065, 'letters_lit')
+    wall(sd.a, sd.b, DR, TT, 'stone')
+parapet(((T_U0 - 0.1, T_V0 - 0.1), (US + TO + 0.1, VE + TO + 0.1)), TT + 0.25, TT - 0.3, inset_d=0.35)
+for (p0, p1) in (((T_U0 - 0.1, VE + TO + 0.1), (US + TO + 0.1, VE + TO + 0.1)), ((US + TO + 0.1, VE + TO + 0.1), (US + TO + 0.1, T_V0 - 0.1)),
+                 ((US + TO + 0.1, T_V0 - 0.1), (T_U0 - 0.1, T_V0 - 0.1)), ((T_U0 - 0.1, T_V0 - 0.1), (T_U0 - 0.1, VE + TO + 0.1))):
+    M.quad((*p0, TT), (*p1, TT), (*p1, TT + 0.25), (*p0, TT + 0.25), 'coping')   # the cap's edge
+
+
+def dq_sign(side, m, out, zc):
+    """The red oval with white DQ letters and an orange and blue swoosh under them."""
+    rw, rh, n = 1.25, 0.8, 16
+    pts = [(*side.at(m + rw * math.cos(2 * math.pi * k / n), out), zc + rh * math.sin(2 * math.pi * k / n)) for k in range(n)]
+    M.poly(pts, 'oval')
+    rim = [(*side.at(m + (rw + 0.08) * math.cos(2 * math.pi * k / n), out - 0.01), zc + (rh + 0.08) * math.sin(2 * math.pi * k / n)) for k in range(n)]
+    M.poly(rim, 'letters_lit')   # a thin white rim round it
+    letters(side, m, out + 0.02, zc + 0.12, 'DQ', 0.12, 'letters_lit')
+    for k, (mat, dz) in enumerate((('swoosh_o', -0.3), ('swoosh_b', -0.46))):
+        for j in range(6):
+            t0, t1 = -0.75 + j * 0.25, -0.75 + (j + 1) * 0.25
+            z0 = zc + dz + 0.18 * t0 * t0
+            z1 = zc + dz + 0.18 * t1 * t1
+            a, b = side.at(m + t0 * 1.1, out + 0.02), side.at(m + t1 * 1.1, out + 0.02)
+            M.quad((*a, z0), (*b, z1), (*b, z1 + 0.1), (*a, z0 + 0.1), mat)
+
+
+TEo = Side((US + TO, VE + TO), (T_U0, VE + TO))
+TSo = Side((US + TO, T_V0), (US + TO, VE + TO))
+for sd in (TEo, TSo):
+    dq_sign(sd, sd.L / 2, 0.06, TT - 1.3)
+
+
+def grill_chill(side, m, zc):
+    """The black Grill & Chill sign with its orange-gold border, the '&' in red."""
+    w, h = 4.6, 0.85
+    s0, s1, z0, z1 = m - w / 2, m + w / 2, zc - h / 2, zc + h / 2
+    board(side, s0, s1, z0, z1)
+    for (a0, a1, b0, b1) in ((s0, s1, z0, z0 + 0.07), (s0, s1, z1 - 0.07, z1), (s0, s0 + 0.07, z0, z1), (s1 - 0.07, s1, z0, z1)):
+        a, b = side.at(a0, 0.13), side.at(a1, 0.13)
+        M.quad((*a, b0), (*b, b0), (*b, b1), (*a, b1), 'gold')
+    U = 0.05
+    st = m - U * (6 * 13 - 1) / 2
+    letters(side, st + U * (6 * 5 - 1) / 2, 0.14, zc, 'GRILL', U, 'letters_lit')
+    letters(side, st + U * 36 + U * 2.5, 0.14, zc, '&', U, 'letters_red')
+    letters(side, st + U * 48 + U * (6 * 5 - 1) / 2, 0.14, zc, 'CHILL', U, 'letters_lit')
+
+
+grill_chill(EAST_D, 6.0, FL + 4.05)
+grill_chill(SOUTH, 3.45, FL + 4.05)
+# the navy canopy band with its bright blue edge, over the windows and doors
+for sd, s0, s1 in ((EAST_D, 3.4, EAST_D.L), (EAST_K, 0.0, 4.8), (SOUTH, 0.3, 6.6), (WEST_D, 1.8, 8.8)):
+    a, b = sd.at(s0), sd.at(s1)
+    band(a, b, FL + 2.8, FL + 3.25, 0.7, 'canopy', ends=True)
+    A, B = sd.at(s0, 0.72), sd.at(s1, 0.72)
+    M.quad((*A, FL + 2.8), (*B, FL + 2.8), (*B, FL + 2.92), (*A, FL + 2.92), 'canopy_edge')
 
 # ---- 4. the drive-thru window's canopy, the menu board, the cooler, the patio -------------------
 a, b, A, B = BUMP[1].at(0.3, 0.0), BUMP[1].at(3.6, 0.0), BUMP[1].at(0.3, 1.2), BUMP[1].at(3.6, 1.2)
 zc = FL + 2.6
 M.quad((*a, zc + 0.25), (*A, zc + 0.1), (*B, zc + 0.1), (*b, zc + 0.25), 'canopy')
 M.quad((*b, zc), (*B, zc), (*A, zc), (*a, zc), 'coping')
-M.quad((*A, zc), (*B, zc), (*B, zc + 0.1), (*A, zc + 0.1), 'canopy')
+M.quad((*A, zc), (*B, zc), (*B, zc + 0.1), (*A, zc + 0.1), 'canopy_edge')
 # the menu board, on two posts beside the drive-thru lane north of the window
 for u in (-8.6, -7.4):
     M.box(u - 0.06, u + 0.06, -5.6, -5.48, FL - 0.5, FL + 1.0, 'post', skip=('T', 'B'))
@@ -477,17 +536,15 @@ M.box(-9.0, -7.0, -5.65, -5.45, FL + 1.0, FL + 2.3, 'board')
 M.quad((-8.9, -5.7, FL + 1.1), (-7.1, -5.7, FL + 1.1), (-7.1, -5.7, FL + 2.2), (-8.9, -5.7, FL + 2.2), 'menu')   # faces the lane
 # the white walk-in cooler against the north end
 M.box(UN - 2.6, UN, -0.6, 3.0, ZB, FL + 2.8, 'cooler', skip=('B',))
-# the patio: concrete, three tables with red umbrellas
-M.box(US, US + 3.6, VW + 0.3, VE - 0.3, FL - 0.3, FL + 0.08, 'patio', skip=('B',))
-for v in (0.2, 3.1, 6.0):
-    u = US + 1.9
-    M.box(u - 0.45, u + 0.45, v - 0.45, v + 0.45, FL + 0.72, FL + 0.78, 'table', skip=())
-    M.box(u - 0.04, u + 0.04, v - 0.04, v + 0.04, FL + 0.08, FL + 2.2, 'post', skip=('T', 'B'))
-    tip = (u, v, FL + 2.55)
-    rim = [(u + 1.1 * math.cos(k * math.pi / 3), v + 1.1 * math.sin(k * math.pi / 3), FL + 2.1) for k in range(6)]
-    for k in range(6):
-        M.poly([rim[k], rim[(k + 1) % 6], tip], 'umbrella')
-        M.poly([rim[(k + 1) % 6], rim[k], (u, v, FL + 2.15)], 'umbrella')
+# the patio: concrete, with black picnic tables
+M.box(US + TO, US + 3.6, VW + 0.3, VE - 0.3, FL - 0.3, FL + 0.08, 'patio', skip=('B',))
+for tu, tv in ((US + 1.95, -0.3), (US + 1.95, 2.6), (US + 1.95, 5.5)):   # each one long across the patio
+    g = FL + 0.08
+    M.box(tu - 0.9, tu + 0.9, tv - 0.38, tv + 0.38, g + 0.72, g + 0.77, 'table')           # the top
+    for dv in (-0.68, 0.68):
+        M.box(tu - 0.9, tu + 0.9, tv + dv - 0.13, tv + dv + 0.13, g + 0.42, g + 0.46, 'table')   # the benches
+    for du in (-0.7, 0.7):
+        M.box(tu + du - 0.04, tu + du + 0.04, tv - 0.8, tv + 0.8, g, g + 0.72, 'table', skip=('B', 'T'))
 # the units on the kitchen's roof
 for u, v, s in ((-9.0, 2.0, 1.4), (-5.5, 5.0, 1.2), (-3.0, 1.0, 1.6), (0.5, 4.5, 1.0), (6.0, 2.0, 1.2)):
     z = KR if u < UK else DR
@@ -532,7 +589,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):
