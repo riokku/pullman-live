@@ -386,6 +386,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'The Church of Jesus Christ of Latter-day Saints', model: 'models/landmarks/lds_chapel_orchard.glb', x: 1461.3, z: -619.67, rotationDegrees: 0 },
   { name: 'City of Pullman Fire Station 2', model: 'models/landmarks/fire_station_2.glb', x: 357.8, z: -2124.75, rotationDegrees: 0 },
   { name: 'Sunset Mart', model: 'models/landmarks/sunset_mart.glb', x: 937.91, z: 1020.57, rotationDegrees: 0 },
+  { note: 'Sunset Mart fuel canopy, with the car wash and vacuum stands', model: 'models/landmarks/sunset_mart_canopy.glb', x: 916.35, z: 994.6, rotationDegrees: 0 },
   { name: 'Whitman County Fire District 12', model: 'models/landmarks/fire_district_12.glb', x: -1146.78, z: -20.1, rotationDegrees: 0 },
   { name: 'Whitcom 911', model: 'models/landmarks/whitcom_911.glb', x: 711.8, z: -2222.86, rotationDegrees: 0 },
   { name: 'Pullman Chamber of Commerce', model: 'models/landmarks/pullman_chamber.glb', x: -210.17, z: -186.75, rotationDegrees: 0 },
