@@ -260,6 +260,8 @@ export const LANDMARKS: Landmark[] = [
   { name: 'The Learning Center, Inc.', model: 'models/landmarks/the_learning_center.glb', x: -435.33, z: -24.07, rotationDegrees: 0 },
   { name: 'Palouse Discovery Science Center', model: 'models/landmarks/palouse_discovery_science_center.glb', x: 939.75, z: -2302.4, rotationDegrees: 0 },
   { name: 'UPS Customer Center', model: 'models/landmarks/ups_customer_center.glb', x: -83.4, z: -410.35, rotationDegrees: 0 },
+  { name: "Phikun's Thai Cuisine", model: 'models/landmarks/phikuns.glb', x: -552.7, z: 1053.57, rotationDegrees: 0 },
+  { name: 'State Liquor Store', model: 'models/landmarks/state_liquor_store.glb', x: -550.72, z: 1037.68, rotationDegrees: 0 },
   { name: 'Crimson & Gray', model: 'models/landmarks/crimson_and_gray.glb', x: 889.08, z: 1801.9, rotationDegrees: 0 },
   { name: 'Adams Mall', model: 'models/landmarks/adams_mall.glb', x: 490.45, z: -359.19, rotationDegrees: 0 },
   { name: 'Town Centre', model: 'models/landmarks/town_centre.glb', x: -243.3, z: 184.2, rotationDegrees: 0 },
