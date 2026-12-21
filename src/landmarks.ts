@@ -308,6 +308,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Nuevo Vallarta', model: 'models/landmarks/nuevo_vallarta.glb', x: 296.3, z: -868.48, rotationDegrees: 0 },
   { name: 'Pizza Hut', model: 'models/landmarks/pizza_hut.glb', x: 323.02, z: -1045.02, rotationDegrees: 0 },
   { name: 'Apex Cannabis Pullman', model: 'models/landmarks/apex_cannabis.glb', x: 330.35, z: -918.78, rotationDegrees: 0 },
+  { name: 'The Land', model: 'models/landmarks/the_land.glb', x: 1737.68, z: -1435.24, rotationDegrees: 0 },
   { name: 'Golden Teriyaki', model: 'models/landmarks/golden_teriyaki.glb', x: 361.1, z: -1104.25, rotationDegrees: 0 },
   { name: 'Jack in the Box', model: 'models/landmarks/jack_in_the_box.glb', x: 370.43, z: -984.35, rotationDegrees: 0 },
   { name: "McDonald's", model: 'models/landmarks/mcdonalds_grand.glb', x: 438.45, z: -952.55, rotationDegrees: 0 },
