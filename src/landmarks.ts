@@ -232,6 +232,8 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Lamda Chi Alpha', model: 'models/landmarks/lamda_chi_alpha.glb', x: 753.15, z: -297.55, rotationDegrees: 0 },
   { name: 'Tau Kappa Epsilon', model: 'models/landmarks/tau_kappa_epsilon.glb', x: 394.48, z: -403.8, rotationDegrees: 0 },
   { name: 'Sigma Kappa', model: 'models/landmarks/sigma_kappa.glb', x: 556.17, z: -171.98, rotationDegrees: 0 },
+  { name: 'The Coug', model: 'models/landmarks/the_coug.glb', x: 713.72, z: -289.4, rotationDegrees: 0 },
+  { name: 'Insomnia Cookies', model: 'models/landmarks/insomnia_cookies.glb', x: 725.33, z: -288.5, rotationDegrees: 0 },
   { name: 'Sigma Nu', model: 'models/landmarks/sigma_nu.glb', x: 482.36, z: -240.77, rotationDegrees: 0 },
   { name: 'Delta Sigma Phi', model: 'models/landmarks/delta_sigma_phi.glb', x: 408.56, z: -101.46, rotationDegrees: 0 },
   { name: 'Phi Gamma Delta', model: 'models/landmarks/phi_gamma_delta.glb', x: 420.5, z: -431.35, rotationDegrees: 0 },
