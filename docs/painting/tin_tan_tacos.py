@@ -2,16 +2,15 @@
 # its true shape, painted in the storybook style.
 #
 # Its outline is OpenStreetMap's: about 19 m by 15 m, turned about 37 degrees to the map, its front
-# facing the parking lot on Merman Drive. Its look is read from the aerial view and the outline (no
-# photo of it could be fetched from the sites this project can reach, so the colours and the signs
-# are estimates, as decision 0163 says):
-#   - a grey flat roof with a few units, inside a parapet;
-#   - red-orange brick walls over a stone foot, with dark green trim, which the aerial view shows;
-#   - an entry porch standing out from the front, left of its middle, with glass doors, a
-#     step and lamps;
-#   - windows under orange awnings along the front and the south-west end, where the aerial view
-#     shows orange;
-#   - TIN TAN TACOS in cream letters on green boards on the porch and the front, lit after dark.
+# facing the parking lot on Merman Drive. Its look follows street-level notes taken by hand from Street
+# View pictures of July 2025 (decision 0163):
+#   - bright red pilasters and a red top band framing charcoal-black panels, with pale panels at the
+#     bottom (not brick);
+#   - a flat roof with the red band as its parapet, a large dark grey shingled mansard section at the
+#     north end and a big boxy dark vent unit;
+#   - a small projecting entry vestibule with a glass door and a dark grey shingled mansard roof that
+#     carries the sign: a white board with a red border, TIN TAN and TACOS in red (plain block letters;
+#     the little figure between TIN and TAN isn't copied).
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The building is built in its own frame (u along
@@ -59,20 +58,25 @@ def ground_l(u, v):
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
 MATS = {  # key: (tile, colour)
-    'wall': ('brick', (0.46, 0.16, 0.08)),            # the red-orange brick
-    'wainscot': ('stone', (0.36, 0.32, 0.28)),        # the stone foot
-    'trim': ('wood', (0.08, 0.16, 0.08)),             # the dark green trim
-    'coping': ('trim', (0.8, 0.78, 0.74)),            # the sills and the parapet's coping
+    'wall': ('trim', (0.6, 0.03, 0.02)),              # the bright red pilasters and top band
+    'charcoal': ('trim', (0.035, 0.035, 0.04)),       # the charcoal-black panels between them
+    'pale': ('stone', (0.66, 0.64, 0.58)),            # the pale panels at the bottom
+    'wainscot': ('stone', (0.5, 0.48, 0.44)),
+    'trim': ('trim', (0.4, 0.38, 0.35)),
+    'shingle': ('shingle', (0.17, 0.17, 0.18)),       # the dark grey shingled mansards
+    'shingle_edge': ('trim', (0.12, 0.12, 0.13)),
+    'soffit': ('trim', (0.5, 0.49, 0.47)),
+    'coping': ('trim', (0.5, 0.03, 0.02)),            # the red band's top
     'parapet': ('stone', (0.5, 0.46, 0.42)),
     'roof': ('flat_roof', (0.5, 0.5, 0.49)),          # the grey flat roof
-    'awning': ('trim', (0.7, 0.22, 0.02)),            # the orange awnings
-    'unit': ('iron', (0.55, 0.55, 0.55)),
-    'frame': ('wood', (0.08, 0.16, 0.08)),
-    'door': ('wood', (0.24, 0.14, 0.07)),
-    'board': ('trim', (0.03, 0.18, 0.08)),            # the green sign board
+    'vent': ('iron', (0.12, 0.12, 0.13)),             # the big boxy dark vent unit
+    'unit': ('iron', (0.5, 0.5, 0.5)),
+    'frame': ('iron', (0.06, 0.06, 0.06)),
+    'door': ('iron', (0.3, 0.3, 0.31)),
     'step': ('stone', (0.58, 0.57, 0.53)),
+    'signboard': ('lamp', (0.95, 0.95, 0.93)),        # the white sign board, lit from inside after dark
+    'red': ('trim', (0.62, 0.02, 0.02)),              # its red border and letters
     'lamp': ('lamp', (1.0, 0.9, 0.65)),
-    'letters_lit': ('lamp', (1.0, 0.93, 0.72)),       # warm cream letters, lit after dark
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),
 }
@@ -392,7 +396,7 @@ def barge(u, pts, face):
 
 
 # ---- 2. the walls -----------------------------------------------------------------------------
-VA, VB = 4.6, 8.4         # the entry porch, along the front from the south-west corner
+VA, VB = 4.6, 8.4         # the entry vestibule, along the front from the south-west corner
 PO = 1.6                  # how far it stands out
 FRONT_A = Side((U0, V0), (U0 + VA, V0))
 PORCH_W = Side((U0 + VA, V0), (U0 + VA, V0 - PO))
@@ -402,75 +406,95 @@ FRONT_B = Side((U0 + VB, V0), (U1, V0))
 NEND = Side((U1, V0), (U1, V1))
 BACK = Side((U1, V1), (U0, V1))
 SEND = Side((U0, V1), (U0, V0))       # on the side lot, facing south-west
-# the porch: glass doors, the sign board on top
-door(PORCH, 1.0, 3.2, 'glass', glazed=True)
-holes = [(1.0, 3.2, FL, FL + 2.3)]
-clad(PORCH, PZ, holes)
-clad(PORCH_W, PZ, [])
-clad(PORCH_E, PZ, [])
-holes = []
-FA = [(1.0, 3.6)]
-windows(FRONT_A, FA, holes, FL + 0.8, FL + 2.3)
-clad(FRONT_A, PZ, holes)
-# the front and the side lot end: windows under orange awnings
-holes = []
-FW = [(1.0, 3.4), (4.2, 6.6), (7.4, 9.6)]
-windows(FRONT_B, FW, holes, FL + 0.8, FL + 2.3)
-clad(FRONT_B, PZ, holes)
-holes = []
-SW = [(2.0, 4.4), (5.6, 8.0), (9.2, 11.6)]
-windows(SEND, SW, holes, FL + 0.8, FL + 2.3)
-clad(SEND, PZ, holes)
-holes = []
-windows(NEND, [(5.0, 7.0)], holes, FL + 1.0, FL + 2.3)
+BZ = FL + 3.0             # the foot of the red top band
+LO = FL + 0.9             # the top of the pale panels at the bottom
+MU = U1 - 5.5             # where the dark grey shingled mansard section at the north end starts
+
+
+def bays(side, n, holes=(), s0=0.0, s1=None):
+    """Red pilasters framing charcoal-black panels, with pale panels at the bottom."""
+    s1 = side.L if s1 is None else s1
+    holed(side, ZB, LO, list(holes), 'pale')
+    holed(side, LO, BZ + 0.05, list(holes), 'charcoal')
+    for k in range(n + 1):
+        s = s0 + (s1 - s0) * k / n
+        pier(side, min(max(s, 0.22), side.L - 0.22), 0.44, 0.12, ZB, BZ, 'wall')
+
+
+bays(FRONT_A, 2)
+bays(FRONT_B, 4)
+bays(SEND, 5)
+nh = [(11.0, 12.0, FL, FL + 2.2)]
 door(NEND, 11.0, 12.0, 'door')
-holes.append((11.0, 12.0, FL, FL + 2.2))
-clad(NEND, PZ, holes)
+bays(NEND, 5, nh)
+bh = [(4.0, 5.0, FL, FL + 2.2)]
 door(BACK, 4.0, 5.0, 'door')
-holes = [(4.0, 5.0, FL, FL + 2.2)]
-clad(BACK, PZ, holes)
+bays(BACK, 6, bh)
+# the red top band, standing proud as the parapet, all round except under the mansard section
+for a, b in (((U0, V0), (MU, V0)), ((MU, V1), (U0, V1)), ((U0, V1), (U0, V0))):
+    band(Vector(a), Vector(b), BZ, PZ, 0.12, 'wall')
+wall(Vector((U0 + VA, V0)), Vector((U0 + VB, V0)), FL + 2.9, BZ + 0.05, 'charcoal')   # over the vestibule
 
-
-def awning(side, s0, s1, z, depth=1.0, drop=0.6):
-    """A sloping orange awning over a window, with its two ends."""
-    a, b = side.at(s0, 0.0), side.at(s1, 0.0)
-    A, B = side.at(s0, depth), side.at(s1, depth)
-    M.quad((*A, z - drop), (*B, z - drop), (*b, z), (*a, z), 'awning')
-    M.quad((*a, z - 0.04), (*b, z - 0.04), (*B, z - drop - 0.04), (*A, z - drop - 0.04), 'awning')
-    M.poly([(*a, z), (*A, z - drop), (*A, z - drop - 0.25), (*a, z - 0.3)], 'awning')
-    M.poly([(*B, z - drop), (*b, z), (*b, z - 0.3), (*B, z - drop - 0.25)], 'awning')
-    M.quad((*A, z - drop - 0.25), (*B, z - drop - 0.25), (*B, z - drop), (*A, z - drop), 'awning')
-
-
-for s0, s1 in FW:
-    awning(FRONT_B, s0 - 0.2, s1 + 0.2, FL + 2.9)
-for s0, s1 in FA:
-    awning(FRONT_A, s0 - 0.2, s1 + 0.2, FL + 2.9)
-for s0, s1 in SW:
-    awning(SEND, s0 - 0.2, s1 + 0.2, FL + 2.9)
-board(PORCH, 0.2, 4.0, FL + 2.75, PZ + 0.5, out=0.1)
-letters(PORCH, 2.1, 0.12, FL + 3.55, 'TIN TAN', 0.065, 'letters_lit')
-letters(PORCH, 2.1, 0.12, FL + 3.0, 'TACOS', 0.05, 'letters_lit')
-board(FRONT_B, 0.8, 9.6, PZ - 1.15, PZ - 0.25, out=0.1)
-letters(FRONT_B, 5.2, 0.12, PZ - 0.7, 'TIN TAN TACOS', 0.075, 'letters_lit')
+# the small projecting entry vestibule: red, a glass door, a dark grey shingled mansard roof
+VZ = FL + 2.4
+door(PORCH, 1.3, 2.5, 'glass', glazed=True)
+holed(PORCH, ZB, VZ, [(1.3, 2.5, FL, FL + 2.3)], 'wall')
+holed(PORCH_W, ZB, VZ, [], 'wall')
+holed(PORCH_E, ZB, VZ, [], 'wall')
+MO_V = 0.35
+pb = [(U0 + VA - MO_V, V0), (U0 + VA - MO_V, V0 - PO - MO_V), (U0 + VB + MO_V, V0 - PO - MO_V), (U0 + VB + MO_V, V0)]
+pt = [(U0 + VA + 0.2, V0), (U0 + VA + 0.2, V0 - PO + 0.2), (U0 + VB - 0.2, V0 - PO + 0.2), (U0 + VB - 0.2, V0)]
+for k in range(3):
+    M.quad((*pb[k], VZ), (*pb[k + 1], VZ), (*pt[k + 1], BZ), (*pt[k], BZ), 'shingle')
+    wb = [(U0 + VA, V0), (U0 + VA, V0 - PO), (U0 + VB, V0 - PO), (U0 + VB, V0)]
+    M.quad((*wb[k], VZ), (*pb[k], VZ), (*pb[k + 1], VZ), (*wb[k + 1], VZ), 'soffit')
+M.poly([(*p, BZ) for p in pt], 'roof')
 M.box(U0 + VA - 0.6, U0 + VB + 0.6, V0 - PO - 1.3, V0 - PO, ZB, FL - 0.02, 'step', skip=('B', 'N'))
-for s in (0.6, 3.6):
+for s in (0.5, 3.3):
     p = PORCH.at(s, 0.15)
-    M.box(p.x - 0.11, p.x + 0.11, p.y - 0.11, p.y + 0.11, FL + 2.2, FL + 2.5, 'lamp', skip=())
+    M.box(p.x - 0.1, p.x + 0.1, p.y - 0.1, p.y + 0.1, FL + 2.0, FL + 2.25, 'lamp', skip=())
+# the sign over the entrance: a white board with a red border, TIN TAN and TACOS in red, a line of
+# small red text under them (the little figure between TIN and TAN isn't copied)
+SO = MO_V + 0.12
+p0, p1, q0, q1 = PORCH.at(0.45, SO), PORCH.at(3.35, SO), PORCH.at(0.45, SO - 0.1), PORCH.at(3.35, SO - 0.1)
+z0, z1 = VZ + 0.05, VZ + 1.3
+M.quad((*p0, z0), (*p1, z0), (*p1, z1), (*p0, z1), 'signboard')
+M.quad((*q0, z0), (*p0, z0), (*p0, z1), (*q0, z1), 'signboard')
+M.quad((*p1, z0), (*q1, z0), (*q1, z1), (*p1, z1), 'signboard')
+M.quad((*p0, z1), (*p1, z1), (*q1, z1), (*q0, z1), 'signboard')
+for a0, a1, c0, c1 in ((0.45, 3.35, z0, z0 + 0.06), (0.45, 3.35, z1 - 0.06, z1), (0.45, 0.51, z0, z1), (3.29, 3.35, z0, z1)):
+    a, b = PORCH.at(a0, SO + 0.01), PORCH.at(a1, SO + 0.01)
+    M.quad((*a, c0), (*b, c0), (*b, c1), (*a, c1), 'red')
+letters(PORCH, 1.9, SO + 0.015, VZ + 0.95, 'TIN TAN', 0.05, 'red')
+letters(PORCH, 1.9, SO + 0.015, VZ + 0.52, 'TACOS', 0.045, 'red')
+a, b = PORCH.at(1.1, SO + 0.015), PORCH.at(2.7, SO + 0.015)
+M.quad((*a, VZ + 0.22), (*b, VZ + 0.22), (*b, VZ + 0.26), (*a, VZ + 0.26), 'red')
 
-# ---- 3. the flat roof inside its parapet ----------------------------------------------------------
+# ---- 3. the flat roof inside the red band, and the dark grey shingled mansard section at the north end
 IN = 0.3
-inner = [(U0 + IN, V0 + IN), (U1 - IN, V0 + IN), (U1 - IN, V1 - IN), (U0 + IN, V1 - IN)]
-outer = [(U0, V0), (U1, V0), (U1, V1), (U0, V1)]
+inner = [(U0 + IN, V0 + IN), (MU, V0 + IN), (MU, V1 - IN), (U0 + IN, V1 - IN)]
 M.poly([(*p, RF) for p in inner], 'roof')
-for k in range(4):
+for k in (0, 2, 3):
     a, b = inner[k], inner[(k + 1) % 4]
     M.quad((*b, RF), (*a, RF), (*a, PZ), (*b, PZ), 'parapet')
-    A, B = outer[k], outer[(k + 1) % 4]
-    M.quad((*A, PZ), (*B, PZ), (*b, PZ), (*a, PZ), 'coping')
-M.poly([(U0 + VA, V0 - PO, PZ), (U0 + VB, V0 - PO, PZ), (U0 + VB, V0, PZ), (U0 + VA, V0, PZ)], 'coping')
-for u, v, w, d, h in ((-1.0, 3.0, 2.0, 1.6, 1.0), (2.0, 4.0, 1.4, 1.4, 0.7), (4.5, 1.0, 1.2, 1.2, 0.6)):
-    M.box(u - w / 2, u + w / 2, v - d / 2, v + d / 2, RF, RF + h, 'unit', skip=('B',))
+for a, b, A, B in (((U0, V0 - 0.12), (MU, V0 - 0.12), (U0 + IN, V0 + IN), (MU, V0 + IN)),
+                   ((MU, V1 + 0.12), (U0, V1 + 0.12), (MU, V1 - IN), (U0 + IN, V1 - IN)),
+                   ((U0 - 0.12, V1 + 0.12), (U0 - 0.12, V0 - 0.12), (U0 + IN, V1 - IN), (U0 + IN, V0 + IN))):
+    M.quad((*a, PZ), (*b, PZ), (*B, PZ), (*A, PZ), 'coping')
+TZ = PZ + 1.2
+MOV = 0.6
+mb = [(MU, V0 - MOV), (U1 + MOV, V0 - MOV), (U1 + MOV, V1 + MOV), (MU, V1 + MOV)]
+mt = [(MU, V0 + 0.5), (U1 - 0.5, V0 + 0.5), (U1 - 0.5, V1 - 0.5), (MU, V1 - 0.5)]
+mw = [(MU, V0), (U1, V0), (U1, V1), (MU, V1)]
+for k in range(3):
+    M.quad((*mb[k], BZ), (*mb[k + 1], BZ), (*mt[k + 1], TZ), (*mt[k], TZ), 'shingle')
+    M.quad((*mw[k], BZ), (*mb[k], BZ), (*mb[k + 1], BZ), (*mw[k + 1], BZ), 'soffit')
+    M.quad((*mb[k], BZ - 0.12), (*mb[k + 1], BZ - 0.12), (*mb[k + 1], BZ), (*mb[k], BZ), 'shingle_edge')
+M.poly([(*mt[0], TZ), (*mt[1], TZ), (*mt[2], TZ), (*mt[3], TZ)], 'roof')
+M.poly([(*mb[3], RF), (*mb[0], RF), (*mt[0], TZ), (*mt[3], TZ)], 'shingle_edge')    # its inner end, over the roof
+# the big boxy dark vent unit, and a smaller one
+M.box(-3.6, -1.0, 0.6, 2.8, RF, RF + 1.5, 'vent', skip=('B',))
+M.box(1.0, 2.2, -4.0, -2.8, RF, RF + 0.6, 'unit', skip=('B',))
 # ---- 4. into a Blender mesh, turned to the map: texture positions and painted light --------
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new('UVMap')
@@ -485,7 +509,7 @@ for pts, mat in M.faces:
 bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.002)
 bm.normal_update()
 TILE = {'brick': (2.7, 2.88), 'stone': (3.0, 1.5), 'trim': (3.0, 3.0), 'slate': (2.4, 2.4),
-        'flat_roof': (6.0, 6.0), 'glass': (2.0, 2.0), 'iron': (2.0, 2.0), 'wood': (1.6, 1.6), 'siding': (2.4, 2.4)}
+        'flat_roof': (6.0, 6.0), 'shingle': (2.4, 2.4), 'glass': (2.0, 2.0), 'iron': (2.0, 2.0), 'wood': (1.6, 1.6), 'siding': (2.4, 2.4)}
 for f in bm.faces:
     tile = MATS[keys[f.material_index]][0]
     if tile not in TILE:
@@ -511,7 +535,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):
