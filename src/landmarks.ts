@@ -220,6 +220,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Delta Delta Delta', model: 'models/landmarks/delta_delta_delta.glb', x: 641.43, z: -309.05, rotationDegrees: 0 },
   { name: 'Alpha Omicron Pi', model: 'models/landmarks/alpha_omicron_pi.glb', x: 640.13, z: -152, rotationDegrees: 0 },
   { name: 'Chi Omega', model: 'models/landmarks/chi_omega.glb', x: 731.95, z: -254.21, rotationDegrees: 0 },
+  { note: 'Paradise Creek Brewery and its Trailside Taproom', model: 'models/landmarks/paradise_creek_brewery.glb', x: 545.93, z: 583.5, rotationDegrees: 0 },
   { name: 'Kappa Kappa Gamma', model: 'models/landmarks/kappa_kappa_gamma.glb', x: 615.04, z: -163.68, rotationDegrees: 0 },
   { name: 'Alpha Gamma Delta', model: 'models/landmarks/alpha_gamma_delta.glb', x: 729.03, z: -406.67, rotationDegrees: 0 },
   { name: 'Delta Tau Delta', model: 'models/landmarks/delta_tau_delta.glb', x: 523.65, z: -202.32, rotationDegrees: 0 },
