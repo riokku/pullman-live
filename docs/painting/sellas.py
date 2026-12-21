@@ -1,19 +1,19 @@
-# Builds Sella's, the restaurant by East Main Street, for Pullman Live (decision 0167): its true
-# shape, painted in the storybook style.
+# Builds Sella's, the calzone and pizza restaurant at 1115 East Main Street, for Pullman Live
+# (decision 0167): its true shape, matched to street-level notes and painted in the storybook style.
 #
-# Its outline is OpenStreetMap's: about 21.8 m by 12.8 m, turned about 49 degrees to the map, its long
-# north-east side on the parking lot towards East Main Street. The ground falls about 5 m from that
-# side to the grass bank on the south-west, so the building stands one storey tall on the lot and two
-# on the bank. Its look is read from the aerial view and the outline (no photo of it could be fetched
-# from the sites this project can reach, so the colours and the signs are estimates, as decision 0167
-# says):
-#   - a white flat roof inside a parapet, with a dark green band round its edge and units near the
-#     north-west end;
-#   - pale grey-beige stone walls with dark green trim over a stone foot that follows the slope;
-#   - the front door and big windows on the lot under a dark green awning, and windows and a door on
-#     the lower floor facing the bank;
-#   - SELLA'S in cream letters on green boards, over the awning and on the north-west end, lit
-#     after dark.
+# Its outline is OpenStreetMap's: about 21.8 m by 12.8 m, turned about 49 degrees to the map, its
+# long north-east side on the parking lot. The lidar ground falls about 5 m across it, from the lot
+# down to a grass bank, so it is one storey on the lot and two on the bank. Its look follows written
+# notes taken by hand from Street View pictures of May 2026 (decision 0167 says what is still a
+# guess):
+#   - grey horizontal siding over a low stone-block base, under a flat roof;
+#   - a deep maroon entry block rising above the roof in a tall pointed gable, with a glass
+#     triangle holding Sella's in red neon inside an oval and CALZONE PIZZA under it;
+#   - the entry recessed into the block: glass double doors with glass side panels, up a few wide
+#     steps with handrails, and 1115 in white running down beside the door;
+#   - a white reader board left of the entry, and a long band of windows at the left;
+#   - no awnings; stone-block planters along the front, and a patio at the right with a black
+#     railing, small tables and black-and-white striped umbrellas.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The building is built in its own frame (u along
@@ -61,22 +61,30 @@ def ground_l(u, v):
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
 MATS = {  # key: (tile, colour)
-    'wall': ('stone', (0.8, 0.7, 0.52)),              # the pale stone walls
-    'wainscot': ('stone', (0.42, 0.38, 0.33)),        # the stone foot, following the slope
-    'trim': ('wood', (0.04, 0.16, 0.08)),             # the dark green trim
+    'wall': ('siding', (0.46, 0.48, 0.49)),           # the grey horizontal siding
+    'wainscot': ('stone', (0.44, 0.42, 0.39)),        # the low stone-block base, following the slope
+    'trim': ('trim', (0.12, 0.12, 0.13)),             # the dark cap and trim lines
     'coping': ('trim', (0.82, 0.8, 0.75)),            # the sills and the parapet's coping
-    'band': ('trim', (0.04, 0.17, 0.09)),             # the dark green band round the roof, which the aerial view shows
-    'parapet': ('stone', (0.7, 0.68, 0.64)),
+    'maroon': ('trim', (0.28, 0.025, 0.035)),         # the deep maroon entry block
+    'roof_m': ('slate', (0.17, 0.02, 0.03)),          # its pointed gable roof
+    'parapet': ('stone', (0.62, 0.62, 0.62)),
     'roof': ('flat_roof', (0.82, 0.82, 0.8)),         # the white flat roof
     'unit': ('iron', (0.6, 0.6, 0.6)),
-    'awning': ('siding', (0.04, 0.18, 0.09)),         # the dark green awning over the front
-    'frame': ('wood', (0.04, 0.16, 0.08)),
+    'frame': ('iron', (0.1, 0.1, 0.11)),
     'door': ('wood', (0.25, 0.13, 0.06)),
-    'board': ('wood', (0.04, 0.2, 0.09)),             # the green sign boards
+    'numbers': ('trim', (0.9, 0.9, 0.88)),            # 1115 in white beside the door
+    'reader': ('trim', (0.9, 0.9, 0.88)),             # the white reader board
+    'readerframe': ('iron', (0.15, 0.15, 0.16)),
+    'ink': ('trim', (0.02, 0.02, 0.02)),
+    'neon': ('lamp', (0.95, 0.08, 0.06)),             # the red neon in the gable window
+    'planter': ('stone', (0.52, 0.5, 0.46)),          # the stone-block planters
+    'shrub': ('trim', (0.12, 0.3, 0.08)),
+    'table': ('iron', (0.06, 0.06, 0.06)),
+    'umb_b': ('trim', (0.04, 0.04, 0.04)),            # the black-and-white striped umbrellas
+    'umb_w': ('trim', (0.86, 0.86, 0.84)),
     'step': ('stone', (0.6, 0.59, 0.55)),
-    'rail': ('iron', (0.1, 0.1, 0.1)),
+    'rail': ('iron', (0.06, 0.06, 0.06)),             # the black handrails and patio railing
     'lamp': ('lamp', (1.0, 0.9, 0.65)),
-    'letters_lit': ('lamp', (1.0, 0.95, 0.8)),        # cream letters, lit after dark
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),
 }
@@ -249,6 +257,10 @@ def door(side, s0, s1, mat, glazed=False):
 
 # ---- the lettering: square block capitals ---------------------------------------------------
 FONT = {
+    'Z': ['XXXXX', '....X', '...X.', '..X..', '.X...', 'X....', 'XXXXX'],
+    '1': ['..X..', '.XX..', '..X..', '..X..', '..X..', '..X..', '.XXX.'],
+    '5': ['XXXXX', 'X....', 'XXXX.', '....X', '....X', 'X...X', '.XXX.'],
+    '!': ['..X..', '..X..', '..X..', '..X..', '..X..', '.....', '..X..'],
     'B': ['XXXX.', 'X...X', 'X...X', 'XXXX.', 'X...X', 'X...X', 'XXXX.'],
     'F': ['XXXXX', 'X....', 'X....', 'XXXX.', 'X....', 'X....', 'X....'],
     'K': ['X...X', 'X..X.', 'X.X..', 'XX...', 'X.X..', 'X..X.', 'X...X'],
@@ -335,7 +347,7 @@ def ground_l(u, v):
 
 U0, U1 = -10.9, 10.9      # the north-west end and the south-east end
 V0, V1 = -6.4, 6.4        # the south-west side, on the bank, and the north-east side, on the lot
-FL = max(ground_l(u, V1) for u in (U0, 0, U1)) + 0.12   # the main floor, level with the lot
+FL = max(ground_l(u, V1) for u in (U0, 0, U1)) + 0.5    # the main floor, up a few steps from the lot
 LF = max(ground_l(u, V0) for u in (U0, 0, U1)) + 0.12   # the lower floor, level with the bank
 WS = FL + 0.45            # the foot's top on the lot
 RF = FL + 3.8             # the flat roof
@@ -380,22 +392,6 @@ def windows(side, spans, holes, z0=FL + 1.0, z1=FL + 2.6):
         holes.append((s0, s1, z0, z1))
 
 
-def board(side, s0, s1, z0, z1, out=0.12):
-    a, b, A, B = side.at(s0), side.at(s1), side.at(s0, out), side.at(s1, out)
-    M.quad((*A, z0), (*B, z0), (*B, z1), (*A, z1), 'board')
-    M.quad((*a, z0), (*A, z0), (*A, z1), (*a, z1), 'board')
-    M.quad((*B, z0), (*b, z0), (*b, z1), (*B, z1), 'board')
-    M.quad((*A, z1), (*B, z1), (*b, z1), (*a, z1), 'board')
-    M.quad((*a, z0), (*b, z0), (*B, z0), (*A, z0), 'board')
-
-
-def barge(u, pts, face):
-    """The green barge boards along a gable's sloping edges, facing +u (face 1) or -u (face -1)."""
-    seq = pts if face < 0 else list(reversed(pts))
-    for (va, za), (vb, zb) in zip(seq, seq[1:]):
-        M.quad((u, va, za - 0.24), (u, vb, zb - 0.24), (u, vb, zb), (u, va, za), 'trim')
-
-
 # ---- 2. the walls -----------------------------------------------------------------------------
 SW = Side((U0, V0), (U1, V0))        # on the bank: two storeys
 SE = Side((U1, V0), (U1, V1))        # the south-east end, across the slope
@@ -419,11 +415,15 @@ def slope_clad(side, top, holes, n=8):
     holed(side, WS, top, holes, 'wall')
 
 
-# the front on the lot: the glass doors between big windows, under the awning
+# the front on the lot: a long band of windows at the left, the glass doors in the recess of the
+# maroon entry block, and the patio at the right
 holes = []
-windows(NE, [(1.2, 6.8), (11.2, 18.6)], holes, FL + 0.7, FL + 2.5)
-door(NE, 8.0, 10.0, 'glass', glazed=True)
-holes.append((8.0, 10.0, FL, FL + 2.25))
+windows(NE, [(0.8, 9.6)], holes, FL + 0.8, FL + 2.5)
+door(NE, 12.1, 13.5, 'glass', glazed=True)
+holes.append((12.1, 13.5, FL, FL + 2.25))
+for s0, s1 in ((11.5, 12.1), (13.5, 14.1)):                       # the glass side panels
+    glass_wall(NE, s0, s1, FL + 0.05, FL + 2.25, step=0.6)
+    holes.append((s0, s1, FL + 0.05, FL + 2.25))
 clad(NE, PZ, holes)
 # the side on the bank: the lower floor, a band at the main floor, and the upper windows
 WS = LF + 0.45
@@ -447,27 +447,100 @@ windows(SE, [(2.0, 4.6)], holes, FL + 1.0, FL + 2.4)
 door(SE, 8.0, 9.2, 'door')
 holes.append((8.0, 9.2, FL, FL + 2.25))
 slope_clad(SE, PZ, holes)
-# the dark green band round the top
-for side in (SW, SE, NE, NW):
-    a, b = side.at(-0.1, 0.08), side.at(side.L + 0.1, 0.08)
-    M.quad((*a, PZ - 0.6), (*b, PZ - 0.6), (*b, PZ), (*a, PZ), 'band')
-    M.quad((*side.at(-0.1, 0), PZ - 0.6), (*side.at(side.L + 0.1, 0), PZ - 0.6),
-           (*b, PZ - 0.6), (*a, PZ - 0.6), 'band')
+for side in (SW, SE, NE, NW):                                       # a thin dark cap round the top
+    a, b = side.at(-0.05, 0.05), side.at(side.L + 0.05, 0.05)
+    M.quad((*a, PZ - 0.16), (*b, PZ - 0.16), (*b, PZ), (*a, PZ), 'trim')
 
-# ---- 3. the walk on the lot, the awning, the signs and the steps by the south-east end -------------
-M.box(U0, U1, V1, V1 + 2.2, ZB, FL - 0.02, 'step', skip=('B', 'S'))
-a0, a1 = NE.at(0.8), NE.at(19.0)
-A0, A1 = NE.at(0.8, 1.3), NE.at(19.0, 1.3)
-M.quad((*A0, FL + 2.6), (*A1, FL + 2.6), (*a1, FL + 3.1), (*a0, FL + 3.1), 'awning')
-M.quad((*a0, FL + 3.1), (*a1, FL + 3.1), (*A1, FL + 2.6), (*A0, FL + 2.6), 'awning')
-M.quad((*NE.at(0.8, 1.3), FL + 2.35), (*NE.at(19.0, 1.3), FL + 2.35), (*A1, FL + 2.6), (*A0, FL + 2.6), 'awning')
-board(NE, 6.0, 15.8, FL + 3.15, FL + 3.75, out=0.14)
-letters(NE, 10.9, 0.16, FL + 3.45, "SELLA'S", 0.07, 'letters_lit')
-board(NW, 3.6, 9.2, FL + 2.75, FL + 3.55, out=0.14)
-letters(NW, 6.4, 0.16, FL + 3.15, "SELLA'S", 0.07, 'letters_lit')
-for s in (7.6, 10.4):
-    p = NE.at(s, 0.15)
-    M.box(p.x - 0.11, p.x + 0.11, p.y - 0.11, p.y + 0.11, FL + 2.0, FL + 2.28, 'lamp', skip=())
+# ---- 3. the maroon entry block: a tall pointed gable, the neon sign in its glass triangle --------
+b0, b1, BO = 10.6, 15.0, 1.2          # its ends along the front and how far it stands out
+E, AP = FL + 4.6, FL + 7.4            # where its gable starts and its peak
+sm = (b0 + b1) / 2
+r0, r1 = 11.3, 14.3                   # the recessed entry
+P = lambda s, o, z: (*NE.at(s, o), z)
+FB = Side(NE.at(b0, BO), NE.at(b1, BO))
+holed(FB, ZB, E, [(r0 - b0, r1 - b0, FL - 0.02, FL + 2.8)], 'maroon')
+M.poly([P(b0, BO, E), P(b1, BO, E), P(sm, BO, AP)], 'maroon')
+wall(NE.at(b0, 0), NE.at(b0, BO), ZB, E, 'maroon')                 # its sides
+wall(NE.at(b1, BO), NE.at(b1, 0), ZB, E, 'maroon')
+wall(NE.at(b0, -2.0), NE.at(b0, 0), RF, E, 'maroon')               # and where it rises over the roof
+wall(NE.at(b1, 0), NE.at(b1, -2.0), RF, E, 'maroon')
+wall(NE.at(b1, -2.0), NE.at(b0, -2.0), RF, E, 'maroon')
+M.poly([P(b1, -2.0, E), P(b0, -2.0, E), P(sm, -2.0, AP)], 'maroon')
+k = (AP - E) / (sm - b0)
+L0, L1, D0, D1 = b0 - 0.2, b1 + 0.2, -2.2, BO + 0.25
+left = [P(L0, D1, E - 0.2 * k), P(sm, D1, AP), P(sm, D0, AP), P(L0, D0, E - 0.2 * k)]
+right = [P(L1, D0, E - 0.2 * k), P(sm, D0, AP), P(sm, D1, AP), P(L1, D1, E - 0.2 * k)]
+for slope in (left, right):
+    M.poly(slope, 'roof_m')
+    M.poly([(x, y, z - 0.05) for x, y, z in reversed(slope)], 'roof_m')
+# the glass triangle in the gable, with Sella's in red neon inside an oval and CALZONE PIZZA under it
+c = sm - b0
+M.poly([(*FB.at(c - 1.6, 0.02), FL + 4.9), (*FB.at(c + 1.6, 0.02), FL + 4.9), (*FB.at(c, 0.02), FL + 7.0)], 'glass_dark')
+for kk in range(20):
+    a0, a1 = 2 * math.pi * kk / 20, 2 * math.pi * (kk + 1) / 20
+    pts = [(0.92, 0.25, a0), (1.0, 0.31, a0), (1.0, 0.31, a1), (0.92, 0.25, a1)]
+    M.poly([(*FB.at(c + rx * math.cos(aa), 0.03), FL + 5.55 + rz * math.sin(aa)) for rx, rz, aa in pts], 'neon')
+letters(FB, c, 0.03, FL + 5.55, "SELLA'S", 0.04, 'neon')
+letters(FB, c, 0.03, FL + 5.08, 'CALZONE PIZZA', 0.018, 'neon')
+for kk, ch in enumerate('1115'):                                     # 1115 running down beside the door
+    letters(FB, 0.35, 0.01, FL + 2.45 - kk * 0.32, ch, 0.035, 'numbers')
+# the recess: its sides, its ceiling with two lights, its floor, and the steps with handrails
+wall(NE.at(r0, BO), NE.at(r0, 0), FL - 0.02, FL + 2.8, 'maroon')
+wall(NE.at(r1, 0), NE.at(r1, BO), FL - 0.02, FL + 2.8, 'maroon')
+M.quad(P(r0, 0, FL + 2.8), P(r1, 0, FL + 2.8), P(r1, BO, FL + 2.8), P(r0, BO, FL + 2.8), 'maroon')
+for s in (r0 + 0.8, r1 - 0.8):
+    M.quad(P(s - 0.15, 0.45, FL + 2.78), P(s + 0.15, 0.45, FL + 2.78), P(s + 0.15, 0.75, FL + 2.78), P(s - 0.15, 0.75, FL + 2.78), 'lamp')
+M.box(U1 - r1, U1 - r0, V1, V1 + BO, ZB, FL - 0.02, 'step', skip=('B', 'S'))
+for kk, top in enumerate((FL - 0.17, FL - 0.32)):
+    M.box(U1 - (r1 + 0.4), U1 - (r0 - 0.4), V1 + BO + 0.3 * kk, V1 + BO + 0.3 * (kk + 1), ZB, top, 'step', skip=('B',))
+for s in (r0 - 0.25, r1 + 0.25):
+    for o, z in ((BO - 0.1, FL), (BO + 0.6, FL - 0.47)):
+        p = NE.at(s, o)
+        M.box(p.x - 0.03, p.x + 0.03, p.y - 0.03, p.y + 0.03, z, z + 0.9, 'rail', skip=('B',))
+    p, q = NE.at(s, BO - 0.1), NE.at(s, BO + 0.6)
+    for d in (-0.03, 0.03):
+        A, B = Vector((p.x + d, p.y)), Vector((q.x + d, q.y))
+        if d < 0:
+            M.quad((*A, FL + 0.84), (*B, FL + 0.37), (*B, FL + 0.43), (*A, FL + 0.9), 'rail')
+        else:
+            M.quad((*B, FL + 0.37), (*A, FL + 0.84), (*A, FL + 0.9), (*B, FL + 0.43), 'rail')
+
+# ---- 4. the walk, the reader board, the planters and the patio --------------------------------------
+WK = FL - 0.47
+M.box(U0, U1, V1, V1 + 3.0, ZB, WK, 'step', skip=('B', 'S'))
+a, b = NE.at(7.0, 0.1), NE.at(10.2, 0.1)                            # the white reader board, left of the entry
+M.box(U1 - 10.2, U1 - 7.0, V1, V1 + 0.1, FL + 2.62, FL + 3.62, 'readerframe', skip=('S',))
+M.quad((*NE.at(7.08, 0.11), FL + 2.7), (*NE.at(10.12, 0.11), FL + 2.7), (*NE.at(10.12, 0.11), FL + 3.54), (*NE.at(7.08, 0.11), FL + 3.54), 'reader')
+letters(NE, 8.6, 0.12, FL + 3.3, 'THANK YOU!', 0.028, 'ink')
+letters(NE, 8.6, 0.12, FL + 2.92, 'GO COUGS!', 0.028, 'ink')
+for s in (1.6, 4.6, 7.6):                                           # stone-block planters along the front
+    u = U1 - s
+    M.box(u - 0.5, u + 0.5, V1 + 2.0, V1 + 2.7, WK, WK + 0.6, 'planter', skip=('B',))
+    M.box(u - 0.42, u + 0.42, V1 + 2.08, V1 + 2.62, WK + 0.6, WK + 1.0, 'shrub', skip=('B',))
+p0, p1, PO = 15.8, 21.4, 3.6                                        # the patio at the right
+M.box(U1 - p1, U1 - p0, V1 + 3.0, V1 + PO, ZB, WK, 'step', skip=('B', 'S'))
+rail_runs = [((p0 + 1.0, PO), (p1, PO)), ((p1, PO), (p1, 0.0))]
+for (sa, oa), (sb, ob) in rail_runs:
+    n = max(1, round(math.hypot(sb - sa, ob - oa) / 1.2))
+    for kk in range(n + 1):
+        p = NE.at(sa + (sb - sa) * kk / n, oa + (ob - oa) * kk / n)
+        M.box(p.x - 0.03, p.x + 0.03, p.y - 0.03, p.y + 0.03, WK, WK + 1.0, 'rail', skip=('B',))
+    pa, pb = NE.at(sa, oa), NE.at(sb, ob)
+    for z in (WK + 0.95, WK + 0.5):
+        M.box(min(pa.x, pb.x) - 0.025, max(pa.x, pb.x) + 0.025, min(pa.y, pb.y) - 0.025, max(pa.y, pb.y) + 0.025, z, z + 0.05, 'rail', skip=('B',))
+for s, o in ((17.2, 1.4), (19.0, 2.5), (20.4, 1.2)):
+    p = NE.at(s, o)
+    u, v = p.x, p.y
+    M.box(u - 0.35, u + 0.35, v - 0.35, v + 0.35, WK + 0.7, WK + 0.75, 'table', skip=())
+    M.box(u - 0.04, u + 0.04, v - 0.04, v + 0.04, WK, WK + 2.2, 'rail', skip=('B', 'T'))
+    r, top, rim = 1.0, WK + 2.45, WK + 2.0
+    ring = [(u + r * math.cos(a * math.pi / 4), v + r * math.sin(a * math.pi / 4)) for a in range(8)]
+    for i in range(8):
+        a, b = ring[i], ring[(i + 1) % 8]
+        mat = 'umb_b' if i % 2 == 0 else 'umb_w'
+        M.poly([(*a, rim), (*b, rim), (u, v, top)], mat)
+        M.poly([(u, v, rim + 0.15), (*b, rim), (*a, rim)], mat)
+
 # a flight of steps down the bank past the south-east end, with a rail
 n = 10
 for k in range(n):
@@ -480,7 +553,7 @@ for p0, p1 in (((U1 + 1.45, V1), (U1 + 1.45, V0)),):
     M.poly([(p0[0], p0[1], FL + 0.95), (p1[0], p1[1], LF + 0.95), (p1[0], p1[1], LF + 1.0), (p0[0], p0[1], FL + 1.0)], 'rail')
     M.poly([(p0[0], p0[1], FL + 1.0), (p1[0], p1[1], LF + 1.0), (p1[0], p1[1], LF + 0.95), (p0[0], p0[1], FL + 0.95)], 'rail')
 
-# ---- 4. the white flat roof inside its parapet ---------------------------------------------------
+# ---- 5. the white flat roof inside its parapet ---------------------------------------------------
 IN = 0.3
 inner = [(U0 + IN, V0 + IN), (U1 - IN, V0 + IN), (U1 - IN, V1 - IN), (U0 + IN, V1 - IN)]
 outer = [(U0, V0), (U1, V0), (U1, V1), (U0, V1)]
@@ -492,7 +565,7 @@ for k in range(4):
     M.quad((*A, PZ), (*B, PZ), (*b, PZ), (*a, PZ), 'coping')
 for u, v, w, d, h in ((-8.5, 2.5, 1.4, 1.4, 0.8), (-8.5, -1.0, 1.4, 1.4, 0.8), (-6.0, 4.0, 1.2, 1.2, 0.6), (3.0, 0.0, 1.8, 1.4, 0.9)):
     M.box(u - w / 2, u + w / 2, v - d / 2, v + d / 2, RF, RF + h, 'unit', skip=('B',))
-# ---- 4. into a Blender mesh, turned to the map: texture positions and painted light --------
+# ---- 6. into a Blender mesh, turned to the map: texture positions and painted light --------
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new('UVMap')
 keys = list(MATS)
@@ -532,7 +605,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):
