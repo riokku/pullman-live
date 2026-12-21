@@ -1,17 +1,17 @@
 # Builds Old European, the breakfast restaurant on South Grand Avenue, for Pullman Live
-# (decision 0152): its true shape, painted in the storybook style.
+# (decision 0152): its true shape, matched to street-level notes and painted in the storybook style.
 #
 # Its outline is OpenStreetMap's: about 17.5 m by 18.5 m, turned about 32 degrees to the map, one
-# side facing Grand Avenue and one its parking lot. Its look is read from the aerial view and the
-# outline (no photo of it could be fetched from the sites this project can reach, so the colours and
-# the signs are estimates, as decision 0152 says):
-#   - a white flat roof inside a low parapet, with a few units;
-#   - a sloping red mansard along the two sides facing Grand Avenue and the parking lot, which
-#     shows in the aerial view as a red band round those two edges;
-#   - cream stucco walls with dark wooden trim over a stone foot;
-#   - the front door on the parking side, windows along both front sides, and OLD EUROPEAN on boards
-#     standing on the mansard, facing the street and the lot, lit after dark;
-#   - plain walls behind, with a kitchen door.
+# side facing Grand Avenue and one its parking lot. Written notes taken by hand from Street View
+# pictures of July 2025 describe it, and it builds:
+#   - teal lap siding with red corner boards over a concrete foot;
+#   - a red standing-seam roof along the Grand Avenue and parking sides, round a white flat roof
+#     inside a low parapet, with three cream gables facing the street, crossed by red half-timbers;
+#   - white bay windows with divided panes, red frames, red flower boxes and little shingled hoods;
+#   - the front door on the parking side, with lamps and potted plants, and a plain back;
+#   - a white picket fence with potted plants along the Grand Avenue side;
+#   - the pole sign by the street: a cream panel in a red frame (THE, OLD EUROPEAN, RESTAURANT,
+#     BREAKFAST & LUNCH) over a white reader board, lit after dark.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The building is built in its own frame (u along
@@ -59,20 +59,32 @@ def ground_l(u, v):
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
 MATS = {  # key: (tile, colour)
-    'wall': ('stone', (0.86, 0.75, 0.56)),             # the cream stucco
-    'wainscot': ('stone', (0.42, 0.36, 0.3)),         # the stone foot
-    'trim': ('wood', (0.2, 0.11, 0.05)),              # the dark wooden trim
-    'coping': ('trim', (0.82, 0.8, 0.76)),            # the sills and the parapet's coping
-    'parapet': ('stone', (0.7, 0.66, 0.58)),
+    'wall': ('siding', (0.08, 0.34, 0.33)),           # the blue-green (teal) lap siding
+    'wainscot': ('stone', (0.4, 0.38, 0.35)),         # the concrete foot
+    'red': ('trim', (0.5, 0.05, 0.04)),               # the red corner boards, frames, half-timbers, flower boxes
+    'coping': ('trim', (0.82, 0.8, 0.76)),            # the parapet's coping
+    'parapet': ('trim', (0.7, 0.66, 0.58)),
     'roof': ('flat_roof', (0.78, 0.77, 0.74)),        # the white flat roof
-    'mansard': ('slate', (0.42, 0.09, 0.05)),         # the red mansard
+    'metal': ('trim', (0.5, 0.07, 0.05)),             # the red standing-seam metal roof
+    'seam': ('trim', (0.36, 0.04, 0.03)),             # its seams
+    'gable': ('trim', (0.86, 0.78, 0.6)),             # the cream gable ends
+    'hood': ('shingle', (0.36, 0.12, 0.07)),          # the little shingled hoods over the windows
+    'white': ('trim', (0.88, 0.88, 0.85)),            # the white bay windows' frames and bars, the picket fence
     'unit': ('iron', (0.55, 0.55, 0.55)),
-    'frame': ('wood', (0.2, 0.11, 0.05)),
+    'frame': ('trim', (0.88, 0.88, 0.85)),
     'door': ('wood', (0.24, 0.12, 0.05)),
-    'board': ('trim', (0.05, 0.12, 0.06)),            # the dark green sign boards
     'step': ('stone', (0.55, 0.54, 0.5)),
+    'pot': ('trim', (0.5, 0.2, 0.09)),                # the terracotta plant pots
+    'leaf': ('trim', (0.1, 0.3, 0.07)),               # the plants and the flowers' leaves
+    'flower': ('trim', (0.8, 0.25, 0.35)),            # the flowers
+    'pole': ('iron', (0.3, 0.3, 0.3)),
+    'cream_lit': ('lamp', (1.0, 0.92, 0.72)),         # the pole sign's cream panel, lit after dark
+    'reader': ('lamp', (0.95, 0.95, 0.92)),           # the white reader board, lit after dark
+    'sign_red': ('trim', (0.6, 0.04, 0.04)),          # the sign's frame and red lettering
+    'sign_pink': ('trim', (0.85, 0.35, 0.5)),         # its pink THE and flourishes
+    'sign_blue': ('trim', (0.15, 0.3, 0.7)),          # its blue flourishes
+    'ink': ('trim', (0.04, 0.04, 0.04)),              # the reader board's black letters
     'lamp': ('lamp', (1.0, 0.9, 0.65)),
-    'letters_lit': ('lamp', (1.0, 0.95, 0.82)),       # cream letters, lit after dark
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),
 }
@@ -269,6 +281,7 @@ FONT = {
     'U': ['X...X', 'X...X', 'X...X', 'X...X', 'X...X', 'X...X', '.XXX.'],
     'V': ['X...X', 'X...X', 'X...X', 'X...X', '.X.X.', '.X.X.', '..X..'],
     'W': ['X...X', 'X...X', 'X...X', 'X.X.X', 'X.X.X', 'XX.XX', 'X...X'],
+    'X': ['X...X', 'X...X', '.X.X.', '..X..', '.X.X.', 'X...X', 'X...X'],
     'Y': ['X...X', 'X...X', '.X.X.', '..X..', '..X..', '..X..', '..X..'],
 }
 
@@ -360,16 +373,12 @@ def holed(side, z0, z1, holes, mat):
 
 
 def clad(side, top, holes, mat='wall'):
-    """The concrete foot and the board wall above it, round the openings, with a trim line between."""
+    """The concrete foot and the teal lap siding above it, round the openings (in courses at the
+    window heights, so the painted light runs evenly up the wall)."""
     holed(side, ZB, WS, holes, 'wainscot')
-    holed(side, WS, top, holes, mat)
-    cuts = sorted((h[0], h[1]) for h in holes if h[2] < WS)    # the trim stops at the doors
-    s0 = 0.0
-    for c0, c1 in cuts + [(side.L, side.L)]:
-        if c0 > s0:
-            a, b = side.at(s0, 0.04), side.at(c0, 0.04)
-            M.quad((*a, WS - 0.04), (*b, WS - 0.04), (*b, WS + 0.06), (*a, WS + 0.06), 'trim')
-        s0 = max(s0, c1)
+    zs = [WS, FL + 0.68, FL + 2.15, top]
+    for z0, z1 in zip(zs, zs[1:]):
+        holed(side, z0, z1, holes, mat)
 
 
 def windows(side, spans, holes, z0=FL + 1.0, z1=FL + 2.6):
@@ -378,20 +387,66 @@ def windows(side, spans, holes, z0=FL + 1.0, z1=FL + 2.6):
         holes.append((s0, s1, z0, z1))
 
 
-def board(side, s0, s1, z0, z1, out=0.12):
-    a, b, A, B = side.at(s0), side.at(s1), side.at(s0, out), side.at(s1, out)
-    M.quad((*A, z0), (*B, z0), (*B, z1), (*A, z1), 'board')
-    M.quad((*a, z0), (*A, z0), (*A, z1), (*a, z1), 'board')
-    M.quad((*B, z0), (*b, z0), (*b, z1), (*B, z1), 'board')
-    M.quad((*A, z1), (*B, z1), (*b, z1), (*a, z1), 'board')
-    M.quad((*a, z0), (*b, z0), (*B, z0), (*A, z0), 'board')
+def plank(a, b, z0, z1, mat):
+    """A thin board standing proud on a face, from a to b (2D points), z0 to z1."""
+    M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), mat)
 
 
-def barge(u, pts, face):
-    """The green barge boards along a gable's sloping edges, facing +u (face 1) or -u (face -1)."""
-    seq = pts if face < 0 else list(reversed(pts))
-    for (va, za), (vb, zb) in zip(seq, seq[1:]):
-        M.quad((u, va, za - 0.24), (u, vb, zb - 0.24), (u, vb, zb), (u, va, za), 'trim')
+def corner_boards(side):
+    """The red corner boards at both ends of a side."""
+    for s0, s1 in ((0.0, 0.2), (side.L - 0.2, side.L)):
+        plank(side.at(s0, 0.03), side.at(s1, 0.03), WS, EZ, 'red')
+
+
+def bay(side, s0, s1, holes, z0=FL + 0.8, z1=FL + 2.15, out=0.45):
+    """A white bay window with divided panes standing out from the wall, in a red frame, with a red
+    flower box beneath and a little shingled hood above."""
+    w = s1 - s0
+    k = min(0.45, w / 4)
+    pts = [side.at(s0, 0), side.at(s0 + k, out), side.at(s1 - k, out), side.at(s1, 0)]
+    for (a, b) in zip(pts, pts[1:]):                       # the panes, and the white bars across them
+        L = (b - a).length
+        n = max(1, round(L / 0.5))
+        M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), lit())
+        t = (b - a) / L
+        nn = Vector((t.y, -t.x)) * 0.02
+        for i in range(n + 1):
+            c = a + t * (L * i / n)
+            p, q = c - t * 0.03 + nn, c + t * 0.03 + nn
+            M.quad((*p, z0), (*q, z0), (*q, z1), (*p, z1), 'white')
+        for z in (z0 + (z1 - z0) * f for f in (0.0, 0.5, 1.0)):
+            M.quad((*(a + nn), z - 0.03), (*(b + nn), z - 0.03), (*(b + nn), z + 0.03), (*(a + nn), z + 0.03), 'white')
+    # its seat and top, and the red frame round it on the wall
+    M.poly([(*p, z0) for p in reversed(pts)], 'white')
+    M.poly([(*p, z0 - 0.12) for p in pts], 'white')
+    M.poly([(*p, z1) for p in pts], 'white')
+    for a, b in zip(pts, pts[1:]):
+        M.quad((*b, z0 - 0.12), (*a, z0 - 0.12), (*a, z0), (*b, z0), 'white')
+    for c0, c1, y0, y1 in ((s0 - 0.12, s0, z0 - 0.12, z1 + 0.1), (s1, s1 + 0.12, z0 - 0.12, z1 + 0.1)):
+        plank(side.at(c0, 0.03), side.at(c1, 0.03), y0, y1, 'red')
+    # the red flower box with flowers in it
+    a, b, A, B = side.at(s0 + 0.1, 0), side.at(s1 - 0.1, 0), side.at(s0 + 0.1, out + 0.15), side.at(s1 - 0.1, out + 0.15)
+    zb0, zb1 = z0 - 0.5, z0 - 0.18
+    M.quad((*A, zb0), (*B, zb0), (*B, zb1), (*A, zb1), 'red')
+    M.quad((*a, zb0), (*A, zb0), (*A, zb1), (*a, zb1), 'red')
+    M.quad((*B, zb0), (*b, zb0), (*b, zb1), (*B, zb1), 'red')
+    M.quad((*a, zb0), (*b, zb0), (*B, zb0), (*A, zb0), 'red')
+    M.quad((*A, zb1 + 0.12), (*B, zb1 + 0.12), (*b, zb1 + 0.12), (*a, zb1 + 0.12), 'flower')
+    M.quad((*A, zb1), (*B, zb1), (*B, zb1 + 0.12), (*A, zb1 + 0.12), 'leaf')
+    # the shingled hood over it
+    hz = z1 + 0.12
+    h0, h1 = side.at(s0 - 0.25, 0), side.at(s1 + 0.25, 0)
+    H0, H1 = side.at(s0 - 0.25, out + 0.4), side.at(s1 + 0.25, out + 0.4)
+    M.quad((*H0, hz), (*H1, hz), (*h1, hz + 0.55), (*h0, hz + 0.55), 'hood')
+    M.quad((*h0, hz + 0.53), (*h1, hz + 0.53), (*H1, hz - 0.02), (*H0, hz - 0.02), 'hood')
+    M.poly([(*h0, hz), (*H0, hz), (*h0, hz + 0.55)], 'hood')
+    M.poly([(*h1, hz), (*h1, hz + 0.55), (*H1, hz)], 'hood')
+    holes.append((s0, s1, z0 - 0.12, z1))
+
+
+def two_faced(x0, x1, v, z0, z1, mat, th=0.12):
+    """A flat board across u, at v, both faces and its edges."""
+    M.box(x0, x1, v - th / 2, v + th / 2, z0, z1, mat, skip=())
 
 
 # ---- 2. the walls -----------------------------------------------------------------------------
@@ -399,42 +454,89 @@ LOT = Side((U0, V0), (U1, V0))       # on the parking lot, north-west to south-e
 GRAND = Side((U1, V0), (U1, V1))     # on Grand Avenue
 BACK = Side((U1, V1), (U0, V1))
 WEST = Side((U0, V1), (U0, V0))
-# the parking side: the front door and windows
+# the parking side: the front door between bay windows
 holes = []
-windows(LOT, [(1.0, 3.6), (4.6, 7.2), (11.4, 14.0), (15.0, 17.0)], holes, FL + 0.9, FL + 2.5)
+for s0, s1 in ((1.2, 3.6), (4.8, 7.2), (11.8, 14.2), (15.0, 16.8)):
+    bay(LOT, s0, s1, holes)
 door(LOT, 8.6, 10.4, 'glass', glazed=True)
 holes.append((8.6, 10.4, FL, FL + 2.25))
-clad(LOT, PZ, holes)
+clad(LOT, EZ, holes)
+corner_boards(LOT)
+for c0, c1, y0, y1 in ((8.45, 8.6, FL, FL + 2.4), (10.4, 10.55, FL, FL + 2.4), (8.45, 10.55, FL + 2.25, FL + 2.4)):
+    plank(LOT.at(c0, 0.03), LOT.at(c1, 0.03), y0, y1, 'red')
 M.box(U0 + 8.2, U0 + 10.8, V0 - 1.2, V0, ZB, FL - 0.02, 'step', skip=('B', 'N'))
-# the Grand Avenue side: windows
+# the Grand Avenue side: a row of bay windows
 holes = []
-windows(GRAND, [(1.6, 4.4), (5.6, 8.4), (10.2, 13.0), (14.2, 17.0)], holes, FL + 0.9, FL + 2.5)
-clad(GRAND, PZ, holes)
+for s0, s1 in ((1.6, 4.2), (5.8, 8.4), (10.2, 12.8), (14.4, 17.0)):
+    bay(GRAND, s0, s1, holes)
+clad(GRAND, EZ, holes)
+corner_boards(GRAND)
 # the back and the north-west end: plain, with a kitchen door
 door(BACK, 3.0, 4.0, 'door')
 holes = [(3.0, 4.0, FL, FL + 2.25)]
 windows(BACK, [(9.0, 10.4)], holes, FL + 1.4, FL + 2.3)
 clad(BACK, PZ, holes)
+corner_boards(BACK)
 holes = []
 windows(WEST, [(12.0, 14.4)], holes, FL + 1.0, FL + 2.4)
 clad(WEST, PZ, holes)
+corner_boards(WEST)
 
-# ---- 3. the red mansard along the parking and Grand Avenue sides, mitred at their corner ----------
+# ---- 3. the red standing-seam roof along the parking and Grand Avenue sides, mitred at their corner,
+#         and the row of half-timbered gables facing the street ----------------------------------
 a0, a1 = (U0, V0 - MO), (U1 + MO, V0 - MO)     # its foot along the lot
 b1 = (U1 + MO, V1)                             # its foot along Grand Avenue, to the back corner
-M.poly([(*a0, EZ), (*a1, EZ), (U1, V0, MZ), (U0, V0, MZ)], 'mansard')
-M.poly([(*a1, EZ), (*b1, EZ), (U1, V1, MZ), (U1, V0, MZ)], 'mansard')
-M.poly([(U0, V0, MZ), (U0, V0, EZ), (*a0, EZ)], 'mansard')         # its open ends
-M.poly([(U1, V1, EZ), (U1, V1, MZ), (*b1, EZ)], 'mansard')
-M.poly([(U0, V0, EZ), (U1, V0, EZ), (*a1, EZ), (*a0, EZ)][::-1], 'trim')     # its undersides
-M.poly([(U1, V0, EZ), (U1, V1, EZ), (*b1, EZ), (*a1, EZ)][::-1], 'trim')
-M.box(U0, U1 + MO, V0 - MO - 0.06, V0 - MO + 0.06, EZ - 0.2, EZ, 'trim', skip=())   # the dark fascias
-M.box(U1 + MO - 0.06, U1 + MO + 0.06, V0 - MO, V1, EZ - 0.2, EZ, 'trim', skip=())
-# the signs standing on the mansard, facing the lot and the street
-board(LOT, 4.5, 13.2, MZ + 0.05, MZ + 0.95, out=-0.12)
-letters(LOT, 8.86, 0.02, MZ + 0.5, 'OLD EUROPEAN', 0.09, 'letters_lit')
-board(GRAND, 5.0, 13.7, MZ + 0.05, MZ + 0.95, out=-0.12)
-letters(GRAND, 9.35, 0.02, MZ + 0.5, 'OLD EUROPEAN', 0.09, 'letters_lit')
+M.poly([(*a0, EZ), (*a1, EZ), (U1, V0, MZ), (U0, V0, MZ)], 'metal')
+M.poly([(*a1, EZ), (*b1, EZ), (U1, V1, MZ), (U1, V0, MZ)], 'metal')
+M.poly([(U0, V0, MZ), (U0, V0, EZ), (*a0, EZ)], 'metal')         # its open ends
+M.poly([(U1, V1, EZ), (U1, V1, MZ), (*b1, EZ)], 'metal')
+M.poly([(U0, V0, EZ), (U1, V0, EZ), (*a1, EZ), (*a0, EZ)][::-1], 'red')     # its undersides
+M.poly([(U1, V0, EZ), (U1, V1, EZ), (*b1, EZ), (*a1, EZ)][::-1], 'red')
+for k in range(1, 18):                                  # the seams, running down the slope
+    u = U0 + k * (U1 - U0) / 18
+    M.quad((u - 0.03, V0 - MO, EZ + 0.04), (u + 0.03, V0 - MO, EZ + 0.04), (u + 0.03, V0, MZ + 0.04), (u - 0.03, V0, MZ + 0.04), 'seam')
+for k in range(1, 19):
+    v = V0 + k * (V1 - V0) / 19
+    M.quad((U1 + MO, v + 0.03, EZ + 0.04), (U1 + MO, v - 0.03, EZ + 0.04), (U1, v - 0.03, MZ + 0.04), (U1, v + 0.03, MZ + 0.04), 'seam')
+M.box(U0, U1 + MO, V0 - MO - 0.06, V0 - MO + 0.06, EZ - 0.2, EZ, 'red', skip=())   # the red fascias
+M.box(U1 + MO - 0.06, U1 + MO + 0.06, V0 - MO, V1, EZ - 0.2, EZ, 'red', skip=())
+
+
+def gable(vc, w=3.4, rise=2.0):
+    """A cream gable end facing the street at the roof's foot, crossed by red half-timbers, under
+    its own little red metal roof running back into the slope."""
+    u = U1 + MO + 0.05
+    v0, v1, za, zt = vc - w / 2, vc + w / 2, EZ, EZ + rise
+    M.poly([(u, v1, za), (u, vc, zt), (u, v0, za)][::-1], 'gable')
+    M.poly([(u - 0.02, v1, za), (u - 0.02, vc, zt), (u - 0.02, v0, za)], 'gable')
+    f = u + 0.02
+    def strut(p, q, t=0.09):
+        d = Vector((0, q[0] - p[0], q[1] - p[1])).normalized()
+        o = Vector((0, -d.z, d.y)) * t / 2
+        P, Q = Vector((f, *p)), Vector((f, *q))
+        M.quad(P - o, Q - o, Q + o, P + o, 'red')
+    strut((v0 + 0.1, za + 0.06), (v1 - 0.1, za + 0.06))            # the tie
+    strut((vc, za), (vc, zt - 0.15))                               # the king post
+    strut((v0 + 0.35, za + 0.1), (vc, zt - 0.55))                  # the criss-cross
+    strut((v1 - 0.35, za + 0.1), (vc, zt - 0.55))
+    strut((vc - 0.75, za + 0.1), (vc + 0.55, za + rise * 0.55))
+    strut((vc + 0.75, za + 0.1), (vc - 0.55, za + rise * 0.55))
+    back = U1 - 0.6
+    o = 0.3                                   # the eaves' overhang
+    for sg in (-1, 1):                        # its roof's two slopes
+        ve = vc + sg * (w / 2 + o)
+        ze = za - o * rise / (w / 2)
+        pts = [(u + 0.3, ve, ze), (back, ve, ze), (back, vc, zt + 0.12), (u + 0.3, vc, zt + 0.12)]
+        M.poly(pts if sg > 0 else pts[::-1], 'metal')
+        M.poly((pts[::-1] if sg > 0 else pts), 'metal')
+    for sg in (-1, 1):                        # the cheeks under it, back to the slope
+        ve = vc + sg * w / 2
+        pts = [(u, ve, za), (U1 + 0.2, ve, za), (U1 + 0.2, vc + sg * 0.3, zt - 0.2), (u, vc, zt)]
+        M.poly(pts if sg < 0 else pts[::-1], 'gable')
+
+
+for vc in (-5.6, 0.0, 5.6):
+    gable(vc)
 
 # ---- 4. the flat roof inside its parapet ----------------------------------------------------------
 IN = 0.3
@@ -451,6 +553,72 @@ for u, v, w, d, h in ((-3.0, 1.0, 1.8, 1.4, 0.9), (2.0, 4.0, 1.4, 1.4, 0.7), (-1
 for s in (8.0, 11.0):     # lamps by the door
     p = LOT.at(s, 0.15)
     M.box(p.x - 0.12, p.x + 0.12, p.y - 0.12, p.y + 0.12, FL + 2.1, FL + 2.45, 'lamp', skip=())
+
+# ---- 5. round it: the white picket fence and potted plants, and the pole sign ----------------------
+def picket_fence(a, b, z):
+    """A low white picket fence from a to b (2D), standing on the ground."""
+    a, b = Vector(a), Vector(b)
+    L = (b - a).length
+    t = (b - a) / L
+    n = Vector((t.y, -t.x))
+    for zr in (0.3, 0.75):                    # its rails, both faces
+        p, q = a + n * 0.02, b + n * 0.02
+        M.quad((*p, z + zr), (*q, z + zr), (*q, z + zr + 0.07), (*p, z + zr + 0.07), 'white')
+        p, q = a - n * 0.02, b - n * 0.02
+        M.quad((*q, z + zr), (*p, z + zr), (*p, z + zr + 0.07), (*q, z + zr + 0.07), 'white')
+    for i in range(int(L / 0.25) + 1):        # the pickets, each with a pointed top
+        c = a + t * (i * 0.25)
+        p, q = c - t * 0.04 + n * 0.04, c + t * 0.04 + n * 0.04
+        P, Q = c - t * 0.04 - n * 0.04, c + t * 0.04 - n * 0.04
+        M.poly([(*p, z - 0.1), (*q, z - 0.1), (*q, z + 0.9), (*(c + n * 0.04), z + 1.0), (*p, z + 0.9)], 'white')
+        M.poly([(*Q, z - 0.1), (*P, z - 0.1), (*P, z + 0.9), (*(c - n * 0.04), z + 1.0), (*Q, z + 0.9)], 'white')
+
+
+def pot(p, z, r=0.25):
+    M.box(p.x - r, p.x + r, p.y - r, p.y + r, z - 0.1, z + 0.45, 'pot', skip=('B',))
+    M.sphere((p.x, p.y, z + 0.7), r * 1.3, 'leaf')
+
+
+fz = lambda p: ground_l(p.x, p.y)
+F0, F1 = GRAND.at(0.6, 1.6), GRAND.at(GRAND.L - 0.6, 1.6)      # along the Grand Avenue side
+picket_fence(F0, F1, min(fz(F0), fz(F1)))
+for s in (7.6, 11.4):                                          # the pots by the front door
+    p = LOT.at(s, 0.9)
+    pot(p, fz(p))
+for s in (5.0, 9.4, 13.8):                                     # and along the fence
+    p = GRAND.at(s, 1.1)
+    pot(p, fz(p), 0.2)
+# the pole sign at the street edge of the lot: a cream panel in a red frame, with the white reader
+# board beneath, both faced to the traffic on Grand Avenue
+PU, PV = U1 + 1.4, V0 - 7.5
+PG = ground_l(PU, PV)
+for du in (-1.1, 1.1):
+    M.box(PU + du - 0.08, PU + du + 0.08, PV - 0.08, PV + 0.08, PG - 0.5, PG + 6.6, 'pole', skip=('B',))
+SB, ST = PG + 4.0, PG + 6.4                     # the cream panel
+two_faced(PU - 1.5, PU + 1.5, PV, SB, ST, 'sign_red', th=0.24)
+for sg in (-1, 1):
+    vf = PV + sg * 0.125
+    face = Side((PU - 1.5, vf), (PU + 1.5, vf)) if sg < 0 else Side((PU + 1.5, vf), (PU - 1.5, vf))
+    a, b = face.at(0.12, 0), face.at(2.88, 0)
+    M.quad((*a, SB + 0.12), (*b, SB + 0.12), (*b, ST - 0.12), (*a, ST - 0.12), 'cream_lit')
+    letters(face, 1.5, 0.01, ST - 0.36, 'THE', 0.035, 'sign_pink')
+    letters(face, 1.5, 0.01, ST - 0.95, 'OLD EUROPEAN', 0.033, 'sign_red')
+    letters(face, 1.5, 0.01, ST - 1.4, 'RESTAURANT', 0.022, 'sign_red')
+    letters(face, 1.5, 0.01, ST - 1.85, 'BREAKFAST & LUNCH', 0.022, 'sign_red')
+    for s, z, mat in ((0.35, ST - 0.35, 'sign_blue'), (2.65, ST - 0.35, 'sign_pink'), (0.35, SB + 0.35, 'sign_pink'), (2.65, SB + 0.35, 'sign_blue')):
+        p, q = face.at(s - 0.14, 0.01), face.at(s + 0.14, 0.01)
+        M.quad((*p, z - 0.1), (*q, z - 0.1), (*q, z + 0.1), (*p, z + 0.1), mat)
+        p, q = face.at(s - 0.06, 0.01), face.at(s + 0.06, 0.01)
+        M.quad((*p, z - 0.18), (*q, z - 0.18), (*q, z + 0.18), (*p, z + 0.18), 'sign_red' if mat == 'sign_blue' else 'sign_blue')
+RB, RT = PG + 2.6, PG + 3.8                     # the reader board
+two_faced(PU - 1.4, PU + 1.4, PV, RB, RT, 'ink', th=0.2)
+for sg in (-1, 1):
+    vf = PV + sg * 0.105
+    face = Side((PU - 1.4, vf), (PU + 1.4, vf)) if sg < 0 else Side((PU + 1.4, vf), (PU - 1.4, vf))
+    a, b = face.at(0.06, 0), face.at(2.74, 0)
+    M.quad((*a, RB + 0.06), (*b, RB + 0.06), (*b, RT - 0.06), (*a, RT - 0.06), 'reader')
+    letters(face, 1.4, 0.01, RT - 0.38, 'FREE KID HOTCAKES', 0.022, 'ink')
+    letters(face, 1.4, 0.01, RB + 0.38, 'MONDAY THRU SUNDAY', 0.022, 'ink')
 # ---- 4. into a Blender mesh, turned to the map: texture positions and painted light --------
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new('UVMap')
@@ -465,7 +633,7 @@ for pts, mat in M.faces:
 bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.002)
 bm.normal_update()
 TILE = {'brick': (2.7, 2.88), 'stone': (3.0, 1.5), 'trim': (3.0, 3.0), 'slate': (2.4, 2.4),
-        'flat_roof': (6.0, 6.0), 'glass': (2.0, 2.0), 'iron': (2.0, 2.0), 'wood': (1.6, 1.6), 'siding': (2.4, 2.4)}
+        'flat_roof': (6.0, 6.0), 'glass': (2.0, 2.0), 'iron': (2.0, 2.0), 'wood': (1.6, 1.6), 'siding': (2.4, 2.4), 'shingle': (2.4, 2.4)}
 for f in bm.faces:
     tile = MATS[keys[f.material_index]][0]
     if tile not in TILE:
@@ -491,7 +659,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):
