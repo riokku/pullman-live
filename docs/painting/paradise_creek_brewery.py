@@ -1,18 +1,21 @@
 # Builds Paradise Creek Brewery's building on SE Riverview Street, home of its Trailside Taproom, for
-# Pullman Live (decision 0148): its true shape, painted in the storybook style.
+# Pullman Live (decision 0148): its true shape, matched to street-level notes and painted in the
+# storybook style.
 #
 # Its outline is OpenStreetMap's: a long building of about 58 m by 16 m beside Riverview Street,
-# turned about 45 degrees to the map. Its look is read from the aerial view and the outline (no photo
-# of it could be fetched from the sites this project can reach, so the colours and the signs are
-# estimates, as decision 0148 says):
-#   - the long hall under a red-brown metal gable roof with its ridge along its length, and at its
-#     south-east end a lower annex under a grey metal lean-to roof, as in the aerial view;
-#   - cream board walls with dark green trim over a concrete foot;
-#   - along the street side, the taproom's big glass roll-up doors and a glass front door, with
-#     PARADISE CREEK BREWERY on a long green board under the eaves, and TRAILSIDE TAPROOM on the
-#     north-west gable, lit after dark;
-#   - a patio between the building and the street, with picnic tables, umbrellas, lamp posts and a low fence;
-#   - the annex's roll-up door, and windows and back doors on the far side.
+# turned about 45 degrees to the map, with a lower annex at its south-east end. Written notes taken by
+# hand from Street View pictures of July 2025 describe it, and it builds:
+#   - painted concrete block: the taproom's unit sky blue, the other units plain grey with roll-up
+#     doors;
+#   - the mural on the taproom: rows of green crops under golden rolling hills, and BREWERY in huge
+#     black capitals with a hooked arrow pointing down to the door;
+#   - the taproom's dark side door, green door with a window, small wood-framed window and glass
+#     roll-up door, and the wooden plaque in the shape of the state beside the door;
+#   - the low red-brown roof the aerial view shows, which reads as flat from the street, with a dark
+#     edge and floodlights along the top of the wall;
+#   - the fenced patio: a weathered board fence on a rounded-stone base with a gate, picnic tables,
+#     a cable-spool table, a grey banner with GO COUGS! in pink, dog bowls, and café lights strung
+#     from the wall to poles at the fence, which glow at night.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The building is built in its own frame (u along
@@ -61,24 +64,35 @@ def ground_l(u, v):
 GLASS = (0.06, 0.16, 0.2)
 GREEN = (0.03, 0.15, 0.07)
 MATS = {  # key: (tile, colour)
-    'wall': ('siding', (0.78, 0.7, 0.54)),            # the cream board walls
-    'wainscot': ('stone', (0.5, 0.49, 0.46)),         # the concrete foot
-    'trim': ('trim', GREEN),                          # the dark green trim
-    'coping': ('trim', (0.84, 0.82, 0.76)),           # the sills
-    'roof': ('siding', (0.34, 0.1, 0.06)),            # the hall's red-brown metal roof
-    'annex_wall': ('siding', (0.52, 0.52, 0.5)),      # the annex's grey metal walls
+    'wall': ('stone', (0.44, 0.45, 0.45)),            # the plain grey painted block of the other units
+    'blue': ('stone', (0.28, 0.55, 0.8)),             # the taproom's sky-blue painted block
+    'wainscot': ('stone', (0.4, 0.4, 0.39)),          # the concrete foot
+    'trim': ('iron', (0.06, 0.06, 0.07)),             # the dark roof edge
+    'coping': ('trim', (0.7, 0.7, 0.68)),             # the sills
+    'roof': ('siding', (0.34, 0.1, 0.06)),            # the low red-brown metal roof the aerial view shows
+    'annex_wall': ('stone', (0.44, 0.45, 0.45)),      # the annex's grey walls
     'annex_roof': ('iron', (0.56, 0.57, 0.57)),       # its grey lean-to roof
-    'soffit': ('wood', (0.5, 0.36, 0.22)),            # the wooden undersides of the eaves
-    'frame': ('iron', (0.1, 0.12, 0.1)),              # the dark window and door frames
-    'door': ('siding', (0.12, 0.2, 0.13)),            # the back doors
-    'rollup': ('siding', (0.66, 0.66, 0.64)),         # the annex's roll-up door
-    'board': ('trim', GREEN),                         # the sign boards
+    'soffit': ('iron', (0.25, 0.25, 0.26)),
+    'frame': ('iron', (0.1, 0.1, 0.1)),               # the dark window and door frames
+    'door': ('iron', (0.12, 0.12, 0.13)),             # the dark side and back doors
+    'green_door': ('wood', (0.05, 0.25, 0.1)),        # the taproom's green door
+    'wood_frame': ('wood', (0.4, 0.25, 0.12)),        # the small window's wooden frame
+    'rollup': ('siding', (0.66, 0.66, 0.64)),         # the other units' roll-up doors
+    'mural_black': ('trim', (0.02, 0.02, 0.02)),      # BREWERY and its arrow
+    'crop_a': ('trim', (0.1, 0.32, 0.06)),            # the mural's rows of green crops
+    'crop_b': ('trim', (0.2, 0.45, 0.1)),
+    'hill_a': ('trim', (0.78, 0.55, 0.14)),           # its golden rolling hills
+    'hill_b': ('trim', (0.9, 0.72, 0.3)),
+    'plaque': ('wood', (0.45, 0.28, 0.13)),           # the wood-look plaque by the door
     'patio': ('trim', (0.6, 0.6, 0.58)),              # the patio's concrete
-    'table': ('wood', (0.45, 0.3, 0.16)),             # the picnic tables
-    'umbrella': ('trim', (0.6, 0.12, 0.05)),          # the umbrellas
-    'post': ('iron', (0.12, 0.12, 0.13)),             # the umbrella and lamp posts, the fence
-    'lamp': ('lamp', (1.0, 0.9, 0.65)),               # the patio lamps
-    'letters_lit': ('lamp', (1.0, 0.97, 0.9)),        # the white letters, lit after dark
+    'stones': ('stone', (0.42, 0.39, 0.35)),          # the fence's rounded-stone base
+    'boards': ('wood', (0.4, 0.36, 0.31)),            # its weathered boards
+    'banner': ('trim', (0.42, 0.43, 0.45)),           # the grey banner on the fence
+    'pink': ('trim', (0.85, 0.25, 0.5)),              # its pink letters
+    'table': ('wood', (0.45, 0.3, 0.16)),             # the picnic tables and the cable-spool table
+    'post': ('iron', (0.12, 0.12, 0.13)),             # the light poles and the wires
+    'bowl': ('iron', (0.7, 0.7, 0.72)),               # the dogs' water bowls
+    'lamp': ('lamp', (1.0, 0.9, 0.65)),               # the café lights and the floodlights
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),     # rooms left dark at night
 }
@@ -276,6 +290,7 @@ FONT = {
     'V': ['X...X', 'X...X', 'X...X', 'X...X', '.X.X.', '.X.X.', '..X..'],
     'W': ['X...X', 'X...X', 'X...X', 'X.X.X', 'X.X.X', 'XX.XX', 'X...X'],
     'Y': ['X...X', 'X...X', '.X.X.', '..X..', '..X..', '..X..', '..X..'],
+    '!': ['..X..', '..X..', '..X..', '..X..', '..X..', '.....', '..X..'],
 }
 
 
@@ -341,9 +356,9 @@ VM = (V0 + V1) / 2                   # the hall's ridge
 OUT = [(U0, V0), (U1, V0), (U1, V1), (U0, V1)]
 FL = max(ground_l(*p) for p in OUT) + 0.05
 WS = FL + 0.6          # the concrete foot's top
-EZ = FL + 4.2          # the hall's eaves
-RZ = FL + 7.0          # its ridge
-AZ0, AZ1 = FL + 3.9, FL + 3.3        # the annex's lean-to roof, against the hall and at its far end
+EZ = FL + 4.6          # the hall's eaves
+RZ = FL + 5.6          # its ridge: a low roof, which looks flat from the street
+AZ0, AZ1 = FL + 4.3, FL + 3.7        # the annex's lean-to roof, against the hall and at its far end
 O = 0.45               # how far the roofs overhang
 K = (RZ - EZ) / (V1 - VM)            # the hall roof's pitch
 ZE = EZ - O * K        # the hall roof's eave edge
@@ -371,7 +386,7 @@ def holed(side, z0, z1, holes, mat):
 
 
 def clad(side, top, holes, mat='wall'):
-    """The concrete foot and the board wall above it, round the openings, with a green trim between."""
+    """The concrete foot and the block wall above it, round the openings, with a dark line between."""
     holed(side, ZB, WS, holes, 'wainscot')
     holed(side, WS, top, holes, mat)
     cuts = sorted((h[0], h[1]) for h in holes if h[2] < WS)    # the trim stops at the doors
@@ -408,15 +423,6 @@ def garage(side, s0, s1, holes, z1=FL + 2.8):
     holes.append((s0, s1, FL, z1))
 
 
-def board(side, s0, s1, z0, z1, out=0.12):
-    a, b, A, B = side.at(s0), side.at(s1), side.at(s0, out), side.at(s1, out)
-    M.quad((*A, z0), (*B, z0), (*B, z1), (*A, z1), 'board')
-    M.quad((*a, z0), (*A, z0), (*A, z1), (*a, z1), 'board')
-    M.quad((*B, z0), (*b, z0), (*b, z1), (*B, z1), 'board')
-    M.quad((*A, z1), (*B, z1), (*b, z1), (*a, z1), 'board')
-    M.quad((*a, z0), (*b, z0), (*B, z0), (*A, z0), 'board')
-
-
 def barge(u, pts, face):
     """The green barge boards along a gable's sloping edges, facing +u (face 1) or -u (face -1)."""
     seq = pts if face < 0 else list(reversed(pts))
@@ -425,31 +431,103 @@ def barge(u, pts, face):
 
 
 # ---- 2. the walls -----------------------------------------------------------------------------
-NE_H = Side((US, V1), (U0, V1))      # the hall's street side, from the annex to the north-west end
+UT0, UT1 = -16.0, 9.0                # the taproom's unit along the street side, under the mural
+NE_S = Side((US, V1), (UT1, V1))     # the street side: a grey unit by the annex,
+NE_T = Side((UT1, V1), (UT0, V1))    # the taproom,
+NE_N = Side((UT0, V1), (U0, V1))     # and the grey units to the north-west end
 NW = Side((U0, V1), (U0, V0))        # the north-west gable end
 SW_H = Side((U0, V0), (US, V0))      # the hall's far side
 SEH = Side((US, V0), (US, V1))       # the hall's south-east gable, over the annex
 NE_B = Side((U1, V1), (US, V1))      # the annex's street side
 SW_B = Side((US, V0), (U1, V0))      # its far side
 SEA = Side((U1, V0), (U1, V1))       # its south-east end
-# the street side: the brewhouse windows, then the taproom's glass roll-up doors and front door
+
+
+def rollup(side, s0, s1, holes, z1=FL + 3.0):
+    """A grey roll-up door set into a wall."""
+    a, b = side.at(s0, -0.08), side.at(s1, -0.08)
+    M.quad((*a, ZB), (*b, ZB), (*b, z1), (*a, z1), 'rollup')
+    for k in range(1, 7):
+        z = FL + (z1 - FL) * k / 7
+        M.quad((*side.at(s0, -0.06), z - 0.02), (*side.at(s1, -0.06), z - 0.02), (*side.at(s1, -0.06), z + 0.02), (*side.at(s0, -0.06), z + 0.02), 'frame')
+    holes.append((s0, s1, FL, z1))
+
+
+def face(side, out, pts, mat):
+    """A flat shape on a wall: pts are (s, z), anticlockwise as seen from outside."""
+    M.poly([(*side.at(s, out), z) for s, z in pts], mat)
+
+
+# the grey units either side of the taproom, with roll-up doors and plain doors
 holes = []
-windows(NE_H, [(2.5, 5.0), (7.0, 9.5), (38.0, 41.0)], holes)
-for s0 in (14.0, 18.7, 23.4, 28.1):
-    garage(NE_H, s0, s0 + 3.2, holes)
-door(NE_H, 34.0, 36.0, 'glass', glazed=True)
-holes.append((34.0, 36.0, FL, FL + 2.25))
-clad(NE_H, EZ, holes)
-board(NE_H, 13.0, 32.4, FL + 2.95, FL + 3.75)
-letters(NE_H, 22.7, 0.14, FL + 3.35, 'PARADISE CREEK BREWERY', 0.1, 'letters_lit')
-# the north-west end: windows, its gable and the TRAILSIDE TAPROOM board on it
+rollup(NE_S, 1.5, 4.7, holes)
+door(NE_S, 5.4, 6.4, 'door')
+holes.append((5.4, 6.4, FL, FL + 2.25))
+clad(NE_S, EZ, holes)
+holes = []
+for s0 in (1.2, 6.8):
+    rollup(NE_N, s0, s0 + 3.2, holes)
+door(NE_N, 11.0, 12.0, 'door')
+holes.append((11.0, 12.0, FL, FL + 2.25))
+clad(NE_N, EZ, holes)
+# the taproom: a dark side door, the green door with a window, a small wood-framed window and a
+# glass roll-up door at the right, on sky-blue block
+holes = []
+door(NE_T, 1.5, 2.5, 'door')
+holes.append((1.5, 2.5, FL, FL + 2.25))
+door(NE_T, 15.8, 16.8, 'green_door')
+holes.append((15.8, 16.8, FL, FL + 2.25))
+a, b = NE_T.at(16.05, -0.04), NE_T.at(16.55, -0.04)
+M.quad((*a, FL + 1.2), (*b, FL + 1.2), (*b, FL + 1.95), (*a, FL + 1.95), 'glass')
+windows(NE_T, [(18.0, 19.2)], holes, FL + 1.1, FL + 2.0)
+for s0, s1, z0, z1 in ((17.9, 18.0, FL + 1.0, FL + 2.1), (19.2, 19.3, FL + 1.0, FL + 2.1),
+                       (17.9, 19.3, FL + 2.0, FL + 2.1), (17.9, 19.3, FL + 1.0, FL + 1.1)):
+    face(NE_T, 0.03, [(s0, z0), (s1, z0), (s1, z1), (s0, z1)], 'wood_frame')
+garage(NE_T, 20.0, 23.4, holes)
+clad(NE_T, EZ, holes, 'blue')
+# the mural on the lower wall, round the openings: rows of green crops under golden rolling hills
+cuts = sorted((h[0], h[1]) for h in holes if h[2] < FL + 2.3)
+spans, s0 = [], 0.0
+for c0, c1 in cuts + [(NE_T.L, NE_T.L)]:
+    if c0 > s0 + 0.05:
+        spans.append((s0, c0))
+    s0 = max(s0, c1)
+
+
+def hill(s, far):
+    if far:
+        return FL + 2.15 + 0.22 * math.sin(s * 0.45 + 1.0) + 0.1 * math.sin(s * 1.1)
+    return FL + 1.75 + 0.25 * math.sin(s * 0.6) + 0.08 * math.sin(s * 1.7 + 2.0)
+
+
+for s0, s1 in spans:
+    for k in range(4):               # the crop rows
+        z0, z1 = WS + 0.05 + k * 0.22, WS + 0.05 + (k + 1) * 0.22
+        face(NE_T, 0.012, [(s0, z0), (s1, z0), (s1, z1), (s0, z1)], 'crop_a' if k % 2 else 'crop_b')
+    zb = WS + 0.05 + 4 * 0.22
+    n = max(1, round((s1 - s0) / 0.8))
+    for j in range(n):
+        a, b = s0 + (s1 - s0) * j / n, s0 + (s1 - s0) * (j + 1) / n
+        face(NE_T, 0.01, [(a, zb), (b, zb), (b, hill(b, True)), (a, hill(a, True))], 'hill_b')
+        face(NE_T, 0.014, [(a, zb), (b, zb), (b, hill(b, False)), (a, hill(a, False))], 'hill_a')
+# BREWERY in huge black capitals, with a hooked arrow at its end pointing down to the green door
+letters(NE_T, 11.3, 0.02, FL + 3.4, 'BREWERY', 0.16, 'mural_black')
+t = 0.16
+face(NE_T, 0.02, [(14.85, FL + 3.4 - t / 2), (16.3 + t / 2, FL + 3.4 - t / 2), (16.3 + t / 2, FL + 3.4 + t / 2), (14.85, FL + 3.4 + t / 2)], 'mural_black')
+face(NE_T, 0.02, [(16.3 - t / 2, FL + 2.75), (16.3 + t / 2, FL + 2.75), (16.3 + t / 2, FL + 3.4 - t / 2), (16.3 - t / 2, FL + 3.4 - t / 2)], 'mural_black')
+face(NE_T, 0.02, [(16.0, FL + 2.75), (16.3, FL + 2.4), (16.6, FL + 2.75)], 'mural_black')
+# the wood-look plaque beside the door, cut out in a rough outline of the state
+face(NE_T, 0.03, [(14.9, FL + 1.4), (15.65, FL + 1.4), (15.65, FL + 1.85), (15.15, FL + 1.85), (15.1, FL + 1.78), (14.98, FL + 1.8), (14.9, FL + 1.7)], 'plaque')
+# floodlights along the top of the wall
+for side in (NE_S, NE_T, NE_N):
+    for k in range(int(side.L // 6) + 1):
+        p = side.at(min(1.5 + 6 * k, side.L - 1.0), 0.15)
+        M.box(p.x - 0.15, p.x + 0.15, p.y - 0.12, p.y + 0.12, EZ - 0.5, EZ - 0.3, 'lamp', skip=())
+# the north-west end and the far side, in plain grey
 holes = []
 windows(NW, [(3.0, 5.5), (10.5, 13.0)], holes)
 clad(NW, EZ, holes)
 M.poly([(*NW.at(0), EZ), (*NW.at(NW.L), EZ), (U0, VM, RZ)], 'wall')
-board(NW, 4.2, 11.86, FL + 4.75, FL + 5.35)
-letters(NW, 8.03, 0.14, FL + 5.05, 'TRAILSIDE TAPROOM', 0.072, 'letters_lit')
-# the far side: a row of windows and a back door
 holes = []
 windows(SW_H, [(4.0, 6.5), (10.0, 12.5), (16.0, 18.5), (22.0, 24.5), (28.0, 30.5), (34.0, 36.5)], holes)
 door(SW_H, 40.0, 41.0, 'door')
@@ -458,14 +536,11 @@ clad(SW_H, EZ, holes)
 # the hall's south-east gable, standing over the annex's roof
 wall(SEH.a, SEH.b, AZ0 - 0.05, EZ, 'wall')
 M.poly([(*SEH.at(0), EZ), (*SEH.at(SEH.L), EZ), (US, VM, RZ)], 'wall')
-# the annex: grey metal walls stepping down with its lean-to roof, a roll-up door and back doors
-holes = [(3.5, 7.0, FL, FL + 3.0), (9.0, 10.0, FL, FL + 2.25)]
-a, b = NE_B.at(3.5, -0.08), NE_B.at(7.0, -0.08)
-M.quad((*a, ZB), (*b, ZB), (*b, FL + 3.0), (*a, FL + 3.0), 'rollup')
-for k in range(1, 7):
-    z = FL + 3.0 * k / 7
-    M.quad((*NE_B.at(3.5, -0.06), z - 0.02), (*NE_B.at(7.0, -0.06), z - 0.02), (*NE_B.at(7.0, -0.06), z + 0.02), (*NE_B.at(3.5, -0.06), z + 0.02), 'frame')
+# the annex: grey walls stepping down with its lean-to roof, a roll-up door and back doors
+holes = []
+rollup(NE_B, 3.5, 7.0, holes)
 door(NE_B, 9.0, 10.0, 'door')
+holes.append((9.0, 10.0, FL, FL + 2.25))
 clad(NE_B, AZ1, holes, 'annex_wall')
 M.poly([(*NE_B.at(0), AZ1), (*NE_B.at(NE_B.L), AZ1), (*NE_B.at(NE_B.L), AZ0)], 'annex_wall')
 holes = []
@@ -502,33 +577,70 @@ for v in (V0 - O, V1 + O):    # its sloping edges
     else:
         M.poly([(*p, AZ0 - 0.18), (*q, za - 0.18), (*q, za), (*p, AZ0)], 'annex_roof')
 
-# ---- 4. the patio: a strip between the building and Riverview Street, whose edge is only 4 m away ---
-PU0, PU1, PV = -27.0, 12.0, V1 + 3.0
+# ---- 4. the fenced patio in front of the taproom, between the building and Riverview Street ----------
+PU0, PU1, PV = UT0 + 0.3, UT1 - 0.3, V1 + 3.6
+GU0, GU1 = UT1 - 17.3, UT1 - 15.3    # the gate, in front of the green door
 M.box(PU0, PU1, V1, PV, FL - 0.45, FL - 0.02, 'patio', skip=('B',))
-v = V1 + 1.6
-for i, u in enumerate((-24.0, -19.0, -14.0, -9.0, 4.0, 9.0)):
+
+
+def fence(u0, v0, u1, v1):
+    """A weathered board fence on a rounded-stone base, along u or along v."""
+    if abs(v1 - v0) < 1e-6:
+        M.box(u0, u1, v0 - 0.15, v0 + 0.15, FL - 0.3, FL + 0.45, 'stones', skip=('B',))
+        M.box(u0, u1, v0 - 0.03, v0 + 0.03, FL + 0.45, FL + 1.5, 'boards', skip=('B',))
+    else:
+        M.box(u0 - 0.15, u0 + 0.15, v0, v1, FL - 0.3, FL + 0.45, 'stones', skip=('B',))
+        M.box(u0 - 0.03, u0 + 0.03, v0, v1, FL + 0.45, FL + 1.5, 'boards', skip=('B',))
+
+
+fence(PU0, PV, GU0, PV)
+fence(GU1, PV, PU1, PV)
+fence(PU0, V1 + 0.2, PU0, PV - 0.15)
+fence(PU1, V1 + 0.2, PU1, PV - 0.15)
+# the grey banner on the fence, facing the street, with GO COUGS! in pink capitals
+BS = Side((-2.2, PV + 0.04), (0.6, PV + 0.04))
+BS = Side(BS.b, BS.a) if BS.n.y < 0 else BS
+face(BS, 0.0, [(0, FL + 0.75), (BS.L, FL + 0.75), (BS.L, FL + 1.4), (0, FL + 1.4)], 'banner')
+letters(BS, BS.L / 2, 0.01, FL + 1.07, 'GO COUGS!', 0.045, 'pink')
+# picnic tables, and a table made from a cable spool
+v = V1 + 1.9
+for u in (-14.2, -10.6, -3.2, 0.6, 4.2):
     M.box(u - 0.9, u + 0.9, v - 0.38, v + 0.38, FL + 0.7, FL + 0.76, 'table', skip=())
     for dv in (-0.68, 0.68):
         M.box(u - 0.9, u + 0.9, v + dv - 0.14, v + dv + 0.14, FL + 0.4, FL + 0.45, 'table', skip=('B',))
     M.box(u - 0.6, u + 0.6, v - 0.05, v + 0.05, FL - 0.02, FL + 0.7, 'table', skip=('T', 'B'))
-    if i % 2 == 0:      # an umbrella over every other table
-        M.box(u - 0.04, u + 0.04, v - 0.04, v + 0.04, FL + 0.76, FL + 2.3, 'post', skip=('T', 'B'))
-        tip = (u, v, FL + 2.65)
-        rim = [(u + 1.2 * math.cos(k * math.pi / 3), v + 1.2 * math.sin(k * math.pi / 3), FL + 2.2) for k in range(6)]
-        for k in range(6):
-            M.poly([rim[k], rim[(k + 1) % 6], tip], 'umbrella')
-            M.poly([rim[(k + 1) % 6], rim[k], (u, v, FL + 2.25)], 'umbrella')
-# lamp posts at its corners and a low fence along its street edge, with a gap for the gate
-for u in (PU0 + 0.3, PU1 - 0.3, -3.5):
-    M.box(u - 0.06, u + 0.06, PV - 0.36, PV - 0.24, FL - 0.02, FL + 3.0, 'post', skip=('T', 'B'))
-    M.box(u - 0.18, u + 0.18, PV - 0.48, PV - 0.12, FL + 3.0, FL + 3.35, 'lamp', skip=())
-for f0, f1 in ((PU0, -3.0), (-1.0, PU1)):
-    M.box(f0, f1, PV - 0.05, PV + 0.05, FL + 0.85, FL + 0.95, 'post', skip=())
-    n = max(1, round((f1 - f0) / 3.0))
-    for k in range(n + 1):
-        u = f0 + (f1 - f0) * k / n
-        M.box(u - 0.05, u + 0.05, PV - 0.05, PV + 0.05, FL - 0.02, FL + 0.95, 'post', skip=('T', 'B'))
-M.box(PU0 - 0.05, PU0 + 0.05, V1, PV, FL + 0.85, FL + 0.95, 'post', skip=())   # and down its north-west end
+SU_, SV_ = 7.0, V1 + 1.8
+for r, z0, z1 in ((0.55, FL + 0.68, FL + 0.76), (0.2, FL + 0.08, FL + 0.68), (0.5, FL - 0.02, FL + 0.08)):
+    ring = [(SU_ + r * math.cos(k * math.pi / 4), SV_ + r * math.sin(k * math.pi / 4)) for k in range(8)]
+    M.poly([(*p, z1) for p in ring], 'table')
+    for k in range(8):
+        p, q = ring[k], ring[(k + 1) % 8]
+        M.quad((*p, z0), (*q, z0), (*q, z1), (*p, z1), 'table')
+# the dogs' water bowls by the wall, near the door
+for u in (UT1 - 15.1, UT1 - 14.75):
+    M.box(u - 0.13, u + 0.13, V1 + 0.25, V1 + 0.5, FL - 0.02, FL + 0.08, 'bowl', skip=('B',))
+# strings of café lights over the patio: from the top of the wall out to poles at the fence, and
+# along the poles
+poles = [PU0 + 0.25, -10.8, -4.0, 2.4, PU1 - 0.25]
+for u in poles:
+    M.box(u - 0.05, u + 0.05, PV - 0.3, PV - 0.2, FL - 0.02, FL + 3.4, 'post', skip=('T', 'B'))
+
+
+def strand(a, b, sag=0.35, bulbs=4):
+    pts = [Vector(a).lerp(Vector(b), k / 6) - Vector((0, 0, sag * math.sin(math.pi * k / 6))) for k in range(7)]
+    for p, q in zip(pts, pts[1:]):       # the wire, a thin dark ribbon
+        M.quad(p - Vector((0, 0, 0.015)), q - Vector((0, 0, 0.015)), q + Vector((0, 0, 0.015)), p + Vector((0, 0, 0.015)), 'post')
+        M.quad(q - Vector((0, 0, 0.015)), p - Vector((0, 0, 0.015)), p + Vector((0, 0, 0.015)), q + Vector((0, 0, 0.015)), 'post')
+    for k in range(1, bulbs + 1):
+        f = k / (bulbs + 1)
+        c = Vector(a).lerp(Vector(b), f) - Vector((0, 0, sag * math.sin(math.pi * f) + 0.06))
+        M.box(c.x - 0.05, c.x + 0.05, c.y - 0.05, c.y + 0.05, c.z - 0.05, c.z + 0.05, 'lamp', skip=())
+
+
+for u in poles:
+    strand((u, V1 + 0.1, EZ - 0.6), (u, PV - 0.25, FL + 3.35))
+for u0, u1 in zip(poles, poles[1:]):
+    strand((u0, PV - 0.25, FL + 3.35), (u1, PV - 0.25, FL + 3.35), sag=0.3, bulbs=5)
 # ---- 4. into a Blender mesh, turned to the map: texture positions and painted light --------
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new('UVMap')
@@ -569,7 +681,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):

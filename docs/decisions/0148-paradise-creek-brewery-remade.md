@@ -1,30 +1,32 @@
-# 0148: Paradise Creek Brewery's Trailside Taproom remade
+# 0148: Paradise Creek Brewery's building remade
 
 ## Context
 
-Paradise Creek Brewery makes its beer in a long building on SE Riverview Street, where it also runs its Trailside Taproom. (Its restaurant downtown, in the old post office, is a separate landmark.) On the map the building was a plain box. Its OpenStreetMap outline is a rectangle of about 58 m by 16 m, turned about 45 degrees to the map, with its long street side facing Riverview Street. The aerial view shows:
+Paradise Creek Brewery's Trailside Taproom is one unit of a long building on SE Riverview Street, beside the rail trail. Its OpenStreetMap outline is about 58 m by 16 m, turned about 45 degrees to the map. The aerial view shows a low red-brown metal roof with its ridge along the length, a lower annex at the south-east end, and a cluttered patio strip along the street side.
 
-- a long gable roof with its ridge running the length of the building;
-- a lower, flatter roof over the south-east end;
-- open paved ground between the building and the street.
+The first model was read from the aerial view alone, with cream board walls and green signs. Written notes taken by hand from Street View pictures of July 2025 now describe it:
 
-No photo of the building could be fetched from the sites this project can reach. Its look is read from the aerial view, the outline and how small breweries with taprooms are usually built.
+- painted concrete block: the taproom sky blue, the neighbouring units plain grey with roll-up doors;
+- a big mural on the taproom: BREWERY in huge black block capitals with a hooked black arrow pointing down to the door, above a Palouse landscape of golden rolling hills over rows of green crops;
+- a green door with a window, a small wood-framed window, a glass roll-up garage door at the right and a dark side door, with a small wood-look plaque in the shape of the state beside the door;
+- a roof that looks flat from the street, with a dark edge strip, and floodlights along the top of the wall;
+- a fenced patio: a weathered board fence on a rounded-stone base, picnic tables, a cable-spool table, strings of café lights, a grey banner with pink capitals, and dog water bowls by the wall.
 
 ## Decision
 
-- **True shape, built from a script.** `docs/painting/paradise_creek_brewery.py` builds the building in Blender, in its own frame, turned to the map. It builds:
-  - the long hall, about 45 m, under a red-brown metal gable roof with green trim, and a lower annex at the south-east end under a grey metal lean-to roof, with the hall's gable standing over it;
-  - cream board walls with a green trim line over a concrete foot;
-  - on the street side, four big glass roll-up doors and a glass front door into the taproom, brewhouse windows, and PARADISE CREEK BREWERY on a long green board above the doors;
-  - TRAILSIDE TAPROOM on a green board on the north-west gable;
-  - a roll-up door and a back door in the annex, and a row of windows and a back door on the far side;
-  - a narrow patio between the building and the street (whose edge is only about 4 m from the wall), with six picnic tables, orange umbrellas over half of them, lamp posts and a low fence with a gap for the gate.
+- **Matched to the notes.** `docs/painting/paradise_creek_brewery.py` keeps the true shape and builds:
+  - the taproom's unit in sky-blue block, about 25 m along the street side where the aerial view shows the patio, and the other units, the ends and the annex in grey block with roll-up doors;
+  - the mural, painted round the doors and windows, with BREWERY and its arrow down to the green door;
+  - the taproom's doors and windows as the notes list them, and the plaque as a plain wooden shape;
+  - the roof kept low, the way the aerial view shows it, so it reads as flat from the street, with a dark edge and floodlights;
+  - the fenced patio with its gate by the door, five picnic tables, the cable-spool table, the café lights strung from the wall to poles at the fence, the GO COUGS! banner and the dogs' bowls.
 
-  It's about 1,650 triangles.
-- **The names and the lamps light up after dark.** They use the map's lamp material, and the windows and glass doors glow.
-- **Plain block letters**, as on the other built signs (decisions 0113, 0136). The brewery's own logo isn't copied.
+  It's about 2,100 triangles.
+- **The TRAILSIDE TAPROOM and PARADISE CREEK BREWERY boards are gone**; the notes show neither.
+- **Plain block letters** for BREWERY and the banner (decisions 0113, 0136). The plaque's small lettering is left off, too small to read.
+- **The café lights and floodlights glow at night** with the map's lamp material.
 
 ## Consequences
 
-- The brewery now reads as a working brewery and taproom with a patio, and its name faces Riverview Street, instead of a plain box.
-- Without a photo, these are estimates: the colours, the roofs' materials, the doors and windows, the patio's furniture and the signs. If photos turn up, the script can be changed and run again.
+- The taproom now reads as the real one: the blue mural wall with BREWERY and its arrow, behind the fenced patio and its lights, between plain grey units.
+- Still estimates: exactly where the taproom's unit starts and ends along the building, the mural's details, the banner's wording on any day, and the heights.
