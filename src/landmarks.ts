@@ -363,6 +363,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Heros and Sports', model: 'models/landmarks/heros_and_sports.glb', x: -185.82, z: 15.4, rotationDegrees: 0 },
   { note: 'Shiki Sushi, on the corner of Grand and Main', model: 'models/landmarks/shiki_corner.glb', x: -335.21, z: 119.21, rotationDegrees: 0 },
   { note: 'Sims Glass', model: 'models/landmarks/sims_glass.glb', x: -434.75, z: 207.27, rotationDegrees: 0 },
+  { name: 'Heritage Auto Repair', model: 'models/landmarks/heritage_auto_repair.glb', x: -618.45, z: 588.65, rotationDegrees: 0 },
   { note: 'Sunshine North Laundromat', model: 'models/landmarks/sunshine_laundromat.glb', x: 107.55, z: -515.95, rotationDegrees: 0 },
   { note: 'House on State Street', model: 'models/landmarks/state_street_house.glb', x: -458.58, z: 131.1, rotationDegrees: 0 },
   { note: 'Glassphemy, on Kamiaken by Paradise', model: 'models/landmarks/kamiaken_paradise_shops.glb', x: -247.49, z: 200.31, rotationDegrees: 0 },
