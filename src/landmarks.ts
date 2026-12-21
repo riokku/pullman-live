@@ -240,6 +240,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Alpha Gamma Rho', model: 'models/landmarks/alpha_gamma_rho.glb', x: 615.72, z: -257.07, rotationDegrees: 0 },
   { name: 'Beta Theta Pi', model: 'models/landmarks/beta_theta_pi.glb', x: 670.94, z: -252.54, rotationDegrees: 0 },
   { name: 'Sigma Pi', model: 'models/landmarks/sigma_pi.glb', x: 568.05, z: -448.58, rotationDegrees: 0 },
+  { note: 'Thai Ginger Restaurant & Bar', model: 'models/landmarks/thai_ginger.glb', x: -460.12, z: 332.15, rotationDegrees: 0 },
   { name: 'Phi Kappa Tau', model: 'models/landmarks/phi_kappa_tau.glb', x: 599.7, z: -399.05, rotationDegrees: 0 },
   { name: 'Triangle Fratenity', model: 'models/landmarks/triangle_fratenity.glb', x: 565.42, z: -258.9, rotationDegrees: 0 },
   { name: 'Regency Pullman', model: 'models/landmarks/regency_pullman.glb', x: -1905.09, z: 1064.29, rotationDegrees: 0 },
