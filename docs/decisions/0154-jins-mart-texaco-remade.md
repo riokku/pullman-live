@@ -2,27 +2,27 @@
 
 ## Context
 
-The Texaco station on South Grand Avenue has a pump canopy near the road and a long shop behind it, Jin's Mart. On the map the shop was a generic grey shop with an awning and a sign, built in code, and the canopy, which the map names Texaco, was a flat top on a single post. Their OpenStreetMap outlines are about 10 m by 6.4 m (the canopy) and 19 m by 6.7 m (the shop), both turned about 60 degrees to the map, with the shop's long front facing the canopy and the road. The aerial view shows:
+The Texaco station is on the east side of South Grand Avenue, around 507 South Grand, below a basalt rock cut. It has a pump canopy near the road and a small shop behind it, Jin's Mart. Their OpenStreetMap outlines are about 10 m by 6.4 m (the canopy) and 19 m by 6.7 m (the shop), both turned about 60 degrees to the map, with the shop's long front facing the canopy and the road.
 
-- the canopy's white top, with a grid of panels;
-- the shop's pale pinkish flat roof with a couple of units, set against a slope that rises behind it.
+The first models were read from the aerial view alone. Written notes taken by hand from Street View pictures of July 2025 now describe them:
 
-No photo of either could be fetched from the sites this project can reach. Their look is read from the aerial view, the outlines and how small fuel stations are usually built.
+- **The canopy:** a black fascia with a red band that fades from dark red to bright red, and the brand's red star in a white circle at the corner, over red and white pumps.
+- **The pole sign:** a tall slim column with the star at the top and fuel prices below in green and red digits.
+- **The shop:** a small single-storey box with grey siding under a red standing-seam gable roof, a small red flat porch roof over the door, a glass door and a few small windows with posters. It has no name sign of its own.
+- **On the hillside behind:** a big billboard with Pepsi on a blue panel and Mtn Dew on a green panel over a white strip reading JIN'S MART in red, and a Monster billboard further along.
+- **Out front:** a white ICE chest and a blue propane-exchange cage. A chain-link fence runs along the road, with the dark basalt cliff behind.
+- Google has no listing for Jin's Mart, only a bus stop with that name.
 
 ## Decision
 
-- **True shapes, built from two scripts.** `docs/painting/jins_mart.py` and `docs/painting/texaco.py` build them in Blender, each in its own frame, turned to the map, as two landmarks.
-- **The canopy** is open underneath: a flat roof on four square columns, white on top, with a red fascia band and a thin dark stripe, TEXACO in white letters on its two long faces, square lights underneath, and two concrete pump islands, each with two pumps. It's about 310 triangles.
-- **Jin's Mart:**
-  - grey-beige stone walls over a dark foot, with a red band under the parapet, round a flat roof with two units;
-  - the glass shop front facing the pumps, with the door in the middle, a step and two lamps, and JIN'S MART in white letters on a red board above;
-  - plain walls set into the slope behind, a back door at the north end and a small window at the south end.
-
-  It's about 360 triangles.
-- **The signs and the canopy lights light up after dark.** They use the map's lamp material. Some windows stay dark at night, chosen with a fixed seed.
-- **Plain block letters**, as on the other built signs (decisions 0113, 0136). The fuel brand's logo isn't copied; its red is used for the canopy.
+- **Matched to the notes.** The two scripts keep the true shapes and build:
+  - `docs/painting/texaco.py`: the canopy's black fascia with a red band along its foot, in five steps from dark red to bright red; at one corner of each long face a white disc with TEXACO in small red letters; the red and white pumps on their islands; and the pole sign by the road, a slim dark column carrying a dark price panel with 3.89 and 4.19 in green and 4.39 in red, under a white top with TEXACO in red, its faces turned up and down the road. About 730 triangles.
+  - `docs/painting/jins_mart.py`: the grey-sided box with white corner boards under a red standing-seam gable roof with seams and overhanging eaves; four small windows with posters and the glass door under a little red flat porch roof on two posts; the white ICE chest and the blue propane cage out front; the billboard on the slope behind (MTN DEW on green and PEPSI on blue over the white JIN'S MART strip); and the black MONSTER billboard further along. The old red name board is gone. About 820 triangles.
+- **No logos.** As at the Mobil station (decision 0137), the brand's star isn't copied: the disc on the canopy and the top of the pole sign carry TEXACO in plain red block letters instead. The billboards' brands are written in plain block letters in their colors. The prices are made up and stand for whatever is posted.
+- **Left out:** the chain-link fence along the road, which can't be drawn see-through here, and the rock cut, which is the map's own ground.
+- The disc, the pole sign, the prices and the billboards light up after dark, as do the canopy's lights.
 
 ## Consequences
 
-- The station now reads as a fuel stop, with an open canopy over the pumps and the shop behind, instead of a generic shop and a canopy on one post.
-- Without photos, these are estimates: the colors, the heights, the pumps and islands, the doors and windows, and the signs. If photos turn up, the scripts can be changed and run again.
+- The station now reads as the real one: a black and red canopy with red and white pumps, a little grey shop with a red tin roof, and the big soda billboard with JIN'S MART on the hill.
+- Still estimates: the heights, the roof's pitch, where the windows, the porch, the ice chest and the cage are, where the pole sign and the billboards stand, and their sizes.

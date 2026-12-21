@@ -1,15 +1,15 @@
 # Builds Jin's Mart, the shop of the Texaco station on South Grand Avenue, for Pullman Live
-# (decision 0154): its true shape, painted in the storybook style. Its pump canopy is texaco.py.
+# (decision 0154): its true shape, matched to street-level notes and painted in the storybook style.
+# The pump canopy in front of it is texaco.py.
 #
 # Its outline is OpenStreetMap's: about 19 m by 6.7 m, turned about 60 degrees to the map, its long
-# front facing the pump canopy and Grand Avenue. Its look is read from the aerial view and the outline
-# (no photo of it could be fetched from the sites this project can reach, so the colours and the
-# signs are estimates, as decision 0154 says):
-#   - a pale pinkish flat roof inside a low parapet, with a couple of units;
-#   - grey-beige stone walls over a dark foot, with a red band under the parapet;
-#   - a glass shop front facing the pumps, with the door in the middle and JIN'S MART in white
-#     letters on a red board above, lit after dark;
-#   - plain walls set into the slope behind, and a back door at the north end.
+# front facing the canopy and the road, its back set into the slope. Written notes taken by hand
+# from Street View pictures of July 2025 describe it, and it builds:
+#   - a small box with grey siding and white corner boards under a red standing-seam gable roof;
+#   - a few small windows with posters and a glass door under a little red flat porch roof;
+#   - a white ICE chest and a blue propane cage out front;
+#   - on the slope behind, the billboard with MTN DEW on green and PEPSI on blue over a white strip
+#     with JIN'S MART in red, and a MONSTER billboard further along, lit after dark.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The shop is built in its own frame (u along its
@@ -57,20 +57,31 @@ def ground_l(u, v):
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
 MATS = {  # key: (tile, colour)
-    'wall': ('stone', (0.72, 0.6, 0.45)),             # the grey-beige stone
-    'wainscot': ('stone', (0.3, 0.28, 0.26)),         # the dark foot
-    'trim': ('trim', (0.25, 0.23, 0.22)),
-    'band': ('trim', (0.5, 0.05, 0.03)),              # the red band
-    'coping': ('trim', (0.8, 0.78, 0.74)),
-    'parapet': ('stone', (0.66, 0.56, 0.43)),
-    'roof': ('flat_roof', (0.66, 0.55, 0.5)),         # the pinkish flat roof
+    'wall': ('siding', (0.5, 0.5, 0.5)),              # the grey siding
+    'wainscot': ('stone', (0.3, 0.28, 0.26)),         # the concrete foot
+    'trim': ('trim', (0.82, 0.82, 0.8)),              # the white corner and eave trim
+    'metal': ('trim', (0.55, 0.05, 0.03)),            # the red standing-seam roof and porch roof
+    'seam': ('trim', (0.38, 0.03, 0.02)),             # its seams
     'unit': ('iron', (0.55, 0.55, 0.55)),
     'frame': ('iron', (0.15, 0.15, 0.16)),
     'door': ('iron', (0.35, 0.35, 0.37)),
-    'board': ('trim', (0.5, 0.04, 0.03)),             # the red sign board
+    'posters': ('trim', (0.75, 0.6, 0.25)),           # the posters in the windows
+    'posters2': ('trim', (0.2, 0.4, 0.75)),
+    'coping': ('trim', (0.82, 0.8, 0.76)),            # the window sills
     'step': ('stone', (0.55, 0.54, 0.5)),
     'lamp': ('lamp', (1.0, 0.9, 0.65)),
+    'ice': ('trim', (0.9, 0.9, 0.9)),                 # the white ICE chest
+    'ice_blue': ('trim', (0.08, 0.25, 0.7)),          # its blue letters
+    'cage': ('trim', (0.1, 0.3, 0.75)),               # the blue propane-exchange cage
+    'tank': ('trim', (0.85, 0.85, 0.83)),             # the propane tanks in it
+    'post': ('iron', (0.3, 0.3, 0.3)),
+    'board_blue': ('lamp', (0.05, 0.25, 0.8)),        # the billboard: PEPSI on blue...
+    'board_green': ('lamp', (0.1, 0.6, 0.15)),        # ...MTN DEW on green...
+    'board_white': ('lamp', (0.95, 0.95, 0.92)),      # ...over a white strip with JIN'S MART in red
     'letters_lit': ('lamp', (1.0, 1.0, 1.0)),
+    'letters_red': ('trim', (0.7, 0.04, 0.03)),
+    'monster': ('trim', (0.04, 0.04, 0.04)),          # the Monster billboard further along
+    'monster_green': ('lamp', (0.35, 0.95, 0.15)),
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),
 }
@@ -391,48 +402,93 @@ def barge(u, pts, face):
         M.quad((u, va, za - 0.24), (u, vb, zb - 0.24), (u, vb, zb), (u, va, za), 'trim')
 
 
-# ---- 2. the walls -----------------------------------------------------------------------------
+# ---- 2. the walls: a small grey box under a red gable roof --------------------------------------
+EZ = FL + 3.0             # the eaves
+RZ = FL + 4.4             # the ridge, along the shop's length
 FRONT = Side((U1, V1), (U0, V1))     # facing the pumps and Grand Avenue
 BACK = Side((U0, V0), (U1, V0))
 NEND = Side((U1, V0), (U1, V1))
 SEND = Side((U0, V1), (U0, V0))
 holes = []
-windows(FRONT, [(2.4, 8.4), (10.6, 16.6)], holes, FL + 0.6, FL + 2.6)
-door(FRONT, 8.7, 10.3, 'glass', glazed=True)
-holes.append((8.7, 10.3, FL, FL + 2.25))
-clad(FRONT, PZ, holes)
+for s0, s1 in ((3.0, 4.4), (5.6, 7.0), (12.6, 14.0), (15.2, 16.6)):    # small windows with posters
+    windows(FRONT, [(s0, s1)], holes, FL + 1.0, FL + 2.2)
+    a, b = FRONT.at(s0 + 0.15, -0.04), FRONT.at(s0 + (s1 - s0) * 0.55, -0.04)
+    M.quad((*a, FL + 1.1), (*b, FL + 1.1), (*b, FL + 2.0), (*a, FL + 2.0), 'posters' if s0 < 9 else 'posters2')
+door(FRONT, 8.9, 10.0, 'glass', glazed=True)
+holes.append((8.9, 10.0, FL, FL + 2.25))
+clad(FRONT, EZ, holes)
+clad(BACK, EZ, [])
+door(NEND, 2.0, 3.0, 'door')
+clad(NEND, EZ, [(2.0, 3.0, FL, FL + 2.25)])
 holes = []
-clad(BACK, PZ, holes)
-door(NEND, 1.4, 2.4, 'door')
-holes = [(1.4, 2.4, FL, FL + 2.25)]
-clad(NEND, PZ, holes)
-holes = []
-windows(SEND, [(2.6, 4.2)], holes, FL + 1.2, FL + 2.3)
-clad(SEND, PZ, holes)
-for side in (FRONT, BACK, NEND, SEND):        # the red band under the parapet
-    a, b = side.at(0, 0.04), side.at(side.L, 0.04)
-    M.quad((*a, PZ - 0.7), (*b, PZ - 0.7), (*b, PZ - 0.25), (*a, PZ - 0.25), 'band')
-M.box(U0 + 8.2, U0 + 10.8, V1, V1 + 1.2, ZB, FL - 0.02, 'step', skip=('B', 'S'))
+windows(SEND, [(2.6, 4.0)], holes, FL + 1.2, FL + 2.2)
+clad(SEND, EZ, holes)
+for u, sg in ((U0, -1), (U1, 1)):     # the gable ends, in siding
+    pts = [(u, V0, EZ), (u, V1, EZ), (u, 0.0, RZ)]
+    M.poly(pts if sg > 0 else pts[::-1], 'wall')
+for side in (FRONT, BACK, NEND, SEND):   # white corner boards
+    for s0, s1 in ((0.0, 0.15), (side.L - 0.15, side.L)):
+        a, b = side.at(s0, 0.03), side.at(s1, 0.03)
+        M.quad((*a, WS), (*b, WS), (*b, EZ), (*a, EZ), 'trim')
+M.box(U0 + 8.6, U0 + 10.3, V1, V1 + 1.2, ZB, FL - 0.02, 'step', skip=('B', 'S'))
 
-# ---- 3. the flat roof inside its parapet ----------------------------------------------------------
-IN = 0.3
-inner = [(U0 + IN, V0 + IN), (U1 - IN, V0 + IN), (U1 - IN, V1 - IN), (U0 + IN, V1 - IN)]
-outer = [(U0, V0), (U1, V0), (U1, V1), (U0, V1)]
-M.poly([(*p, RF) for p in inner], 'roof')
-for k in range(4):
-    a, b = inner[k], inner[(k + 1) % 4]
-    M.quad((*b, RF), (*a, RF), (*a, PZ), (*b, PZ), 'parapet')
-    A, B = outer[k], outer[(k + 1) % 4]
-    M.quad((*A, PZ), (*B, PZ), (*b, PZ), (*a, PZ), 'coping')
-for u, v, w, d, h in ((-4.0, -0.6, 1.6, 1.4, 0.8), (3.5, -1.0, 1.2, 1.2, 0.6)):
-    M.box(u - w / 2, u + w / 2, v - d / 2, v + d / 2, RF, RF + h, 'unit', skip=('B',))
+# ---- 3. the red standing-seam roof, and the little flat porch roof over the door -------------------
+O = 0.4                   # the eaves' overhang
+dz = (RZ - EZ) * O / V1
+for v_e, sg in ((V1 + O, 1), (V0 - O, -1)):
+    pts = [(U0 - O, v_e, EZ - dz), (U1 + O, v_e, EZ - dz), (U1 + O, 0.0, RZ), (U0 - O, 0.0, RZ)]
+    M.poly(pts if sg > 0 else pts[::-1], 'metal')
+    M.poly(pts[::-1] if sg > 0 else pts, 'metal')
+    M.quad(*(((U0 - O, v_e, EZ - dz - 0.15), (U1 + O, v_e, EZ - dz - 0.15), (U1 + O, v_e, EZ - dz), (U0 - O, v_e, EZ - dz))
+             if sg > 0 else ((U1 + O, v_e, EZ - dz - 0.15), (U0 - O, v_e, EZ - dz - 0.15), (U0 - O, v_e, EZ - dz), (U1 + O, v_e, EZ - dz))), 'trim')
+    n = int((U1 - U0 + 2 * O) / 0.6)
+    for k in range(1, n):            # the seams
+        u = U0 - O + k * (U1 - U0 + 2 * O) / n
+        q = [(u - 0.03, v_e, EZ - dz + 0.03), (u + 0.03, v_e, EZ - dz + 0.03), (u + 0.03, 0.0, RZ + 0.03), (u - 0.03, 0.0, RZ + 0.03)]
+        M.poly(q if sg > 0 else q[::-1], 'seam')
+PZ0 = FL + 2.7
+M.box(U0 + 8.2, U0 + 10.7, V1, V1 + 1.4, PZ0, PZ0 + 0.18, 'metal', skip=())
+M.box(U0 + 8.3, U0 + 8.42, V1 + 1.22, V1 + 1.34, FL, PZ0, 'post', skip=('B',))
+M.box(U0 + 10.48, U0 + 10.6, V1 + 1.22, V1 + 1.34, FL, PZ0, 'post', skip=('B',))
+p = FRONT.at(9.45, 0.12)
+M.box(p.x - 0.12, p.x + 0.12, p.y - 0.12, p.y + 0.12, FL + 2.3, FL + 2.55, 'lamp', skip=())
 
-# ---- 4. the sign and the lamps -------------------------------------------------------------------
-board(FRONT, 5.5, 13.4, FL + 2.85, FL + 3.85, out=0.12)
-letters(FRONT, 9.45, 0.14, FL + 3.35, "JIN'S MART", 0.1, 'letters_lit')
-for s in (8.3, 10.7):
-    p = FRONT.at(s, 0.15)
-    M.box(p.x - 0.12, p.x + 0.12, p.y - 0.12, p.y + 0.12, FL + 2.35, FL + 2.65, 'lamp', skip=())
+# ---- 4. out front: the white ICE chest and the blue propane cage --------------------------------
+GI = ground_l(U0 + 13.0, V1 + 0.6)
+M.box(U0 + 12.0, U0 + 14.0, V1 + 0.15, V1 + 1.05, GI - 0.2, GI + 1.2, 'ice', skip=('B',))
+letters(Side((U0 + 14.0, V1 + 1.051), (U0 + 12.0, V1 + 1.051)), 1.0, 0.0, GI + 0.75, 'ICE', 0.07, 'ice_blue')
+GP = ground_l(U0 + 4.5, V1 + 0.7)
+M.box(U0 + 3.2, U0 + 5.8, V1 + 0.15, V1 + 1.25, GP - 0.2, GP + 1.6, 'cage', skip=('B',))
+for k in range(4):                   # the tanks showing through its front
+    u = U0 + 3.55 + k * 0.6
+    M.box(u - 0.2, u + 0.2, V1 + 1.26, V1 + 1.28, GP + 0.15, GP + 1.1, 'tank', skip=('B', 'T', 'E', 'W', 'N'))
+
+# ---- 5. on the hillside behind: the big billboard, and the Monster one further along -------------
+def billboard(u0, u1, v, gz, z0, z1):
+    """A billboard's back and frame on two posts, facing the road (+v); returns its face."""
+    for u in (u0 + 0.6, u1 - 0.6):
+        M.box(u - 0.15, u + 0.15, v - 0.35, v - 0.05, gz - 0.5, z0, 'post', skip=('B',))
+    M.box(u0, u1, v - 0.3, v, z0, z1, 'post', skip=())
+    return Side((u1, v + 0.005), (u0, v + 0.005))
+
+
+BV = V0 - 7.0
+BG = max(ground_l(u, BV) for u in (-4.0, 0.0, 4.0))
+BZ = max(BG + 3.0, RZ + 1.0)
+F = billboard(-4.0, 4.0, BV, BG, BZ, BZ + 4.2)
+a, b, c = F.at(0.0), F.at(4.0), F.at(8.0)
+M.quad((*a, BZ + 1.1), (*b, BZ + 1.1), (*b, BZ + 4.2), (*a, BZ + 4.2), 'board_green')   # MTN DEW (on the right, seen from the road)
+M.quad((*b, BZ + 1.1), (*c, BZ + 1.1), (*c, BZ + 4.2), (*b, BZ + 4.2), 'board_blue')    # PEPSI
+M.quad((*a, BZ), (*c, BZ), (*c, BZ + 1.1), (*a, BZ + 1.1), 'board_white')
+letters(F, 6.0, 0.01, BZ + 2.65, 'PEPSI', 0.11, 'letters_lit')
+letters(F, 2.0, 0.01, BZ + 2.65, 'MTN DEW', 0.085, 'letters_lit')
+letters(F, 4.0, 0.01, BZ + 0.55, "JIN'S MART", 0.08, 'letters_red')
+MV = V0 - 5.0
+MG = max(ground_l(u, MV) for u in (U1 + 6.0, U1 + 10.0))
+F = billboard(U1 + 5.5, U1 + 11.5, MV, MG, MG + 2.5, MG + 5.5)
+a, b = F.at(0.0), F.at(6.0)
+M.quad((*a, MG + 2.5), (*b, MG + 2.5), (*b, MG + 5.5), (*a, MG + 5.5), 'monster')
+letters(F, 3.0, 0.01, MG + 4.0, 'MONSTER', 0.09, 'monster_green')
 # ---- 4. into a Blender mesh, turned to the map: texture positions and painted light --------
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new('UVMap')
@@ -473,7 +529,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):
