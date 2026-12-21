@@ -355,6 +355,8 @@ export const LANDMARKS: Landmark[] = [
   { note: 'Regional Theatre of the Palouse', model: 'models/landmarks/regional_theatre_palouse.glb', x: -317.22, z: 99.7, rotationDegrees: 0 },
   { note: 'Rico\'s', model: 'models/landmarks/ricos.glb', x: -319.54, z: 116.92, rotationDegrees: 0 },
   { note: 'Saunders Interiors', model: 'models/landmarks/saunders_interiors.glb', x: -287.92, z: 177.45, rotationDegrees: 0 },
+  { name: 'Via Family Chiropractic', model: 'models/landmarks/via_family_chiropractic.glb', x: -150.43, z: 41.58, rotationDegrees: 0 },
+  { name: 'Heros and Sports', model: 'models/landmarks/heros_and_sports.glb', x: -185.82, z: 15.4, rotationDegrees: 0 },
   { note: 'Shiki Sushi, on the corner of Grand and Main', model: 'models/landmarks/shiki_corner.glb', x: -335.21, z: 119.21, rotationDegrees: 0 },
   { note: 'Sims Glass', model: 'models/landmarks/sims_glass.glb', x: -434.75, z: 207.27, rotationDegrees: 0 },
   { note: 'Sunshine North Laundromat', model: 'models/landmarks/sunshine_laundromat.glb', x: 107.55, z: -515.95, rotationDegrees: 0 },
