@@ -1,15 +1,16 @@
-# Builds Green Nugget, the shop on Southeast Bishop Boulevard, for Pullman Live (decision 0166): its
-# true shape, painted in the storybook style.
+# Builds the Green Nugget, the shop on Southeast Bishop Boulevard, for Pullman Live (decision 0166):
+# its true shape, matched to street-level notes and painted in the storybook style.
 #
 # Its outline is OpenStreetMap's: about 14.4 m by 12.3 m, square to the map, with Bishop Boulevard
-# along its west side and the parking lot to the east and south. Its look is read from the aerial view
-# and the outline (no photo of it could be fetched from the sites this project can reach, so the
-# colours and the signs are estimates, as decision 0166 says):
-#   - a dark flat roof inside a low parapet, with a couple of roof units;
-#   - a concrete walk along the south side, where the aerial view shows a pale strip, with the door;
-#   - dark grey board walls with green trim over a stone foot;
-#   - GREEN NUGGET in cream letters on green boards, facing Bishop Boulevard and over the door, lit
-#     after dark.
+# along its west side and the parking lot to the east and south. Written notes taken by hand from
+# Street View pictures of September 2025 describe it, and it builds:
+#   - dark charcoal grey siding with white trim round the windows and doors, and white corners;
+#   - a low gable roof with grey shingles, its ridge running east to west, with white fascia;
+#   - on the front, along the concrete walk on the south side (which side is a guess, from the
+#     aerial view): two narrow windows, the grey door with a small window, and a wider frosted
+#     window;
+#   - a white board along the roof edge over the front with THE GREEN NUGGET in dark letters
+#     (block capitals stand in for the serif script).
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The building is built in its own frame (u along
@@ -57,24 +58,21 @@ def ground_l(u, v):
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
 MATS = {  # key: (tile, colour)
-    'wall': ('siding', (0.3, 0.31, 0.31)),            # the dark grey board walls
-    'wainscot': ('stone', (0.42, 0.4, 0.36)),         # the stone foot
-    'trim': ('wood', (0.05, 0.2, 0.08)),              # the green trim
-    'coping': ('trim', (0.78, 0.77, 0.72)),           # the sills and the parapet's coping
-    'parapet': ('stone', (0.36, 0.36, 0.36)),
-    'roof': ('flat_roof', (0.2, 0.2, 0.21)),          # the dark flat roof, which the aerial view shows
-    'unit': ('iron', (0.55, 0.55, 0.55)),
-    'frame': ('wood', (0.05, 0.2, 0.08)),
-    'door': ('wood', (0.05, 0.2, 0.08)),
-    'board': ('wood', (0.04, 0.22, 0.07)),            # the green sign boards
-    'canopy': ('trim', (0.05, 0.2, 0.08)),            # the green canopy over the door
+    'wall': ('siding', (0.12, 0.125, 0.13)),          # the dark charcoal grey siding
+    'wainscot': ('stone', (0.3, 0.3, 0.3)),           # the concrete foot
+    'trim': ('trim', (0.85, 0.85, 0.83)),             # the white trim
+    'coping': ('trim', (0.85, 0.85, 0.83)),           # the sills
+    'roof': ('shingle', (0.17, 0.17, 0.18)),          # the grey shingles
+    'soffit': ('trim', (0.6, 0.6, 0.58)),
+    'frame': ('trim', (0.85, 0.85, 0.83)),            # white window frames
+    'door': ('iron', (0.36, 0.37, 0.38)),             # the grey front door
+    'board': ('trim', (0.88, 0.88, 0.86)),            # the white board along the roof edge
+    'letters_dark': ('wood', (0.02, 0.05, 0.03)),     # its dark letters
     'step': ('stone', (0.6, 0.59, 0.55)),
-    'planter': ('wood', (0.3, 0.18, 0.09)),
-    'leaf': ('wood', (0.1, 0.26, 0.07)),
     'lamp': ('lamp', (1.0, 0.9, 0.65)),
-    'letters_lit': ('lamp', (1.0, 0.95, 0.78)),       # cream letters, lit after dark
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),
+    'frosted': ('glass', (0.45, 0.5, 0.5)),           # the wider frosted window
 }
 # ---- the mesh builder (in the hall's own frame) -------------------------------------------
 class Mesh:
@@ -332,9 +330,10 @@ def ground_l(u, v):
 U0, U1 = -7.15, 7.15      # the west side, on Bishop Boulevard, and the east side, on the lot
 V0, V1 = -6.12, 6.12      # the south side, with the walk and the door, and the north side
 FL = max(ground_l(u, v) for u in (U0, 0, U1) for v in (V0, V1)) + 0.12   # the floor
-WS = FL + 0.45            # the foot's top
-RF = FL + 3.7             # the flat roof
-PZ = FL + 4.2             # the parapet's top
+WS = FL + 0.3             # the foot's top
+EZ = FL + 3.5             # the eaves, along the front and the back
+RZ = FL + 4.7             # the ridge, running east to west
+OV = 0.4                  # how far the roof stands out
 def holed(side, z0, z1, holes, mat):
     """A wall from z0 to z1 round its openings (s0, s1, z0, z1)."""
     edges = sorted({0.0, side.L} | {h[0] for h in holes} | {h[1] for h in holes})
@@ -384,71 +383,84 @@ def board(side, s0, s1, z0, z1, out=0.12):
     M.quad((*a, z0), (*b, z0), (*B, z0), (*A, z0), 'board')
 
 
-def barge(u, pts, face):
-    """The green barge boards along a gable's sloping edges, facing +u (face 1) or -u (face -1)."""
-    seq = pts if face < 0 else list(reversed(pts))
-    for (va, za), (vb, zb) in zip(seq, seq[1:]):
-        M.quad((u, va, za - 0.24), (u, vb, zb - 0.24), (u, vb, zb), (u, va, za), 'trim')
-
-
 # ---- 2. the walls -----------------------------------------------------------------------------
-SOUTH = Side((U0, V0), (U1, V0))     # on the walk, with the door
+def casing(side, s0, s1, z0, z1):
+    """White trim round an opening."""
+    for p, q, za, zb in ((s0 - 0.1, s0, z0 - 0.1, z1 + 0.1), (s1, s1 + 0.1, z0 - 0.1, z1 + 0.1),
+                         (s0, s1, z1, z1 + 0.1), (s0, s1, z0 - 0.1, z0)):
+        a, b = side.at(p, 0.03), side.at(q, 0.03)
+        M.quad((*a, za), (*b, za), (*b, zb), (*a, zb), 'trim')
+
+
+def framed(side, spans, holes, z0, z1, mat=None):
+    for s0, s1 in spans:
+        if mat:      # one pane of frosted glass
+            a, b = side.at(s0, -0.06), side.at(s1, -0.06)
+            M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), mat)
+            holes.append((s0, s1, z0, z1))
+        else:
+            windows(side, [(s0, s1)], holes, z0, z1)
+        casing(side, s0, s1, z0, z1)
+
+
+SOUTH = Side((U0, V0), (U1, V0))     # the front, on the walk
 EAST = Side((U1, V0), (U1, V1))      # on the parking lot
 NORTH = Side((U1, V1), (U0, V1))     # under the tree
 WEST = Side((U0, V1), (U0, V0))      # facing Bishop Boulevard
+# the front: two narrow windows on the left, the grey door with its small window, one wider
+# frosted window on the right
 holes = []
-windows(SOUTH, [(1.4, 4.4), (9.6, 12.6)], holes, FL + 0.9, FL + 2.4)
-door(SOUTH, 6.1, 8.1, 'glass', glazed=True)
-holes.append((6.1, 8.1, FL, FL + 2.25))
-clad(SOUTH, PZ, holes)
+framed(SOUTH, [(1.6, 2.5), (3.3, 4.2)], holes, FL + 1.0, FL + 2.35)
+framed(SOUTH, [(9.4, 12.4)], holes, FL + 1.1, FL + 2.1, 'frosted')
+door(SOUTH, 6.6, 7.6, 'door')
+holes.append((6.6, 7.6, FL, FL + 2.25))
+casing(SOUTH, 6.6, 7.6, FL + 0.1, FL + 2.25)
+a, b = SOUTH.at(6.85, -0.04), SOUTH.at(7.35, -0.04)
+M.quad((*a, FL + 1.45), (*b, FL + 1.45), (*b, FL + 1.9), (*a, FL + 1.9), 'glass')
+clad(SOUTH, EZ, holes)
 holes = []
-windows(WEST, [(2.0, 4.0), (8.2, 10.2)], holes, FL + 1.2, FL + 2.3)
-clad(WEST, PZ, holes)
+framed(WEST, [(2.0, 3.4), (8.8, 10.2)], holes, FL + 1.2, FL + 2.3)
+clad(WEST, EZ, holes)
 holes = []
-windows(EAST, [(4.6, 6.2)], holes, FL + 1.3, FL + 2.3)
+framed(EAST, [(4.6, 6.0)], holes, FL + 1.3, FL + 2.3)
 door(EAST, 9.0, 10.0, 'door')
 holes.append((9.0, 10.0, FL, FL + 2.25))
-clad(EAST, PZ, holes)
+casing(EAST, 9.0, 10.0, FL + 0.1, FL + 2.25)
+clad(EAST, EZ, holes)
 holes = []
-windows(NORTH, [(6.0, 7.4)], holes, FL + 1.5, FL + 2.3)
-clad(NORTH, PZ, holes)
-# a green band round the top of the walls
-for side in (SOUTH, EAST, NORTH, WEST):
-    a, b = side.at(-0.06, 0.05), side.at(side.L + 0.06, 0.05)
-    M.quad((*a, PZ - 0.45), (*b, PZ - 0.45), (*b, PZ - 0.25), (*a, PZ - 0.25), 'trim')
+framed(NORTH, [(6.0, 7.2)], holes, FL + 1.5, FL + 2.3)
+clad(NORTH, EZ, holes)
+for side in (SOUTH, EAST, NORTH, WEST):      # white corner boards
+    for s in (0.0, side.L):
+        a, b = side.at(s - 0.1, 0.03), side.at(s + 0.1, 0.03)
+        M.quad((*a, WS), (*b, WS), (*b, EZ), (*a, EZ), 'trim')
 
-# ---- 3. the walk along the south side, the canopy over the door and the signs -----------------------
+# ---- 3. the low grey shingle gable roof, ridge running east to west -----------------------------------
+a0, a1 = U0 - OV, U1 + OV
+south = [(a0, V0 - OV, EZ - 0.1), (a1, V0 - OV, EZ - 0.1), (a1, 0.0, RZ), (a0, 0.0, RZ)]
+north = [(a1, V1 + OV, EZ - 0.1), (a0, V1 + OV, EZ - 0.1), (a0, 0.0, RZ), (a1, 0.0, RZ)]
+for pts in (south, north):
+    M.poly(pts, 'roof')
+    M.poly([(x, y, z - 0.05) for x, y, z in reversed(pts)], 'soffit')
+M.poly([(U0, V1, EZ), (U0, V0, EZ), (U0, 0.0, RZ)], 'wall')          # the gables
+M.poly([(U1, V0, EZ), (U1, V1, EZ), (U1, 0.0, RZ)], 'wall')
+for pa, pb in (((a0, V0 - OV), (a1, V0 - OV)), ((a1, V1 + OV), (a0, V1 + OV))):    # white fascia
+    M.quad((*pa, EZ - 0.3), (*pb, EZ - 0.3), (*pb, EZ - 0.1), (*pa, EZ - 0.1), 'trim')
+for u, face in ((a0, -1), (a1, 1)):
+    pts = [(V0 - OV, EZ - 0.1), (0.0, RZ), (V1 + OV, EZ - 0.1)]
+    seq = pts if face > 0 else list(reversed(pts))
+    for (va, za), (vb, zb) in zip(seq, seq[1:]):
+        M.quad((u, va, za - 0.2), (u, vb, zb - 0.2), (u, vb, zb), (u, va, za), 'trim')
+
+# ---- 4. the walk along the front, the white board with THE GREEN NUGGET, and two lamps ----------------
 M.box(U0 - 1.0, U1 + 1.0, V0 - 2.4, V0, ZB, FL - 0.02, 'step', skip=('B', 'N'))
-M.box(U0 + 5.4, U0 + 8.8, V0 - 1.5, V0, FL + 2.7, FL + 2.85, 'canopy', skip=())
-for s in (5.6, 8.6):
-    p = SOUTH.at(s, 1.35)
-    M.box(p.x - 0.06, p.x + 0.06, p.y - 0.06, p.y + 0.06, FL, FL + 2.7, 'frame', skip=('B',))
-board(SOUTH, 4.6, 9.7, FL + 2.95, FL + 3.75, out=0.15)
-letters(SOUTH, 7.15, 0.17, FL + 3.35, 'GREEN NUGGET', 0.058, 'letters_lit')
-board(WEST, 1.6, 10.6, FL + 2.7, FL + 3.75, out=0.15)
-letters(WEST, 6.1, 0.17, FL + 3.22, 'GREEN NUGGET', 0.085, 'letters_lit')
-for s in (5.2, 9.0):
+board(SOUTH, 2.8, 11.6, EZ - 1.0, EZ - 0.3, out=0.12)
+letters(SOUTH, 8.0, 0.14, EZ - 0.68, 'GREEN NUGGET', 0.06, 'letters_dark')
+letters(SOUTH, 4.6, 0.14, EZ - 0.56, 'THE', 0.035, 'letters_dark')
+for s in (6.2, 8.0):
     p = SOUTH.at(s, 0.15)
-    M.box(p.x - 0.11, p.x + 0.11, p.y - 0.11, p.y + 0.11, FL + 2.2, FL + 2.48, 'lamp', skip=())
-# two planters by the door
-for s in (4.8, 9.4):
-    p = SOUTH.at(s, 0.6)
-    M.box(p.x - 0.35, p.x + 0.35, p.y - 0.3, p.y + 0.3, FL, FL + 0.55, 'planter', skip=('B',))
-    M.box(p.x - 0.28, p.x + 0.28, p.y - 0.24, p.y + 0.24, FL + 0.55, FL + 0.95, 'leaf', skip=('B',))
-
-# ---- 4. the dark flat roof inside its parapet ----------------------------------------------------
-IN = 0.25
-inner = [(U0 + IN, V0 + IN), (U1 - IN, V0 + IN), (U1 - IN, V1 - IN), (U0 + IN, V1 - IN)]
-outer = [(U0, V0), (U1, V0), (U1, V1), (U0, V1)]
-M.poly([(*p, RF) for p in inner], 'roof')
-for k in range(4):
-    a, b = inner[k], inner[(k + 1) % 4]
-    M.quad((*b, RF), (*a, RF), (*a, PZ), (*b, PZ), 'parapet')
-    A, B = outer[k], outer[(k + 1) % 4]
-    M.quad((*A, PZ), (*B, PZ), (*b, PZ), (*a, PZ), 'coping')
-for u, v, w, d, h in ((-2.0, 2.0, 1.8, 1.4, 0.9), (3.0, -1.5, 1.2, 1.2, 0.6)):
-    M.box(u - w / 2, u + w / 2, v - d / 2, v + d / 2, RF, RF + h, 'unit', skip=('B',))
-# ---- 4. into a Blender mesh, turned to the map: texture positions and painted light --------
+    M.box(p.x - 0.1, p.x + 0.1, p.y - 0.1, p.y + 0.1, FL + 1.95, FL + 2.2, 'lamp', skip=())
+# ---- 5. into a Blender mesh, turned to the map: texture positions and painted light --------
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new('UVMap')
 keys = list(MATS)
@@ -488,7 +500,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):

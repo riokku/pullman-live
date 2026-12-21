@@ -1,15 +1,17 @@
 # Builds Imported Car Service, the garage off Southeast Bishop Boulevard near Johnson Road, for
-# Pullman Live (decision 0165): its true shape, painted in the storybook style.
+# Pullman Live (decision 0165): its true shape, matched to street-level notes and painted in the
+# storybook style.
 #
 # Its outline is OpenStreetMap's: about 22 m by 13.5 m, turned about 6 degrees to the map, its long
-# front facing south across the gravel lot. Its look is read from the aerial view and the outline (no
-# photo of it could be fetched from the sites this project can reach, so the colours and the sign are
-# estimates, as decision 0165 says):
-#   - a brown metal gable roof with its ridge along the building, standing out past the walls;
-#   - a small white office with a flat roof at the south-west corner, which the aerial view shows;
-#   - cream ribbed metal walls over a concrete foot;
-#   - three white roll-up doors along the front and one on the east end, where the cars wait;
-#   - IMPORTED CAR SERVICE in cream letters on a brown board over the doors, lit after dark.
+# front facing south across the lot. Written notes taken by hand from Street View pictures of July
+# 2025 describe it, and it builds:
+#   - tan horizontal siding with brown corner boards and fascia, under a low grey shingle gable roof;
+#   - the small office at the south-west corner (its flat roof is in the aerial view), with one
+#     large picture window and the glass office door;
+#   - a row of white roll-up doors with a strip of windows across each, in brown frames;
+#   - a small white oval sign with a dark rim over the office door, with IMPORTED CAR SERVICE in
+#     black block capitals;
+#   - two white crossbucks where the service road to the boulevard crosses the old railway track.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The building is built in its own frame (u along
@@ -57,21 +59,22 @@ def ground_l(u, v):
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
 MATS = {  # key: (tile, colour)
-    'wall': ('siding', (0.8, 0.68, 0.48)),           # the cream ribbed metal walls
-    'office': ('stone', (0.78, 0.77, 0.73)),          # the office's white walls
+    'wall': ('siding', (0.6, 0.45, 0.27)),            # the tan horizontal siding
     'wainscot': ('stone', (0.5, 0.49, 0.46)),         # the concrete foot
-    'trim': ('trim', (0.2, 0.12, 0.07)),
-    'coping': ('trim', (0.82, 0.8, 0.76)),
-    'roof': ('siding', (0.26, 0.16, 0.09)),           # the brown metal roof
+    'trim': ('wood', (0.2, 0.11, 0.05)),              # the brown trim
+    'coping': ('wood', (0.2, 0.11, 0.05)),
+    'roof': ('shingle', (0.2, 0.2, 0.21)),            # the grey shingles
     'flat': ('flat_roof', (0.8, 0.8, 0.78)),          # the office's white flat roof
-    'soffit': ('trim', (0.7, 0.68, 0.62)),
+    'soffit': ('trim', (0.55, 0.45, 0.33)),
     'rollup': ('siding', (0.86, 0.86, 0.84)),         # the white roll-up doors
-    'frame': ('iron', (0.15, 0.15, 0.16)),
+    'frame': ('wood', (0.2, 0.11, 0.05)),             # brown frames
     'door': ('iron', (0.35, 0.35, 0.37)),
-    'board': ('trim', (0.2, 0.08, 0.04)),             # the dark brown sign board
+    'oval': ('trim', (0.88, 0.88, 0.86)),             # the small white oval sign
+    'rim': ('iron', (0.06, 0.06, 0.07)),              # its dark rim
+    'letters_dark': ('iron', (0.02, 0.02, 0.02)),     # its black letters
+    'xbuck': ('trim', (0.9, 0.9, 0.88)),              # the crossbucks at the old rail crossing
+    'xpole': ('iron', (0.5, 0.5, 0.52)),
     'step': ('stone', (0.55, 0.54, 0.5)),
-    'lamp': ('lamp', (1.0, 0.9, 0.65)),
-    'letters_lit': ('lamp', (1.0, 0.94, 0.8)),
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),
 }
@@ -336,7 +339,7 @@ WS = FL + 0.35            # the foot's top
 EZ = FL + 4.2             # the eaves
 RZ = FL + 5.5             # the ridge
 OV = 0.45                 # how far the eaves stand out
-OZ = FL + 3.0             # the office's flat roof
+OZ = FL + 3.4             # the office's flat roof
 OD = 2.6                  # how far the office stands out from the front
 OU = U0 + 6.0             # the office's east side
 def holed(side, z0, z1, holes, mat):
@@ -379,40 +382,41 @@ def windows(side, spans, holes, z0=FL + 1.0, z1=FL + 2.6):
         holes.append((s0, s1, z0, z1))
 
 
-def board(side, s0, s1, z0, z1, out=0.12):
-    a, b, A, B = side.at(s0), side.at(s1), side.at(s0, out), side.at(s1, out)
-    M.quad((*A, z0), (*B, z0), (*B, z1), (*A, z1), 'board')
-    M.quad((*a, z0), (*A, z0), (*A, z1), (*a, z1), 'board')
-    M.quad((*B, z0), (*b, z0), (*b, z1), (*B, z1), 'board')
-    M.quad((*A, z1), (*B, z1), (*b, z1), (*a, z1), 'board')
-    M.quad((*a, z0), (*b, z0), (*B, z0), (*A, z0), 'board')
-
-
-def barge(u, pts, face):
-    """The green barge boards along a gable's sloping edges, facing +u (face 1) or -u (face -1)."""
-    seq = pts if face < 0 else list(reversed(pts))
-    for (va, za), (vb, zb) in zip(seq, seq[1:]):
-        M.quad((u, va, za - 0.24), (u, vb, zb - 0.24), (u, vb, zb), (u, va, za), 'trim')
-
-
 # ---- 2. the walls -----------------------------------------------------------------------------
 def rollup(side, s0, s1, z1, holes):
-    """A white roll-up door set into a wall, with its dark frame."""
+    """A white roll-up door set into a wall, with a strip of windows and its brown frame."""
     a, b = side.at(s0, -0.08), side.at(s1, -0.08)
     M.quad((*a, FL), (*b, FL), (*b, z1), (*a, z1), 'rollup')
     for z in (FL + 0.9, FL + 1.8, FL + 2.7):
         p, q = side.at(s0, -0.07), side.at(s1, -0.07)
-        M.quad((*p, z), (*q, z), (*q, z + 0.05), (*p, z + 0.05), 'trim')
+        M.quad((*p, z), (*q, z), (*q, z + 0.05), (*p, z + 0.05), 'frame')
+    p, q = side.at(s0 + 0.15, -0.065), side.at(s1 - 0.15, -0.065)     # the strip of windows
+    M.quad((*p, FL + 2.0), (*q, FL + 2.0), (*q, FL + 2.4), (*p, FL + 2.4), 'glass')
+    for k in range(1, 4):
+        p, q = side.at(s0 + (s1 - s0) * k / 4 - 0.04, -0.06), side.at(s0 + (s1 - s0) * k / 4 + 0.04, -0.06)
+        M.quad((*p, FL + 2.0), (*q, FL + 2.0), (*q, FL + 2.4), (*p, FL + 2.4), 'frame')
+    for s, sg in ((s0, 1), (s1, -1)):      # the brown frame round it
+        p, q = side.at(s - 0.12 * sg, 0.03), side.at(s, 0.03)
+        if sg < 0:
+            p, q = q, p
+        M.quad((*p, FL), (*q, FL), (*q, z1), (*p, z1), 'frame')
     A, B = side.at(s0 - 0.12, 0.03), side.at(s1 + 0.12, 0.03)
-    M.quad((*A, z1), (*B, z1), (*B, z1 + 0.15), (*A, z1 + 0.15), 'trim')
+    M.quad((*A, z1), (*B, z1), (*B, z1 + 0.15), (*A, z1 + 0.15), 'frame')
     holes.append((s0, s1, FL, z1))
+
+
+def corners(side, top):
+    """Brown corner boards at both ends of a wall."""
+    for s in (0.0, side.L):
+        a, b = side.at(s - 0.1, 0.03), side.at(s + 0.1, 0.03)
+        M.quad((*a, WS), (*b, WS), (*b, top), (*a, top), 'trim')
 
 
 FRONT = Side((OU, V0), (U1, V0))          # the shop's front east of the office: the roll-up doors
 EAST = Side((U1, V0), (U1, V1))
 BACK = Side((U1, V1), (U0, V1))
 WEST = Side((U0, V1), (U0, V0 - OD))      # the west end, running on past the shop along the office
-O_S = Side((U0, V0 - OD), (OU, V0 - OD))  # the office's front
+O_S = Side((U0, V0 - OD), (OU, V0 - OD))  # the office's front, at the left of the doors
 O_E = Side((OU, V0 - OD), (OU, V0))       # the office's east side
 holes = []
 for s0 in (1.0, 5.2, 9.4):
@@ -429,18 +433,21 @@ holes.append((10.0, 11.0, FL, FL + 2.25))
 clad(BACK, EZ, holes)
 holes = []
 windows(WEST, [(3.0, 5.0), (9.6, 11.6)], holes, FL + 1.2, FL + 2.4)
-clad(WEST, OZ, holes, 'office')
+clad(WEST, OZ, holes)
+# the office: one large picture window and the glass office door
 holes = []
-windows(O_S, [(0.6, 2.8)], holes, FL + 0.9, FL + 2.4)
-door(O_S, 3.4, 4.8, 'glass', glazed=True)
-holes.append((3.4, 4.8, FL, FL + 2.25))
-clad(O_S, OZ, holes, 'office')
-clad(O_E, OZ, [], 'office')
+windows(O_S, [(0.4, 3.0)], holes, FL + 0.8, FL + 2.4)
+door(O_S, 3.4, 4.6, 'glass', glazed=True)
+holes.append((3.4, 4.6, FL, FL + 2.25))
+clad(O_S, OZ, holes)
+clad(O_E, OZ, [])
 wall((U0, V0), (OU, V0), OZ, EZ, 'wall')                         # the shop's front above the office
 wall(WEST.at(0), WEST.at(V1 - V0), OZ, EZ, 'wall')               # the west end above the office's height
+for side, top in ((FRONT, EZ), (EAST, EZ), (BACK, EZ), (O_S, OZ), (O_E, OZ)):
+    corners(side, top)
 M.box(U0 + 2.8, U0 + 5.4, V0 - OD - 1.2, V0 - OD, ZB, FL - 0.02, 'step', skip=('B', 'N'))
 
-# ---- 3. the brown gable roof and the office's flat roof ------------------------------------------
+# ---- 3. the low grey shingle gable roof and the office's flat roof ---------------------------------
 a0, a1 = U0 - OV, U1 + OV
 south = [(a0, V0 - OV, EZ), (a1, V0 - OV, EZ), (a1, VM, RZ), (a0, VM, RZ)]
 north = [(a1, V1 + OV, EZ), (a0, V1 + OV, EZ), (a0, VM, RZ), (a1, VM, RZ)]
@@ -449,6 +456,14 @@ for pts in (south, north):
     M.poly([(x, y, z - 0.05) for x, y, z in reversed(pts)], 'soffit')
 M.poly([(U0, V1, EZ), (U0, V0, EZ), (U0, VM, RZ)], 'wall')          # the gables
 M.poly([(U1, V0, EZ), (U1, V1, EZ), (U1, VM, RZ)], 'wall')
+# the brown fascia along the eaves and up the gables' edges
+for (pa, pb) in (((a0, V0 - OV), (a1, V0 - OV)), ((a1, V1 + OV), (a0, V1 + OV))):
+    M.quad((*pa, EZ - 0.22), (*pb, EZ - 0.22), (*pb, EZ), (*pa, EZ), 'trim')
+for u, face in ((a0, -1), (a1, 1)):
+    pts = [(V0 - OV, EZ), (VM, RZ), (V1 + OV, EZ)]
+    seq = pts if face > 0 else list(reversed(pts))
+    for (va, za), (vb, zb) in zip(seq, seq[1:]):
+        M.quad((u, va, za - 0.22), (u, vb, zb - 0.22), (u, vb, zb), (u, va, za), 'trim')
 M.poly([(U0, V0 - OD, OZ), (OU, V0 - OD, OZ), (OU, V0, OZ), (U0, V0, OZ)], 'flat')
 for side in (O_S, O_E):
     p, q = side.at(0, 0.03), side.at(side.L, 0.03)
@@ -456,13 +471,37 @@ for side in (O_S, O_E):
 p, q = WEST.at(V1 - V0, 0.03), WEST.at(WEST.L, 0.03)
 M.quad((*p, OZ - 0.2), (*q, OZ - 0.2), (*q, OZ + 0.15), (*p, OZ + 0.15), 'coping')
 
-# ---- 4. the sign and the lamps -------------------------------------------------------------------
-board(FRONT, 1.0, 13.8, EZ - 0.75, EZ - 0.05, out=0.1)
-letters(FRONT, 7.4, 0.12, EZ - 0.4, 'IMPORTED CAR SERVICE', 0.06, 'letters_lit')
-for s in (3.2, 5.0):
-    p = O_S.at(s, 0.15)
-    M.box(p.x - 0.12, p.x + 0.12, p.y - 0.12, p.y + 0.12, FL + 2.3, FL + 2.6, 'lamp', skip=())
-# ---- 4. into a Blender mesh, turned to the map: texture positions and painted light --------
+
+# ---- 4. the small white oval sign over the office door ----------------------------------------------
+def oval(side, s, out, zc, a, b, mat, segs=16):
+    M.poly([(*side.at(s + a * math.cos(2 * math.pi * k / segs), out), zc + b * math.sin(2 * math.pi * k / segs)) for k in range(segs)], mat)
+
+
+SC, SZ = 4.0, FL + 2.85
+oval(O_S, SC, 0.03, SZ, 1.2, 0.46, 'rim')
+oval(O_S, SC, 0.05, SZ, 1.12, 0.39, 'oval')
+letters(O_S, SC, 0.07, SZ + 0.12, 'IMPORTED', 0.022, 'letters_dark')
+letters(O_S, SC, 0.07, SZ - 0.14, 'CAR SERVICE', 0.022, 'letters_dark')
+
+
+# ---- 5. the crossbucks where the service road to the boulevard crosses the old railway, north-east of the garage -----------------
+def crossbuck(u, v):
+    g = ground_l(u, v)
+    M.box(u - 0.06, u + 0.06, v - 0.06, v + 0.06, g - 1.5, g + 3.4, 'xpole', skip=('B',))
+    zc, h, w = g + 3.0, 0.6, 0.11
+    for sgn in (1, -1):        # two white boards crossed at 45 degrees, facing along the drive
+        t = 0.07 if sgn > 0 else 0.08      # one board just in front of the other
+        for du in (t, -t):
+            pts = [(u + du, v - h - w * sgn, zc - h * sgn + w), (u + du, v + h - w * sgn, zc + h * sgn + w),
+                   (u + du, v + h + w * sgn, zc + h * sgn - w), (u + du, v - h + w * sgn, zc - h * sgn - w)]
+            if du > 0:          # as listed, a board faces -u
+                pts.reverse()
+            M.poly(pts, 'xbuck')
+
+
+crossbuck(21.4, 14.94)      # west of the track, for cars heading out to the boulevard
+crossbuck(26.72, 21.19)     # east of it, for cars coming in
+# ---- 6. into a Blender mesh, turned to the map: texture positions and painted light --------
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new('UVMap')
 keys = list(MATS)
@@ -502,7 +541,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):

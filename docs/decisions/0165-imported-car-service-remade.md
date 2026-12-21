@@ -2,27 +2,28 @@
 
 ## Context
 
-Imported Car Service is a garage off Southeast Bishop Boulevard, near Southeast Johnson Road. On the map the building was a generic shop with a sign, built in code. Its OpenStreetMap outline is about 22 m by 13.5 m, turned about 6 degrees to the map, with its long front facing south across a gravel lot. The aerial view shows:
+Imported Car Service is a garage off Southeast Bishop Boulevard, near Southeast Johnson Road. Its OpenStreetMap outline is about 22 m by 13.5 m, turned about 6 degrees to the map, with its long front facing south across the lot. The aerial view shows a low gable roof and a small flat-roofed office at the south-west corner.
 
-- a brown metal gable roof with its ridge along the building;
-- a small white flat roof at the south-west corner, like an office built onto the front;
-- cars parked along the front and at the east end, where the service doors would be.
+The first model was read from the aerial view alone, so its colors and sign were estimates. Written notes taken by hand from Street View pictures of July 2025 now describe it:
 
-No photo of the building could be fetched from the sites this project can reach. Its look is read from the aerial view, the outline and how garages like it are usually built.
+- tan horizontal siding with brown trim, under a low gable roof with grey shingles;
+- one large picture window and a glass office door at the left, then a row of white roll-up doors with window strips, in brown frames;
+- a small white oval sign with a dark rim over the office door, with IMPORTED CAR SERVICE in black block capitals;
+- a railway level crossing with crossbuck signs just east of the garage.
 
 ## Decision
 
-- **True shape, built from a script.** `docs/painting/imported_car_service.py` builds the building in Blender, in its own frame, turned to the map. It builds:
-  - cream ribbed metal walls over a concrete foot, under a brown metal gable roof that stands out past the walls;
-  - three roll-up doors along the front and one on the east end;
-  - the small white office at the south-west corner, with a flat roof, a glass door, a window and two lamps;
-  - IMPORTED CAR SERVICE in cream letters on a brown board over the front doors.
+- **Matched to the notes.** `docs/painting/imported_car_service.py` keeps the true shape and builds:
+  - tan siding with brown corner boards and fascia, under a grey shingle gable roof;
+  - the office with its picture window and glass door, under its flat roof;
+  - the white roll-up doors with a strip of windows across each, in brown frames;
+  - the small white oval sign with its dark rim and black letters over the office door;
+  - two white crossbucks on posts where the service road to Bishop Boulevard crosses the old railway track, one each side of the track, on the right of each way in.
 
-  It's about 610 triangles.
-- **The sign lights up after dark.** It uses the map's lamp material. Some windows stay dark at night, chosen with a fixed seed.
-- **Plain block letters**, as on the other built signs (decisions 0113, 0136). The garage's own logo isn't copied.
+  It's about 720 triangles.
+- **Plain block letters**, as on the other built signs (decisions 0113, 0136). The sign isn't lit; the notes show a small painted sign.
 
 ## Consequences
 
-- The building now reads as a working garage with its doors and name facing the lot, instead of a generic shop.
-- Without a photo, these are estimates: the colors, the heights, the doors and windows and the sign. If photos turn up, the script can be changed and run again.
+- The garage now reads as the real one: tan with white doors and its small oval sign, with the crossing beside it.
+- Still estimates: the heights, the side and back windows, and where exactly the crossbucks stand. The crossbucks' RAILROAD CROSSING lettering is left off; it would be too small to read.
