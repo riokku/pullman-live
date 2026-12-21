@@ -1,17 +1,20 @@
 # Builds the building on South Grand Avenue that holds Thai Ginger Restaurant & Bar, for Pullman
-# Live (decision 0151): its true shape, painted in the storybook style.
+# Live (decision 0151): its true shape, matched to street-level notes and painted in the storybook
+# style.
 #
 # Its outline is OpenStreetMap's: about 33 m by 28 m, turned about 33 degrees to the map, its west
-# end facing South Grand Avenue. Its look is read from the aerial view and the outline (no photo of
-# it could be fetched from the sites this project can reach, so the colours and the signs are
-# estimates, as decision 0151 says):
-#   - a pale flat roof inside a parapet, with a lower wing in its northern corner whose own parapet
-#     shows in the aerial view;
-#   - warm tan stucco walls with a terracotta band and a darker foot;
-#   - THAI GINGER and RESTAURANT & BAR on boards on the end facing Grand Avenue, lit after dark;
-#   - the two entrances with red awnings, one on each long side near the Grand Avenue end, where
-#     the aerial view shows two red patches;
-#   - windows along the dining rooms, plain walls behind and a back door.
+# end facing South Grand Avenue, with a lower wing in its northern corner. Written notes taken by
+# hand from Street View pictures of July 2025 describe it, and it builds:
+#   - grey textured stucco walls, a low pale grey barrel vault over the main room with units on it,
+#     and flat roofs inside parapets over the back and the wing;
+#   - the entry by the front corner on Grand Avenue: a glass door with narrow side lights in a maroon
+#     frame, with maroon trim round it;
+#   - a coral-red fabric awning with a rounded top wrapping the front corner, with a cream panel on
+#     its front (THAI GINGER in red, A RESTAURANT & BAR small and dark) and a small cream panel on its
+#     side (AUTHENTIC THAI CUISINE);
+#   - dark-tinted punched windows, one on Grand Avenue with a neon OPEN sign;
+#   - a smaller coral awning over the wing's side door, and a blank maroon pole box at the street
+#     edge of the car park.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The building is built in its own frame (u along
@@ -58,25 +61,27 @@ def ground_l(u, v):
 
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
-RED = (0.42, 0.04, 0.03)
 MATS = {  # key: (tile, colour)
-    'wall': ('stone', (0.62, 0.48, 0.3)),             # the warm tan stucco
-    'wainscot': ('stone', (0.36, 0.28, 0.2)),         # the darker foot
-    'trim': ('trim', (0.42, 0.14, 0.06)),             # the terracotta trim line
-    'band': ('trim', (0.42, 0.14, 0.06)),             # the terracotta band under the parapet
-    'coping': ('trim', (0.74, 0.68, 0.56)),           # the sills and the parapets' coping
-    'parapet': ('stone', (0.55, 0.43, 0.28)),
-    'roof': ('flat_roof', (0.66, 0.66, 0.64)),        # the pale flat roofs
+    'wall': ('trim', (0.47, 0.47, 0.46)),             # the grey textured stucco
+    'maroon': ('trim', (0.26, 0.03, 0.04)),           # the maroon trim round the entry, the pole box
+    'coping': ('trim', (0.7, 0.7, 0.68)),             # the sills, the parapets' coping, the vault's edge
+    'parapet': ('trim', (0.44, 0.44, 0.43)),
+    'roof': ('flat_roof', (0.62, 0.62, 0.6)),         # the flat roofs at the back and on the wing
+    'vault': ('flat_roof', (0.7, 0.7, 0.68)),         # the pale grey barrel-vaulted roof over the main room
     'unit': ('iron', (0.55, 0.55, 0.55)),
     'frame': ('iron', (0.1, 0.08, 0.06)),
-    'door': ('siding', (0.2, 0.08, 0.04)),
-    'board': ('trim', RED),                           # the red sign boards
-    'awning': ('trim', RED),                          # the red awnings
+    'frame_m': ('trim', (0.26, 0.03, 0.04)),          # the entry door's maroon frame
+    'door': ('siding', (0.2, 0.19, 0.18)),
+    'awning': ('trim', (0.85, 0.24, 0.16)),           # the coral-red fabric awnings
+    'cream': ('trim', (0.86, 0.79, 0.62)),            # the cream sign panels on the awning
+    'letters_red': ('lamp', (0.78, 0.06, 0.04)),      # THAI GINGER in red
+    'letters_dark': ('trim', (0.1, 0.08, 0.07)),      # the small dark lettering
+    'open_lit': ('lamp', (0.95, 0.1, 0.06)),          # the neon OPEN sign
+    'open_blue': ('lamp', (0.1, 0.3, 0.95)),          # its blue border
     'post': ('iron', (0.12, 0.1, 0.08)),
-    'step': ('stone', (0.55, 0.54, 0.5)),
-    'lamp': ('lamp', (1.0, 0.9, 0.65)),
-    'letters_lit': ('lamp', (1.0, 0.85, 0.4)),        # gold letters, lit after dark
-    'glass': ('glass', GLASS),
+    'step': ('trim', (0.55, 0.54, 0.5)),
+    'tint': ('glass', (0.02, 0.035, 0.04)),           # the dark-tinted windows
+    'glass': ('glass', (0.06, 0.16, 0.2)),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),
 }
 # ---- the mesh builder (in the hall's own frame) -------------------------------------------
@@ -225,17 +230,17 @@ def brick_foot(side, gaps=()):
     M.quad((*a, SILL - 0.04), (*b, SILL - 0.04), (*b, SILL + 0.03), (*a, SILL + 0.03), 'coping')
 
 
-def door(side, s0, s1, mat, glazed=False):
+def door(side, s0, s1, mat, glazed=False, frame='frame'):
     a, b = side.at(s0, -0.05), side.at(s1, -0.05)
     g = FL
     M.quad((*a, ZB), (*b, ZB), (*b, g + 2.25), (*a, g + 2.25), 'glass' if glazed else mat)
     if glazed:   # the frames of a pair of glass doors
         for s in (s0, (s0 + s1) / 2, s1):
             p, q = side.at(s - 0.05, 0.0), side.at(s + 0.05, 0.0)
-            M.quad((*p, g), (*q, g), (*q, g + 2.25), (*p, g + 2.25), 'frame')
+            M.quad((*p, g), (*q, g), (*q, g + 2.25), (*p, g + 2.25), frame)
         for z in (g + 0.05, g + 1.05, g + 2.2):
             p, q = side.at(s0, 0.0), side.at(s1, 0.0)
-            M.quad((*p, z - 0.05), (*q, z - 0.05), (*q, z + 0.05), (*p, z + 0.05), 'frame')
+            M.quad((*p, z - 0.05), (*q, z - 0.05), (*q, z + 0.05), (*p, z + 0.05), frame)
     for s, sg in ((s0, 1), (s1, -1)):   # its reveals
         p, q = side.at(s, 0), side.at(s, -0.05)
         if sg > 0:
@@ -336,9 +341,10 @@ U0, U1 = -16.33, 16.33    # the end on Grand Avenue and the far end
 V0, V1 = -14.16, 14.16    # the south side and the north side
 UW, VW = 0.0, 2.0         # the lower wing fills u U0..UW, v VW..V1
 FL = ground_l(U0 + 2, 0) + 0.1   # the floor, at the Grand Avenue end
-WS = FL + 0.45            # the foot's top
-RF = FL + 6.0             # the main flat roof
-PZ = FL + 6.6             # its parapet's top
+RF = FL + 4.8             # the walls' top under the vault, and the flat roof at the back
+PZ = FL + 5.4             # the back's parapet top
+UB = 4.0                  # where the vault over the main room ends and the flat back begins
+RISE = 1.4                # how high the vault rises over its edges
 RW = FL + 3.9             # the wing's roof
 PW = FL + 4.4             # its parapet's top
 def holed(side, z0, z1, holes, mat):
@@ -363,16 +369,11 @@ def holed(side, z0, z1, holes, mat):
 
 
 def clad(side, top, holes, mat='wall'):
-    """The concrete foot and the board wall above it, round the openings, with a trim line between."""
-    holed(side, ZB, WS, holes, 'wainscot')
-    holed(side, WS, top, holes, mat)
-    cuts = sorted((h[0], h[1]) for h in holes if h[2] < WS)    # the trim stops at the doors
-    s0 = 0.0
-    for c0, c1 in cuts + [(side.L, side.L)]:
-        if c0 > s0:
-            a, b = side.at(s0, 0.04), side.at(c0, 0.04)
-            M.quad((*a, WS - 0.04), (*b, WS - 0.04), (*b, WS + 0.06), (*a, WS + 0.06), 'trim')
-        s0 = max(s0, c1)
+    """The grey stucco from below the ground up to `top`, round the openings (in courses at the floor
+    and the window heights, so the painted light runs evenly up the wall)."""
+    zs = [ZB, FL, FL + 1.0, FL + 2.5, top]
+    for z0, z1 in zip(zs, zs[1:]):
+        holed(side, z0, z1, holes, mat)
 
 
 def windows(side, spans, holes, z0=FL + 1.0, z1=FL + 2.6):
@@ -381,20 +382,43 @@ def windows(side, spans, holes, z0=FL + 1.0, z1=FL + 2.6):
         holes.append((s0, s1, z0, z1))
 
 
-def board(side, s0, s1, z0, z1, out=0.12):
-    a, b, A, B = side.at(s0), side.at(s1), side.at(s0, out), side.at(s1, out)
-    M.quad((*A, z0), (*B, z0), (*B, z1), (*A, z1), 'board')
-    M.quad((*a, z0), (*A, z0), (*A, z1), (*a, z1), 'board')
-    M.quad((*B, z0), (*b, z0), (*b, z1), (*B, z1), 'board')
-    M.quad((*A, z1), (*B, z1), (*b, z1), (*a, z1), 'board')
-    M.quad((*a, z0), (*b, z0), (*B, z0), (*A, z0), 'board')
+def punched(side, s0, s1, z0, z1, holes):
+    """A dark-tinted punched window, set into the stucco, with a pale sill."""
+    a, b = side.at(s0, -0.12), side.at(s1, -0.12)
+    M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), 'tint')
+    for s, sg in ((s0, 1), (s1, -1)):
+        p, q = side.at(s, 0), side.at(s, -0.12)
+        M.quad(*(((*q, z0), (*p, z0), (*p, z1), (*q, z1)) if sg > 0 else ((*p, z0), (*q, z0), (*q, z1), (*p, z1))), 'wall')
+    p, q = side.at(s1, -0.12), side.at(s0, -0.12)
+    M.quad((*q, z1), (*p, z1), (*side.at(s1, 0), z1), (*side.at(s0, 0), z1), 'wall')
+    A, B = side.at(s0 - 0.08, 0.06), side.at(s1 + 0.08, 0.06)
+    M.quad((*side.at(s0 - 0.08), z0), (*side.at(s1 + 0.08), z0), (*B, z0), (*A, z0), 'coping')
+    M.quad((*A, z0 - 0.08), (*B, z0 - 0.08), (*B, z0), (*A, z0), 'coping')
+    holes.append((s0, s1, z0, z1))
 
 
-def barge(u, pts, face):
-    """The green barge boards along a gable's sloping edges, facing +u (face 1) or -u (face -1)."""
-    seq = pts if face < 0 else list(reversed(pts))
-    for (va, za), (vb, zb) in zip(seq, seq[1:]):
-        M.quad((u, va, za - 0.24), (u, vb, zb - 0.24), (u, vb, zb), (u, va, za), 'trim')
+def round_awning(side, s0, s1, zt, depth=1.2, drop=0.9, val=0.35, n=4):
+    """A fabric awning with a rounded top: a quarter-round from the wall out and down, a valance,
+    and its two ends."""
+    prof = [(depth * math.sin(math.pi / 2 * k / n), zt - drop * (1 - math.cos(math.pi / 2 * k / n))) for k in range(n + 1)]
+    prof.append((depth, zt - drop - val))
+    for (o0, z0), (o1, z1) in zip(prof, prof[1:]):
+        a, b, A, B = side.at(s0, o0), side.at(s1, o0), side.at(s0, o1), side.at(s1, o1)
+        M.quad((*A, z1), (*B, z1), (*b, z0), (*a, z0), 'awning')
+        M.quad((*a, z0 - 0.03), (*b, z0 - 0.03), (*B, z1 - 0.03), (*A, z1 - 0.03), 'awning')
+    for s, sg in ((s0, -1), (s1, 1)):
+        pts = [(*side.at(s, o), z) for o, z in prof] + [(*side.at(s, 0), zt - drop - val)]
+        M.poly(pts if sg > 0 else list(reversed(pts)), 'awning')
+
+
+def cream_panel(side, s0, s1, z0, z1, out):
+    a, b = side.at(s0, out), side.at(s1, out)
+    M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), 'cream')
+    c, d = side.at(s0, out - 0.06), side.at(s1, out - 0.06)
+    M.quad((*c, z1), (*d, z1), (*b, z1), (*a, z1), 'cream')
+    M.quad((*c, z0), (*a, z0), (*a, z1), (*c, z1), 'cream')
+    M.quad((*b, z0), (*d, z0), (*d, z1), (*b, z1), 'cream')
+
 
 
 def parapet(outline, rf, pz, mat_in='parapet', inset=0.3):
@@ -409,81 +433,105 @@ def parapet(outline, rf, pz, mat_in='parapet', inset=0.3):
         M.quad((*a, pz), (*b, pz), (*B, pz), (*A, pz), 'coping')
 
 
-def band_on(side, z0, z1, s0=0.0, s1=None):
-    s1 = side.L if s1 is None else s1
-    a, b = side.at(s0, 0.06), side.at(s1, 0.06)
-    M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), 'band')
-
-
-def awning(side, s0, s1, z, depth=1.6):
-    """A red awning over a door: a sloping top, a valance and two posts at its front corners."""
-    a, b, A, B = side.at(s0), side.at(s1), side.at(s0, depth), side.at(s1, depth)
-    top = [(*A, z - 0.45), (*B, z - 0.45), (*b, z), (*a, z)]
-    M.poly(top, 'awning')
-    M.poly([(x, y, zz - 0.04) for x, y, zz in reversed(top)], 'awning')
-    M.quad((*A, z - 0.75), (*B, z - 0.75), (*B, z - 0.45), (*A, z - 0.45), 'awning')
-    M.quad((*b, z - 0.45), (*B, z - 0.75), (*B, z - 0.45), (*b, z), 'awning')
-    M.quad((*A, z - 0.75), (*a, z - 0.45), (*a, z), (*A, z - 0.45), 'awning')
-    for p in (side.at(s0 + 0.1, depth - 0.1), side.at(s1 - 0.1, depth - 0.1)):
-        M.box(p.x - 0.05, p.x + 0.05, p.y - 0.05, p.y + 0.05, FL - 0.02, z - 0.75, 'post', skip=('T', 'B'))
-    M.box(min(a.x, b.x, A.x, B.x), max(a.x, b.x, A.x, B.x), min(a.y, b.y, A.y, B.y), max(a.y, b.y, A.y, B.y),
-          ZB, FL - 0.02, 'step', skip=('B',))
-
-
 # ---- 2. the walls: the main block (an L round the wing) and the lower wing ----------------------
-GRAND = Side((U0, VW), (U0, V0))     # the main block's end on Grand Avenue
-SOUTH = Side((U0, V0), (U1, V0))
+GRAND = Side((U0, VW), (U0, V0))     # the main room's end on Grand Avenue (s from the wing to the front corner)
+SOUTH = Side((U0, V0), (U1, V0))     # the car park side (s from the front corner)
 EAST = Side((U1, V0), (U1, V1))
 NORTH_E = Side((U1, V1), (UW, V1))   # the main block's north side, east of the wing
 WING_N = Side((UW, V1), (U0, V1))    # the wing's north side
 WING_W = Side((U0, V1), (U0, VW))    # the wing's end on Grand Avenue
-# the end on Grand Avenue: windows and the signs
+C = GRAND.L                          # the front corner, along GRAND
+# Grand Avenue: two dark-tinted punched windows (an OPEN sign in one) and the entry by the corner,
+# its glass door and narrow side lights in a maroon frame
 holes = []
-windows(GRAND, [(1.5, 4.5), (5.5, 8.5), (11.5, 14.5)], holes, FL + 0.9, FL + 2.6)
-clad(GRAND, PZ, holes)
-band_on(GRAND, FL + 5.3, FL + 5.55)
-board(GRAND, 1.4, 14.8, FL + 3.15, FL + 4.95)
-letters(GRAND, 8.1, 0.14, FL + 4.35, 'THAI GINGER', 0.13, 'letters_lit')
-letters(GRAND, 8.1, 0.14, FL + 3.6, 'RESTAURANT & BAR', 0.05, 'letters_lit')
-# the south side: the entrance near the Grand Avenue end under a red awning, the dining room's windows
+punched(GRAND, 4.0, 5.8, FL + 1.0, FL + 2.5, holes)
+punched(GRAND, 7.6, 9.4, FL + 1.0, FL + 2.5, holes)
+E0, E1 = C - 4.6, C - 2.0            # the entry: side light, door, side light
+holes.append((E0, E1, FL, FL + 2.6))
+door(GRAND, E0 + 0.45, E1 - 0.45, 'glass', glazed=True, frame='frame_m')
+glass_wall(GRAND, E0, E0 + 0.45, FL, FL + 2.25, step=0.45)
+glass_wall(GRAND, E1 - 0.45, E1, FL, FL + 2.25, step=0.45)
+glass_wall(GRAND, E0, E1, FL + 2.25, FL + 2.6, step=3.0)
+clad(GRAND, RF, holes)
+for (c0, c1, z0, z1) in ((E0 - 0.3, E0, FL, FL + 2.9), (E1, E1 + 0.3, FL, FL + 2.9), (E0 - 0.3, E1 + 0.3, FL + 2.6, FL + 2.9)):
+    a, b = GRAND.at(c0, 0.05), GRAND.at(c1, 0.05)
+    M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), 'maroon')                       # the maroon trim round it
+letters(GRAND, 8.5, -0.1, FL + 1.95, 'OPEN', 0.04, 'open_lit')                  # the neon OPEN sign
+for (c0, c1, z0, z1) in ((7.85, 9.15, FL + 1.6, FL + 1.64), (7.85, 9.15, FL + 2.26, FL + 2.3), (7.85, 7.89, FL + 1.6, FL + 2.3), (9.11, 9.15, FL + 1.6, FL + 2.3)):
+    a, b = GRAND.at(c0, -0.1), GRAND.at(c1, -0.1)
+    M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), 'open_blue')
+# the car park side: tinted windows along the main room, a plain back with a door
 holes = []
-windows(SOUTH, [(1.5, 5.5), (12.0, 16.0), (17.5, 21.5), (23.0, 27.0)], holes, FL + 0.9, FL + 2.6)
-door(SOUTH, 7.2, 9.2, 'glass', glazed=True)
-holes.append((7.2, 9.2, FL, FL + 2.25))
-clad(SOUTH, PZ, holes)
-band_on(SOUTH, FL + 5.3, FL + 5.55)
-awning(SOUTH, 6.4, 10.0, FL + 3.2)
-# the far end and the north side east of the wing: plain walls, a back door
+punched(SOUTH, 6.5, 8.3, FL + 1.0, FL + 2.5, holes)
+punched(SOUTH, 10.5, 12.3, FL + 1.0, FL + 2.5, holes)
+punched(SOUTH, 14.5, 16.3, FL + 1.0, FL + 2.5, holes)
+door(SOUTH, 26.0, 27.0, 'door')
+holes.append((26.0, 27.0, FL, FL + 2.25))
+VA = UB - U0                          # where the vault ends, along SOUTH
+clad(Side(SOUTH.a, SOUTH.at(VA)), RF, holes)
+clad(Side(SOUTH.at(VA), SOUTH.b), PZ, [(h[0] - VA, h[1] - VA, h[2], h[3]) for h in holes if h[0] >= VA])
+# the far end and the north side east of the wing
 door(EAST, 4.0, 5.0, 'door')
 clad(EAST, PZ, [(4.0, 5.0, FL, FL + 2.25)])
-band_on(EAST, FL + 5.3, FL + 5.55)
 holes = []
-windows(NORTH_E, [(4.0, 6.5), (9.0, 11.5)], holes, FL + 1.2, FL + 2.6)
+punched(NORTH_E, 4.0, 5.6, FL + 1.2, FL + 2.4, holes)
+punched(NORTH_E, 9.0, 10.6, FL + 1.2, FL + 2.4, holes)
 clad(NORTH_E, PZ, holes)
-band_on(NORTH_E, FL + 5.3, FL + 5.55)
-# the wing: its north side with the second entrance under a red awning, and its end on Grand Avenue
+# the wing: a side door under its own coral awning, near the Grand Avenue corner, and windows
 holes = []
-windows(WING_N, [(2.0, 5.0), (6.5, 9.5)], holes, FL + 0.9, FL + 2.6)
+punched(WING_N, 3.0, 4.8, FL + 1.0, FL + 2.5, holes)
+punched(WING_N, 7.0, 8.8, FL + 1.0, FL + 2.5, holes)
 door(WING_N, 11.8, 13.6, 'glass', glazed=True)
 holes.append((11.8, 13.6, FL, FL + 2.25))
 clad(WING_N, PW, holes)
-awning(WING_N, 11.1, 14.3, FL + 3.2)
+round_awning(WING_N, 11.2, 14.2, FL + 3.4, depth=1.1, drop=0.8)
 holes = []
-windows(WING_W, [(2.0, 5.0), (7.0, 10.0)], holes, FL + 0.9, FL + 2.6)
+punched(WING_W, 3.0, 4.8, FL + 1.0, FL + 2.5, holes)
+punched(WING_W, 7.0, 8.8, FL + 1.0, FL + 2.5, holes)
 clad(WING_W, PW, holes)
-# where the main block stands over the wing's roof
+# where the main block stands over the wing's roof, and the back's taller walls over the vault's edges
 wall(Vector((UW, V1)), Vector((UW, VW)), RW, PZ, 'wall')
-wall(Vector((UW, VW)), Vector((U0, VW)), RW, PZ, 'wall')
+wall(Vector((UW, VW)), Vector((U0, VW)), RW, RF, 'wall')
+wall(Vector((UW, VW)), Vector((UB, VW)), RF, PZ, 'wall')
+wall(Vector((UB, VW)), Vector((UB, V0)), RF, PZ, 'wall')
 
-# ---- 3. the flat roofs inside their parapets --------------------------------------------------------
-M.poly([(U0, V0, RF), (U1, V0, RF), (U1, VW, RF), (U0, VW, RF)], 'roof')
+# ---- 3. the coral awning round the front corner, with its cream signs ------------------------------
+ZA = FL + 3.5
+round_awning(GRAND, E0 - 1.6, C + 1.2, ZA)
+round_awning(SOUTH, -1.2, 4.2, ZA)
+cream_panel(GRAND, E0 - 1.3, C - 0.6, ZA - 1.3, ZA - 0.45, 1.26)
+letters(GRAND, (E0 - 1.3 + C - 0.6) / 2, 1.27, ZA - 0.78, 'THAI GINGER', 0.06, 'letters_red')
+letters(GRAND, (E0 - 1.3 + C - 0.6) / 2, 1.27, ZA - 1.13, 'A RESTAURANT & BAR', 0.022, 'letters_dark')
+cream_panel(SOUTH, 0.6, 3.8, ZA - 1.2, ZA - 0.82, 1.26)
+letters(SOUTH, 2.2, 1.27, ZA - 1.01, 'AUTHENTIC THAI CUISINE', 0.02, 'letters_dark')
+
+# ---- 4. the roofs: the barrel vault over the main room, the flat back and the wing -----------------
+N = 10
+PROF = [(V0 - 0.15 + (VW - V0 + 0.15) * k / N, RF + RISE * math.sin(math.pi * k / N)) for k in range(N + 1)]
+UV0, UV1 = U0 - 0.15, UB - 0.3
+for (v0, z0), (v1, z1) in zip(PROF, PROF[1:]):
+    M.quad((UV0, v0, z0), (UV1, v0, z0), (UV1, v1, z1), (UV0, v1, z1), 'vault')
+    M.quad((UV0, v1, z1 - 0.05), (UV1, v1, z1 - 0.05), (UV1, v0, z0 - 0.05), (UV0, v0, z0 - 0.05), 'vault')
+for u, sg in ((U0, -1), (UV1, 1)):    # the arched ends
+    pts = [(u, v, z) for v, z in PROF]
+    M.poly(pts if sg > 0 else list(reversed(pts)), 'wall')
+    M.poly(list(reversed(pts)) if sg > 0 else pts, 'wall')
+M.quad((UV0, PROF[0][0], RF - 0.2), (UV1, PROF[0][0], RF - 0.2), (UV1, PROF[0][0], RF), (UV0, PROF[0][0], RF), 'coping')   # its edge
+M.poly([(UV1, V0, RF), (UB, V0, RF), (UB, VW, RF), (UV1, VW, RF)], 'roof')
+for v in (-7.5, -3.0):                # units on the vault
+    k = (v - PROF[0][0]) / (VW - PROF[0][0]) * N
+    zt = RF + RISE * math.sin(math.pi * k / N)
+    M.box(-9.0, -7.2, v - 0.8, v + 0.8, zt - 0.2, zt + 0.8, 'unit', skip=('B',))
+M.poly([(UB, V0, RF), (U1, V0, RF), (U1, VW, RF), (UB, VW, RF)], 'roof')
 M.poly([(UW, VW, RF), (U1, VW, RF), (U1, V1, RF), (UW, V1, RF)], 'roof')
-parapet([(U0, V0), (U1, V0), (U1, V1), (UW, V1), (UW, VW), (U0, VW)], RF, PZ)
+parapet([(UB, V0), (U1, V0), (U1, V1), (UW, V1), (UW, VW), (UB, VW)], RF, PZ)
 M.poly([(U0, VW, RW), (UW, VW, RW), (UW, V1, RW), (U0, V1, RW)], 'roof')
 parapet([(U0, VW), (UW, VW), (UW, V1), (U0, V1)], RW, PW)
-for u, v, w, d, h in ((-6.0, -6.0, 2.2, 1.6, 1.0), (4.0, -2.0, 1.6, 1.6, 0.8), (9.0, 8.0, 2.4, 1.8, 1.0), (11.0, -9.0, 1.4, 1.4, 0.7)):
+for u, v, w, d, h in ((8.0, -6.0, 2.2, 1.6, 1.0), (12.0, 6.0, 2.4, 1.8, 1.0), (11.0, -10.0, 1.4, 1.4, 0.7)):
     M.box(u - w / 2, u + w / 2, v - d / 2, v + d / 2, RF, RF + h, 'unit', skip=('B',))
 M.box(-9.0, -7.6, 8.0, 9.4, RW, RW + 0.7, 'unit', skip=('B',))
+# the tall, narrow maroon pole box at the street edge of the car park (blank)
+M.box(-18.0, -17.6, -24.9, -24.3, FL - 1.0, FL + 4.2, 'maroon', skip=('B',))
 # ---- 4. into a Blender mesh, turned to the map: texture positions and painted light --------
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new('UVMap')
@@ -524,7 +572,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):

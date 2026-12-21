@@ -2,28 +2,31 @@
 
 ## Context
 
-Thai Ginger Restaurant & Bar is in a large single-storey building on the east side of South Grand Avenue. On the map the building was a plain box. Its OpenStreetMap outline is about 33 m by 28 m, turned about 33 degrees to the map, with one end facing Grand Avenue. The aerial view shows:
+Thai Ginger Restaurant & Bar is at 300 South Grand Avenue, in a single-storey building on the east side of the street. Its OpenStreetMap outline is about 33 m by 28 m, turned about 33 degrees to the map, with one end facing Grand Avenue and a lower part in its northern corner. The aerial view shows a pale roof with a few units and two red patches by the corners on Grand Avenue, with the car park to the south.
 
-- a pale flat roof with a few units;
-- a lower part in its northern corner, with its own parapet showing as a dark outline;
-- two red patches, one on each long side near the Grand Avenue end, like awnings over doors.
+The first model was read from the aerial view alone, with tan stucco, a flat roof and red boards. Written notes taken by hand from Street View pictures of July 2025 now describe it:
 
-No photo of the building could be fetched from the sites this project can reach. Its look is read from the aerial view, the outline and how restaurant buildings like it are usually built. The map names only Thai Ginger here, so the whole building is shown as Thai Ginger's.
+- grey textured stucco walls, with maroon trim round the entry;
+- a low barrel-vaulted (curved) roof in pale grey over the main room, with units on it, and a flat section at the back;
+- a coral-red fabric awning with a rounded top that wraps the front corner, with a cream panel on its front (Thai Ginger in red serif letters, "a Restaurant & Bar" small underneath in dark letters) and a small cream panel on its side reading "Authentic Thai Cuisine";
+- a glass door in a maroon frame with narrow side lights at the corner, and two dark-tinted punched windows on the street side, one with a neon OPEN sign;
+- a tall, narrow maroon pole box at the street edge of the car park, which looked blank.
 
 ## Decision
 
-- **True shape, built from a script.** `docs/painting/thai_ginger.py` builds the building in Blender, in its own frame, turned to the map. It builds:
-  - the main block, an L shape, with walls up to a 6.6 m parapet, and the lower wing in its northern corner up to 4.4 m, each with a pale flat roof, roof units and a coping;
-  - warm tan stucco walls over a darker foot, with a terracotta trim line and a terracotta band under the main parapet;
-  - on the end facing Grand Avenue, THAI GINGER in big gold letters and RESTAURANT & BAR under it, on a red board, over a row of windows;
-  - the two entrances where the aerial view shows the red patches: glass doors under red awnings on posts, with concrete steps, one on the south side and one on the wing's north side;
-  - windows along the dining rooms, a few on the north side, a plain far end and a back door.
+- **Matched to the notes.** `docs/painting/thai_ginger.py` keeps the true shape and builds:
+  - grey stucco walls throughout (the tan, the darker foot, the terracotta band and the red boards are gone);
+  - the main room under a low barrel vault, curving across its width and rising about 1.4 m, with arched ends and two units on top, and the flat roof with its parapet over the back and the northern corner's lower part, as before;
+  - the entry by the front corner on Grand Avenue: a glass door with narrow side lights in a maroon frame, inside a maroon surround;
+  - the coral awning with its rounded top, wrapping the corner from the entry round onto the car park side, with the cream panel and its lettering on the front and the small cream panel on the side;
+  - dark-tinted punched windows: two on Grand Avenue, one with a lit OPEN sign in red with a blue border, and more along the car park side, the north side and the lower part;
+  - a second, smaller coral awning over the side door of the lower part, where the aerial view shows the other red patch;
+  - the blank maroon pole box at the car park's street edge.
 
-  It's about 1,000 triangles.
-- **The sign lights up after dark.** It uses the map's lamp material. Some windows stay dark at night, chosen with a fixed seed.
-- **Plain block letters**, as on the other built signs (decisions 0113, 0136). The restaurant's own logo isn't copied.
+  It's about 1,300 triangles.
+- **Plain block letters** for the signs (decisions 0113, 0136); THAI GINGER is in block capitals rather than serif. THAI GINGER and the OPEN sign light up after dark.
 
 ## Consequences
 
-- The building now reads as a restaurant with its name facing Grand Avenue and clear front doors, instead of a grey box.
-- Without a photo, these are estimates: the colours, the heights, the doors, windows and awnings, and the sign. If photos turn up, the script can be changed and run again.
+- The restaurant now reads as the real one from Grand Avenue: a grey building with a curved roof and the coral awning round its corner, the cream sign on the awning and the OPEN sign in the window.
+- Still estimates: the vault's height and how far back it runs, which way it curves, the heights of the walls, and where the windows and the side door are. The second awning is read from the aerial view, not the notes.
