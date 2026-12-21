@@ -357,6 +357,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Columbia Bank', model: 'models/landmarks/columbia_bank_bishop.glb', x: 383.03, z: 1966.68, rotationDegrees: 0 },
   { name: 'Gypsy Java', model: 'models/landmarks/gypsy_java.glb', x: 872.58, z: 1751.7, rotationDegrees: 0 },
   { note: 'Rancho Viejo', model: 'models/landmarks/rancho_viejo.glb', x: -383.36, z: 208.24, rotationDegrees: 0 },
+  { note: 'Red Bento, in a row of shops on NE Stadium Way', model: 'models/landmarks/red_bento_strip.glb', x: 388.55, z: -850.79, rotationDegrees: 0 },
   { note: 'Regional Theatre of the Palouse', model: 'models/landmarks/regional_theatre_palouse.glb', x: -317.22, z: 99.7, rotationDegrees: 0 },
   { note: 'Rico\'s', model: 'models/landmarks/ricos.glb', x: -319.54, z: 116.92, rotationDegrees: 0 },
   { note: 'Saunders Interiors', model: 'models/landmarks/saunders_interiors.glb', x: -287.92, z: 177.45, rotationDegrees: 0 },
