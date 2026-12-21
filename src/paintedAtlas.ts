@@ -74,7 +74,8 @@ export function paintAtlas(pictures: readonly CanvasImageSource[], height: numbe
  * atlas picture replaces its flat colour, and where it is marked with a tile of the shared sheet,
  * that tile repeats over its colour. Unmarked buildings never read either.
  * After dark the painted glass (teal-blue in the pictures, or the sheet's glass tile) glows a
- * warm amber, and corners marked LAMP (light bulbs, lanterns) glow brightly.
+ * warm amber, and corners marked LAMP (light bulbs, lanterns, lit signs) glow brightly: warm, or in
+ * their own colour where it is a strong one.
  */
 export function showPaintedSurfaces(material: THREE.Material, atlas: THREE.Texture, sheet: THREE.Texture): void {
   const uniform = { value: atlas };
@@ -101,7 +102,9 @@ if (vPainted > ${(SWATCH_BASE - 0.5).toFixed(1)}) {${swatchShader()}
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 // Warm light from inside, a little uneven, like lamplight behind the panes.
 totalEmissiveRadiance += paintedGlass * uPaintedNight * vec3(1.0, 0.7, 0.38) * (0.35 + 0.5 * picture.g);
-// Bulbs and lanterns: bright and warm.
-totalEmissiveRadiance += paintedLamp * uPaintedNight * vec3(1.0, 0.8, 0.45) * 1.3;`);
+// Bulbs and lanterns: bright and warm. A strongly coloured lit sign (red, blue) glows in its own colour.
+float lampTop = max(max(diffuseColor.r, diffuseColor.g), max(diffuseColor.b, 0.001));
+float lampSaturation = (lampTop - min(min(diffuseColor.r, diffuseColor.g), diffuseColor.b)) / lampTop;
+totalEmissiveRadiance += paintedLamp * uPaintedNight * mix(vec3(1.0, 0.8, 0.45), diffuseColor.rgb / lampTop, lampSaturation * lampSaturation) * 1.3;`);
   });
 }
