@@ -2,15 +2,15 @@
 # shape, painted in the storybook style.
 #
 # Its outline is OpenStreetMap's: about 25 m by 19 m, turned about 35 degrees to the map, its front
-# end facing Merman Drive across a concrete patio and its parking lot along the north-east side. Its
-# look is read from the aerial view and the outline (no photo of it could be fetched from the sites
-# this project can reach, so the colours and the signs are estimates, as decision 0164 says):
-#   - a white flat roof in two parts, with units, inside a parapet;
-#   - a dark green band round the top, which the aerial view shows along the north-west end;
-#   - warm grey board walls over a dark stone foot, with dark green trim;
-#   - double glass doors between big windows on the front, and a side door on the parking lot;
-#   - a concrete patio in front with two picnic tables;
-#   - THE LAND in gold letters on dark wooden boards over the doors, lit after dark.
+# end facing Merman Drive and its parking lot along the north-east side. Its look follows street-level
+# notes taken by hand from Street View pictures of July 2025 (decision 0164):
+#   - tan split-face concrete block walls, with block pilasters dividing the front;
+#   - a flat roof inside a deep mansard band of blue-grey shingle siding, with small black gooseneck
+#     lamps over it;
+#   - small dark punched windows and one grey steel door on the Merman Drive side, with the address
+#     above it and a ramp with steel handrails along the front; no sign on the building;
+#   - the pole sign by the sidewalk: THE in small gold capitals stacked upright and LAND in marquee
+#     bulb letters on a black box, over a white reader board reading OPEN DAILY AT 1100.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The building is built in its own frame (u along
@@ -58,24 +58,30 @@ def ground_l(u, v):
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
 MATS = {  # key: (tile, colour)
-    'wall': ('siding', (0.62, 0.58, 0.5)),            # the warm grey board walls
-    'wainscot': ('stone', (0.3, 0.27, 0.24)),         # the dark stone foot
-    'trim': ('wood', (0.04, 0.12, 0.07)),             # the dark green trim
-    'coping': ('trim', (0.8, 0.78, 0.74)),            # the sills and the parapet's coping
-    'band': ('trim', (0.04, 0.14, 0.08)),             # the green band round the top, which the aerial view shows
-    'parapet': ('stone', (0.66, 0.64, 0.6)),
+    'wall': ('stone', (0.58, 0.47, 0.31)),              # the tan split-face concrete block
+    'pilaster': ('stone', (0.54, 0.44, 0.3)),         # the block pilasters dividing the front
+    'wainscot': ('stone', (0.48, 0.4, 0.28)),        # the lowest courses
+    'trim': ('trim', (0.36, 0.31, 0.23)),             # a darker course over them
+    'mansard': ('shingle', (0.22, 0.26, 0.3)),        # the deep band of blue-grey shingle siding
+    'soffit': ('trim', (0.55, 0.53, 0.5)),
+    'coping': ('trim', (0.3, 0.31, 0.32)),            # the band's edges and the parapet's coping
+    'parapet': ('stone', (0.5, 0.49, 0.46)),
     'roof': ('flat_roof', (0.8, 0.8, 0.78)),          # the white flat roof
     'seam': ('flat_roof', (0.6, 0.6, 0.58)),
     'unit': ('iron', (0.55, 0.55, 0.55)),
-    'frame': ('wood', (0.04, 0.12, 0.07)),
-    'door': ('wood', (0.22, 0.12, 0.06)),
-    'board': ('wood', (0.16, 0.08, 0.04)),            # the dark wooden sign board
-    'step': ('stone', (0.6, 0.59, 0.55)),
-    'table': ('wood', (0.36, 0.2, 0.1)),              # the picnic tables on the front patio
+    'frame': ('iron', (0.05, 0.05, 0.05)),            # the dark window frames
+    'door': ('iron', (0.42, 0.43, 0.44)),             # the grey steel doors
+    'addr': ('trim', (0.62, 0.55, 0.42)),             # the faint address numbers
+    'rail': ('iron', (0.04, 0.04, 0.04)),             # the handrails and the gooseneck lamps
+    'step': ('stone', (0.6, 0.59, 0.55)),             # the concrete ramp
+    'signbox': ('iron', (0.02, 0.02, 0.02)),          # the pole sign's black box and pole
+    'reader': ('trim', (0.9, 0.9, 0.88)),             # its white reader board
+    'ink': ('trim', (0.02, 0.02, 0.02)),              # the reader board's black letters
     'lamp': ('lamp', (1.0, 0.9, 0.65)),
-    'letters_lit': ('lamp', (1.0, 0.86, 0.55)),       # warm gold letters, lit after dark
-    'glass': ('glass', GLASS),
-    'glass_dark': ('glass', (0.035, 0.09, 0.11)),
+    'letters_lit': ('lamp', (1.0, 0.8, 0.35)),        # THE in gold, lit after dark
+    'bulbs': ('lamp', (1.0, 0.6, 0.15)),              # LAND's gold-orange marquee bulbs
+    'glass': ('glass', (0.03, 0.08, 0.1)),            # small dark windows
+    'glass_dark': ('glass', (0.02, 0.05, 0.06)),
 }
 # ---- the mesh builder (in the hall's own frame) -------------------------------------------
 class Mesh:
@@ -270,6 +276,10 @@ FONT = {
     'U': ['X...X', 'X...X', 'X...X', 'X...X', 'X...X', 'X...X', '.XXX.'],
     'V': ['X...X', 'X...X', 'X...X', 'X...X', '.X.X.', '.X.X.', '..X..'],
     'W': ['X...X', 'X...X', 'X...X', 'X.X.X', 'X.X.X', 'XX.XX', 'X...X'],
+    '0': ['.XXX.', 'X...X', 'X..XX', 'X.X.X', 'XX..X', 'X...X', '.XXX.'],
+    '1': ['..X..', '.XX..', '..X..', '..X..', '..X..', '..X..', '.XXX.'],
+    '2': ['.XXX.', 'X...X', '....X', '...X.', '..X..', '.X...', 'XXXXX'],
+    '5': ['XXXXX', 'X....', 'XXXX.', '....X', '....X', 'X...X', '.XXX.'],
     'Y': ['X...X', 'X...X', '.X.X.', '..X..', '..X..', '..X..', '..X..'],
 }
 
@@ -394,60 +404,122 @@ def barge(u, pts, face):
 
 # ---- 2. the walls -----------------------------------------------------------------------------
 SW = Side((U0, V0), (U1, V0))        # towards Tin Tan Tacos
-FRONT = Side((U1, V0), (U1, V1))     # facing Merman Drive, on the patio
+FRONT = Side((U1, V0), (U1, V1))     # facing Merman Drive
 NE = Side((U1, V1), (U0, V1))        # on the parking lot
 BACK = Side((U0, V1), (U0, V0))      # the north-west end
-# the front: double glass doors between big windows
+MZ0 = FL + 3.1            # the foot of the mansard band round the top
+MO = 0.55                 # how far the band stands out at its foot
+# Merman Drive: block pilasters dividing the front into bays, a small dark punched window in each,
+# and one grey steel door with faint address numbers above it
+NB = 6
+bay = FRONT.L / NB
 holes = []
-windows(FRONT, [(1.6, 6.4), (12.6, 17.4)], holes, FL + 0.7, FL + 2.6)
-door(FRONT, 8.0, 11.0, 'glass', glazed=True)
-holes.append((8.0, 11.0, FL, FL + 2.4))
-clad(FRONT, PZ, holes)
-# the parking side: windows and a side door
+for k in range(NB):
+    c = bay * (k + 0.5)
+    if k == 4:
+        door(FRONT, c - 0.5, c + 0.5, 'door')
+        holes.append((c - 0.5, c + 0.5, FL, FL + 2.25))
+        letters(FRONT, c, 0.012, FL + 2.55, '1525', 0.03, 'addr')
+    else:
+        windows(FRONT, [(c - 0.45, c + 0.45)], holes, FL + 1.4, FL + 2.2)
+clad(FRONT, MZ0 + 0.1, holes)
+for k in range(NB + 1):
+    pier(FRONT, min(max(bay * k, 0.25), FRONT.L - 0.25), 0.5, 0.14, ZB, MZ0, 'pilaster')
+# the ramp up to the door along the front, with steel handrails
+DS = bay * 4.5            # the door's middle
+RW = 1.4                  # the ramp's width
+LZ = FL - 0.02            # the landing, at the floor
+L0, L1 = DS - 0.9, DS + 0.9
+R0 = L0 - 5.5             # the ramp's foot
+RZ0 = ground_l(U1 + RW / 2, V0 + R0) + 0.03
+
+
+def deck(s0, s1, z0, z1):
+    a, b, c, d = FRONT.at(s0, 0), FRONT.at(s1, 0), FRONT.at(s1, RW), FRONT.at(s0, RW)
+    M.quad((*a, z0), (*d, z0), (*c, z1), (*b, z1), 'step')
+    wall(d, c, ZB, max(z0, z1), 'step')
+
+
+deck(L0, L1, LZ, LZ)
+wall(FRONT.at(L1, RW), FRONT.at(L1, 0), ZB, LZ, 'step')
+deck(R0, L0, RZ0, LZ)
+for o in (RW - 0.06,):
+    for s0, s1, z0, z1 in ((R0, L0, RZ0, LZ), (L0, L1, LZ, LZ)):
+        a, b = FRONT.at(s0, o), FRONT.at(s1, o)
+        M.quad((*a, z0 + 0.86), (*b, z1 + 0.86), (*b, z1 + 0.92), (*a, z0 + 0.92), 'rail')
+        M.quad((*b, z1 + 0.86), (*a, z0 + 0.86), (*a, z0 + 0.92), (*b, z1 + 0.92), 'rail')
+    for s in (R0 + 0.05, R0 + 2.0, R0 + 3.8, L0, L1 - 0.05):
+        p = FRONT.at(s, o)
+        z = RZ0 + (LZ - RZ0) * min(max((s - R0) / (L0 - R0), 0), 1)
+        M.box(p.x - 0.03, p.x + 0.03, p.y - 0.03, p.y + 0.03, z - 0.05, z + 0.92, 'rail', skip=('B',))
+# the parking side, the side towards Tin Tan Tacos and the back: small punched windows, steel doors
 holes = []
-windows(NE, [(1.5, 4.5), (6.0, 9.0), (15.0, 18.0), (19.5, 22.5)], holes, FL + 1.0, FL + 2.5)
-door(NE, 11.0, 12.6, 'glass', glazed=True)
-holes.append((11.0, 12.6, FL, FL + 2.3))
-clad(NE, PZ, holes)
+windows(NE, [(2.5, 3.4), (6.5, 7.4), (15.5, 16.4), (19.5, 20.4)], holes, FL + 1.4, FL + 2.2)
+door(NE, 11.0, 12.0, 'door')
+holes.append((11.0, 12.0, FL, FL + 2.25))
+clad(NE, MZ0 + 0.1, holes)
 holes = []
-windows(SW, [(8.0, 10.4), (14.0, 16.4), (19.0, 21.4)], holes, FL + 1.2, FL + 2.4)
-clad(SW, PZ, holes)
-door(BACK, 13.0, 14.2, 'door')
-holes = [(13.0, 14.2, FL, FL + 2.2)]
-clad(BACK, PZ, holes)
-# the green band round the top
-for side in (SW, FRONT, NE, BACK):
-    a, b = side.at(-0.1, 0.08), side.at(side.L + 0.1, 0.08)
-    M.quad((*a, PZ - 0.7), (*b, PZ - 0.7), (*b, PZ), (*a, PZ), 'band')
-    M.quad((*side.at(-0.1, 0), PZ - 0.7), (*side.at(side.L + 0.1, 0), PZ - 0.7),
-           (*b, PZ - 0.7), (*a, PZ - 0.7), 'band')
-# the sign on the front, over the doors, and one on the parking side
-board(FRONT, 6.8, 12.2, FL + 2.75, FL + 3.75, out=0.18)
-letters(FRONT, 9.5, 0.2, FL + 3.25, 'THE LAND', 0.08, 'letters_lit')
-board(NE, 9.6, 14.0, FL + 2.75, FL + 3.55, out=0.18)
-letters(NE, 11.8, 0.2, FL + 3.15, 'THE LAND', 0.062, 'letters_lit')
-for s in (7.6, 11.4):
-    p = FRONT.at(s, 0.15)
-    M.box(p.x - 0.12, p.x + 0.12, p.y - 0.12, p.y + 0.12, FL + 2.2, FL + 2.5, 'lamp', skip=())
+windows(SW, [(8.5, 9.4), (14.5, 15.4), (19.5, 20.4)], holes, FL + 1.4, FL + 2.2)
+clad(SW, MZ0 + 0.1, holes)
+door(BACK, 13.0, 14.0, 'door')
+clad(BACK, MZ0 + 0.1, [(13.0, 14.0, FL, FL + 2.25)])
 
-# ---- 3. the patio in front, with picnic tables -----------------------------------------------------
-M.box(U1, U1 + 6.0, V0 + 1.0, V1 - 1.0, ZB, FL - 0.02, 'step', skip=('B', 'W'))
+# ---- 3. the deep mansard band of blue-grey shingles all round the top, with gooseneck lamps over it ----
+ring = [(U0, V0), (U1, V0), (U1, V1), (U0, V1)]
+out_ring = [(U0 - MO, V0 - MO), (U1 + MO, V0 - MO), (U1 + MO, V1 + MO), (U0 - MO, V1 + MO)]
+for k in range(4):
+    a, b = ring[k], ring[(k + 1) % 4]
+    A, B = out_ring[k], out_ring[(k + 1) % 4]
+    M.quad((*A, MZ0), (*B, MZ0), (*b, PZ), (*a, PZ), 'mansard')
+    M.quad((*a, MZ0), (*b, MZ0), (*B, MZ0), (*A, MZ0), 'soffit')
+    M.quad((*A, MZ0 - 0.1), (*B, MZ0 - 0.1), (*B, MZ0), (*A, MZ0), 'coping')
+for side, ss in ((FRONT, [bay * (k + 0.5) for k in range(NB)]), (NE, [2.95, 6.95, 11.5, 15.95, 19.95])):
+    for s in ss:                                   # little black goosenecks reaching out over the band
+        p, q = side.at(s, -0.05), side.at(s, MO + 0.35)
+        lo, hi = Vector((min(p.x, q.x), min(p.y, q.y))), Vector((max(p.x, q.x), max(p.y, q.y)))
+        w = Vector((0.03, 0.03))
+        M.box(p.x - 0.03, p.x + 0.03, p.y - 0.03, p.y + 0.03, PZ - 0.05, PZ + 0.45, 'rail', skip=('B',))
+        M.box(lo.x - 0.03, hi.x + 0.03, lo.y - 0.03, hi.y + 0.03, PZ + 0.39, PZ + 0.45, 'rail', skip=())
+        M.box(q.x - 0.1, q.x + 0.1, q.y - 0.1, q.y + 0.1, PZ + 0.25, PZ + 0.39, 'lamp', skip=())
+
+# ---- 3b. the pole sign by the Merman Drive sidewalk --------------------------------------------------
+PU, PV = U1 + 10.5, V0 + 2.5
+gz = ground_l(PU, PV)
+M.box(PU - 0.11, PU + 0.11, PV - 0.11, PV + 0.11, gz - 0.5, gz + 4.4, 'signbox', skip=('B',))   # one black steel pole
+SZ0, SZ1 = gz + 3.0, gz + 4.5        # the black box
+HW, HD = 1.45, 0.2
+M.box(PU - HD, PU + HD, PV - HW, PV + HW, SZ0, SZ1, 'signbox', skip=())
+RZ1 = SZ0 - 0.08                     # the white reader board under it
+M.box(PU - 0.14, PU + 0.14, PV - HW + 0.05, PV + HW - 0.05, RZ1 - 0.62, RZ1, 'reader', skip=())
 
 
-def picnic(u, v):
-    z = FL
-    M.box(u - 0.9, u + 0.9, v - 0.35, v + 0.35, z + 0.7, z + 0.76, 'table', skip=())
-    for dv in (-0.65, 0.65):
-        M.box(u - 0.9, u + 0.9, v + dv - 0.13, v + dv + 0.13, z + 0.42, z + 0.47, 'table', skip=())
-    for du in (-0.7, 0.7):
-        M.box(u + du - 0.05, u + du + 0.05, v - 0.75, v + 0.75, z, z + 0.42, 'table', skip=('B',))
-        M.box(u + du - 0.05, u + du + 0.05, v - 0.08, v + 0.08, z + 0.42, z + 0.7, 'table', skip=('B',))
+def bulbs(side, s_mid, out, z_mid, text, U, mat):
+    """Marquee letters, each pixel a little light bulb."""
+    st = s_mid - U * (6 * len(text) - 1) / 2
+    for ch in text:
+        for r, line in enumerate(FONT[ch]):
+            for c, x in enumerate(line):
+                if x == 'X':
+                    s = st + (c + 0.5) * U
+                    z = z_mid + (3 - r) * U
+                    a, b = side.at(s - 0.36 * U, out), side.at(s + 0.36 * U, out)
+                    M.quad((*a, z - 0.36 * U), (*b, z - 0.36 * U), (*b, z + 0.36 * U), (*a, z + 0.36 * U), mat)
+        st += 6 * U
 
 
-for v in (-5.5, 4.5):
-    picnic(U1 + 3.2, v)
+for face in (1, -1):
+    if face > 0:
+        side = Side((PU + HD, PV - HW), (PU + HD, PV + HW))
+        rside = Side((PU + 0.14, PV - HW), (PU + 0.14, PV + HW))
+    else:
+        side = Side((PU - HD, PV + HW), (PU - HD, PV - HW))
+        rside = Side((PU - 0.14, PV + HW), (PU - 0.14, PV - HW))
+    for k, ch in enumerate('THE'):              # THE in small gold capitals stacked upright on the left
+        letters(side, 0.42, 0.01, SZ1 - 0.32 - k * 0.36, ch, 0.04, 'letters_lit')
+    bulbs(side, 1.75, 0.01, (SZ0 + SZ1) / 2, 'LAND', 0.09, 'bulbs')
+    letters(rside, HW, 0.01, RZ1 - 0.31, 'OPEN DAILY AT 1100', 0.021, 'ink')
 
-# ---- 4. the white flat roof, in two parts, inside its parapet ---------------------------------------
+# ---- 4. the white flat roof, in two parts, inside the mansard band ---------------------------------------
 IN = 0.3
 inner = [(U0 + IN, V0 + IN), (U1 - IN, V0 + IN), (U1 - IN, V1 - IN), (U0 + IN, V1 - IN)]
 outer = [(U0, V0), (U1, V0), (U1, V1), (U0, V1)]
@@ -474,7 +546,7 @@ for pts, mat in M.faces:
 bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.002)
 bm.normal_update()
 TILE = {'brick': (2.7, 2.88), 'stone': (3.0, 1.5), 'trim': (3.0, 3.0), 'slate': (2.4, 2.4),
-        'flat_roof': (6.0, 6.0), 'glass': (2.0, 2.0), 'iron': (2.0, 2.0), 'wood': (1.6, 1.6), 'siding': (2.4, 2.4)}
+        'flat_roof': (6.0, 6.0), 'shingle': (2.4, 2.4), 'glass': (2.0, 2.0), 'iron': (2.0, 2.0), 'wood': (1.6, 1.6), 'siding': (2.4, 2.4)}
 for f in bm.faces:
     tile = MATS[keys[f.material_index]][0]
     if tile not in TILE:
@@ -500,7 +572,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):
