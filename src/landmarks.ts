@@ -341,6 +341,7 @@ export const LANDMARKS: Landmark[] = [
   { note: 'Saunders Interiors', model: 'models/landmarks/saunders_interiors.glb', x: -287.92, z: 177.45, rotationDegrees: 0 },
   { note: 'Shiki Sushi, on the corner of Grand and Main', model: 'models/landmarks/shiki_corner.glb', x: -335.21, z: 119.21, rotationDegrees: 0 },
   { note: 'Sims Glass', model: 'models/landmarks/sims_glass.glb', x: -434.75, z: 207.27, rotationDegrees: 0 },
+  { note: 'Sunshine North Laundromat', model: 'models/landmarks/sunshine_laundromat.glb', x: 107.55, z: -515.95, rotationDegrees: 0 },
   { note: 'House on State Street', model: 'models/landmarks/state_street_house.glb', x: -458.58, z: 131.1, rotationDegrees: 0 },
   { note: 'Glassphemy, on Kamiaken by Paradise', model: 'models/landmarks/kamiaken_paradise_shops.glb', x: -247.49, z: 200.31, rotationDegrees: 0 },
   { name: 'Hinrichs Trading Company', model: 'models/landmarks/hinrichs_trading.glb', x: -247.05, z: 215.38, rotationDegrees: 0 },
