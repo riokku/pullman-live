@@ -281,6 +281,7 @@ export const LANDMARKS: Landmark[] = [
   { note: 'Bridgeway Centre, west part (Identity Salon)', model: 'models/landmarks/bridgeway_centre_west.glb', x: -161.92, z: 116.56, rotationDegrees: 0 },
   { note: 'Brused Books', model: 'models/landmarks/brused_books.glb', x: -269.48, z: 182.87, rotationDegrees: 0 },
   { note: 'Cordova Theatre', model: 'models/landmarks/cordova_theatre.glb', x: -362.8, z: 76.68, rotationDegrees: 0 },
+  { note: 'Cougar Country', model: 'models/landmarks/cougar_country.glb', x: 136.3, z: -549.65, rotationDegrees: 0 },
   { note: 'Creative Image Portrait Design', model: 'models/landmarks/creative_image_studio.glb', x: -305.25, z: 126.75, rotationDegrees: 0 },
   { note: 'DREGS, Pups & Cups and Helen\'s Rental', model: 'models/landmarks/dregs_block.glb', x: -249.96, z: 106.7, rotationDegrees: 0 },
   { note: 'Etsi Bravo', model: 'models/landmarks/etsi_bravo_corner.glb', x: -329, z: 166.56, rotationDegrees: 0 },
