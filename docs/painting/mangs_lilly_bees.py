@@ -2,15 +2,19 @@
 # Live (decision 0158): its true shape, painted in the storybook style.
 #
 # Its outline is OpenStreetMap's: about 36 m by 23 m, its long south side on East Main Street, its
-# back to the river. Its look is read from the aerial view and the outline (no photo of it could be
-# fetched from the sites this project can reach, so the colours and the signs are estimates, as
-# decision 0158 says):
-#   - a pale flat roof inside a low parapet, with roof units, and a lower strip along the street,
-#     like a canopy over the shop fronts;
-#   - tan brick walls over a dark foot, with a stone band under the parapet;
-#   - two shop fronts on East Main Street under a long dark green canopy: Mang's Sushi in the west
-#     half and Lilly Bee's in the east half, each with its name on a board above, lit after dark;
-#   - windows along the west side, and a plain back with doors.
+# west end on Spring Street, its back to the river. Its look is matched to written street-level
+# notes taken from Street View pictures of July 2025:
+#   - red brick under full glass shop fronts, "400" in grey on the corner pier;
+#   - the corner shop's upper wall painted grey-blue, round the corner onto Spring Street, and the
+#     rest painted white with two square diamond-lattice vents;
+#   - a flat white metal canopy along the whole front with a slate-blue band and a thin teal edge,
+#     hung on diagonal rods, with lamps under it;
+#   - Lilly Bee's recessed glass door at the left of its windows, "LILY BEE'S" (one l, as on the
+#     glass) in gold with a small bee, and a black A-frame with "LB" on the pavement;
+#   - a flat roof behind a plain parapet.
+# In July 2025 the corner shop was still Thomas Hammer Coffee, now closed. Mang's Sushi's sign
+# wasn't up yet, so "MANG'S SUSHI" in plain white letters where the old name was is a guess, as
+# are the back wall and the roof units (decision 0158).
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The block is built in its own frame (u along East
@@ -58,24 +62,33 @@ def ground_l(u, v):
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
 MATS = {  # key: (tile, colour)
-    'wall': ('brick', (0.62, 0.44, 0.3)),             # the tan brick
-    'wainscot': ('stone', (0.3, 0.28, 0.26)),         # the dark foot
+    'brick': ('brick', (0.42, 0.13, 0.09)),           # the red brick under the shop windows, and the back
+    'white': ('stone', (0.86, 0.85, 0.82)),           # the upper wall, painted white (peeling in places)
+    'blue': ('stone', (0.26, 0.33, 0.42)),            # the corner shop's grey-blue paint
+    'wall': ('stone', (0.86, 0.85, 0.82)),            # the reveals round the windows and doors
+    'wainscot': ('stone', (0.3, 0.28, 0.26)),
     'trim': ('trim', (0.22, 0.2, 0.18)),
-    'band': ('stone', (0.74, 0.7, 0.62)),             # the stone band
     'coping': ('trim', (0.8, 0.78, 0.74)),
-    'parapet': ('brick', (0.56, 0.4, 0.28)),
+    'parapet': ('stone', (0.7, 0.69, 0.66)),
     'roof': ('flat_roof', (0.72, 0.72, 0.7)),         # the pale flat roof
-    'canopy': ('trim', (0.05, 0.18, 0.1)),            # the dark green canopy
-    'soffit': ('trim', (0.6, 0.6, 0.58)),
+    'canopy': ('trim', (0.88, 0.88, 0.86)),           # the white metal canopy
+    'slate': ('trim', (0.16, 0.22, 0.32)),            # its slate-blue band
+    'teal': ('trim', (0.05, 0.4, 0.38)),              # and the thin teal edge
+    'rod': ('iron', (0.15, 0.15, 0.16)),
+    'recess': ('stone', (0.7, 0.68, 0.64)),
+    'vent': ('trim', (0.78, 0.77, 0.74)),             # the diamond-lattice vents
+    'vent_dark': ('trim', (0.2, 0.2, 0.2)),
     'unit': ('iron', (0.55, 0.55, 0.55)),
     'frame': ('iron', (0.12, 0.12, 0.13)),
     'door': ('iron', (0.3, 0.3, 0.32)),
-    'board_red': ('trim', (0.4, 0.03, 0.03)),         # Mang's board
-    'board': ('trim', (0.1, 0.06, 0.12)),             # Lilly Bee's board, a deep plum
+    'numbers': ('trim', (0.45, 0.45, 0.46)),          # 400 in grey on the corner pier
+    'numbers_w': ('trim', (0.9, 0.9, 0.88)),
+    'gold': ('trim', (0.85, 0.62, 0.18)),             # Lily Bee's in gold on the glass
+    'bee': ('trim', (0.95, 0.75, 0.1)),
+    'ink': ('trim', (0.02, 0.02, 0.02)),
     'step': ('stone', (0.55, 0.54, 0.5)),
     'lamp': ('lamp', (1.0, 0.9, 0.65)),
     'letters_lit': ('lamp', (1.0, 0.97, 0.88)),
-    'letters_gold': ('lamp', (1.0, 0.82, 0.35)),
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),
 }
@@ -248,6 +261,8 @@ def door(side, s0, s1, mat, glazed=False):
 
 # ---- the lettering: square block capitals ---------------------------------------------------
 FONT = {
+    '4': ['...X.', '..XX.', '.X.X.', 'X..X.', 'XXXXX', '...X.', '...X.'],
+    '0': ['.XXX.', 'X...X', 'X..XX', 'X.X.X', 'XX..X', 'X...X', '.XXX.'],
     'B': ['XXXX.', 'X...X', 'X...X', 'XXXX.', 'X...X', 'X...X', 'XXXX.'],
     'F': ['XXXXX', 'X....', 'X....', 'XXXX.', 'X....', 'X....', 'X....'],
     'K': ['X...X', 'X..X.', 'X.X..', 'XX...', 'X.X..', 'X..X.', 'X...X'],
@@ -396,51 +411,109 @@ def barge(u, pts, face):
         M.quad((u, va, za - 0.24), (u, vb, zb - 0.24), (u, vb, zb), (u, va, za), 'trim')
 
 
-# ---- 2. the walls -----------------------------------------------------------------------------
+# ---- 2. the walls: full glass shop fronts over red brick, the upper wall painted ----------------
 FRONT = Side((U0, V0), (U1, V0))     # on East Main Street
 EAST = Side((U1, V0), (U1, V1))
 BACK = Side((U1, V1), (U0, V1))      # towards the river
-WEST = Side((U0, V1), (U0, V0))
+WEST = Side((U0, V1), (U0, V0))      # on Spring Street: the corner shop's side
+GZ = FL + 0.6                        # the top of the brick under the shop windows
+TZ = FL + 2.95                       # the top of the glass
+SPLIT = 17.9                         # where the corner shop (Mang's, once the coffee shop) meets Lilly Bee's
+
+
+def holed_by(side, z0, z1, holes, matfn):
+    """A wall from z0 to z1 round its openings, painted by where along the side each piece is."""
+    edges = sorted({0.0, side.L} | {h[0] for h in holes} | {h[1] for h in holes} | {SPLIT if side is FRONT else 0.0})
+    for s0, s1 in zip(edges, edges[1:]):
+        spans = [(z0, z1)]
+        for h in holes:
+            if h[0] <= s0 + 1e-6 and h[1] >= s1 - 1e-6:
+                new = []
+                for a, b in spans:
+                    if h[3] <= a or h[2] >= b:
+                        new.append((a, b))
+                        continue
+                    if h[2] > a:
+                        new.append((a, h[2]))
+                    if h[3] < b:
+                        new.append((h[3], b))
+                spans = new
+        for a, b in spans:
+            wall(side.at(s0), side.at(s1), a, b, matfn((s0 + s1) / 2))
+
+
+front_paint = lambda s: 'blue' if s < SPLIT else 'white'
+# the front: the corner shop's glass front with its door, the pier between, Lilly Bee's glass front
+# with its door recessed at the left
 holes = []
-windows(FRONT, [(1.2, 7.2), (10.0, 16.6), (19.2, 25.4), (28.2, 34.6)], holes, FL + 0.6, FL + 2.8)
-for s0 in (7.6, 25.8):
-    door(FRONT, s0, s0 + 2.0, 'glass', glazed=True)
-    holes.append((s0, s0 + 2.0, FL, FL + 2.25))
-clad(FRONT, PZ, holes)
+windows(FRONT, [(0.8, 7.4), (9.6, 17.4)], holes, GZ, TZ)
+door(FRONT, 7.6, 9.4, 'glass', glazed=True)
+holes.append((7.6, 9.4, FL, FL + 2.25))
+windows(FRONT, [(21.0, 35.2)], holes, GZ, TZ)
+R0, R1, RD = 18.8, 20.8, 1.0          # Lilly Bee's recessed doorway
+holes.append((R0, R1, FL - 0.02, TZ))
+holed_by(FRONT, ZB, GZ, holes, lambda s: 'brick')
+holed_by(FRONT, GZ, TZ, holes, lambda s: 'brick' if s < 0.8 or 17.4 < s < 21.0 else front_paint(s))
+holed_by(FRONT, TZ, PZ, [], front_paint)
+RB = Side(FRONT.at(R0, -RD), FRONT.at(R1, -RD))
+door(RB, 0.2, 1.8, 'glass', glazed=True)
+holed(RB, FL - 0.02, TZ, [(0.2, 1.8, FL, FL + 2.25)], 'recess')
+wall(FRONT.at(R0, 0), FRONT.at(R0, -RD), FL - 0.02, TZ, 'recess')
+wall(FRONT.at(R1, -RD), FRONT.at(R1, 0), FL - 0.02, TZ, 'recess')
+M.quad((*FRONT.at(R0, -RD), TZ), (*FRONT.at(R1, -RD), TZ), (*FRONT.at(R1, 0), TZ), (*FRONT.at(R0, 0), TZ), 'recess')
+M.box(U0 + R0, U0 + R1, V0, V0 + RD, ZB, FL - 0.02, 'step', skip=('B',))
+letters(FRONT, 0.4, 0.02, FL + 2.1, '400', 0.028, 'numbers')          # 400 on the corner pier
+# the corner shop's side on Spring Street: glass at the front end, painted grey-blue above
 holes = []
-windows(WEST, [(3.0, 6.0), (9.0, 12.0), (15.0, 18.0)], holes, FL + 1.0, FL + 2.6)
-clad(WEST, PZ, holes)
-holes = []
-clad(EAST, PZ, holes)
+windows(WEST, [(13.6, 22.4)], holes, GZ, TZ)
+windows(WEST, [(4.0, 5.6), (8.0, 9.6)], holes, FL + 1.4, FL + 2.5)
+holed(WEST, ZB, GZ, holes, 'brick')
+holed(WEST, GZ, PZ, holes, 'blue')
+# the plain end and the back
+holed(EAST, ZB, PZ, [], 'white')
 holes = []
 for s0 in (6.0, 26.0):
     door(BACK, s0, s0 + 1.0, 'door')
     holes.append((s0, s0 + 1.0, FL, FL + 2.25))
 windows(BACK, [(12.0, 13.6), (20.0, 21.6)], holes, FL + 1.4, FL + 2.4)
-clad(BACK, PZ, holes)
-for side in (FRONT, EAST, BACK, WEST):        # the stone band under the parapet
-    a, b = side.at(0, 0.04), side.at(side.L, 0.04)
-    M.quad((*a, PZ - 0.7), (*b, PZ - 0.7), (*b, PZ - 0.4), (*a, PZ - 0.4), 'band')
+holed(BACK, ZB, PZ, holes, 'brick')
+# two square diamond-lattice vents on the white upper wall over Lilly Bee's
+for s in (24.0, 31.5):
+    zc = FL + 4.35
+    a, b = FRONT.at(s - 0.38, 0.02), FRONT.at(s + 0.38, 0.02)
+    M.quad((*a, zc - 0.38), (*b, zc - 0.38), (*b, zc + 0.38), (*a, zc + 0.38), 'vent')
+    for k in range(3):
+        for j in range(3):
+            cs, cz = s - 0.24 + 0.24 * j, zc - 0.24 + 0.24 * k
+            M.poly([(*FRONT.at(cs, 0.03), cz - 0.1), (*FRONT.at(cs + 0.1, 0.03), cz), (*FRONT.at(cs, 0.03), cz + 0.1), (*FRONT.at(cs - 0.1, 0.03), cz)], 'vent_dark')
 
-# ---- 3. the long canopy over the shop fronts --------------------------------------------------------
-M.box(U0 + 0.4, U1 - 0.4, V0 - CD, V0, CZ, CZ + 0.3, 'canopy', skip=('N',))
-M.poly([(U0 + 0.4, V0, CZ - 0.04), (U1 - 0.4, V0, CZ - 0.04), (U1 - 0.4, V0 - CD, CZ - 0.04), (U0 + 0.4, V0 - CD, CZ - 0.04)], 'soffit')
+# ---- 3. the flat metal canopy along the whole front, hung on diagonal rods -----------------------
+CZ = FL + 3.15
+M.box(U0 + 0.1, U1 - 0.1, V0 - CD, V0, CZ, CZ + 0.3, 'canopy', skip=('N',))
+M.quad((U0 + 0.08, V0 - CD - 0.01, CZ + 0.06), (U1 - 0.08, V0 - CD - 0.01, CZ + 0.06),
+       (U1 - 0.08, V0 - CD - 0.01, CZ + 0.3), (U0 + 0.08, V0 - CD - 0.01, CZ + 0.3), 'slate')     # the slate-blue band
+M.quad((U0 + 0.08, V0 - CD - 0.015, CZ), (U1 - 0.08, V0 - CD - 0.015, CZ),
+       (U1 - 0.08, V0 - CD - 0.015, CZ + 0.06), (U0 + 0.08, V0 - CD - 0.015, CZ + 0.06), 'teal')  # its thin teal edge
+for u in [U0 + 1.0 + 3.2 * k for k in range(12)]:                       # the diagonal rods
+    p, q = (V0, CZ + 1.45), (V0 - CD + 0.15, CZ + 0.3)
+    M.quad((u, p[0], p[1]), (u, q[0], q[1]), (u, q[0], q[1] + 0.05), (u, p[0], p[1] + 0.05), 'rod')
+    M.quad((u, p[0], p[1] + 0.05), (u, q[0], q[1] + 0.05), (u, q[0], q[1]), (u, p[0], p[1]), 'rod')
 for u in (-12.0, -4.0, 4.0, 12.0):           # its lights underneath
-    M.poly([(u - 0.25, V0 - 0.6, CZ - 0.07), (u + 0.25, V0 - 0.6, CZ - 0.07),
-            (u + 0.25, V0 - 1.1, CZ - 0.07), (u - 0.25, V0 - 1.1, CZ - 0.07)][::-1], 'lamp')
+    M.poly([(u - 0.25, V0 - 0.6, CZ - 0.02), (u + 0.25, V0 - 0.6, CZ - 0.02),
+            (u + 0.25, V0 - 1.1, CZ - 0.02), (u - 0.25, V0 - 1.1, CZ - 0.02)][::-1], 'lamp')
 
-# ---- 4. the signs over the canopy ------------------------------------------------------------------
-def board_in(mat, *args, **kw):
-    """A sign board in its own colour."""
-    n = len(M.faces)
-    board(*args, **kw)
-    M.faces[n:] = [(pts, mat) for pts, _ in M.faces[n:]]
-
-
-board_in('board_red', FRONT, 2.0, 15.8, CZ + 0.45, CZ + 1.35, out=0.1)
-letters(FRONT, 8.9, 0.12, CZ + 0.9, "MANG'S SUSHI", 0.09, 'letters_lit')
-board(FRONT, 20.0, 33.8, CZ + 0.45, CZ + 1.35, out=0.1)
-letters(FRONT, 26.9, 0.12, CZ + 0.9, "LILLY BEE'S", 0.09, 'letters_gold')
+# ---- 4. the signs ------------------------------------------------------------------------------------
+letters(FRONT, 8.9, 0.02, FL + 4.3, "MANG'S SUSHI", 0.08, 'letters_lit')   # on the grey-blue upper wall
+letters(FRONT, 27.6, -0.03, FL + 1.95, "LILY BEE'S", 0.05, 'gold')          # gold on Lilly Bee's window
+a, b = FRONT.at(29.6, -0.03), FRONT.at(29.85, -0.03)                          # the little bee beside it
+M.quad((*a, FL + 2.0), (*b, FL + 2.0), (*b, FL + 2.16), (*a, FL + 2.16), 'bee')
+for s in (29.68, 29.77):
+    a, b = FRONT.at(s, -0.025), FRONT.at(s + 0.035, -0.025)
+    M.quad((*a, FL + 2.0), (*b, FL + 2.0), (*b, FL + 2.16), (*a, FL + 2.16), 'ink')
+u, g = U0 + 22.2, ground_l(U0 + 22.2, V0 - 1.0)                              # the black A-frame with LB
+M.quad((u - 0.3, V0 - 1.15, g), (u + 0.3, V0 - 1.15, g), (u + 0.3, V0 - 0.95, g + 0.9), (u - 0.3, V0 - 0.95, g + 0.9), 'ink')
+M.quad((u + 0.3, V0 - 0.75, g), (u - 0.3, V0 - 0.75, g), (u - 0.3, V0 - 0.95, g + 0.9), (u + 0.3, V0 - 0.95, g + 0.9), 'ink')
+letters(Side((u - 0.3, V0 - 1.08), (u + 0.3, V0 - 1.08)), 0.3, 0.0, g + 0.55, 'LB', 0.035, 'numbers_w')
 
 # ---- 5. the flat roof inside its parapet ----------------------------------------------------------
 IN = 0.3
@@ -454,7 +527,7 @@ for k in range(4):
     M.quad((*A, PZ), (*B, PZ), (*b, PZ), (*a, PZ), 'coping')
 for u, v, w, d, h in ((-8.0, 2.0, 2.0, 1.6, 1.0), (9.0, 0.0, 1.6, 1.6, 0.8), (12.0, 5.0, 1.2, 1.2, 0.6), (-2.0, 6.0, 1.4, 1.2, 0.7)):
     M.box(u - w / 2, u + w / 2, v - d / 2, v + d / 2, RF, RF + h, 'unit', skip=('B',))
-# ---- 4. into a Blender mesh, turned to the map: texture positions and painted light --------
+# ---- 6. into a Blender mesh, turned to the map: texture positions and painted light --------
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new('UVMap')
 keys = list(MATS)
@@ -494,7 +567,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):
