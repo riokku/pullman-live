@@ -282,6 +282,7 @@ export const LANDMARKS: Landmark[] = [
   { note: 'Brick corner at Grand and Main', model: 'models/landmarks/grand_main_brick_corner.glb', x: -389.42, z: 113.1, rotationDegrees: 0 },
   { note: 'Brown Financial Services corner, Grand and Main', model: 'models/landmarks/grand_main_brown_corner.glb', x: -364.58, z: 166.48, rotationDegrees: 0 },
   { note: 'Metal-awning shop on Grand', model: 'models/landmarks/grand_metal_awning_shop.glb', x: -376.35, z: 95.95, rotationDegrees: 0 },
+  { note: 'Mobil Food Mart, with the fuel canopy in front', model: 'models/landmarks/mobil_station.glb', x: 161.8, z: -576, rotationDegrees: 0 },
   { note: 'Domino\'s', model: 'models/landmarks/dominos.glb', x: 523.75, z: -369.87, rotationDegrees: 0 },
   { note: 'Back building off Grand', model: 'models/landmarks/grand_rear_annex.glb', x: -359.8, z: 60.45, rotationDegrees: 0 },
   { note: 'Tile-capped shop on Grand', model: 'models/landmarks/grand_tile_coping_shop.glb', x: -369.98, z: 81.56, rotationDegrees: 0 },
