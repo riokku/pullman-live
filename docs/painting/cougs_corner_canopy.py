@@ -1,13 +1,15 @@
-# Builds the fuel canopy at Cougs Corner Mart, on Northeast Merman Drive, for Pullman Live
-# (decision 0162): its true shape, painted in the storybook style.
+# Builds the closed-in structure beside Cougs Corner Mart, on the corner of Terre View Drive and
+# Merman Drive, for Pullman Live (decision 0162): its true shape, matched to street-level notes
+# and painted in the storybook style.
 #
-# Its outline is OpenStreetMap's: about 20 m by 8.7 m, turned about 36 degrees to the map, on the
-# concrete forecourt south-east of the store. The aerial view shows a white flat top over the open
-# concrete; no photo of it could be fetched from the sites this project can reach, so the colours,
-# the islands and the pumps are estimates, as decision 0162 says. It builds:
-#   - the white top on a deep fascia with a crimson band, and COUGS CORNER on both long faces;
-#   - square lights underneath, which glow at night;
-#   - three pump islands across it, each with a pump and two columns holding up the top.
+# Its outline is OpenStreetMap's: about 20 m by 8.7 m, turned about 36 degrees to the map, beside
+# the store. It may once have been a fuel canopy, but written notes taken by hand from Street View
+# pictures of September 2025 found no pumps, and walls round it. It builds:
+#   - white painted block walls with inner faces, open at the north-east end (which end is open
+#     is a guess);
+#   - a concrete floor and ceiling and a dark foot band;
+#   - the same red standing-seam mansard roof as the store, with white trim and seams;
+#   - four lights inside, which glow at night.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). Built in its own frame and turned to the map.
@@ -51,17 +53,16 @@ def ground_l(u, v):
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
 MATS = {  # key: (tile, colour)
-    'top': ('flat_roof', (0.82, 0.82, 0.8)),          # the white top
-    'fascia': ('trim', (0.82, 0.81, 0.78)),           # the white fascia
-    'stripe': ('trim', (0.34, 0.02, 0.04)),           # its crimson band
-    'soffit': ('trim', (0.85, 0.85, 0.83)),
-    'column': ('trim', (0.8, 0.8, 0.78)),
-    'island': ('stone', (0.6, 0.59, 0.55)),
-    'pump': ('trim', (0.85, 0.85, 0.83)),
-    'pump_top': ('trim', (0.34, 0.02, 0.04)),
-    'screen': ('glass', (0.03, 0.05, 0.06)),
+    'block': ('stone', (0.84, 0.84, 0.81)),           # the white painted block walls
+    'foot': ('stone', (0.55, 0.54, 0.51)),
+    'floor': ('stone', (0.55, 0.54, 0.5)),            # the concrete floor inside
+    'ceiling': ('trim', (0.78, 0.78, 0.76)),
+    'mansard': ('iron', (0.42, 0.035, 0.03)),         # the red standing-seam metal mansard band
+    'seam': ('iron', (0.3, 0.025, 0.02)),
+    'white_trim': ('trim', (0.9, 0.9, 0.88)),         # the white trim along its foot
+    'soffit': ('trim', (0.82, 0.82, 0.8)),
+    'top': ('flat_roof', (0.72, 0.7, 0.68)),
     'lamp': ('lamp', (1.0, 0.95, 0.82)),
-    'letters_lit': ('lamp', (0.34, 0.02, 0.04)),      # crimson letters on the white fascia
 }
 # ---- the mesh builder (in the hall's own frame) -------------------------------------------
 class Mesh:
@@ -319,36 +320,75 @@ def ground_l(u, v):
 U0, U1 = -10.06, 10.06
 V0, V1 = -4.36, 4.36
 GZ = max(ground_l(u, v) for u in (U0, 0, U1) for v in (V0, 0, V1))
-CZ = GZ + 4.6             # the canopy's underside
-FZ = CZ + 0.9             # its top
-# ---- 2. the canopy --------------------------------------------------------------------------------
-M.box(U0, U1, V0, V1, CZ, FZ, 'fascia', skip=('B', 'T'))
-M.poly([(U0, V0, FZ), (U1, V0, FZ), (U1, V1, FZ), (U0, V1, FZ)], 'top')
-M.poly([(U0, V1, CZ), (U1, V1, CZ), (U1, V0, CZ), (U0, V0, CZ)], 'soffit')
-for (a, b) in (((U0, V0), (U1, V0)), ((U1, V0), (U1, V1)), ((U1, V1), (U0, V1)), ((U0, V1), (U0, V0))):
+# ---- 2. the white block walls, open at the north-east end ------------------------------------------
+WZ = GZ + 3.4             # the walls' top, the foot of the red mansard band
+TZ = WZ + 1.2             # the band's top
+TH = 0.25                 # how thick the walls are
+FZ0 = GZ + 0.05           # the concrete floor inside
+
+
+def block_wall(a, b, z0=ZB, z1=WZ, mat='block'):
+    """A wall with its outside face, its inside face TH behind it, and its top."""
+    a, b = Vector(a), Vector(b)
+    t = (b - a).normalized()
+    n = Vector((t.y, -t.x))
+    wall(a, b, z0, z1, mat)
+    ai, bi = a - n * TH, b - n * TH
+    wall(bi, ai, FZ0, z1, mat)
+    return ai, bi
+
+
+# the three closed sides: the south-east long side, the south-west end and the north-west long side
+block_wall((U0, V0), (U1, V0))
+block_wall((U1, V1), (U0, V1))
+block_wall((U0, V1), (U0, V0))
+# the open end's two wall ends
+for v0, v1 in ((V0, V0 + TH), (V1 - TH, V1)):
+    M.quad((U1, v0, ZB), (U1, v1, ZB), (U1, v1, WZ), (U1, v0, WZ), 'block')
+M.poly([(U0 + TH, V0 + TH, FZ0), (U1, V0 + TH, FZ0), (U1, V1 - TH, FZ0), (U0 + TH, V1 - TH, FZ0)], 'floor')
+M.poly([(U0 + TH, V1 - TH, WZ), (U1, V1 - TH, WZ), (U1, V0 + TH, WZ), (U0 + TH, V0 + TH, WZ)], 'ceiling')
+# a dark band along the foot of the block walls
+for a, b in (((U0, V0), (U1, V0)), ((U1, V1), (U0, V1)), ((U0, V1), (U0, V0))):
     side = Side(a, b)
     p, q = side.at(0, 0.02), side.at(side.L, 0.02)
-    M.quad((*p, CZ + 0.06), (*q, CZ + 0.06), (*q, CZ + 0.24), (*p, CZ + 0.24), 'stripe')
-for side in (Side((U0, V0), (U1, V0)), Side((U1, V1), (U0, V1))):    # the name on the long faces
-    letters(side, side.L / 2, 0.03, CZ + 0.6, 'COUGS CORNER', 0.06, 'letters_lit')
-for u in (-7.5, -4.5, -1.5, 1.5, 4.5, 7.5):                          # the lights underneath
-    for v in (-2.2, 2.2):
-        M.poly([(u - 0.3, v + 0.3, CZ - 0.03), (u + 0.3, v + 0.3, CZ - 0.03),
-                (u + 0.3, v - 0.3, CZ - 0.03), (u - 0.3, v - 0.3, CZ - 0.03)], 'lamp')
+    M.quad((*p, ZB), (*q, ZB), (*q, GZ + 0.25), (*p, GZ + 0.25), 'foot')
 
-# ---- 3. the pump islands across the canopy, each with a pump and two columns -----------------------
-for u in (-6.0, 0.0, 6.0):
-    base = max(ground_l(u, v) for v in (-1.9, 0, 1.9))
-    M.box(u - 0.45, u + 0.45, -1.9, 1.9, ZB, base + 0.18, 'island', skip=('B',))
-    z0 = base + 0.18
-    for v in (-1.65, 1.65):                                           # the columns at the islands' ends
-        M.box(u - 0.18, u + 0.18, v - 0.18, v + 0.18, z0, CZ, 'column', skip=('B', 'T'))
-    M.box(u - 0.25, u + 0.25, -0.45, 0.45, z0, z0 + 1.5, 'pump', skip=('B',))
-    M.box(u - 0.27, u + 0.27, -0.47, 0.47, z0 + 1.5, z0 + 1.8, 'pump_top', skip=('B',))
-    for f in (-1, 1):                                                 # a screen on each face
-        uu = u + f * 0.26
-        pts = [(uu, -0.22, z0 + 1.0), (uu, 0.22, z0 + 1.0), (uu, 0.22, z0 + 1.35), (uu, -0.22, z0 + 1.35)]
-        M.poly(pts if f > 0 else list(reversed(pts)), 'screen')
+
+# ---- 3. the same red standing-seam metal mansard band as the store, with white trim ------------------
+def mansard(bot, top, wallr, z0, z1, seam=0.6):
+    """A sloping band from the ring `bot` at z0 up to the ring `top` at z1, with its seams, the
+    soffit under its overhang back to `wallr`, and a white trim strip along its foot."""
+    n = len(bot)
+    for k in range(n):
+        b0, b1 = Vector(bot[k]), Vector(bot[(k + 1) % n])
+        t0, t1 = Vector(top[k]), Vector(top[(k + 1) % n])
+        w0, w1 = Vector(wallr[k]), Vector(wallr[(k + 1) % n])
+        M.quad((*b0, z0), (*b1, z0), (*t1, z1), (*t0, z1), 'mansard')
+        M.quad((*w1, z0), (*b1, z0), (*b0, z0), (*w0, z0), 'soffit')
+        e = (b1 - b0).normalized()
+        o = Vector((e.y, -e.x)) * 0.03
+        M.quad((*(b0 + o), z0 - 0.16), (*(b1 + o), z0 - 0.16), (*(b1 + o), z0 + 0.02), (*(b0 + o), z0 + 0.02), 'white_trim')
+        fn = Vector((*(b1 - b0), 0)).cross(Vector((*(t0 - b0), z1 - z0))).normalized() * 0.02
+        L = (b1 - b0).length
+        m = int(L / seam)
+        for j in range(1, m):
+            f = j / m
+            p, q = b0.lerp(b1, f), t0.lerp(t1, f)
+            pts = [(*(p - e * 0.025), z0), (*(p + e * 0.025), z0), (*(q + e * 0.025), z1), (*(q - e * 0.025), z1)]
+            M.poly([tuple(Vector(x) + fn) for x in pts], 'seam')
+
+
+MO = 0.5
+mansard([(U0 - MO, V0 - MO), (U1 + MO, V0 - MO), (U1 + MO, V1 + MO), (U0 - MO, V1 + MO)],
+        [(U0 + 0.4, V0 + 0.4), (U1 - 0.4, V0 + 0.4), (U1 - 0.4, V1 - 0.4), (U0 + 0.4, V1 - 0.4)],
+        [(U0, V0), (U1, V0), (U1, V1), (U0, V1)], WZ, TZ)
+M.poly([(U0 + 0.4, V0 + 0.4, TZ), (U1 - 0.4, V0 + 0.4, TZ), (U1 - 0.4, V1 - 0.4, TZ), (U0 + 0.4, V1 - 0.4, TZ)], 'top')
+# the open end: the soffit's opening between the wall ends, under the band
+M.quad((U1, V1, WZ), (U1, V1 - TH, WZ), (U1, V0 + TH, WZ), (U1, V0, WZ), 'soffit')
+for v in (-1.8, 1.8):   # two lights inside, under the ceiling
+    for u in (-5.0, 3.0):
+        M.poly([(u - 0.3, v + 0.3, WZ - 0.03), (u + 0.3, v + 0.3, WZ - 0.03),
+                (u + 0.3, v - 0.3, WZ - 0.03), (u - 0.3, v - 0.3, WZ - 0.03)], 'lamp')
 # ---- 4. into a Blender mesh, turned to the map: texture positions and painted light --------
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new('UVMap')
@@ -389,7 +429,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):

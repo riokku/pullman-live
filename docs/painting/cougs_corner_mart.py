@@ -1,15 +1,18 @@
-# Builds Cougs Corner Mart, the convenience store on Northeast Merman Drive, for Pullman Live
-# (decision 0162): its true shape, painted in the storybook style.
+# Builds Cougs Corner Mart, the convenience store on the corner of Terre View Drive and Merman
+# Drive, for Pullman Live (decision 0162): its true shape, matched to street-level notes and
+# painted in the storybook style.
 #
 # Its outline is OpenStreetMap's: about 18 m by 12.5 m, turned about 37 degrees to the map, its
-# front on the concrete forecourt and the fuel canopy, facing Merman Drive. Its look is read from
-# the aerial view and the outline (no photo of it could be fetched from the sites this project can
-# reach, so the colours and the sign are estimates, as decision 0162 says):
-#   - a pale flat roof with a few units, inside a parapet;
-#   - a dark flat awning along the front, which the aerial view shows;
-#   - pale tan walls over a stone foot, with crimson trim;
-#   - glass doors in the middle of a row of shop windows, with a step and an ice chest;
-#   - COUGS CORNER MART in white letters on a crimson board above the awning, lit after dark.
+# front facing the lot and Merman Drive. Its look follows written notes taken by hand from Street
+# View pictures of September 2025 and August 2018 (decision 0162 says what is still a guess):
+#   - white horizontal lap siding under a flat roof that keeps its units;
+#   - a sloping red standing-seam metal mansard band all round, with a white trim strip along its
+#     bottom edge, overhanging the shop front;
+#   - a glass storefront with posters, the glass door near the right end, a step and a white ICE
+#     freezer by the door, and lights under the overhang;
+#   - a raised deck at the left end, with a door, a wooden step and a low white board fence;
+#   - a white sign on the roof edge at the right end, COUGS / CORNER / MART in red and BEER WINE
+#     SODA in dark letters, lit after dark (the cougar picture on the real sign isn't copied).
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The building is built in its own frame (u along
@@ -57,22 +60,32 @@ def ground_l(u, v):
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
 MATS = {  # key: (tile, colour)
-    'wall': ('stone', (0.74, 0.64, 0.52)),            # the pale tan walls
-    'wainscot': ('stone', (0.34, 0.3, 0.27)),         # the stone foot
-    'trim': ('wood', (0.3, 0.02, 0.03)),              # the crimson trim
-    'coping': ('trim', (0.8, 0.78, 0.74)),            # the sills and the parapet's coping
-    'parapet': ('stone', (0.66, 0.6, 0.52)),
-    'roof': ('flat_roof', (0.72, 0.66, 0.62)),        # the pale flat roof
-    'awning': ('trim', (0.22, 0.22, 0.24)),           # the dark flat awning along the front
+    'wall': ('siding', (0.86, 0.86, 0.83)),           # the white horizontal lap siding
+    'wainscot': ('siding', (0.8, 0.8, 0.77)),
+    'trim': ('trim', (0.9, 0.9, 0.88)),
+    'coping': ('trim', (0.85, 0.85, 0.82)),           # the sills
+    'parapet': ('stone', (0.6, 0.58, 0.55)),
+    'roof': ('flat_roof', (0.72, 0.7, 0.68)),
+    'mansard': ('iron', (0.42, 0.035, 0.03)),         # the red standing-seam metal mansard band
+    'seam': ('iron', (0.3, 0.025, 0.02)),             # its standing seams
+    'white_trim': ('trim', (0.9, 0.9, 0.88)),         # the white trim strip along its foot
+    'soffit': ('trim', (0.82, 0.82, 0.8)),
     'unit': ('iron', (0.55, 0.55, 0.55)),
-    'frame': ('wood', (0.12, 0.12, 0.13)),
-    'door': ('wood', (0.24, 0.2, 0.16)),
-    'board': ('trim', (0.34, 0.02, 0.04)),            # the crimson sign board
+    'frame': ('iron', (0.1, 0.1, 0.11)),
+    'door': ('trim', (0.85, 0.85, 0.83)),             # the white door onto the deck
+    'deck': ('wood', (0.42, 0.3, 0.18)),              # the deck and its wooden steps
+    'fence': ('trim', (0.88, 0.88, 0.85)),            # the low white board fence
     'step': ('stone', (0.58, 0.57, 0.53)),
-    'ice': ('trim', (0.82, 0.84, 0.86)),              # the ice chest by the door
+    'ice': ('trim', (0.88, 0.89, 0.9)),               # the white ICE freezer by the door
     'ice_blue': ('trim', (0.05, 0.2, 0.5)),
+    'poster_r': ('trim', (0.6, 0.08, 0.05)),          # posters in the windows
+    'poster_y': ('trim', (0.8, 0.6, 0.1)),
+    'poster_b': ('trim', (0.1, 0.25, 0.55)),
+    'signboard': ('lamp', (0.95, 0.95, 0.93)),        # the roof-edge sign's white board, lit after dark
+    'signback': ('trim', (0.85, 0.85, 0.83)),
+    'red': ('trim', (0.6, 0.03, 0.03)),               # its red letters
+    'dark': ('trim', (0.06, 0.06, 0.07)),             # BEER WINE SODA
     'lamp': ('lamp', (1.0, 0.9, 0.65)),
-    'letters_lit': ('lamp', (1.0, 0.97, 0.9)),        # white letters, lit after dark
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),
 }
@@ -392,57 +405,114 @@ def barge(u, pts, face):
 
 
 # ---- 2. the walls -----------------------------------------------------------------------------
-FRONT = Side((U0, V0), (U1, V0))     # on the forecourt and the pumps, facing Merman Drive
+FRONT = Side((U0, V0), (U1, V0))     # on the lot, facing Merman Drive
 NEND = Side((U1, V0), (U1, V1))      # the north-east end
 BACK = Side((U1, V1), (U0, V1))      # on the bank behind
 SEND = Side((U0, V1), (U0, V0))      # the south-west end
-# the front: glass doors in the middle of a row of shop windows
+MZ0 = FL + 3.0            # the foot of the red metal mansard band
+
+
+def two_sided(p, q, z0, z1, mat, gap=0.03):
+    """A thin panel from p to q, with a face on each side."""
+    t = (q - p).normalized()
+    n = Vector((t.y, -t.x))
+    wall(p, q, z0, z1, mat)
+    wall(q - n * gap, p - n * gap, z0, z1, mat)
+
+
+# the front: the raised deck at the left end with a door onto it, then the glass storefront, the
+# glass door near the right end, and the white ICE freezer beside it
 holes = []
-windows(FRONT, [(0.8, 4.4), (5.2, 7.4), (10.6, 12.8), (13.6, 17.2)], holes, FL + 0.6, FL + 2.4)
-door(FRONT, 7.9, 10.1, 'glass', glazed=True)
-holes.append((7.9, 10.1, FL, FL + 2.3))
-clad(FRONT, PZ, holes)
+door(FRONT, 1.5, 2.5, 'door')
+holes.append((1.5, 2.5, FL, FL + 2.25))
+windows(FRONT, [(4.4, 13.6)], holes, FL + 0.35, FL + 2.6)
+door(FRONT, 14.2, 16.0, 'glass', glazed=True)
+holes.append((14.2, 16.0, FL, FL + 2.3))
+clad(FRONT, MZ0 + 0.1, holes)
+for s0, s1, mat in ((5.0, 5.9, 'poster_r'), (8.2, 9.0, 'poster_y'), (11.4, 12.3, 'poster_b')):   # posters in the windows
+    a, b = FRONT.at(s0, -0.045), FRONT.at(s1, -0.045)
+    M.quad((*a, FL + 1.0), (*b, FL + 1.0), (*b, FL + 2.1), (*a, FL + 2.1), mat)
+M.box(U0 + 13.9, U0 + 16.3, V0 - 1.2, V0, ZB, FL - 0.02, 'step', skip=('B', 'N'))
+M.box(U0 + 16.4, U0 + 17.8, V0 - 0.8, V0 - 0.05, FL - 0.02, FL + 1.3, 'ice', skip=('B',))
+letters(FRONT, 17.1, 0.81, FL + 0.95, 'ICE', 0.05, 'ice_blue')
+# the deck: boards at the floor, a white board skirt, wooden steps up from the lot, and a low white
+# board fence round its front and ends
+DW, DD = 4.2, 2.4
+dz = FL - 0.02
+M.box(U0, U0 + DW, V0 - DD, V0, ZB, dz, 'deck', skip=('B', 'N'))
+gz = ground_l(U0 + DW / 2, V0 - DD - 0.6)
+nsteps = max(1, min(3, round((dz - gz) / 0.18)))
+for k in range(nsteps):
+    z = dz - (k + 1) * (dz - gz) / (nsteps + 1)
+    M.box(U0 + 1.5, U0 + 2.7, V0 - DD - 0.3 * (k + 1), V0 - DD - 0.3 * k, ZB, z, 'deck', skip=('B', 'N'))
+FZ = 0.9
+runs = [((U0, V0), (U0, V0 - DD)), ((U0, V0 - DD), (U0 + 1.45, V0 - DD)),
+        ((U0 + 2.75, V0 - DD), (U0 + DW, V0 - DD)), ((U0 + DW, V0 - DD), (U0 + DW, V0))]
+for a, b in runs:
+    a, b = Vector(a), Vector(b)
+    two_sided(a, b, dz, dz + FZ, 'fence')
+    for p in (a, b):
+        M.box(p.x - 0.05, p.x + 0.05, p.y - 0.05, p.y + 0.05, dz, dz + FZ + 0.08, 'fence', skip=('B',))
 holes = []
-windows(NEND, [(1.2, 3.6)], holes, FL + 0.9, FL + 2.4)
-clad(NEND, PZ, holes)
+windows(NEND, [(1.4, 3.2)], holes, FL + 1.0, FL + 2.3)
+clad(NEND, MZ0 + 0.1, holes)
 door(BACK, 3.0, 4.0, 'door')
-holes = [(3.0, 4.0, FL, FL + 2.2)]
-clad(BACK, PZ, holes)
-door(SEND, 8.0, 9.0, 'door')
-holes = [(8.0, 9.0, FL, FL + 2.2)]
-clad(SEND, PZ, holes)
+clad(BACK, MZ0 + 0.1, [(3.0, 4.0, FL, FL + 2.2)])
+clad(SEND, MZ0 + 0.1, [])
 
-# ---- 3. the dark flat awning along the front, the sign board above it -------------------------
-AZ, AD = FL + 2.75, 1.8
-a, b = FRONT.at(0.3, 0.0), FRONT.at(FRONT.L - 0.3, 0.0)
-A, B = FRONT.at(0.3, AD), FRONT.at(FRONT.L - 0.3, AD)
-M.poly([(*a, AZ + 0.3), (*b, AZ + 0.3), (*B, AZ + 0.3), (*A, AZ + 0.3)], 'awning')
-M.poly([(*a, AZ), (*A, AZ), (*B, AZ), (*b, AZ)], 'awning')
-M.quad((*A, AZ), (*B, AZ), (*B, AZ + 0.3), (*A, AZ + 0.3), 'awning')
-M.quad((*a, AZ), (*A, AZ), (*A, AZ + 0.3), (*a, AZ + 0.3), 'awning')
-M.quad((*B, AZ), (*b, AZ), (*b, AZ + 0.3), (*B, AZ + 0.3), 'awning')
-for s in (2.0, 7.0, 11.0, 16.0):     # lights under it
-    p = FRONT.at(s, AD / 2)
-    M.poly([(p.x - 0.25, p.y - 0.25, AZ - 0.02), (p.x - 0.25, p.y + 0.25, AZ - 0.02),
-            (p.x + 0.25, p.y + 0.25, AZ - 0.02), (p.x + 0.25, p.y - 0.25, AZ - 0.02)], 'lamp')
-board(FRONT, 2.6, 15.4, AZ + 0.45, PZ - 0.1, out=0.1)
-letters(FRONT, FRONT.L / 2, 0.12, (AZ + 0.45 + PZ - 0.1) / 2, 'COUGS CORNER MART', 0.07, 'letters_lit')
-M.box(U0 + 7.4, U0 + 10.6, V0 - 1.4, V0, ZB, FL - 0.02, 'step', skip=('B', 'N'))
-# the ice chest by the door
-M.box(U0 + 11.2, U0 + 12.8, V0 - 0.8, V0 - 0.05, FL - 0.02, FL + 1.2, 'ice', skip=('B',))
-p, q = FRONT.at(11.3, 0.81), FRONT.at(12.7, 0.81)
-M.quad((*p, FL + 0.7), (*q, FL + 0.7), (*q, FL + 1.0), (*p, FL + 1.0), 'ice_blue')
+# ---- 3. the sloping red standing-seam metal mansard band all round, white trim along its foot ------
+def mansard(bot, top, wallr, z0, z1, seam=0.6):
+    """A sloping band from the ring `bot` at z0 up to the ring `top` at z1, with its seams, the
+    soffit under its overhang back to `wallr`, and a white trim strip along its foot."""
+    n = len(bot)
+    for k in range(n):
+        b0, b1 = Vector(bot[k]), Vector(bot[(k + 1) % n])
+        t0, t1 = Vector(top[k]), Vector(top[(k + 1) % n])
+        w0, w1 = Vector(wallr[k]), Vector(wallr[(k + 1) % n])
+        M.quad((*b0, z0), (*b1, z0), (*t1, z1), (*t0, z1), 'mansard')
+        M.quad((*w1, z0), (*b1, z0), (*b0, z0), (*w0, z0), 'soffit')
+        e = (b1 - b0).normalized()
+        o = Vector((e.y, -e.x)) * 0.03
+        M.quad((*(b0 + o), z0 - 0.16), (*(b1 + o), z0 - 0.16), (*(b1 + o), z0 + 0.02), (*(b0 + o), z0 + 0.02), 'white_trim')
+        fn = Vector((*(b1 - b0), 0)).cross(Vector((*(t0 - b0), z1 - z0))).normalized() * 0.02
+        L = (b1 - b0).length
+        m = int(L / seam)
+        for j in range(1, m):
+            f = j / m
+            p, q = b0.lerp(b1, f), t0.lerp(t1, f)
+            pts = [(*(p - e * 0.025), z0), (*(p + e * 0.025), z0), (*(q + e * 0.025), z1), (*(q - e * 0.025), z1)]
+            M.poly([tuple(Vector(x) + fn) for x in pts], 'seam')
 
-# ---- 4. the flat roof inside its parapet ----------------------------------------------------------
+
 IN = 0.3
+mansard([(U0 - 0.5, V0 - 1.2), (U1 + 0.5, V0 - 1.2), (U1 + 0.5, V1 + 0.5), (U0 - 0.5, V1 + 0.5)],
+        [(U0 + IN, V0 + IN), (U1 - IN, V0 + IN), (U1 - IN, V1 - IN), (U0 + IN, V1 - IN)],
+        [(U0, V0), (U1, V0), (U1, V1), (U0, V1)], MZ0, PZ)
+for s in (3.0, 9.0, 12.5):     # lights under the overhang
+    p = FRONT.at(s, 0.6)
+    M.poly([(p.x - 0.2, p.y - 0.2, MZ0 - 0.02), (p.x - 0.2, p.y + 0.2, MZ0 - 0.02),
+            (p.x + 0.2, p.y + 0.2, MZ0 - 0.02), (p.x + 0.2, p.y - 0.2, MZ0 - 0.02)], 'lamp')
+# the roof-edge sign at the right end of the front: a white board with COUGS / CORNER / MART in red
+# and BEER WINE SODA in dark letters along the bottom (the cougar picture beside them isn't copied)
+SO, S0, S1 = 1.28, 13.3, 17.6
+z0, z1 = MZ0 + 0.15, PZ + 1.0
+p0, p1, q0, q1 = FRONT.at(S0, SO), FRONT.at(S1, SO), FRONT.at(S0, SO - 0.12), FRONT.at(S1, SO - 0.12)
+M.quad((*p0, z0), (*p1, z0), (*p1, z1), (*p0, z1), 'signboard')
+M.quad((*q1, z0), (*q0, z0), (*q0, z1), (*q1, z1), 'signback')
+M.quad((*q0, z0), (*p0, z0), (*p0, z1), (*q0, z1), 'signback')
+M.quad((*p1, z0), (*q1, z0), (*q1, z1), (*p1, z1), 'signback')
+M.quad((*p0, z1), (*p1, z1), (*q1, z1), (*q0, z1), 'signback')
+sm = (S0 + S1) / 2
+for k, w in enumerate(('COUGS', 'CORNER', 'MART')):
+    letters(FRONT, sm, SO + 0.01, z1 - 0.38 - k * 0.5, w, 0.055, 'red')
+letters(FRONT, sm, SO + 0.01, z0 + 0.2, 'BEER WINE SODA', 0.026, 'dark')
+
+# ---- 4. the flat roof inside the band ----------------------------------------------------------------
 inner = [(U0 + IN, V0 + IN), (U1 - IN, V0 + IN), (U1 - IN, V1 - IN), (U0 + IN, V1 - IN)]
-outer = [(U0, V0), (U1, V0), (U1, V1), (U0, V1)]
 M.poly([(*p, RF) for p in inner], 'roof')
 for k in range(4):
     a, b = inner[k], inner[(k + 1) % 4]
     M.quad((*b, RF), (*a, RF), (*a, PZ), (*b, PZ), 'parapet')
-    A, B = outer[k], outer[(k + 1) % 4]
-    M.quad((*A, PZ), (*B, PZ), (*b, PZ), (*a, PZ), 'coping')
 for u, v, w, d, h in ((-3.0, 2.0, 1.8, 1.4, 0.9), (3.0, 3.0, 1.4, 1.4, 0.7), (5.5, -1.0, 1.2, 1.2, 0.6)):
     M.box(u - w / 2, u + w / 2, v - d / 2, v + d / 2, RF, RF + h, 'unit', skip=('B',))
 # ---- 4. into a Blender mesh, turned to the map: texture positions and painted light --------
@@ -485,7 +555,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):
