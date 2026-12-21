@@ -1,27 +1,27 @@
-# Builds the shop building off Bishop Boulevard that holds Dollar Tree and Pets Are People Too, beside
-# South Fork Public House, for Pullman Live (decision 0147): its true shape, painted in the
-# storybook style.
+# Builds the shop building in the Wheatland Shopping Center off Bishop Boulevard that holds Dollar Tree
+# and Pets Are People Too, beside South Fork Public House, for Pullman Live (decision 0147): its true
+# shape, painted in the storybook style.
 #
 # Its outline is OpenStreetMap's: a box of about 42 m by 37 m in a row of shops, its long sides
-# running a little east of north, with the parking lot on its west side. Its look is read from the
-# aerial view and the outline (no photo of it could be fetched from the sites this project can
-# reach, so the colours and the signs are estimates, as decision 0147 says):
-#   - a white flat roof with units, as in the aerial view, behind a parapet;
-#   - cream walls over a brown brick foot;
-#   - along the west front, a covered walk on posts with lights in its ceiling (its shade shows
-#     along the west edge from above), the shop windows and glass doors behind it;
-#   - Dollar Tree in the south part, with a tall flat-topped entrance tower and its name on a green
-#     board, and Pets Are People Too in the north part, with a gabled entrance tower and its name on
-#     an orange board, both lit after dark;
-#   - plain walls where its neighbours stand against it, and a roll-up door and back doors on the
-#     east side.
+# running a little east of north, with the parking lot on its west side. Its look is matched to
+# written street-level notes taken from Street View pictures of July 2023, from the parking lot:
+#   - a white stucco fascia with two thin maroon stripes, overhanging a covered walk along the shop
+#     fronts on square columns clad in dark ribbed block;
+#   - full glass shop fronts with glass doors set back behind the columns, and darker brown panels
+#     where the shop fronts end;
+#   - DOLLAR TREE in green slanted capitals straight on the fascia, lit after dark;
+#   - to its left, Pets Are People Too's long charcoal panel, PETS and ARE PEOPLE TOO in gold, with a
+#     tall grey cut-out of a sitting animal between them (here a sitting dog);
+#   - a flat roof behind a parapet.
+# The roof units, the back with its roll-up door and back doors, and the plain ends where the
+# neighbours stand are guesses (decision 0147).
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The building is built in its own frame (u across
 # it towards the east, v along it towards the north) and turned to the map.
 #
 # Materials: tiles of the shared painted sheet ('..._paint_<tile>') with the painted light in the
-# vertex colours, windows that glow at night and signs that light up ('..._lamp').
+# vertex colours, windows that glow at night, the walk's lights and DOLLAR TREE's letters ('..._lamp').
 #
 # usage: python -I pets_dollar_tree.py <ground.json> <out.blend> <out.glb>
 #   ground.json from node tools/landmark-footprint.mjs --at -257.85,1898.33 --grid 5 --json
@@ -62,23 +62,26 @@ def ground_l(u, v):
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
 MATS = {  # key: (tile, colour)
-    'wall': ('stone', (0.72, 0.62, 0.47)),            # the cream walls
-    'tower': ('stone', (0.8, 0.73, 0.6)),             # the paler entrance towers
-    'wainscot': ('brick', (0.34, 0.18, 0.1)),         # the brown brick foot
+    'wall': ('stone', (0.78, 0.76, 0.7)),             # the pale walls
+    'fascia': ('trim', (0.93, 0.93, 0.91)),          # the white stucco fascia over the covered walk
+    'maroon': ('trim', (0.3, 0.04, 0.06)),            # its two thin maroon stripes
+    'panel': ('trim', (0.2, 0.12, 0.07)),             # the darker brown panels where the shop fronts end
+    'wainscot': ('stone', (0.24, 0.16, 0.1)),         # the brown kick under the glass
     'coping': ('trim', (0.84, 0.82, 0.76)),           # the copings, sills and the cap on the foot
     'flat': ('flat_roof', (0.72, 0.72, 0.7)),         # the white flat roof
     'kit': ('iron', (0.55, 0.55, 0.54)),              # the units on the roof
     'frame': ('iron', (0.12, 0.12, 0.13)),            # the dark window frames
     'door': ('siding', (0.42, 0.4, 0.36)),            # the back doors
     'rollup': ('siding', (0.66, 0.66, 0.64)),         # the roll-up door
-    'canopy': ('siding', (0.18, 0.1, 0.06)),          # the covered walk's dark brown metal roof
-    'soffit': ('trim', (0.66, 0.63, 0.57)),           # its ceiling
-    'post': ('trim', (0.74, 0.7, 0.62)),              # its posts
+    'soffit': ('trim', (0.66, 0.63, 0.57)),           # the covered walk's ceiling
+    'column': ('stone', (0.2, 0.18, 0.17)),           # its square columns, clad in dark ribbed block
+    'rib': ('stone', (0.13, 0.12, 0.11)),
     'downlight': ('lamp', (1.0, 0.92, 0.75)),         # the lights in its ceiling
-    'dt_board': ('trim', (0.02, 0.22, 0.05)),         # Dollar Tree's green board
-    'pets_board': ('trim', (0.62, 0.2, 0.02)),        # Pets Are People Too's orange board
+    'dt_letters': ('lamp', (0.04, 0.42, 0.1)),        # DOLLAR TREE in green, lit after dark
+    'pets_panel': ('trim', (0.07, 0.07, 0.08)),       # Pets Are People Too's long charcoal panel
+    'gold': ('trim', (0.8, 0.58, 0.18)),              # its gold lettering
+    'cutout': ('trim', (0.5, 0.5, 0.52)),             # the tall grey cut-out of a sitting animal
     'walk': ('trim', (0.6, 0.6, 0.58)),               # the concrete walk
-    'letters_lit': ('lamp', (1.0, 0.97, 0.9)),        # the white letters, lit after dark
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),     # rooms left dark at night
 }
@@ -302,7 +305,7 @@ def glyph_rects(ch):
     return merged
 
 
-def letters(side, s_mid, out, z_mid, text, U, mat, tip=0.0):
+def letters(side, s_mid, out, z_mid, text, U, mat, tip=0.0, slant=0.0):
     """A line of block capitals centred at s_mid, z_mid on a face, each a little tipsy."""
     width = U * (6 * len(text) - 1)
     st = s_mid - width / 2
@@ -317,6 +320,7 @@ def letters(side, s_mid, out, z_mid, text, U, mat, tip=0.0):
                 for qq, rr in ((q0, r1), (q1, r1), (q1, r0), (q0, r0)):
                     du, dz = (qq - 2.5) * U, (3.5 - rr) * U
                     du, dz = du * math.cos(lean) - dz * math.sin(lean), du * math.sin(lean) + dz * math.cos(lean)
+                    du += slant * dz
                     p = side.at(cx + du, out)
                     pts.append((*p, cz + dz))
                 M.poly(pts, mat)
@@ -340,14 +344,12 @@ V0, V1 = -20.92, 20.92      # the south end, the north end
 VS = 6.0                    # where Dollar Tree (south) meets Pets Are People Too (north)
 OUT = [(U0, V0), (U1, V0), (U1, V1), (U0, V1)]
 FL = max(ground_l(*p) for p in OUT) + 0.05
-WS = FL + 0.5          # the brick foot's top, under the shop windows
+WS = FL + 0.3          # the brown kick's top, under the glass
 WH = FL + 2.9          # the shop windows' heads
 WT = FL + 6.5          # the parapet's top
 RF = FL + 6.0          # the roof
 CZ = FL + 3.4          # the covered walk's ceiling
 CD = 2.6               # its depth
-DT = FL + 8.6          # Dollar Tree's tower top
-PT = FL + 7.8          # Pets Are People Too's tower eaves (its gable rises to PT + 1.4)
 def holed(side, z0, z1, holes, mat):
     """A wall from z0 to z1 round its openings (s0, s1, z0, z1)."""
     edges = sorted({0.0, side.L} | {h[0] for h in holes} | {h[1] for h in holes})
@@ -407,28 +409,17 @@ def board(side, s0, s1, z0, z1, mat, out):
     M.quad((*a, z0), (*b, z0), (*B, z0), (*A, z0), mat)
 
 
-def tower(side, s0, s1, top, out=0.4, gable=0.0):
-    """An entrance tower standing proud of the front from the walk's roof up past the parapet:
-    its face (with a gable on top if gable > 0), its returns, its coping and its back."""
-    a, b, A, B = side.at(s0), side.at(s1), side.at(s0, out), side.at(s1, out)
-    z0 = CZ
-    wall(A, B, z0, top, 'tower')
-    wall(a, A, z0, top, 'tower')
-    wall(B, b, z0, top, 'tower')
-    inn_a, inn_b = side.at(s0, -0.6), side.at(s1, -0.6)
-    if gable > 0:
-        m, mi = side.at((s0 + s1) / 2, out), side.at((s0 + s1) / 2, -0.6)
-        M.poly([(*A, top), (*B, top), (*m, top + gable)], 'tower')
-        # its two sloping copings, from the face back over the roof
-        M.quad((*B, top), (*inn_b, top), (*mi, top + gable), (*m, top + gable), 'coping')
-        M.quad((*inn_a, top), (*A, top), (*m, top + gable), (*mi, top + gable), 'coping')
-        M.poly([(*inn_b, top), (*inn_a, top), (*mi, top + gable)], 'tower')     # its back
-    else:
-        M.quad((*A, top), (*B, top), (*inn_b, top), (*inn_a, top), 'coping')
-        band(A, B, top - 0.35, top - 0.1, 0.12, 'coping')
-    wall(inn_b, inn_a, RF, top, 'tower')            # its back, seen over the roof
-    M.quad((*b, WT), (*inn_b, WT), (*inn_b, top), (*b, top), 'tower')
-    M.quad((*inn_a, WT), (*a, WT), (*a, top), (*inn_a, top), 'tower')
+def cutout_dog(side, s0, out, z0, h, mat):
+    """A flat cut-out of a sitting dog seen from the side, facing towards s = 0, h metres tall."""
+    shape = [(0.15, 0.0), (0.95, 0.0), (1.4, 0.05), (1.45, 0.16), (1.08, 0.24), (1.05, 0.75), (0.8, 1.15),
+             (0.62, 1.5), (0.6, 1.75), (0.55, 1.97), (0.45, 1.8), (0.25, 1.82), (0.0, 1.62), (0.05, 1.5),
+             (0.3, 1.45), (0.32, 1.1), (0.25, 0.5), (0.25, 0.08)]
+    k = h / 2.0
+    pts = [(*side.at(s0 + x * k, out), z0 + y * k) for x, y in shape]
+    for tri in geometry.tessellate_polygon([[Vector((x, y, 0)) for x, y in shape]]):
+        f = [pts[i] for i in tri]
+        M.poly(f, mat)
+        M.poly(list(reversed(f)), mat)
 
 
 # ---- 2. the walls -----------------------------------------------------------------------------
@@ -468,27 +459,43 @@ M.poly([(*p, RF) for p in IN], 'flat')
 for u, v, s in ((-9.0, 9.0, 1.6), (-1.5, 9.5, 1.4), (5.0, 8.5, 1.6), (-8.0, -7.0, 1.8), (-1.0, -6.0, 1.4), (6.5, -4.0, 1.6), (9.5, 14.0, 1.0)):
     M.box(u, u + s, v, v + s * 0.8, RF, RF + 0.9, 'kit', skip=('B',))
 
-# ---- 3. the covered walk along the front, its posts and lights ---------------------------------
-c = [WEST.at(0.0, 0.0), WEST.at(0.0, CD), WEST.at(WEST.L, CD), WEST.at(WEST.L, 0.0)]     # anticlockwise
-slab(c, CZ, CZ + 0.35, 'canopy', bottom=False)
-M.poly([(*p, CZ) for p in reversed(c)], 'soffit')
+# ---- 3. the covered walk under the white fascia, on dark ribbed columns -------------------------
+L = WEST.L
+M.quad((*WEST.at(0, 0), CZ), (*WEST.at(L, 0), CZ), (*WEST.at(L, CD), CZ), (*WEST.at(0, CD), CZ), 'soffit')
+M.quad((*WEST.at(0, CD), WT), (*WEST.at(L, CD), WT), (*WEST.at(L, 0), WT), (*WEST.at(0, 0), WT), 'coping')
+wall(WEST.at(0, CD), WEST.at(L, CD), CZ, WT, 'fascia')
+wall(WEST.at(0, 0), WEST.at(0, CD), CZ, WT, 'fascia')
+wall(WEST.at(L, CD), WEST.at(L, 0), CZ, WT, 'fascia')
+for z0, z1 in ((WT - 0.32, WT - 0.24), (CZ, CZ + 0.1)):       # the two thin maroon stripes
+    wall(WEST.at(-0.01, CD + 0.015), WEST.at(L + 0.01, CD + 0.015), z0, z1, 'maroon')
 n = 8
 for k in range(n + 1):
-    s = 0.3 + (WEST.L - 0.6) * k / n
-    p = WEST.at(s, CD - 0.3)
-    M.box(p.x - 0.15, p.x + 0.15, p.y - 0.15, p.y + 0.15, FL - 0.05, CZ, 'post', skip=('T', 'B'))
+    s_ = 0.4 + (L - 0.8) * k / n
+    p = WEST.at(s_, CD - 0.35)
+    M.box(p.x - 0.25, p.x + 0.25, p.y - 0.25, p.y + 0.25, FL - 0.05, CZ, 'column', skip=('T', 'B'))
+    for zz in (FL + 0.7, FL + 1.5, FL + 2.3):                   # the ribs in the block
+        M.box(p.x - 0.27, p.x + 0.27, p.y - 0.27, p.y + 0.27, zz, zz + 0.08, 'rib', skip=('B',))
     if k < n:
-        q = WEST.at(s + (WEST.L - 0.6) / n / 2, CD / 2)
+        q = WEST.at(s_ + (L - 0.8) / n / 2, CD / 2)
         M.box(q.x - 0.15, q.x + 0.15, q.y - 0.15, q.y + 0.15, CZ - 0.06, CZ, 'downlight', skip=('T',))
+for s0, s1 in ((0.0, 1.5), (SP - 1.5, SP + 2.0), (SP + 24.5, L)):   # the brown panels where the shop fronts end
+    wall(WEST.at(s0, 0.02), WEST.at(s1, 0.02), WS, CZ, 'panel')
 
-# ---- 4. the entrance towers and the signs --------------------------------------------------------
-tower(WEST, 3.9, 11.1, PT, gable=1.4)
-board(WEST, 4.3, 10.7, CZ + 1.15, CZ + 2.25, 'pets_board', 0.55)
-letters(WEST, 7.5, 0.57, CZ + 1.92, 'PETS ARE', 0.055, 'letters_lit')
-letters(WEST, 7.5, 0.57, CZ + 1.48, 'PEOPLE TOO', 0.055, 'letters_lit')
-tower(WEST, SP + 9.4, SP + 19.4, DT)
-board(WEST, SP + 9.9, SP + 18.9, CZ + 1.6, CZ + 3.4, 'dt_board', 0.55)
-letters(WEST, SP + 14.4, 0.57, CZ + 2.5, 'DOLLAR TREE', 0.11, 'letters_lit')
+# ---- 4. the signs on the fascia ----------------------------------------------------------------
+FM = (CZ + WT) / 2
+O = CD + 0.03
+# Pets Are People Too: the long charcoal panel, PETS and ARE PEOPLE TOO in gold, the dog between
+a, b, A, B = WEST.at(1.2, CD), WEST.at(13.4, CD), WEST.at(1.2, CD + 0.1), WEST.at(13.4, CD + 0.1)
+z0, z1 = FM - 0.6, FM + 0.6
+M.quad((*A, z0), (*B, z0), (*B, z1), (*A, z1), 'pets_panel')
+M.quad((*a, z0), (*A, z0), (*A, z1), (*a, z1), 'pets_panel')
+M.quad((*B, z0), (*b, z0), (*b, z1), (*B, z1), 'pets_panel')
+M.quad((*A, z1), (*B, z1), (*b, z1), (*a, z1), 'pets_panel')
+letters(WEST, 3.55, CD + 0.12, FM, 'PETS', 0.1, 'gold')
+cutout_dog(WEST, 5.3, CD + 0.14, FM - 0.75, 2.1, 'cutout')
+letters(WEST, 9.9, CD + 0.12, FM, 'ARE PEOPLE TOO', 0.05, 'gold')
+# DOLLAR TREE in green slanted capitals straight on the fascia
+letters(WEST, SP + 14.4, O, FM, 'DOLLAR TREE', 0.15, 'dt_letters', slant=0.25)
 
 # ---- 5. the walk along the front, raised where the ground falls away to the south --------------
 c = [WEST.at(0.0, 0.0), WEST.at(0.0, CD + 0.6), WEST.at(WEST.L, CD + 0.6), WEST.at(WEST.L, 0.0)]
@@ -533,7 +540,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):
