@@ -285,6 +285,7 @@ export const LANDMARKS: Landmark[] = [
   { note: 'Creative Image Portrait Design', model: 'models/landmarks/creative_image_studio.glb', x: -305.25, z: 126.75, rotationDegrees: 0 },
   { note: 'DREGS, Pups & Cups and Helen\'s Rental', model: 'models/landmarks/dregs_block.glb', x: -249.96, z: 106.7, rotationDegrees: 0 },
   { note: 'Etsi Bravo', model: 'models/landmarks/etsi_bravo_corner.glb', x: -329, z: 166.56, rotationDegrees: 0 },
+  { note: 'Evergreen Tire and Auto Repair', model: 'models/landmarks/evergreen_tire.glb', x: 423.08, z: -982.7, rotationDegrees: 0 },
   { note: 'Arched-window brick shop on Grand', model: 'models/landmarks/grand_arched_brick.glb', x: -380.6, z: 110.57, rotationDegrees: 0 },
   { note: 'Board-front shop on Grand', model: 'models/landmarks/grand_board_front_shop.glb', x: -377.32, z: 105.42, rotationDegrees: 0 },
   { note: 'Brick offices on Grand', model: 'models/landmarks/grand_brick_offices.glb', x: -299.06, z: 88.81, rotationDegrees: 0 },
