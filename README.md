@@ -45,7 +45,7 @@ as an app that opens without a connection.
   Some drivers are in a hurry: they drive quicker and, on a clear straight, pull out round a slower car (or you) and pull back in once past, giving up if something comes the other way.
   The wheels roll on the road as drawn, each finding the ground under it; the front ones steer, the back ones lock in a drift and the body rocks on them in turns and under braking.
   Each car has its own engine sound (the tractor putt-putts), and a speed dial in the corner shows its speed, gear and revs; a soft rush of wind builds and the view widens as you speed up, drifts trail tyre smoke, and grass and hard landings kick up dust.
-  After dark your headlights light the road ahead, and the brake lights glow red.
+  After dark your headlights light the road ahead, and the brake lights glow red. Other cars have two glowing headlamps and two tail lamps after dark (see `docs/decisions/0199-lamp-glows.md`).
   White reversing lights come on when you back up, the amber turn signals blink (with a soft tick) as you steer round a corner, and each car has its own horn (the hatchback beeps, the tractor honks low); people walking close by say something when you honk at them.
   Each car has its own grip and brakes: steer too hard at speed and it runs wide with a squeal, its front tyres scuffing the road and smoking a little, so brake for fast corners or drift round them; the hatchback grips and stops best and the tractor least.
   A little storybook driver sits at the wheel and turns it as you steer, leaning out of fast corners, and each passenger you pick up rides in the back (beside the driver in the pickup), seen through the cars' see-through glass.
