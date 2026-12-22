@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { patchShader } from './shaderPatch';
+import { canCoverSoftly, coverSoftly } from './softCover';
 
 /**
  * Bare trees in winter (decisions 0022 and 0129). Pullman's maples, poplars and cottonwoods drop
@@ -26,32 +27,15 @@ interface Swap {
 }
 const swaps: Swap[] = [];
 
-/** The materials of crowns that go bare, and whether the screen can blend their haze softly (see `softHaze`). */
+/** The materials of crowns that go bare. */
 const crownMaterials: THREE.Material[] = [];
-let blends = false;
 
 /**
- * Whether the picture is drawn with several samples to a pixel (as nearly all screens do, to smooth
- * edges). The haze then covers only some of each pixel's samples, a soft tint (decision 0189);
- * without them it stays a stipple of whole pixels.
+ * Blends a bare crown's haze as a soft tint where the screen can (decision 0189), and only while it's
+ * bare: leaves are solid, and quicker drawn so.
  */
-export function softHaze(samples: number): void {
-  blends = samples >= 4;
-  for (const material of crownMaterials) blendHaze(material);
-}
-
-/** Lets a crown's alpha pick how many samples it covers, only while it's bare: leaves are solid, and quicker drawn so. */
 function blendHaze(material: THREE.Material): void {
-  const soft = blends && isBare();
-  if (material.alphaToCoverage === soft) return;
-  material.alphaToCoverage = soft;
-  // The covered samples take the crown's colour, and the picture stays opaque itself.
-  material.blending = soft ? THREE.CustomBlending : THREE.NormalBlending;
-  material.blendSrc = THREE.OneFactor;
-  material.blendDst = THREE.ZeroFactor;
-  material.blendSrcAlpha = THREE.ZeroFactor;
-  material.blendDstAlpha = THREE.OneFactor;
-  material.needsUpdate = true;
+  coverSoftly(material, canCoverSoftly() && isBare());
 }
 
 /** Turns bare winter crowns on or off, and snow lying along their branches. */
