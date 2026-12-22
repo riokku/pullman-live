@@ -54,7 +54,7 @@ button { -webkit-tap-highlight-color: transparent; }
 
 /* Planks: anything you press, and the notes that float over the map. */
 :where(.action-pill, .alerts-pill, .routes button, .place-filter button, .time-pill, .status, .tooltip, .follow-pill, .bus-alert, .home-button,
-  .card .button, .card-close, .time-panel .button, .loading-text, .drive-again, .drive-mode, .drive-cars button, .drive-stop, .drive-mute, .drive-pad button) {
+  .card .button, .card-close, .time-panel .button, .loading-text, .drive-again, .drive-mode, .drive-cars button, .drive-stop, .drive-mute, .drive-toggle, .drive-pad button) {
   --wood: var(--brown);
   border: solid transparent; border-width: 5px 9px; border-image: var(--wood) 20 36 fill / 10px 18px stretch;
   border-radius: 8px; background: none; padding: 3px 8px 4px; color: var(--cream); box-shadow: 0 4px 9px rgb(4 10 18 / 0.45);
@@ -66,7 +66,7 @@ button { -webkit-tap-highlight-color: transparent; }
 :is(.action-pill.plain, .card .button.secondary) { --wood: var(--brown); }
 :is(.status, .tooltip, .follow-pill, .bus-alert, .time-pill, .loading-text, .drive-mode, .drive-cars button, .drive-mute) { --wood: var(--night); }
 /* Pale and amber wood take dark lettering. */
-:is(.action-pill.secondary, .home-button, .search-box input) { --wood: var(--pale); color: var(--ink); text-shadow: none; }
+:is(.action-pill.secondary, .home-button, .drive-toggle, .search-box input) { --wood: var(--pale); color: var(--ink); text-shadow: none; }
 :is(.alerts-pill, .routes button[aria-pressed='true']:not(.route-lines-toggle), .place-filter button[aria-pressed='true'], .time-pill.previewing,
   .bus-alert.is-ringing, .drive-again, .drive-cars button[aria-pressed='true']) {
   --wood: var(--amber); color: var(--ink); text-shadow: none; box-shadow: 0 0 20px 2px rgb(255 170 60 / 0.42), 0 4px 9px rgb(4 10 18 / 0.45);
@@ -626,13 +626,20 @@ body:has(.card:not([hidden])) .time-control { display: none; }
 
 /* Drive mode (groundwork for the driving game). */
 .drive-panel {
-  position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: grid;
-  grid-template-columns: auto auto; column-gap: 14px; align-items: center; width: max-content;
-  max-width: calc(100vw - 24px); padding: 14px 40px 16px; color: var(--cream); filter: drop-shadow(0 6px 9px rgb(4 10 18 / 0.5));
+  position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: grid; gap: 7px; width: max-content;
+  max-width: calc(100vw - 24px); padding: 9px 38px 12px; color: var(--cream); filter: drop-shadow(0 6px 9px rgb(4 10 18 / 0.5));
   border: 0 solid transparent; border-image: url('./ui/board.webp') 64 80 fill / 32px 40px stretch round;
 }
 .drive-panel[hidden] { display: none; }
-.drive-readout { grid-column: 1; display: flex; align-items: baseline; gap: 16px; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
+/* Folded down to a strip while you drive: only what you need on the road, and the button that opens the rest. */
+.drive-panel:not(.is-open) :is(.drive-menu, .is-restart) { display: none; }
+.drive-menu { display: grid; gap: 7px; }
+.drive-ends { display: flex; align-items: center; gap: 8px; }
+.drive-toggle { width: 40px; height: 36px; margin-left: auto; align-self: center; padding: 0; display: grid; place-items: center; cursor: pointer; border-width: 4px; }
+.drive-toggle:hover { filter: brightness(1.08); }
+.drive-toggle svg { width: 20px; height: 20px; }
+.drive-panel.is-open .bars, .drive-panel:not(.is-open) .cross { display: none; }
+.drive-readout { display: flex; align-items: baseline; gap: 16px; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
 .drive-speed { font-size: 24px; font-weight: 800; }
 .drive-clock, .drive-cash { font-size: 19px; font-weight: 800; }
 .drive-clock.is-waiting { opacity: 0.6; }
@@ -645,23 +652,22 @@ body:has(.card:not([hidden])) .time-control { display: none; }
 }
 .drive-mute:hover { filter: brightness(1.15); }
 .drive-speed span { display: inline-block; min-width: 2ch; text-align: right; }
-.drive-hint { grid-column: 1; font-size: 13px; margin-top: 6px; color: #f0d2a0; }
-.drive-job { grid-column: 1; font-size: 15px; font-weight: 700; color: #ffdc8a; max-width: 52ch; }
+.drive-hint { font-size: 13px; color: #f0d2a0; }
+.drive-job { font-size: 15px; font-weight: 700; color: #ffdc8a; max-width: 52ch; }
 .drive-job:empty { display: none; }
 .drive-again {
-  grid-column: 1; justify-self: start; margin-top: 6px; font: inherit; font-size: 15px; font-weight: 800;
+  justify-self: start; font: inherit; font-size: 15px; font-weight: 800;
   cursor: pointer;
 }
 .drive-again[hidden] { display: none; }
 .drive-mode {
-  grid-column: 1; justify-self: start; margin-top: 6px; font: inherit; font-size: 14px; font-weight: 700;
+  font: inherit; font-size: 14px; font-weight: 700;
   cursor: pointer;
 }
 .drive-mode:hover { filter: brightness(1.15); }
-.drive-modes { grid-column: 1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.drive-modes { display: flex; flex-wrap: wrap; gap: 6px; }
 .drive-modes[hidden] { display: none; }
-.drive-modes .drive-mode { margin-top: 0; }
-.drive-cars { grid-column: 1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.drive-cars { display: flex; flex-wrap: wrap; gap: 6px; }
 .drive-cars[hidden] { display: none; }
 .drive-cars button {
   display: inline-flex; align-items: center; gap: 5px; font: inherit; font-size: 14px; font-weight: 700;
@@ -669,7 +675,7 @@ body:has(.card:not([hidden])) .time-control { display: none; }
 }
 .drive-cars button span { font-size: 17px; }
 .drive-stop {
-  grid-column: 2; grid-row: 1 / span 6; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+  font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
 }
 .drive-pad, .drive-pad[hidden] { display: none; }
 /* The speed dial in the bottom corner (see `speedDial.ts`). */
@@ -725,14 +731,13 @@ body.driving > :not(canvas, .drive-panel, .drive-pad, .drive-dial, .speech-bubbl
   }
 }
 
-/* On a phone the board is two short rows, with the cars in a row that slides sideways. */
+/* On a phone the board is as wide as the screen, with the cars in a row that slides sideways. */
 @media (max-width: 640px) {
-  .drive-panel { grid-template-columns: 1fr auto; column-gap: 8px; width: calc(100vw - 20px); padding: 8px 26px 12px; border-image-width: 22px 24px; }
+  .drive-panel { width: calc(100vw - 20px); padding: 7px 26px 10px; border-image-width: 22px 24px; }
   .drive-readout { gap: 10px; }
   .drive-speed { font-size: 21px; }
   .drive-clock, .drive-cash { font-size: 17px; }
-  .drive-stop { grid-row: 1; width: 74px; font-size: 13px; line-height: 1.05; padding: 2px 0 3px; }
-  .drive-job, .drive-modes, .drive-cars, .drive-hint { grid-column: 1 / -1; }
+  .drive-menu { min-width: 0; }
   .drive-job { font-size: 14px; line-height: 1.2; }
   .drive-cars { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 6px; margin-bottom: -6px; }
   .drive-cars button { flex: none; }
