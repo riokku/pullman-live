@@ -1,15 +1,15 @@
 # Builds Heritage Auto Repair, the garage off South Grand Avenue, for Pullman Live (decision 0155):
-# its true shape, painted in the storybook style.
+# its true shape, matched to street-level notes and painted in the storybook style.
 #
 # Its outline is OpenStreetMap's: an L about 21 m by 26 m, turned about 10 degrees to the map, a long
-# workshop with a lower wing along the north half of its west side, the parking lot to its west and
-# north. Its look is read from the aerial view and the outline (no photo of it could be fetched from
-# the sites this project can reach, so the colours and the sign are estimates, as decision 0155 says):
-#   - the workshop under a low grey metal gable roof with its ridge along its length;
-#   - the wing under a pale tan flat roof, lower, holding the office;
-#   - pale ribbed metal walls over a concrete foot, pale grey roll-up doors at the workshop's south end
-#     and on its west side, the office's glass door and windows facing the lot;
-#   - HERITAGE AUTO REPAIR on a board over the office, lit after dark.
+# workshop with a lower block along the north half of its west side, the parking lot to its west and
+# north. Written notes taken by hand from Street View pictures of July 2025 describe it, and it builds:
+#   - white-grey corrugated metal walls over a concrete foot, under a low tan metal gable roof;
+#   - open service bays facing the lot, with stacks of tyres, under a blue steel canopy on blue posts;
+#   - pale roll-up doors at the workshop's south end and on its west side;
+#   - no sign on the building, but a pole sign by the road: a white box with a line drawing of a car,
+#     HERITAGE in black and AUTO REPAIR in red (leaning like italics), over a green-framed LED screen
+#     showing TIRES, lit after dark.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The garage is built in its own frame (u along its
@@ -57,21 +57,29 @@ def ground_l(u, v):
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
 MATS = {  # key: (tile, colour)
-    'wall': ('siding', (0.74, 0.72, 0.64)),           # the pale ribbed metal walls
-    'wing': ('siding', (0.7, 0.62, 0.48)),            # the wing's grey-beige walls
+    'wall': ('siding', (0.84, 0.85, 0.84)),           # the white-grey corrugated metal sides
+    'wing': ('siding', (0.84, 0.85, 0.84)),
     'wainscot': ('stone', (0.5, 0.49, 0.46)),         # the concrete foot
-    'trim': ('trim', (0.18, 0.2, 0.22)),
-    'coping': ('trim', (0.82, 0.8, 0.76)),
-    'roof': ('siding', (0.28, 0.29, 0.31)),           # the grey metal roof
-    'flat': ('flat_roof', (0.72, 0.64, 0.5)),         # the wing's tan flat roof
-    'soffit': ('trim', (0.7, 0.7, 0.68)),
-    'rollup': ('siding', (0.85, 0.85, 0.83)),         # the pale grey roll-up doors
+    'trim': ('trim', (0.55, 0.56, 0.56)),
+    'coping': ('trim', (0.66, 0.56, 0.4)),
+    'roof': ('siding', (0.66, 0.56, 0.4)),            # the tan metal roof
+    'flat': ('siding', (0.66, 0.56, 0.4)),
+    'soffit': ('trim', (0.78, 0.78, 0.76)),
+    'rollup': ('siding', (0.86, 0.86, 0.84)),         # the pale roll-up doors
+    'bay': ('trim', (0.07, 0.07, 0.08)),              # the dark inside of the open service bays
+    'tyre': ('trim', (0.05, 0.05, 0.05)),             # the stacks of tyres
+    'canopy': ('trim', (0.1, 0.3, 0.68)),             # the blue steel canopy and its posts
     'frame': ('iron', (0.15, 0.15, 0.16)),
     'door': ('iron', (0.35, 0.35, 0.37)),
-    'board': ('trim', (0.12, 0.2, 0.32)),             # the dark blue sign board
     'step': ('stone', (0.55, 0.54, 0.5)),
     'lamp': ('lamp', (1.0, 0.9, 0.65)),
-    'letters_lit': ('lamp', (1.0, 0.97, 0.88)),
+    'pole': ('trim', (0.2, 0.2, 0.22)),               # the pole sign's post
+    'sign_white': ('lamp', (0.97, 0.97, 0.95)),       # its white box, lit after dark
+    'ink': ('trim', (0.03, 0.03, 0.03)),              # HERITAGE and the car drawing, in black
+    'ink_red': ('trim', (0.75, 0.05, 0.04)),          # AUTO REPAIR, in red
+    'screen_frame': ('trim', (0.1, 0.5, 0.2)),        # the LED screen's green frame
+    'screen': ('trim', (0.02, 0.02, 0.03)),
+    'led': ('lamp', (1.0, 0.32, 0.08)),               # TIRES, in orange-red
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),
 }
@@ -295,8 +303,9 @@ def glyph_rects(ch):
     return merged
 
 
-def letters(side, s_mid, out, z_mid, text, U, mat, tip=0.0):
-    """A line of block capitals centred at s_mid, z_mid on a face, each a little tipsy."""
+def letters(side, s_mid, out, z_mid, text, U, mat, tip=0.0, slant=0.0):
+    """A line of block capitals centred at s_mid, z_mid on a face, each a little tipsy (slant leans them
+    into italics)."""
     width = U * (6 * len(text) - 1)
     st = s_mid - width / 2
     rng = random.Random(text)
@@ -310,6 +319,7 @@ def letters(side, s_mid, out, z_mid, text, U, mat, tip=0.0):
                 for qq, rr in ((q0, r1), (q1, r1), (q1, r0), (q0, r0)):
                     du, dz = (qq - 2.5) * U, (3.5 - rr) * U
                     du, dz = du * math.cos(lean) - dz * math.sin(lean), du * math.sin(lean) + dz * math.cos(lean)
+                    du += dz * slant
                     p = side.at(cx + du, out)
                     pts.append((*p, cz + dz))
                 M.poly(pts, mat)
@@ -407,17 +417,38 @@ def rollup(side, s0, s1, z1, holes):
     holes.append((s0, s1, FL, z1))
 
 
+def open_bay(side, s0, s1, z1, holes, tyres=0):
+    """An open service bay: its dark inside, a frame round it, and stacks of tyres just inside."""
+    a, b = side.at(s0, -1.2), side.at(s1, -1.2)
+    M.quad((*a, FL), (*b, FL), (*b, z1), (*a, z1), 'bay')
+    for s_ in (s0, s1):
+        p, q = side.at(s_, 0.0), side.at(s_, -1.2)
+        pts = [(*p, FL), (*q, FL), (*q, z1), (*p, z1)]
+        M.poly(pts if s_ == s0 else pts[::-1], 'bay')
+    p, q = side.at(s0, 0.0), side.at(s1, 0.0)
+    P, Q = side.at(s0, -1.2), side.at(s1, -1.2)
+    M.poly([(*p, z1), (*q, z1), (*Q, z1), (*P, z1)], 'bay')
+    A, B = side.at(s0 - 0.12, 0.03), side.at(s1 + 0.12, 0.03)
+    M.quad((*A, z1), (*B, z1), (*B, z1 + 0.15), (*A, z1 + 0.15), 'trim')
+    for k in range(tyres):
+        c = side.at(s0 + 0.55 + k * 0.75, -0.75)
+        n = 3 + (k * 7) % 3
+        for j in range(n):            # a stack of tyres, each a squat dark block
+            z = FL + j * 0.24
+            M.box(c.x - 0.32, c.x + 0.32, c.y - 0.32, c.y + 0.32, z, z + 0.22, 'tyre', skip=('B',))
+    holes.append((s0, s1, FL, z1))
+
+
 EAST = Side((UA, VE), (UB, VE))
 NORTH = Side((UB, VE), (UB, VX))          # the workshop's and the wing's north end
-WWEST = Side((UB, VX), (UC, VX))          # the wing's west side, on the lot: the office
+WWEST = Side((UB, VX), (UC, VX))          # the wing's west side, facing the lot and Grand: the bays
 WSOUTH = Side((UC, VX), (UC, VW))         # the wing's south end
 MWEST = Side((UC, VW), (UA, VW))          # the workshop's west side south of the wing
 SOUTH = Side((UA, VW), (UA, VE))          # the workshop's south end
 holes = []
-windows(EAST, [(4.0, 5.6), (14.0, 15.6)], holes, FL + 1.6, FL + 2.6)
+windows(EAST, [(14.0, 15.6)], holes, FL + 1.6, FL + 2.6)
 clad(EAST, EZ, holes)
 holes = []
-windows(NORTH, [(13.0, 15.0)], holes, FL + 1.2, FL + 2.4)
 clad(NORTH, WZ, holes)
 holes = []
 rollup(SOUTH, 1.2, 4.8, FL + 3.6, holes)
@@ -425,20 +456,18 @@ rollup(SOUTH, 6.4, 10.0, FL + 3.6, holes)
 clad(SOUTH, EZ, holes)
 holes = []
 rollup(MWEST, 1.6, 5.2, FL + 3.6, holes)
-windows(MWEST, [(6.6, 8.6)], holes, FL + 1.4, FL + 2.5)
 clad(MWEST, EZ, holes)
 holes = []
-windows(WSOUTH, [(2.4, 5.0)], holes, FL + 1.0, FL + 2.4)
 clad(WSOUTH, WZ, holes, 'wing')
 holes = []
-windows(WWEST, [(1.4, 5.2), (8.0, 12.0)], holes, FL + 0.9, FL + 2.4)
-door(WWEST, 5.9, 7.3, 'glass', glazed=True)
-holes.append((5.9, 7.3, FL, FL + 2.25))
+open_bay(WWEST, 0.8, 4.2, FL + 3.0, holes, tyres=3)       # the open bays under the blue canopy
+open_bay(WWEST, 4.8, 8.2, FL + 3.0, holes, tyres=2)
+door(WWEST, 9.2, 10.2, 'door')
+holes.append((9.2, 10.2, FL, FL + 2.25))
+windows(WWEST, [(10.5, 11.3)], holes, FL + 1.2, FL + 2.2)
 clad(WWEST, WZ, holes, 'wing')
 wall(Side((UB, VE), (UB, VW)).at(0), Side((UB, VE), (UB, VW)).at(VW - VE), WZ, EZ, 'wall')   # the north end above the wing
 wall((UB, VW), (UC, VW), WZ, EZ, 'wall')                     # the workshop's west wall above the wing
-p, q = WWEST.at(6.6, 0.0), WWEST.at(6.6, 1.3)
-M.box(min(p.x, q.x) - 1.0, max(p.x, q.x) + 1.0, min(p.y, q.y), max(p.y, q.y), ZB, FL - 0.02, 'step', skip=('B',))
 
 # ---- 3. the workshop's gable roof and the wing's flat roof -----------------------------------------
 a0, a1 = UA - OV, UB + OV
@@ -456,15 +485,54 @@ for side in (NORTH, WWEST, WSOUTH):
         p = side.at(VW - VE, 0.03)
     M.quad((*p, WZ - 0.2), (*q, WZ - 0.2), (*q, WZ + 0.12), (*p, WZ + 0.12), 'coping')
 
-# ---- 4. the sign and the lamps -------------------------------------------------------------------
-board(WWEST, 1.6, 11.8, FL + 2.6, FL + 3.4, out=0.1)
-letters(WWEST, 6.7, 0.12, FL + 3.0, 'HERITAGE AUTO REPAIR', 0.075, 'letters_lit')
-for s in (5.6, 7.6):
-    p = WWEST.at(s, 0.15)
-    M.box(p.x - 0.12, p.x + 0.12, p.y - 0.12, p.y + 0.12, FL + 2.2, FL + 2.5, 'lamp', skip=())
-for side, s in ((SOUTH, 5.6), (MWEST, 5.9)):
-    p = side.at(s, 0.15)
-    M.box(p.x - 0.12, p.x + 0.12, p.y - 0.12, p.y + 0.12, FL + 3.9, FL + 4.2, 'lamp', skip=())
+# ---- 4. the blue steel canopy over the bays, the lamps, and the pole sign by the road -------------
+CO, CZ0 = 3.4, FL + 3.2             # how far it reaches out, and its underside
+p0, p1 = WWEST.at(-0.3, 0.0), WWEST.at(WWEST.L + 0.3, CO)
+M.box(min(p0.x, p1.x), max(p0.x, p1.x), min(p0.y, p1.y), max(p0.y, p1.y), CZ0, CZ0 + 0.35, 'canopy', skip=())
+for s_ in (0.2, 4.5, 8.7, WWEST.L - 0.2):     # its square posts
+    c = WWEST.at(s_, CO - 0.2)
+    M.box(c.x - 0.1, c.x + 0.1, c.y - 0.1, c.y + 0.1, ZB, CZ0, 'canopy', skip=('B',))
+for s_ in (2.5, 6.5):                         # lights under it
+    c = WWEST.at(s_, CO / 2)
+    M.poly([(c.x - 0.3, c.y + 0.3, CZ0 - 0.02), (c.x + 0.3, c.y + 0.3, CZ0 - 0.02),
+            (c.x + 0.3, c.y - 0.3, CZ0 - 0.02), (c.x - 0.3, c.y - 0.3, CZ0 - 0.02)], 'lamp')
+for side, s_ in ((SOUTH, 5.6), (MWEST, 3.4)):
+    c = side.at(s_, 0.15)
+    M.box(c.x - 0.12, c.x + 0.12, c.y - 0.12, c.y + 0.12, FL + 3.9, FL + 4.2, 'lamp', skip=())
+
+PU, PV = UB - 3.0, VX + 9.0          # the pole sign, out by Grand Avenue, its faces up and down the road
+PG = ground_l(PU, PV)
+M.box(PU - 0.12, PU + 0.12, PV - 0.12, PV + 0.12, PG - 0.5, PG + 2.4, 'pole', skip=('B', 'T'))
+M.box(PU - 0.14, PU + 0.14, PV - 1.0, PV + 1.0, PG + 2.4, PG + 3.3, 'screen_frame', skip=())
+M.box(PU - 0.16, PU + 0.16, PV - 1.3, PV + 1.3, PG + 3.4, PG + 5.0, 'sign_white', skip=())
+
+
+def car_drawing(face, s_mid, z0, w, out, mat):
+    """A plain line drawing of a low sports car: its outline in thin black strokes."""
+    h = w * 0.32
+    pts = [(-0.5, 0.12), (-0.48, 0.4), (-0.22, 0.5), (-0.05, 0.95), (0.25, 0.95), (0.45, 0.48), (0.5, 0.3), (0.48, 0.12)]
+    for (a0, b0), (a1, b1) in zip(pts, pts[1:]):
+        p, q = face.at(s_mid + a0 * w, out), face.at(s_mid + a1 * w, out)
+        t = 0.035
+        M.poly([(*p, z0 + b0 * h - t), (*q, z0 + b1 * h - t), (*q, z0 + b1 * h + t), (*p, z0 + b0 * h + t)], mat)
+    p, q = face.at(s_mid - 0.5 * w, out), face.at(s_mid + 0.48 * w, out)
+    M.poly([(*p, z0 + 0.12 * h - 0.035), (*q, z0 + 0.12 * h - 0.035), (*q, z0 + 0.12 * h + 0.035), (*p, z0 + 0.12 * h + 0.035)], mat)
+    for wx in (-0.3, 0.3):           # the wheels, as small squares
+        c = face.at(s_mid + wx * w, out + 0.002)
+        d = face.at(s_mid + wx * w + 0.14, out + 0.002)
+        e = face.at(s_mid + wx * w - 0.14, out + 0.002)
+        M.poly([(*e, z0 - 0.08), (*d, z0 - 0.08), (*d, z0 + 0.2), (*e, z0 + 0.2)], mat)
+
+
+for sg in (-1, 1):
+    face = Side((PU + sg * 0.161, PV - sg * 1.3), (PU + sg * 0.161, PV + sg * 1.3))
+    car_drawing(face, 1.3, PG + 4.35, 1.5, 0.0, 'ink')
+    letters(face, 1.3, 0.001, PG + 4.0, 'HERITAGE', 0.04, 'ink', slant=0.25)
+    letters(face, 1.3, 0.001, PG + 3.62, 'AUTO REPAIR', 0.025, 'ink_red', slant=0.25)
+    scr = Side((PU + sg * 0.141, PV - sg * 1.0), (PU + sg * 0.141, PV + sg * 1.0))
+    a, b = scr.at(0.08, 0.0), scr.at(1.92, 0.0)
+    M.quad((*a, PG + 2.48), (*b, PG + 2.48), (*b, PG + 3.22), (*a, PG + 3.22), 'screen')
+    letters(scr, 1.0, 0.002, PG + 2.85, 'TIRES', 0.06, 'led')
 # ---- 4. into a Blender mesh, turned to the map: texture positions and painted light --------
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new('UVMap')
@@ -505,7 +573,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):
