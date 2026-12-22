@@ -218,14 +218,21 @@ vec3 foundationWall(float kind, float along, float down, float up, float house, 
   leaf = mix(0.5, leaf, fine);
   float moss = smoothstep(0.55, 0.75, roofNoise(vec2(along * 0.4, house + 30.0))) * (1.0 - smoothstep(0.0, max(reach * 0.9, 0.05), up)) * smoothstep(0.35, 0.6, leaf);
   c = mix(c, vec3(0.13, 0.19, 0.06), moss * 0.6 * broad);
-  float climber = smoothstep(0.7, 0.9, roofNoise(vec2(along * 0.15 + 3.1, house + 60.0))) * smoothstep(1.0, 1.8, showing);
+  float climber = smoothstep(0.74, 0.92, roofNoise(vec2(along * 0.15 + 3.1, house + 60.0))) * smoothstep(1.0, 1.8, showing);
   if (climber > 0.0) {
-    float edge = climber * (showing - 0.45) - up + (leaf - 0.5) * 0.9;
+    float edge = climber * (showing - 0.45) - up + (leaf - 0.5) * 1.8 + (roofNoise(vec2(along * 2.2, house + 80.0)) - 0.5) * 1.3;
+    // Single leaves: rounded cells, each with its own tone and a lit top, thinning out to bare wall at the edges.
+    vec2 grid = vec2(along * 5.5 + 0.5 * mod(floor(up * 6.5), 2.0), up * 6.5);
+    vec2 spot = fract(grid) - 0.5 - (vec2(roofHash(floor(grid)), roofHash(floor(grid) + 31.0)) - 0.5) * 0.35;
+    float own = roofHash(floor(grid) + 57.0), leaves = 1.0 - smoothstep(0.42, 0.58, length(spot * vec2(1.0, 0.85)));
     float soft = 0.05 + 0.5 * size;
-    float ivy = smoothstep(-soft, soft, edge) * smoothstep(0.0, 0.2, climber);
-    // Leaves in rounded masses, lighter towards the top.
-    float masses = roofNoise(vec2(along, up) * 1.5 + 20.0), light = mix(0.5, roofNoise(vec2(along, up) * 6.3 + 40.0), fine) * 0.45 + mix(0.5, masses, broad) * 0.45;
-    c = mix(c, mix(vec3(0.035, 0.1, 0.03), vec3(0.19, 0.32, 0.08), light + 0.2 * clamp(up / showing, 0.0, 1.0)), ivy * 0.95);
+    float thick = smoothstep(-soft, soft, edge - 0.9 * own * fine) * smoothstep(0.0, 0.2, climber);
+    // Between the leaves of the thick middle it's dark; near the edges the wall shows through.
+    float ivy = thick * mix(1.0, max(leaves, smoothstep(0.5, 1.3, edge)), fine);
+    float masses = roofNoise(vec2(along, up) * 1.5 + 20.0);
+    float light = mix(0.5, own * 0.6 + clamp(spot.y + 0.3, 0.0, 0.6), fine) * 0.6 + mix(0.5, masses, broad) * 0.4;
+    light *= mix(1.0, 0.35 + 0.65 * leaves, fine);
+    c = mix(c, mix(vec3(0.04, 0.11, 0.03), vec3(0.27, 0.42, 0.11), light + 0.15 * clamp(up / showing, 0.0, 1.0)), ivy * 0.95);
   }
 
   // The pale coping, in lengths.
