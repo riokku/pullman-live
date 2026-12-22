@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import type { MapRoad } from './data';
+import { CLOUD_GLSL, PaintedClouds } from './paintedClouds';
 import { PALETTE } from './palette';
 import { SNOW_UNIFORM } from './seasons';
 import { patchShader } from './shaderPatch';
+import { coloursAt, greyed, type ColourStops } from './skyColours';
 import type { StreetLight } from './streetLightPoles';
 import { sunDirection, sunPosition } from './sun';
 import type { Terrain } from './terrain';
@@ -12,7 +14,7 @@ import { setWaterLight } from './waterLight';
 export const NIGHT_UNIFORM = { value: 0 };
 
 /** Sky and fog colours as the sun goes down: [sun altitude in degrees, sky, fog]. */
-const SKY_STOPS: [number, string, string][] = [
+const SKY_STOPS: ColourStops = [
   [-14, '#0c1530', '#141d38'],
   [-7, '#26305c', '#2c3560'],
   [-2, '#7a6f9c', '#8e7f9e'],
@@ -41,8 +43,9 @@ export class DayNight {
   private readonly sky = new THREE.Color();
   private readonly fog = new THREE.Color();
   private readonly nightUniform = NIGHT_UNIFORM;
-  /** The painted sky (decision 0010): golden haze at the horizon, deepening to blue overhead. */
-  private readonly skyDome = paintedSky();
+  private readonly clouds = new PaintedClouds();
+  /** The painted sky (decision 0010): golden haze at the horizon, deepening to blue overhead, with painted clouds (decision 0187). */
+  private readonly skyDome = paintedSky(this.clouds);
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -105,7 +108,7 @@ if (uNight > 0.01 && vWindowless < 0.5) {
     this.nightUniform.value = this.night;
     this.streetLights.visible = this.night > 0.02;
 
-    skyAt(altitude, this.sky, this.fog);
+    coloursAt(SKY_STOPS, altitude, this.sky, this.fog);
     // Clouds and fog turn the sky a soft grey of about the same brightness.
     const grey = Math.max(this.cloudiness * 0.75, this.haze * 0.9);
     greyed(this.sky, grey, 0.9);
@@ -137,6 +140,7 @@ if (uNight > 0.01 && vWindowless < 0.5) {
     this.hemisphere.groundColor.set('#a08f5e').lerp(new THREE.Color('#1c3050'), this.night);
     this.hemisphere.color.lerp(new THREE.Color('#dfe6ee'), clouded * day * 0.6);
     this.moon.intensity = 0.5 * this.night;
+    this.clouds.update({ altitude, cloudiness: this.cloudiness, haze: this.haze, sky: this.sky }, this.sunDirection);
     // The water mirrors this sky and sparkles in this sun.
     setWaterLight(this.haze > 0.3 ? this.fog : this.sky, this.fog, this.sunDirection, this.sun.color, this.sun.intensity / 2.8);
   }
@@ -145,30 +149,6 @@ if (uNight > 0.01 && vWindowless < 0.5) {
   get time(): Date {
     return this.override ?? new Date();
   }
-}
-
-/** Moves a colour toward grey of the same brightness, a little darker. */
-function greyed(colour: THREE.Color, amount: number, darken: number): void {
-  if (amount <= 0) return;
-  const lum = colour.r * 0.299 + colour.g * 0.587 + colour.b * 0.114;
-  colour.lerp(new THREE.Color(lum * darken * 0.97, lum * darken, lum * darken * 1.04), amount);
-}
-
-function skyAt(altitude: number, sky: THREE.Color, fog: THREE.Color): void {
-  const stops = SKY_STOPS;
-  if (altitude <= stops[0][0]) { sky.set(stops[0][1]); fog.set(stops[0][2]); return; }
-  for (let i = 1; i < stops.length; i++) {
-    const [a1, s1, f1] = stops[i];
-    if (altitude <= a1) {
-      const [a0, s0, f0] = stops[i - 1];
-      const t = (altitude - a0) / (a1 - a0);
-      sky.set(s0).lerp(new THREE.Color(s1), t);
-      fog.set(f0).lerp(new THREE.Color(f1), t);
-      return;
-    }
-  }
-  sky.set(stops[stops.length - 1][1]);
-  fog.set(stops[stops.length - 1][2]);
 }
 
 /** Streets with lamp posts of their own (downtown Main): where their globes glow, in place of the usual lights. */
@@ -234,24 +214,31 @@ export function buildStreetLights(lights: readonly StreetLight[], terrain: Terra
 
 /**
  * A sky dome that always surrounds the camera: the haze colour at the horizon,
- * blending up into the sky colour, like a painted backdrop. Drawn first, behind everything.
+ * blending up into the sky colour, like a painted backdrop with clouds drifting across it.
+ * Drawn first, behind everything.
  */
-function paintedSky(): THREE.Mesh {
+function paintedSky(clouds: PaintedClouds): THREE.Mesh {
   const material = new THREE.ShaderMaterial({
-    uniforms: { uTop: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() } },
+    uniforms: { uTop: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, ...clouds.uniforms },
     vertexShader: `
       varying vec3 vDirection;
+      varying vec2 vDome;
       void main() {
         vDirection = normalize(position);
+        vDome = uv;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: `
       uniform vec3 uTop;
       uniform vec3 uHorizon;
       varying vec3 vDirection;
+      varying vec2 vDome;
+      ${CLOUD_GLSL}
       void main() {
-        float up = clamp(normalize(vDirection).y, 0.0, 1.0);
-        gl_FragColor = vec4(mix(uHorizon, uTop, smoothstep(0.0, 0.45, pow(up, 0.7))), 1.0);
+        vec3 direction = normalize(vDirection);
+        float up = clamp(direction.y, 0.0, 1.0);
+        vec3 sky = mix(uHorizon, uTop, smoothstep(0.0, 0.45, pow(up, 0.7)));
+        gl_FragColor = vec4(withClouds(sky, uHorizon, vDome, direction), 1.0);
         #include <colorspace_fragment>
       }`,
     side: THREE.BackSide,
@@ -264,6 +251,7 @@ function paintedSky(): THREE.Mesh {
   dome.renderOrder = -1;
   dome.frustumCulled = false;
   dome.onBeforeRender = (_renderer, _scene, camera) => {
+    clouds.drift();
     dome.position.copy(camera.position);
     dome.updateMatrixWorld();
   };
