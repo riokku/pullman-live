@@ -427,7 +427,8 @@ async function start(): Promise<void> {
   afterFirstView.push(
     // Makes tapping buildings quick. The landmark models rebuild it when they arrive.
     () => { if (!buildings.mesh.geometry.boundsTree) buildings.mesh.geometry.computeBoundsTree(); },
-    () => { streetNames = buildStreetNames(map, terrain); scene.add(streetNames); },
+    () => places.standOnRoofs(buildings.mesh),
+    () => { void buildStreetNames(map, terrain).then((names) => { streetNames = names; scene.add(names); }); },
     () => {
       // The wheat fields, with their strips following the hillsides.
       const wheat = buildWheatFields(map, terrain, (watcher) => seasons.watch(watcher));
@@ -1032,7 +1033,7 @@ async function start(): Promise<void> {
   // Hand-made landmark models load once the map is showing, so they never hold it up.
   import('./landmarkModels')
     .then(({ addLandmarks }) => addLandmarks(buildings, map.buildings, terrain))
-    .then((roofs) => { landmarkRoofs = roofs; holidays?.lightLandmarks(roofs); })
+    .then((roofs) => { landmarkRoofs = roofs; holidays?.lightLandmarks(roofs); places.standOnRoofs(buildings.mesh); })
     .catch((err: unknown) => console.error('Landmarks could not load', err))
     // The buildings' shapes are settled now: from here on, draw only the blocks of them in view.
     .then(() => { scene.add(drawInBlocks(buildings)); });

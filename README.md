@@ -384,7 +384,7 @@ src/            The map (runs in the browser)
   plantingStrips.ts  The planting strips on Main east of Pine: a long bulb-out to the north, raised beds to the south
   publicArt.ts    The statues and sculptures: Cougar Pride, The Caring Call, and stand-ins for the others, each facing the nearest path
   playgrounds.ts  The playgrounds' play towers, swings, climbing frames, see-saws and spring riders, and their timber edging
-  places.ts       Shop and restaurant pins
+  places.ts       Shop signs over shops, restaurants and other places
   transit/        Bus routes, stops, live buses, timetable (stopKit.ts builds the storybook stop sign and shelter)
   hud.ts          Status, route buttons, info cards, arrivals list
   picking.ts      What's under the mouse or finger
