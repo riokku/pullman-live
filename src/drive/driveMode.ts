@@ -36,6 +36,7 @@ import type { Scenery, Thing } from './scenery';
 import type { FestiveThings } from '../holidays';
 import { BUMPED, Chatter, GREET_EVERY, HONKED, JUMPED_CLEAR, SHOUT_EVERY, streetShout, type Moment } from './chatter';
 import type { Startle } from './dodge';
+import { paintIcons, setIconText } from '../icons';
 import { SpeechBubble } from './speechBubble';
 import { FreeDriveTally } from './freeDrive';
 import { connectedPads, PadReader, type PadState } from './gamepad';
@@ -451,6 +452,7 @@ export class DriveMode {
       <div class="drive-ends"><button type="button" class="drive-stop">Stop driving</button><button type="button" class="drive-mute"></button></div>
       <div class="drive-hint">W A S D or arrow keys · Space to drift · H to honk · M for sound · Q for this menu · Esc to stop</div>
       </div>`;
+    paintIcons(this.panel);
     // On touch screens: pedals and steering along the bottom (kept outside the panel so they can sit there).
     this.pad = document.createElement('div');
     this.pad.className = 'drive-pad';
@@ -747,7 +749,7 @@ export class DriveMode {
     if (!pad) return null;
     if (!this.usingPad && (pad.steer !== 0 || pad.pedal !== 0 || pad.drift || pad.actions.length)) {
       this.usingPad = true;
-      this.hint.textContent = PAD_HINT;
+      setIconText(this.hint, PAD_HINT);
     }
     for (const action of pad.actions) {
       if (action === 'stop') { this.stop(); return null; }
@@ -776,7 +778,7 @@ export class DriveMode {
   /** Free drive: keeps the tally of your top speed and shows it (or a tip, while one's up). */
   private freeDrive(): void {
     this.tally.speed(this.car.speed);
-    this.job.textContent = this.clock < this.newsUntil ? this.news : this.tally.words();
+    setIconText(this.job, this.clock < this.newsUntil ? this.news : this.tally.words());
   }
 
   /** A timed run: the countdown, each gate and the finish, the arrow to the next gate and what the panel says. */
@@ -787,7 +789,7 @@ export class DriveMode {
     if (event) this.trialEvent(trial, event);
     const target = trial.target;
     this.markers.point(this.mesh.position, this.camera.position, target ? { name: 'gate', x: target.x, z: target.z } : null, this.clock);
-    this.job.textContent = this.trialWords(trial);
+    setIconText(this.job, this.trialWords(trial));
   }
 
   private trialEvent(trial: TimeTrial, event: TrialEvent): void {
@@ -841,7 +843,7 @@ export class DriveMode {
   /** Picks up and drops off passengers, and keeps the beams, arrow and message up to date. */
   private runShift(): void {
     const shift = this.shift;
-    if (!shift) { this.job.textContent = ''; return; }
+    if (!shift) { setIconText(this.job, ''); return; }
     const { x, z, speed } = this.car;
     const before = shift.waiting.length;
     if (!shift.riding && before === 0) shift.fill(x, z);
@@ -870,7 +872,7 @@ export class DriveMode {
     this.missedRush();
     const target = shift.target(x, z);
     this.markers.point(this.mesh.position, this.camera.position, target, this.clock, !!target && shift.hurried.has(target));
-    this.job.textContent = this.jobWords(target);
+    setIconText(this.job, this.jobWords(target));
   }
 
   /** The clock has run out: the passengers go, and you can drive again or keep cruising. */
@@ -884,7 +886,7 @@ export class DriveMode {
     this.markers.point(this.mesh.position, this.camera.position, null, this.clock);
     const score = delivered ? `⏰ Time's up! ${passengers(delivered)}, $${earned} earned` : "⏰ Time's up!";
     const best = newBest ? ' · 🏆 New best!' : before ? ` · Best: $${before.earned}` : '';
-    this.job.textContent = score + best;
+    setIconText(this.job, score + best);
     this.again.textContent = 'Drive again';
     this.again.hidden = false;
     this.showCarButtons();
@@ -919,7 +921,7 @@ export class DriveMode {
 
   private showMute(): void {
     const muted = this.sound.muted;
-    this.muteButton.textContent = muted ? '🔇' : '🔊';
+    setIconText(this.muteButton, muted ? '🔇' : '🔊');
     this.muteButton.setAttribute('aria-label', muted ? 'Turn sound on' : 'Mute sound');
     this.muteButton.title = muted ? 'Turn sound on (M)' : 'Mute sound (M)';
   }
@@ -1879,7 +1881,7 @@ export class DriveMode {
       const game = others[i];
       if (button.dataset.game === game) return;
       button.dataset.game = game;
-      button.textContent = GAME_BUTTONS[game].words;
+      setIconText(button, GAME_BUTTONS[game].words);
       button.title = GAME_BUTTONS[game].title;
     });
     for (const button of this.carButtons.querySelectorAll<HTMLButtonElement>('button')) {

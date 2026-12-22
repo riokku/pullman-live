@@ -1,3 +1,4 @@
+import { setIconText } from './icons';
 import type { BusLayer } from './transit/buses';
 import type { Arrival } from './transit/predictions';
 import { checkAlert, closeMessage, goneMessage, passedMessage, type WatchedBus } from './transit/busAlert';
@@ -92,7 +93,7 @@ export class BusAlertWatcher {
   }
 
   private show(text: string, ringing: boolean): void {
-    this.text.textContent = text;
+    setIconText(this.text, text);
     this.banner.classList.toggle('is-ringing', ringing);
     this.banner.hidden = false;
   }

@@ -1,4 +1,5 @@
 import type { TransitData } from '../data';
+import { iconNodes } from '../icons';
 import type { SearchIndex } from '../search';
 import type { Predictions } from '../transit/predictions';
 import { clockTime, pullmanNow } from '../transit/schedule';
@@ -269,7 +270,7 @@ export class PlannerUi {
     const span = document.createElement('span');
     if (leg.kind === 'walk') {
       span.className = 'leg-walk';
-      span.textContent = `🚶 ${Math.max(1, Math.round(leg.seconds / 60))}`;
+      span.append(...iconNodes(`🚶 ${Math.max(1, Math.round(leg.seconds / 60))}`));
       span.title = `Walk ${Math.round(leg.seconds / 60)} min`;
     } else {
       const route = this.routeOf(leg.tripIndex);
