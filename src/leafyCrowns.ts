@@ -21,9 +21,9 @@ import type { TreeShape } from './trees';
  */
 
 /** The painted sprays, side by side in one small picture. */
-const TILES = { leaves: 0, needles: 1, bough: 2 } as const;
+const TILES = { leaves: 0, needles: 1, bough: 2, willow: 3 } as const;
 type Tile = keyof typeof TILES;
-const TILE_COUNT = 3;
+const TILE_COUNT = 4;
 const TILE_SIZE = 128;
 
 /** Sprays are full size up to `from` metres away, and gone by `gone` (before the far shapes take over). */
@@ -38,14 +38,20 @@ const SPRAYS: Record<Exclude<TreeKind, 'spruce'>, { tile: Tile; count: number; s
 };
 /**
  * The same for the bushes (decision 0177), whose shapes are a unit across and stretched to size.
- * Bushes are small, so their sprays are gone much sooner.
+ * Bushes are small, so their sprays are gone much sooner. The willow brush by the water (decision
+ * 0186) is drawn bigger from its shape, so its sprays and leaf cover are smaller in the shape's own units,
+ * and its sprays stand up from it, leaning out by up to `tilt`, rather than lying over it.
  */
 const BUSH_SPRAYS = {
   leafy: { tile: 'leaves', count: 20, size: 0.8, tilt: 0.75 },
   evergreen: { tile: 'leaves', count: 34, size: 0.5, tilt: 0.6 },
+  willow: { tile: 'willow', count: 52, size: 0.44, tilt: 0.9 },
 } as const;
 export const BUSH_FADE = { from: 70, gone: 190 };
 const BUSH_COVER_SPAN = 1.5;
+/** The willow brush's leaf cover, squeezed sideways so its leaves are narrow and upright. */
+const WILLOW_COVER_SPAN = 0.55;
+const WILLOW_COVER_SQUEEZE = 2;
 
 /** How much smaller the plain crown under the sprays is, so they stay within the tree's measured size. */
 const TUCK = 0.86;
@@ -65,10 +71,11 @@ export function leafyCrown(kind: TreeKind, shape: TreeShape, density: number): T
 /**
  * A bush's shape under its painted leaf cover, and apart from it the sprays of leaves (small, close ones on an evergreen)
  * that lie over it, so only the bushes near the camera need them. `density` (0 to 1) thins them out for phones.
+ * `willow` is the brush by the water, in narrow, arching sprays.
  */
-export function leafyBush(kind: 'leafy' | 'evergreen', shape: THREE.BufferGeometry, density: number): { body: THREE.BufferGeometry; sprays: THREE.BufferGeometry } {
+export function leafyBush(kind: 'leafy' | 'evergreen' | 'willow', shape: THREE.BufferGeometry, density: number): { body: THREE.BufferGeometry; sprays: THREE.BufferGeometry } {
   const parts = new Foliage();
-  growSprays(parts, shape, BUSH_SPRAYS[kind], density, BUSH_COVER_SPAN);
+  growSprays(parts, shape, BUSH_SPRAYS[kind], density, kind === 'willow' ? WILLOW_COVER_SPAN : BUSH_COVER_SPAN);
   // (The plain shape's corners come first.)
   const all = parts.finish(), split = shape.getAttribute('position').count;
   const part = (from: number, to?: number) => {
@@ -104,17 +111,22 @@ function growSprays(parts: Foliage, crown: THREE.BufferGeometry, look: { tile: T
   const rand = seededRandom(173);
   const body = roundedBody(crown);
   const triangles = body.position.length / 3;
+  const willow = look.tile === 'willow';
   // The plain crown, drawn in a little: it is the shaded inside of the tree seen between the sprays.
   for (let i = 0; i < body.position.length; i++) {
     const at = body.position[i].clone().multiplyScalar(TUCK);
-    parts.corner(at, body.normal[i], body.colour[i].clone().multiplyScalar(0.85), ...leafCover(body, i, coverSpan), 0, at.clone().sub(body.position[i]));
+    const [u, v] = leafCover(body, i, coverSpan);
+    parts.corner(at, body.normal[i], body.colour[i].clone().multiplyScalar(0.85), willow ? u * WILLOW_COVER_SQUEEZE : u, v, 0, at.clone().sub(body.position[i]));
   }
   const reachOf: number[] = [];
   let area = 0;
   const ab = new THREE.Vector3(), ac = new THREE.Vector3();
   for (let t = 0; t < triangles; t++) {
     const [a, b, c] = [body.position[t * 3], body.position[t * 3 + 1], body.position[t * 3 + 2]];
-    area += ab.subVectors(b, a).cross(ac.subVectors(c, a)).length() / 2;
+    ab.subVectors(b, a).cross(ac.subVectors(c, a));
+    // Willow stands up from the brush, so it grows thickest round the sides, to cover them, and not at all underneath.
+    const thick = !willow ? 1 : ab.y < -0.4 * ab.length() ? 0 : ab.y > 0.6 * ab.length() ? 0.45 : 1;
+    area += (ab.length() / 2) * thick;
     reachOf.push(area);
   }
   const count = Math.round(look.count * density);
@@ -130,6 +142,10 @@ function growSprays(parts: Foliage, crown: THREE.BufferGeometry, look: { tile: T
       .addScaledVector(from[t * 3], 1 - u - v).addScaledVector(from[t * 3 + 1], u).addScaledVector(from[t * 3 + 2], v);
     const normal = mix(body.normal).normalize();
     const at = mix(body.position).multiplyScalar(TUCK + 0.03);
+    if (willow) {
+      standSpray(parts, at, normal, body.colour[t * 3], size * (0.8 + rand() * 0.45), look.tilt, rand);
+      continue;
+    }
     // Facing outward, tipped a different way each time, so the crown's edge is ragged from every side.
     const facing = normal.clone().add(new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(2 * look.tilt)).normalize();
     const side = new THREE.Vector3().crossVectors(Math.abs(facing.y) < 0.9 ? UP : EAST, facing).normalize();
@@ -139,6 +155,25 @@ function growSprays(parts: Foliage, crown: THREE.BufferGeometry, look: { tile: T
     const half = (size * (0.8 + rand() * 0.45)) / 2;
     const lit = body.colour[t * 3].clone().multiplyScalar(0.92 + rand() * 0.26);
     parts.quad(at, side.multiplyScalar(half), up.multiplyScalar(half), normal, lit, look.tile, rand() < 0.5);
+  }
+}
+
+/**
+ * A spray of willow whips standing on the brush at `foot`: near upright on top of the clump, leaning out
+ * more toward its sides, dark at its foot and pale at its tips. It shrinks away into the brush, not in mid-air.
+ */
+function standSpray(parts: Foliage, foot: THREE.Vector3, normal: THREE.Vector3, light: THREE.Color, tall: number, tilt: number, rand: () => number): void {
+  const lean = tilt * (0.35 + 0.65 * rand());
+  const grow = new THREE.Vector3(normal.x * lean + (rand() - 0.5) * 0.3, 1, normal.z * lean + (rand() - 0.5) * 0.3).normalize();
+  // Turned any way round, so some face the camera from every side.
+  const side = new THREE.Vector3().crossVectors(grow, EAST).normalize().applyAxisAngle(grow, rand() * Math.PI * 2).multiplyScalar(tall * 0.45);
+  const shade = 0.92 + rand() * 0.26, flip = rand() < 0.5;
+  const low = light.clone().multiplyScalar(shade * 0.8), high = light.clone().multiplyScalar(shade * 1.12);
+  // It starts a little below `foot`, just outside the clump, so it covers the side it stands by.
+  const start = foot.clone().addScaledVector(normal, 0.03).addScaledVector(grow, -0.35 * tall);
+  for (const [x, y] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]) {
+    const at = start.clone().addScaledVector(side, x).addScaledVector(grow, tall * y);
+    parts.corner(at, normal, y ? high : low, ...tileAt('willow', (flip ? 1 - x : 1 + x) / 2, y), 1, at.clone().sub(foot));
   }
 }
 
@@ -302,7 +337,7 @@ class Foliage {
 }
 
 /**
- * The picture of the three sprays: how light each spot is (red), and how far inside a leaf it
+ * The picture of the four sprays: how light each spot is (red), and how far inside a leaf it
  * is (green, 128 at the edge), which keeps the edges clean at any size. Painted here in code.
  */
 export function paintSprays(): Uint8Array {
@@ -349,6 +384,25 @@ export function paintSprays(): Uint8Array {
     }
   }
   dab('bough', 0.5, 0.6, Math.PI / 2, 0.38, 0.06, 0.95);
+  // Willow: whips fanning up from the foot (bottom) and arching over, with narrow leaves in pairs along them.
+  // The outer whips are behind, the middle ones in front.
+  for (const spread of [-1, 1, -0.55, 0.55, 0]) {
+    let x = 0.5 + spread * 0.05, y = 0.03;
+    const long = 0.78 - Math.abs(spread) * 0.06, steps = 8;
+    for (let i = 0; i < steps; i++) {
+      const s = i / steps, angle = Math.PI / 2 - spread * (0.16 + 0.75 * s);
+      dab('willow', x, y, angle, (long / steps) * 1.7, 0.024, 0.38);
+      if (i > 0) {
+        for (const side of [-1, 1]) {
+          const tone = 0.42 + 0.34 * s + rand() * 0.24;
+          dab('willow', x, y, angle + side * (0.3 + rand() * 0.25), 0.21 - 0.05 * s + rand() * 0.04, 0.034 + rand() * 0.01, tone);
+        }
+      }
+      x += (Math.cos(angle) * long) / steps;
+      y += (Math.sin(angle) * long) / steps;
+    }
+    dab('willow', x, y, Math.PI / 2 - spread * 0.91, 0.14, 0.034, 0.95);
+  }
   return data;
 }
 
