@@ -85,6 +85,7 @@ import { AmbientLife } from './ambient';
 import { loadTrafficLooks } from './trafficCars';
 import { Birds, DETAIL_TIME } from './details';
 import { buildWaterways } from './water';
+import { TownTiles } from './townTiles';
 import { bushSpots, plantBushes, type BushData } from './bushes';
 import { buildCurbs, streetSides } from './curbs';
 import { buildNeighbourhoodSidewalks, sidewalkLines } from './neighbourhoodSidewalks';
@@ -257,6 +258,11 @@ async function start(): Promise<void> {
   const bushes = plantBushes(bushSpots(bushData, (x, z) => terrain.heightAt(x, z))
     .filter((b) => !inPlayground(b.x, b.z) && !onPoolDeck(b.x, b.z) && clearOfHydrantsAndBoxes(b.x, b.z, b.radius) && clearOfGates(b.x, b.z, b.radius) && !inDogPark(b.x, b.z, map.dogParks ?? []) && [...fountainSpots, ...picnicSpots, ...dogParkAndBenchSpots].every((f) => Math.hypot(f.x - b.x, f.z - b.z) > f.r + b.radius + 0.3) && clearOfArt(b.x, b.z, b.radius)), ground, QUALITY.bushes, QUALITY.foliage);
   scene.add(bushes.group, bushes.foliage.group);
+  // All of them drawn a block at a time, so those out of view are skipped.
+  const townTiles = new TownTiles();
+  for (const { crowns, trunks, spots } of forest.kinds) for (const mesh of [crowns, trunks]) townTiles.add(mesh, spots);
+  for (const { crowns, spots } of [...bushes.kinds, water.brush]) townTiles.add(crowns, spots);
+  scene.add(townTiles.group);
   const seasons = new Seasons([...forest.kinds, water.brush, ...bushes.kinds], terrainMesh.material as THREE.MeshLambertMaterial, countryside.material as THREE.MeshLambertMaterial);
   seasons.apply(seasonFor(new Date()), false);
   seasons.watch(lamps.setSeason);
@@ -945,6 +951,7 @@ async function start(): Promise<void> {
       keepCameraInTown(controls, camera, terrain, offset);
     }
     forest.detail?.update(camera);
+    townTiles.update();
     bushes.foliage.update(camera.position);
     grass.update(camera.position);
     places.update(camera);
@@ -969,7 +976,7 @@ async function start(): Promise<void> {
 
   if (import.meta.env.DEV) {
     // Lets automated screenshots move the camera while developing.
-    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive, water, smoke, grass, paved } });
+    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive, water, smoke, grass, paved, townTiles, forest } });
   }
   // Prepare the scene's shaders before lifting the loading screen, so the
   // first moments on the map don't stutter (on most browsers this happens

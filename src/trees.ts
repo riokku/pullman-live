@@ -5,6 +5,7 @@ import { LEAFY, TREE_KINDS, type TreeKind } from './treeKinds';
 import { bareCrown, type LeafyKind } from './bareBranches';
 import { paintedFinish } from './storybook';
 import { drawTreesOnly, TreeDetail } from './treeDetail';
+import { inTileOrder } from './townTiles';
 import { swayFrom, swayTrees } from './treeSway';
 import { markBoughs, snowyBoughs } from './snowyBoughs';
 import { bareBranchesFor, bareCrowns, bareShadows, forgetBare } from './bareTrees';
@@ -97,7 +98,7 @@ export function plantTrees(spots: TreeSpot[], kindOf: (tree: TreeSpot) => TreeKi
   bareCrowns(leafyCrownMaterial);
   snowyBoughs(crownMaterial);
   const kinds = TREE_KINDS.map((kind) => {
-    const trees = kept.filter((t) => kindOf(t) === kind);
+    const trees = inTileOrder(kept.filter((t) => kindOf(t) === kind));
     const shape = standInShape(kind);
     const crowns = LEAFY[kind]
       ? new THREE.InstancedMesh(shape.crown, leafyCrownMaterial, trees.length)

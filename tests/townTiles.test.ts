@@ -1,0 +1,87 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { inTileOrder, TILE, TownTiles } from '../src/townTiles';
+import { inView } from '../src/treeDetail';
+import type { TreeSpot } from '../src/trees';
+
+/** Plants back and forth across four blocks, so neighbours in the list are far apart on the map. */
+const scattered = Array.from({ length: 40 }, (_, i) => ({ x: (i % 2 ? 1 : -1) * (100 + i), z: (i % 4 < 2 ? 1 : -1) * (100 + i), id: i }));
+
+function planted(spots: readonly { x: number; z: number }[]) {
+  const whole: THREE.InstancedMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshLambertMaterial(), spots.length);
+  spots.forEach((s, i) => {
+    whole.setMatrixAt(i, new THREE.Matrix4().makeTranslation(s.x, 5, s.z));
+    whole.setColorAt(i, new THREE.Color(i / 100, 0, 0));
+  });
+  const tiles = new TownTiles();
+  tiles.add(whole, spots);
+  tiles.update();
+  return { whole, tiles, blocks: tiles.group.children as THREE.InstancedMesh[] };
+}
+
+describe('the town in blocks', () => {
+  it('puts each block together, losing nothing', () => {
+    const ordered = inTileOrder(scattered);
+    expect(ordered.map((s) => s.id).sort((a, b) => a - b)).toEqual(scattered.map((s) => s.id));
+    const blocks = ordered.map((s) => `${Math.floor(s.x / TILE)},${Math.floor(s.z / TILE)}`);
+    expect(blocks.filter((b, i) => b !== blocks[i - 1]).length).toBe(new Set(blocks).size);
+  });
+
+  it('draws every plant once, where it stands and in its colour, and not the whole mesh as well', () => {
+    const spots = inTileOrder(scattered);
+    const { whole, blocks } = planted(spots);
+    expect(whole.visible).toBe(false);
+    expect(blocks.length).toBe(4);
+    const m = new THREE.Matrix4(), c = new THREE.Color();
+    const drawn = blocks.flatMap((b) => Array.from({ length: b.count }, (_, i) => {
+      b.getMatrixAt(i, m);
+      b.getColorAt(i, c);
+      return [m.elements[12], m.elements[14], Math.round(c.r * 100)];
+    }));
+    expect(drawn).toEqual(spots.map((s, i) => [s.x, s.z, i]));
+  });
+
+  it('keeps every plant inside its block\'s bounds, with room for its height', () => {
+    const { blocks } = planted(inTileOrder(scattered));
+    const m = new THREE.Matrix4(), at = new THREE.Vector3();
+    for (const block of blocks) for (let i = 0; i < block.count; i++) {
+      block.getMatrixAt(i, m);
+      expect(at.setFromMatrixPosition(m).distanceTo(block.boundingSphere!.center)).toBeLessThan(block.boundingSphere!.radius - 40);
+    }
+  });
+
+  it('passes on a knocked-over tree, new colours, and a new shape', () => {
+    const { whole, tiles, blocks } = planted(inTileOrder(scattered));
+    const before = blocks.map((b) => [b.instanceMatrix.version, b.instanceColor!.version]);
+    tiles.update();
+    expect(blocks.map((b) => [b.instanceMatrix.version, b.instanceColor!.version])).toEqual(before);
+    whole.setMatrixAt(0, new THREE.Matrix4().makeTranslation(1, 2, 3));
+    whole.instanceMatrix.needsUpdate = true;
+    whole.instanceColor!.needsUpdate = true;
+    whole.geometry = new THREE.SphereGeometry();
+    whole.castShadow = true;
+    tiles.update();
+    expect([...blocks[0].instanceMatrix.array.slice(12, 15)]).toEqual([1, 2, 3]);
+    expect(blocks[0].instanceMatrix.version).toBeGreaterThan(before[0][0]);
+    expect(blocks[0].instanceColor!.version).toBeGreaterThan(before[0][1]);
+    expect(blocks.every((b) => b.geometry === whole.geometry && b.castShadow)).toBe(true);
+  });
+});
+
+describe('the detailed trees near the camera', () => {
+  const camera = new THREE.PerspectiveCamera(50, 1, 1, 5000); // looking along -z
+  camera.updateMatrixWorld();
+  const view = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  const places = [[0, -100], [0, 300], [60, -100], [150, -100]];
+  const crowns = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshLambertMaterial(), places.length);
+  places.forEach(([x, z], i) => crowns.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 0, z)));
+  const spots = places.map(([x, z]) => ({ x, z, y: 0, height: 20, radius: 4, conifer: false, shade: 0 })) as TreeSpot[];
+
+  it('are drawn only in view, and just past its edge', () => {
+    expect(inView({ crowns, spots }, [0, 1, 2, 3], view, 2)).toEqual([0, 2]);
+  });
+
+  it('reach further out of view when their shadows could fall into it', () => {
+    expect(inView({ crowns, spots }, [0, 1, 2, 3], view, 100)).toEqual([0, 2, 3]);
+  });
+});

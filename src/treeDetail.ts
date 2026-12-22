@@ -18,6 +18,8 @@ export const NEAR_TREES = 650;
 const PICK_MARGIN = 150;
 /** ...and picked again whenever the camera has moved this far since the last pick (m). */
 const PICK_AGAIN = 60;
+/** Bare branches just out of view are still drawn this far from its edges (m), as the low winter sun throws their shadows into it. */
+const BARE_SHADOW = 250;
 
 /**
  * How far out the far shapes stop being hidden. 0 (the far shapes everywhere)
@@ -63,6 +65,7 @@ interface NearKind {
 export class TreeDetail {
   readonly group = new THREE.Group();
   private readonly kinds: NearKind[] = [];
+  private readonly view = new THREE.Frustum();
   private readonly pickedFrom = new THREE.Vector3(Infinity, Infinity, Infinity);
 
   /**
@@ -115,14 +118,17 @@ export class TreeDetail {
     NEAR_UNIFORM.value = NEAR_TREES;
   }
 
-  /** Picks the trees near the camera (when it has moved far enough) and copies them from the forest. */
+  /** Picks the trees near the camera (when it has moved far enough) and copies those in view from the forest. */
   update(camera: THREE.Camera): void {
     if (camera.position.distanceTo(this.pickedFrom) > PICK_AGAIN) {
       this.pickedFrom.copy(camera.position);
       for (const kind of this.kinds) kind.picked = pickNear(kind.trees.crowns, camera.position, NEAR_TREES + PICK_MARGIN);
     }
+    camera.updateMatrixWorld();
+    this.view.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const beyond = this.castShadow && isBare() ? BARE_SHADOW : 2;
     for (const kind of this.kinds) {
-      copyPicked(kind);
+      copyPicked(kind, inView(kind.trees, kind.picked, this.view, beyond));
       // Every tree's far shape casts its shadow, near or not (`trees.ts`), so a leafy crown needn't cast
       // a second one. Only bare branches cast their own: far bare crowns have no shadow.
       kind.crowns.castShadow = this.castShadow && kind.trees.leafy && isBare();
@@ -142,15 +148,28 @@ export function pickNear(crowns: THREE.InstancedMesh, from: THREE.Vector3, reach
   return picked;
 }
 
-function copyPicked({ trees, crowns, trunks, picked }: NearKind): void {
+/** Those of the picked trees that are in view, or within `beyond` metres of it. */
+export function inView({ crowns, spots }: Pick<TreeCrowns, 'crowns' | 'spots'>, picked: readonly number[], view: THREE.Frustum, beyond: number): number[] {
+  const m = crowns.instanceMatrix.array, ball = new THREE.Sphere();
+  return picked.filter((i) => {
+    ball.center.fromArray(m, i * 16 + 12);
+    // Round the crown's middle, wide enough for the whole tree, foot and all.
+    ball.radius = Math.max(spots[i].height, spots[i].radius) + beyond;
+    return view.intersectsSphere(ball);
+  });
+}
+
+function copyPicked({ trees, crowns, trunks }: NearKind, picked: readonly number[]): void {
   copyRows(trees.crowns.instanceMatrix, crowns.instanceMatrix, picked, 16);
   copyRows(trees.trunks.instanceMatrix, trunks.instanceMatrix, picked, 16);
   if (trees.crowns.instanceColor && crowns.instanceColor) copyRows(trees.crowns.instanceColor, crowns.instanceColor, picked, 3);
   crowns.count = trunks.count = picked.length;
+  // (Sending the graphics card none of a list would send it the whole list.)
+  crowns.visible = trunks.visible = picked.length > 0;
 }
 
 /** Copies the picked rows of `from` to the start of `to`, and sends only those to the graphics card. */
-function copyRows(from: THREE.BufferAttribute, to: THREE.BufferAttribute, picked: number[], size: number): void {
+function copyRows(from: THREE.BufferAttribute, to: THREE.BufferAttribute, picked: readonly number[], size: number): void {
   const a = from.array, b = to.array;
   picked.forEach((i, j) => {
     for (let k = 0; k < size; k++) b[j * size + k] = a[i * size + k];
