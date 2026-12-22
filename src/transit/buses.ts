@@ -11,6 +11,7 @@ import { ServiceAlerts } from './alerts';
 import { planGlide, projectOntoShape, type ShapeLine } from './track';
 import { shelterSpots } from './shelters';
 import type { StopShapes } from './stopKit';
+import { arrivalTag, starMaterial } from './mapMarks';
 import { ARROW_HEIGHT, type BusShape } from './busModel';
 import { tiltOnGround } from '../groundTilt';
 import { paintedFinish } from '../storybook';
@@ -538,7 +539,7 @@ export class BusLayer {
   private removeBus(key: string, bus: Bus): void {
     const tag = this.arrivalTags.get(bus);
     if (tag) {
-      this.tagRoot.remove(tag);
+      this.removeTag(tag);
       this.arrivalTags.delete(bus);
     }
     this.busRoot.remove(bus.object);
@@ -611,6 +612,12 @@ export class BusLayer {
     return mesh;
   }
 
+  private removeTag(tag: THREE.Sprite): void {
+    this.tagRoot.remove(tag);
+    tag.material.map?.dispose();
+    tag.material.dispose();
+  }
+
   /** Paints stops named in a service alert amber, and the rest blue. */
   markAlertStops(stops: Set<number>): void {
     this.alertStops = stops;
@@ -624,11 +631,7 @@ export class BusLayer {
    * earlier trip is tagged too. Pass an empty list to clear the tags.
    */
   tagArrivals(arrivals: { tripIndex: number; text: string }[]): void {
-    for (const tag of this.arrivalTags.values()) {
-      this.tagRoot.remove(tag);
-      tag.material.map?.dispose();
-      tag.material.dispose();
-    }
+    for (const tag of this.arrivalTags.values()) this.removeTag(tag);
     this.arrivalTags.clear();
     for (const { tripIndex, text } of arrivals) {
       const block = this.data.trips[tripIndex].block;
@@ -773,65 +776,3 @@ function disposeMaterials(object: THREE.Object3D): void {
 
 /** Star size as a share of the view's height (about 30 pixels on a laptop screen). */
 const STAR_SIZE = 0.035;
-let sharedStar: THREE.SpriteMaterial | null = null;
-/** A gold star with a white rim, drawn once and shared by every saved stop. */
-function starMaterial(): THREE.SpriteMaterial {
-  if (sharedStar) return sharedStar;
-  const size = 128;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  const g = canvas.getContext('2d')!;
-  g.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const r = i % 2 === 0 ? size * 0.46 : size * 0.2;
-    const a = -Math.PI / 2 + (i * Math.PI) / 5;
-    g.lineTo(size / 2 + Math.cos(a) * r, size * 0.52 + Math.sin(a) * r);
-  }
-  g.closePath();
-  g.lineJoin = 'round';
-  g.lineWidth = size * 0.07;
-  g.strokeStyle = '#ffffff';
-  g.stroke();
-  g.fillStyle = '#f5b400';
-  g.fill();
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  sharedStar = new THREE.SpriteMaterial({ map: texture, depthWrite: false, fog: false, sizeAttenuation: false });
-  return sharedStar;
-}
-
-/** Tag height as a share of the view's height (about 26 pixels on a laptop screen). */
-const TAG_HEIGHT = 0.032;
-/** A rounded tag in the route's colour, e.g. "4 min". */
-function arrivalTag(text: string, colour: string): THREE.Sprite {
-  const height = 64;
-  const canvas = document.createElement('canvas');
-  const g = canvas.getContext('2d')!;
-  const font = '700 38px system-ui, -apple-system, "Segoe UI", sans-serif';
-  g.font = font;
-  const width = Math.ceil(g.measureText(text).width) + 36;
-  canvas.width = width;
-  canvas.height = height;
-  g.font = font;
-  g.fillStyle = colour;
-  g.strokeStyle = '#ffffff';
-  g.lineWidth = 5;
-  g.beginPath();
-  g.roundRect(3, 3, width - 6, height - 6, (height - 6) / 2);
-  g.fill();
-  g.stroke();
-  // Dark writing on light route colours (Paradise's bright green, Silver), white on the rest.
-  const c = new THREE.Color(colour);
-  const light = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b > 0.45;
-  g.fillStyle = light ? '#14202b' : '#ffffff';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText(text, width / 2, height / 2 + 2);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false, depthWrite: false, fog: false, sizeAttenuation: false }));
-  tag.center.set(0.5, 0);
-  tag.scale.set((TAG_HEIGHT * width) / height, TAG_HEIGHT, 1);
-  tag.renderOrder = 3;
-  return tag;
-}

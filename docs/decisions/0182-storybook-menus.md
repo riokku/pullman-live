@@ -17,6 +17,8 @@ The menus are made of the same things as the town, seen by lamplight:
 
 The pieces are pictures in `src/ui/`, drawn from small lit 3D models by `tools/menu-art/` using the town's own painted sheet, bus and taxi. They stretch to fit any size of card (CSS `border-image`), so the menus add no 3D work while the map runs. `night.webp` is a capture of the map itself in summer, with pins, labels and route lines hidden. Nothing is copied from the reference.
 
+The marks on the live map follow suit. Arrival tags are wooden tags with the route's own colour on the face, a saved stop's star is carved and gilded, and a tapped building gets glowing edges and a warm wash from the ground up, so its own painting still shows. These three are drawn in code (`src/transit/mapMarks.ts`, `src/buildingGlow.ts`).
+
 Colours and planks are named once at the top of `src/style.css`. New menus should use those names.
 
 Layout changes that came with it:

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BuildingGlow } from './buildingGlow';
 import type { BuildingLayer } from './buildings';
 import type { MapData, TransitRoute } from './data';
 import { placeCategory, prettyKind } from './palette';
@@ -68,7 +69,7 @@ export class Hud {
   links: ShareLinks | null = null;
   /** Stops saved on this device, shown on the "My stops" card. */
   readonly myStops = new MyStops();
-  private readonly highlight: THREE.Mesh;
+  private readonly highlight = new BuildingGlow();
   private focusedRoute: string | null = null;
   private readonly routeLines = new RouteLinesSetting();
   private refreshTimer = 0;
@@ -88,11 +89,6 @@ export class Hud {
     this.buses = buses;
     this.places = places;
     this.buildings = buildings;
-    this.highlight = new THREE.Mesh(
-      new THREE.BufferGeometry(),
-      new THREE.MeshBasicMaterial({ color: '#ffe27a', transparent: true, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }),
-    );
-    this.highlight.visible = false;
     scene.add(this.highlight);
     buses.showRouteLines(this.routeLines.shown);
     document.getElementById('card-close')!.addEventListener('click', () => this.close());
@@ -784,9 +780,7 @@ export class Hud {
     const range = this.buildings.ranges[index];
     const source = this.buildings.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
     const slice = (source.array as Float32Array).slice(range.start * 9, (range.start + range.count) * 9);
-    this.highlight.geometry.dispose();
-    this.highlight.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(slice, 3));
-    this.highlight.visible = true;
+    this.highlight.light(slice);
     this.cardBody.replaceChildren(
       heading(building.n ?? 'Building'),
       kindLine(BUILDING_KINDS[building.k] ?? 'Building', null),

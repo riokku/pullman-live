@@ -70,6 +70,7 @@ as an app that opens without a connection.
   visit the map also opens offline, with buses following the timetable (`public/sw.js`).
 - **Look:** a storybook version of Pullman: golden light, a painted sky with a warm haze at the horizon, and soft brush strokes on the buildings, trees, traffic and people. New models follow the [storybook style guide](docs/storybook-style.md) (see `docs/decisions/0010-storybook-look.md`).
   The menus match the town: cards are little lamplit houses, buttons are painted planks, signs are timber, and the start screen opens on the town at night (see `docs/decisions/0182-storybook-menus.md`).
+  The marks on the map match too: arrival times ride over the buses on wooden tags painted in the route's colour, saved stops wear a carved gold star, and a building you tap lights up as if by lantern.
   Soft painted clouds drift slowly across the sky: a few on a clear day, more as Pullman's real sky clouds over, pink at dusk and dim blue-grey at night (invented shapes, not the real clouds; see `docs/decisions/0187-painted-clouds.md`).
   The houses on Pioneer Hill (east of Grand Avenue, south of Main Street, up to Bishop Boulevard) Sunnyside Hill (west of Grand Avenue, south of West Main Street and Old Wawawai Road), College Hill (between downtown and the WSU campus, Greek houses included) Military Hill (north of Davis Way, west of North Grand Avenue) West Pullman (the newer streets on the west side of town, either side of Davis Way and Old Wawawai Road) the houses north of College Hill (Valley Road, Upper and Lower Drive, and Skyview Drive off Terre View) and the homes beyond Bishop Boulevard (Johnson Road, Bleasner Drive and Old Moscow Road) are storybook houses built by the map from their real outlines: painted siding and shingle roofs, deep eaves, framed windows that light up at night, a front door facing the street, and shutters or a chimney on some (see `docs/decisions/0012-storybook-houses-built-in-code.md`).
   Their roofs are laid with chunky, round-ended tiles you can pick out from the map, each its own shade, with caps along the ridge and a little moss (see `docs/decisions/0175-roof-tiles.md`).
@@ -347,6 +348,7 @@ src/            The map (runs in the browser)
   paintedAtlas.ts  Hand-painted landmarks: their pictures in one shared atlas, glass and lamps that glow at night
   paintedSheet.ts  The shared painted sheet: seamless tiles (brick, stone, slate...) any model can repeat
   grassTufts.ts   The tufts of grass on the lawns near the camera (pavedGround.ts keeps them off streets, sidewalks and driveways)
+  buildingGlow.ts The lantern light on a building you tap
   buildingBlocks.ts  Draws the buildings a block at a time, skipping blocks out of view (see docs/decisions/0180-buildings-in-blocks.md)
   townTiles.ts    Draws the trees and bushes a block at a time, skipping blocks out of view and drawing far-off bushes as simple domes (see docs/decisions/0179-town-in-blocks.md and 0185-far-bushes.md)
   bushes.ts       Bushes and hedges from the lidar survey, coloured by the seasons
@@ -388,7 +390,7 @@ src/            The map (runs in the browser)
   publicArt.ts    The statues and sculptures: Cougar Pride, The Caring Call, and stand-ins for the others, each facing the nearest path
   playgrounds.ts  The playgrounds' play towers, swings, climbing frames, see-saws and spring riders, and their timber edging
   places.ts       Shop signs over shops, restaurants and other places
-  transit/        Bus routes, stops, live buses, timetable (stopKit.ts builds the storybook stop sign and shelter)
+  transit/        Bus routes, stops, live buses, timetable (stopKit.ts builds the storybook stop sign and shelter, mapMarks.ts draws the arrival tags and saved-stop star)
   hud.ts          Status, route buttons, info cards, arrivals list
   picking.ts      What's under the mouse or finger
   plan/           Trip planner
