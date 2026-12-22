@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BridgeDecks, type Span } from './bridges';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { MapData } from './data';
+import { HEADLAMP, LAMP_GLOW_PARS, TAIL_LAMP } from './lampGlow';
 import { seededRandom } from './random';
 import { tiltOnGround } from './groundTilt';
 import { Busyness, crowdShare, drawsOf, pickWeighted } from './busyness';
@@ -1017,8 +1018,8 @@ export function carGeometry(): THREE.BufferGeometry {
  * Headlights and tail lights for the cars, shown after dark: a warm white
  * glow at the front of each car and a red one at the back.
  */
-/** The brake lights sit this far either side of a car's middle (metres). */
-const TAIL_LAMP_SIDE = 0.6;
+/** Two headlamps, then two tail lamps. */
+const LAMPS = 4;
 
 class CarLights {
   readonly points: THREE.Points;
@@ -1027,13 +1028,13 @@ class CarLights {
   private readonly lit: Float32Array;
   readonly night = { value: 0 };
 
-  /** Three lights a car: a headlight glow in front, and two tail lights behind. */
+  /** Four lights a car: two headlamps in front, and two tail lamps behind. */
   constructor(count: number) {
-    this.positions = new Float32Array(count * 3 * 3);
-    this.lit = new Float32Array(count * 3);
-    const colours = new Float32Array(count * 3 * 3);
+    this.positions = new Float32Array(count * LAMPS * 3);
+    this.lit = new Float32Array(count * LAMPS);
+    const colours = new Float32Array(count * LAMPS * 3);
     for (let i = 0; i < count; i++) {
-      colours.set([1, 0.93, 0.75, 1, 0.12, 0.08, 1, 0.12, 0.08], i * 9);
+      colours.set([1, 0.93, 0.75, 1, 0.93, 0.75, 1, 0.12, 0.08, 1, 0.12, 0.08], i * LAMPS * 3);
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3).setUsage(THREE.DynamicDrawUsage));
@@ -1047,23 +1048,29 @@ class CarLights {
         attribute float lit;
         varying vec3 vColour;
         varying float vLit;
+        varying float vPair;
+        ${LAMP_GLOW_PARS}
         void main() {
           vColour = color;
           vLit = lit;
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_Position = projectionMatrix * mv;
-          gl_PointSize = max(2.0, (2.4 + lit * 0.8) * projectionMatrix[1][1] * uScale / -mv.z);
+          float width = glowWidth(-mv.z) * (1.0 + lit * 0.33);
+          gl_Position = glowPlace(mv, width);
+          // From far off a car's two headlamps run together, so each shines about half as bright.
+          vPair = color.g > 0.5 ? mix(1.0, 0.55, glowFar(-mv.z)) : 1.0;
+          gl_PointSize = max(2.0, width * projectionMatrix[1][1] * uScale / -mv.z);
         }`,
       fragmentShader: `
         uniform float uNight;
         varying vec3 vColour;
         varying float vLit;
+        varying float vPair;
         void main() {
           float d = length(gl_PointCoord - 0.5) * 2.0;
           float glow = smoothstep(1.0, 0.0, d);
           float core = smoothstep(0.45, 0.1, d);
           float shine = max(uNight, vLit * 0.75);
-          gl_FragColor = vec4(vColour * (glow * 0.6 + core) * (1.0 + vLit * uNight), (glow * 0.6 + core) * shine);
+          gl_FragColor = vec4(vColour * (glow * 0.6 + core) * (1.0 + vLit * uNight), (glow * 0.6 + core) * shine * vPair);
         }`,
       transparent: true,
       depthWrite: false,
@@ -1083,15 +1090,19 @@ class CarLights {
     const out = this.positions;
     for (let i = 0; i * 5 < spots.length; i++) {
       const x = spots[i * 5], z = spots[i * 5 + 2], heading = spots[i * 5 + 3], size = spots[i * 5 + 4];
-      const fx = Math.sin(heading) * 2.3 * size, fz = Math.cos(heading) * 2.3 * size;
-      // To its right is (-fz, fx).
-      const sx = -Math.cos(heading) * TAIL_LAMP_SIDE * size, sz = Math.sin(heading) * TAIL_LAMP_SIDE * size;
+      const fx = Math.sin(heading) * size, fz = Math.cos(heading) * size;
       const away = size > 0.5 ? 0 : -1e4; // tuck the lights of a hidden car out of sight
       // Each lamp sits as high over the land beneath it as the car's middle does over the land beneath that.
-      const above = spots[i * 5 + 1] - heightAt(x, z) + 0.7 + away;
-      const bx = x - fx, bz = z - fz, back = heightAt(bx, bz) + above;
-      out.set([x + fx, heightAt(x + fx, z + fz) + above, z + fz, bx + sx, back, bz + sz, bx - sx, back, bz - sz], i * 9);
-      this.lit[i * 3 + 1] = this.lit[i * 3 + 2] = brakes[i];
+      const above = spots[i * 5 + 1] - heightAt(x, z) + away;
+      const o = i * LAMPS * 3;
+      for (const [k, lamp, end] of [[0, HEADLAMP, 1], [1, TAIL_LAMP, -1]] as const) {
+        const lx = x + fx * lamp.out * end, lz = z + fz * lamp.out * end, y = heightAt(lx, lz) + above + lamp.up * size;
+        // To its right is (-fz, fx).
+        const sx = -fz * lamp.side, sz = fx * lamp.side;
+        out[o + k * 6] = lx + sx; out[o + k * 6 + 1] = y; out[o + k * 6 + 2] = lz + sz;
+        out[o + k * 6 + 3] = lx - sx; out[o + k * 6 + 4] = y; out[o + k * 6 + 5] = lz - sz;
+      }
+      this.lit[i * LAMPS + 2] = this.lit[i * LAMPS + 3] = brakes[i];
     }
     this.points.geometry.getAttribute('position').needsUpdate = true;
     this.points.geometry.getAttribute('lit').needsUpdate = true;

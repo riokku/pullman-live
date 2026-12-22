@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LAMP_GLOW_PARS } from '../lampGlow';
 
 /**
  * The car's lights. After dark its headlights throw a real beam down the road
@@ -159,6 +160,7 @@ export class Headlights {
         attribute float kind;
         varying vec3 vColour;
         varying float vGlow;
+        ${LAMP_GLOW_PARS}
         void main() {
           // Tail lamps red, headlamps warm white, reversing lamps cool white, turn signals amber.
           float size = 1.0;
@@ -167,8 +169,9 @@ export class Headlights {
           else if (kind < 2.5) { vColour = vec3(0.95, 0.97, 1.0); vGlow = uReverse; size = 0.7; }
           else { vColour = vec3(1.0, 0.62, 0.08); vGlow = kind < 3.5 ? uLeft : uRight; size = 0.75; }
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_Position = projectionMatrix * mv;
-          gl_PointSize = vGlow <= 0.0 ? 0.0 : max(2.0, size * (0.6 + 0.6 * vGlow) * projectionMatrix[1][1] * uScale / -mv.z);
+          float width = size * (0.6 + 0.6 * vGlow);
+          gl_Position = glowPlace(mv, width);
+          gl_PointSize = vGlow <= 0.0 ? 0.0 : max(2.0, width * projectionMatrix[1][1] * uScale / -mv.z);
         }`,
       fragmentShader: `
         varying vec3 vColour;
