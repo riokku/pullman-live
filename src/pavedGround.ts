@@ -68,6 +68,16 @@ export class PavedGround {
     return (this.bits[i >> 3] & (1 << (i & 7))) !== 0;
   }
 
+  /** Marks a strip `half` metres either side of a line at once (raise `version` after the last). */
+  markStrip(ax: number, az: number, bx: number, bz: number, half: number): void {
+    const length = Math.hypot(bx - ax, bz - az) || 1, nx = (-(bz - az) / length) * half, nz = ((bx - ax) / length) * half;
+    this.markTriangle(ax + nx, az + nz, bx + nx, bz + nz, bx - nx, bz - nz);
+    this.markTriangle(ax + nx, az + nz, bx - nx, bz - nz, ax - nx, az - nz);
+  }
+
+  /** Whether everything laid so far is marked. */
+  get done(): boolean { return this.waiting.length === 0; }
+
   /** Marks the squares whose middle is inside the triangle seen from above, or within the margin of its sides. */
   private markTriangle(ax: number, az: number, bx: number, bz: number, cx: number, cz: number): void {
     const area = (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
