@@ -86,6 +86,7 @@ as an app that opens without a connection.
   Near the camera, tufts of grass stand up from the lawns and sway in the wind, in the lawn's own colours through the seasons, until snow buries them (see `docs/decisions/0178-grass-tufts.md`).
   Near the camera, houses have solid woodwork: window frames with glazing bars, panelled front doors, corner boards and gable timbers (see `docs/decisions/0181-house-woodwork.md`).
   On the hills, houses and apartment buildings stand on warm stone, painted block or brick bases, with a pale coping, a damp foot and a few climbing plants, and some tall ones have basement windows and a back door (invented; see `docs/decisions/0197-hillside-foundations.md`).
+  Front doors that stand high on a slope have flights of steps with open railings down to their front walks (invented; see `docs/decisions/0198-front-stairs.md`).
   Many houses have flower beds along the front and window boxes, changing with the seasons (invented, not real gardens; see `docs/decisions/0182-house-flowers.md`).
   Shops, offices, schools and halls without a model of their own have deep cornices, piers, street doors and striped awnings (partly invented; see `docs/decisions/0183-richer-blocks.md`).
   Apartment buildings have open railings with posts and uprights along their walkways, stairs and balconies, and stairs that reach the ground on a slope (invented; see `docs/decisions/0184-apartment-railings.md`). They stay open and crisp from across the street (see `docs/decisions/0193-crisper-railings.md`).

@@ -3,8 +3,9 @@ import { footprint, type HouseDoor } from './buildings';
 import { CURB_WIDTH } from './curbs';
 import type { MapBuilding, MapRoad } from './data';
 import { DRIVEWAY_WIDTH, type Driveway } from './driveways';
-import { pointInRing } from './houseKit';
+import { pointInRing, type V3 } from './houseKit';
 import { SpatialGrid, stretchGrid, type Stretch } from './lines';
+import { buildRailings, RAIL_HEIGHT, type Railing } from './railings';
 import { densify, stripOnGround } from './ribbons';
 import { shovelledSnow } from './winterPaving';
 import { paintedFinish } from './storybook';
@@ -272,11 +273,54 @@ const RISE = 0.3;
 const STEP_TOP: [number, number, number] = [0.86, 0.83, 0.78];
 const STEP_SIDE: [number, number, number] = [0.66, 0.63, 0.58];
 
+/** Doors standing higher than this have a flight of steps down to their walk, each step this high and this deep (metres). */
+const FLIGHT_FROM = 0.65;
+const TREAD_RISE = 0.18;
+const TREAD_RUN = 0.28;
+/** Flights at least this high have railings. */
+const RAILED_FROM = 0.9;
+/** A flight leaves at least this much of the walk clear in front of it. */
+const WALK_LEFT = 0.6;
+
+export type GroundAt = (x: number, z: number) => number;
+
+/**
+ * How many steps go down from the landing at a front door to the walk (decision 0198), or 0 where the
+ * door is low, there's no walk, or it's too short: those keep the plain block. The ground may fall or rise on the way.
+ */
+export function flightSteps(w: FrontWalk, groundAt: GroundAt): number {
+  const drop = (d: number) => w.floor - 0.01 - groundAt(w.x + w.nx * d, w.z + w.nz * d);
+  if (w.out <= 0 || drop(STEP_DEPTH) <= FLIGHT_FROM) return 0;
+  for (let steps = 1; STEP_DEPTH + steps * TREAD_RUN + WALK_LEFT <= w.out; steps++) {
+    // The last step down, onto the ground, is no higher than the others.
+    if (drop(STEP_DEPTH + steps * TREAD_RUN) - steps * TREAD_RISE <= TREAD_RISE) return steps;
+  }
+  return 0;
+}
+
+/** The open railings beside the landing and down both sides of each tall flight. */
+export function flightRailings(walks: readonly FrontWalk[], groundAt: GroundAt): Railing[] {
+  return walks.flatMap((w) => {
+    const steps = flightSteps(w, groundAt);
+    if (steps * TREAD_RISE < RAILED_FROM) return [];
+    const top = w.floor - 0.01, side = STEP_WIDTH / 2 - 0.05;
+    const at = (d: number, s: number, y: number): V3 => [w.x + w.nx * d - w.nz * s, y, w.z + w.nz * d + w.nx * s];
+    const foot = STEP_DEPTH + steps * TREAD_RUN - 0.1;
+    return [-side, side].flatMap((s) => [
+      { from: at(0.05, s, top), to: at(STEP_DEPTH - 0.05, s, top), colour: RAIL },
+      { from: at(STEP_DEPTH - 0.05, s, top), to: at(foot, s, top - steps * TREAD_RISE), colour: RAIL },
+    ]);
+  });
+}
+
+const RAIL: [number, number, number] = [0.8, 0.75, 0.66];
+
 /**
  * The front steps: a concrete block from the ground up to the door's sill, and a second, lower
- * block in front where the door stands high over sloping ground.
+ * block in front where the door stands high over sloping ground. Where it stands higher still, and has
+ * a walk, a landing and a flight of steps down to it, with handrails.
  */
-export function stepGeometry(walks: readonly FrontWalk[], groundAt: (x: number, z: number) => number): THREE.BufferGeometry {
+export function stepGeometry(walks: readonly FrontWalk[], groundAt: GroundAt): THREE.BufferGeometry {
   const positions: number[] = [], colours: number[] = [];
   const quad = (a: number[], b: number[], c: number[], d: number[], colour: [number, number, number]) => {
     for (const p of [a, b, c, a, c, d]) {
@@ -302,10 +346,25 @@ export function stepGeometry(walks: readonly FrontWalk[], groundAt: (x: number, 
     );
     const top = floor - 0.01;
     block(w, -0.05, STEP_DEPTH, STEP_WIDTH / 2, ground - 0.3, top);
-    if (top - ground > RISE + 0.08) {
+    const steps = flightSteps(w, groundAt);
+    for (let k = 1; k <= steps; k++) {
+      const far = STEP_DEPTH + k * TREAD_RUN;
+      const below = groundAt(w.x + w.nx * far, w.z + w.nz * far) - 0.4;
+      block(w, far - TREAD_RUN, far, STEP_WIDTH / 2, below, top - k * TREAD_RISE);
+    }
+    if (steps === 0 && top - ground > RISE + 0.08) {
       const lower = Math.max(ground + 0.12, top - RISE);
       block(w, STEP_DEPTH - 0.05, STEP_DEPTH + 0.4, STEP_WIDTH / 2 - 0.1, ground - 0.3, lower);
     }
+  }
+  // A handrail along the top of each railing: its two sides and its top.
+  for (const { from, to, colour } of flightRailings(walks, groundAt)) {
+    const length = Math.hypot(to[0] - from[0], to[2] - from[2]);
+    const sx = (-(to[2] - from[2]) / length) * 0.04, sz = ((to[0] - from[0]) / length) * 0.04;
+    const p = (end: V3, side: number, up: number) => [end[0] + sx * side, end[1] + RAIL_HEIGHT + up, end[2] + sz * side];
+    quad(p(from, 1, 0.03), p(to, 1, 0.03), p(to, -1, 0.03), p(from, -1, 0.03), colour);
+    quad(p(from, 1, -0.05), p(to, 1, -0.05), p(to, 1, 0.03), p(from, 1, 0.03), colour);
+    quad(p(to, -1, -0.05), p(from, -1, -0.05), p(from, -1, 0.03), p(to, -1, 0.03), colour);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -339,6 +398,20 @@ export function paintWalkSlab(ctx: CanvasRenderingContext2D, size: number): void
 }
 
 
+/** The steps are drawn in squares of the town this big, so those out of view are skipped (metres). */
+const BLOCK = 500;
+
+function inBlocks(walks: readonly FrontWalk[]): FrontWalk[][] {
+  const blocks = new Map<string, FrontWalk[]>();
+  for (const w of walks) {
+    const key = `${Math.floor(w.x / BLOCK)},${Math.floor(w.z / BLOCK)}`;
+    const block = blocks.get(key);
+    if (block) block.push(w);
+    else blocks.set(key, [w]);
+  }
+  return [...blocks.values()];
+}
+
 /** The front steps and walks, ready to add to the scene. */
 export function buildFrontWalks(
   walks: readonly FrontWalk[], terrain: Terrain, maxAnisotropy = 1,
@@ -360,12 +433,16 @@ export function buildFrontWalks(
   const stepMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
   paintedFinish(stepMaterial);
   shovelledSnow(stepMaterial, 0.5);
-  const steps = new THREE.Mesh(stepGeometry(walks, (x, z) => terrain.heightAt(x, z)), stepMaterial);
-  steps.name = 'front-steps';
-  steps.castShadow = steps.receiveShadow = true;
+  const groundAt = (x: number, z: number) => terrain.heightAt(x, z);
+  const steps = inBlocks(walks).map((block) => {
+    const mesh = new THREE.Mesh(stepGeometry(block, groundAt), stepMaterial);
+    mesh.name = 'front-steps';
+    mesh.castShadow = mesh.receiveShadow = true;
+    return mesh;
+  });
 
   const group = new THREE.Group();
   group.name = 'front-walks-and-steps';
-  group.add(walkMesh, steps);
+  group.add(walkMesh, ...steps, buildRailings(flightRailings(walks, groundAt)));
   return group;
 }
