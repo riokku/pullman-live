@@ -35,7 +35,7 @@ const UP = new THREE.Vector3(0, 1, 0);
  * Extrudes every building footprint into a simple block sitting on the hills.
  * Small houses get pitched (gable) roofs, and the houses in the storybook
  * neighbourhoods are built as storybook houses (see houseKit.ts). All buildings
- * share one mesh, so the whole town is a single draw call.
+ * share one mesh; once the landmarks are in, it's drawn a block at a time (see buildingBlocks.ts).
  */
 export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads: readonly MapRoad[] = [], places: readonly MapPlace[] = []): BuildingLayer {
   const pins = placesInside(buildings, places);

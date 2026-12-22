@@ -329,6 +329,7 @@ src/            The map (runs in the browser)
   paintedAtlas.ts  Hand-painted landmarks: their pictures in one shared atlas, glass and lamps that glow at night
   paintedSheet.ts  The shared painted sheet: seamless tiles (brick, stone, slate...) any model can repeat
   grassTufts.ts   The tufts of grass on the lawns near the camera (pavedGround.ts keeps them off streets, sidewalks and driveways)
+  buildingBlocks.ts  Draws the buildings a block at a time, skipping blocks out of view (see docs/decisions/0180-buildings-in-blocks.md)
   townTiles.ts    Draws the trees and bushes a block at a time, skipping blocks out of view (see docs/decisions/0179-town-in-blocks.md)
   bushes.ts       Bushes and hedges from the lidar survey, coloured by the seasons
   trees.ts        Trees (treeKinds.ts picks each one's kind, treeModels.ts loads the models, treeDetail.ts draws the full shapes near the camera, treeSway.ts sways them in the wind, bareTrees.ts and bareBranches.ts strip the leafy ones in winter)
