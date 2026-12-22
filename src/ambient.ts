@@ -6,7 +6,8 @@ import { seededRandom } from './random';
 import { tiltOnGround } from './groundTilt';
 import { Busyness, crowdShare, drawsOf, pickWeighted } from './busyness';
 import { DRIFT_NEAR, driftLasts, driftOffset, driftTurn, newDrift, startsDrift, type Drift } from './drive/wander';
-import { blinkSignals, lightBrakes, paintByInstance, rollWheels } from './trafficCars';
+import { blinkSignals, carFinish, lightBrakes, paintByInstance, rollWheels } from './trafficCars';
+import { NearAndFarCars } from './carDetail';
 import { blinker, pullingAway, roundCorner, SIGNAL_FROM, slowingFor, turnAngle, turnReach, turnSpeed, type OnTurn } from './corners';
 import { buildPeople, peopleFinish, STRIDE, walkCycle } from './peopleKit';
 import { NearAndFar } from './peopleDetail';
@@ -201,6 +202,8 @@ class Wanderers {
   slowForCorners = false;
   /** Whether they blink a turn signal at junctions (the cars; see `blinkSignals`). */
   private signals = false;
+  /** The cars' near and far shapes (see `carDetail.ts`), once they have them. */
+  private nearAndFar: NearAndFarCars | null = null;
   /** Where someone is on a corner, worked out afresh for each one. */
   private readonly turn: OnTurn = { x: 0, z: 0, heading: 0 };
   /** Whether they get out of the way of the car you drive (the people do; see `dodge.ts`). */
@@ -318,6 +321,14 @@ class Wanderers {
       return mesh;
     });
     this.colours.forEach((colour, i) => this.meshes[this.look[i]].setColorAt(this.slot[i], colour));
+  }
+
+  /** Draws the ones far off with these simple shapes, one for each of theirs (for the cars: see `carDetail.ts`). */
+  simplerFarOff(far: THREE.BufferGeometry[]): void {
+    if (this.nearAndFar) { this.group.remove(this.nearAndFar.group); this.nearAndFar.dispose(); }
+    this.nearAndFar = new NearAndFarCars(this.meshes, far);
+    this.group.remove(...this.meshes);
+    this.group.add(this.nearAndFar.group);
   }
 
   /** Turns their wheels as they go (for the cars: see `rollWheels`). */
@@ -571,6 +582,7 @@ class Wanderers {
       this.spots.set([this.p.x, this.p.y, this.p.z, heading, this.s.x], i * 5);
       this.meshes[this.look[i]].setMatrixAt(this.slot[i], this.m.compose(this.p, this.q, this.s));
     });
+    this.nearAndFar?.update();
     for (const mesh of this.meshes) {
       mesh.instanceMatrix.needsUpdate = true;
       const spin = mesh.geometry.getAttribute('wheelSpin');
@@ -1128,7 +1140,7 @@ export class AmbientLife implements ReactiveTraffic {
     const pathNet = new Network(paths);
     streetNet.measure(busyness);
     pathNet.measure(busyness);
-    this.cars = new Wanderers(streetNet, [carGeometry()], CAR_COLOURS, carCount, [7, 13], 2.2, CAR_LIFT, terrain);
+    this.cars = new Wanderers(streetNet, [carGeometry()], CAR_COLOURS, carCount, [7, 13], 2.2, CAR_LIFT, terrain, carFinish);
     this.cars.giveWay = true;
     this.cars.tilt = true;
     this.cars.slowForCorners = true;
@@ -1169,9 +1181,12 @@ export class AmbientLife implements ReactiveTraffic {
     this.lights.update(this.cars.spots, this.cars.brakes, (x, z) => this.terrain.heightAt(x, z));
   }
 
-  /** Draws the traffic with these car shapes (see `trafficCars.ts`) in place of the simple boxes. */
+  /** Draws the traffic with these car shapes (see `trafficCars.ts`) in place of the simple boxes, and their simple ones far off. */
   dressCars(shapes: THREE.BufferGeometry[]): void {
-    if (shapes.length) this.cars.dress(shapes);
+    if (!shapes.length) return;
+    this.cars.dress(shapes);
+    const far = shapes.map((shape) => shape.userData.far as THREE.BufferGeometry | undefined).filter((shape) => shape !== undefined);
+    if (far.length === shapes.length) this.cars.simplerFarOff(far);
   }
 
   /** Lets the cars and people cross these bridges on their decks (see `bridges.ts`). */

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { addDent, CarDamage, crackLines, dentedBy, hardness, knockOn, SCRAPE, smokiness, wornBy, DEEPEST, type Dent } from '../src/drive/damage';
 import { carParts, carShape } from '../src/drive/carShapes';
 import { CARS } from '../src/drive/cars';
+import { CAR_MODELS, flattenCar } from '../src/drive/carModels';
 import { Debris, flyBit } from '../src/drive/debris';
 
 const OUTLINE = { halfWidth: 1, front: 2.5, back: 2.5 };
@@ -168,6 +169,32 @@ describe('a car taking knocks', () => {
     expect(damage.crackedSides).toEqual([]);
     expect(damage.cracks.visible).toBe(false);
     expect(Array.from(geometry.attributes.position.array)).toEqual(Array.from(before));
+  });
+
+  it('keeps a dented model\'s curves smooth, and puts its shading right in a repair', () => {
+    const { build, parts } = CAR_MODELS.taxi;
+    const geometry = flattenCar(build());
+    const before = Float32Array.from(geometry.attributes.normal.array);
+    const damage = new CarDamage();
+    damage.use(geometry, parts);
+    damage.knock(0, -1, 0, 1, 1);
+    const dented = geometry.getAttribute('normal');
+    let turned = 0;
+    for (let i = 0; i < dented.count; i++) {
+      expect(Math.hypot(dented.getX(i), dented.getY(i), dented.getZ(i))).toBeCloseTo(1, 3);
+      if (Math.abs(dented.getX(i) - before[i * 3]) > 0.05) turned++;
+    }
+    expect(turned).toBeGreaterThan(50);
+    damage.repair();
+    expect(Array.from(geometry.attributes.normal.array)).toEqual(Array.from(before));
+  });
+
+  it('cracks follow the slope of a windscreen', () => {
+    const pane = CAR_MODELS.taxi.parts.panes.find((p) => p.side === 'front')!;
+    const corners = crackLines(pane, () => 0.5);
+    for (let i = 0; i < corners.length; i += 3) {
+      expect(corners[i + 2] - (pane.z - (corners[i + 1] - pane.y) * pane.lean!)).toBeCloseTo(0.012, 5);
+    }
   });
 
   it('takes less from the same knock in the tractor', () => {

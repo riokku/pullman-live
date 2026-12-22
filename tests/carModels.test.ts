@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { CAR_MODELS, flattenCar } from '../src/drive/carModels';
+import { buildCar, DRIVE_CARS, TRAFFIC_CARS } from '../src/carKit';
 import { CARS } from '../src/drive/cars';
 
 describe('car models', () => {
@@ -11,7 +12,7 @@ describe('car models', () => {
       const model = flattenCar(build());
       const triangles = model.getAttribute('position').count / 3;
       expect(triangles, car.kind).toBeGreaterThan(300);
-      expect(triangles, car.kind).toBeLessThan(2500);
+      expect(triangles, car.kind).toBeLessThan(4400);
       // It stands on the ground, about as big as the stand-in it replaces, with a pair of lamps at each end.
       model.computeBoundingBox();
       const size = model.boundingBox!.getSize(new THREE.Vector3());
@@ -36,6 +37,32 @@ describe('car models', () => {
         expect(all.containsPoint(new THREE.Vector3(pane.x, pane.y, pane.z)), `${car.kind} ${pane.side}`).toBe(true);
       }
     }
+  });
+
+  it('keeps every car the size it was, bumper to bumper, so it bumps into things where it looks like it does', () => {
+    for (const spec of [...TRAFFIC_CARS, ...Object.values(DRIVE_CARS)]) {
+      for (const distance of ['near', 'far'] as const) {
+        const box = new THREE.Box3().setFromObject(buildCar(spec, distance));
+        expect(box.max.z, spec.name).toBeCloseTo(spec.length / 2 + 0.12, 2);
+        expect(box.min.z, spec.name).toBeCloseTo(-spec.length / 2 - 0.12, 2);
+        expect(box.max.x, spec.name).toBeCloseTo(-box.min.x, 2);
+        expect(box.max.x, spec.name).toBeLessThan(spec.width / 2 + 0.11);
+      }
+    }
+  });
+
+  it('shades curves smoothly: many corners face a way their own flat triangle does not', () => {
+    const taxi = flattenCar(CAR_MODELS.taxi.build());
+    const flat = taxi.clone();
+    flat.computeVertexNormals();
+    const smooth = taxi.getAttribute('normal'), faceted = flat.getAttribute('normal');
+    let bent = 0;
+    for (let i = 0; i < smooth.count; i++) {
+      const along = smooth.getX(i) * faceted.getX(i) + smooth.getY(i) * faceted.getY(i) + smooth.getZ(i) * faceted.getZ(i);
+      expect(along).toBeGreaterThan(0);
+      if (along < 0.999) bent++;
+    }
+    expect(bent).toBeGreaterThan(smooth.count * 0.3);
   });
 
   it('paints the cars warm on top and cool underneath', () => {

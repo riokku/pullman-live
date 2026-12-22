@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { TRAFFIC_CARS, buildCar } from '../src/carKit';
-import { TRAFFIC_LENGTH, loadTrafficLooks, trafficLook } from '../src/trafficCars';
+import { CAR_CLOSE_UP, NearAndFarCars } from '../src/carDetail';
+import { TRAFFIC_LENGTH, blinkSignals, carFinish, lightBrakes, loadTrafficLooks, paintByInstance, rollWheels, trafficLook } from '../src/trafficCars';
 
 /** A model of a body, a roof sign and a tyre, 5 m long, its tail at z = -2 (off-centre). */
 function model(): THREE.Group {
@@ -19,7 +20,11 @@ describe('traffic cars', () => {
     expect(looks).toHaveLength(TRAFFIC_CARS.length);
     expect(looks.length).toBeGreaterThan(1);
     for (const look of looks) {
-      expect(look.getAttribute('position').count / 3).toBeLessThan(2000);
+      expect(look.getAttribute('position').count / 3).toBeLessThan(3200);
+      const far = look.userData.far as THREE.BufferGeometry;
+      expect(far.getAttribute('position').count * 3.5).toBeLessThan(look.getAttribute('position').count);
+      expect(far.boundingBox!.max.y).toBeCloseTo(look.boundingBox!.max.y, 1);
+      expect(far.userData.wheelRadius).toBeCloseTo(look.userData.wheelRadius as number, 1);
       // The painted light reaches the body too: its corners are tinted, darker low down than up top.
       const colour = look.getAttribute('color'), paint = look.getAttribute('paint'), position = look.getAttribute('position');
       let low = 0, high = 0;
@@ -80,6 +85,51 @@ describe('traffic cars', () => {
       // The marking used to find them isn't kept.
       expect(look.getAttribute('give'), url).toBeUndefined();
     }
+  });
+
+  it('draws near cars close up and far ones simply, each with its own colour, wheels and lamps, and hidden ones not at all', async () => {
+    const [look] = await loadTrafficLooks();
+    const material = new THREE.MeshLambertMaterial();
+    const everyone = new THREE.InstancedMesh(look, material, 3);
+    const m = new THREE.Matrix4();
+    everyone.setMatrixAt(0, m.makeTranslation(0, 0, CAR_CLOSE_UP + 10));
+    everyone.setMatrixAt(1, m.makeScale(0, 0, 0));
+    everyone.setMatrixAt(2, m.makeTranslation(0, 0, 10));
+    ['#ff0000', '#00ff00', '#0000ff'].forEach((c, i) => everyone.setColorAt(i, new THREE.Color(c)));
+    for (const name of ['wheelSpin', 'braking', 'indicate']) look.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array([1, 2, 3]), 1));
+    const cars = new NearAndFarCars([everyone], [look.userData.far as THREE.BufferGeometry]);
+    const [near, far] = cars.group.children as THREE.InstancedMesh[];
+    // Before anything's drawn there's no knowing where the camera is: all close up.
+    cars.update();
+    expect([near.count, far.count]).toEqual([2, 0]);
+    near.onBeforeRender(null!, null!, new THREE.PerspectiveCamera(), null!, null!, null!);
+    cars.update();
+    expect([near.count, far.count]).toEqual([1, 1]);
+    expect(near.geometry.getAttribute('wheelSpin').getX(0)).toBe(3);
+    expect(far.geometry.getAttribute('indicate').getX(0)).toBe(1);
+    const colour = new THREE.Color();
+    near.getColorAt(0, colour);
+    expect(colour.b).toBe(1);
+    far.getColorAt(0, colour);
+    expect(colour.r).toBe(1);
+    expect(near.geometry.getAttribute('position')).toBe(look.getAttribute('position'));
+  });
+
+  it('finds its place in the built-in shader for every change it makes', () => {
+    const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+    paintByInstance(material);
+    carFinish(material);
+    rollWheels(material);
+    lightBrakes(material);
+    blinkSignals(material);
+    const { vertexShader, fragmentShader } = THREE.ShaderLib.lambert;
+    const shader = { vertexShader, fragmentShader, uniforms: {} } as Parameters<THREE.Material['onBeforeCompile']>[0];
+    material.onBeforeCompile(shader, null!);
+    for (const words of ['vOnCar = position', 'attribute vec4 wheelAxle', 'objectNormal = vec3(objectNormal.x', 'transformed = wheelAxle.xyz', 'vBrake = tail', 'vBlink = step', 'instanceColor.rgb, paint']) {
+      expect(shader.vertexShader).toContain(words);
+    }
+    for (const words of ['carNoise(vec2(vOnCar.z', 'vBrake;', 'vBlink;']) expect(shader.fragmentShader).toContain(words);
+    expect(material.flatShading).toBe(false);
   });
 
   it('gives a model with no tyres no wheels to turn', () => {

@@ -23,6 +23,8 @@ export interface Pane {
   z: number;
   w: number;
   h: number;
+  /** how far the glass leans in towards the car for every metre up it (0, or left out: upright) */
+  lean?: number;
 }
 
 /** The bits of a car that damage needs to know about. */
