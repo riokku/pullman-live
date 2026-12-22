@@ -1,15 +1,16 @@
 # Builds Bristol Bay Flooring, the flooring shop off South Grand Avenue, for Pullman Live
-# (decision 0157): its true shape, painted in the storybook style.
+# (decision 0157): its true shape, matched to street-level notes and painted in the storybook style.
 #
 # Its outline is OpenStreetMap's: about 30 m by 12 m, turned about 9 degrees to the map, its long
-# west side facing its parking lot and Grand Avenue, its back against the rising hillside. Its look is
-# read from the aerial view and the outline (no photo of it could be fetched from the sites this
-# project can reach, so the colours and the sign are estimates, as decision 0157 says):
-#   - a pale cream metal gable roof with its ridge along its length, which the aerial view shows clearly;
-#   - pale blue-grey ribbed metal walls over a concrete foot;
-#   - the showroom at the south end of the west side, with glass doors and windows, and a pale
-#     roll-up loading door towards the north end;
-#   - BRISTOL BAY FLOORING on a navy board along the west side, lit after dark.
+# west side facing its parking lot and Grand Avenue, its back against the rising hillside. Written
+# notes taken by hand from Street View pictures of September 2025 describe it, and it builds:
+#   - light grey corrugated metal walls, with a red brick base along the street side;
+#   - a deep blue standing-seam mansard band all round, with a white flat roof behind it;
+#   - one white-framed window on the front, and a white roll-up door and a grey side door on the
+#     south end;
+#   - the white sign on a post above the roof line: a fish drawn in grey strokes, BRISTOL BAY
+#     FLOORING in dark letters and a smaller line underneath, lit after dark;
+#   - a red shipping container and stacked building materials by the south end.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The shop is built in its own frame (u along its
@@ -57,19 +58,29 @@ def ground_l(u, v):
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
 MATS = {  # key: (tile, colour)
-    'wall': ('siding', (0.55, 0.6, 0.66)),            # the pale blue-grey ribbed metal
+    'wall': ('siding', (0.78, 0.79, 0.8)),            # the light grey corrugated metal
     'wainscot': ('stone', (0.5, 0.49, 0.46)),         # the concrete foot
-    'trim': ('trim', (0.05, 0.08, 0.2)),              # the navy trim
-    'coping': ('trim', (0.82, 0.8, 0.76)),
-    'roof': ('siding', (0.82, 0.82, 0.8)),            # the metal roof, pale cream in the game
-    'soffit': ('trim', (0.7, 0.7, 0.68)),
-    'rollup': ('siding', (0.85, 0.85, 0.83)),
-    'frame': ('iron', (0.12, 0.12, 0.13)),
-    'door': ('iron', (0.35, 0.35, 0.37)),
-    'board': ('trim', (0.03, 0.05, 0.18)),            # the navy sign board
+    'brick': ('brick', (0.55, 0.2, 0.14)),            # the red brick base along the street side
+    'trim': ('trim', (0.85, 0.85, 0.83)),
+    'coping': ('trim', (0.85, 0.85, 0.83)),
+    'mansard': ('trim', (0.06, 0.14, 0.42)),          # the deep blue standing-seam mansard band
+    'seam': ('trim', (0.03, 0.08, 0.28)),
+    'roof': ('flat_roof', (0.88, 0.88, 0.86)),        # the white flat roof behind it
+    'unit': ('iron', (0.55, 0.55, 0.55)),
+    'rollup': ('siding', (0.9, 0.9, 0.88)),           # the white roll-up door
+    'frame': ('trim', (0.92, 0.92, 0.9)),             # the white window frame
+    'door': ('iron', (0.45, 0.46, 0.47)),             # the grey side door
+    'container': ('siding', (0.62, 0.1, 0.07)),       # the red shipping container
+    'rib': ('trim', (0.36, 0.05, 0.03)),              # its ribs
+    'pallet': ('wood', (0.5, 0.38, 0.24)),
+    'stack': ('trim', (0.72, 0.62, 0.45)),            # the stacked building materials
+    'stack2': ('trim', (0.6, 0.6, 0.58)),
+    'post': ('iron', (0.3, 0.3, 0.31)),
+    'sign_white': ('lamp', (0.97, 0.97, 0.95)),       # the white sign, lit after dark
+    'ink': ('trim', (0.1, 0.1, 0.14)),                # BRISTOL BAY FLOORING, in dark capitals
+    'fish': ('trim', (0.45, 0.46, 0.48)),             # the grey drawing of a leaping fish
     'step': ('stone', (0.55, 0.54, 0.5)),
     'lamp': ('lamp', (1.0, 0.9, 0.65)),
-    'letters_lit': ('lamp', (1.0, 1.0, 1.0)),
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),
 }
@@ -330,8 +341,10 @@ U0, U1 = -15.2, 15.2      # the south and north ends
 V0, V1 = -5.92, 5.92      # the back, against the hillside, and the west side on the lot
 FL = max(ground_l(u, V1) for u in (U0, 0, U1)) + 0.1    # the floor, at the lot
 WS = FL + 0.5             # the foot's top
-EZ = FL + 4.5             # the eaves
-RZ = FL + 6.0             # the ridge
+EZ = FL + 3.9             # where the mansard band starts
+MO = 0.7                  # how far its foot stands out
+MZ = FL + 5.1             # its top, at the wall line
+RF = FL + 4.8             # the flat roof behind it
 VM = 0.0
 OV = 0.4                  # the eaves' overhang
 def holed(side, z0, z1, holes, mat):
@@ -355,9 +368,10 @@ def holed(side, z0, z1, holes, mat):
             wall(side.at(s0), side.at(s1), a, b, mat)
 
 
-def clad(side, top, holes, mat='wall'):
-    """The concrete foot and the board wall above it, round the openings, with a trim line between."""
-    holed(side, ZB, WS, holes, 'wainscot')
+def clad(side, top, holes, mat='wall', ws=None, foot='wainscot'):
+    """The foot and the metal wall above it, round the openings, with a trim line between."""
+    WS = FL + 0.5 if ws is None else ws
+    holed(side, ZB, WS, holes, foot)
     holed(side, WS, top, holes, mat)
     cuts = sorted((h[0], h[1]) for h in holes if h[2] < WS)    # the trim stops at the doors
     s0 = 0.0
@@ -405,47 +419,80 @@ def rollup(side, s0, s1, z1, holes):
 
 EAST = Side((U0, V0), (U1, V0))       # the back, against the hillside
 NORTH = Side((U1, V0), (U1, V1))
-WEST = Side((U1, V1), (U0, V1))       # on the lot, running from the north end to the south end
+WEST = Side((U1, V1), (U0, V1))       # on the lot and the street, running from the north end to the south end
 SOUTH = Side((U0, V1), (U0, V0))
 holes = []
-rollup(WEST, 3.0, 6.6, FL + 3.6, holes)
-windows(WEST, [(17.4, 20.6), (24.2, 28.6)], holes, FL + 0.7, FL + 2.6)
-door(WEST, 21.2, 23.6, 'glass', glazed=True)
-holes.append((21.2, 23.6, FL, FL + 2.25))
-clad(WEST, EZ, holes)
+windows(WEST, [(13.4, 16.6)], holes, FL + 1.1, FL + 2.5)          # the white-framed window on the front
+clad(WEST, MZ, holes, ws=FL + 1.0, foot='brick')
 holes = []
-windows(SOUTH, [(2.0, 5.0), (6.8, 9.8)], holes, FL + 0.7, FL + 2.6)
-clad(SOUTH, EZ, holes)
-holes = []
-door(NORTH, 8.0, 9.0, 'door')
-holes = [(8.0, 9.0, FL, FL + 2.25)]
-clad(NORTH, EZ, holes)
-holes = []
-clad(EAST, EZ, holes)
-p, q = WEST.at(22.4, 0.0), WEST.at(22.4, 1.4)
-M.box(min(p.x, q.x) - 1.6, max(p.x, q.x) + 1.6, min(p.y, q.y), max(p.y, q.y), ZB, FL - 0.02, 'step', skip=('B',))
+rollup(SOUTH, 1.2, 4.8, FL + 3.3, holes)                           # the white roll-up door and the grey side door
+door(SOUTH, 5.6, 6.6, 'door')
+holes.append((5.6, 6.6, FL, FL + 2.25))
+clad(SOUTH, MZ, holes)
+clad(NORTH, MZ, [])
+clad(EAST, MZ, [])
 
-# ---- 3. the pale cream gable roof --------------------------------------------------------------------
-a0, a1 = U0 - OV, U1 + OV
-east = [(a0, V0 - OV, EZ), (a1, V0 - OV, EZ), (a1, VM, RZ), (a0, VM, RZ)]
-west = [(a1, V1 + OV, EZ), (a0, V1 + OV, EZ), (a0, VM, RZ), (a1, VM, RZ)]
-for pts in (east, west):
-    M.poly(pts, 'roof')
-    M.poly([(x, y, z - 0.05) for x, y, z in reversed(pts)], 'soffit')
-M.poly([(U0, V1, EZ), (U0, V0, EZ), (U0, VM, RZ)], 'wall')         # the gables
-M.poly([(U1, V0, EZ), (U1, V1, EZ), (U1, VM, RZ)], 'wall')
-for side in (EAST, NORTH, WEST, SOUTH):                             # the navy band under the eaves
-    p, q = side.at(0, 0.03), side.at(side.L, 0.03)
-    M.quad((*p, EZ - 0.3), (*q, EZ - 0.3), (*q, EZ - 0.05), (*p, EZ - 0.05), 'trim')
+# ---- 3. the deep blue standing-seam mansard band all round, and the white flat roof behind it ------
+foot = [(U0 - MO, V0 - MO), (U1 + MO, V0 - MO), (U1 + MO, V1 + MO), (U0 - MO, V1 + MO)]
+top = [(U0, V0), (U1, V0), (U1, V1), (U0, V1)]
+for k in range(4):
+    A, B = foot[k], foot[(k + 1) % 4]
+    a, b = top[k], top[(k + 1) % 4]
+    M.poly([(*A, EZ), (*B, EZ), (*b, MZ), (*a, MZ)], 'mansard')
+    M.poly([(*a, EZ), (*b, EZ), (*B, EZ), (*A, EZ)], 'trim')
+    L = math.dist(a, b)
+    nx, ny = (b[1] - a[1]) / L * 0.03, -(b[0] - a[0]) / L * 0.03
+    n = int(L / 0.6)
+    for j in range(1, n):            # its seams
+        t0, t1 = j / n - 0.004, j / n + 0.004
+        P = lambda P0, P1, t: (P0[0] + (P1[0] - P0[0]) * t, P0[1] + (P1[1] - P0[1]) * t)
+        q = [P(A, B, t0), P(A, B, t1), P(a, b, t1), P(a, b, t0)]
+        M.poly([(x + nx, y + ny, z) for (x, y), z in zip(q, (EZ, EZ, MZ, MZ))], 'seam')
+    M.quad((*A, EZ - 0.18), (*B, EZ - 0.18), (*B, EZ), (*A, EZ), 'trim')
+IN = 0.3
+inner = [(U0 + IN, V0 + IN), (U1 - IN, V0 + IN), (U1 - IN, V1 - IN), (U0 + IN, V1 - IN)]
+M.poly([(*p, RF) for p in inner], 'roof')
+for k in range(4):
+    a, b = inner[k], inner[(k + 1) % 4]
+    A, B = top[k], top[(k + 1) % 4]
+    M.quad((*b, RF), (*a, RF), (*a, MZ), (*b, MZ), 'wall')
+    M.quad((*A, MZ), (*B, MZ), (*b, MZ), (*a, MZ), 'coping')
+for u, v, w, d, h in ((-6.0, -1.5, 1.6, 1.4, 0.8), (7.0, -2.0, 1.2, 1.2, 0.6)):
+    M.box(u - w / 2, u + w / 2, v - d / 2, v + d / 2, RF, RF + h, 'unit', skip=('B',))
 
-# ---- 4. the sign and the lamps -------------------------------------------------------------------
-board(WEST, 14.3, 29.3, FL + 2.95, FL + 3.85, out=0.1)
-letters(WEST, 21.8, 0.12, FL + 3.4, 'BRISTOL BAY FLOORING', 0.1, 'letters_lit')
-for s in (20.9, 23.9):
-    p = WEST.at(s, 0.15)
-    M.box(p.x - 0.12, p.x + 0.12, p.y - 0.12, p.y + 0.12, FL + 2.35, FL + 2.65, 'lamp', skip=())
-p = WEST.at(4.8, 0.15)
-M.box(p.x - 0.12, p.x + 0.12, p.y - 0.12, p.y + 0.12, FL + 3.95, FL + 4.25, 'lamp', skip=())
+# ---- 4. the white sign on its post above the roof line, the lamps, and the yard at the south end -------
+SU0 = 1.5                            # the sign stands over the front, near the north end
+M.box(SU0 - 0.12, SU0 + 0.12, V1 - 1.0, V1 - 0.8, RF, MZ + 0.6, 'post', skip=('B',))
+M.box(SU0 - 2.8, SU0 + 2.8, V1 - 1.0, V1 - 0.8, MZ + 0.6, MZ + 2.8, 'sign_white', skip=())
+SF = Side((SU0 + 2.8, V1 - 0.8), (SU0 - 2.8, V1 - 0.8))     # its face, towards the street
+
+
+def stroke(s0, z0, s1, z1, t=0.035, mat='fish'):
+    p, q = SF.at(s0, 0.015), SF.at(s1, 0.015)
+    M.poly([(*p, z0 - t), (*q, z1 - t), (*q, z1 + t), (*p, z0 + t)], mat)
+
+
+pts = [(0.0, 0.0), (0.35, 0.28), (0.75, 0.32), (1.05, 0.15), (0.8, -0.05), (0.4, -0.08), (0.12, 0.0)]
+fx, fz, fs = 2.07, MZ + 2.2, 0.7     # the leaping fish, drawn in a few grey strokes
+for (a0, b0), (a1, b1) in zip(pts, pts[1:] + pts[:1]):
+    stroke(fx + a0 * fs * 2.0, fz + b0 * fs, fx + a1 * fs * 2.0, fz + b1 * fs)
+for b1 in (0.2, -0.18):              # its tail
+    stroke(fx, fz, fx - 0.25, fz + b1 * fs)
+letters(SF, 2.8, 0.015, MZ + 1.45, 'BRISTOL BAY FLOORING', 0.042, 'ink')
+for k in range(12):                  # the smaller line underneath, too small to read from the road
+    stroke(1.0 + k * 0.3, MZ + 1.0, 1.0 + k * 0.3 + 0.22, MZ + 1.0, t=0.04)
+c = SOUTH.at(3.0, 0.15)
+M.box(c.x - 0.12, c.x + 0.12, c.y - 0.12, c.y + 0.12, FL + 3.5, FL + 3.75, 'lamp', skip=())
+
+CG = ground_l(U0 - 6.0, V0 + 1.22)   # the red shipping container by the south end, at the back
+M.box(U0 - 9.0, U0 - 2.9, V0, V0 + 2.44, CG - 0.3, CG + 2.6, 'container', skip=('B',))
+for k in range(1, 20):               # its ribs
+    u = U0 - 9.0 + k * 6.1 / 20
+    M.quad((u + 0.04, V0 + 2.441, CG + 0.05), (u - 0.04, V0 + 2.441, CG + 0.05), (u - 0.04, V0 + 2.441, CG + 2.5), (u + 0.04, V0 + 2.441, CG + 2.5), 'rib')
+for u0, v0, h, mat in ((U0 - 2.3, -3.3, 1.1, 'stack'), (U0 - 2.3, -2.0, 0.7, 'stack2'), (U0 - 3.6, -2.6, 0.9, 'stack')):
+    g = ground_l(u0 + 0.6, v0 + 0.5)             # stacked materials on pallets
+    M.box(u0, u0 + 1.2, v0, v0 + 1.0, g - 0.2, g + 0.14, 'pallet', skip=('B',))
+    M.box(u0 + 0.05, u0 + 1.15, v0 + 0.05, v0 + 0.95, g + 0.14, g + 0.14 + h, mat, skip=('B',))
 # ---- 4. into a Blender mesh, turned to the map: texture positions and painted light --------
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new('UVMap')
@@ -486,7 +533,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):
