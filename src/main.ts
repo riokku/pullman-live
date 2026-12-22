@@ -87,6 +87,7 @@ import { Birds, DETAIL_TIME } from './details';
 import { buildWaterways } from './water';
 import { clearOfCircles, HouseFlowers } from './houseFlowers';
 import { HouseTrimLayer } from './houseTrim';
+import { buildRailings } from './railings';
 import { drawInBlocks } from './buildingBlocks';
 import { TownTiles } from './townTiles';
 import { bushSpots, plantBushes, type BushData } from './bushes';
@@ -385,6 +386,9 @@ async function start(): Promise<void> {
   const houseTrim = new HouseTrimLayer(buildings.trims, groundAt, QUALITY.houseTrim);
   houseTrim.mesh.castShadow = houseTrim.mesh.receiveShadow = QUALITY.sunShadows;
   scene.add(houseTrim.mesh);
+  const railings = buildRailings(buildings.railings);
+  railings.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
+  scene.add(railings);
   // Flower beds along the houses' front walls, and flowers in their window boxes.
   const flowers = new HouseFlowers(houseTrim, groundAt, QUALITY.flowers);
   flowers.group.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
