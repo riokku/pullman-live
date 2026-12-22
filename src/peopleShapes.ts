@@ -75,13 +75,15 @@ export class Sculpture {
     const a = new THREE.Vector3(), b = new THREE.Vector3(), n = new THREE.Vector3();
     const start = this.positions.length / 3;
     for (let f = 0; f < faces.length; f += 3) {
-      const [i, j, k] = [faces[f], faces[f + 1], faces[f + 2]];
+      const i = faces[f], j = faces[f + 1], k = faces[f + 2];
       const p = points[i], q = points[j], r = points[k];
       a.set(q.x - p.x, q.y - p.y, q.z - p.z);
       b.set(r.x - p.x, r.y - p.y, r.z - p.z);
       n.crossVectors(a, b);
       if (n.lengthSq() < 1e-16) continue; // nothing to see: two corners in one place
-      for (const c of [i, j, k]) normals[c].add(n);
+      normals[i].add(n);
+      normals[j].add(n);
+      normals[k].add(n);
       this.index.push(start + i, start + j, start + k);
     }
     for (const normal of places.values()) normal.normalize();
@@ -94,7 +96,7 @@ export class Sculpture {
       const tone = 1 + normal.y * (normal.y > 0 ? 0.07 : 0.16);
       const c = colours[i];
       this.colours.push(c.r * this.light.r * tone, c.g * this.light.g * tone, c.b * this.light.b * tone);
-      this.limbs.push(...this.limb);
+      this.limbs.push(this.limb[0], this.limb[1], this.limb[2], this.limb[3]);
     });
   }
 
@@ -196,9 +198,14 @@ export class Sculpture {
   }
 }
 
+/** Colours already read from their names, as reading one is slow and every corner asks. */
+const READ = new Map<string, THREE.Color>();
+
 /** A colour, lighter (above 1) or darker (below 1). */
 export function tint(hex: string, by = 1): THREE.Color {
-  return new THREE.Color(hex).multiplyScalar(by);
+  let colour = READ.get(hex);
+  if (!colour) READ.set(hex, colour = new THREE.Color(hex));
+  return colour.clone().multiplyScalar(by);
 }
 
 /** The same, as a colour's name. */

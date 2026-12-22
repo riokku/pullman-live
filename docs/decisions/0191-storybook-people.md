@@ -29,4 +29,6 @@ and stick arms.
   off or hidden, a usual view should draw fewer triangles than before.
 - A look with people both near and far takes two draws instead of one; a look with nobody showing takes none.
 - The camera's place is taken from the last picture drawn, so the switch can be one frame late.
+- The walkers, the groups and the waiting passengers share one set of shapes, built once at the start instead of
+  once for each.
 - Speed has not been timed on a phone.

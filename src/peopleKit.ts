@@ -128,9 +128,23 @@ export function buildPerson(spec: PersonSpec, detail: Detail = 'near'): THREE.Bu
   return new PersonParts(spec, detail === 'near').build();
 }
 
-/** The town's walkers, one geometry each. */
+/** Looks already built, by their place in `peopleSpecs`: the walkers, the groups and the passengers share them. */
+const built: Record<Detail, THREE.BufferGeometry[]> = { near: [], far: [] };
+
+/**
+ * The town's walkers, one geometry each. Every call gives new geometries, to add their own
+ * per-person numbers to, over the same shared corners: don't change those.
+ */
 export function buildPeople(count = PEOPLE_LOOKS, detail: Detail = 'near'): THREE.BufferGeometry[] {
-  return peopleSpecs(count).map((spec) => buildPerson(spec, detail));
+  return peopleSpecs(count).map((spec, i) => {
+    const look = built[detail][i] ??= buildPerson(spec, detail);
+    const mine = new THREE.BufferGeometry();
+    for (const [name, attribute] of Object.entries(look.attributes)) mine.setAttribute(name, attribute);
+    mine.setIndex(look.index);
+    mine.boundingBox = look.boundingBox!.clone();
+    mine.userData.height = look.userData.height;
+    return mine;
+  });
 }
 
 /** How far the hair of each style stands off the head (metres). */
