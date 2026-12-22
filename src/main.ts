@@ -85,6 +85,7 @@ import { AmbientLife } from './ambient';
 import { loadTrafficLooks } from './trafficCars';
 import { Birds, DETAIL_TIME } from './details';
 import { buildWaterways } from './water';
+import { drawInBlocks } from './buildingBlocks';
 import { TownTiles } from './townTiles';
 import { bushSpots, plantBushes, type BushData } from './bushes';
 import { buildCurbs, streetSides } from './curbs';
@@ -998,7 +999,9 @@ async function start(): Promise<void> {
   import('./landmarkModels')
     .then(({ addLandmarks }) => addLandmarks(buildings, map.buildings, terrain))
     .then((roofs) => { landmarkRoofs = roofs; holidays?.lightLandmarks(roofs); })
-    .catch((err: unknown) => console.error('Landmarks could not load', err));
+    .catch((err: unknown) => console.error('Landmarks could not load', err))
+    // The buildings' shapes are settled now: from here on, draw only the blocks of them in view.
+    .then(() => { scene.add(drawInBlocks(buildings)); });
 }
 
 /** Keeps the view over the map and the camera above the ground. */
