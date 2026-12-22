@@ -35,4 +35,4 @@ help the driving game).
 - The far edge of the real shadows, about 400 m from the middle of the view, moves in small steps, not smoothly.
 - Anything new that casts a shadow and moves makes the shadows be drawn every frame while it's on the map.
 - Phones have no sun shadows, so nothing changes there.
-- Not yet timed.
+- Timed on the development laptop: a picture that keeps its shadows takes 54 to 78 ms, against 72 to 98 ms when they are drawn again (summer and winter, hill and street). Kept and freshly drawn pictures were identical.

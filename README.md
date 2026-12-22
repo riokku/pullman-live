@@ -389,7 +389,7 @@ src/            The map (runs in the browser)
   search.ts, searchBox.ts, placeFilter.ts   Search and the "open now" and category chips
   locate.ts, nearby.ts   "Near me" (location stays on the device)
   share.ts, tour.ts      Share links and the guided tour
-  dayNight.ts, sun.ts, sunShadows.ts, seasons.ts, timeControl.ts   Sun, night, seasons and the time slider
+  dayNight.ts, sun.ts, sunShadows.ts, shadowRedraw.ts, seasons.ts, timeControl.ts   Sun, night, seasons and the time slider
   paintedClouds.ts, skyColours.ts   The painted clouds on the sky, and blending sky colours by the sun's height (see docs/decisions/0187-painted-clouds.md)
   lampLight.ts    Warm pools of light under the street lights, lamp posts and front doors after dark
   chimneySmoke.ts  Smoke from the houses' chimneys in the cold months
