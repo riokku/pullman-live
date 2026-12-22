@@ -576,7 +576,7 @@ body:has(.card:not([hidden])) .time-control { display: none; }
 .season-label { margin: 4px 0 0; }
 .season-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .season-row button {
-  padding: 1px 3px 2px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+  border-width: 5px 6px; padding: 1px 0 2px; white-space: nowrap; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
 }
 @media (max-width: 640px) { #list-button { display: none; } }
 .weather-note { display: block; margin-top: 4px; }
