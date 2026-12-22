@@ -81,6 +81,7 @@ as an app that opens without a connection.
   Near the camera, tufts of grass stand up from the lawns and sway in the wind, in the lawn's own colours through the seasons, until snow buries them (see `docs/decisions/0178-grass-tufts.md`).
   Near the camera, houses have solid woodwork: window frames with glazing bars, panelled front doors, corner boards and gable timbers (see `docs/decisions/0181-house-woodwork.md`).
   Many houses have flower beds along the front and window boxes, changing with the seasons (invented, not real gardens; see `docs/decisions/0182-house-flowers.md`).
+  Shops, offices, schools and halls without a model of their own have deep cornices, piers, street doors and striped awnings (partly invented; see `docs/decisions/0183-richer-blocks.md`).
   The wheat fields and the countryside around the map are painted like the Palouse: strips where the drill and combine passed, following the contours around the hills, each field a little riper or greener than the next and some lying fallow as tilled brown soil with furrows and clods, green in spring, gold in summer and pale stubble after harvest (see `docs/decisions/0063-wheat-fields.md`).
   Past the map's edge the countryside rolls away in soft wheat hills, made up from a seeded pattern because the lidar survey stops at the edge; they grow out of the edge's own ground, the roads that run out there follow them, and far away they sink under the haze (see `docs/decisions/0071-rolling-countryside.md`).
   The river, creeks and ponds are painted with brush strokes along the flow and dabs of sky, and the willow brush on their banks grows in rounded clumps, lit on top and cool underneath (see `docs/decisions/0016-painted-water-and-bank-brush.md`).
@@ -324,7 +325,7 @@ src/            The map (runs in the browser)
   driveways.ts    The driveways beside the storybook houses, placed by rule
   garageDoors.ts  The garage doors where a driveway runs up to a house's front wall
   outbuildingKit.ts  Carports, canopies, storage units, barns, sheds, greenhouses and the grandstand built in code from their outlines (see docs/decisions/0017-complex-outbuildings.md, 0018 and 0027)
-  shopKit.ts      Shops, offices, schools, the hospital and dormitories built in code from their outlines (see docs/decisions/0019-storybook-shops-and-offices.md)
+  shopKit.ts      Shops, offices, schools, the hospital and dormitories built in code from their outlines (see docs/decisions/0019-storybook-shops-and-offices.md and 0183-richer-blocks.md)
   shopSigns.ts    The shops' name boards and their raised letters (fonts/ holds the letters, made by tools/make-sign-font.mjs; see docs/decisions/0024-shop-signs.md)
   buildingSurvey.ts  What the buildings OpenStreetMap leaves unlabelled really are, checked by eye (see docs/decisions/0021-surveyed-unlabelled-buildings.md)
   storybook.ts    The painted finish on buildings, trees, traffic and people (see docs/decisions/0010-storybook-look.md)

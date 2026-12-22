@@ -3,15 +3,16 @@ import {
   DOWN, Painter, UP, frontWall, linear, scale, signedArea,
   type HouseMesh, type KitTile, type Point, type RGB, type V3,
 } from './houseKit';
+import type { HouseTrim } from './houseTrim';
 import { seededRandom } from './random';
 import { paintSign, signBoards, signColours } from './shopSigns';
 
 /**
  * Storybook shops, offices, schools, the hospital and the dormitories, built in code from their
- * real outlines (decision 0019), for the buildings that have no hand-made model. Flat roofs behind
- * a parapet with a painted cornice, as most of Pullman's are; painted stucco, brick or siding
- * walls; rows of framed windows on each floor; and on a shop's street side, big shop windows under
- * an awning. Painted with tiles of the shared sheet, with the painted light in the vertex colours.
+ * real outlines (decisions 0019 and 0183), for the buildings that have no hand-made model. Flat roofs
+ * behind a parapet with a deep cornice, as most of Pullman's are; painted stucco, brick or siding
+ * walls on a stone footing, split into bays by piers; rows of framed windows on each floor; an
+ * entrance on the street side; and on a shop's, big shop windows under a striped awning. Painted with tiles of the shared sheet, with the painted light in the vertex colours.
  */
 
 export type BlockStyle = 'shop' | 'office' | 'school' | 'hospital' | 'dorm';
@@ -34,6 +35,8 @@ export interface BlockSite {
    * pins inside it), or its own name with no place (null), which goes in the middle.
    */
   names?: { text: string; at: Point | null }[];
+  /** The height of the ground, so an entrance on a slope opens at the ground outside it (default: level at `ground`). */
+  groundAt?: (x: number, z: number) => number;
 }
 
 /**
@@ -79,18 +82,34 @@ const CORNICES = ['#f4ecd8', '#fbf7ee', '#e8dcc0', '#6b4b36'].map(linear);
 const AWNINGS = ['#b8433a', '#2f5a4c', '#34506e', '#c49a35', '#6f2f45', '#3d6b6b', '#d06a3a'].map(linear);
 const ROOFS = ['#e9e8e2', '#dddcd5', '#d2d1cb', '#c4c2bc', '#5d5f62'].map(linear);
 const ROOFTOP_UNITS = linear('#b9bcbd');
+const SKYLIGHT = linear('#5f8f98');
+const FOOTING = linear('#9c968c');
+const AWNING_CREAM = linear('#f6ecd4');
 
 /** How tall each floor is, and how far apart the windows are, for each style (metres). */
 const FLOOR: Record<BlockStyle, number> = { shop: 4.2, office: 3.8, school: 4.2, hospital: 4.2, dorm: 3.2 };
-const WINDOW_EVERY: Record<BlockStyle, number> = { shop: 3.4, office: 3.0, school: 3.0, hospital: 3.0, dorm: 2.8 };
+const WINDOW_EVERY: Record<BlockStyle, number> = { shop: 3.4, office: 3.0, school: 3.4, hospital: 3.0, dorm: 2.8 };
 const WINDOW_SIZE: Record<BlockStyle, [number, number]> = {
   shop: [1.3, 1.5], office: [1.8, 1.7], school: [2.4, 1.9], hospital: [2.0, 1.6], dorm: [1.1, 1.45],
 };
 /** How many rooms are lit after dark, by style. */
 const LIT: Record<BlockStyle, number> = { shop: 0.35, office: 0.3, school: 0.15, hospital: 0.6, dorm: 0.6 };
-/** The parapet above the roof, and the painted cornice along its top (metres). */
+/** The parapet above the roof, and how deep the cornice along its top is (metres). */
 const PARAPET = 0.8;
-const CORNICE = 0.3;
+const CORNICE = 0.62;
+/** The cornice from its foot to the back of its cap: metres out from the wall, metres above the parapet, and how light. */
+const CORNICE_PROFILE: [number, number, number][] = [[0, -CORNICE, 0.6], [0.1, -CORNICE, 0.9], [0.1, -0.34, 0.62], [0.34, -0.2, 0.95], [0.34, 0.06, 1], [-0.25, 0.06, 1]];
+/** The footing stands this far above the ground (metres). */
+const FOOTING_TOP = 0.45;
+/** How far the piers stand out from the walls; how wide they are at a corner and between windows (metres). */
+const PIER_OUT = 0.16;
+const CORNER_PIER = 0.34;
+const PIER = 0.42;
+/** An entrance's glass doors: how wide and high (metres). */
+const DOORS_WIDE = 1.9;
+const DOORS_HIGH = 2.4;
+/** The woodwork is handed over in stretches of wall this long (metres). */
+const STRETCH = 20;
 /** Shop windows on the street side: their sill and top, the awning's depth (metres). */
 const SHOP_SILL = 0.45;
 const SHOP_TOP = 3.0;
@@ -115,11 +134,82 @@ export function blockFloors(style: BlockStyle, height: number): number {
   return Math.max(1, Math.floor((height + 0.6) / FLOOR[style]));
 }
 
+/** One wall of a block, measured `u` metres along it, `n` out from it and `y` up. */
+class Wall {
+  readonly length: number;
+  readonly dir: Point;
+  readonly outward: Point;
+  /** Its woodwork, by which stretch of the wall it's on. */
+  private readonly stretches = new Map<number, HouseTrim>();
+
+  constructor(readonly mesh: Painter, readonly start: Point, end: Point, readonly trim: RGB) {
+    const dx = end[0] - start[0], dz = end[1] - start[1];
+    this.length = Math.hypot(dx, dz);
+    this.dir = [dx / this.length, dz / this.length];
+    this.outward = [-this.dir[1], this.dir[0]];
+  }
+
+  get trims(): HouseTrim[] { return [...this.stretches.values()]; }
+
+  point(u: number): Point { return [this.start[0] + this.dir[0] * u, this.start[1] + this.dir[1] * u]; }
+
+  at(u: number, n: number, y: number): V3 {
+    const [x, z] = this.point(u);
+    return [x + this.outward[0] * n, y, z + this.outward[1] * n];
+  }
+
+  /** A solid box against the wall, without its back. */
+  box([u0, u1]: Point, [n0, n1]: Point, [y0, y1]: Point, colour: RGB, tile: KitTile, back = false): void {
+    const low = scale(colour, 0.84), dark = scale(colour, 0.55), side = scale(colour, 0.9);
+    const { dir, outward } = this, facing = (k: number): V3 => [outward[0] * k, 0, outward[1] * k];
+    for (const [n, k] of back ? [[n1, 1], [n0, -1]] : [[n1, 1]]) {
+      this.mesh.quad([this.at(u0, n, y0), this.at(u1, n, y0), this.at(u1, n, y1), this.at(u0, n, y1)], [low, low, colour, colour], tile,
+        [[u0, -y0], [u1, -y0], [u1, -y1], [u0, -y1]], facing(k));
+    }
+    for (const [u, k] of [[u0, -1], [u1, 1]]) {
+      this.mesh.quad([this.at(u, n0, y0), this.at(u, n1, y0), this.at(u, n1, y1), this.at(u, n0, y1)], [low, low, side, side], tile,
+        [[n0, -y0], [n1, -y0], [n1, -y1], [n0, -y1]], [dir[0] * k, 0, dir[1] * k]);
+    }
+    for (const [y, c, up] of [[y1, colour, UP], [y0, dark, DOWN]] as [number, RGB, V3][]) {
+      this.mesh.quad([this.at(u0, n0, y), this.at(u1, n0, y), this.at(u1, n1, y), this.at(u0, n1, y)], [c, c, c, c], tile,
+        [[u0, n0], [u1, n0], [u1, n1], [u0, n1]], up);
+    }
+  }
+
+  /** A framed window, painted flat, with its solid frame for when the camera is near. */
+  window(u: number, width: number, sill: number, height: number, lit: boolean, bars = Math.max(1, Math.round(width / 0.85) - 1)): void {
+    const [x, z] = this.point(u);
+    this.mesh.window([x, z], this.dir, this.outward, width, sill, height, this.trim, lit);
+    this.near(u).windows.push({ x, z, nx: this.outward[0], nz: this.outward[1], width, bottom: sill, height, shutters: false, bars });
+  }
+
+  /** Blocks under the cornice, evenly along the wall. */
+  brackets(top: number): void {
+    const count = Math.floor(this.length / 1.4);
+    for (let k = 0; k < count; k++) {
+      const u = ((k + 0.5) * this.length) / count, [x, z] = this.point(u);
+      this.near(u).brackets!.push({ x, z, nx: this.outward[0], nz: this.outward[1], width: 0.2, bottom: top - CORNICE - 0.08, height: 0.42, out: 0.25 });
+    }
+  }
+
+  private near(u: number): HouseTrim {
+    const k = Math.floor(u / STRETCH);
+    let stretch = this.stretches.get(k);
+    if (!stretch) {
+      stretch = { trim: this.trim, door: this.trim, roof: this.trim, centre: this.point(Math.min(this.length, (k + 0.5) * STRETCH)), windows: [], doors: [], walls: [], gables: [], brackets: [] };
+      this.stretches.set(k, stretch);
+    }
+    return stretch;
+  }
+}
+
 export function buildBlock(site: BlockSite): HouseMesh {
-  const out: HouseMesh = { positions: [], colours: [], painted: [], paintedUv: [] };
+  const out: HouseMesh = { positions: [], colours: [], painted: [], paintedUv: [], trims: [] };
   const mesh = new Painter(out);
   const random = seededRandom(site.seed ^ 0x5b10c);
-  const { ring, base, ground, style } = site;
+  const { base, ground, style } = site;
+  // Without corners in the same spot, so every wall has a direction.
+  const ring = site.ring.filter(([x, z], i) => { const [px, pz] = site.ring[(i || site.ring.length) - 1]; return Math.hypot(x - px, z - pz) > 1e-3; });
   const finishes = WALLS[style];
   const finish = finishes[Math.floor(random() * finishes.length)];
   const wall = linear(finish.colours[Math.floor(random() * finish.colours.length)]);
@@ -129,66 +219,123 @@ export function buildBlock(site: BlockSite): HouseMesh {
   const floors = blockFloors(style, site.height);
   const roofY = ground + blockRoof(style, site.height);
   const top = roofY + PARAPET;
+  // Offices and the like share their whole height out between their floors, so no wall is left blank at the top.
+  const room = style === 'shop' ? FLOOR.shop : (roofY - ground) / floors;
   // A shop front needs a wall wide enough for its windows, door and name board; a cut corner won't do.
-  const front = style !== 'shop' ? -1 : [frontWall(ring, site.street, SHOP_FRONT_MIN), frontWall(ring, site.street)].find((wall) => wall >= 0) ?? -1;
+  const front = [frontWall(ring, site.street, SHOP_FRONT_MIN), frontWall(ring, site.street)].find((wall) => wall >= 0) ?? -1;
   const area = Math.abs(signedArea(ring));
-  const wallLow = scale(wall, 0.82), wallHigh = scale(wall, 1.03, 0.02);
+  const wallLow = scale(wall, 0.82), wallHigh = scale(wall, 1.03, 0.02), pier = scale(wall, 1.06, 0.02);
+
+  const walls = ring.map((start, i) => new Wall(mesh, start, ring[(i + 1) % ring.length], cornice));
+  /** Each corner's way out, so what runs along the walls meets there in a mitre. */
+  const mitres = walls.map(({ outward: [bx, bz] }, i): Point => {
+    const [ax, az] = walls[(i || walls.length) - 1].outward;
+    const k = 1 / Math.max(0.5, 1 + ax * bx + az * bz);
+    return [(ax + bx) * k, (az + bz) * k];
+  });
+  /** Runs a moulding along a wall, from its foot up: each point `n` out from the wall at height `y`, `light` from there to the next. */
+  const moulding = (i: number, profile: readonly [number, number, number][], colour: RGB, tile: KitTile) => {
+    const { length, outward } = walls[i], j = (i + 1) % ring.length;
+    const p = (corner: number, n: number, y: number): V3 => [ring[corner][0] + mitres[corner][0] * n, y, ring[corner][1] + mitres[corner][1] * n];
+    let up = 0;
+    for (let k = 0; k + 1 < profile.length; k++) {
+      const [n0, y0, light] = profile[k], [n1, y1] = profile[k + 1], c = scale(colour, light);
+      const next = up + Math.hypot(n1 - n0, y1 - y0);
+      mesh.quad([p(i, n0, y0), p(j, n0, y0), p(j, n1, y1), p(i, n1, y1)], [c, c, c, c], tile,
+        [[0, -up], [length, -up], [length, -next], [0, -next]], [outward[0] * (y1 - y0), n0 - n1, outward[1] * (y1 - y0)]);
+      up = next;
+    }
+  };
+  /** Whether a corner is a plain outside one, about square, that a pier can wrap round. */
+  const square = (i: number) => {
+    const a = walls[(i || walls.length) - 1], b = walls[i];
+    return a.dir[0] * b.dir[1] - a.dir[1] * b.dir[0] < -0.95 && a.length > 2.5 && b.length > 2.5;
+  };
 
   let around = 0;
-  for (let i = 0; i < ring.length; i++) {
-    const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
-    const length = Math.hypot(x1 - x0, z1 - z0);
-    if (length < 1e-3) continue;
-    const dir: Point = [(x1 - x0) / length, (z1 - z0) / length];
-    const outward: Point = [-dir[1], dir[0]];
+  walls.forEach((side, i) => {
+    const { start: [x0, z0], length, dir, outward } = side;
+    const [x1, z1] = ring[(i + 1) % ring.length];
     const out3: V3 = [outward[0], 0, outward[1]];
-    // The wall, up past the roof to the top of the parapet; the parapet's inside face; the cornice.
+    // The wall, up past the roof to the top of the parapet; the parapet's inside face; the cornice; the footing.
     mesh.quad([[x0, base, z0], [x1, base, z1], [x1, top, z1], [x0, top, z0]], [wallLow, wallLow, wallHigh, wallHigh], finish.tile,
       [[around, -base], [around + length, -base], [around + length, -top], [around, -top]], out3);
-    const inside: V3 = [-outward[0], 0, -outward[1]];
-    const ins = (x: number, z: number): [number, number] => [x - outward[0] * 0.25, z - outward[1] * 0.25];
-    const [ix0, iz0] = ins(x0, z0), [ix1, iz1] = ins(x1, z1);
-    mesh.quad([[ix0, roofY, iz0], [ix1, roofY, iz1], [ix1, top, iz1], [ix0, top, iz0]], [scale(wall, 0.7), scale(wall, 0.7), scale(wall, 0.85), scale(wall, 0.85)], finish.tile,
-      [[around, -roofY], [around + length, -roofY], [around + length, -top], [around, -top]], inside);
-    const mid: Point = [(x0 + x1) / 2, (z0 + z1) / 2];
-    mesh.panel(mid, dir, outward, 0.06, length / 2 + 0.06, top - CORNICE, top + 0.04, cornice, 'trim');
-    mesh.quad([[x0, top + 0.04, z0], [x1, top + 0.04, z1], [ix1, top + 0.04, iz1], [ix0, top + 0.04, iz0]], [cornice, cornice, cornice, cornice], 'trim',
-      [[0, 0], [length, 0], [length, 0.25], [0, 0.25]], UP);
+    const [ix0, , iz0] = side.at(0, -0.25, 0), [ix1, , iz1] = side.at(length, -0.25, 0);
+    mesh.quad([[ix0, roofY, iz0], [ix1, roofY, iz1], [ix1, top + 0.06, iz1], [ix0, top + 0.06, iz0]], [scale(wall, 0.7), scale(wall, 0.7), scale(wall, 0.85), scale(wall, 0.85)], finish.tile,
+      [[around, -roofY], [around + length, -roofY], [around + length, -top], [around, -top]], [-outward[0], 0, -outward[1]]);
+    moulding(i, CORNICE_PROFILE.map(([n, y, light]) => [n, top + y, light]), cornice, 'trim');
+    // On a slope it follows the ground down, a wall at a time; on the front it stops at the foot of the doors.
+    const outside = Math.max(base + 0.6, Math.min(ground, Math.max(...[0, 0.5, 1].map((k) => site.groundAt?.(...side.point(length * k)) ?? ground))));
+    const spot = i === front && style !== 'shop' && length >= SHOP_FRONT_MIN ? doorSpot(side, site) : null;
+    const footing = spot ? Math.min(outside, spot.foot) - 0.02 : outside + (i === front ? -0.02 : FOOTING_TOP);
+    moulding(i, [[0.08, base, 0.85], [0.08, footing, 1.05], [0, footing + 0.08, 1]], FOOTING, 'stone');
     around += length;
-    if (length < 2.5) continue;
+    if (length < 2.5) return;
 
-    if (i === front) {
-      shopFront(mesh, { start: [x0, z0], dir, outward, length, ground, wall, awning, cornice, random, upper: floors });
-      if (site.names?.length) {
-        // The boards go above the awning, under the cornice and the upper floors' windows.
-        const signTop = Math.min(top - CORNICE - 0.08, floors > 1 ? ground + FLOOR.shop + 0.9 - 0.25 : Infinity);
-        const one = new Set(site.names.map((name) => name.text.trim().toLowerCase())).size === 1;
-        // A big store's one name goes over its entrance; several shops share the whole front.
-        const [from, to] = length > 40 && one ? [length / 2 - 7, length / 2 + 7] : [0.6, length - 0.6];
-        const names = site.names.map(({ text, at }) => ({
-          text, at: at ? (at[0] - x0) * dir[0] + (at[1] - z0) * dir[1] : length / 2,
-        }));
-        const signRandom = seededRandom(site.seed ^ 0x519e5);
-        const colours = signColours(awning, signRandom);
-        for (const board of signBoards(names, from, to, ground + SIGN_BOTTOM, signTop, length > 40)) {
-          paintSign(mesh, board, [x0, z0], dir, outward, colours, signRandom);
+    // Piers at the outside corners: each wall's runs on past its start to cover the end of the last wall's.
+    const pierTop = top - CORNICE + 0.02;
+    if (square(i)) side.box([-PIER_OUT, CORNER_PIER], [0, PIER_OUT], [base, pierTop], pier, finish.tile);
+    if (square((i + 1) % ring.length)) side.box([length - CORNER_PIER, length], [0, PIER_OUT], [base, pierTop], pier, finish.tile);
+    if (style !== 'office') side.brackets(top);
+
+    if (style === 'shop') {
+      if (i === front) {
+        // (The shop opens at the ground outside it, not at the highest ground under it.)
+        shopFront(side, { ground: outside, awning, random });
+        falseFront(side, site.seed, floors, top, wall, cornice, finish.tile);
+        if (site.names?.length) {
+          // The boards go above the awning, under the cornice and the upper floors' windows.
+          const signTop = Math.min(top - CORNICE - 0.1, floors > 1 ? ground + FLOOR.shop + 0.9 - 0.25 : Infinity);
+          const one = new Set(site.names.map((name) => name.text.trim().toLowerCase())).size === 1;
+          // A big store's one name goes over its entrance; several shops share the whole front.
+          const [from, to] = length > 40 && one ? [length / 2 - 7, length / 2 + 7] : [0.6, length - 0.6];
+          const names = site.names.map(({ text, at }) => ({
+            text, at: at ? (at[0] - x0) * dir[0] + (at[1] - z0) * dir[1] : length / 2,
+          }));
+          const signRandom = seededRandom(site.seed ^ 0x519e5);
+          const colours = signColours(awning, signRandom);
+          for (const board of signBoards(names, from, to, outside + SIGN_BOTTOM, signTop, length > 40)) {
+            paintSign(mesh, board, [x0, z0], dir, outward, colours, signRandom);
+          }
+        } else if (floors === 1) {
+          friezePanels(side, outside + SIGN_BOTTOM + 0.3, top - CORNICE - 0.45, wall, finish.tile);
         }
+        // Upper floors above the shop windows.
+        for (let f = 1; f < floors; f++) windowRow(side, ground + f * room, room, style, random);
+        return;
       }
-      // Upper floors above the shop windows.
-      for (let f = 1; f < floors; f++) windowRow(mesh, [x0, z0], dir, outward, length, ground + f * FLOOR[style] + 0.9, style, cornice, random);
-      continue;
+      // A big shop's other walls have no windows (the backs and sides of the stores), only piers.
+      if (area > 900) {
+        const bays = Math.round(length / 7);
+        for (let k = 1; k < bays; k++) pierAt(side, (k * length) / bays, base, pierTop, pier, finish.tile);
+        return;
+      }
     }
-    // A big shop's other walls are blank (the backs and sides of the stores); a small one's have a few windows.
-    if (style === 'shop' && area > 900) continue;
-    for (let f = 0; f < floors; f++) windowRow(mesh, [x0, z0], dir, outward, length, ground + f * FLOOR[style] + 0.9, style, cornice, random);
+
+    const door = spot && entrance(side, spot, awning);
+    for (let f = 0; f < floors; f++) windowRow(side, ground + f * room, room, style, random, door);
+    // Where the ground drops away, a basement row looks out.
+    if (ground - outside > 1.6) {
+      const height = Math.min(1.7, ground - outside - 0.7);
+      windowRow(side, outside - 0.1, room, style, random, door, height);
+    }
+    // A pier between every other pair of windows, where there's room for one.
+    const slots = Math.floor(length / WINDOW_EVERY[style]), every = length / slots;
+    if (every - WINDOW_SIZE[style][0] >= 0.95) {
+      for (let k = 2; k < slots; k += 2) {
+        if (door && Math.abs(k * every - door.at) < DOORS_WIDE) continue;
+        pierAt(side, k * every, base, pierTop, pier, finish.tile);
+      }
+    }
     // Painted bands between the floors.
     for (let f = 1; f < floors; f++) {
-      const y = ground + f * FLOOR[style];
-      mesh.panel(mid, dir, outward, 0.02, length / 2, y - 0.1, y + 0.1, scale(cornice, 0.92), 'trim');
+      const y = ground + f * room;
+      mesh.panel(side.point(length / 2), dir, outward, 0.02, length / 2, y - 0.1, y + 0.1, scale(cornice, 0.92), 'trim');
     }
-  }
+  });
+  out.trims = walls.flatMap((side) => side.trims);
 
-  // The flat roof inside the parapet, with a few rooftop units on a big one.
+  // The flat roof inside the parapet.
   const contour = ring.map(([x, z]) => new THREE.Vector2(x, z));
   const roofHigh = scale(roof, 1.02), roofLow = scale(roof, 0.92);
   for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(contour, [])) {
@@ -196,36 +343,56 @@ export function buildBlock(site: BlockSite): HouseMesh {
     mesh.tri(corner(a), corner(b), corner(c), [roofHigh, roofLow, roofHigh], 'flat_roof',
       [[contour[a].x, contour[a].y], [contour[b].x, contour[b].y], [contour[c].x, contour[c].y]], UP);
   }
-  const units = area < 250 ? 0 : Math.min(5, 1 + Math.floor(area / 1500));
-  for (let k = 0; k < units; k++) {
-    const spot = pointInside(ring, random);
-    if (spot) rooftopUnit(mesh, spot, roofY, 1.6 + random() * 1.4, 1.2 + random() * 0.8, 0.9 + random() * 0.6);
-  }
+  roofClutter(mesh, ring, walls, roofY, area, random);
   return out;
 }
 
-/** A row of framed windows along a wall, on the floor whose sills are at `sill`. */
-function windowRow(mesh: Painter, start: Point, dir: Point, outward: Point, length: number, sill: number, style: BlockStyle, trim: RGB, random: () => number): void {
-  const [width, height] = WINDOW_SIZE[style];
+function pierAt(side: Wall, u: number, base: number, top: number, colour: RGB, tile: KitTile): void {
+  side.box([u - PIER / 2, u + PIER / 2], [0, PIER_OUT], [base, top], colour, tile);
+}
+
+/** An entrance: its middle along the wall, and the height its canopy reaches. */
+interface Entrance { at: number; top: number }
+
+/** A row of framed windows along a wall, on the floor at `level`, which is `room` high; taller where there's room. */
+function windowRow(side: Wall, level: number, room: number, style: BlockStyle, random: () => number, door: Entrance | null = null, high?: number): void {
+  const { length } = side, [width, least] = WINDOW_SIZE[style], sill = level + 0.9;
+  const height = high ?? Math.max(least, Math.min(least * 1.6, room - 2.1));
   const slots = Math.floor(length / WINDOW_EVERY[style]);
   for (let k = 0; k < slots; k++) {
-    const t = ((k + 0.5) * length) / slots;
-    if (t < width / 2 + 0.5 || length - t < width / 2 + 0.5) continue;
-    mesh.window([start[0] + dir[0] * t, start[1] + dir[1] * t], dir, outward, width, sill, height, trim, random() < LIT[style]);
+    const u = ((k + 0.5) * length) / slots, lit = random() < LIT[style];
+    if (u < width / 2 + 0.5 || length - u < width / 2 + 0.5) continue;
+    // The doors and their canopy take the place of the windows there.
+    if (door && Math.abs(u - door.at) < width / 2 + DOORS_WIDE / 2 + 0.75 && sill < door.top + 0.3) continue;
+    side.window(u, width, sill, height, lit);
   }
 }
 
-interface ShopFront {
-  start: Point; dir: Point; outward: Point; length: number; ground: number;
-  wall: RGB; awning: RGB; cornice: RGB; random: () => number; upper: number;
+/** Where an entrance goes: in the middle of its wall, or as near as there's a place for a window, at the ground there. */
+function doorSpot(side: Wall, { style, ground, base, groundAt }: BlockSite): { at: number; foot: number } {
+  const slots = Math.max(1, Math.floor(side.length / WINDOW_EVERY[style])), at = ((Math.floor(slots / 2) + 0.5) * side.length) / slots;
+  const [x, , z] = side.at(at, 1, 0);
+  return { at, foot: Math.max(base + 0.6, Math.min(ground, groundAt?.(x, z) ?? ground)) + 0.1 };
+}
+
+/** Glass double doors in a painted surround under a coloured canopy. */
+function entrance(side: Wall, { at, foot }: { at: number; foot: number }, colour: RGB): Entrance {
+  const { trim } = side;
+  const half = DOORS_WIDE / 2, head = foot + DOORS_HIGH;
+  side.box([at - half - 0.3, at + half + 0.3], [0, 1.5], [foot - 0.7, foot], FOOTING, 'stone');
+  for (const s of [-1, 1]) side.box([at + s * (half + 0.16) - 0.16, at + s * (half + 0.16) + 0.16], [0, 0.22], [foot, head + 0.3], trim, 'trim');
+  side.window(at, DOORS_WIDE, foot, DOORS_HIGH, true, 1);
+  side.box([at - half - 0.7, at + half + 0.7], [0, 1.7], [head + 0.3, head + 0.62], colour, 'trim');
+  side.box([at - half - 0.78, at + half + 0.78], [0, 1.78], [head + 0.62, head + 0.72], trim, 'trim');
+  return { at, top: head + 0.72 };
 }
 
 /**
  * A shop's street side: big shop windows between narrow piers, a door in the middle, and a
- * coloured awning above them (on a big store, over the entrance only).
+ * striped awning above them (on a big store, over the entrance only).
  */
-function shopFront(mesh: Painter, f: ShopFront): void {
-  const { start, dir, outward, length, ground } = f;
+function shopFront(side: Wall, { ground, awning, random }: { ground: number; awning: RGB; random: () => number }): void {
+  const { mesh, length, dir, outward } = side;
   const big = length > 40;
   // A big store's entrance: the middle 14 m. A small shop: the whole front.
   const from = big ? length / 2 - 7 : 0.6, to = big ? length / 2 + 7 : length - 0.6;
@@ -235,41 +402,87 @@ function shopFront(mesh: Painter, f: ShopFront): void {
   const bay = run / bays;
   const doorBay = Math.floor(bays / 2);
   for (let k = 0; k < bays; k++) {
-    const t = from + (k + 0.5) * bay;
-    const centre: Point = [start[0] + dir[0] * t, start[1] + dir[1] * t];
+    const u = from + (k + 0.5) * bay;
     if (k === doorBay) {
-      mesh.panel(centre, dir, outward, 0.03, 0.75, ground, ground + 2.5, f.cornice, 'trim');
-      mesh.window(centre, dir, outward, 1.3, ground + 0.02, 2.3, f.cornice, true);
+      side.window(u, 1.3, ground + 0.02, 2.3, true, 0);
       continue;
     }
-    mesh.window(centre, dir, outward, bay - 0.5, ground + SHOP_SILL, SHOP_TOP - SHOP_SILL, f.cornice, f.random() < 0.85);
+    // A painted board under the window, in the awning's colour.
+    mesh.panel(side.point(u), dir, outward, 0.03, bay / 2 - 0.25, ground, ground + SHOP_SILL - 0.12, scale(awning, 0.9), 'trim');
+    side.window(u, bay - 0.5, ground + SHOP_SILL, SHOP_TOP - SHOP_SILL, random() < 0.85, bay > 3.4 ? 2 : 1);
   }
-  // The awning: sloping out and down from above the windows, with a hanging edge.
-  const y1 = ground + SHOP_TOP + 0.55, y0 = ground + SHOP_TOP + 0.05;
-  const p = (t: number, n: number, y: number): V3 => [start[0] + dir[0] * t + outward[0] * n, y, start[1] + dir[1] * t + outward[1] * n];
-  const a0 = p(from, 0.02, y1), a1 = p(to, 0.02, y1), b1 = p(to, AWNING_DEPTH, y0), b0 = p(from, AWNING_DEPTH, y0);
-  const lit = scale(f.awning, 1.05, 0.02), shade = scale(f.awning, 0.8);
-  mesh.quad([b0, b1, a1, a0], [shade, shade, lit, lit], 'wood', [[0, 0], [run * 0.5, 0], [run * 0.5, 1.4], [0, 1.4]], [outward[0], 1.6, outward[1]]);
-  mesh.quad([b0, b1, a1, a0].map((q) => [q[0], q[1] - 0.04, q[2]] as V3) as [V3, V3, V3, V3], [scale(f.awning, 0.45), scale(f.awning, 0.45), scale(f.awning, 0.45), scale(f.awning, 0.45)],
+  // The awning: sloping out and down from above the windows, in stripes, each ending in a point.
+  const y1 = ground + SHOP_TOP + 0.55, y0 = ground + SHOP_TOP + 0.05, hang = 0.2;
+  const stripes = Math.max(3, Math.round(run / 0.85) | 1), wide = run / stripes, out3: V3 = [outward[0], 0, outward[1]];
+  for (let k = 0; k < stripes; k++) {
+    const colour = k % 2 ? AWNING_CREAM : awning, lit = scale(colour, 1.05, 0.02), shade = scale(colour, 0.8);
+    const u0 = from + k * wide, u1 = u0 + wide;
+    mesh.quad([side.at(u0, AWNING_DEPTH, y0), side.at(u1, AWNING_DEPTH, y0), side.at(u1, 0.02, y1), side.at(u0, 0.02, y1)], [shade, shade, lit, lit], 'wood',
+      [[0, 0], [wide * 0.5, 0], [wide * 0.5, 1.4], [0, 1.4]], [outward[0], 1.6, outward[1]]);
+    mesh.quad([side.at(u0, AWNING_DEPTH, y0 - hang), side.at(u1, AWNING_DEPTH, y0 - hang), side.at(u1, AWNING_DEPTH, y0), side.at(u0, AWNING_DEPTH, y0)], [shade, shade, colour, colour], 'trim',
+      [[0, 0], [wide, 0], [wide, hang], [0, hang]], out3);
+    mesh.tri(side.at(u0, AWNING_DEPTH, y0 - hang), side.at(u1, AWNING_DEPTH, y0 - hang), side.at((u0 + u1) / 2, AWNING_DEPTH, y0 - hang - 0.16), [shade, shade, shade], 'trim',
+      [[0, 0], [wide, 0], [wide / 2, 0.16]], out3);
+  }
+  const under = scale(awning, 0.45), end = scale(awning, 0.75);
+  mesh.quad([side.at(from, AWNING_DEPTH, y0 - 0.04), side.at(to, AWNING_DEPTH, y0 - 0.04), side.at(to, 0.02, y1 - 0.04), side.at(from, 0.02, y1 - 0.04)], [under, under, under, under],
     'trim', [[0, 0], [run, 0], [run, 1.4], [0, 1.4]], DOWN);
-  const valance = 0.28;
-  mesh.quad([[b0[0], y0 - valance, b0[2]], [b1[0], y0 - valance, b1[2]], b1, b0], [shade, shade, f.awning, f.awning], 'trim',
-    [[0, 0], [run, 0], [run, valance], [0, valance]], [outward[0], 0, outward[1]]);
+  for (const [u, s] of [[from, -1], [to, 1]]) {
+    mesh.tri(side.at(u, 0.02, y0), side.at(u, AWNING_DEPTH, y0), side.at(u, 0.02, y1), [end, end, end], 'trim', [[0, 0], [AWNING_DEPTH, 0], [0, 0.5]], [dir[0] * s, 0, dir[1] * s]);
+  }
 }
 
-/** A rooftop unit (heating and air conditioning): a grey box on the roof. */
-function rooftopUnit(mesh: Painter, [x, z]: Point, roofY: number, w: number, d: number, h: number): void {
-  const c = (sx: number, sz: number, y: number): V3 => [x + sx * w / 2, y, z + sz * d / 2];
-  const low = scale(ROOFTOP_UNITS, 0.78), high = ROOFTOP_UNITS;
-  const sides: [number, number, number, number, V3][] = [
-    [-1, 1, 1, 1, [0, 0, 1]], [1, -1, -1, -1, [0, 0, -1]], [-1, -1, -1, 1, [-1, 0, 0]], [1, 1, 1, -1, [1, 0, 0]],
-  ];
-  for (const [ax, az, bx, bz, facing] of sides) {
-    mesh.quad([c(ax, az, roofY), c(bx, bz, roofY), c(bx, bz, roofY + h), c(ax, az, roofY + h)], [low, low, high, high], 'iron',
-      [[0, 0], [w, 0], [w, h], [0, h]], facing);
+/** Framed panels in a row along the bare wall over a shop front with no name. */
+function friezePanels(side: Wall, bottom: number, top: number, wall: RGB, tile: KitTile): void {
+  if (top - bottom < 0.7) return;
+  const { mesh, length, dir, outward, trim } = side;
+  const count = Math.max(1, Math.round(length / 5.5)), half = length / count / 2 - 0.45;
+  for (let k = 0; k < count; k++) {
+    const centre = side.point(((k + 0.5) * length) / count);
+    mesh.panel(centre, dir, outward, 0.03, half, bottom, top, trim, 'trim');
+    mesh.panel(centre, dir, outward, 0.05, half - 0.12, bottom + 0.12, top - 0.12, scale(wall, 0.9), tile);
   }
-  mesh.quad([c(-1, -1, roofY + h), c(1, -1, roofY + h), c(1, 1, roofY + h), c(-1, 1, roofY + h)], [high, high, high, high], 'iron',
+}
+
+/** The middle of many one-floor shops' fronts stands up above the rest, with a cap of its own. */
+function falseFront(side: Wall, seed: number, floors: number, top: number, wall: RGB, trim: RGB, tile: KitTile): void {
+  const { length } = side;
+  if (floors > 1 || length < 8 || seededRandom(seed ^ 0xfa15e)() > 0.7) return;
+  const half = Math.min(length * 0.24, 7), middle = length / 2, high = top + 0.06 + Math.min(1.1, half * 0.35);
+  side.box([middle - half, middle + half], [-0.3, 0.12], [top + 0.06, high], scale(wall, 1.04, 0.02), tile, true);
+  side.box([middle - half - 0.14, middle + half + 0.14], [-0.4, 0.28], [high, high + 0.2], trim, 'trim', true);
+}
+
+/** What stands on a flat roof, squared up with the longest wall: air conditioning, skylights and vents. */
+function roofClutter(mesh: Painter, ring: Point[], walls: readonly Wall[], roofY: number, area: number, random: () => number): void {
+  const { dir } = walls.reduce((longest, wall) => (wall.length > longest.length ? wall : longest));
+  const pieces = area < 150 ? 0 : Math.min(14, 2 + Math.floor(area / 350));
+  const taken: Point[] = [];
+  for (let k = 0; k < pieces; k++) {
+    const spot = pointInside(ring, random), kind = k % 3;
+    const w = 1.6 + random() * 1.4, d = 1.2 + random() * 0.8, h = 0.9 + random() * 0.6;
+    if (!spot || taken.some(([x, z]) => Math.hypot(x - spot[0], z - spot[1]) < 4)) continue;
+    taken.push(spot);
+    if (kind === 0) roofBox(mesh, spot, dir, roofY, w, d, h, ROOFTOP_UNITS);
+    else if (kind === 1) roofBox(mesh, spot, dir, roofY, w * 1.2, d * 1.2, 0.35, AWNING_CREAM, SKYLIGHT);
+    else roofBox(mesh, spot, dir, roofY, 0.45, 0.45, 0.8, scale(ROOFTOP_UNITS, 0.8));
+  }
+}
+
+/** A box on the roof; with `glass`, a skylight. */
+function roofBox(mesh: Painter, [x, z]: Point, dir: Point, roofY: number, w: number, d: number, h: number, colour: RGB, glass?: RGB): void {
+  const c = (su: number, sv: number, y: number): V3 => [x + (dir[0] * su * w - dir[1] * sv * d) / 2, y, z + (dir[1] * su * w + dir[0] * sv * d) / 2];
+  const low = scale(colour, 0.78), y = roofY + h;
+  const corners: Point[] = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  corners.forEach(([au, av], i) => {
+    const [bu, bv] = corners[(i + 1) % 4], u = (au + bu) / 2, v = (av + bv) / 2, across = u ? d : w;
+    mesh.quad([c(au, av, roofY), c(bu, bv, roofY), c(bu, bv, y), c(au, av, y)], [low, low, colour, colour], 'iron',
+      [[0, 0], [across, 0], [across, h], [0, h]], [dir[0] * u - dir[1] * v, 0, dir[1] * u + dir[0] * v]);
+  });
+  const lid = (k: number, at: number, shade: RGB) => mesh.quad([c(-k, -k, at), c(k, -k, at), c(k, k, at), c(-k, k, at)], [shade, shade, shade, shade], 'iron',
     [[0, 0], [w, 0], [w, d], [0, d]], UP);
+  lid(1, y, colour);
+  if (glass) lid(0.82, y + 0.03, glass);
 }
 
 /** A random point well inside the outline (at least 3 m from its walls), or null after a few tries. */

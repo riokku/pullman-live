@@ -13,31 +13,21 @@ function site(over: Partial<BlockSite> = {}): BlockSite {
   return { ring: SHOP, base: -0.6, ground: 0, height: 6.5, seed: 4, street: [10, 40], style: 'shop', ...over };
 }
 
-/** The highest point of everything standing out from the south wall (z = 12) more than `off` metres. */
-function standingOut(mesh: ReturnType<typeof buildBlock>, off: number): { top: number; bottom: number; count: number } {
-  let top = -Infinity, bottom = Infinity, count = 0;
-  for (let k = 0; k < mesh.positions.length; k += 3) {
-    const [x, y, z] = [mesh.positions[k], mesh.positions[k + 1], mesh.positions[k + 2]];
-    if (z <= 12 + off || z > 12 + 0.3 || x < 0 || x > 20) continue;
-    top = Math.max(top, y); bottom = Math.min(bottom, y); count++;
-  }
-  return { top, bottom, count };
-}
-
 describe('shop signs', () => {
   it("puts a shop's name up over its front, above the awning and under the cornice", () => {
-    const plain = buildBlock(site());
+    // (A shop with no name at all gets framed panels there instead.)
+    const plain = buildBlock(site({ names: [{ text: '', at: null }] }));
     const signed = buildBlock(site({ names: [{ text: 'Corner Cafe', at: null }] }));
     expect(signed.positions.length).toBeGreaterThan(plain.positions.length + 9 * 200);
-    // The board and its letters stand out from the wall between the awning (3.55 m) and the cornice.
-    const sign = standingOut(signed, 0.08);
-    expect(sign.bottom).toBeGreaterThan(3.55);
-    expect(sign.top).toBeLessThan(6.5 + 0.8 - 0.3);
     // Everything else about the shop is the same: all it gains stands out from its front.
     const triangles = (mesh: ReturnType<typeof buildBlock>) => Array.from({ length: mesh.positions.length / 9 }, (_, t) => mesh.positions.slice(t * 9, t * 9 + 9).join());
     const before = new Set(triangles(plain));
     const added = triangles(signed).filter((t) => !before.has(t));
     expect(added.length).toBe((signed.positions.length - plain.positions.length) / 9);
+    // The board and its letters are between the awning (3.55 m) and the foot of the cornice.
+    const heights = added.flatMap((t) => t.split(',').map(Number).filter((_, k) => k % 3 === 1));
+    expect(Math.min(...heights)).toBeGreaterThan(3.55);
+    expect(Math.max(...heights)).toBeLessThan(6.5 + 0.8 - 0.62);
     expect(added.every((t) => t.split(',').every((v, k) => k % 3 !== 2 || Number(v) >= 12 - 1e-6))).toBe(true);
   });
 
