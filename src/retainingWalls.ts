@@ -6,8 +6,6 @@ import { BEHIND_CURB_WIDTH, inDowntown } from './neighbourhoodSidewalks';
 import { castSection, castStart, paintedConcrete, weatheredStone } from './paintedConcrete';
 import { seededRandom } from './random';
 import { densify } from './ribbons';
-import { SNOW_UNIFORM } from './seasons';
-import { patchShader } from './shaderPatch';
 import { paintedFinish } from './storybook';
 
 /**
@@ -275,13 +273,6 @@ export function buildRetainingWalls(runs: readonly WallPoint[][], maxAnisotropy 
   weatheredStone(stoneMaterial);
   const capMaterial = new THREE.MeshLambertMaterial({ color: CAP, flatShading: true, side: THREE.DoubleSide });
   paintedFinish(capMaterial);
-  patchShader(capMaterial, 'wall-cap-snow', (shader) => {
-    shader.uniforms.uWallSnow = SNOW_UNIFORM;
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uWallSnow;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.94, 0.96, 1.0), uWallSnow * 0.7);');
-  });
-  // After the snow, so the snow settles over it.
   paintedConcrete(capMaterial, { length: CAP_LENGTH, width: WALL_THICKNESS + CAP_OVERHANG * 2 });
   const group = new THREE.Group();
   group.name = 'retaining-walls';
