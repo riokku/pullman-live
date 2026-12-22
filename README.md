@@ -68,6 +68,7 @@ as an app that opens without a connection.
   visit the map also opens offline, with buses following the timetable (`public/sw.js`).
 - **Look:** a storybook version of Pullman: golden light, a painted sky with a warm haze at the horizon, and soft brush strokes on the buildings, trees, traffic and people. New models follow the [storybook style guide](docs/storybook-style.md) (see `docs/decisions/0010-storybook-look.md`).
   The houses on Pioneer Hill (east of Grand Avenue, south of Main Street, up to Bishop Boulevard) Sunnyside Hill (west of Grand Avenue, south of West Main Street and Old Wawawai Road), College Hill (between downtown and the WSU campus, Greek houses included) Military Hill (north of Davis Way, west of North Grand Avenue) West Pullman (the newer streets on the west side of town, either side of Davis Way and Old Wawawai Road) the houses north of College Hill (Valley Road, Upper and Lower Drive, and Skyview Drive off Terre View) and the homes beyond Bishop Boulevard (Johnson Road, Bleasner Drive and Old Moscow Road) are storybook houses built by the map from their real outlines: painted siding and shingle roofs, deep eaves, framed windows that light up at night, a front door facing the street, and shutters or a chimney on some (see `docs/decisions/0012-storybook-houses-built-in-code.md`).
+  Their roofs are laid with chunky, round-ended tiles you can pick out from the map, each its own shade, with caps along the ridge and a little moss (see `docs/decisions/0175-roof-tiles.md`).
   Each house's front door has a concrete step up to it, two on sloping ground, and a narrow concrete walk runs from the step straight out to the curb wherever no tree, bush or building is in the way, or to the driveway where it meets one (see `docs/decisions/0051-front-walks.md`).
   A driveway runs from the street up beside most of them, past the end of the front wall and along the side of the house, or up to the front wall where there's no room beside it; it keeps off the trees and bushes the lidar survey found (see `docs/decisions/0048-driveways.md`).
   Most driveways are pale concrete and some are dark asphalt, and off the country roads most are gravel (see `docs/decisions/0055-driveway-surfaces.md`).
@@ -311,6 +312,7 @@ src/            The map (runs in the browser)
   lines.ts, extrude.ts   Helpers for things laid along a line (offsets, nearby lookups, swept shapes)
   buildings.ts    Buildings, with pitched roofs on houses
   houseKit.ts     Storybook houses (and apartment buildings) built from their real outlines (Pioneer, Sunnyside, College and Military Hills, West Pullman, north of College Hill and beyond Bishop so far; see docs/decisions/0012-storybook-houses-built-in-code.md)
+  roofTiles.ts    The tiles on the storybook houses' roofs, drawn by the graphics card
   frontWalks.ts   The houses' front steps, and their walks out to the street
   driveways.ts    The driveways beside the storybook houses, placed by rule
   garageDoors.ts  The garage doors where a driveway runs up to a house's front wall
