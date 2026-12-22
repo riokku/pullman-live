@@ -79,6 +79,7 @@ as an app that opens without a connection.
   The bushes and hedges near the camera have painted leaves too, with small, close ones on the evergreens (see `docs/decisions/0177-leafy-bushes.md`).
   The grass is painted too: broad lighter and darker patches, brush strokes (finer up close), little clusters of clover and, in spring and summer, drifts of tiny white daisies and yellow buttercups (see `docs/decisions/0059-painted-grass.md`).
   Near the camera, tufts of grass stand up from the lawns and sway in the wind, in the lawn's own colours through the seasons, until snow buries them (see `docs/decisions/0178-grass-tufts.md`).
+  Near the camera, houses have solid woodwork: window frames with glazing bars, panelled front doors, corner boards and gable timbers (see `docs/decisions/0181-house-woodwork.md`).
   The wheat fields and the countryside around the map are painted like the Palouse: strips where the drill and combine passed, following the contours around the hills, each field a little riper or greener than the next and some lying fallow as tilled brown soil with furrows and clods, green in spring, gold in summer and pale stubble after harvest (see `docs/decisions/0063-wheat-fields.md`).
   Past the map's edge the countryside rolls away in soft wheat hills, made up from a seeded pattern because the lidar survey stops at the edge; they grow out of the edge's own ground, the roads that run out there follow them, and far away they sink under the haze (see `docs/decisions/0071-rolling-countryside.md`).
   The river, creeks and ponds are painted with brush strokes along the flow and dabs of sky, and the willow brush on their banks grows in rounded clumps, lit on top and cool underneath (see `docs/decisions/0016-painted-water-and-bank-brush.md`).
@@ -315,6 +316,7 @@ src/            The map (runs in the browser)
   lines.ts, extrude.ts   Helpers for things laid along a line (offsets, nearby lookups, swept shapes)
   buildings.ts    Buildings, with pitched roofs on houses
   houseKit.ts     Storybook houses (and apartment buildings) built from their real outlines (Pioneer, Sunnyside, College and Military Hills, West Pullman, north of College Hill and beyond Bishop so far; see docs/decisions/0012-storybook-houses-built-in-code.md)
+  houseTrim.ts    The solid window frames, doors, corner boards and gable timbers on the houses near the camera (see docs/decisions/0181-house-woodwork.md)
   roofTiles.ts    The tiles on the storybook houses' roofs, drawn by the graphics card
   frontWalks.ts   The houses' front steps, and their walks out to the street
   driveways.ts    The driveways beside the storybook houses, placed by rule

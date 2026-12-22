@@ -21,6 +21,7 @@ function smallTown(): BuildingLayer {
     usesSheet: false,
     frontDoors: [],
     chimneys: [],
+    trims: [],
   };
 }
 

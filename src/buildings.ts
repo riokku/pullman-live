@@ -10,6 +10,7 @@ import { landmarkBuildings } from './landmarks';
 import { BUILDING_COLOURS, ROOF_COLOURS, buildingFamily } from './palette';
 import { hashString } from './random';
 import type { Terrain } from './terrain';
+import type { HouseTrim } from './houseTrim';
 import { paintedFinish } from './storybook';
 
 export interface BuildingLayer {
@@ -24,6 +25,8 @@ export interface BuildingLayer {
   frontDoors: HouseDoor[];
   /** The top of each house's chimney, for its smoke (see chimneySmoke.ts). */
   chimneys: ChimneyTop[];
+  /** Where each house's woodwork goes, for the houses near the camera (see houseTrim.ts). */
+  trims: HouseTrim[];
 }
 
 /** A house's front door (see `frontDoor`) and the height of its sill. */
@@ -50,6 +53,7 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
   const owners: number[] = [];
   const frontDoors: HouseDoor[] = [];
   const chimneys: ChimneyTop[] = [];
+  const trims: HouseTrim[] = [];
   const ranges: BuildingLayer['ranges'] = [];
   const wall = new THREE.Color(), wallDark = new THREE.Color(), roof = new THREE.Color();
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
@@ -145,6 +149,7 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
       const door = storeys === 1 && isStorybookHouse(building, ring) ? frontDoor(ring, street) : null;
       if (door) frontDoors.push({ ...door, floor: maxGround + HOUSE_FLOOR });
       if (house.chimney) chimneys.push({ x: house.chimney[0], y: house.chimney[1], z: house.chimney[2] });
+      if (house.trim) trims.push(house.trim);
       addPainted(house);
       return;
     }
@@ -202,7 +207,7 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
   paintedFinish(material);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'buildings';
-  return { mesh, triangleOwner: new Uint32Array(owners), ranges, usesSheet: painted.some((mark) => mark > 0), frontDoors, chimneys };
+  return { mesh, triangleOwner: new Uint32Array(owners), ranges, usesSheet: painted.some((mark) => mark > 0), frontDoors, chimneys, trims };
 }
 
 /**
