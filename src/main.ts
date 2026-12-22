@@ -111,8 +111,8 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 /** Phones and tablets get a lighter scene so it stays smooth. */
 const isTouchDevice = matchMedia('(pointer: coarse)').matches;
 const QUALITY = isTouchDevice
-  ? { terrainEvery: 3, texture: 2048, trees: 8000, brush: 3000, bushes: 10000, lampMap: 1024, pixelRatio: 1.5, sunShadows: false }
-  : { terrainEvery: 2, texture: 4096, trees: 30000, brush: 14000, bushes: 60000, lampMap: 2048, pixelRatio: 2, sunShadows: true };
+  ? { terrainEvery: 3, texture: 2048, trees: 8000, foliage: 0.5, brush: 3000, bushes: 10000, lampMap: 1024, pixelRatio: 1.5, sunShadows: false }
+  : { terrainEvery: 2, texture: 4096, trees: 30000, foliage: 1, brush: 14000, bushes: 60000, lampMap: 2048, pixelRatio: 2, sunShadows: true };
 
 const loadingText = document.getElementById('loading-text')!;
 const say = (text: string) => { loadingText.textContent = text; };
@@ -269,8 +269,8 @@ async function start(): Promise<void> {
   paintHills(terrainMesh.material as THREE.MeshLambertMaterial);
   seasons.watch((season, snow) => setGrassFlowers(snow ? 0 : FLOWERS[season], DORMANT[season]));
   // The trees' Blender models in place of the simple shapes, once they've downloaded.
-  loadTreeModels().then((models) => {
-    reshapeTrees(forest, models);
+  const treesShaped = loadTreeModels().then((models) => {
+    reshapeTrees(forest, models, QUALITY.foliage);
     seasons.apply(seasons.season, seasons.snow);
   }).catch((err: unknown) => console.error("The trees' models could not load; keeping the simple shapes", err));
 
@@ -957,6 +957,8 @@ async function start(): Promise<void> {
   // off the main thread).
   say('Almost there…');
   lampLight.shineOn(scene);
+  // On a slow connection the trees' models can arrive after all this: their near crowns need the lamplight too.
+  void treesShaped.then(() => lampLight.shineOn(forest.group));
   await renderer.compileAsync(scene, camera).catch(() => undefined);
   // A shared link (or #drive) goes straight where it points; otherwise the start screen offers the way in.
   if (modeForLink(location.hash)) {
