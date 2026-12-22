@@ -56,6 +56,8 @@ const KEYS: Record<string, keyof Held> = {
 };
 /** Number keys 1 to 4 pick a car, in the picker's order. */
 const CAR_KEYS: Record<string, CarKind> = Object.fromEntries(CARS.map((c, i) => [`Digit${i + 1}`, c.kind]));
+/** Moving faster than this (m/s, about 4 mph), you've pulled away and the menu folds. */
+const PULLED_AWAY = 2;
 /** Where the last car you picked is remembered, in this browser only. */
 const CAR_CHOICE_KEY = 'pullman-live:drive-car';
 /** Holding brake while steering above this speed (m/s, about 18 mph) drifts too, so phones can drift with their four buttons. */
@@ -353,6 +355,10 @@ export class DriveMode {
   private bestScore = new BestScore(undefined, bestKeyFor(this.carInfo.kind));
   private readonly carButtons: HTMLElement;
   private readonly muteButton: HTMLButtonElement;
+  private readonly menuButton: HTMLButtonElement;
+  private menuOpen = false;
+  /** The menu is open to start with, and folds away by itself the first time you pull away. */
+  private foldsAway = false;
   /** The whole seconds left when we last ticked, for the last few seconds' ticks. */
   private lastTick = Infinity;
   /** The rush-bonus seconds left last frame, to notice when they run out. */
@@ -434,15 +440,17 @@ export class DriveMode {
         <div class="drive-speed" aria-live="off"><span>0</span> mph</div>
         <div class="drive-clock" title="Time left: it starts when your first passenger gets in">⏱ <span>2:00</span></div>
         <div class="drive-cash" title="Fares and tips">$<span>0</span></div>
-        <button type="button" class="drive-mute"></button>
+        <button type="button" class="drive-toggle" aria-controls="drive-menu"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path class="bars" d="M3 4.6q7-.8 14 0M3 10.2q7 .7 14-.2M3 15.6q7-.6 14 .1"/><path class="cross" d="M4.5 4.5 15.5 15.5M15.5 4.5 4.5 15.5"/></svg></button>
       </div>
       <div class="drive-job" aria-live="polite"></div>
+      <button type="button" class="drive-again" hidden>Drive again</button>
+      <div class="drive-menu" id="drive-menu">
       <div class="drive-cars" role="group" aria-label="Pick a car">${CARS.map((c, i) =>
         `<button type="button" data-car="${c.kind}" title="${c.name}: ${c.about} (key ${i + 1})"><span aria-hidden="true">${c.emoji}</span>${c.name}</button>`).join('')}</div>
-      <button type="button" class="drive-again" hidden>Drive again</button>
       <div class="drive-modes"><button type="button" class="drive-mode"></button><button type="button" class="drive-mode"></button></div>
-      <div class="drive-hint">W A S D or arrow keys · Space to drift · H to honk · M for sound · Esc to stop</div>
-      <button type="button" class="drive-stop">Stop driving</button>`;
+      <div class="drive-ends"><button type="button" class="drive-stop">Stop driving</button><button type="button" class="drive-mute"></button></div>
+      <div class="drive-hint">W A S D or arrow keys · Space to drift · H to honk · M for sound · Q for this menu · Esc to stop</div>
+      </div>`;
     // On touch screens: pedals and steering along the bottom (kept outside the panel so they can sit there).
     this.pad = document.createElement('div');
     this.pad.className = 'drive-pad';
@@ -465,6 +473,8 @@ export class DriveMode {
       button.addEventListener('click', () => this.pickCar(button.dataset.car as CarKind));
     }
     this.showCarButtons();
+    this.menuButton = this.panel.querySelector('.drive-toggle')!;
+    this.menuButton.addEventListener('click', () => this.showMenu(!this.menuOpen));
     this.muteButton = this.panel.querySelector('.drive-mute')!;
     this.hint = this.panel.querySelector('.drive-hint')!;
     addEventListener('gamepadconnected', () => {
@@ -517,6 +527,8 @@ export class DriveMode {
     if (this.scenery) this.scene.add(this.scenery.group);
     this.newRound();
     this.sound.start();
+    this.showMenu(true);
+    this.foldsAway = true;
     this.panel.hidden = this.pad.hidden = this.dial.el.hidden = false;
     document.body.classList.add('driving');
     this.placeCar();
@@ -579,6 +591,7 @@ export class DriveMode {
     this.news = '';
     this.again.hidden = true;
     this.again.textContent = 'Drive again';
+    this.again.classList.remove('is-restart');
     this.lastTick = Infinity;
     const tips: string[] = [this.carWords()];
     const road = surfaceTip(this.surface);
@@ -707,6 +720,7 @@ export class DriveMode {
     this.controls.target.copy(this.mesh.position);
     this.chase(1 - Math.exp(-dt * 5));
     this.speedo.textContent = String(mph(this.car.speed));
+    if (this.foldsAway && Math.abs(this.car.speed) > PULLED_AWAY) this.showMenu(false);
     this.dial.update(this.car.speed, gearAt(this.car.speed, ENGINES[this.carInfo.kind], this.carInfo.handling.topSpeed));
     this.sound.engine(this.car.speed, input.pedal);
     // Tyres hardly squeal on snow, and less on a wet road.
@@ -784,6 +798,7 @@ export class DriveMode {
       this.news = '🏁 Go!';
       this.newsUntil = this.clock + 1.2;
       this.again.textContent = '↺ Restart';
+      this.again.classList.add('is-restart');
       this.again.hidden = false;
       this.showCarButtons();
     }
@@ -802,6 +817,7 @@ export class DriveMode {
       this.trialResult = `🏁 ${DOWNTOWN.name}: ${lapWords(event.time)}${best}`;
       this.gates?.show(null);
       this.again.textContent = 'Drive again';
+      this.again.classList.remove('is-restart');
       this.showCarButtons();
       if (newBest) this.sound.newBest();
       else this.sound.timeUp();
@@ -882,6 +898,17 @@ export class DriveMode {
     const whole = Math.ceil(timeLeft);
     if (started && !over && whole <= 5 && whole < this.lastTick) this.sound.tick();
     this.lastTick = whole;
+  }
+
+  /** Opens the board to show the cars, games, sound and Stop, or folds it down to a strip. */
+  private showMenu(open: boolean): void {
+    this.menuOpen = open;
+    this.foldsAway = false;
+    this.panel.classList.toggle('is-open', open);
+    this.menuButton.setAttribute('aria-expanded', String(open));
+    const words = open ? 'Hide the menu' : 'Show the menu';
+    this.menuButton.setAttribute('aria-label', words);
+    this.menuButton.title = `${words} (Q)`;
   }
 
   private toggleSound(): void {
@@ -1784,6 +1811,8 @@ export class DriveMode {
     if (down) this.sound.wake();
     if (e.key === 'Escape') {
       if (down) this.stop();
+    } else if (e.code === 'KeyQ') {
+      if (down && !e.repeat) this.showMenu(!this.menuOpen);
     } else if (e.code === 'KeyM') {
       if (down && !e.repeat) this.toggleSound();
     } else if (e.code === 'KeyH') {
