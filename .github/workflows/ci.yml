@@ -5,6 +5,13 @@ on:
   push:
     branches: [main]
 
+# Changes to main are checked and published one at a time, in the order they landed, so an older
+# version can't finish last and replace a newer one. If several are waiting, only the newest runs.
+# Pull requests publish nothing, so each run gets a group of its own and never waits.
+concurrency:
+  group: ${{ github.event_name == 'push' && 'publish-main' || github.run_id }}
+  cancel-in-progress: false
+
 jobs:
   check:
     runs-on: ubuntu-latest

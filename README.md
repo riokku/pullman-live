@@ -437,7 +437,8 @@ for example `bryan_hall_build.py`).
 Every push to `main` is checked (types, tests, build) and then published to
 Cloudflare Workers by `.github/workflows/ci.yml`. Publishing needs two
 repository secrets, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Until
-they're set, the check still runs and publishing is skipped.
+they're set, the check still runs and publishing is skipped. Pushes close together
+are published one at a time, in order; if several are waiting, only the newest is.
 
 On Cloudflare's free plan, the map's own files are served free. Each viewer asks
 for bus positions every 10 seconds (and stops while the tab is hidden); the free
