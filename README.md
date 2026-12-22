@@ -67,7 +67,7 @@ as an app that opens without a connection.
 - **Install:** "Install app" in Chrome or Edge, or "Add to Home Screen" on a phone. After one
   visit the map also opens offline, with buses following the timetable (`public/sw.js`).
 - **Look:** a storybook version of Pullman: golden light, a painted sky with a warm haze at the horizon, and soft brush strokes on the buildings, trees, traffic and people. New models follow the [storybook style guide](docs/storybook-style.md) (see `docs/decisions/0010-storybook-look.md`).
-  The menus match the town: cards with tiled roofs, painted buttons, timber signs and a painted start screen (see `docs/decisions/0182-storybook-menus.md`).
+  The menus match the town: cards are little lamplit houses, buttons are painted planks, signs are timber, and the start screen opens on the town at night (see `docs/decisions/0182-storybook-menus.md`).
   The houses on Pioneer Hill (east of Grand Avenue, south of Main Street, up to Bishop Boulevard) Sunnyside Hill (west of Grand Avenue, south of West Main Street and Old Wawawai Road), College Hill (between downtown and the WSU campus, Greek houses included) Military Hill (north of Davis Way, west of North Grand Avenue) West Pullman (the newer streets on the west side of town, either side of Davis Way and Old Wawawai Road) the houses north of College Hill (Valley Road, Upper and Lower Drive, and Skyview Drive off Terre View) and the homes beyond Bishop Boulevard (Johnson Road, Bleasner Drive and Old Moscow Road) are storybook houses built by the map from their real outlines: painted siding and shingle roofs, deep eaves, framed windows that light up at night, a front door facing the street, and shutters or a chimney on some (see `docs/decisions/0012-storybook-houses-built-in-code.md`).
   Their roofs are laid with chunky, round-ended tiles you can pick out from the map, each its own shade, with caps along the ridge and a little moss (see `docs/decisions/0175-roof-tiles.md`).
   Each house's front door has a concrete step up to it, two on sloping ground, and a narrow concrete walk runs from the step straight out to the curb wherever no tree, bush or building is in the way, or to the driveway where it meets one (see `docs/decisions/0051-front-walks.md`).
@@ -394,7 +394,7 @@ src/            The map (runs in the browser)
   peopleKit.ts    The storybook people out walking, built in code, and their walk (see docs/decisions/0028-storybook-people-built-in-code.md)
   keyboardMap.ts  Keyboard controls
   startScreen.ts  The start screen: Live map or Driving game
-  style.css       How the menus, cards and popups look (ui/ holds their pictures, made by tools/make-ui-art.mjs; see docs/decisions/0182-storybook-menus.md)
+  style.css       How the menus, cards and popups look (ui/ holds their pictures, drawn by tools/menu-art/; see docs/decisions/0182-storybook-menus.md)
   myStops.ts      "My stops": saved stops, kept in this browser only
   busAlertWatcher.ts, transit/busAlert.ts   "Tell me when it's close" bus alerts
   weather.ts, weatherEffects.ts   Live weather: reading it, and rain, snow, fog and clouds on the map
