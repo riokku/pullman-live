@@ -6,7 +6,7 @@ const SWEEP = 270;
 const START = 225;
 const CX = 60, CY = 60;
 /** The scale's radius, and the rev counter's just outside it, round the rim. */
-const SCALE_R = 48, REVS_R = 53;
+const SCALE_R = 45, REVS_R = 49;
 
 /**
  * The highest number on a car's dial (mph): the next ten above its top speed, with a little
@@ -40,14 +40,14 @@ function arc(r: number, from: number, to: number): string {
 }
 
 /**
- * A round speed dial in the corner while you drive: a needle up to the car's own top speed, a
+ * A round speed dial, a lamplit instrument in brass and timber, in the corner while you drive: a needle up to the car's own top speed, a
  * rev counter that climbs through each gear and drops back at each change (as the engine's note
  * does), and the gear you're in. The speed in numbers stays in the panel at the top.
  */
 export class SpeedDial {
   readonly el: HTMLElement;
   private readonly scale: SVGGElement;
-  private readonly needle: SVGLineElement;
+  private readonly needle: SVGPathElement;
   private readonly revs: SVGPathElement;
   private readonly gear: SVGTextElement;
   private top = 60;
@@ -60,14 +60,25 @@ export class SpeedDial {
     this.el.setAttribute('aria-hidden', 'true');
     this.el.innerHTML = `
       <svg viewBox="0 0 120 120">
-        <circle cx="${CX}" cy="${CY}" r="58" class="drive-dial-face"/>
+        <defs>
+          <linearGradient id="dial-wood" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#a9683a"/><stop offset=".5" stop-color="#6c3a1c"/><stop offset="1" stop-color="#3c1c0b"/></linearGradient>
+          <linearGradient id="dial-brass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0b8"/><stop offset=".35" stop-color="#d79b45"/><stop offset=".7" stop-color="#8a5320"/><stop offset="1" stop-color="#e2ac59"/></linearGradient>
+          <radialGradient id="dial-face" cy=".68" r=".75"><stop stop-color="#6a4a2c"/><stop offset=".38" stop-color="#1c3547"/><stop offset="1" stop-color="#0a1c2b"/></radialGradient>
+          <linearGradient id="dial-glass" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+        </defs>
+        <circle cx="${CX}" cy="${CY}" r="56" class="drive-dial-wood"/>
+        <circle cx="${CX}" cy="${CY}" r="57.4" class="drive-dial-grain"/>
+        <circle cx="${CX}" cy="${CY}" r="55.3" class="drive-dial-grain" transform="rotate(130 ${CX} ${CY})"/>
+        <circle cx="${CX}" cy="${CY}" r="52" class="drive-dial-face"/>
+        <circle cx="${CX}" cy="${CY}" r="52.5" class="drive-dial-brass"/>
         <path d="${arc(REVS_R, 0, 1)}" class="drive-dial-revs-track" pathLength="1"/>
         <path d="${arc(REVS_R, 0, 1)}" class="drive-dial-revs" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="1"/>
         <g class="drive-dial-scale"></g>
         <text x="${CX}" y="${CY + 30}" class="drive-dial-gear">1</text>
         <text x="${CX}" y="${CY + 41}" class="drive-dial-unit">gear</text>
-        <line x1="${CX}" y1="${CY}" x2="${CX}" y2="${CY - SCALE_R + 6}" class="drive-dial-needle"/>
+        <path d="M ${CX - 3.3} ${CY + 9} L ${CX} ${CY - SCALE_R + 5} L ${CX + 3.3} ${CY + 9} Z" class="drive-dial-needle"/>
         <circle cx="${CX}" cy="${CY}" r="5" class="drive-dial-hub"/>
+        <path d="M ${CX - 44} ${CY - 12} A 46 46 0 0 1 ${CX + 44} ${CY - 12} Q ${CX} ${CY - 34} ${CX - 44} ${CY - 12} Z" class="drive-dial-glass"/>
       </svg>`;
     this.scale = this.el.querySelector('.drive-dial-scale')!;
     this.needle = this.el.querySelector('.drive-dial-needle')!;
