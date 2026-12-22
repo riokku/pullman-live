@@ -416,7 +416,7 @@ worker/         The web server (Cloudflare Worker): serves the site and passes t
 tools/          Scripts that download and prepare the map data
 public/data/    The prepared map data
 public/models/  Landmark and tree models the map loads (glTF, Meshopt-compressed)
-public/icons/   App icons; public/manifest.webmanifest and public/sw.js make it installable
+public/icons/   App icons, and share.jpg shown when the link is shared (drawn by tools/menu-art/share.html); public/manifest.webmanifest and public/sw.js make it installable
 assets/         Editable sources for those models (Blender files) and their licences
 tests/          Tests
 docs/decisions/ Short records of major decisions
