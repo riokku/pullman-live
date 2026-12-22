@@ -69,6 +69,7 @@ as an app that opens without a connection.
   visit the map also opens offline, with buses following the timetable (`public/sw.js`).
 - **Look:** a storybook version of Pullman: golden light, a painted sky with a warm haze at the horizon, and soft brush strokes on the buildings, trees, traffic and people. New models follow the [storybook style guide](docs/storybook-style.md) (see `docs/decisions/0010-storybook-look.md`).
   The menus match the town: cards are little lamplit houses, buttons are painted planks, signs are timber, and the start screen opens on the town at night (see `docs/decisions/0182-storybook-menus.md`).
+  Soft painted clouds drift slowly across the sky: a few on a clear day, more as Pullman's real sky clouds over, pink at dusk and dim blue-grey at night (invented shapes, not the real clouds; see `docs/decisions/0187-painted-clouds.md`).
   The houses on Pioneer Hill (east of Grand Avenue, south of Main Street, up to Bishop Boulevard) Sunnyside Hill (west of Grand Avenue, south of West Main Street and Old Wawawai Road), College Hill (between downtown and the WSU campus, Greek houses included) Military Hill (north of Davis Way, west of North Grand Avenue) West Pullman (the newer streets on the west side of town, either side of Davis Way and Old Wawawai Road) the houses north of College Hill (Valley Road, Upper and Lower Drive, and Skyview Drive off Terre View) and the homes beyond Bishop Boulevard (Johnson Road, Bleasner Drive and Old Moscow Road) are storybook houses built by the map from their real outlines: painted siding and shingle roofs, deep eaves, framed windows that light up at night, a front door facing the street, and shutters or a chimney on some (see `docs/decisions/0012-storybook-houses-built-in-code.md`).
   Their roofs are laid with chunky, round-ended tiles you can pick out from the map, each its own shade, with caps along the ridge and a little moss (see `docs/decisions/0175-roof-tiles.md`).
   Each house's front door has a concrete step up to it, two on sloping ground, and a narrow concrete walk runs from the step straight out to the curb wherever no tree, bush or building is in the way, or to the driveway where it meets one (see `docs/decisions/0051-front-walks.md`).
@@ -388,6 +389,7 @@ src/            The map (runs in the browser)
   locate.ts, nearby.ts   "Near me" (location stays on the device)
   share.ts, tour.ts      Share links and the guided tour
   dayNight.ts, sun.ts, sunShadows.ts, seasons.ts, timeControl.ts   Sun, night, seasons and the time slider
+  paintedClouds.ts, skyColours.ts   The painted clouds on the sky, and blending sky colours by the sun's height (see docs/decisions/0187-painted-clouds.md)
   lampLight.ts    Warm pools of light under the street lights, lamp posts and front doors after dark
   chimneySmoke.ts  Smoke from the houses' chimneys in the cold months
   holidays.ts     Holiday decorations by date (December: lights, snowmen and a big tree downtown)
