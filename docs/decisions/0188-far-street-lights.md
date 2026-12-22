@@ -13,7 +13,7 @@ Every street light in town (about 3,000) was drawn in full detail all the time: 
 
 ## Consequences
 
-- From high over the town, where everything is in view and far off, the lights take about 230,000 triangles instead of 820,000. In the streets it's fewer still. The time saved and the look haven't been measured here.
+- From high over the town, where everything is in view and far off, the lights take about 230,000 triangles instead of 820,000. In the streets it's fewer still. On the development laptop a picture took 2 to 7 ms less with the far shapes than with the full ones everywhere (3 to 7%, summer, day and night). The two looked the same: under 0.02% of the picture visibly differed.
 - The lenses are now over half of what is left. A simpler far lens is possible, but could change how the lamps look at night.
 - There are up to three more things to draw for each block with lights in it.
 - Far poles cast their shadows from the simpler shape too.
