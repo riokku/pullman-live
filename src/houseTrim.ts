@@ -25,7 +25,8 @@ export interface HouseTrim {
   roof: RGB;
   /** The house's middle (x, z). */
   centre: [number, number];
-  windows: (Opening & { shutters: boolean })[];
+  /** `box`: whether it has a window box, planted by houseFlowers.ts. */
+  windows: (Opening & { shutters: boolean; box?: boolean })[];
   /** `hood`: whether there's bare wall above it for a little roof. */
   doors: (Opening & { hood: boolean })[];
   /** Each wall from its start, along (dx, dz) for `length`, from the floor up to the eaves; and whether it starts and ends at an outside corner. */
@@ -89,6 +90,10 @@ function windowBoards(place: PlaceBoard, w: HouseTrim['windows'][number], trim: 
   // Glazing bars, in front of the glass.
   box(-0.025, 0.025, 0, h, 0.05, 0.085, trim);
   box(-half, half, h * 0.55 - 0.025, h * 0.55 + 0.025, 0.05, 0.08, trim);
+  if (w.box) {
+    box(-half - 0.08, half + 0.08, -0.4, -0.14, 0, 0.34, shade(door, 1.1));
+    box(-half - 0.11, half + 0.11, -0.2, -0.14, 0, 0.37, trim);
+  }
   if (!w.shutters) return;
   // The painted shutters get rails, so they read as panelled.
   const from = half + 0.13, to = half + 0.1 + w.width * 0.44;
@@ -176,6 +181,9 @@ export class HouseTrimLayer {
   private readonly cells = new Map<string, HouseTrim[]>();
   /** Where the woodwork was last laid out from. */
   private readonly from = new THREE.Vector3(Infinity, 0, 0);
+  /** The houses with their woodwork on, and a number that goes up each time it's laid out. */
+  shown: readonly HouseTrim[] = [];
+  version = 0;
 
   constructor(houses: readonly HouseTrim[], private readonly groundAt: (x: number, z: number) => number, private readonly detail: TrimDetail) {
     for (const house of houses) {
@@ -194,6 +202,11 @@ export class HouseTrimLayer {
     this.mesh.frustumCulled = false; // always round the camera
     this.mesh.raycast = () => {}; // taps land on the house
   }
+
+  get reach(): number { return this.detail.reach; }
+
+  /** Every house in town. */
+  all(): HouseTrim[] { return [...this.cells.values()].flat(); }
 
   /** Takes off the windows a garage door stands over. */
   makeRoomFor(garages: readonly GarageDoor[]): void {
@@ -217,9 +230,11 @@ export class HouseTrimLayer {
     const { mesh, detail: { reach, boards } } = this;
     const matrices = mesh.instanceMatrix.array, colours = mesh.instanceColor!.array;
     let count = 0;
+    const shown: HouseTrim[] = [];
     const up = camera.y - this.groundAt(camera.x, camera.z);
     const houses = up > reach ? [] : this.near(camera.x, camera.z, Math.sqrt(reach * reach - up * up));
     for (const house of houses) {
+      shown.push(house);
       houseBoards(house, (m, colour) => {
         if (count === boards) return;
         const i = count++ * 16;
@@ -231,6 +246,8 @@ export class HouseTrimLayer {
       });
       if (count === boards) break;
     }
+    this.shown = shown;
+    this.version++;
     mesh.count = count;
     mesh.visible = count > 0;
     for (const attribute of [mesh.instanceMatrix, mesh.instanceColor!]) {

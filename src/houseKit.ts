@@ -225,6 +225,8 @@ const WALKWAY_DEPTH = 1.5;
 const STAIR_WIDTH = 1.0;
 /** How high a house's ground-floor window sills are above its floor (metres): a little low, as its eaves are. */
 const SILL = 0.68;
+/** How many houses have window boxes. */
+const BOX_SHARE = 0.45;
 /** How high a railing stands above its deck (metres). */
 const RAIL_HEIGHT = 0.95;
 
@@ -373,6 +375,8 @@ export function buildHouse(site: HouseSite): HouseMesh {
 
   // Windows and the front door, on the outside walls.
   const doorWall = shed ? -1 : frontWall(ring, site.street);
+  // Window boxes along the front of some houses (their own dice, so nothing else about the house changes).
+  const boxes = storeys === 1 && !shed && seededRandom(site.seed ^ 0xb0c5)() < BOX_SHARE;
   // An apartment building's floors: each its own height, with a painted band where they meet.
   const room = (eaves - floor) / storeys;
   const sills = storeys > 1
@@ -436,7 +440,7 @@ export function buildHouse(site: HouseSite): HouseMesh {
         const wobble = (random() - 0.5) * 0.06;
         const centre: Point = [x0 + dir[0] * t, z0 + dir[1] * t];
         mesh.window(centre, dir, outward, width, sill + wobble, height, trim, random() < LIT_SHARE);
-        wood.windows.push({ x: centre[0], z: centre[1], nx: outward[0], nz: outward[1], width, bottom: sill + wobble, height, shutters });
+        wood.windows.push({ x: centre[0], z: centre[1], nx: outward[0], nz: outward[1], width, bottom: sill + wobble, height, shutters, box: boxes && i === doorWall });
         if (shutters) {
           for (const side of [-1, 1]) {
             const c: Point = [centre[0] + dir[0] * side * (width / 2 + 0.1 + width * 0.22), centre[1] + dir[1] * side * (width / 2 + 0.1 + width * 0.22)];

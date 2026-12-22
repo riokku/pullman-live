@@ -11,7 +11,7 @@ import { buildSwimmingPools, poolTest, poolsOf, setPoolSeason } from './swimming
 import { buildFountains, fountainCircles, fountainsOf, setFountainSeason } from './fountains';
 import { buildFrontWalks, frontWalkPlaces, WALK_WIDTH } from './frontWalks';
 import { buildRetainingWalls, clearOfWays, retainingWallRuns, wallCircles } from './retainingWalls';
-import { buildGarageDoors, garageDoorPlaces } from './garageDoors';
+import { buildGarageDoors, garageDoorPlaces, type GarageDoor } from './garageDoors';
 import { PALETTE } from './palette';
 import { PlacePins } from './places';
 import { buildRoads } from './roads';
@@ -85,6 +85,7 @@ import { AmbientLife } from './ambient';
 import { loadTrafficLooks } from './trafficCars';
 import { Birds, DETAIL_TIME } from './details';
 import { buildWaterways } from './water';
+import { clearOfCircles, HouseFlowers } from './houseFlowers';
 import { HouseTrimLayer } from './houseTrim';
 import { drawInBlocks } from './buildingBlocks';
 import { TownTiles } from './townTiles';
@@ -117,8 +118,8 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 /** Phones and tablets get a lighter scene so it stays smooth. */
 const isTouchDevice = matchMedia('(pointer: coarse)').matches;
 const QUALITY = isTouchDevice
-  ? { terrainEvery: 3, texture: 2048, trees: 8000, foliage: 0.5, grass: { reach: 18, across: 20 }, houseTrim: { reach: 80, boards: 9000 }, brush: 3000, bushes: 10000, lampMap: 1024, pixelRatio: 1.5, sunShadows: false }
-  : { terrainEvery: 2, texture: 4096, trees: 30000, foliage: 1, grass: { reach: 34, across: 24 }, houseTrim: { reach: 110, boards: 16000 }, brush: 14000, bushes: 60000, lampMap: 2048, pixelRatio: 2, sunShadows: true };
+  ? { terrainEvery: 3, texture: 2048, trees: 8000, foliage: 0.5, grass: { reach: 18, across: 20 }, houseTrim: { reach: 80, boards: 9000 }, flowers: { plants: 2500, slices: 1200 }, brush: 3000, bushes: 10000, lampMap: 1024, pixelRatio: 1.5, sunShadows: false }
+  : { terrainEvery: 2, texture: 4096, trees: 30000, foliage: 1, grass: { reach: 34, across: 24 }, houseTrim: { reach: 110, boards: 16000 }, flowers: { plants: 6000, slices: 3000 }, brush: 14000, bushes: 60000, lampMap: 2048, pixelRatio: 2, sunShadows: true };
 
 const loadingText = document.getElementById('loading-text')!;
 const say = (text: string) => { loadingText.textContent = text; };
@@ -384,6 +385,12 @@ async function start(): Promise<void> {
   const houseTrim = new HouseTrimLayer(buildings.trims, groundAt, QUALITY.houseTrim);
   houseTrim.mesh.castShadow = houseTrim.mesh.receiveShadow = QUALITY.sunShadows;
   scene.add(houseTrim.mesh);
+  // Flower beds along the houses' front walls, and flowers in their window boxes.
+  const flowers = new HouseFlowers(houseTrim, groundAt, QUALITY.flowers);
+  flowers.group.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
+  scene.add(flowers.group);
+  seasons.watch((season, snow) => flowers.setSeason(season, snow));
+  let garages: GarageDoor[] = [];
   // Tufts of grass on the lawns near the camera (after everything painted on the ground, which they share).
   const grass = new GrassTufts(terrain, terrainMesh as THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>, paved, (x, z) => ground.groundAt(x, z) === 'wood', QUALITY.grass);
   grass.mesh.receiveShadow = QUALITY.sunShadows;
@@ -456,7 +463,7 @@ async function start(): Promise<void> {
       driveways.receiveShadow = QUALITY.sunShadows;
       lay(driveways);
       // A garage door where a driveway runs straight up to a wide front wall.
-      const garages = garageDoorPlaces(places, buildings.frontDoors, groundAt);
+      garages = garageDoorPlaces(places, buildings.frontDoors, groundAt);
       const garageDoors = buildGarageDoors(garages);
       houseTrim.makeRoomFor(garages);
       garageDoors.receiveShadow = QUALITY.sunShadows;
@@ -739,6 +746,11 @@ async function start(): Promise<void> {
   // Drive mode, the driving game: opened from the start screen or the #drive link.
   const driveRoads = new RoadIndex(map.roads, (x, z) => terrain.heightAt(x, z));
   const driveBuildings = new BuildingIndex(map.buildings);
+  // Where a flower bed can go: clear of the trees, bushes and buildings.
+  const roomForFlowers = clearOfCircles([
+    ...[...fromSurvey(treeData.trees), ...streetTrees].map(({ x, z }) => ({ x, z, r: 0.6 })),
+    ...fromSurvey(bushData.bushes).map((b) => ({ x: b.x, z: b.z, r: b.radius * 0.8 })),
+  ], (x, z) => driveBuildings.tallestAt(x, z) === 0);
   const drive = new DriveMode(scene, camera, controls, terrain, driveRoads, driveBuildings);
   drive.drawnRoads = roads;
   drive.lightScale = lightScale.value;
@@ -963,6 +975,9 @@ async function start(): Promise<void> {
     bushes.foliage.update(camera.position);
     grass.update(camera.position);
     houseTrim.update(camera.position);
+    // The beds are planned once everything on the ground is in place and marked.
+    if (!flowers.planned && frames > 2 && !afterFirstView.length && paved.done) flowers.plan(4, roomForFlowers, paved, garages);
+    flowers.update();
     places.update(camera);
     planLayer.update(camera);
     locator.update(camera);
@@ -985,7 +1000,7 @@ async function start(): Promise<void> {
 
   if (import.meta.env.DEV) {
     // Lets automated screenshots move the camera while developing.
-    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive, water, smoke, grass, paved, townTiles, forest, houseTrim } });
+    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive, water, smoke, grass, paved, townTiles, forest, houseTrim, flowers } });
   }
   // Prepare the scene's shaders before lifting the loading screen, so the
   // first moments on the map don't stutter (on most browsers this happens
