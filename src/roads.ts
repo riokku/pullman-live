@@ -94,6 +94,25 @@ float roadNoise(vec2 p) {
 }`;
 
 /**
+ * Two marks for `ROAD_GRAIN`: how far p is (metres) from a wandering line, where a smooth noise
+ * crosses its middle, and small round stones. `px` is how much ground a pixel covers.
+ */
+const MARKS = `
+float roadLine(vec2 p, float px) {
+  float n = roadNoise(p) - 0.5;
+  return abs(n) * px / max(length(vec2(dFdx(n), dFdy(n))) * 1.41, 1e-5);
+}
+// Round stones scattered over about half the cells of a size m grid: 1 on one, 0 off it.
+float roadStones(vec2 p, float size, float px) {
+  vec2 cell = floor(p / size);
+  float kind = roadHash(cell + 3.0);
+  if (kind > 0.5) return 0.0;
+  vec2 middle = (cell + 0.2 + 0.6 * vec2(roadHash(cell + 11.0), roadHash(cell + 29.0))) * size;
+  float radius = size * (0.08 + 0.24 * kind);
+  return 1.0 - smoothstep(radius - px, radius + px, length(p - middle));
+}`;
+
+/**
  * Streets in winter (decision 0135). All winter they're paler, with dried salt in streaks
  * along the lanes and sand and grit swept into the gutters. When it snows they're ploughed:
  * bare, wet tyre tracks in each lane, trodden slush and snow between them, and the plough's
@@ -131,6 +150,40 @@ const WINTER_STREET = `
     c = mix(c, ${SNOW_WHITE}, smoothstep(edge, edge + 0.05, abs(across)) * away);
   }`;
 
+/**
+ * What a street is made of, seen up close (decision 0176): stones in the tar, a dabbed mottle,
+ * thin cracks, wider ones mended with wandering lines of black tar, and dust in the gutters.
+ *
+ * All of it is laid by place in town rather than along each strip, so it runs unbroken through
+ * junctions, where strips overlap. Each layer fades before it gets as small as a pixel.
+ */
+const ROAD_GRAIN = `
+  {
+    vec2 p = vRoadWorld.xz;
+    float px = length(fwidth(p));
+    // Dabs of lighter and darker grey, about a metre across.
+    float dabs = roadNoise(p * 0.8 + 31.0) * 0.6 + roadNoise(p * 2.1 + 7.0) * 0.4;
+    c *= 1.0 + (dabs - 0.5) * 0.3 * (1.0 - smoothstep(0.3, 1.2, px));
+    // Stones in the tar, close up: some pale, some dark.
+    float close = 1.0 - smoothstep(0.02, 0.08, px);
+    if (close > 0.0) {
+      c *= 1.0 + close * (roadStones(mat2(0.8, 0.6, -0.6, 0.8) * p, 0.13, px) * 0.24 - roadStones(mat2(0.96, -0.28, 0.28, 0.96) * p + 5.3, 0.19, px) * 0.2 + (roadNoise(p * 5.0) - 0.5) * 0.18);
+    }
+    float seen = 1.0 - smoothstep(0.05, 0.22, px);
+    if (seen > 0.0) {
+      // Older stretches are cracked: thin and dark, or mended with a wide, wandering line of tar.
+      float old = roadNoise(p * 0.045 + 53.0);
+      vec2 q = p + (vec2(roadNoise(p * 0.7), roadNoise(p * 0.7 + 19.0)) - 0.5) * 1.6;
+      float tar = roadLine(q * 0.13 + 3.0, px);
+      c *= 1.0 - 0.45 * seen * smoothstep(0.52, 0.6, old) * (1.0 - smoothstep(0.05, 0.08 + px, tar));
+      float crack = roadLine(q * 0.34 + 77.0, px);
+      c *= 1.0 - 0.3 * seen * smoothstep(0.5, 0.4, old) * smoothstep(0.45, 0.6, roadNoise(p * 0.21 + 5.0)) * (1.0 - smoothstep(0.012, 0.03 + px, crack));
+    }
+    // Dust and grit blown into the gutters, in ragged drifts.
+    float drift = smoothstep(0.84, 0.99, abs(across) + (roadNoise(p * 0.9 + 11.0) - 0.5) * 0.18);
+    c = mix(c, vec3(0.56, 0.5, 0.41), drift * 0.3 * (1.0 - smoothstep(0.3, 1.0, px)));
+  }`;
+
 /** Passes each point's place along and across its strip, and where it is in town, to the picture. */
 function roadVaryings(shader: Parameters<THREE.Material['onBeforeCompile']>[0]): void {
   shader.vertexShader = shader.vertexShader
@@ -140,15 +193,15 @@ function roadVaryings(shader: Parameters<THREE.Material['onBeforeCompile']>[0]):
 
 /**
  * The storybook asphalt: broad warm and cool patches, brush strokes running along the
- * street, lighter tracks worn by tyres, a cooler gutter along each edge and a few darker
- * patched repairs. The fine strokes fade where a pixel covers more than about a metre.
+ * street, lighter tracks worn by tyres, a cooler gutter along each edge, a few darker
+ * patched repairs, and up close the stones, cracks and tar of `ROAD_GRAIN`. The fine strokes fade where a pixel covers more than about a metre.
  */
 export function paintedAsphalt(material: THREE.Material): void {
   patchShader(material, 'painted-asphalt', (shader) => {
     roadVaryings(shader);
     Object.assign(shader.uniforms, { uRoadWinter: WINTER_UNIFORM, uRoadSnow: SNOW_UNIFORM });
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform float uRoadWinter;\nuniform float uRoadSnow;\nvarying vec3 vRoad;\nvarying vec3 vRoadWorld;\nvarying float vRoadEnd;\n${NOISE}`)
+      .replace('#include <common>', `#include <common>\nuniform float uRoadWinter;\nuniform float uRoadSnow;\nvarying vec3 vRoad;\nvarying vec3 vRoadWorld;\nvarying float vRoadEnd;\n${NOISE}${MARKS}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 {
   vec3 c = diffuseColor.rgb;
@@ -172,6 +225,7 @@ export function paintedAsphalt(material: THREE.Material): void {
     float inside = step(0.18, f.x) * step(f.x, 0.72) * step(0.15, f.y) * step(f.y, 0.85);
     c *= mix(1.0, 0.86, inside * (0.4 + 0.6 * near));
   }
+${ROAD_GRAIN}
 ${WINTER_STREET}
   diffuseColor.rgb = c;
 }`);
