@@ -20,6 +20,7 @@ function smallTown(): BuildingLayer {
     ranges: [{ start: 0, count: 1 }, { start: 1, count: 0 }, { start: 1, count: 0 }],
     usesSheet: false,
     frontDoors: [],
+    chimneys: [],
   };
 }
 

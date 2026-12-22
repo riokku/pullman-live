@@ -182,6 +182,8 @@ export interface HouseMesh {
   painted: number[];
   /** Per corner, its place in the tile, counted in tiles. */
   paintedUv: number[];
+  /** The middle of its chimney's top, if it has a chimney (smoke rises from it: see chimneySmoke.ts). */
+  chimney?: V3;
 }
 
 export const UP: V3 = [0, 1, 0];
@@ -442,7 +444,9 @@ export function buildHouse(site: HouseSite): HouseMesh {
     const cx = main.centre[0] + main.along[0] * l + main.across[0] * s;
     const cz = main.centre[1] + main.along[1] * l + main.across[1] * s;
     const lean: Point = [(random() - 0.5) * 0.1, (random() - 0.5) * 0.1];
-    mesh.chimney([cx, cz], main.along, main.across, roofY + 0.9 + random() * 0.3, eaves, lean, CHIMNEYS[Math.floor(random() * CHIMNEYS.length)]);
+    const top = roofY + 0.9 + random() * 0.3;
+    out.chimney = [cx + lean[0], top, cz + lean[1]];
+    mesh.chimney([cx, cz], main.along, main.across, top, eaves, lean, CHIMNEYS[Math.floor(random() * CHIMNEYS.length)]);
   }
   return out;
 }

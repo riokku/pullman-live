@@ -92,6 +92,7 @@ import { pullmanNow } from './transit/schedule';
 import { KeyboardMap, MAP_KEYS } from './keyboardMap';
 import { WeatherEffects } from './weatherEffects';
 import { updateTreeWind } from './treeSway';
+import { ChimneySmoke, smokingShare } from './chimneySmoke';
 import { fillSurveyedTags } from './buildingSurvey';
 import { addSiteFixes, buildSiteFixes, siteAisles } from './siteFixes';
 import { DriveMode } from './drive/driveMode';
@@ -349,6 +350,9 @@ async function start(): Promise<void> {
   // Pullman's real weather: grey skies, fog, and rain or snow falling where you're looking.
   const weather = new WeatherEffects(dayNight, isTouchDevice ? 3500 : 9000);
   scene.add(weather.points);
+  // Smoke from the houses' chimneys in the cold months.
+  const smoke = new ChimneySmoke(buildings.chimneys);
+  scene.add(smoke.points);
   const timeControl = new TimeControl(dayNight, seasons, weather);
   weather.start();
   // Real sun shadows near the middle of the view (computers only, to keep phones smooth).
@@ -365,7 +369,7 @@ async function start(): Promise<void> {
   document.body.append(timeControl.root);
   const lightScale = (streetLights.material as THREE.ShaderMaterial).uniforms.uScale;
   lightScale.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y / 2;
-  weather.pixelScale = lightScale.value;
+  weather.pixelScale = smoke.pixelScale = lightScale.value;
 
 
   // Things that can wait until the map is showing are added one per frame
@@ -902,7 +906,7 @@ async function start(): Promise<void> {
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
     lightScale.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y / 2;
-    weather.pixelScale = lightScale.value;
+    weather.pixelScale = smoke.pixelScale = lightScale.value;
     if (ambient) ambient.lightScale = lightScale.value;
     drive.lightScale = lightScale.value;
     if (streetNames) (streetNames.material as THREE.ShaderMaterial).uniforms.uPixel.value = 2 / innerHeight;
@@ -938,7 +942,9 @@ async function start(): Promise<void> {
     sunShadows?.update(dt, controls.target, camera, dayNight);
     DETAIL_TIME.value += dt;
     const viewDistance = camera.position.distanceTo(controls.target);
-    ambient?.update(dt, pullmanNow(dayNight.time).seconds / 3600, controls.target, viewDistance, dayNight.night);
+    const hour = pullmanNow(dayNight.time).seconds / 3600;
+    smoke.update(dt, viewDistance, smokingShare(seasons.season, seasons.snow, hour), weather.look);
+    ambient?.update(dt, hour, controls.target, viewDistance, dayNight.night);
     birds?.update(dt, controls.target, viewDistance, 1 - dayNight.night);
     holidays?.update(dayNight.time, dayNight.night, dt);
     renderer.render(scene, camera);
@@ -950,7 +956,7 @@ async function start(): Promise<void> {
 
   if (import.meta.env.DEV) {
     // Lets automated screenshots move the camera while developing.
-    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive, water } });
+    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive, water, smoke } });
   }
   // Prepare the scene's shaders before lifting the loading screen, so the
   // first moments on the map don't stutter (on most browsers this happens

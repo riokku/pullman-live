@@ -113,6 +113,7 @@ as an app that opens without a connection.
   The picnic tables OpenStreetMap maps stand where they are, wooden ones with their benches joined on and a green metal one, lined up with the nearest path, and its two fire pits are rings of stones round ash and charred logs (see `docs/decisions/0078-picnic-tables-and-fire-pits.md`).
   The two mapped dog runs have packed-dirt ground, a low chain-link fence with a gate on the side nearest a path, and a green bag station inside; the 14 benches mapped around town face the nearest path, backless where the map says so (see `docs/decisions/0080-dog-parks-and-benches.md`).
   After dark the street lights, downtown's lamp posts and the houses' front doors cast warm pools of light on the streets, lawns, walls and snow around them, windows glow amber, and the rest of the town settles into deep blue (see `docs/decisions/0172-lamplight.md`).
+  In the cold months smoke curls from the houses' brick chimneys, most in the morning and evening and when there's snow, and bends with Pullman's real wind (see `docs/decisions/0174-chimney-smoke.md`).
   All the water mirrors the sky: looking across the river, creeks, ponds and pools you see the sky's colour in them (pink at dusk, grey under cloud, dark at night), broken up by soft ripples that drift downstream, with sparkles where they catch the sun (see `docs/decisions/0066-water-mirrors-the-sky.md`).
   The town's 80 fire hydrants stand where OpenStreetMap maps them, yellow (as the mapped ones are), and so do its post boxes: the Postal Service's blue ones and a FedEx and a UPS drop box, each stepped clear of the street and facing it, and solid in drive mode (see `docs/decisions/0067-fire-hydrants-and-post-boxes.md`).
   A red stop sign stands at each stop line OpenStreetMap maps, on the right of the lane into the junction and facing the traffic, with green street-name blades crossed on top of its post naming the two streets (see `docs/decisions/0072-stop-signs.md`).
@@ -368,6 +369,7 @@ src/            The map (runs in the browser)
   share.ts, tour.ts      Share links and the guided tour
   dayNight.ts, sun.ts, sunShadows.ts, seasons.ts, timeControl.ts   Sun, night, seasons and the time slider
   lampLight.ts    Warm pools of light under the street lights, lamp posts and front doors after dark
+  chimneySmoke.ts  Smoke from the houses' chimneys in the cold months
   holidays.ts     Holiday decorations by date (December: lights, snowmen and a big tree downtown)
   streetNames.ts  Street name labels
   ambient.ts, details.ts   Made-up cars, people and birds (corners.ts: how the cars and people round corners, and the cars slow and signal for them; drive/dodge.ts: how people jump clear of the car you drive, or get a cartoon bump)

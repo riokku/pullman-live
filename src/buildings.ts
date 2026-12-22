@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { MapBuilding, MapPlace, MapRoad } from './data';
+import type { ChimneyTop } from './chimneySmoke';
 import { buildHouse, type HouseMesh, distanceToRing, EAVES_OVERHANG, SIDING_COLOURS, FASCIA, frontDoor, type FrontDoor, inStorybookStreets, planRoof, pointInRing, streetFinder, type RoofPlan } from './houseKit';
 import { buildOutbuilding, inStorageYard, outbuildingKind } from './outbuildingKit';
 import { blockLights, blockStyle, buildBlock } from './shopKit';
@@ -21,6 +22,8 @@ export interface BuildingLayer {
   usesSheet: boolean;
   /** The front door of each one-storey storybook house, with its floor's height, for its front step and walk (see frontWalks.ts). */
   frontDoors: HouseDoor[];
+  /** The top of each house's chimney, for its smoke (see chimneySmoke.ts). */
+  chimneys: ChimneyTop[];
 }
 
 /** A house's front door (see `frontDoor`) and the height of its sill. */
@@ -46,6 +49,7 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
   const nearestStreet = streetFinder(roads.filter((r) => r.k === 'minor' || r.k === 'major').map((r) => r.p));
   const owners: number[] = [];
   const frontDoors: HouseDoor[] = [];
+  const chimneys: ChimneyTop[] = [];
   const ranges: BuildingLayer['ranges'] = [];
   const wall = new THREE.Color(), wallDark = new THREE.Color(), roof = new THREE.Color();
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
@@ -140,6 +144,7 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
       });
       const door = storeys === 1 && isStorybookHouse(building, ring) ? frontDoor(ring, street) : null;
       if (door) frontDoors.push({ ...door, floor: maxGround + HOUSE_FLOOR });
+      if (house.chimney) chimneys.push({ x: house.chimney[0], y: house.chimney[1], z: house.chimney[2] });
       addPainted(house);
       return;
     }
@@ -197,7 +202,7 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
   paintedFinish(material);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'buildings';
-  return { mesh, triangleOwner: new Uint32Array(owners), ranges, usesSheet: painted.some((mark) => mark > 0), frontDoors };
+  return { mesh, triangleOwner: new Uint32Array(owners), ranges, usesSheet: painted.some((mark) => mark > 0), frontDoors, chimneys };
 }
 
 /**
