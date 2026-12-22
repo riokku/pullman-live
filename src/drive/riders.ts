@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Seats } from '../carKit';
-import { buildPerson, LIMB, peopleSpecs, type PersonSpec } from '../peopleKit';
+import { buildPerson, LIMB, peopleFinish, peopleSpecs, type PersonSpec } from '../peopleKit';
 import { painted } from './scenery';
 
 /**
@@ -27,6 +27,8 @@ const HANDS_IN = 0.3;
 const ARM_SWING = 0.3;
 /** A passenger's arms rest forward on their lap. */
 const LAP = 0.7;
+/** How thick a skirt or a coat's tails lie round a sitter's thighs, as a share of how deep they hang when standing. */
+const LAP_DRAPE = 0.55;
 /** The riders lean out of a corner this far (radians) with the steering full over at speed... */
 const MOST_LEAN = 0.22;
 /** ...at this speed and above (m/s)... */
@@ -54,25 +56,28 @@ export interface Seated {
  */
 export function seatedPerson(spec: PersonSpec): Seated {
   const look = buildPerson(spec);
-  const position = look.getAttribute('position'), colour = look.getAttribute('color'), limb = look.getAttribute('limb');
+  const position = look.getAttribute('position'), normal = look.getAttribute('normal');
+  const colour = look.getAttribute('color'), limb = look.getAttribute('limb'), index = look.getIndex()!;
   // The hips' height: any thigh's joint.
   let hipY = 0;
   for (let i = 0; i < limb.count; i++) {
     if (Math.floor(limb.getW(i)) === LIMB.leftThigh) { hipY = limb.getY(i); break; }
   }
-  const body: number[] = [], bodyColours: number[] = [];
-  const arms: [number[], number[]] = [[], []], armColours: [number[], number[]] = [[], []];
+  const body = new Piece(), arms: [Piece, Piece] = [new Piece(), new Piece()];
+  /** Which piece each corner went to, and its number there. */
+  const went: { piece: Piece; at: number }[] = [];
   const shoulders: [THREE.Vector3, THREE.Vector3] = [new THREE.Vector3(), new THREE.Vector3()];
   for (let i = 0; i < position.count; i++) {
     let x = position.getX(i), y = position.getY(i), z = position.getZ(i);
     const w = limb.getW(i), kind = Math.floor(w);
     const px = limb.getX(i), py = limb.getY(i), pz = limb.getZ(i);
+    const nx = normal.getX(i);
+    let ny = normal.getY(i), nz = normal.getZ(i);
     const c = [colour.getX(i), colour.getY(i), colour.getZ(i)];
     if (kind === LIMB.leftArm || kind === LIMB.rightArm) {
       const side = kind === LIMB.leftArm ? 0 : 1;
       shoulders[side].set(px, py - hipY, pz);
-      arms[side].push(x - px, y - py, z - pz);
-      armColours[side].push(...c);
+      went.push({ piece: arms[side], at: arms[side].add([x - px, y - py, z - pz], [nx, ny, nz], c) });
       continue;
     }
     if (kind === LIMB.leftThigh || kind === LIMB.rightThigh) {
@@ -80,24 +85,53 @@ export function seatedPerson(spec: PersonSpec): Seated {
       const dy = y - py, dz = z - pz;
       y = py + dz;
       z = pz - dy;
+      [ny, nz] = [nz, -ny];
     } else if (kind === LIMB.leftShin || kind === LIMB.rightShin) {
       // The knee moves up to the hips' height and forward by the thigh's length; the shin hangs from it.
       const thigh = w - kind;
       y += thigh;
       z += thigh;
+    } else if (y < hipY - 0.01) {
+      // A skirt or a coat's tails lie forward over the lap, flattened round the thighs.
+      const dy = y - hipY;
+      y = hipY + z * LAP_DRAPE;
+      z = -dy;
+      [ny, nz] = [nz, -ny];
     }
-    body.push(x, y - hipY, z);
-    bodyColours.push(...c);
+    went.push({ piece: body, at: body.add([x, y - hipY, z], [nx, ny, nz], c) });
   }
-  const geometry = (corners: number[], colours: number[]) => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
-    g.computeVertexNormals();
-    return g;
-  };
+  // (A triangle's three corners always move together.)
+  for (let i = 0; i < index.count; i++) {
+    const { piece, at } = went[index.getX(i)];
+    piece.index.push(at);
+  }
   look.dispose();
-  return { body: geometry(body, bodyColours), arms: [geometry(arms[0], armColours[0]), geometry(arms[1], armColours[1])], shoulders };
+  return { body: body.finish(), arms: [arms[0].finish(), arms[1].finish()], shoulders };
+}
+
+/** Part of a person, gathered corner by corner. */
+class Piece {
+  readonly index: number[] = [];
+  private readonly corners: number[] = [];
+  private readonly normals: number[] = [];
+  private readonly colours: number[] = [];
+
+  /** Adds a corner and gives its number. */
+  add(corner: number[], normal: number[], colour: number[]): number {
+    this.corners.push(...corner);
+    this.normals.push(...normal);
+    this.colours.push(...colour);
+    return this.corners.length / 3 - 1;
+  }
+
+  finish(): THREE.BufferGeometry {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.corners, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.normals, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.colours, 3));
+    g.setIndex(this.index);
+    return g;
+  }
 }
 
 /** One person in a seat: their body and their two arms, which move. */
@@ -154,9 +188,13 @@ export class Riders {
   /** The walkers' looks, for passengers (grown-ups only: every sixth is a child). */
   private readonly looks = peopleSpecs().filter((_, i) => i % 6 !== 5);
 
-  constructor(private readonly material: THREE.Material) {
+  /** The people's own soft finish (the wheel keeps the car's). */
+  private readonly people = new THREE.MeshLambertMaterial({ vertexColors: true });
+
+  constructor(material: THREE.Material) {
     this.group.name = 'drive-riders';
-    this.driver = new Rider({ ...DRIVER }, material);
+    peopleFinish(this.people);
+    this.driver = new Rider({ ...DRIVER }, this.people);
     this.group.add(this.driver.group, this.wheel);
     for (const part of steeringWheel()) this.spinner.add(new THREE.Mesh(part, material));
     const column = painted(new THREE.CylinderGeometry(0.03, 0.03, 0.3, 6).rotateX(Math.PI / 2).translate(0, 0, 0.16), WHEEL_COLOUR);
@@ -186,7 +224,7 @@ export class Riders {
     this.passengerLook = which;
     if (this.passenger) { this.group.remove(this.passenger.group); this.passenger.dispose(); this.passenger = null; }
     if (which >= 0) {
-      this.passenger = new Rider({ ...this.looks[which], height: 1 }, this.material);
+      this.passenger = new Rider({ ...this.looks[which], height: 1 }, this.people);
       this.passenger.pose(LAP, 0.1, 0);
       this.group.add(this.passenger.group);
       this.placePassenger();

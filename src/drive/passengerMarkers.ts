@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { buildPeople } from '../peopleKit';
-import { paintedFinish } from '../storybook';
+import { buildPeople, peopleFinish } from '../peopleKit';
 import type { Terrain } from '../terrain';
 import type { Spot } from './passengers';
 import { WAITING } from './passengers';
@@ -76,8 +75,8 @@ export class PassengerMarkers {
       }));
       beam.renderOrder = 2;
       // Each has their own colours; the beam above already marks them out.
-      const look = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-      paintedFinish(look);
+      const look = new THREE.MeshLambertMaterial({ vertexColors: true });
+      peopleFinish(look);
       const someone = new THREE.Mesh(looks[i % looks.length], look);
       someone.scale.setScalar(1.3);
       this.beams.push(beam);

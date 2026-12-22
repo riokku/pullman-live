@@ -3,7 +3,8 @@ import type { MapData } from './data';
 import type { Terrain } from './terrain';
 import type { Busyness } from './busyness';
 import { seededRandom } from './random';
-import { buildPeople, gestureArms, STRIDE, walkCycle } from './peopleKit';
+import { buildPeople, gestureArms, peopleFinish, STRIDE, walkCycle } from './peopleKit';
+import { NearAndFar } from './peopleDetail';
 import { paintByInstance } from './trafficCars';
 import { paintedFinish } from './storybook';
 import {
@@ -97,7 +98,9 @@ export class GroupLife {
   private readonly gatherings: Gathering[];
   private readonly doing: Doing[];
   private readonly friends: Friend[] = [];
+  /** Where each look's friends are and how they move; drawn by `detail`, near or far. */
   private readonly meshes: THREE.InstancedMesh[] = [];
+  private readonly detail: NearAndFar;
   private readonly discs: THREE.InstancedMesh;
   private readonly material = new THREE.MeshLambertMaterial({ flatShading: true, vertexColors: true });
   private readonly rand = seededRandom(4242);
@@ -140,7 +143,7 @@ export class GroupLife {
     this.spots = new Float32Array(this.friends.length * 5);
 
     paintByInstance(this.material);
-    paintedFinish(this.material);
+    peopleFinish(this.material);
     walkCycle(this.material);
     gestureArms(this.material);
     shapes.forEach((shape, k) => {
@@ -150,11 +153,10 @@ export class GroupLife {
       shape.setAttribute('stride', new THREE.InstancedBufferAttribute(new Float32Array(counts[k] * 2), 2));
       shape.setAttribute('gesture', new THREE.InstancedBufferAttribute(new Float32Array(counts[k] * 2), 2));
       const mesh = new THREE.InstancedMesh(shape, this.material, counts[k]);
-      mesh.frustumCulled = false;
-      mesh.raycast = () => {}; // never picked by taps or clicks
       this.meshes[k] = mesh;
-      this.group.add(mesh);
     });
+    this.detail = new NearAndFar(this.meshes, buildPeople(undefined, 'far'));
+    this.group.add(this.detail.group);
     const colour = new THREE.Color();
     for (const f of this.friends) this.meshes[f.look].setColorAt(f.slot, colour.set(clothes[Math.floor(this.rand() * clothes.length)]));
 
@@ -207,12 +209,7 @@ export class GroupLife {
       if (g.kind === 'chat') this.chat(g, d, dt);
       else this.frisbee(g, d, dt, disc++);
     });
-    for (const mesh of this.meshes) {
-      if (!mesh) continue;
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.geometry.getAttribute('stride').needsUpdate = true;
-      mesh.geometry.getAttribute('gesture').needsUpdate = true;
-    }
+    this.detail.update();
     this.discs.instanceMatrix.needsUpdate = true;
   }
 

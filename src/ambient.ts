@@ -8,7 +8,8 @@ import { Busyness, crowdShare, drawsOf, pickWeighted } from './busyness';
 import { DRIFT_NEAR, driftLasts, driftOffset, driftTurn, newDrift, startsDrift, type Drift } from './drive/wander';
 import { blinkSignals, lightBrakes, paintByInstance, rollWheels } from './trafficCars';
 import { blinker, pullingAway, roundCorner, SIGNAL_FROM, slowingFor, turnAngle, turnReach, turnSpeed, type OnTurn } from './corners';
-import { buildPeople, STRIDE, walkCycle } from './peopleKit';
+import { buildPeople, peopleFinish, STRIDE, walkCycle } from './peopleKit';
+import { NearAndFar } from './peopleDetail';
 import { ALONGSIDE, BACK_IN_AHEAD, GIVE_UP_WITHIN, HURRIED_SHARE, HURRIED_SPEED, meetHeadOn, passOffset, passSpeed, ROOM_AHEAD, STILL_MOVING, sidewaysTurn, startPass, stepPass, wantsToPass, type Pass } from './drive/overtake';
 import type { Terrain } from './terrain';
 import { driverFrom, freshShove, giveWay, knockOn, press, reactTo, settle, settled, shaken, type Crash, type Driver, type Honk, type PlayerCar, type ReactiveTraffic, type Shove } from './drive/traffic';
@@ -161,6 +162,8 @@ class Wanderers {
   /** Holds one instanced mesh per shape they're drawn with. */
   readonly group = new THREE.Group();
   private meshes: THREE.InstancedMesh[] = [];
+  /** The people's near and far shapes (see `peopleDetail.ts`); the cars are drawn straight from `meshes`. */
+  private detail: NearAndFar | null = null;
   private readonly material = new THREE.MeshLambertMaterial({ flatShading: true, vertexColors: true });
   /** each one's colour, which shape it's drawn with, and its place in that shape's mesh */
   private readonly colours: THREE.Color[] = [];
@@ -239,9 +242,10 @@ class Wanderers {
     private readonly keepRight: number,
     private readonly lift: number,
     private readonly terrain: Terrain,
+    finish: (material: THREE.MeshLambertMaterial) => void = paintedFinish,
   ) {
     paintByInstance(this.material);
-    paintedFinish(this.material);
+    finish(this.material);
     this.spots = new Float32Array(count * 5);
     this.brakes = new Float32Array(count);
     this.look = new Uint8Array(count);
@@ -340,12 +344,15 @@ class Wanderers {
     this.dress(this.meshes.map((mesh) => mesh.geometry));
   }
 
-  /** Swings their legs and arms as they go (for the people: see `walkCycle`). */
-  walk(): void {
+  /** Swings their legs and arms as they go (for the people: see `walkCycle`), each look drawn with its simple shape from `far` when it's far off. */
+  walk(far: THREE.BufferGeometry[]): void {
     if (this.walking) return;
     this.walking = true;
     walkCycle(this.material);
     this.dress(this.meshes.map((mesh) => mesh.geometry));
+    this.detail = new NearAndFar(this.meshes, far);
+    this.group.remove(...this.meshes);
+    this.group.add(this.detail.group);
   }
 
   /** The ground under them: a bridge deck if they're crossing one, otherwise the land. */
@@ -575,6 +582,7 @@ class Wanderers {
       const stride = mesh.geometry.getAttribute('stride');
       if (stride) stride.needsUpdate = true;
     }
+    this.detail?.update();
     if (this.player) this.knockOnwards(shown);
   }
 
@@ -1129,8 +1137,8 @@ export class AmbientLife implements ReactiveTraffic {
     this.cars.blinkSignals();
     this.cars.hurry(HURRIED_SHARE, HURRIED_SPEED);
     // The storybook people (see `peopleKit.ts`), each look in its own clothes, walking.
-    this.people = new Wanderers(pathNet, buildPeople(), CLOTHES, light ? WALKERS_LIGHT : WALKERS, [1.0, 1.6], 0.6, PERSON_LIFT, terrain);
-    this.people.walk();
+    this.people = new Wanderers(pathNet, buildPeople(), CLOTHES, light ? WALKERS_LIGHT : WALKERS, [1.0, 1.6], 0.6, PERSON_LIFT, terrain, peopleFinish);
+    this.people.walk(buildPeople(undefined, 'far'));
     this.people.dodgeCars = true;
     this.groups = new GroupLife(map, busyness, terrain, CLOTHES, PERSON_LIFT, light);
     this.everyone = new Float32Array(this.people.spots.length + this.groups.spots.length);

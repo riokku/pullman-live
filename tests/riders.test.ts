@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { buildCar, DRIVE_CARS, seatsOf, TRACTOR_SEATS, TRAFFIC_CARS } from '../src/carKit';
 import { CAR_MODELS, flattenCar } from '../src/drive/carModels';
 import { DRIVER, leanOutOf, seatedPerson } from '../src/drive/riders';
+import { peopleSpecs } from '../src/peopleKit';
 
 /** How far a sat-down grown-up reaches above their hips (to the top of their cap), at size 1. */
 const SITTING_HEIGHT = 1.0;
@@ -25,6 +26,17 @@ describe('the people in the car you drive', () => {
     for (const arm of seated.arms) expect(arm.getAttribute('position').count).toBeGreaterThan(0);
     expect(seated.shoulders[0].x).toBeGreaterThan(0);
     expect(seated.shoulders[1].x).toBeLessThan(0);
+  });
+
+  it('lays a skirt or a coat over the lap, not down through the seat', () => {
+    for (const spec of peopleSpecs().filter((s) => s.height > 0.8 && (s.top === 'coat' || s.bottom === 'skirt'))) {
+      const { body } = seatedPerson({ ...spec, height: 1 });
+      const position = body.getAttribute('position');
+      let lowest = 0;
+      // (Behind the knees there's nothing but the seat.)
+      for (let i = 0; i < position.count; i++) if (position.getZ(i) < 0.15) lowest = Math.min(lowest, position.getY(i));
+      expect(lowest).toBeGreaterThan(-0.2);
+    }
   });
 
   it('puts the driver on the left, their head under the roof and the wheel in front of them', () => {
