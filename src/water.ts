@@ -8,6 +8,7 @@ import { SNOW_UNIFORM, type Season } from './seasons';
 import { patchShader } from './shaderPatch';
 import { paintedFinish } from './storybook';
 import type { Terrain } from './terrain';
+import { inTileOrder } from './townTiles';
 import { WATER_LIGHT, WATER_LIGHT_GLSL } from './waterLight';
 
 /**
@@ -456,6 +457,7 @@ function plantSpots(shape: THREE.BufferGeometry, spots: readonly BankSpot[], ter
 export interface BankPlants {
   leafy: true;
   crowns: THREE.InstancedMesh;
+  spots: BankSpot[];
   shades: number[];
   matrices: Float32Array;
   colours: Record<Season, string[]>;
@@ -473,7 +475,7 @@ export function buildWaterways(map: MapData, terrain: Terrain, maxBrush: number)
   for (const river of map.waterways) if (!river.d) surface.addStream(river.p, river.w * WATER_SHARE);
   for (const area of map.areas) if (area.k === 'water') surface.addPond(area.p);
 
-  const spots = evenlyThinned(bankBrush(map), maxBrush);
+  const spots = inTileOrder(evenlyThinned(bankBrush(map), maxBrush));
   const brush = plantSpots(brushShape(), spots, terrain, BRUSH_COLOURS.summer, 'bank-brush');
   const boulders = plantSpots(boulderShape(), riverwalkBoulders(map), terrain, BOULDER_COLOURS, 'riverwalk-boulders');
 
@@ -483,7 +485,7 @@ export function buildWaterways(map: MapData, terrain: Terrain, maxBrush: number)
   return {
     group,
     brush: {
-      leafy: true, crowns: brush, shades: spots.map((s) => s.shade),
+      leafy: true, crowns: brush, spots, shades: spots.map((s) => s.shade),
       matrices: new Float32Array(brush.instanceMatrix.array), colours: BRUSH_COLOURS,
     },
   };

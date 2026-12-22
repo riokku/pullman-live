@@ -5,6 +5,7 @@ import { paintedFinish } from './storybook';
 import { bareBranchesFor, bareCrowns, isBare } from './bareTrees';
 import { bareShrub } from './bareBranches';
 import { BUSH_FADE, leafyBush, paintedSprays, withoutSprays } from './leafyCrowns';
+import { inTileOrder } from './townTiles';
 import { evenlyThinned } from './water';
 import type { Season } from './seasons';
 
@@ -78,7 +79,7 @@ export function evergreenShape(): THREE.BufferGeometry {
 /** The bushes, both kinds, with what the seasons need to recolour them (see `Seasons`). */
 export interface Shrubbery {
   group: THREE.Group;
-  kinds: { leafy: boolean; crowns: THREE.InstancedMesh; shades: number[]; matrices: Float32Array; colours: Record<Season, string[]> }[];
+  kinds: { leafy: boolean; crowns: THREE.InstancedMesh; spots: BushSpot[]; shades: number[]; matrices: Float32Array; colours: Record<Season, string[]> }[];
   /** The leaves over the bushes near the camera. */
   foliage: BushFoliage;
 }
@@ -165,8 +166,8 @@ export function plantBushes(spots: readonly BushSpot[], ground: GroundPainter, m
   bareCrowns(leafyMaterial, BUSH_HAZE);
   const cover = new BushFoliage();
   const kinds = [
-    { leafy: true, shape: leafyBush('leafy', shrubShape(), foliage), material: leafyMaterial, colours: BUSH_COLOURS, bushes: kept.filter((b) => !b.evergreen) },
-    { leafy: false, shape: leafyBush('evergreen', evergreenShape(), foliage), material: evergreenMaterial, colours: EVERGREEN_BUSH_COLOURS, bushes: kept.filter((b) => b.evergreen) },
+    { leafy: true, shape: leafyBush('leafy', shrubShape(), foliage), material: leafyMaterial, colours: BUSH_COLOURS, bushes: inTileOrder(kept.filter((b) => !b.evergreen)) },
+    { leafy: false, shape: leafyBush('evergreen', evergreenShape(), foliage), material: evergreenMaterial, colours: EVERGREEN_BUSH_COLOURS, bushes: inTileOrder(kept.filter((b) => b.evergreen)) },
   ].map(({ leafy, shape, material, colours, bushes }) => {
     const crowns = new THREE.InstancedMesh(shape.body, material, bushes.length);
     crowns.name = leafy ? 'leafy-bushes' : 'evergreen-bushes';
@@ -181,7 +182,7 @@ export function plantBushes(spots: readonly BushSpot[], ground: GroundPainter, m
     crowns.instanceMatrix.needsUpdate = true;
     group.add(crowns);
     cover.cover(crowns, shape.sprays, spraysMaterial, leafy);
-    return { leafy, crowns, shades: bushes.map((b) => b.shade), matrices: new Float32Array(crowns.instanceMatrix.array), colours };
+    return { leafy, crowns, spots: bushes, shades: bushes.map((b) => b.shade), matrices: new Float32Array(crowns.instanceMatrix.array), colours };
   });
   return { group, kinds, foliage: cover };
 }
