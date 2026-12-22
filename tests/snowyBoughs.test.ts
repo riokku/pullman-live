@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { describe, expect, it } from 'vitest';
-import { markBoughs } from '../src/snowyBoughs';
+import { SNOW_UNIFORM } from '../src/seasons';
+import { markBoughs, snowyBushes } from '../src/snowyBoughs';
+import { paintedFinish } from '../src/storybook';
 import { TREE_MODELS_URL, treeShapes } from '../src/treeModels';
 import { standInShape } from '../src/trees';
 
@@ -35,5 +37,22 @@ describe('snow on the evergreens', () => {
     const [[, crown]] = await evergreenCrowns();
     const first = markBoughs(crown).getAttribute('boughOut');
     expect(markBoughs(crown).getAttribute('boughOut')).toBe(first);
+  });
+});
+
+describe('snow on the evergreen bushes', () => {
+  it('uses the painted finish\'s noise, so its code comes after it, and only shows while it snows', () => {
+    const material = new THREE.MeshLambertMaterial();
+    paintedFinish(material);
+    snowyBushes(material);
+    const { vertexShader, fragmentShader } = THREE.ShaderLib.lambert;
+    const shader = { uniforms: {} as Record<string, THREE.IUniform>, vertexShader, fragmentShader };
+    material.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
+    const code = shader.fragmentShader, snow = code.indexOf('if (uBushSnow > 0.5)');
+    expect(snow).toBeGreaterThan(0);
+    expect(code.search(/float storyNoise\(/)).toBeGreaterThan(-1);
+    expect(code.search(/float storyNoise\(/)).toBeLessThan(snow);
+    expect(code.search(/varying vec3 vStoryWorld/)).toBeLessThan(snow);
+    expect(shader.uniforms.uBushSnow).toBe(SNOW_UNIFORM);
   });
 });

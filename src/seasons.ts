@@ -143,8 +143,8 @@ float snowNoise(vec2 p) {
     for (const kind of this.trees) {
       // Snow on bare branches lies along their tops (`bareTrees.ts`), not all over them.
       if (kind.leafy) this.paint(kind, kind.colours?.[season] ?? LEAVES[season], snow && season !== 'winter' ? 0.45 : 0);
-      // Evergreen trees hold snow on their boughs (`snowyBoughs.ts`); evergreen bushes pale.
-      else this.paint(kind, kind.colours?.[season] ?? (season === 'winter' ? WINTER_NEEDLES : NEEDLES), snow && kind.colours ? 0.35 : 0);
+      // Evergreen trees and bushes keep their green, with snow lying on top (`snowyBoughs.ts`).
+      else this.paint(kind, kind.colours?.[season] ?? (season === 'winter' ? WINTER_NEEDLES : NEEDLES), 0);
     }
     for (const watcher of this.watchers) watcher(season, snow);
   }
