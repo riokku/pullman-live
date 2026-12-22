@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SWATCH_BASE, SWATCHES, type Swatch } from './paintedSheet';
 import { seededRandom } from './random';
+import { roofTileShift } from './roofTiles';
 
 /**
  * Storybook houses built in code from their real outlines (decision 0012).
@@ -267,6 +268,7 @@ export function buildHouse(site: HouseSite): HouseMesh {
   }
 
   const roofLow = scale(site.roof, 0.82), roofHigh = scale(site.roof, 1.06, 0.03);
+  const shift = roofTileShift(site.seed);
   const gableEnds: { centre: Point; outward: Point; across: Point; rise: number }[] = [];
   site.plan.blocks.forEach((block) => {
     const wonk = () => (random() - 0.5) * 0.16;
@@ -290,7 +292,7 @@ export function buildHouse(site: HouseSite): HouseMesh {
     const slope = Math.hypot(hw, rise) / rise; // metres along the roof for each metre down
     const down = (p: V3) => (eaves + rise - p[1]) * slope;
     const roofColour = (p: V3) => (p[1] > edgeY + 0.05 ? roofHigh : roofLow);
-    const roofUv = (p: V3, l: number): Point => [l, down(p)];
+    const roofUv = (p: V3, l: number): Point => [shift + l, down(p)];
     // The two long slopes…
     mesh.quad([a0, a1, r1, r0], [a0, a1, r1, r0].map(roofColour), 'shingle',
       [roofUv(a0, eaveL[0]), roofUv(a1, eaveL[1]), roofUv(r1, ridgeL[1]), roofUv(r0, ridgeL[0])], UP);
@@ -313,7 +315,7 @@ export function buildHouse(site: HouseSite): HouseMesh {
       const [ea, eb, r] = k === 0 ? [a0, b0, r0] : [a1, b1, r1];
       const outward: V3 = [block.along[0] * sign, 0, block.along[1] * sign];
       if (end === 'hip') {
-        mesh.tri(ea, eb, r, [roofLow, roofLow, roofHigh], 'shingle', [[s0, down(ea)], [s1, down(eb)], [ridgeSide[k], down(r)]], UP);
+        mesh.tri(ea, eb, r, [roofLow, roofLow, roofHigh], 'shingle', [roofUv(ea, s0), roofUv(eb, s1), roofUv(r, ridgeSide[k])], UP);
         mesh.quad([ea, eb, lower(eb, FASCIA), lower(ea, FASCIA)], [fasciaColour, fasciaColour, fasciaColour, fasciaColour], 'trim',
           [[s0, -ea[1]], [s1, -eb[1]], [s1, -eb[1] + FASCIA], [s0, -ea[1] + FASCIA]], outward);
         const inner = sign * hl;
@@ -347,8 +349,9 @@ export function buildHouse(site: HouseSite): HouseMesh {
     for (let i = 0; i < ring.length; i++) {
       const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
       const length = Math.hypot(x1 - x0, z1 - z0);
+      const slope = Math.hypot(site.plan.rise, Math.hypot(cx - x0, cz - z0));
       mesh.tri([x0, eaves, z0], [x1, eaves, z1], top, [roofLow, roofLow, roofHigh], 'shingle',
-        [[0, 0], [length, 0], [length / 2, Math.hypot(site.plan.rise, Math.hypot(cx - x0, cz - z0))]], UP);
+        [[shift, slope], [shift + length, slope], [shift + length / 2, 0]], UP);
     }
   }
 
