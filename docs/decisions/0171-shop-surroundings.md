@@ -18,6 +18,7 @@ The map data is rebuilt from OpenStreetMap by `tools/fetch-map.mjs` (and by the 
 - **One file per place**, so pull requests that add different places never touch the same lines.
 - **No space under a building.** A traced lot often takes in a shop's footprint, so parking space lines are now left out wherever they would run under any building. This also tidies a few mapped lots elsewhere in town.
 - **This first set covers the shops on Bishop Boulevard and South Grand Avenue:** Sunset Mart, Imported Car Service, WSECU, the back lane behind Dollar Tree, DQ and Papa Murphy's, Grocery Outlet and Harbor Freight, Thai Ginger, Old European with Jin's Mart and Texaco and Heritage Auto Repair, the shops by Blaine Street, Phikun's and the liquor store, and Bristol Bay Flooring.
+- **A second set covers North Grand Avenue and Chase:** the forecourt shared by Mobil, Cougar Country and Sunshine Laundromat, the lot north of Another Round Brewing's row of shops and the drive along its front, and the lot and drive-through lane round Chase.
 
 ## Consequences
 
