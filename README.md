@@ -78,6 +78,7 @@ as an app that opens without a connection.
   Near the camera the trees are covered in painted leaves, bursts of needles on the ponderosa pines, and tiers of drooping boughs on the spruces (see `docs/decisions/0173-leafy-trees.md`).
   The bushes and hedges near the camera have painted leaves too, with small, close ones on the evergreens (see `docs/decisions/0177-leafy-bushes.md`).
   The grass is painted too: broad lighter and darker patches, brush strokes (finer up close), little clusters of clover and, in spring and summer, drifts of tiny white daisies and yellow buttercups (see `docs/decisions/0059-painted-grass.md`).
+  Near the camera, tufts of grass stand up from the lawns and sway in the wind, in the lawn's own colours through the seasons, until snow buries them (see `docs/decisions/0178-grass-tufts.md`).
   The wheat fields and the countryside around the map are painted like the Palouse: strips where the drill and combine passed, following the contours around the hills, each field a little riper or greener than the next and some lying fallow as tilled brown soil with furrows and clods, green in spring, gold in summer and pale stubble after harvest (see `docs/decisions/0063-wheat-fields.md`).
   Past the map's edge the countryside rolls away in soft wheat hills, made up from a seeded pattern because the lidar survey stops at the edge; they grow out of the edge's own ground, the roads that run out there follow them, and far away they sink under the haze (see `docs/decisions/0071-rolling-countryside.md`).
   The river, creeks and ponds are painted with brush strokes along the flow and dabs of sky, and the willow brush on their banks grows in rounded clumps, lit on top and cool underneath (see `docs/decisions/0016-painted-water-and-bank-brush.md`).
@@ -327,6 +328,7 @@ src/            The map (runs in the browser)
   landmarkModels.ts  Loads those models after the map appears and adds them to the buildings
   paintedAtlas.ts  Hand-painted landmarks: their pictures in one shared atlas, glass and lamps that glow at night
   paintedSheet.ts  The shared painted sheet: seamless tiles (brick, stone, slate...) any model can repeat
+  grassTufts.ts   The tufts of grass on the lawns near the camera (pavedGround.ts keeps them off streets, sidewalks and driveways)
   bushes.ts       Bushes and hedges from the lidar survey, coloured by the seasons
   trees.ts        Trees (treeKinds.ts picks each one's kind, treeModels.ts loads the models, treeDetail.ts draws the full shapes near the camera, treeSway.ts sways them in the wind, bareTrees.ts and bareBranches.ts strip the leafy ones in winter)
   leafyCrowns.ts  The painted leaves, needles and spruce boughs on the trees near the camera (see docs/decisions/0173-leafy-trees.md)
