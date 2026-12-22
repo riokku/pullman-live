@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { castStart, ConcreteSweep, paintedConcrete, weatheredStone } from '../src/paintedConcrete';
-import { patchShader } from '../src/shaderPatch';
+import { SNOW_UNIFORM } from '../src/seasons';
 import { paintedFinish } from '../src/storybook';
 
 /** A curb's cross-section at x along a street running east: foot at `street`, top at `top`, 0.25 m wide. */
@@ -59,7 +59,7 @@ describe('ConcreteSweep', () => {
 });
 
 /** The shader a material ends up with, from Three.js's own. */
-function compiled(material: THREE.Material): { vertexShader: string; fragmentShader: string } {
+function compiled(material: THREE.Material): { vertexShader: string; fragmentShader: string; uniforms: Record<string, THREE.IUniform> } {
   const { vertexShader, fragmentShader, uniforms } = THREE.ShaderLib.lambert;
   const shader = { vertexShader, fragmentShader, uniforms: { ...uniforms } };
   material.onBeforeCompile(shader as never, null as never);
@@ -67,17 +67,17 @@ function compiled(material: THREE.Material): { vertexShader: string; fragmentSha
 }
 
 describe('the painted concrete finish', () => {
-  it('is painted under the snow and the brush strokes', () => {
+  it('has snow lying over it, and the brush strokes over both', () => {
     const material = new THREE.MeshLambertMaterial();
     paintedFinish(material);
-    patchShader(material, 'snow', (s) => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n// SNOW'); });
     paintedConcrete(material, { length: 3, width: 0.25 });
-    const { vertexShader, fragmentShader } = compiled(material);
+    const { vertexShader, fragmentShader, uniforms } = compiled(material);
     expect(vertexShader).toContain('vCast = aCast;');
-    const joints = fragmentShader.indexOf('float toJoint'), snow = fragmentShader.indexOf('// SNOW'), strokes = fragmentShader.indexOf('float stroke ');
+    const joints = fragmentShader.indexOf('float toJoint'), snow = fragmentShader.indexOf('if (uCastSnow > 0.5)'), strokes = fragmentShader.indexOf('float stroke ');
     expect(joints).toBeGreaterThan(0);
     expect(snow).toBeGreaterThan(joints);
     expect(strokes).toBeGreaterThan(snow);
+    expect(uniforms.uCastSnow).toBe(SNOW_UNIFORM);
   });
 
   it('gives lengths of different sizes, and stone, their own shaders', () => {

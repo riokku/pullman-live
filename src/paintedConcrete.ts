@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SNOW_UNIFORM } from './seasons';
 import { patchShader } from './shaderPatch';
 
 /**
@@ -117,6 +118,7 @@ export class ConcreteSweep {
 /** Declares what both finishes use; `castLine` is how much of a pixel a line covers, so lines thin out far off instead of shimmering. */
 const DECLARE = `
 varying vec3 vCast;
+uniform float uCastSnow;
 float castLine(float away, float halfWidth, float px) {
   return max(0.0, min(halfWidth, away + 0.5 * px) - max(-halfWidth, away - 0.5 * px)) / px;
 }`;
@@ -144,6 +146,7 @@ const FOOT = `
 
 function patchCast(material: THREE.Material, name: string, paint: string): void {
   patchShader(material, name, (shader) => {
+    shader.uniforms.uCastSnow = SNOW_UNIFORM;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 aCast;\nvarying vec3 vCast;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCast = aCast;');
@@ -154,9 +157,9 @@ function patchCast(material: THREE.Material, name: string, paint: string): void 
 }
 
 /**
- * Paints a material as concrete cast in lengths `length` long, `width` wide on top. The latest
- * change to a material is painted first, so call it after `paintedFinish` and any snow: they
- * then go over it.
+ * Paints a material as concrete cast in lengths `length` long, `width` wide on top, with snow
+ * lying along the top when it snows (decision 0195). The latest change to a material is painted
+ * first, so call it after `paintedFinish`: its brush strokes then go over it.
  */
 export function paintedConcrete(material: THREE.Material, { length, width }: { length: number; width: number }): void {
   patchCast(material, `painted-concrete-${length}-${width}`, `${placed(width)}
@@ -202,6 +205,13 @@ export function paintedConcrete(material: THREE.Material, { length, width }: { l
     c *= 1.0 + 0.07 * (1.0 - smoothstep(0.03, 0.09, toJoint)) * fine;
     c *= 1.0 - 0.5 * castLine(toJoint, 0.014, px.x);
     diffuseColor.rgb = c;
+  }
+  if (uCastSnow > 0.5) {
+    // Snow along the top, hanging a little way over the edges, unevenly, and knocked off here and there.
+    float lip = 0.02 + 0.09 * storyNoise(vec2(along * 3.1, 70.0 + 9.0 * step(vCast.y, -0.5)));
+    float lying = 1.0 - smoothstep(lip - 0.5 * px.y - 0.006, lip + 0.5 * px.y + 0.006, depth);
+    lying *= mix(0.8, smoothstep(0.1, 0.24, storyNoise(vec2(along * 0.8, depth * 4.0 + 80.0))), broad);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.99), 0.92 * lying);
   }`);
 }
 
