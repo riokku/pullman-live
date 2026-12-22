@@ -9,7 +9,8 @@ import { patchShader } from './shaderPatch';
  * With "reduce motion" turned on in the device's settings the trees stand still.
  */
 
-const uniforms = {
+/** The wind as it is now, shared with the grass (`grassTufts.ts`). */
+export const WIND_UNIFORMS = {
   uWindStrength: { value: 0 },
   uWindDir: { value: [1, 0] as [number, number] },
   uWindTime: { value: 0 },
@@ -46,13 +47,13 @@ export function updateTreeWind(dt: number, look: { windKmh: number; windFromDeg:
   const still = reduceMotion();
   const target = still ? 0 : swayStrength(look.windKmh);
   const ease = Math.min(1, dt * EASE);
-  uniforms.uWindStrength.value += (target - uniforms.uWindStrength.value) * ease;
+  WIND_UNIFORMS.uWindStrength.value += (target - WIND_UNIFORMS.uWindStrength.value) * ease;
   const [tx, tz] = windToward(look.windFromDeg);
-  const dir = uniforms.uWindDir.value;
+  const dir = WIND_UNIFORMS.uWindDir.value;
   const x = dir[0] + (tx - dir[0]) * ease, z = dir[1] + (tz - dir[1]) * ease;
   const length = Math.hypot(x, z) || 1;
-  uniforms.uWindDir.value = [x / length, z / length];
-  if (!still) uniforms.uWindTime.value += dt;
+  WIND_UNIFORMS.uWindDir.value = [x / length, z / length];
+  if (!still) WIND_UNIFORMS.uWindTime.value += dt;
 }
 
 /**
@@ -62,7 +63,7 @@ export function updateTreeWind(dt: number, look: { windKmh: number; windFromDeg:
  */
 export function swayTrees(material: THREE.Material): void {
   patchShader(material, 'tree-sway', (shader) => {
-    Object.assign(shader.uniforms, uniforms);
+    Object.assign(shader.uniforms, WIND_UNIFORMS);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uWindStrength;\nuniform vec2 uWindDir;\nuniform float uWindTime;\nattribute float swayFoot;')
       .replace('#include <project_vertex>', `vec4 mvPosition = vec4( transformed, 1.0 );

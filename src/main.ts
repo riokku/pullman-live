@@ -76,6 +76,8 @@ import { buildHydrantsAndPostBoxes, clearOfStreetThings, HYDRANT_RADIUS, hydrant
 import { TimeControl } from './timeControl';
 import { Seasons, seasonFor } from './seasons';
 import { DORMANT, FLOWERS, paintGrass } from './paintedGrass';
+import { GrassTufts } from './grassTufts';
+import { PavedGround } from './pavedGround';
 import { hollowness, paintHills } from './paintedHills';
 import { SunShadows } from './sunShadows';
 import { buildStreetNames } from './streetNames';
@@ -112,8 +114,8 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 /** Phones and tablets get a lighter scene so it stays smooth. */
 const isTouchDevice = matchMedia('(pointer: coarse)').matches;
 const QUALITY = isTouchDevice
-  ? { terrainEvery: 3, texture: 2048, trees: 8000, foliage: 0.5, brush: 3000, bushes: 10000, lampMap: 1024, pixelRatio: 1.5, sunShadows: false }
-  : { terrainEvery: 2, texture: 4096, trees: 30000, foliage: 1, brush: 14000, bushes: 60000, lampMap: 2048, pixelRatio: 2, sunShadows: true };
+  ? { terrainEvery: 3, texture: 2048, trees: 8000, foliage: 0.5, grass: { reach: 18, across: 20 }, brush: 3000, bushes: 10000, lampMap: 1024, pixelRatio: 1.5, sunShadows: false }
+  : { terrainEvery: 2, texture: 4096, trees: 30000, foliage: 1, grass: { reach: 34, across: 24 }, brush: 14000, bushes: 60000, lampMap: 2048, pixelRatio: 2, sunShadows: true };
 
 const loadingText = document.getElementById('loading-text')!;
 const say = (text: string) => { loadingText.textContent = text; };
@@ -191,37 +193,40 @@ async function start(): Promise<void> {
   const litterBins = buildLitterBins(binSpots, groundAt);
   litterBins.castShadow = litterBins.receiveShadow = QUALITY.sunShadows;
   scene.add(litterBins);
+  // Everything laid over the ground, so no grass grows through it.
+  const paved = new PavedGround(terrain);
+  const lay = (surface: THREE.Object3D) => { scene.add(surface); paved.lay(surface); };
   // Downtown Main's brick-banded concrete sidewalks, from the curb to the shopfronts.
   const sidewalks = buildDowntownSidewalks(map.roads, map.buildings, groundAt, renderer.capabilities.getMaxAnisotropy());
   sidewalks.receiveShadow = QUALITY.sunShadows;
-  scene.add(sidewalks);
+  lay(sidewalks);
   // And plain concrete sidewalks along the streets crossing Main, for a block each way.
   const sideWalks = buildSideStreetSidewalks(map.roads, map.buildings, groundAt, renderer.capabilities.getMaxAnisotropy());
   sideWalks.receiveShadow = QUALITY.sunShadows;
-  scene.add(sideWalks);
+  lay(sideWalks);
   // The bulb-outs at downtown Main's corners: brick, a planting bed, and stripes on the street beside them.
   // With them, east of Pine, the long planted strip out in the north parking lane.
   const bulbOuts = buildBulbOuts([...bulbOutPlaces(map.roads, map.buildings), ...plantingStripPlaces(map.roads)], groundAt, renderer.capabilities.getMaxAnisotropy());
   bulbOuts.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; o.castShadow = QUALITY.sunShadows && o.name === 'bulb-out-beds'; });
-  scene.add(bulbOuts);
+  lay(bulbOuts);
   // East of Pine, raised planting beds along the south curb.
   const southBeds = buildSouthBeds(southBedPlaces(map.roads), groundAt);
   southBeds.castShadow = southBeds.receiveShadow = QUALITY.sunShadows;
-  scene.add(southBeds);
+  lay(southBeds);
   // Pine Street Plaza, paved from Main to the creek, and its band of concrete across Main.
   const pinePlaza = buildPinePlaza(map.roads, groundAt, renderer.capabilities.getMaxAnisotropy());
   pinePlaza.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
-  scene.add(pinePlaza);
+  lay(pinePlaza);
   // The paved plaza south of Main by Grand Avenue, out to where High Street ends.
   const highStreetPlaza = buildHighStreetPlaza(groundAt, renderer.capabilities.getMaxAnisotropy());
   highStreetPlaza.receiveShadow = QUALITY.sunShadows;
-  scene.add(highStreetPlaza);
+  lay(highStreetPlaza);
   const terrainMesh = terrain.buildMesh(ground.texture(renderer.capabilities.getMaxAnisotropy()));
   const countryside = terrain.buildApron(PALETTE.countryside);
   scene.add(terrainMesh, countryside);
   // The river, creeks and ponds, with willow brush along the banks.
   const water = buildWaterways(map, terrain, QUALITY.brush);
-  scene.add(water.group);
+  lay(water.group);
   // The bushes and hedges the survey found in yards, parks and along the draws.
   // (Not those in a playground, which are its play equipment, or on a swimming pool's deck.)
   const inPlayground = playgroundTest(map.playgrounds ?? []);
@@ -279,12 +284,12 @@ async function start(): Promise<void> {
   await nextFrame();
   const roads = buildRoads(map, terrain, bulbs);
   roads.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
-  scene.add(roads);
+  lay(roads);
   // The mini roundabouts' little raised islands.
   const islands = buildMiniIslands(miniRoundabouts(map), (x, z) => terrain.heightAt(x, z) + 0.3);
   if (islands) {
     islands.castShadow = islands.receiveShadow = QUALITY.sunShadows;
-    scene.add(islands);
+    lay(islands);
   }
   // Curbs where streets have sidewalks, and the walls, fences and hedges on the map.
   const curbs = buildCurbs(map, terrain, sides, bulbs);
@@ -296,7 +301,7 @@ async function start(): Promise<void> {
   // The sidewalks around town, as concrete slabs behind the curbs and along the mapped sidewalk paths.
   const townSidewalks = buildNeighbourhoodSidewalks(sidewalkLines(map.roads, sides, bulbs), terrain, renderer.capabilities.getMaxAnisotropy());
   townSidewalks.receiveShadow = QUALITY.sunShadows;
-  scene.add(townSidewalks);
+  lay(townSidewalks);
   // The storybook bridge parts (see `bridgeKit.ts`) laid along every bridge.
   const bridges = bridgeSpans(map, (x, z) => terrain.heightAt(x, z));
   const bridgeMesh = buildBridges(bridges, buildBridgePieces(), (x, z) => terrain.heightAt(x, z));
@@ -367,6 +372,11 @@ async function start(): Promise<void> {
     bushes.group.traverse((o) => { o.castShadow = o.receiveShadow = true; });
     bushes.foliage.group.traverse((o) => { o.receiveShadow = true; });
   }
+  // Tufts of grass on the lawns near the camera (after everything painted on the ground, which they share).
+  const grass = new GrassTufts(terrain, terrainMesh as THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>, paved, (x, z) => ground.groundAt(x, z) === 'wood', QUALITY.grass);
+  grass.mesh.receiveShadow = QUALITY.sunShadows;
+  seasons.watch((_season, snow) => { grass.buried = snow; });
+  scene.add(grass.mesh);
   document.body.append(timeControl.root);
   const lightScale = (streetLights.material as THREE.ShaderMaterial).uniforms.uScale;
   lightScale.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y / 2;
@@ -398,33 +408,33 @@ async function start(): Promise<void> {
       // The paths and trails, laid as crisp strips of asphalt, concrete, gravel or dirt.
       const trails = buildTrails(map, terrain, renderer.capabilities.getMaxAnisotropy());
       trails.receiveShadow = QUALITY.sunShadows;
-      scene.add(trails);
+      lay(trails);
       // The outdoor steps, built as concrete stairs stepping up the ground, with handrails where mapped.
       const stairs = buildOutdoorStairs(map, (x, z) => terrain.heightAt(x, z));
       stairs.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
-      scene.add(stairs);
+      lay(stairs);
     },
     () => {
       // The old railway track still in the ground: ballast and sleepers, and rails across the streets.
       const tracks = buildRailTracks(map, terrain, renderer.capabilities.getMaxAnisotropy());
       tracks.traverse((o) => (o.receiveShadow = QUALITY.sunShadows));
-      scene.add(tracks);
+      lay(tracks);
     },
     () => {
       // The sports fields, with their turf, courts, clay, sand or track and their lines.
       const fields = buildSportsFields(map, terrain, seasons.groundUniforms);
       fields.receiveShadow = QUALITY.sunShadows;
-      scene.add(fields);
+      lay(fields);
     },
     () => {
       // The parking lots, with white lines for the spaces along their aisles.
       const lots = buildParkingLots(map, terrain, renderer.capabilities.getMaxAnisotropy(), siteAisles());
       lots.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
-      scene.add(lots);
+      lay(lots);
       // The curbed islands in the shops' lots and the curbs along their edges, traced by hand.
       const siteFixes = buildSiteFixes(groundAt);
       siteFixes.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
-      scene.add(siteFixes);
+      lay(siteFixes);
     },
     () => {
       // A driveway beside each storybook house, kept off the trees and bushes the survey found.
@@ -432,7 +442,7 @@ async function start(): Promise<void> {
       drivewaySpots = places;
       const driveways = buildDriveways(places, terrain, renderer.capabilities.getMaxAnisotropy());
       driveways.receiveShadow = QUALITY.sunShadows;
-      scene.add(driveways);
+      lay(driveways);
       // A garage door where a driveway runs straight up to a wide front wall.
       const garageDoors = buildGarageDoors(garageDoorPlaces(places, buildings.frontDoors, groundAt));
       garageDoors.receiveShadow = QUALITY.sunShadows;
@@ -452,11 +462,11 @@ async function start(): Promise<void> {
       // The outdoor swimming pools: water in a concrete deck, covered outside summer.
       const swimmingPools = buildSwimmingPools(pools, terrain, groundAt, renderer.capabilities.getMaxAnisotropy());
       swimmingPools.traverse((o) => (o.castShadow &&= QUALITY.sunShadows, o.receiveShadow &&= QUALITY.sunShadows));
-      scene.add(swimmingPools);
+      lay(swimmingPools);
       // The fountains: a stone basin with a bowl on a pedestal, the water turned off in winter.
       const fountainGroup = buildFountains(fountains, groundAt);
       fountainGroup.traverse((o) => (o.castShadow &&= QUALITY.sunShadows, o.receiveShadow &&= QUALITY.sunShadows));
-      scene.add(fountainGroup);
+      lay(fountainGroup);
     },
     () => {
       // Cars and people out and about (just for life; not real data, not clickable).
@@ -482,7 +492,7 @@ async function start(): Promise<void> {
       const surveyTrees = Array.from({ length: Math.floor(treeData.trees.length / 5) }, (_, i) => ({ x: treeData.trees[i * 5], z: treeData.trees[i * 5 + 1] }));
       const surveyBushes = Array.from({ length: Math.floor(bushData.bushes.length / 5) }, (_, i) => ({ x: bushData.bushes[i * 5], z: bushData.bushes[i * 5 + 1], radius: bushData.bushes[i * 5 + 3] }));
       const walks = frontWalkPlaces(buildings.frontDoors, map.buildings, map.roads, [...surveyTrees, ...streetTrees], surveyBushes, drivewaySpots);
-      afterFirstView.unshift(() => scene.add(buildFrontWalks(walks, terrain, renderer.capabilities.getMaxAnisotropy())));
+      afterFirstView.unshift(() => lay(buildFrontWalks(walks, terrain, renderer.capabilities.getMaxAnisotropy())));
       // Low stone retaining walls behind the sidewalks where the ground rises steeply, broken for the driveways and front walks.
       const clear = clearOfWays([
         ...drivewaySpots.map((d) => ({ x0: d.x0, z0: d.z0, x1: d.x1, z1: d.z1, width: DRIVEWAY_WIDTH })),
@@ -936,6 +946,7 @@ async function start(): Promise<void> {
     }
     forest.detail?.update(camera);
     bushes.foliage.update(camera.position);
+    grass.update(camera.position);
     places.update(camera);
     planLayer.update(camera);
     locator.update(camera);
@@ -958,7 +969,7 @@ async function start(): Promise<void> {
 
   if (import.meta.env.DEV) {
     // Lets automated screenshots move the camera while developing.
-    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive, water, smoke } });
+    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive, water, smoke, grass, paved } });
   }
   // Prepare the scene's shaders before lifting the loading screen, so the
   // first moments on the map don't stutter (on most browsers this happens
