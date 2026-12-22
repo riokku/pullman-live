@@ -604,7 +604,7 @@ export class DriveMode {
     }
     this.shift?.fill(this.car.x, this.car.z);
     this.markers.show(this.shift?.waiting ?? [], null, this.shift?.hurried);
-    if (this.game !== 'fares') this.markers.point(this.mesh.position, null, this.clock);
+    if (this.game !== 'fares') this.markers.point(this.mesh.position, this.camera.position, null, this.clock);
     this.showScore();
     this.showCarButtons();
   }
@@ -786,7 +786,7 @@ export class DriveMode {
     const event = trial.update(dt, x0, z0, this.car.x, this.car.z);
     if (event) this.trialEvent(trial, event);
     const target = trial.target;
-    this.markers.point(this.mesh.position, target ? { name: 'gate', x: target.x, z: target.z } : null, this.clock);
+    this.markers.point(this.mesh.position, this.camera.position, target ? { name: 'gate', x: target.x, z: target.z } : null, this.clock);
     this.job.textContent = this.trialWords(trial);
   }
 
@@ -869,7 +869,7 @@ export class DriveMode {
     if (event || shift.waiting.length !== before) this.markers.show(shift.waiting, shift.riding?.to ?? null, shift.hurried);
     this.missedRush();
     const target = shift.target(x, z);
-    this.markers.point(this.mesh.position, target, this.clock, !!target && shift.hurried.has(target));
+    this.markers.point(this.mesh.position, this.camera.position, target, this.clock, !!target && shift.hurried.has(target));
     this.job.textContent = this.jobWords(target);
   }
 
@@ -881,7 +881,7 @@ export class DriveMode {
     this.shift = null;
     this.chatter.leave();
     this.markers.show([], null);
-    this.markers.point(this.mesh.position, null, this.clock);
+    this.markers.point(this.mesh.position, this.camera.position, null, this.clock);
     const score = delivered ? `⏰ Time's up! ${passengers(delivered)}, $${earned} earned` : "⏰ Time's up!";
     const best = newBest ? ' · 🏆 New best!' : before ? ` · Best: $${before.earned}` : '';
     this.job.textContent = score + best;
