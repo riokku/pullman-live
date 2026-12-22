@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { softHaze } from './bareTrees';
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import { acceleratedRaycast, computeBoundsTree } from 'three-mesh-bvh';
 import { toLocal } from './area';
@@ -130,6 +131,7 @@ async function start(): Promise<void> {
   const startScreen = new StartScreen(document.getElementById('loading')!);
   const canvas = document.getElementById('scene') as HTMLCanvasElement;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  softHaze(renderer.getContext().getParameter(renderer.getContext().SAMPLES) as number);
   renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY.pixelRatio));
   renderer.setSize(innerWidth, innerHeight);
 
