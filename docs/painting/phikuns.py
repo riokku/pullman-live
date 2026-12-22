@@ -1,16 +1,16 @@
 # Builds Phikun's Thai Cuisine, on South Grand Avenue, for Pullman Live (decision 0156): its true
-# shape, painted in the storybook style. The State Liquor Store next door is state_liquor_store.py.
+# shape, matched to street-level notes and painted in the storybook style. The unit next door is
+# state_liquor_store.py.
 #
 # Its outline is OpenStreetMap's: about 20 m by 10 m, its long sides facing north and south, its
-# west end towards Grand Avenue, with parking all round. Its look is read from the aerial view and
-# the outline (no photo of it could be fetched from the sites this project can reach, so the colours
-# and the sign are estimates, as decision 0156 says):
-#   - a pale pink flat roof inside a low parapet, with a few units;
-#   - a sloping red-brown mansard along the south side and the west end, which shows in the aerial
-#     view as a dark red band round those two edges;
-#   - grey-beige stone walls over a stone foot, with windows along the south side and the west end;
-#   - the front door on the south side, and PHIKUN'S over THAI CUISINE on boards standing on the
-#     mansard, facing the lot and Grand Avenue, lit after dark;
+# west end towards Grand Avenue, with parking all round. Written notes taken by hand from Street
+# View pictures of July 2025 describe it, and it builds:
+#   - cream-tan walls over a brown brick base, with windows in brown frames and blinds;
+#   - a red standing-seam mansard wrapping the building, round a pale flat roof with a few units;
+#   - a little hipped gable over the glass double doors on the south side, with a white door
+#     surround and the address 1020 running down it;
+#   - the sign hanging over the door: PEPSI on a navy strip over PHIKUN'S THAI CUISINE in red on
+#     white, lit after dark;
 #   - a plain north side with a kitchen door.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
@@ -59,20 +59,26 @@ def ground_l(u, v):
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
 MATS = {  # key: (tile, colour)
-    'wall': ('stone', (0.84, 0.74, 0.58)),            # the grey-beige stone
-    'wainscot': ('stone', (0.42, 0.36, 0.3)),         # the stone foot
-    'trim': ('wood', (0.2, 0.11, 0.05)),
+    'wall': ('stone', (0.86, 0.78, 0.6)),             # the cream-tan walls
+    'wainscot': ('brick', (0.44, 0.26, 0.17)),        # the brown brick base
+    'trim': ('trim', (0.82, 0.8, 0.76)),
     'coping': ('trim', (0.82, 0.8, 0.76)),
     'parapet': ('stone', (0.74, 0.62, 0.56)),
     'roof': ('flat_roof', (0.78, 0.64, 0.6)),         # the pale pink flat roof
-    'mansard': ('slate', (0.32, 0.08, 0.05)),         # the red-brown mansard
+    'mansard': ('trim', (0.6, 0.08, 0.05)),           # the red standing-seam mansard
+    'seam': ('trim', (0.42, 0.05, 0.03)),             # its seams
     'unit': ('iron', (0.55, 0.55, 0.55)),
-    'frame': ('wood', (0.2, 0.11, 0.05)),
-    'door': ('wood', (0.24, 0.12, 0.05)),
-    'board': ('trim', (0.32, 0.04, 0.03)),            # the dark red sign boards
+    'frame': ('wood', (0.3, 0.18, 0.09)),             # the brown door and window frames
+    'door': ('wood', (0.3, 0.18, 0.09)),
+    'blinds': ('trim', (0.88, 0.86, 0.8)),            # the blinds in the windows
+    'surround': ('trim', (0.93, 0.93, 0.9)),          # the white door surround
+    'numbers': ('trim', (0.03, 0.03, 0.03)),          # 1020 down it, in black
+    'sign_white': ('lamp', (0.97, 0.97, 0.95)),       # the sign over the door, lit after dark
+    'navy': ('lamp', (0.05, 0.12, 0.42)),             # its navy header strip
+    'letters_red': ('trim', (0.72, 0.05, 0.04)),      # PHIKUN'S THAI CUISINE in red
+    'letters_white': ('trim', (0.95, 0.95, 0.95)),
     'step': ('stone', (0.55, 0.54, 0.5)),
     'lamp': ('lamp', (1.0, 0.9, 0.65)),
-    'letters_lit': ('lamp', (1.0, 0.86, 0.5)),        # gold letters, lit after dark
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),
 }
@@ -245,6 +251,9 @@ def door(side, s0, s1, mat, glazed=False):
 
 # ---- the lettering: square block capitals ---------------------------------------------------
 FONT = {
+    '0': ['.XXX.', 'X...X', 'X..XX', 'X.X.X', 'XX..X', 'X...X', '.XXX.'],
+    '1': ['..X..', '.XX..', '..X..', '..X..', '..X..', '..X..', '.XXX.'],
+    '2': ['.XXX.', 'X...X', '....X', '...X.', '..X..', '.X...', 'XXXXX'],
     'B': ['XXXX.', 'X...X', 'X...X', 'XXXX.', 'X...X', 'X...X', 'XXXX.'],
     'F': ['XXXXX', 'X....', 'X....', 'XXXX.', 'X....', 'X....', 'X....'],
     'K': ['X...X', 'X..X.', 'X.X..', 'XX...', 'X.X..', 'X..X.', 'X...X'],
@@ -334,11 +343,11 @@ def ground_l(u, v):
 U0, U1 = -9.93, 9.93      # the west end, towards Grand Avenue, and the east end
 V0, V1 = -4.98, 4.98      # the south side, on the lot, and the north side
 FL = max(ground_l(u, V0) for u in (U0, 0, U1)) + 0.12   # the floor, at the south side
-WS = FL + 0.45            # the foot's top
-EZ = FL + 3.0             # where the mansard starts
+WS = FL + 0.8             # the brick base's top
+EZ = FL + 3.3             # where the mansard starts
 MO = 1.0                  # how far its foot stands out
-MZ = FL + 4.4             # its top, at the wall line
-RF = FL + 4.1             # the flat roof
+MZ = FL + 4.6             # its top, at the wall line
+RF = FL + 4.3             # the flat roof
 PZ = MZ                   # the parapet's top
 def holed(side, z0, z1, holes, mat):
     """A wall from z0 to z1 round its openings (s0, s1, z0, z1)."""
@@ -377,6 +386,8 @@ def clad(side, top, holes, mat='wall'):
 def windows(side, spans, holes, z0=FL + 1.0, z1=FL + 2.6):
     for s0, s1 in spans:
         glass_wall(side, s0, s1, z0, z1, step=1.3)
+        a, b = side.at(s0, -0.12), side.at(s1, -0.12)     # the blinds, half drawn
+        M.quad((*a, z1 - (z1 - z0) * 0.45), (*b, z1 - (z1 - z0) * 0.45), (*b, z1), (*a, z1), 'blinds')
         holes.append((s0, s1, z0, z1))
 
 
@@ -401,13 +412,14 @@ SOUTH = Side((U0, V0), (U1, V0))     # on the lot: the front
 EAST = Side((U1, V0), (U1, V1))
 NORTH = Side((U1, V1), (U0, V1))
 WEST = Side((U0, V1), (U0, V0))      # towards Grand Avenue
+D0, D1 = 8.9, 10.9                   # the glass double doors
 holes = []
-windows(SOUTH, [(1.0, 3.6), (4.6, 7.2), (12.6, 15.2), (16.2, 18.8)], holes, FL + 0.9, FL + 2.5)
-door(SOUTH, 8.9, 10.9, 'glass', glazed=True)
-holes.append((8.9, 10.9, FL, FL + 2.25))
+windows(SOUTH, [(1.4, 3.6), (5.0, 7.2), (12.6, 14.8), (16.2, 18.4)], holes, FL + 1.0, FL + 2.5)
+door(SOUTH, D0, D1, 'glass', glazed=True)
+holes.append((D0, D1, FL, FL + 2.25))
 clad(SOUTH, PZ, holes)
 holes = []
-windows(WEST, [(1.2, 4.2), (5.8, 8.8)], holes, FL + 0.9, FL + 2.5)
+windows(WEST, [(1.4, 3.8), (6.2, 8.6)], holes, FL + 1.0, FL + 2.5)
 clad(WEST, PZ, holes)
 holes = []
 windows(EAST, [(6.0, 7.4)], holes, FL + 1.4, FL + 2.3)
@@ -416,27 +428,53 @@ door(NORTH, 4.0, 5.0, 'door')
 holes = [(4.0, 5.0, FL, FL + 2.25)]
 windows(NORTH, [(12.0, 13.4)], holes, FL + 1.4, FL + 2.3)
 clad(NORTH, PZ, holes)
+for s0, s1 in ((D0 - 0.55, D0), (D1, D1 + 0.55)):   # the white door surround
+    a, b = SOUTH.at(s0, 0.05), SOUTH.at(s1, 0.05)
+    M.quad((*a, ZB), (*b, ZB), (*b, FL + 2.55), (*a, FL + 2.55), 'surround')
+a, b = SOUTH.at(D0 - 0.55, 0.05), SOUTH.at(D1 + 0.55, 0.05)
+M.quad((*a, FL + 2.25), (*b, FL + 2.25), (*b, FL + 2.55), (*a, FL + 2.55), 'surround')
+for k, ch in enumerate('1020'):      # the address running down the surround
+    letters(SOUTH, D0 - 0.275, 0.06, FL + 1.85 - k * 0.36, ch, 0.04, 'numbers')
 M.box(U0 + 8.4, U0 + 11.4, V0 - 1.2, V0, ZB, FL - 0.02, 'step', skip=('B', 'N'))
 
-# ---- 3. the red-brown mansard along the south side and the west end, mitred at their corner -------
-c = (U0 - MO, V0 - MO)               # its foot at the south-west corner
-a1 = (U1, V0 - MO)                   # its foot at the south-east end
-b0 = (U0 - MO, V1)                   # its foot at the north-west end
-M.poly([(*c, EZ), (*a1, EZ), (U1, V0, MZ), (U0, V0, MZ)], 'mansard')
-M.poly([(*b0, EZ), (*c, EZ), (U0, V0, MZ), (U0, V1, MZ)], 'mansard')
-M.poly([(U1, V0, MZ), (*a1, EZ), (U1, V0, EZ)], 'mansard')          # its open ends
-M.poly([(U0, V1, EZ), (*b0, EZ), (U0, V1, MZ)], 'mansard')
-M.poly([(U0, V0, EZ), (U1, V0, EZ), (*a1, EZ), (*c, EZ)][::-1], 'trim')      # its undersides
-M.poly([(U0, V1, EZ), (U0, V0, EZ), (*c, EZ), (*b0, EZ)][::-1], 'trim')
-M.box(U0 - MO, U1, V0 - MO - 0.06, V0 - MO + 0.06, EZ - 0.2, EZ, 'trim', skip=())   # the dark fascias
-M.box(U0 - MO - 0.06, U0 - MO + 0.06, V0 - MO, V1, EZ - 0.2, EZ, 'trim', skip=())
-# the signs standing on the mansard, facing the lot and Grand Avenue
-board(SOUTH, 4.2, 15.6, MZ + 0.05, MZ + 1.45, out=-0.12)
-letters(SOUTH, 9.93, 0.02, MZ + 0.98, "PHIKUN'S", 0.09, 'letters_lit')
-letters(SOUTH, 9.93, 0.02, MZ + 0.4, 'THAI CUISINE', 0.05, 'letters_lit')
-board(WEST, 1.0, 8.96, MZ + 0.05, MZ + 1.45, out=-0.12)
-letters(WEST, 4.98, 0.02, MZ + 0.98, "PHIKUN'S", 0.09, 'letters_lit')
-letters(WEST, 4.98, 0.02, MZ + 0.4, 'THAI CUISINE', 0.05, 'letters_lit')
+# ---- 3. the red standing-seam mansard wrapping the building, a little hipped gable over the door ----
+foot = [(U0 - MO, V0 - MO), (U1 + MO, V0 - MO), (U1 + MO, V1 + MO), (U0 - MO, V1 + MO)]
+top = [(U0, V0), (U1, V0), (U1, V1), (U0, V1)]
+for k in range(4):
+    A, B = foot[k], foot[(k + 1) % 4]
+    a, b = top[k], top[(k + 1) % 4]
+    M.poly([(*A, EZ), (*B, EZ), (*b, MZ), (*a, MZ)], 'mansard')
+    M.poly([(*a, EZ), (*b, EZ), (*B, EZ), (*A, EZ)], 'trim')     # its underside
+    L = math.dist(a, b)
+    n = int(L / 0.6)
+    for j in range(1, n):            # the seams, from the foot up to the top
+        t0, t1 = j / n - 0.004, j / n + 0.004
+        P = lambda P0, P1, t: (P0[0] + (P1[0] - P0[0]) * t, P0[1] + (P1[1] - P0[1]) * t)
+        out = 0.03
+        nx, ny = (b[1] - a[1]) / L * out, -(b[0] - a[0]) / L * out
+        q = [P(A, B, t0), P(A, B, t1), P(a, b, t1), P(a, b, t0)]
+        zz = (EZ, EZ, MZ, MZ)
+        M.poly([(x + nx, y + ny, z) for (x, y), z in zip(q, zz)], 'seam')
+    M.quad((*A, EZ - 0.2), (*B, EZ - 0.2), (*B, EZ), (*A, EZ), 'trim')       # the fascia
+dm = (D0 + D1) / 2                   # the hipped gable over the door, rising out of the mansard
+g0, g1 = SOUTH.at(dm - 1.6, MO + 0.35), SOUTH.at(dm + 1.6, MO + 0.35)
+r0, r1 = SOUTH.at(dm, MO - 0.25), SOUTH.at(dm, 0.0)
+w0, w1 = SOUTH.at(dm - 1.6, 0.0), SOUTH.at(dm + 1.6, 0.0)
+GZ = MZ + 0.4
+M.poly([(*g0, EZ), (*g1, EZ), (*r0, GZ)], 'mansard')                              # its hip, facing the lot
+M.poly([(*g1, EZ), (*w1, EZ), (*r1, GZ), (*r0, GZ)], 'mansard')
+M.poly([(*w0, EZ), (*g0, EZ), (*r0, GZ), (*r1, GZ)], 'mansard')
+M.poly([(*g0, EZ - 0.2), (*g1, EZ - 0.2), (*g1, EZ), (*g0, EZ)], 'trim')
+# the sign over the door, hanging under the gable: a navy header strip over PHIKUN'S THAI CUISINE
+SG = Side(SOUTH.at(dm - 1.45, MO + 0.55), SOUTH.at(dm + 1.45, MO + 0.55))
+a, b = SG.at(0.0), SG.at(SG.L)
+A, B = SG.at(0.0, -0.18), SG.at(SG.L, -0.18)
+M.box(min(a.x, b.x, A.x, B.x), max(a.x, b.x, A.x, B.x), min(a.y, b.y, A.y, B.y), max(a.y, b.y, A.y, B.y),
+      FL + 2.3, FL + 3.55, 'sign_white', skip=())
+M.quad((*SG.at(0.0, 0.005), FL + 3.25), (*SG.at(SG.L, 0.005), FL + 3.25), (*SG.at(SG.L, 0.005), FL + 3.55), (*SG.at(0.0, 0.005), FL + 3.55), 'navy')
+letters(SG, SG.L / 2, 0.01, FL + 3.4, 'PEPSI', 0.028, 'letters_white')
+letters(SG, SG.L / 2, 0.01, FL + 2.95, "PHIKUN'S", 0.045, 'letters_red')
+letters(SG, SG.L / 2, 0.01, FL + 2.55, 'THAI CUISINE', 0.026, 'letters_red')
 
 # ---- 4. the flat roof inside its parapet ----------------------------------------------------------
 IN = 0.3
@@ -450,9 +488,6 @@ for k in range(4):
     M.quad((*A, PZ), (*B, PZ), (*b, PZ), (*a, PZ), 'coping')
 for u, v, w, d, h in ((-3.5, 1.0, 1.8, 1.4, 0.9), (1.5, 1.8, 1.4, 1.4, 0.7), (5.0, -1.0, 1.2, 1.2, 0.6)):
     M.box(u - w / 2, u + w / 2, v - d / 2, v + d / 2, RF, RF + h, 'unit', skip=('B',))
-for s in (8.5, 11.3):     # lamps by the door
-    p = SOUTH.at(s, 0.15)
-    M.box(p.x - 0.12, p.x + 0.12, p.y - 0.12, p.y + 0.12, FL + 2.1, FL + 2.45, 'lamp', skip=())
 # ---- 4. into a Blender mesh, turned to the map: texture positions and painted light --------
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new('UVMap')
@@ -493,7 +528,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):

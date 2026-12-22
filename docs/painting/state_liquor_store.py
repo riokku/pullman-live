@@ -1,16 +1,16 @@
-# Builds the State Liquor Store on South Grand Avenue for Pullman Live (decision 0156): its true
-# shape, painted in the storybook style. Phikun's Thai Cuisine next door is phikuns.py.
+# Builds the unit next to Phikun's Thai Cuisine on South Grand Avenue for Pullman Live (decision 0156):
+# its true shape, matched to street-level notes and painted in the storybook style. The map names it
+# the State Liquor Store, but it's signed DEPARTMENT OF LICENSING. Phikun's is phikuns.py.
 #
-# Its outline is OpenStreetMap's: about 19 m by 12.7 m, the southern end of a longer white-roofed
-# block, its west side facing the parking lot and Grand Avenue. Its look is read from the aerial view
-# and the outline (no photo of it could be fetched from the sites this project can reach, so the
-# colours and the sign are estimates, as decision 0156 says):
-#   - a white flat roof inside a low parapet, with a couple of units;
-#   - pale grey painted block walls over a dark foot, with a dark green band under the parapet;
-#   - a glass shop front on the west side with LIQUOR STORE in white letters on a green board above,
-#     lit after dark;
-#   - a plain south side with a back door, and no wall on the north, where the rest of the block
-#     carries on.
+# Its outline is OpenStreetMap's: about 19 m by 12.7 m, the southern end of a longer block, its west
+# side facing the parking lot and Grand Avenue. Written notes taken by hand from Street View
+# pictures of July 2025 describe it, and it builds:
+#   - beige panel walls, a white block end wall on the south and a stacked-stone feature panel at
+#     the south end of the front;
+#   - a long low roof sloping down to the front, with a wide overhanging eave, open on the north
+#     where the rest of the block carries on;
+#   - the glass door and two windows, and DEPARTMENT OF LICENSING in green on a white panel under
+#     the eave, lit after dark.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). The shop is built in its own frame (u along it
@@ -55,20 +55,20 @@ def ground_l(u, v):
 # ---- colours (linear) and materials -------------------------------------------------------
 GLASS = (0.06, 0.16, 0.2)
 MATS = {  # key: (tile, colour)
-    'wall': ('stone', (0.74, 0.74, 0.72)),            # the pale grey painted block
-    'wainscot': ('stone', (0.3, 0.29, 0.28)),
-    'trim': ('trim', (0.2, 0.2, 0.21)),
-    'band': ('trim', (0.04, 0.2, 0.1)),               # the dark green band
-    'coping': ('trim', (0.82, 0.8, 0.76)),
-    'parapet': ('stone', (0.7, 0.7, 0.68)),
-    'roof': ('flat_roof', (0.82, 0.82, 0.8)),         # the white flat roof
-    'unit': ('iron', (0.55, 0.55, 0.55)),
+    'wall': ('siding', (0.8, 0.72, 0.58)),            # the beige panels
+    'endwall': ('stone', (0.9, 0.9, 0.88)),           # the white block end wall
+    'feature': ('stone', (0.46, 0.38, 0.31)),          # the big stacked-stone feature panel
+    'wainscot': ('stone', (0.5, 0.48, 0.45)),
+    'trim': ('trim', (0.85, 0.85, 0.83)),
+    'roof': ('siding', (0.82, 0.82, 0.8)),            # the long low-sloped white roof
+    'soffit': ('trim', (0.86, 0.85, 0.82)),
     'frame': ('iron', (0.15, 0.15, 0.16)),
     'door': ('iron', (0.35, 0.35, 0.37)),
-    'board': ('trim', (0.03, 0.18, 0.08)),            # the green sign board
+    'sign_white': ('lamp', (0.97, 0.97, 0.95)),       # the white panel, lit after dark
+    'letters_green': ('trim', (0.05, 0.4, 0.18)),     # DEPARTMENT OF LICENSING in green
+    'coping': ('trim', (0.85, 0.85, 0.83)),           # the window sills
     'step': ('stone', (0.55, 0.54, 0.5)),
     'lamp': ('lamp', (1.0, 0.9, 0.65)),
-    'letters_lit': ('lamp', (1.0, 1.0, 1.0)),
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),
 }
@@ -331,8 +331,9 @@ U0, U1 = -9.64, 9.64      # the shop front, on the lot, and the back
 V0, V1 = -6.34, 6.34      # the south side and the north side, joined to the rest of the block
 FL = max(ground_l(U0, v) for v in (V0, 0, V1)) + 0.12   # the floor, at the shop front
 WS = FL + 0.4             # the foot's top
-RF = FL + 4.6             # the flat roof
-PZ = FL + 5.0             # the parapet's top
+ZW = FL + 3.6             # the roof at the front wall
+ZE = FL + 4.8             # the roof at the back wall
+PZ = ZE
 def holed(side, z0, z1, holes, mat):
     """A wall from z0 to z1 round its openings (s0, s1, z0, z1)."""
     edges = sorted({0.0, side.L} | {h[0] for h in holes} | {h[1] for h in holes})
@@ -390,43 +391,50 @@ def barge(u, pts, face):
 
 
 # ---- 2. the walls -----------------------------------------------------------------------------
-SOUTH = Side((U0, V0), (U1, V0))
+SOUTH = Side((U0, V0), (U1, V0))     # the white block end wall
 EAST = Side((U1, V0), (U1, V1))
-WEST = Side((U0, V1), (U0, V0))      # the shop front, on the lot
+WEST = Side((U0, V1), (U0, V0))      # the front, on the lot
+K = (ZE - ZW) / (U1 - U0)            # the roof's slope
+
+
+def roof_z(u):
+    return ZW + (u - U0) * K
+
+
 holes = []
-windows(WEST, [(1.2, 5.2), (7.6, 11.6)], holes, FL + 0.6, FL + 2.6)
-door(WEST, 5.6, 7.2, 'glass', glazed=True)
-holes.append((5.6, 7.2, FL, FL + 2.25))
-clad(WEST, PZ, holes)
+windows(WEST, [(1.0, 3.6), (6.6, 8.2)], holes, FL + 0.7, FL + 2.25)
+door(WEST, 4.4, 6.0, 'glass', glazed=True)
+holes.append((4.4, 6.0, FL, FL + 2.25))
+clad(WEST, ZW, holes)
 door(SOUTH, 14.0, 15.0, 'door')
 holes = [(14.0, 15.0, FL, FL + 2.25)]
-clad(SOUTH, PZ, holes)
-holes = []
-clad(EAST, PZ, holes)
-for side in (WEST, SOUTH, EAST):        # the green band under the parapet
-    a, b = side.at(0, 0.04), side.at(side.L, 0.04)
-    M.quad((*a, PZ - 0.75), (*b, PZ - 0.75), (*b, PZ - 0.3), (*a, PZ - 0.3), 'band')
-M.box(U0 - 1.2, U0, V1 - 7.4, V1 - 5.4, ZB, FL - 0.02, 'step', skip=('B', 'E'))
+clad(SOUTH, ZW, holes, 'endwall')
+a, b = SOUTH.at(0.0), SOUTH.at(SOUTH.L)
+M.poly([(*a, ZW), (*b, ZW), (*b, ZE)], 'endwall')                # up under the sloping roof
+clad(EAST, ZE, [])
+f0, f1 = WEST.at(8.9), WEST.at(12.4)      # the stacked-stone feature panel, standing proud of the front
+M.box(U0 - 0.3, U0, min(f0.y, f1.y), max(f0.y, f1.y), ZB, ZW, 'feature', skip=('B', 'T', 'E'))
+M.box(U0 - 1.2, U0, V1 - 6.3, V1 - 4.1, ZB, FL - 0.02, 'step', skip=('B', 'E'))
 
-# ---- 3. the flat roof inside its parapet (none on the north, where the block carries on) ----------
-IN = 0.3
-M.poly([(U0 + IN, V0 + IN, RF), (U1 - IN, V0 + IN, RF), (U1 - IN, V1, RF), (U0 + IN, V1, RF)], 'roof')
-inner = [(U0 + IN, V1), (U0 + IN, V0 + IN), (U1 - IN, V0 + IN), (U1 - IN, V1)]
-outer = [(U0, V1), (U0, V0), (U1, V0), (U1, V1)]
-for k in range(3):
-    a, b = inner[k], inner[k + 1]
-    M.quad((*b, RF), (*a, RF), (*a, PZ), (*b, PZ), 'parapet')
-    A, B = outer[k], outer[k + 1]
-    M.quad((*A, PZ), (*B, PZ), (*b, PZ), (*a, PZ), 'coping')
-for u, v, w, d, h in ((-2.0, 0.5, 1.6, 1.4, 0.8), (4.0, -2.0, 1.2, 1.2, 0.6)):
-    M.box(u - w / 2, u + w / 2, v - d / 2, v + d / 2, RF, RF + h, 'unit', skip=('B',))
+# ---- 3. the long low-sloped roof, with its wide overhanging eave over the front ----------------
+OV, OS, OE = 1.8, 0.6, 0.4           # the overhangs: front, south end, back
+roof = [(U0 - OV, V0 - OS, roof_z(U0 - OV)), (U1 + OE, V0 - OS, roof_z(U1 + OE)),
+        (U1 + OE, V1, roof_z(U1 + OE)), (U0 - OV, V1, roof_z(U0 - OV))]
+M.poly(roof, 'roof')
+M.poly([(x, y, z - 0.08) for x, y, z in reversed(roof)], 'soffit')
+A, B = roof[3], roof[0]              # the white fascia along the front eave, and round the south end
+M.quad((A[0], A[1], A[2] - 0.3), (B[0], B[1], B[2] - 0.3), B, A, 'trim')
+A, B = roof[0], roof[1]
+M.quad((A[0], A[1], A[2] - 0.3), (B[0], B[1], B[2] - 0.3), B, A, 'trim')
 
 # ---- 4. the sign and the lamps -------------------------------------------------------------------
-board(WEST, 1.8, 11.0, FL + 2.9, FL + 3.9, out=0.12)
-letters(WEST, 6.4, 0.14, FL + 3.4, 'LIQUOR STORE', 0.09, 'letters_lit')
-for s in (5.2, 7.6):
-    p = WEST.at(s, 0.15)
-    M.box(p.x - 0.12, p.x + 0.12, p.y - 0.12, p.y + 0.12, FL + 2.35, FL + 2.65, 'lamp', skip=())
+a, b = WEST.at(0.3, 0.06), WEST.at(8.7, 0.06)
+M.box(U0 - 0.06, U0, min(a.y, b.y), max(a.y, b.y), FL + 2.4, FL + 3.25, 'sign_white', skip=('E',))
+letters(WEST, 4.5, 0.065, FL + 2.82, 'DEPARTMENT OF LICENSING', 0.055, 'letters_green')
+for s_ in (3.0, 7.0):                # lights under the eave
+    c = WEST.at(s_, 1.2)
+    z = roof_z(c.x) - 0.1
+    M.poly([(c.x - 0.25, c.y + 0.25, z), (c.x + 0.25, c.y + 0.25, z), (c.x + 0.25, c.y - 0.25, z), (c.x - 0.25, c.y - 0.25, z)][::-1], 'lamp')
 # ---- 4. into a Blender mesh, turned to the map: texture positions and painted light --------
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new('UVMap')
@@ -467,7 +475,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):
