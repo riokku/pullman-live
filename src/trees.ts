@@ -133,8 +133,9 @@ export function keptTrees(spots: TreeSpot[], maxTrees: number, always: ReadonlyS
  * stand-in: the far shape for every tree, and the full one near the camera.
  * Where the trees stand, and how drive mode treats them, stay the same. Apply
  * the seasons again afterwards: this resets the crowns.
+ * @param foliage how thickly the near crowns are covered in leaves and needles (0 to 1)
  */
-export function reshapeTrees(forest: Forest, models: TreeModels): void {
+export function reshapeTrees(forest: Forest, models: TreeModels, foliage = 1): void {
   for (const trees of forest.kinds) {
     const shape = models.near[trees.kind];
     if (!shape) continue;
@@ -154,7 +155,7 @@ export function reshapeTrees(forest: Forest, models: TreeModels): void {
   if (!withFar.length) return;
   const near = Object.fromEntries(withFar.map((trees) => [trees.kind, models.near[trees.kind]]));
   const far = Object.fromEntries(withFar.map((trees) => [trees.kind, models.far[trees.kind]]));
-  forest.detail = new TreeDetail(withFar, near, far, forest.kinds.some((trees) => trees.crowns.castShadow));
+  forest.detail = new TreeDetail(withFar, near, far, forest.kinds.some((trees) => trees.crowns.castShadow), foliage);
   forest.group.add(forest.detail.group);
 }
 

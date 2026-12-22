@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { patchShader } from './shaderPatch';
 import { swayTrees } from './treeSway';
 import { markBoughs, snowyBoughs } from './snowyBoughs';
-import { bareBranchesFor, bareCrowns } from './bareTrees';
+import { bareBranchesFor, bareCrowns, isBare } from './bareTrees';
 import { bareCrown, bareTrunk, type LeafyKind } from './bareBranches';
+import { leafyCrown, paintedSprays, withoutSprays } from './leafyCrowns';
 import { paintedFinish } from './storybook';
 import type { TreeKind } from './treeKinds';
 import type { TreeCrowns, TreeShape } from './trees';
@@ -67,32 +68,36 @@ export class TreeDetail {
   /**
    * @param shapes each kind's full shape
    * @param simple each kind's simpler far shape: its plain trunk carries the bare branches in winter
+   * @param foliage how thickly the crowns are covered in leaves and needles (0 to 1)
    */
-  constructor(forest: readonly TreeCrowns[], shapes: Partial<Record<TreeKind, TreeShape>>, simple: Partial<Record<TreeKind, TreeShape>>, castShadow: boolean) {
+  constructor(forest: readonly TreeCrowns[], shapes: Partial<Record<TreeKind, TreeShape>>, simple: Partial<Record<TreeKind, TreeShape>>, private readonly castShadow: boolean, foliage: number) {
     this.group.name = 'trees-near';
-    const crownMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-    const leafyCrownMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    // The crowns' own normals shade them round, under their painted leaves and needles.
+    const crownMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const leafyCrownMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
     const trunkMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     for (const material of [crownMaterial, leafyCrownMaterial, trunkMaterial]) {
       paintedFinish(material);
       drawTreesOnly(material, 'near');
       swayTrees(material);
     }
+    for (const material of [crownMaterial, leafyCrownMaterial]) paintedSprays(material);
     bareCrowns(leafyCrownMaterial);
     snowyBoughs(crownMaterial);
     for (const trees of forest) {
       const shape = shapes[trees.kind];
       if (!shape || !trees.spots.length) continue;
+      const crown = leafyCrown(trees.kind, shape, foliage);
       const crowns = trees.leafy
-        ? new THREE.InstancedMesh(shape.crown, leafyCrownMaterial, trees.spots.length)
-        : new THREE.InstancedMesh(markBoughs(shape.crown), crownMaterial, trees.spots.length);
+        ? new THREE.InstancedMesh(crown, leafyCrownMaterial, trees.spots.length)
+        : new THREE.InstancedMesh(markBoughs(crown), crownMaterial, trees.spots.length);
       const trunks = new THREE.InstancedMesh(shape.trunk, trunkMaterial, trees.spots.length);
       // Bare branches close up cast their shadows, as real bare trees do. In winter the tree is
       // its plain trunk (the full one's limbs end where its leaves were), carried on up into
       // the branches by the bare crown.
       if (trees.leafy) {
         const plain = simple[trees.kind] ?? shape;
-        bareBranchesFor(crowns, bareCrown(trees.kind as LeafyKind, shape, 'near', plain.trunk));
+        bareBranchesFor(crowns, withoutSprays(bareCrown(trees.kind as LeafyKind, shape, 'near', plain.trunk)));
         bareBranchesFor(trunks, bareTrunk(plain));
       }
       crowns.name = `${trees.kind}-crowns-near`;
@@ -116,7 +121,12 @@ export class TreeDetail {
       this.pickedFrom.copy(camera.position);
       for (const kind of this.kinds) kind.picked = pickNear(kind.trees.crowns, camera.position, NEAR_TREES + PICK_MARGIN);
     }
-    for (const kind of this.kinds) copyPicked(kind);
+    for (const kind of this.kinds) {
+      copyPicked(kind);
+      // Every tree's far shape casts its shadow, near or not (`trees.ts`), so a leafy crown needn't cast
+      // a second one. Only bare branches cast their own: far bare crowns have no shadow.
+      kind.crowns.castShadow = this.castShadow && kind.trees.leafy && isBare();
+    }
   }
 }
 

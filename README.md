@@ -74,6 +74,7 @@ as an app that opens without a connection.
   Where a driveway runs up to the front wall and the wall has room, it meets a cream garage door with a row of little windows across the top (see `docs/decisions/0056-garage-doors.md`).
   The apartment buildings all over town are built the same way, with a row of framed windows on each floor, a painted band between floors and entry doors along the street side, walkways along the upper floors there with outside stairs up to them, and little balconies on the other walls (see `docs/decisions/0013-storybook-apartments-built-in-code.md`).
   Trees have full, clumpy crowns of rounded leaf masses, lighter on top and cooler underneath, on trunks that flare into roots; drooping skirts for the spruces and tufted tops for the ponderosa pines (see `docs/decisions/0014-storybook-trees.md`).
+  Near the camera the trees are covered in painted leaves, bursts of needles on the ponderosa pines, and tiers of drooping boughs on the spruces (see `docs/decisions/0173-leafy-trees.md`).
   The grass is painted too: broad lighter and darker patches, brush strokes (finer up close), little clusters of clover and, in spring and summer, drifts of tiny white daisies and yellow buttercups (see `docs/decisions/0059-painted-grass.md`).
   The wheat fields and the countryside around the map are painted like the Palouse: strips where the drill and combine passed, following the contours around the hills, each field a little riper or greener than the next and some lying fallow as tilled brown soil with furrows and clods, green in spring, gold in summer and pale stubble after harvest (see `docs/decisions/0063-wheat-fields.md`).
   Past the map's edge the countryside rolls away in soft wheat hills, made up from a seeded pattern because the lidar survey stops at the edge; they grow out of the edge's own ground, the roads that run out there follow them, and far away they sink under the haze (see `docs/decisions/0071-rolling-countryside.md`).
@@ -323,6 +324,7 @@ src/            The map (runs in the browser)
   paintedSheet.ts  The shared painted sheet: seamless tiles (brick, stone, slate...) any model can repeat
   bushes.ts       Bushes and hedges from the lidar survey, coloured by the seasons
   trees.ts        Trees (treeKinds.ts picks each one's kind, treeModels.ts loads the models, treeDetail.ts draws the full shapes near the camera, treeSway.ts sways them in the wind, bareTrees.ts and bareBranches.ts strip the leafy ones in winter)
+  leafyCrowns.ts  The painted leaves, needles and spruce boughs on the trees near the camera (see docs/decisions/0173-leafy-trees.md)
   streetTrees.ts  Main Street's young street trees and their grates, placed by hand
   lampPosts.ts    Downtown's lamp posts, with their banners and hanging baskets
   streetLightPoles.ts  The street lights everywhere else: where they stand, and their poles, arms and lamp heads
