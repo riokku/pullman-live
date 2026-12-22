@@ -90,7 +90,7 @@ if (uNight > 0.01 && vWindowless < 0.5) {
     float pane = step(0.3, inCell.x) * step(inCell.x, 0.7) * step(0.38, inCell.y) * step(inCell.y, 0.78);
     float roll = windowHash(cell);
     float lit = step(0.52, roll);
-    vec3 warm = mix(vec3(1.0, 0.78, 0.45), vec3(0.75, 0.85, 1.0), step(0.93, roll));
+    vec3 warm = mix(vec3(1.0, 0.58, 0.2), vec3(0.75, 0.85, 1.0), step(0.95, roll));
     totalEmissiveRadiance += pane * lit * uNight * warm * 0.9;
   }
 }`);
@@ -131,12 +131,12 @@ if (uNight > 0.01 && vWindowless < 0.5) {
     const clouded = Math.max(this.cloudiness, this.haze);
     this.sun.intensity = 2.8 * day * (0.5 + 0.5 * low) * (1 - 0.8 * clouded);
     // Overall a little dimmer and cooler than a sunny day.
-    this.hemisphere.intensity = THREE.MathUtils.lerp(1.4, 0.7, this.night) * (1 + 0.08 * clouded * day);
+    this.hemisphere.intensity = THREE.MathUtils.lerp(1.4, 0.62, this.night) * (1 + 0.08 * clouded * day);
     // A cool blue sky fills the shade and the warm ground bounces back up, so shadows read as painted blue, not grey.
-    this.hemisphere.color.set('#c4d6ff').lerp(new THREE.Color('#7d93d6'), this.night);
-    this.hemisphere.groundColor.set('#a08f5e').lerp(new THREE.Color('#2a3448'), this.night);
+    this.hemisphere.color.set('#c4d6ff').lerp(new THREE.Color('#5f86d8'), this.night);
+    this.hemisphere.groundColor.set('#a08f5e').lerp(new THREE.Color('#1c3050'), this.night);
     this.hemisphere.color.lerp(new THREE.Color('#dfe6ee'), clouded * day * 0.6);
-    this.moon.intensity = 0.55 * this.night;
+    this.moon.intensity = 0.5 * this.night;
     // The water mirrors this sky and sparkles in this sun.
     setWaterLight(this.haze > 0.3 ? this.fog : this.sky, this.fog, this.sunDirection, this.sun.color, this.sun.intensity / 2.8);
   }
@@ -216,9 +216,10 @@ export function buildStreetLights(lights: readonly StreetLight[], terrain: Terra
       uniform float uNight;
       void main() {
         float d = length(gl_PointCoord - 0.5) * 2.0;
-        float glow = smoothstep(1.0, 0.0, d);
-        float core = smoothstep(0.35, 0.1, d);
-        gl_FragColor = vec4(vec3(1.0, 0.82, 0.55) * (glow * 0.55 + core), (glow * 0.7 + core) * uNight);
+        // A small bright lamp in a wide, soft amber halo.
+        float glow = pow(max(1.0 - d, 0.0), 2.2);
+        float core = smoothstep(0.2, 0.05, d);
+        gl_FragColor = vec4(mix(vec3(1.0, 0.6, 0.25), vec3(1.0, 0.9, 0.7), core), (glow * 0.5 + core) * uNight);
       }`,
     transparent: true,
     depthWrite: false,

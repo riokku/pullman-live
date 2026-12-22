@@ -63,6 +63,7 @@ import { walkMinutes } from './transit/catchBus';
 import { ShareLinks } from './share';
 import { Tour } from './tour';
 import { buildStreetLights, DayNight } from './dayNight';
+import { DOOR_POOL, GLOBE_POOL, LampLight, paintLight, STREET_POOL } from './lampLight';
 import { inNewerNeighbourhood, type StreetAges } from './streetAges';
 import { buildStreetLightPoles, streetLightPlaces, trunksOf } from './streetLightPoles';
 import { signalPoles, TrafficLights } from './trafficLights';
@@ -110,8 +111,8 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 /** Phones and tablets get a lighter scene so it stays smooth. */
 const isTouchDevice = matchMedia('(pointer: coarse)').matches;
 const QUALITY = isTouchDevice
-  ? { terrainEvery: 3, texture: 2048, trees: 8000, brush: 3000, bushes: 10000, pixelRatio: 1.5, sunShadows: false }
-  : { terrainEvery: 2, texture: 4096, trees: 30000, brush: 14000, bushes: 60000, pixelRatio: 2, sunShadows: true };
+  ? { terrainEvery: 3, texture: 2048, trees: 8000, brush: 3000, bushes: 10000, lampMap: 1024, pixelRatio: 1.5, sunShadows: false }
+  : { terrainEvery: 2, texture: 4096, trees: 30000, brush: 14000, bushes: 60000, lampMap: 2048, pixelRatio: 2, sunShadows: true };
 
 const loadingText = document.getElementById('loading-text')!;
 const say = (text: string) => { loadingText.textContent = text; };
@@ -338,6 +339,12 @@ async function start(): Promise<void> {
   const streetLights = buildStreetLights(lightSpots, terrain, ownLights);
   scene.add(streetLights);
   const dayNight = new DayNight(scene, hemisphere, sun, streetLights);
+  // After dark the street lights, downtown's lamp posts and the front doors cast warm pools of light.
+  const lampLight = new LampLight(paintLight([
+    ...lightSpots.map(({ x, z }) => ({ x, z, ...STREET_POOL })),
+    ...ownLights.glows.map(({ x, z }) => ({ x, z, ...GLOBE_POOL })),
+    ...buildings.frontDoors.map((d) => ({ x: d.x + d.nx, z: d.z + d.nz, ...DOOR_POOL })),
+  ], terrain, QUALITY.lampMap, groundAt), terrain);
   dayNight.addWindows(buildings.mesh.material as THREE.MeshLambertMaterial);
   // Pullman's real weather: grey skies, fog, and rain or snow falling where you're looking.
   const weather = new WeatherEffects(dayNight, isTouchDevice ? 3500 : 9000);
@@ -935,7 +942,10 @@ async function start(): Promise<void> {
     birds?.update(dt, controls.target, viewDistance, 1 - dayNight.night);
     holidays?.update(dayNight.time, dayNight.night, dt);
     renderer.render(scene, camera);
-    if (++frames > 2) afterFirstView.shift()?.();
+    if (++frames > 2 && afterFirstView.length) {
+      afterFirstView.shift()!();
+      lampLight.shineOn(scene);
+    }
   });
 
   if (import.meta.env.DEV) {
@@ -946,6 +956,7 @@ async function start(): Promise<void> {
   // first moments on the map don't stutter (on most browsers this happens
   // off the main thread).
   say('Almost there…');
+  lampLight.shineOn(scene);
   await renderer.compileAsync(scene, camera).catch(() => undefined);
   // A shared link (or #drive) goes straight where it points; otherwise the start screen offers the way in.
   if (modeForLink(location.hash)) {
