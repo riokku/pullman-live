@@ -994,7 +994,7 @@ async function start(): Promise<void> {
     locator.update(camera);
     weather.update(dt, controls.target, camera.position.distanceTo(controls.target));
     updateTreeWind(dt, weather.look);
-    sunShadows?.update(dt, controls.target, camera, dayNight);
+    sunShadows?.update(dt, controls.target, camera, dayNight, drive.active);
     DETAIL_TIME.value += dt;
     const viewDistance = camera.position.distanceTo(controls.target);
     const hour = pullmanNow(dayNight.time).seconds / 3600;

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { DayNight } from './dayNight';
+import { isBare } from './bareTrees';
 import { patchShader } from './shaderPatch';
+import { castersPrint, ShadowRedraw, snapToTexels } from './shadowRedraw';
 
 /** Real shadows cover this far around the middle of the view, in metres. */
 const REACH = 420;
@@ -10,9 +12,14 @@ const MAX_VIEW_DISTANCE = 1600;
 /**
  * Real shadows from the sun near the middle of the view, on computers. Away
  * from the middle (and when zoomed far out) the painted soft shadows stay.
+ * They're drawn again only when something in them has changed (`shadowRedraw.ts`).
  */
 export class SunShadows {
   private fade = 0;
+  private readonly redraw = new ShadowRedraw();
+  private readonly facing = new THREE.Vector3();
+  /** How many times the shadows have been drawn (for measuring). */
+  draws = 0;
   private readonly uniforms = {
     uPainted: { value: null as THREE.Texture | null },
     uRealCentre: { value: new THREE.Vector2() },
@@ -23,7 +30,7 @@ export class SunShadows {
   constructor(
     renderer: THREE.WebGLRenderer,
     private readonly sun: THREE.DirectionalLight,
-    scene: THREE.Scene,
+    private readonly scene: THREE.Scene,
     terrainMaterial: THREE.MeshLambertMaterial,
     paintedShadows: HTMLCanvasElement,
   ) {
@@ -40,6 +47,7 @@ export class SunShadows {
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.6;
     sun.shadow.intensity = 0;
+    sun.shadow.autoUpdate = false;
     scene.add(sun.target);
 
     const painted = new THREE.CanvasTexture(paintedShadows);
@@ -69,8 +77,9 @@ uniform float uRealAmount;`)
   }
 
   /** Call every frame: keeps the shadows centred on what you're looking at. */
-  update(dt: number, target: THREE.Vector3, camera: THREE.Camera, dayNight: DayNight): void {
-    const close = camera.position.distanceTo(target) < MAX_VIEW_DISTANCE;
+  update(dt: number, target: THREE.Vector3, camera: THREE.Camera, dayNight: DayNight, driving: boolean): void {
+    const viewDistance = camera.position.distanceTo(target);
+    const close = viewDistance < MAX_VIEW_DISTANCE;
     const sunUp = dayNight.altitude > 2;
     const want = close && sunUp ? 1 : 0;
     this.fade += THREE.MathUtils.clamp(want - this.fade, -dt * 2, dt * 2);
@@ -80,10 +89,24 @@ uniform float uRealAmount;`)
     this.sun.shadow.intensity = 0.8 * this.fade * strength;
     this.uniforms.uRealAmount.value = this.fade * strength;
     this.uniforms.uRealCentre.value.set(target.x, target.z);
-    // Snap to whole shadow-map texels, so shadows don't shimmer as the view moves.
+    const due = this.redraw.due(dt, {
+      showing: this.sun.shadow.intensity > 0,
+      driving,
+      centre: target,
+      viewDistance,
+      sun: dayNight.sunDirection,
+      eye: camera.position,
+      facing: camera.getWorldDirection(this.facing),
+      bare: isBare(),
+      casters: castersPrint(this.scene),
+    });
+    if (!due) return;
+    // Snap to whole shadow-map texels, so shadows don't shimmer or jump when they're drawn round a new middle.
     const texel = (REACH * 2) / this.sun.shadow.mapSize.x;
-    this.sun.target.position.set(Math.round(target.x / texel) * texel, target.y, Math.round(target.z / texel) * texel);
+    this.sun.target.position.copy(snapToTexels(target, dayNight.sunDirection, texel));
     this.sun.target.updateMatrixWorld();
     this.sun.position.copy(this.sun.target.position).addScaledVector(dayNight.sunDirection, 1500);
+    this.sun.shadow.needsUpdate = true;
+    this.draws++;
   }
 }

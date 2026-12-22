@@ -132,6 +132,8 @@ export class TreeDetail {
       // Every tree's far shape casts its shadow, near or not (`trees.ts`), so a leafy crown needn't cast
       // a second one. Only bare branches cast their own: far bare crowns have no shadow.
       kind.crowns.castShadow = this.castShadow && kind.trees.leafy && isBare();
+      // (Those are left out of the shadows altogether, rather than sent to the graphics card to be thrown away.)
+      if (kind.trees.leafy) kind.trees.crowns.castShadow = this.castShadow && !isBare();
     }
   }
 }
