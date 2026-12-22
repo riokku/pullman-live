@@ -3,10 +3,9 @@ import { CURB_WIDTH, type StreetSides } from './curbs';
 import type { MapData } from './data';
 import { directionAt, distanceToSegment, offsetLine, stretchGrid } from './lines';
 import { BEHIND_CURB_WIDTH, inDowntown } from './neighbourhoodSidewalks';
+import { castSection, castStart, paintedConcrete, weatheredStone } from './paintedConcrete';
 import { seededRandom } from './random';
 import { densify } from './ribbons';
-import { SNOW_UNIFORM } from './seasons';
-import { patchShader } from './shaderPatch';
 import { paintedFinish } from './storybook';
 
 /**
@@ -44,9 +43,12 @@ const ABOVE_BANK = 0.15;
 const BANK_BEHIND = 0.8;
 /** How far into the ground the wall's foot reaches. */
 const SINK = 0.15;
+const SINKS = { front: SINK, back: SINK };
 /** The cap: how tall, and how far it overhangs each face (metres). */
 const CAP_HEIGHT = 0.08;
 const CAP_OVERHANG = 0.04;
+/** The cap is cast in lengths this long, with a joint between (metres). */
+const CAP_LENGTH = 1.5;
 /** A wall stops this far short of a driveway, front walk or path's edge (metres). */
 const CLEAR_OF_WAYS = 0.4;
 /** One picture of the stones covers this much wall, across and up (metres). */
@@ -129,11 +131,12 @@ function smoothTops(run: WallPoint[]): WallPoint[] {
   });
 }
 
-/** Two triangles for the quad a-b-c-d (in order round it), with their picture coordinates. */
-function quad(positions: number[], uvs: number[], corners: readonly number[][], uv: readonly number[][]): void {
+/** Two triangles for the quad a-b-c-d (in order round it), with where on the wall each corner is (`aCast`) and any picture coordinates. */
+function quad(positions: number[], casts: number[], corners: readonly number[][], cast: readonly number[][], uvs: number[] = [], uv: readonly number[][] = []): void {
   for (const k of [0, 1, 2, 0, 2, 3]) {
     positions.push(...corners[k]);
-    uvs.push(...uv[k]);
+    casts.push(...cast[k]);
+    if (uv.length) uvs.push(...uv[k]);
   }
 }
 
@@ -142,8 +145,10 @@ function quad(positions: number[], uvs: number[], corners: readonly number[][], 
  * wall on a slope is built) and their concrete caps, as two geometries.
  */
 export function retainingWallGeometry(runs: readonly WallPoint[][]): { stone: THREE.BufferGeometry; caps: THREE.BufferGeometry } {
-  const stone: number[] = [], stoneUv: number[] = [];
-  const cap: number[] = [], capUv: number[] = [];
+  const stone: number[] = [], stoneCast: number[] = [], stoneUv: number[] = [];
+  const cap: number[] = [], capCast: number[] = [];
+  // How deep the cap's sides are.
+  const lipDepth = CAP_HEIGHT + 0.01;
   const t = WALL_THICKNESS / 2;
   for (const run of runs) {
     // Each point's four corners: front foot, front top (leaning back a little), back top, back foot.
@@ -153,24 +158,27 @@ export function retainingWallGeometry(runs: readonly WallPoint[][]): { stone: TH
       [p.x + p.nx * t, p.top, p.z + p.nz * t],
       [p.x + p.nx * t, p.backBase, p.z + p.nz * t],
     ]);
+    const start = castStart(run[0].x, run[0].z);
     let along = 0;
     for (let i = 0; i + 1 < run.length; i++) {
       const a = corners[i], b = corners[i + 1];
       const next = along + Math.hypot(run[i + 1].x - run[i].x, run[i + 1].z - run[i].z);
       const u0 = along / STONE_REPEAT, u1 = next / STONE_REPEAT;
       const v = (c: number[]) => c[1] / STONE_REPEAT;
-      quad(stone, stoneUv, [a[0], b[0], b[1], a[1]], [[u0, v(a[0])], [u1, v(b[0])], [u1, v(b[1])], [u0, v(a[1])]]);
-      quad(stone, stoneUv, [a[3], a[2], b[2], b[3]], [[u0, v(a[3])], [u0, v(a[2])], [u1, v(b[2])], [u1, v(b[3])]]);
+      const ca = castSection(a, start + along, SINKS), cb = castSection(b, start + next, SINKS);
+      quad(stone, stoneCast, [a[0], b[0], b[1], a[1]], [ca[0], cb[0], cb[1], ca[1]], stoneUv, [[u0, v(a[0])], [u1, v(b[0])], [u1, v(b[1])], [u0, v(a[1])]]);
+      quad(stone, stoneCast, [a[3], a[2], b[2], b[3]], [ca[3], ca[2], cb[2], cb[3]], stoneUv, [[u0, v(a[3])], [u0, v(a[2])], [u1, v(b[2])], [u1, v(b[3])]]);
       // The cap: a slab on top, a touch wider than the wall.
       const lip = (p: WallPoint, out: number, y: number) => [p.x + p.nx * out, y, p.z + p.nz * out];
       const p = run[i], q = run[i + 1];
       const w = t + CAP_OVERHANG;
       const top = (r: WallPoint, out: number) => lip(r, out, r.top + CAP_HEIGHT);
       const under = (r: WallPoint, out: number) => lip(r, out, r.top - 0.01);
-      const cu = [[0, 0], [1, 0], [1, 1], [0, 1]];
-      quad(cap, capUv, [top(p, -w), top(p, w), top(q, w), top(q, -w)], cu);
-      quad(cap, capUv, [under(p, -w), top(p, -w), top(q, -w), under(q, -w)], cu);
-      quad(cap, capUv, [under(p, w), under(q, w), top(q, w), top(p, w)], cu);
+      // Where on the cap: `round` its cross-section, at this point or the next.
+      const here = (round: number) => [start + along, round, lipDepth], there = (round: number) => [start + next, round, lipDepth];
+      quad(cap, capCast, [top(p, -w), top(p, w), top(q, w), top(q, -w)], [here(0), here(-1), there(-1), there(0)]);
+      quad(cap, capCast, [under(p, -w), top(p, -w), top(q, -w), under(q, -w)], [here(lipDepth), here(0), there(0), there(lipDepth)]);
+      quad(cap, capCast, [under(p, w), under(q, w), top(q, w), top(p, w)], [here(-1 - lipDepth), there(-1 - lipDepth), there(-1), here(-1)]);
       along = next;
     }
     // The ends.
@@ -178,20 +186,25 @@ export function retainingWallGeometry(runs: readonly WallPoint[][]): { stone: TH
       const c = corners[i], p = run[i];
       const ends = flip ? [c[3], c[2], c[1], c[0]] : c;
       const tx = -p.nz, tz = p.nx;
-      quad(stone, stoneUv, ends, ends.map((k) => [(k[0] * tx + k[2] * tz) / STONE_REPEAT, k[1] / STONE_REPEAT]));
+      const at = start + (i ? along : 0);
+      const front = p.top - p.base, back = p.top - p.backBase;
+      const endCast = [[at, front, front - SINK], [at, 0, front - SINK], [at + WALL_THICKNESS, 0, back - SINK], [at + WALL_THICKNESS, back, back - SINK]];
+      quad(stone, stoneCast, ends, flip ? endCast.reverse() : endCast, stoneUv, ends.map((k) => [(k[0] * tx + k[2] * tz) / STONE_REPEAT, k[1] / STONE_REPEAT]));
       const w = t + CAP_OVERHANG;
       const e = [[-w, p.top - 0.01], [-w, p.top + CAP_HEIGHT], [w, p.top + CAP_HEIGHT], [w, p.top - 0.01]].map(([o, y]) => [p.x + p.nx * o, y, p.z + p.nz * o]);
-      quad(cap, capUv, flip ? e.slice().reverse() : e, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      const capEnd = [[at, lipDepth, lipDepth], [at, 0, lipDepth], [at + w * 2, 0, lipDepth], [at + w * 2, lipDepth, lipDepth]];
+      quad(cap, capCast, flip ? e.slice().reverse() : e, flip ? capEnd.reverse() : capEnd);
     }
   }
-  const make = (positions: number[], uvs: number[]) => {
+  const make = (positions: number[], casts: number[], uvs?: number[]) => {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geometry.setAttribute('aCast', new THREE.Float32BufferAttribute(casts, 3));
+    if (uvs) geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     geometry.computeVertexNormals();
     return geometry;
   };
-  return { stone: make(stone, stoneUv), caps: make(cap, capUv) };
+  return { stone: make(stone, stoneCast, stoneUv), caps: make(cap, capCast) };
 }
 
 /** The circles along the walls the car bumps off in drive mode. */
@@ -257,14 +270,10 @@ export function buildRetainingWalls(runs: readonly WallPoint[][], maxAnisotropy 
   texture.anisotropy = maxAnisotropy;
   const stoneMaterial = new THREE.MeshLambertMaterial({ map: texture, side: THREE.DoubleSide });
   paintedFinish(stoneMaterial);
+  weatheredStone(stoneMaterial);
   const capMaterial = new THREE.MeshLambertMaterial({ color: CAP, flatShading: true, side: THREE.DoubleSide });
   paintedFinish(capMaterial);
-  patchShader(capMaterial, 'wall-cap-snow', (shader) => {
-    shader.uniforms.uWallSnow = SNOW_UNIFORM;
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uWallSnow;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.94, 0.96, 1.0), uWallSnow * 0.7);');
-  });
+  paintedConcrete(capMaterial, { length: CAP_LENGTH, width: WALL_THICKNESS + CAP_OVERHANG * 2 });
   const group = new THREE.Group();
   group.name = 'retaining-walls';
   const stoneMesh = new THREE.Mesh(stoneGeometry, stoneMaterial);

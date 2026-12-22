@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { MapBarrier, MapData } from './data';
 import { Sweep } from './extrude';
 import { directionAt } from './lines';
+import { ConcreteSweep, paintedConcrete } from './paintedConcrete';
 import { PALETTE } from './palette';
 import { densify } from './ribbons';
 import type { Terrain } from './terrain';
@@ -24,9 +25,15 @@ const SIZES: Record<MapBarrier['k'], { height: number; thickness: number }> = {
 /** Chain-link fence posts stand about this far apart (metres). */
 const POST_EVERY = 3;
 const POST_SIZE = 0.07;
+/** Solid walls reach this far into the ground (metres). */
+const WALL_SINK = 0.15;
+/** Concrete walls are cast in lengths this long, with a joint between (metres). */
+const WALL_LENGTH = 3.6;
+/** The kinds made of concrete. */
+const isConcrete = (kind: MapBarrier['k']) => kind === 'wall' || kind === 'retaining';
 
 /** The cross-section of a solid wall `height` tall and `thickness` thick, standing on the ground at a point. */
-function wallSection(x: number, z: number, nx: number, nz: number, ground: number, height: number, thickness: number, sink = 0.15): number[][] {
+function wallSection(x: number, z: number, nx: number, nz: number, ground: number, height: number, thickness: number, sink = WALL_SINK): number[][] {
   const t = thickness / 2;
   const base = ground - sink;
   return [
@@ -38,6 +45,7 @@ function wallSection(x: number, z: number, nx: number, nz: number, ground: numbe
 /** Walls, fences and hedges, as one group: solid ones, chain-link posts and rails, and the see-through mesh. */
 export function buildWalls(map: Pick<MapData, 'barriers'>, terrain: Terrain): THREE.Group {
   const solids = new Map<MapBarrier['k'], Sweep>();
+  const concrete = new Map<MapBarrier['k'], ConcreteSweep>();
   const rails = new Sweep();
   const mesh = new Sweep();
   const posts: THREE.Matrix4[] = [];
@@ -65,6 +73,12 @@ export function buildWalls(map: Pick<MapData, 'barriers'>, terrain: Terrain): TH
       const { dx, dz } = directionAt(line, i);
       sections.push(wallSection(line[i * 2], line[i * 2 + 1], -dz, dx, ground(i), height, thickness));
     }
+    if (isConcrete(barrier.k)) {
+      let sweep = concrete.get(barrier.k);
+      if (!sweep) concrete.set(barrier.k, sweep = new ConcreteSweep());
+      sweep.add(sections, { front: WALL_SINK, back: WALL_SINK });
+      continue;
+    }
     let sweep = solids.get(barrier.k);
     if (!sweep) solids.set(barrier.k, sweep = new Sweep());
     sweep.add(sections, true);
@@ -75,9 +89,10 @@ export function buildWalls(map: Pick<MapData, 'barriers'>, terrain: Terrain): TH
   const colour: Record<MapBarrier['k'], string> = {
     chain: PALETTE.chainLink, fence: PALETTE.fence, wall: PALETTE.wall, retaining: PALETTE.wall, hedge: PALETTE.hedge,
   };
-  for (const [kind, sweep] of solids) {
+  for (const [kind, sweep] of [...solids, ...concrete]) {
     const material = new THREE.MeshLambertMaterial({ color: colour[kind], flatShading: true, side: THREE.DoubleSide });
     paintedFinish(material);
+    if (isConcrete(kind)) paintedConcrete(material, { length: WALL_LENGTH, width: SIZES[kind].thickness });
     group.add(sweep.build(material, `${kind}-walls`));
   }
   const steel = new THREE.MeshLambertMaterial({ color: PALETTE.chainLink, flatShading: true });

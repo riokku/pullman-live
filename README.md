@@ -92,6 +92,7 @@ as an app that opens without a connection.
   Past the map's edge the countryside rolls away in soft wheat hills, made up from a seeded pattern because the lidar survey stops at the edge; they grow out of the edge's own ground, the roads that run out there follow them, and far away they sink under the haze (see `docs/decisions/0071-rolling-countryside.md`).
   The river, creeks and ponds are painted with brush strokes along the flow and dabs of sky, and the willow brush on their banks grows in rounded clumps, lit on top and cool underneath (see `docs/decisions/0016-painted-water-and-bank-brush.md`).
   The streets are painted asphalt, with their real markings from OpenStreetMap: double yellow centre lines and lane lines on the main roads, turning lanes, crosswalks and stop lines (see `docs/decisions/0015-painted-streets.md`).
+  The curbs and concrete walls beside the streets are painted too: cast in lengths with a joint between, each its own tone, with a worn pale top edge, a damp foot, the odd chip and a little moss, and board marks under a plain cap where they stand tall (see `docs/decisions/0190-painted-concrete.md`).
   Up close the streets show what they're made of: stones in the tar, thin cracks, wandering lines of black tar where bigger ones were mended, and dust along the gutters (see `docs/decisions/0176-road-texture.md`).
   Each painted street's lines were checked against aerial photos: white fog lines along the highways and country roads, bike lane lines on Bishop Boulevard, Grimes Way and Cougar Way, a dashed yellow line on the quieter collectors and no lines at all where the real street has none (see `docs/decisions/0038-surveyed-road-paint.md`).
   The complexes' unlabelled buildings are built the same way, their carports are open metal roofs on posts, and the self-storage yards are rows of roll-up doors (see `docs/decisions/0017-complex-outbuildings.md`).
@@ -104,6 +105,7 @@ as an app that opens without a connection.
   In winter the maples, poplars and cottonwoods are bare: real branches, shaped for each kind, growing out of the trunk in one piece and in its bark colour, with snow along their tops when it snows, that cast lacy shadows close up and fade into a purple-grey haze far off (see `docs/decisions/0129-bare-branches-in-winter.md`, `docs/decisions/0131-joined-bare-trees.md` and `docs/decisions/0132-cohesive-bare-trees.md`).
   In winter the spruces and ponderosa pines turn a deeper, cooler green, and when it snows the snow settles on top of each tier of boughs, thinning out to green tips, with dark undersides (see `docs/decisions/0133-winter-evergreens.md`).
   When it snows, the evergreen bushes keep their green and wear a ragged cap of snow (see `docs/decisions/0194-snowy-bushes.md`).
+  Snow also lies along the tops of curbs and low walls (see `docs/decisions/0195-snow-on-curbs.md`).
   In winter the grass goes dormant, a patchy mix of straw, olive and surviving green, and snowy ground lies in soft drifts with blue hollows, wind ripples and sparkles up close (see `docs/decisions/0134-winter-ground.md`).
   In winter the streets are salted, paler with salt streaks and grit in the gutters; when it snows they are ploughed, with wet tyre tracks, slush between and snow banked along the edges, and the sidewalks are shovelled clear in stretches instead of one flat white (see `docs/decisions/0135-winter-streets.md`).
   Main Street's north sidewalk is lined with the young trees planted when downtown was rebuilt in 2024, each in a square iron grate, placed by hand where an aerial photo shows them (see `docs/decisions/0035-downtown-street-trees.md`).
@@ -323,6 +325,7 @@ src/            The map (runs in the browser)
   bridgeApproaches.ts  Builds the ground back up at each end of a bridge, so streets run level onto it (see docs/decisions/0008-smooth-roads-and-bridge-ends.md)
   curbs.ts        Curbs, and which side of each street has a sidewalk
   walls.ts        Fences, walls, retaining walls and hedges
+  paintedConcrete.ts The painted finish on curbs, concrete walls and the stone walls' caps, and the shape swept along a street that carries it
   lines.ts, extrude.ts   Helpers for things laid along a line (offsets, nearby lookups, swept shapes)
   buildings.ts    Buildings, with pitched roofs on houses
   houseKit.ts     Storybook houses (and apartment buildings) built from their real outlines (Pioneer, Sunnyside, College and Military Hills, West Pullman, north of College Hill and beyond Bishop so far; see docs/decisions/0012-storybook-houses-built-in-code.md)
