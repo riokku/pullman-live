@@ -6,7 +6,7 @@ import { coloursAt, greyed, type ColourStops } from './skyColours';
  * Soft painted clouds on the sky dome (decision 0187): cream where the sun
  * catches their tops, cool lilac underneath, with brushy edges. One small
  * picture of side-on clouds is painted in code when the map opens; the dome's
- * shader reads it twice, for big clouds overhead and small ones along the
+ * shader draws it twice, for big clouds overhead and small ones along the
  * horizon. The picture holds how deep inside a cloud each spot is rather than
  * the clouds themselves, so they swell and join as the sky clouds over.
  */
@@ -21,8 +21,11 @@ const CLOUD_STOPS: ColourStops = [
 ];
 
 /** How deep inside a cloud a spot must be to show, under a clear sky and an overcast one. Lower means more cloud. */
-const CLEAR_THRESHOLD = 0.35;
-const OVERCAST_THRESHOLD = -0.65;
+const CLEAR_THRESHOLD = 0.25;
+const OVERCAST_THRESHOLD = -0.8;
+/** How gradually the clouds' edges fade in, under a clear sky and an overcast one. */
+const CLEAR_EDGE = 0.16;
+const OVERCAST_EDGE = 0.6;
 /** How solid the clouds are under a clear sky and an overcast one. */
 const CLEAR_OPACITY = 0.92;
 const OVERCAST_OPACITY = 0.6;
@@ -46,6 +49,8 @@ export interface CloudLook {
   /** the undersides */
   shade: THREE.Color;
   threshold: number;
+  /** how gradually the edges fade in */
+  edge: number;
   opacity: number;
   /** how much brighter the clouds are near the sun, 0 to 1 */
   sunGlow: number;
@@ -63,7 +68,7 @@ export interface SkyNow {
 }
 
 export function newCloudLook(): CloudLook {
-  return { light: new THREE.Color(), shade: new THREE.Color(), threshold: CLEAR_THRESHOLD, opacity: 0, sunGlow: 0 };
+  return { light: new THREE.Color(), shade: new THREE.Color(), threshold: CLEAR_THRESHOLD, edge: CLEAR_EDGE, opacity: 0, sunGlow: 0 };
 }
 
 /** Works out the clouds for the time of day and the weather, into `look`. */
@@ -76,6 +81,7 @@ export function cloudLook({ altitude, cloudiness, haze, sky }: SkyNow, look: Clo
     colour.lerp(sky, overcast * OVERCAST_MERGE);
   }
   look.threshold = lerp(CLEAR_THRESHOLD, OVERCAST_THRESHOLD, cloudiness);
+  look.edge = lerp(CLEAR_EDGE, OVERCAST_EDGE, overcast);
   // Thick fog hides the clouds altogether.
   look.opacity = lerp(CLEAR_OPACITY, OVERCAST_OPACITY, overcast) * (1 - smoothstep(haze, 0.2, 0.7));
   look.sunGlow = smoothstep(altitude, -6, 4) * (1 - overcast);
@@ -87,15 +93,15 @@ export function cloudDrift(seconds: number, layer: 'near' | 'far'): number {
   return ((seconds * DRIFT[layer] * REPEATS[layer]) / 360) % 1;
 }
 
-/** Smooth random hills from 0 to 1 that wrap round from side to side; u and v run from 0 to 1. */
+/** Smooth random hills from 0 to 1 that wrap round both ways; u and v run from 0 to 1. */
 function wrappingNoise(rand: () => number, columns: number, rows: number): (u: number, v: number) => number {
-  const values = Float32Array.from({ length: columns * (rows + 1) }, rand);
+  const values = Float32Array.from({ length: columns * rows }, rand);
   return (u, v) => {
     const x = u * columns, y = v * rows;
-    const i = Math.floor(x), j = Math.min(rows - 1, Math.floor(y));
+    const i = Math.floor(x), j = Math.floor(y);
     const fx = x - i, fy = y - j;
     const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
-    const left = i % columns, right = (i + 1) % columns, low = j * columns, high = low + columns;
+    const left = i % columns, right = (i + 1) % columns, low = (j % rows) * columns, high = ((j + 1) % rows) * columns;
     const bottom = values[low + left] + (values[low + right] - values[low + left]) * sx;
     const top = values[high + left] + (values[high + right] - values[high + left]) * sx;
     return bottom + (top - bottom) * sy;
@@ -112,25 +118,41 @@ function placePuffs(rand: () => number): Puff[] {
     // The order the clouds appear in is spread along the sky. The first three show even under a
     // clear sky; the rest wait for more cloud.
     const order = ((c * 4) % clouds) / (clouds - 1);
-    const reluctance = order < 0.3 ? order * 0.5 : 0.5 + order * 0.5;
+    const reluctance = order < 0.3 ? order * 0.5 : 0.95 + order * 0.3;
     const centre = ((c + 0.2 + rand() * 0.6) / clouds) * 4;
     const base = 0.14 + 0.34 * rand() ** 1.5;
     const size = 0.8 + rand() * 0.45;
-    const halfWidth = 0.34 * size;
-    const count = 8;
-    const heap: Puff[] = [];
-    for (let p = 0; p < count; p++) {
-      const across = (p / (count - 1)) * 2 - 1;
-      const middle = 1 - across * across;
-      const radius = (0.1 + 0.09 * middle + 0.04 * rand()) * size;
-      const y = base + radius * 0.5 + middle * rand() * 0.16 * size;
-      heap.push({ x: centre + across * halfWidth + (rand() - 0.5) * 0.05, y, radius, base, height: 0, reluctance });
+    // The tallest part leans to one side, so no two clouds are the same heap.
+    const peak = rand() * 0.9 - 0.45;
+    const heap: { x: number; y: number; radius: number }[] = [];
+    const body = 7;
+    for (let p = 0; p < body; p++) {
+      const across = ((p + rand() * 0.6 - 0.3) / (body - 1)) * 2 - 1;
+      const rise = Math.max(0, 1 - ((across - peak) / 1.2) ** 2);
+      const radius = (0.08 + 0.1 * rise + 0.04 * rand()) * size;
+      const x = centre + across * 0.36 * size;
+      const y = base + radius * 0.45 + rise * (0.02 + rand() * 0.07) * size;
+      heap.push({ x, y, radius });
+      // Smaller puffs bubble up along its crest.
+      for (let small = 0; small < 2; small++) {
+        const lean = (rand() - 0.5) * 2.2;
+        const out = radius * (0.6 + rand() * 0.2);
+        heap.push({ x: x + Math.sin(lean) * out, y: y + Math.cos(lean) * out, radius: radius * (0.3 + 0.2 * rise + rand() * 0.2) });
+      }
     }
     const height = Math.max(...heap.map((p) => p.y + p.radius)) - base;
-    for (const puff of heap) puffs.push({ ...puff, height });
+    for (const puff of heap) puffs.push({ ...puff, base, height, reluctance });
   }
-  return puffs;
+  // From the back to the front: higher puffs are behind lower ones, and the clouds that show first are in front.
+  return puffs.sort((a, b) => b.reluctance - a.reluctance || b.y - a.y);
 }
+
+/** How sharply neighbouring puffs join: lower melts them together more. Their light melts three times as far. */
+const JOIN = 13.5;
+/** How far in from a puff's edge its heart is, in picture heights: clouds shrink and swell by this much as the sky changes. */
+const HEART = 0.17;
+/** How strongly a puff's own round light shows against the soft light of the whole cloud (0 to 1). */
+const BILLOW = 0.75;
 
 /**
  * Paints the clouds: red is how deep inside a cloud each spot is (from -1 well
@@ -139,46 +161,66 @@ function placePuffs(rand: () => number): Puff[] {
  */
 export function paintClouds(seed = 187): Uint8Array {
   const { width, height } = PICTURE;
+  const { clamp, smoothstep } = THREE.MathUtils;
   const rand = seededRandom(seed);
   const puffs = placePuffs(rand);
-  const wobbleX = wrappingNoise(rand, 56, 14), wobbleY = wrappingNoise(rand, 56, 14);
-  const broad = wrappingNoise(rand, 40, 30), fine = wrappingNoise(rand, 110, 64);
-  const depth = new Float32Array(width * height).fill(-1);
-  const data = new Uint8Array(width * height * 4);
-  const bent = new Float32Array(width * height * 2);
+  const wobbleX = wrappingNoise(rand, 40, 10), wobbleY = wrappingNoise(rand, 40, 10);
+  const broad = wrappingNoise(rand, 40, 16), fine = wrappingNoise(rand, 120, 44);
+  const size = width * height;
+  const data = new Uint8Array(size * 4);
+  const bentX = new Float32Array(size), bentY = new Float32Array(size);
   for (let row = 0, i = 0; row < height; row++) {
     for (let column = 0; column < width; column++, i++) {
       const u = column / width, v = row / height;
-      // Bend the round puffs a little, so they look dabbed on by hand.
-      bent[i * 2] = (wobbleX(u, v) - 0.5) * 0.09;
-      bent[i * 2 + 1] = (wobbleY(u, v) - 0.5) * 0.07;
-      data[i * 4 + 2] = 255 * (broad(u, v) * 0.55 + fine(u, v) * 0.45);
+      const wide = broad(u, v), thin = fine(u, v);
+      // Bend the round puffs, so they look dabbed on by hand.
+      bentX[i] = (wobbleX(u, v) - 0.5) * 0.08 + (thin - 0.5) * 0.02;
+      bentY[i] = (wobbleY(u, v) - 0.5) * 0.06 + (wide - 0.5) * 0.03;
+      data[i * 4 + 2] = 255 * (wide * 0.55 + thin * 0.45);
       data[i * 4 + 3] = 255;
     }
   }
+  // Every puff counts toward the spots around it, the nearest most, so puffs melt into each other without a crease.
+  const total = new Float32Array(size).fill(Math.exp(-JOIN));
+  const lightTotal = new Float32Array(size).fill(Math.exp(-JOIN / 3));
+  const softLight = new Float32Array(size).fill(0.4 * Math.exp(-JOIN / 3));
+  // On top of that each puff is dabbed over the ones behind it: a lit crown with a soft, curved edge.
+  const billow = new Float32Array(size), dabbed = new Float32Array(size);
   for (const { x, y, radius, base, height: tall, reluctance } of puffs) {
     // As far out as the puff can still count for something, plus the bend.
-    const reach = radius * (2 - reluctance) + 0.05;
+    const reach = radius + HEART * Math.max(0, 1 - reluctance) + 0.06;
     const firstRow = Math.max(0, Math.floor((y - reach) * height)), lastRow = Math.min(height - 1, Math.ceil((y + reach) * height));
     const firstColumn = Math.floor((x - reach) * height), lastColumn = Math.ceil((x + reach) * height);
     for (let row = firstRow; row <= lastRow; row++) {
       for (let c = firstColumn; c <= lastColumn; c++) {
         const i = row * width + ((c + width) % width);
-        const dx = c / height + bent[i * 2] - x, above = row / height + bent[i * 2 + 1];
+        const dx = c / height + bentX[i] - x, above = row / height + bentY[i];
         const dy = above - y;
-        const inside = Math.min(1 - Math.sqrt(dx * dx + dy * dy) / radius, (above - base) / 0.12) - reluctance;
-        if (inside <= depth[i]) continue;
-        depth[i] = inside;
-        const lit = 0.12 + 0.3 * (dy / radius) + 0.7 * ((above - base) / tall);
-        data[i * 4 + 1] = 255 * THREE.MathUtils.clamp(lit, 0, 1);
+        const out = Math.sqrt(dx * dx + dy * dy);
+        const up = clamp((above - base) / tall, 0, 1);
+        const inside = Math.min(1, (radius - out) / HEART, (above - base) / 0.09) - reluctance;
+        if (inside > -1) {
+          const weight = Math.exp((JOIN / 3) * inside);
+          total[i] += weight * weight * weight;
+          lightTotal[i] += weight;
+          softLight[i] += weight * (0.1 + 0.9 * up);
+        }
+        if (out >= radius) continue;
+        const over = smoothstep(radius - out, 0, 0.03 + 0.25 * radius);
+        billow[i] += (0.2 + 0.45 * (dy / radius) + 0.5 * up - billow[i]) * over;
+        dabbed[i] += (1 - dabbed[i]) * over;
       }
     }
   }
-  for (let i = 0; i < depth.length; i++) {
+  for (let i = 0; i < size; i++) {
     // Nothing reaches the picture's top or bottom edge, so no cloud is ever cut off straight.
     const v = Math.floor(i / width) / (height - 1);
-    const edge = 1 - THREE.MathUtils.smoothstep(v, 0, 0.1) * (1 - THREE.MathUtils.smoothstep(v, 0.8, 1));
-    data[i * 4] = 255 * THREE.MathUtils.clamp((depth[i] - edge * 2) * 0.5 + 0.5, 0, 1);
+    const edge = 1 - smoothstep(v, 0, 0.1) * (1 - smoothstep(v, 0.8, 1));
+    const depth = Math.log(total[i]) / JOIN;
+    data[i * 4] = 255 * clamp((depth - edge * 2) * 0.5 + 0.5, 0, 1);
+    const soft = softLight[i] / lightTotal[i];
+    // billow is already faded by dabbed, so this blends from the soft light to the puffs' own.
+    data[i * 4 + 1] = 255 * clamp(soft * (1 - dabbed[i] * BILLOW) + billow[i] * BILLOW, 0, 1);
   }
   return data;
 }
@@ -209,15 +251,14 @@ uniform vec4 uCloudFar;
 uniform vec3 uCloudLight;
 uniform vec3 uCloudShade;
 uniform float uCloudThreshold;
+uniform float uCloudEdge;
 uniform float uCloudOpacity;
 uniform float uCloudSunGlow;
 uniform vec3 uCloudSun;
-vec4 cloudLayer(vec2 at, float glow) {
-  vec3 paint = texture2D(uClouds, at).rgb;
-  float stroke = paint.b - 0.5;
+vec4 cloudLayer(vec3 paint, float stroke, float glow) {
   // The strokes fray the edges and streak the light across the puffs.
-  float cover = smoothstep(uCloudThreshold, uCloudThreshold + 0.16, paint.r * 2.0 - 1.0 + stroke * 0.3);
-  float lit = smoothstep(0.1, 0.8, paint.g + stroke * 0.35 + glow * 0.3);
+  float cover = smoothstep(uCloudThreshold, uCloudThreshold + uCloudEdge, paint.r * 2.0 - 1.0 + stroke * 0.25);
+  float lit = smoothstep(0.05, 0.9, paint.g + stroke * 0.3 + glow * 0.3);
   return vec4(mix(uCloudShade, uCloudLight, lit), cover);
 }
 vec3 withClouds(vec3 sky, vec3 horizon, vec2 dome, vec3 direction) {
@@ -226,8 +267,13 @@ vec3 withClouds(vec3 sky, vec3 horizon, vec2 dome, vec3 direction) {
   float glow = pow(max(dot(direction, uCloudSun), 0.0), 6.0) * uCloudSunGlow;
   // Clouds sink into the haze near the horizon.
   float clear = smoothstep(0.01, 0.12, direction.y);
-  vec4 far = cloudLayer(dome * uCloudFar.xy + uCloudFar.zw, glow);
-  vec4 near = cloudLayer(dome * uCloudNear.xy + uCloudNear.zw, glow);
+  vec3 farPaint = texture2D(uClouds, dome * uCloudFar.xy + uCloudFar.zw).rgb;
+  vec4 far = cloudLayer(farPaint, farPaint.b - 0.5, glow);
+  // The big clouds are drawn several times larger than they were painted, so they get finer strokes on top.
+  vec2 at = dome * uCloudNear.xy + uCloudNear.zw;
+  vec3 nearPaint = texture2D(uClouds, at).rgb;
+  float fine = texture2D(uClouds, fract(at * vec2(3.0))).b;
+  vec4 near = cloudLayer(nearPaint, nearPaint.b * 0.7 + fine * 0.45 - 0.575, glow);
   // The small clouds are further off, so they are paler.
   sky = mix(sky, mix(horizon, far.rgb, 0.45 + 0.35 * clear), far.a * clear * uCloudOpacity * 0.85);
   return mix(sky, mix(horizon, near.rgb, 0.4 + 0.6 * clear), near.a * clear * uCloudOpacity);
@@ -247,6 +293,7 @@ export class PaintedClouds {
     uCloudLight: { value: this.look.light },
     uCloudShade: { value: this.look.shade },
     uCloudThreshold: { value: this.look.threshold },
+    uCloudEdge: { value: this.look.edge },
     uCloudOpacity: { value: 0 },
     uCloudSunGlow: { value: 0 },
     uCloudSun: { value: new THREE.Vector3(0, 1, 0) },
@@ -256,6 +303,7 @@ export class PaintedClouds {
   update(now: SkyNow, sunDirection: THREE.Vector3): void {
     cloudLook(now, this.look);
     this.uniforms.uCloudThreshold.value = this.look.threshold;
+    this.uniforms.uCloudEdge.value = this.look.edge;
     this.uniforms.uCloudOpacity.value = this.look.opacity;
     this.uniforms.uCloudSunGlow.value = this.look.sunGlow;
     this.uniforms.uCloudSun.value.copy(sunDirection);

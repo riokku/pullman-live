@@ -18,7 +18,7 @@ describe('painted clouds', () => {
   it('shows a few clouds when clear, more when partly cloudy and most when overcast', () => {
     const [clear, partly, mostly, overcast] = [0, 0.45, 0.75, 1].map((cloudiness) => covered(look({ cloudiness }).threshold));
     expect(clear).toBeGreaterThan(0.01);
-    expect(clear).toBeLessThan(0.15);
+    expect(clear).toBeLessThan(0.2);
     expect(partly).toBeGreaterThan(clear * 1.5);
     expect(mostly).toBeGreaterThan(partly);
     expect(overcast).toBeGreaterThan(0.5);
@@ -61,6 +61,21 @@ describe('painted clouds', () => {
     let biggest = 0;
     for (let y = 0; y < height; y++) biggest = Math.max(biggest, Math.abs(picture[y * width * 4] - picture[(y * width + width - 1) * 4]));
     expect(biggest).toBeLessThan(40);
+  });
+
+  it('has no hard creases or straight-edged gaps: depth and light change gradually from spot to spot', () => {
+    const { width, height } = PICTURE;
+    const shows = (look({ cloudiness: 1 }).threshold * 0.5 + 0.5) * 255;
+    let steepest = 0;
+    for (let y = 0; y < height; y++) {
+      for (let x = 1; x < width; x++) {
+        const i = (y * width + x) * 4;
+        // Spots too far outside every cloud to show, even when overcast, don't matter.
+        if (Math.min(picture[i], picture[i - 4]) < shows) continue;
+        steepest = Math.max(steepest, Math.abs(picture[i] - picture[i - 4]), Math.abs(picture[i + 1] - picture[i - 3]));
+      }
+    }
+    expect(steepest).toBeLessThan(32);
   });
 
   it('drifts very slowly, the small far clouds slowest', () => {
