@@ -80,6 +80,7 @@ as an app that opens without a connection.
   Trees have full, clumpy crowns of rounded leaf masses, lighter on top and cooler underneath, on trunks that flare into roots; drooping skirts for the spruces and tufted tops for the ponderosa pines (see `docs/decisions/0014-storybook-trees.md`).
   Near the camera the trees are covered in painted leaves, bursts of needles on the ponderosa pines, and tiers of drooping boughs on the spruces (see `docs/decisions/0173-leafy-trees.md`).
   The bushes and hedges near the camera have painted leaves too, with small, close ones on the evergreens (see `docs/decisions/0177-leafy-bushes.md`).
+  The willow brush by the river and creeks has narrow, arching sprays of leaves near the camera and bare red-brown stems in winter, and the Riverwalk's boulders are broken blocks of basalt with moss on top (see `docs/decisions/0186-willow-brush.md`).
   The grass is painted too: broad lighter and darker patches, brush strokes (finer up close), little clusters of clover and, in spring and summer, drifts of tiny white daisies and yellow buttercups (see `docs/decisions/0059-painted-grass.md`).
   Near the camera, tufts of grass stand up from the lawns and sway in the wind, in the lawn's own colours through the seasons, until snow buries them (see `docs/decisions/0178-grass-tufts.md`).
   Near the camera, houses have solid woodwork: window frames with glazing bars, panelled front doors, corner boards and gable timbers (see `docs/decisions/0181-house-woodwork.md`).

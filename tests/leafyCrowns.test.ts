@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { leafyCrown, paintCover, paintSprays, withoutSprays } from '../src/leafyCrowns';
+import { leafyBush, leafyCrown, paintCover, paintSprays, withoutSprays } from '../src/leafyCrowns';
+import { brushShape } from '../src/water';
 import { TREE_KINDS } from '../src/treeKinds';
 import { TREE_MODELS_URL, treeShapes, type TreeModels } from '../src/treeModels';
 
@@ -94,9 +95,32 @@ describe('leafy crowns near the camera', () => {
   });
 });
 
+describe('sprays of willow on the bank brush', () => {
+  const full = leafyBush('willow', brushShape(), 1);
+
+  it('leave the brush itself as cheap as it was, and are fewer on phones', () => {
+    expect(triangles(full.body)).toBe(60);
+    expect(triangles(full.sprays)).toBeLessThanOrEqual(110);
+    expect(triangles(leafyBush('willow', brushShape(), 0.5).sprays)).toBeLessThan(triangles(full.sprays) * 0.6);
+  });
+
+  it('stand up from it, pale at the tips, and shrink back into it', () => {
+    const p = full.sprays.getAttribute('position'), out = full.sprays.getAttribute('sprayOut'), c = full.sprays.getAttribute('color');
+    for (let i = 0; i < p.count; i += 6) {
+      // The first corner is at the foot, the last at the tip above it.
+      const tall = Math.hypot(p.getX(i + 5) - p.getX(i), p.getY(i + 5) - p.getY(i), p.getZ(i + 5) - p.getZ(i));
+      expect((p.getY(i + 5) - p.getY(i)) / tall).toBeGreaterThan(0.6);
+      expect(c.getY(i + 5)).toBeGreaterThan(c.getY(i));
+      const root = new THREE.Vector3(p.getX(i) - out.getX(i), p.getY(i) - out.getY(i), p.getZ(i) - out.getZ(i));
+      for (let j = 1; j < 6; j++) expect(p.getY(i + j) - out.getY(i + j)).toBeCloseTo(root.y, 4);
+      expect(root.length()).toBeLessThan(0.85);
+    }
+  });
+});
+
 describe('the painted leaves', () => {
   it('leaves every spray an empty border, so its square edge never shows', () => {
-    const data = paintSprays(), width = 384;
+    const data = paintSprays(), width = 512;
     for (let i = 0; i < width; i++) {
       expect(data[i * 2 + 1]).toBeLessThan(128);
       expect(data[(127 * width + i) * 2 + 1]).toBeLessThan(128);

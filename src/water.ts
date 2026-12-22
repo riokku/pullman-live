@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import type { FlatPoints, MapBuilding, MapData, MapRoad, MapWaterway } from './data';
+import { bareShrub } from './bareBranches';
+import { bareBranchesFor, bareCrowns, isBare } from './bareTrees';
 import { DETAIL_TIME } from './details';
+import { leafyBush, paintedSprays, withoutSprays } from './leafyCrowns';
 import { PALETTE } from './palette';
 import { seededRandom } from './random';
 import { densify } from './ribbons';
@@ -10,6 +13,7 @@ import { paintedFinish } from './storybook';
 import type { Terrain } from './terrain';
 import { inTileOrder } from './townTiles';
 import { WATER_LIGHT, WATER_LIGHT_GLSL } from './waterLight';
+import { SNOW_WHITE } from './winterPaving';
 
 /**
  * The South Fork of the Palouse River, its creeks and the ponds, matched to
@@ -46,6 +50,14 @@ export const BRUSH_COLOURS: Record<Season, string[]> = {
 };
 /** Basalt boulders, dark grey-brown. */
 const BOULDER_COLOURS = ['#5f5b56', '#6c665e', '#55534f', '#736b62'];
+/** Moss on the boulders' tops. */
+const MOSS = '#5e6e3c';
+/** Bare brush fades to a haze of its outline from this far off (m), fullest from this far on: farther than the bushes in yards, as it's bigger. */
+const BRUSH_HAZE = { from: 50, full: 200 };
+/** How a bare bush (a unit tall and a unit out) is sized to a clump of brush: narrower, so its stems stand up like willow's. */
+const BARE_BRUSH = { across: 0.66, tall: 0.88 };
+/** Willow grows as many thin whips: this many stems to a clump, this thick against a yard bush's. */
+const WHIPS = { stems: 15, thin: 0.45 };
 
 /** One clump of brush or one boulder: where, how big (m across) and a random shade and turn. */
 export interface BankSpot { x: number; z: number; size: number; shade: number; turn: number }
@@ -391,7 +403,8 @@ totalEmissiveRadiance += waterSheenAdd;`);
 /**
  * A clump of willow brush, about 1.2 m across: three rounded masses of leaves
  * sitting on the ground, painted lighter on top and cooler underneath (the
- * seasons colour it, as they do the trees).
+ * seasons colour it, as they do the trees). Near the camera sprays of willow
+ * leaves stand up from it (decision 0186).
  */
 export function brushShape(): THREE.BufferGeometry {
   const a = new THREE.IcosahedronGeometry(0.5, 0).scale(1, 0.8, 1).translate(0, 0.34, 0);
@@ -400,10 +413,97 @@ export function brushShape(): THREE.BufferGeometry {
   return paintLight(mergeAll([a, b, c]), { top: [1, 0.98, 0.9], side: [0.84, 0.86, 0.86], under: [0.58, 0.64, 0.76] });
 }
 
-/** A basalt boulder about 1 m across, a little sunk into the ground: light on top, with a touch of moss, dark and cool beneath. */
-export function boulderShape(): THREE.BufferGeometry {
-  const rock = new THREE.DodecahedronGeometry(0.5, 0).scale(1.1, 0.62, 0.9).translate(0, 0.12, 0);
-  return paintLight(mergeAll([rock]), { top: [1.12, 1.16, 0.98], side: [0.92, 0.92, 0.94], under: [0.62, 0.66, 0.78] });
+/** The outline of bare brush, in a bare bush's own space. */
+function brushHull(): THREE.BufferGeometry {
+  return paintLight(new THREE.IcosahedronGeometry(0.8, 0).scale(1, 0.62, 1).translate(0, 0.45, 0), { top: [1, 1, 1], side: [0.86, 0.86, 0.88], under: [0.6, 0.62, 0.7] });
+}
+
+/** Bare brush a long way off, where its stems are too thin to see: only the haze (decision 0185). */
+export function farBareBrush(): THREE.BufferGeometry {
+  const haze = withoutSprays(brushHull().scale(BARE_BRUSH.across, BARE_BRUSH.tall, BARE_BRUSH.across)), corners = haze.getAttribute('position').count;
+  haze.setAttribute('bareHaze', new THREE.Float32BufferAttribute(new Float32Array(corners).fill(1), 1));
+  haze.setAttribute('bareGirth', new THREE.Float32BufferAttribute(new Float32Array(corners * 3), 3));
+  return haze;
+}
+
+/** The brush in winter: bare upright stems, with its outline as a faint haze from afar (decision 0130). */
+export function bareBrushShape(): THREE.BufferGeometry {
+  return withoutSprays(bareShrub(brushHull(), WHIPS.stems, WHIPS.thin).scale(BARE_BRUSH.across, BARE_BRUSH.tall, BARE_BRUSH.across));
+}
+
+/** One broken-off block of basalt: where it stands, how far out and how tall it is, and how many sides it has. */
+interface Block { x: number; z: number; reach: number; tall: number; sides: number }
+/** The boulders' shapes, about 1 m across: basalt cracks into many-sided columns, so each is a stump or two of them. */
+const BOULDERS: readonly Block[][] = [
+  [{ x: -0.1, z: 0, reach: 0.46, tall: 0.48, sides: 6 }, { x: 0.38, z: 0.14, reach: 0.27, tall: 0.26, sides: 5 }],
+  [{ x: 0, z: 0, reach: 0.54, tall: 0.4, sides: 7 }],
+  [{ x: -0.2, z: -0.04, reach: 0.34, tall: 0.54, sides: 5 }, { x: 0.26, z: 0.08, reach: 0.34, tall: 0.36, sides: 5 }],
+];
+export const BOULDER_SHAPES = BOULDERS.length;
+/** How far the boulders reach into the ground, so none floats on a sloping bank (share of their size). */
+const BOULDER_FOOT = 0.28;
+
+/** A basalt boulder about 1 m across, sunk into the ground: light on top, each face its own shade, dark and cool at its foot. It has no underside. */
+export function boulderShape(variant = 0): THREE.BufferGeometry {
+  const rand = seededRandom(53 + variant);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(BOULDERS[variant].flatMap((block) => basaltBlock(block, rand)), 3));
+  geometry.computeVertexNormals();
+  paintLight(geometry, { top: [1.16, 1.12, 1.02], side: [0.9, 0.9, 0.93], under: [0.62, 0.66, 0.78] });
+  const p = geometry.getAttribute('position'), c = geometry.getAttribute('color');
+  for (let i = 0; i < p.count; i += 3) {
+    const face = 0.88 + rand() * 0.24;
+    for (let j = i; j < i + 3; j++) {
+      const damp = 1 - THREE.MathUtils.smoothstep(p.getY(j), -0.05, 0.3);
+      c.setXYZ(j, c.getX(j) * face * (1 - 0.42 * damp), c.getY(j) * face * (1 - 0.38 * damp), c.getZ(j) * face * (1 - 0.26 * damp));
+    }
+  }
+  return geometry;
+}
+
+/** The corners of a block's triangles: uneven upright sides, a chipped edge, and a flat top broken off at a slant. */
+function basaltBlock({ x, z, reach, tall, sides }: Block, rand: () => number): number[] {
+  const slant = rand() * Math.PI * 2, steep = 0.08 + rand() * 0.14;
+  const leanX = (rand() - 0.5) * 0.3, leanZ = (rand() - 0.5) * 0.3;
+  const corners = Array.from({ length: sides }, (_, k) => {
+    const angle = ((k + (rand() - 0.5) * 0.55) / sides) * Math.PI * 2, r = reach * (0.86 + rand() * 0.28);
+    const top = tall * (1 + steep * Math.cos(angle - slant)), chip = 0.62 + rand() * 0.24, inset = 0.7 + rand() * 0.16;
+    const at = (share: number, y: number) => new THREE.Vector3(x + Math.cos(angle) * r * share + leanX * y, y, z + Math.sin(angle) * r * share + leanZ * y);
+    return [at(1.04, -BOULDER_FOOT), at(1, top * chip), at(inset, top)];
+  });
+  const out: number[] = [];
+  const face = (...points: THREE.Vector3[]) => { for (const p of points) out.push(p.x, p.y, p.z); };
+  corners.forEach((a, k) => {
+    const b = corners[(k + 1) % sides];
+    for (const ring of [0, 1]) {
+      face(a[ring], a[ring + 1], b[ring + 1]);
+      face(a[ring], b[ring + 1], b[ring]);
+    }
+    if (k > 0 && k < sides - 1) face(corners[0][2], b[2], a[2]);
+  });
+  return out;
+}
+
+/** Painted basalt, with ragged patches of moss on what faces the sky, and snow lying there when it snows. */
+function boulderMaterial(): THREE.MeshLambertMaterial {
+  const material = new THREE.MeshLambertMaterial({ flatShading: true, vertexColors: true });
+  paintedFinish(material);
+  const moss = new THREE.Color(MOSS).toArray().map((v) => v.toFixed(3)).join(', ');
+  // (Uses the painted finish's place on the map and its noise.)
+  patchShader(material, 'mossy-basalt', (shader) => {
+    shader.uniforms.uRockSnow = SNOW_UNIFORM;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', `uniform float uRockSnow;
+void main() {
+  // How much this face looks at the sky, with a ragged edge to whatever lies on it.
+  float rockUp = normalize(cross(dFdx(vStoryWorld), dFdy(vStoryWorld))).y;
+  float rockPatch = storyNoise(vStoryWorld.xz * 3.1 + vStoryWorld.y * 2.3) * 0.65 + storyNoise(vStoryWorld.xz * 9.0 + 5.0) * 0.35;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${moss}) * (0.7 + 0.6 * rockPatch), 0.85 * smoothstep(0.75, 1.0, rockUp + (rockPatch - 0.5) * 1.1));`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_WHITE}, 0.95 * uRockSnow * smoothstep(0.4, 0.6, rockUp + (rockPatch - 0.5) * 0.4));`);
+  });
+  return material;
 }
 
 /** Paints each face by which way it looks: `top` facing up, `side` level, `under` facing down. */
@@ -436,9 +536,7 @@ function mergeAll(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
 }
 
 /** Instanced clumps (brush or boulders) at their spots, standing on the ground. */
-function plantSpots(shape: THREE.BufferGeometry, spots: readonly BankSpot[], terrain: Terrain, colours: readonly string[], name: string): THREE.InstancedMesh {
-  const material = new THREE.MeshLambertMaterial({ flatShading: true, vertexColors: true });
-  paintedFinish(material);
+function plantSpots(shape: THREE.BufferGeometry, material: THREE.Material, spots: readonly BankSpot[], terrain: Terrain, colours: readonly string[], name: string): THREE.InstancedMesh {
   const mesh = new THREE.InstancedMesh(shape, material, spots.length);
   mesh.name = name;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), colour = new THREE.Color();
@@ -461,32 +559,66 @@ export interface BankPlants {
   shades: number[];
   matrices: Float32Array;
   colours: Record<Season, string[]>;
+  /** Its shape for blocks of the town a long way off (see `TownTiles`). */
+  far: () => THREE.BufferGeometry;
 }
 
 export interface Waterways {
   group: THREE.Group;
   /** the willow brush, for the seasons to colour */
   brush: BankPlants;
+  /** the sprays of willow leaves that stand on the brush near the camera (see `BushFoliage`) */
+  brushSprays: { shape: THREE.BufferGeometry; material: THREE.Material };
 }
 
-/** Builds the water, the brush along the banks and the Riverwalk's boulders. `maxBrush` limits the brush on slower devices. */
-export function buildWaterways(map: MapData, terrain: Terrain, maxBrush: number): Waterways {
+/**
+ * The willow brush: painted leaves over its plain body, sprays that stand on it near the camera, and bare
+ * stems in winter. `foliage` (0 to 1) is how many sprays it has.
+ */
+function plantBrush(spots: readonly BankSpot[], terrain: Terrain, foliage: number): { mesh: THREE.InstancedMesh; body: THREE.BufferGeometry; sprays: Waterways['brushSprays'] } {
+  const bodyMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const spraysMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
+  for (const material of [bodyMaterial, spraysMaterial]) {
+    paintedFinish(material);
+    paintedSprays(material, 'bush');
+  }
+  bareCrowns(bodyMaterial, BRUSH_HAZE);
+  const { body, sprays } = leafyBush('willow', brushShape(), foliage), bare = bareBrushShape();
+  // The bare branches' shader reads these from both shapes: none of the leafy one is haze, and stems keep the thickness they're built with.
+  const corners = body.getAttribute('position').count;
+  body.setAttribute('bareHaze', new THREE.Float32BufferAttribute(new Float32Array(corners), 1));
+  for (const shape of [body, bare]) shape.setAttribute('bareGirth', new THREE.Float32BufferAttribute(new Float32Array(shape.getAttribute('position').count * 3), 3));
+  const mesh = plantSpots(body, bodyMaterial, spots, terrain, BRUSH_COLOURS.summer, 'bank-brush');
+  bareBranchesFor(mesh, bare);
+  return { mesh, body, sprays: { shape: sprays, material: spraysMaterial } };
+}
+
+/**
+ * Builds the water, the brush along the banks and the Riverwalk's boulders. `maxBrush` limits the brush on
+ * slower devices, and `foliage` (0 to 1) is how thickly it's covered in leaves near the camera.
+ */
+export function buildWaterways(map: MapData, terrain: Terrain, maxBrush: number, foliage = 1): Waterways {
   const surface = new WaterSurface(terrain);
   for (const river of map.waterways) if (!river.d) surface.addStream(river.p, river.w * WATER_SHARE);
   for (const area of map.areas) if (area.k === 'water') surface.addPond(area.p);
 
   const spots = inTileOrder(evenlyThinned(bankBrush(map), maxBrush));
-  const brush = plantSpots(brushShape(), spots, terrain, BRUSH_COLOURS.summer, 'bank-brush');
-  const boulders = plantSpots(boulderShape(), riverwalkBoulders(map), terrain, BOULDER_COLOURS, 'riverwalk-boulders');
+  const { mesh: brush, body, sprays } = plantBrush(spots, terrain, foliage);
+  const rocks = riverwalkBoulders(map), rock = boulderMaterial();
+  const boulders = BOULDERS.map((_, variant) =>
+    plantSpots(boulderShape(variant), rock, rocks.filter((_, i) => i % BOULDER_SHAPES === variant), terrain, BOULDER_COLOURS, 'riverwalk-boulders'));
 
+  const farBare = farBareBrush();
   const group = new THREE.Group();
   group.name = 'waterways';
-  group.add(surface.build(), brush, boulders);
+  group.add(surface.build(), brush, ...boulders);
   return {
     group,
     brush: {
       leafy: true, crowns: brush, spots, shades: spots.map((s) => s.shade),
       matrices: new Float32Array(brush.instanceMatrix.array), colours: BRUSH_COLOURS,
+      far: () => (isBare() ? farBare : body),
     },
+    brushSprays: sprays,
   };
 }

@@ -232,7 +232,7 @@ async function start(): Promise<void> {
   const countryside = terrain.buildApron(PALETTE.countryside);
   scene.add(terrainMesh, countryside);
   // The river, creeks and ponds, with willow brush along the banks.
-  const water = buildWaterways(map, terrain, QUALITY.brush);
+  const water = buildWaterways(map, terrain, QUALITY.brush, QUALITY.foliage);
   lay(water.group);
   // The bushes and hedges the survey found in yards, parks and along the draws.
   // (Not those in a playground, which are its play equipment, or on a swimming pool's deck.)
@@ -263,12 +263,14 @@ async function start(): Promise<void> {
   const clearOfGates = clearOfBarriers(gates.circles);
   const bushes = plantBushes(bushSpots(bushData, (x, z) => terrain.heightAt(x, z))
     .filter((b) => !inPlayground(b.x, b.z) && !onPoolDeck(b.x, b.z) && clearOfHydrantsAndBoxes(b.x, b.z, b.radius) && clearOfGates(b.x, b.z, b.radius) && !inDogPark(b.x, b.z, map.dogParks ?? []) && [...fountainSpots, ...picnicSpots, ...dogParkAndBenchSpots].every((f) => Math.hypot(f.x - b.x, f.z - b.z) > f.r + b.radius + 0.3) && clearOfArt(b.x, b.z, b.radius)), ground, QUALITY.bushes, QUALITY.foliage);
+  // The willow brush by the water gets its leaves near the camera along with the bushes.
+  bushes.foliage.cover(water.brush.crowns, water.brushSprays.shape, water.brushSprays.material, true);
   scene.add(bushes.group, bushes.foliage.group);
   // All of them drawn a block at a time, so those out of view are skipped.
   const townTiles = new TownTiles();
   for (const { crowns, trunks, spots } of forest.kinds) for (const mesh of [crowns, trunks]) townTiles.add(mesh, spots);
   for (const { crowns, spots, far } of bushes.kinds) townTiles.add(crowns, spots, far);
-  townTiles.add(water.brush.crowns, water.brush.spots);
+  townTiles.add(water.brush.crowns, water.brush.spots, water.brush.far);
   scene.add(townTiles.group);
   const seasons = new Seasons([...forest.kinds, water.brush, ...bushes.kinds], terrainMesh.material as THREE.MeshLambertMaterial, countryside.material as THREE.MeshLambertMaterial);
   seasons.apply(seasonFor(new Date()), false);
