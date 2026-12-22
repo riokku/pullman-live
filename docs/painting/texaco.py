@@ -1,14 +1,16 @@
 # Builds the pump canopy of the Texaco station on South Grand Avenue for Pullman Live
-# (decision 0154): its true shape, painted in the storybook style. Its shop is jins_mart.py.
+# (decision 0154): its true shape, matched to street-level notes and painted in the storybook style.
+# Its shop is jins_mart.py.
 #
 # Its outline is OpenStreetMap's (the building the map names Texaco): the canopy's roof, about
-# 10 m by 6.4 m, turned about 60 degrees to the map, in front of the shop. The aerial view shows its
-# white top with a grid of panels. No photo of it could be fetched from the sites this project can
-# reach, so the colours, the pumps and the sign are estimates, as decision 0154 says:
-#   - a flat canopy on four square columns, white on top, with a red fascia band and a thin dark
-#     stripe, TEXACO in white letters on its two long faces, lit after dark;
+# 10 m by 6.4 m, turned about 60 degrees to the map, in front of the shop. Written notes taken by
+# hand from Street View pictures of July 2025 describe it, and it builds:
+#   - a flat canopy on four square columns, white on top, with a black fascia and a red band along
+#     its foot fading from dark red to bright red, and a white disc with TEXACO at a corner of each
+#     long face (the brand's star isn't copied), lit after dark;
 #   - a white underside with square lights that glow at night;
-#   - two concrete pump islands under it, each with two pumps.
+#   - two concrete pump islands under it, each with two red and white pumps;
+#   - the slim pole sign by the road, with TEXACO on top and the prices in green and red.
 #
 # 1 unit = 1 m, origin at the outline's centre, +X east, +Y north, Z = 0 at the lowest ground under
 # the outline's corners (where the map seats it). It is built in its own frame (u along its length
@@ -54,16 +56,25 @@ def ground_l(u, v):
 GLASS = (0.06, 0.16, 0.2)
 MATS = {  # key: (tile, colour)
     'top': ('flat_roof', (0.82, 0.82, 0.8)),          # the white top
-    'fascia': ('trim', (0.55, 0.03, 0.02)),           # the red fascia band
-    'stripe': ('trim', (0.05, 0.05, 0.06)),
+    'fascia': ('trim', (0.03, 0.03, 0.035)),          # the black fascia
+    'red0': ('trim', (0.22, 0.02, 0.02)),             # its red band, fading from dark red...
+    'red1': ('trim', (0.36, 0.03, 0.02)),
+    'red2': ('trim', (0.52, 0.04, 0.03)),
+    'red3': ('trim', (0.7, 0.05, 0.03)),
+    'red4': ('trim', (0.86, 0.07, 0.04)),             # ...to bright red
+    'disc': ('lamp', (1.0, 1.0, 1.0)),                # the white disc at the corner, lit after dark
+    'letters_red': ('trim', (0.75, 0.04, 0.03)),
     'soffit': ('trim', (0.85, 0.85, 0.83)),
     'column': ('trim', (0.8, 0.8, 0.78)),
     'island': ('stone', (0.6, 0.59, 0.55)),
-    'pump': ('trim', (0.85, 0.85, 0.83)),
-    'pump_red': ('trim', (0.55, 0.03, 0.02)),
+    'pump': ('trim', (0.85, 0.85, 0.83)),             # the red and white pumps
+    'pump_red': ('trim', (0.7, 0.05, 0.03)),
     'screen': ('glass', (0.03, 0.05, 0.06)),
+    'pole': ('trim', (0.08, 0.08, 0.09)),             # the pole sign's slim dark column
+    'panel': ('trim', (0.04, 0.04, 0.05)),            # its dark price panel
+    'green_lit': ('lamp', (0.2, 0.95, 0.3)),          # the prices, in green and red digits
+    'red_lit': ('lamp', (1.0, 0.15, 0.1)),
     'lamp': ('lamp', (1.0, 0.95, 0.82)),
-    'letters_lit': ('lamp', (1.0, 1.0, 1.0)),
 }
 # ---- the mesh builder (in the hall's own frame) -------------------------------------------
 class Mesh:
@@ -234,6 +245,14 @@ def door(side, s0, s1, mat, glazed=False):
 
 # ---- the lettering: square block capitals ---------------------------------------------------
 FONT = {
+    '0': ['.XXX.', 'X...X', 'X..XX', 'X.X.X', 'XX..X', 'X...X', '.XXX.'],
+    '1': ['..X..', '.XX..', '..X..', '..X..', '..X..', '..X..', '.XXX.'],
+    '3': ['XXXX.', '....X', '....X', '.XXX.', '....X', '....X', 'XXXX.'],
+    '4': ['...X.', '..XX.', '.X.X.', 'X..X.', 'XXXXX', '...X.', '...X.'],
+    '8': ['.XXX.', 'X...X', 'X...X', '.XXX.', 'X...X', 'X...X', '.XXX.'],
+    '9': ['.XXX.', 'X...X', 'X...X', '.XXXX', '....X', '....X', '.XXX.'],
+    '.': ['.....', '.....', '.....', '.....', '.....', '.....', '..X..'],
+    'X': ['X...X', 'X...X', '.X.X.', '..X..', '.X.X.', 'X...X', 'X...X'],
     'B': ['XXXX.', 'X...X', 'X...X', 'XXXX.', 'X...X', 'X...X', 'XXXX.'],
     'F': ['XXXXX', 'X....', 'X....', 'XXXX.', 'X....', 'X....', 'X....'],
     'K': ['X...X', 'X..X.', 'X.X..', 'XX...', 'X.X..', 'X..X.', 'X...X'],
@@ -327,15 +346,23 @@ CZ = GZ + 4.4             # the canopy's underside
 FZ = CZ + 0.9             # its top
 ZB = -3.0
 # ---- 2. the canopy --------------------------------------------------------------------------------
+def disc(side, s, z, r, out, mat, k=12):
+    """A flat disc on a face."""
+    M.poly([(*side.at(s + r * math.cos(2 * math.pi * i / k), out), z + r * math.sin(2 * math.pi * i / k)) for i in range(k)], mat)
+
+
 M.box(U0, U1, V0, V1, CZ, FZ, 'fascia', skip=('B', 'T'))
 M.poly([(U0, V0, FZ), (U1, V0, FZ), (U1, V1, FZ), (U0, V1, FZ)], 'top')
 M.poly([(U0, V1, CZ), (U1, V1, CZ), (U1, V0, CZ), (U0, V0, CZ)], 'soffit')
-for (a, b) in (((U0, V0), (U1, V0)), ((U1, V0), (U1, V1)), ((U1, V1), (U0, V1)), ((U0, V1), (U0, V0))):
-    side = Side(a, b)
-    p, q = side.at(0, 0.02), side.at(side.L, 0.02)
-    M.quad((*p, CZ + 0.08), (*q, CZ + 0.08), (*q, CZ + 0.18), (*p, CZ + 0.18), 'stripe')
-for side in (Side((U0, V0), (U1, V0)), Side((U1, V1), (U0, V1))):    # the name on the long faces
-    letters(side, side.L / 2, 0.03, CZ + 0.55, 'TEXACO', 0.075, 'letters_lit')
+SIDES = [Side((U0, V0), (U1, V0)), Side((U1, V0), (U1, V1)), Side((U1, V1), (U0, V1)), Side((U0, V1), (U0, V0))]
+for side in SIDES:                   # the red band along the bottom of the black fascia, fading to bright red
+    n = 5
+    for k in range(n):
+        p, q = side.at(side.L * k / n, 0.02), side.at(side.L * (k + 1) / n, 0.02)
+        M.quad((*p, CZ + 0.08), (*q, CZ + 0.08), (*q, CZ + 0.42), (*p, CZ + 0.42), 'red%d' % k)
+for side in (SIDES[0], SIDES[2]):    # at one corner of each long face, a white disc with the name in red
+    disc(side, side.L - 0.55, CZ + 0.45, 0.42, 0.03, 'disc')
+    letters(side, side.L - 0.55, 0.04, CZ + 0.45, 'TEXACO', 0.02, 'letters_red')
 for u in (-3.0, -1.0, 1.0, 3.0):                                    # the lights underneath
     for v in (-2.4, -0.66, 1.1):
         M.poly([(u - 0.3, v + 0.3, CZ - 0.03), (u + 0.3, v + 0.3, CZ - 0.03),
@@ -355,6 +382,18 @@ for v in (-2.25, 0.95):
             vv = v + f * 0.26
             pts = [(u - 0.22, vv, z0 + 1.0), (u + 0.22, vv, z0 + 1.0), (u + 0.22, vv, z0 + 1.35), (u - 0.22, vv, z0 + 1.35)]
             M.poly(pts if f < 0 else list(reversed(pts)), 'screen')
+# ---- 4. the pole sign by the road: a tall slim column with the white disc on top and the prices --------
+PU, PV = U0 - 1.5, V1 + 5.0
+PG = ground_l(PU, PV)
+M.box(PU - 0.1, PU + 0.1, PV - 0.25, PV + 0.25, PG - 0.5, PG + 2.6, 'pole', skip=('B', 'T'))
+M.box(PU - 0.15, PU + 0.15, PV - 0.75, PV + 0.75, PG + 2.6, PG + 5.0, 'panel', skip=('B',))
+M.box(PU - 0.18, PU + 0.18, PV - 0.8, PV + 0.8, PG + 5.0, PG + 6.6, 'disc', skip=('B',))
+for sg in (-1, 1):                   # both faces, turned to the traffic along the road
+    face = Side((PU + sg * 0.181, PV - sg * 0.8), (PU + sg * 0.181, PV + sg * 0.8))
+    letters(face, 0.8, 0.01, PG + 5.8, 'TEXACO', 0.04, 'letters_red')
+    pface = Side((PU + sg * 0.151, PV - sg * 0.75), (PU + sg * 0.151, PV + sg * 0.75))
+    for z, txt, mat in ((PG + 4.5, '3.89', 'green_lit'), (PG + 3.8, '4.19', 'green_lit'), (PG + 3.1, '4.39', 'red_lit')):
+        letters(pface, 0.75, 0.01, z, txt, 0.05, mat)
 # ---- 4. into a Blender mesh, turned to the map: texture positions and painted light --------
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new('UVMap')
@@ -395,7 +434,7 @@ for i in range(24):
     r = math.sqrt(1 - zc * zc)
     ang = i * 2.39996
     DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 14.0
+HI = 8.0
 
 
 def occlusion(p, n):
