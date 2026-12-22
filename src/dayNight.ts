@@ -74,9 +74,9 @@ uniform float uSnow;
 float windowHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 if (uSnow > 0.0) {
-  // Snow settles on roofs.
+  // Snow settles on roofs, and not on the undersides of eaves and decks.
   vec3 faceNormal = normalize(cross(dFdx(vWorldPos), dFdy(vWorldPos)));
-  if (abs(faceNormal.y) > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.99), uSnow);
+  if (faceNormal.y > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.99), uSnow);
 }
 // Tanks and smokestacks (marked windowless in their landmark models) get no lit windows.
 if (uNight > 0.01 && vWindowless < 0.5) {

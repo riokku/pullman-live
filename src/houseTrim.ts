@@ -27,6 +27,8 @@ export interface HouseTrim {
   centre: [number, number];
   /** `box`: whether it has a window box, planted by houseFlowers.ts. `bars`: how many upright glazing bars (one if not given). */
   windows: (Opening & { shutters: boolean; box?: boolean; bars?: number })[];
+  /** Other boards, such as steps: the top edge from one end to the other, how tall, and how far out from there it starts and stops. */
+  boards?: { from: V3; to: V3; tall: number; nx: number; nz: number; near: number; far: number; colour: RGB }[];
   /** The blocks under a flat-roofed building's cornice, each standing out `out` metres (see shopKit.ts). */
   brackets?: (Opening & { out: number })[];
   /** `hood`: whether there's bare wall above it for a little roof. */
@@ -137,6 +139,7 @@ export function houseBoards(house: HouseTrim, place: PlaceBoard): void {
   const { trim, door } = house, dull = shade(trim, 0.92);
   for (const w of house.windows) windowBoards(place, w, trim, door);
   for (const d of house.doors) doorBoards(place, d, house);
+  for (const b of house.boards ?? []) board(place, b.from, b.to, b.tall, b.nx, b.nz, b.near, b.far, b.colour);
   for (const b of house.brackets ?? []) onOpening(place, b).box(-b.width / 2, b.width / 2, 0, b.height, 0, b.out, trim);
   for (const w of house.walls) {
     const nx = -w.dz, nz = w.dx;

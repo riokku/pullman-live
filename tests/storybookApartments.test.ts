@@ -1,8 +1,10 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { apartmentStoreys, isStorybookApartments } from '../src/buildings';
 import type { MapBuilding } from '../src/data';
 import { buildHouse, frontWall, planRoof, pointInRing, type HouseSite, type Point } from '../src/houseKit';
 import { SWATCH_BASE, SWATCHES } from '../src/paintedSheet';
+import { buildRailings } from '../src/railings';
 
 /** A 40 × 14 m apartment building, anticlockwise seen from above (x east, z south). */
 const BLOCK: Point[] = [[0, 0], [0, 14], [40, 14], [40, 0]];
@@ -132,5 +134,44 @@ describe('storybook apartment buildings', () => {
 
   it('builds an ordinary house exactly as before when it has one floor', () => {
     expect(buildHouse(site({ storeys: 1 }))).toEqual(buildHouse(site({ storeys: undefined })));
+  });
+
+  it('has railings along its walkways and stairs and round its balconies, handed over to be drawn on their own', () => {
+    const { railings } = buildHouse(site());
+    const front = railings!.filter((r) => r.from[2] > 14.5), back = railings!.filter((r) => r.from[2] < 0.01);
+    // Each of the two upper walkways has one either side of the stairs' gap; each of the two flights has one that climbs a floor.
+    expect(front.filter((r) => r.from[1] === r.to[1])).toHaveLength(4);
+    const flights = front.filter((r) => r.to[1] > r.from[1]);
+    expect(flights.map((r) => r.to[1] - r.from[1])).toEqual([expect.closeTo(2.9), expect.closeTo(2.9)]);
+    expect(back.length % 3).toBe(0); // a front and two sides to each balcony
+    expect(back.length).toBeGreaterThan(5);
+  });
+
+  it('has real steps for its stairs, for when the camera is near', () => {
+    const steps = buildHouse(site()).trim!.boards!;
+    expect(steps.length).toBeGreaterThan(25);
+    const tops = steps.map((s) => s.from[1]);
+    expect(Math.max(...tops)).toBeCloseTo(0.25 + 2 * 2.9);
+    for (const s of steps) expect(s.tall).toBeLessThan(0.25);
+  });
+
+  it('has stairs down from a ground-floor walkway where the ground drops away', () => {
+    const mesh = buildHouse(site({ base: -3.6, groundAt: (_x, z) => (z > 14 ? -3 : 0) }));
+    const level = (y: number) => mesh.railings!.filter((r) => r.from[2] > 14.5 && r.from[1] === r.to[1] && Math.abs(r.from[1] - y) < 0.01);
+    for (const y of [0.25, 3.15, 6.05]) expect(level(y)).toHaveLength(2);
+    expect(Math.min(...mesh.railings!.map((r) => r.from[1]))).toBeCloseTo(-3); // the first flight starts on the ground
+    // Not on nearly level ground, nor where the extra flight wouldn't fit along the wall.
+    expect(buildHouse(site({ groundAt: () => -0.2 }))).toEqual(buildHouse(site({ groundAt: undefined })));
+  });
+
+  it('draws the railings a square of the town at a time, and lets taps through', () => {
+    const { railings } = buildHouse(site());
+    const far = railings!.map((r) => ({ ...r, from: [r.from[0] + 1000, r.from[1], r.from[2]] as typeof r.from, to: [r.to[0] + 1000, r.to[1], r.to[2]] as typeof r.to }));
+    const near = buildRailings(railings!), both = buildRailings([...railings!, ...far]);
+    expect(both.children.length).toBe(near.children.length * 2);
+    const corners = near.children.reduce((sum, m) => sum + (m as THREE.Mesh).geometry.getAttribute('position').count, 0);
+    expect(corners).toBe(railings!.length * 4);
+    const ray = new THREE.Raycaster(new THREE.Vector3(20, 3.5, 40), new THREE.Vector3(0, 0, -1));
+    expect(ray.intersectObject(near)).toEqual([]);
   });
 });
