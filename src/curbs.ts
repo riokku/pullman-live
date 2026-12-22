@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import type { MapData, MapRoad } from './data';
-import { Sweep } from './extrude';
 import { directionAt, distanceToSegment, SpatialGrid, stretchGrid } from './lines';
+import { ConcreteSweep, paintedConcrete } from './paintedConcrete';
 import { PALETTE } from './palette';
 import { densify, streetStrip } from './ribbons';
+import { paintedFinish } from './storybook';
 import type { Terrain } from './terrain';
 import { insideBulbs, type Bulb } from './turningCircles';
 
@@ -21,6 +22,12 @@ export interface StreetSides { left: Side; right: Side }
 /** A curb stands this high above the street, and is this wide on top (metres)... */
 export const CURB_HEIGHT = 0.15;
 export const CURB_WIDTH = 0.25;
+/** Curbs are cast in lengths this long, with a joint between (metres). */
+const CURB_LENGTH = 3;
+/** A curb's front foot reaches this far below the street, and its back foot this far into the land behind (metres). */
+const CURB_SINK = { front: 0.02, back: 0.05 };
+/** Where the street runs above the land beside it, the curb's back is a low wall: one at least this tall gets its ends closed (metres). */
+const CLOSE_ENDS_FROM = 0.3;
 /** How high above the land each kind of street's strip floats (as `roads.ts` draws them). */
 const ROAD_LIFT: Record<MapRoad['k'], number> = { path: 0, service: 0.25, minor: 0.29, major: 0.33 };
 /** Round a dead-end street's bulb, the curb bends every this many metres. */
@@ -91,7 +98,7 @@ export function buildCurbs(map: Pick<MapData, 'roads'>, terrain: Terrain, sides:
   const onOtherStreet = (x: number, z: number, owner: number) =>
     streets.at(x, z).some((s) => s.owner !== owner && distanceToSegment(x, z, s.x0, s.z0, s.x1, s.z1) < s.half - 0.2);
   const inBulb = insideBulbs(bulbs);
-  const sweep = new Sweep();
+  const sweep = new ConcreteSweep();
   map.roads.forEach((road, owner) => {
     const s = sides[owner];
     if (!s || road.b === 1) return;
@@ -116,9 +123,9 @@ export function buildCurbs(map: Pick<MapData, 'roads'>, terrain: Terrain, sides:
         const street = strip.ys[i * strip.rows + (side < 0 ? 0 : strip.rows - 1)] + lift;
         const top = Math.max(street + CURB_HEIGHT, terrain.heightAt(ox, oz) + 0.05);
         // Street side, top, and the back down into the ground.
-        sections.push([[ex, street - 0.02, ez], [ex, top, ez], [ox, top, oz], [ox, terrain.heightAt(ox, oz) - 0.05, oz]]);
+        sections.push([[ex, street - CURB_SINK.front, ez], [ex, top, ez], [ox, top, oz], [ox, terrain.heightAt(ox, oz) - CURB_SINK.back, oz]]);
       }
-      sweep.add(sections);
+      sweep.add(sections, CURB_SINK, CLOSE_ENDS_FROM);
     }
   });
   // Round each dead-end street's bulb, broken where a street or a service road comes in.
@@ -138,10 +145,12 @@ export function buildCurbs(map: Pick<MapData, 'roads'>, terrain: Terrain, sides:
       }
       const street = terrain.heightAt(ex, ez) + lift;
       const top = Math.max(street + CURB_HEIGHT, terrain.heightAt(ox, oz) + 0.05);
-      sections.push([[ex, street - 0.02, ez], [ex, top, ez], [ox, top, oz], [ox, terrain.heightAt(ox, oz) - 0.05, oz]]);
+      sections.push([[ex, street - CURB_SINK.front, ez], [ex, top, ez], [ox, top, oz], [ox, terrain.heightAt(ox, oz) - CURB_SINK.back, oz]]);
     }
-    sweep.add(sections);
+    sweep.add(sections, CURB_SINK, CLOSE_ENDS_FROM);
   }
-  const mesh = sweep.build(new THREE.MeshLambertMaterial({ color: PALETTE.curb, flatShading: true, side: THREE.DoubleSide }), 'curbs');
-  return mesh;
+  const material = new THREE.MeshLambertMaterial({ color: PALETTE.curb, flatShading: true, side: THREE.DoubleSide });
+  paintedFinish(material);
+  paintedConcrete(material, { length: CURB_LENGTH, width: CURB_WIDTH });
+  return sweep.build(material, 'curbs');
 }
