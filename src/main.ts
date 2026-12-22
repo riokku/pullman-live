@@ -327,8 +327,10 @@ async function start(): Promise<void> {
   const lightSpots = streetLightPlaces(map, ownLights, [...trunksOf(treeData.trees), ...streetTrees], buildings.frontDoors);
   // Slim metal poles in the neighbourhoods built since 1975; wooden utility poles in the older ones.
   const lightPoles = buildStreetLightPoles(lightSpots, groundAt, (x, z) => (inNewerNeighbourhood(streetAges, x, z) ? 'metal' : 'wood'));
-  lightPoles.children.forEach((mesh) => { mesh.castShadow &&= QUALITY.sunShadows; mesh.receiveShadow = QUALITY.sunShadows; });
-  scene.add(lightPoles);
+  lightPoles.group.children.forEach((mesh) => { mesh.castShadow &&= QUALITY.sunShadows; mesh.receiveShadow = QUALITY.sunShadows; });
+  scene.add(lightPoles.group);
+  // Drawn a block at a time too, the poles in a simpler shape far off.
+  for (const { mesh, spots, far } of lightPoles.pieces) townTiles.add(mesh, spots, far);
   // The traffic lights at the signalled junctions: a pole and mast arm over each way in, the lights taking turns.
   const trafficLights = new TrafficLights(signalPoles(map), groundAt);
   trafficLights.group.children.forEach((mesh) => { mesh.castShadow &&= QUALITY.sunShadows; mesh.receiveShadow = QUALITY.sunShadows; });
