@@ -86,7 +86,7 @@ as an app that opens without a connection.
   Near the camera, houses have solid woodwork: window frames with glazing bars, panelled front doors, corner boards and gable timbers (see `docs/decisions/0181-house-woodwork.md`).
   Many houses have flower beds along the front and window boxes, changing with the seasons (invented, not real gardens; see `docs/decisions/0182-house-flowers.md`).
   Shops, offices, schools and halls without a model of their own have deep cornices, piers, street doors and striped awnings (partly invented; see `docs/decisions/0183-richer-blocks.md`).
-  Apartment buildings have open railings with posts and uprights along their walkways, stairs and balconies, and stairs that reach the ground on a slope (invented; see `docs/decisions/0184-apartment-railings.md`).
+  Apartment buildings have open railings with posts and uprights along their walkways, stairs and balconies, and stairs that reach the ground on a slope (invented; see `docs/decisions/0184-apartment-railings.md`). They stay open and crisp from across the street (see `docs/decisions/0193-crisper-railings.md`).
   The wheat fields and the countryside around the map are painted like the Palouse: strips where the drill and combine passed, following the contours around the hills, each field a little riper or greener than the next and some lying fallow as tilled brown soil with furrows and clods, green in spring, gold in summer and pale stubble after harvest (see `docs/decisions/0063-wheat-fields.md`).
   Past the map's edge the countryside rolls away in soft wheat hills, made up from a seeded pattern because the lidar survey stops at the edge; they grow out of the edge's own ground, the roads that run out there follow them, and far away they sink under the haze (see `docs/decisions/0071-rolling-countryside.md`).
   The river, creeks and ponds are painted with brush strokes along the flow and dabs of sky, and the willow brush on their banks grows in rounded clumps, lit on top and cool underneath (see `docs/decisions/0016-painted-water-and-bank-brush.md`).
@@ -326,6 +326,7 @@ src/            The map (runs in the browser)
   houseKit.ts     Storybook houses (and apartment buildings) built from their real outlines (Pioneer, Sunnyside, College and Military Hills, West Pullman, north of College Hill and beyond Bishop so far; see docs/decisions/0012-storybook-houses-built-in-code.md)
   houseTrim.ts    The solid window frames, doors, corner boards and gable timbers on the houses near the camera (see docs/decisions/0181-house-woodwork.md)
   railings.ts     The open railings on the apartment buildings' walkways, stairs and balconies (see docs/decisions/0184-apartment-railings.md)
+  softCover.ts    See-through things blended without sorting: the winter haze and the railings (see docs/decisions/0189-soft-winter-haze.md)
   houseFlowers.ts The flower beds along the houses' front walls, and the flowers in their window boxes (see docs/decisions/0182-house-flowers.md)
   roofTiles.ts    The tiles on the storybook houses' roofs, drawn by the graphics card
   frontWalks.ts   The houses' front steps, and their walks out to the street

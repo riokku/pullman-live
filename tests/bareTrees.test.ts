@@ -1,15 +1,16 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
-import { bareCrowns, setBare, softHaze } from '../src/bareTrees';
+import { bareCrowns, setBare } from '../src/bareTrees';
+import { setSamples } from '../src/softCover';
 
 describe('the haze of bare trees far away', () => {
   afterEach(() => {
     setBare(false);
-    softHaze(0);
+    setSamples(0);
   });
 
   it('is blended softly in winter only, where the screen draws several samples a pixel', () => {
-    softHaze(4);
+    setSamples(4);
     const crowns = new THREE.MeshLambertMaterial();
     bareCrowns(crowns);
     expect(crowns.alphaToCoverage).toBe(false);
@@ -24,7 +25,7 @@ describe('the haze of bare trees far away', () => {
   });
 
   it('stays a stipple of whole pixels where it can\'t be blended', () => {
-    softHaze(0);
+    setSamples(0);
     const crowns = new THREE.MeshLambertMaterial();
     bareCrowns(crowns);
     setBare(true);
@@ -32,7 +33,7 @@ describe('the haze of bare trees far away', () => {
   });
 
   it('only rebuilds the shaders when winter comes or goes, not whenever the snow changes', () => {
-    softHaze(4);
+    setSamples(4);
     const crowns = new THREE.MeshLambertMaterial();
     bareCrowns(crowns);
     setBare(true);

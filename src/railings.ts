@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { RGB, V3 } from './houseKit';
 import { patchShader } from './shaderPatch';
+import { canCoverSoftly, coverSoftly } from './softCover';
 import { paintedFinish } from './storybook';
 
 /**
@@ -65,6 +66,7 @@ function panels(railings: readonly Railing[]): THREE.BufferGeometry {
 
 function railingMaterial(): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  coverSoftly(material, canCoverSoftly());
   paintedFinish(material);
   patchShader(material, 'railings', (shader) => {
     shader.vertexShader = shader.vertexShader
@@ -74,17 +76,31 @@ function railingMaterial(): THREE.MeshLambertMaterial {
       .replace('#include <common>', '#include <common>\nvarying vec3 vRail;')
       .replace('#include <color_fragment>', `#include <color_fragment>
 {
-  // How much of an upright's spacing one pixel covers. Far off the gaps close up, and the panel
-  // darkens to what the uprights and the shade between them come to, so it never shimmers.
   float across = vRail.x / ${UPRIGHT_EVERY.toFixed(2)};
-  float far = smoothstep(0.16, 0.5, fwidth(across));
-  float upright = step(abs(fract(across) - 0.5), mix(0.15, 0.5, far));
+  // How much of an upright's spacing one pixel covers.
+  float pixel = max(fwidth(across), 1e-4), offCentre = abs(fract(across) - 0.5);
   // A post at each end, and evenly between.
   float posts = vRail.z / max(1.0, floor(vRail.z / ${POST_EVERY.toFixed(1)} + 0.5));
   float toPost = abs(fract(vRail.x / posts + 0.5) - 0.5) * posts;
-  float solid = max(step(toPost, 0.06), step(abs(vRail.y - 0.12), 0.035));
-  if (max(upright, solid) < 0.5) discard;
-  diffuseColor.rgb *= mix(1.0, 0.72, far * (1.0 - solid)) * mix(0.86, 1.0, vRail.y);
+  float rail = abs(vRail.y - 0.12);
+#ifdef OPAQUE
+  // Far off the gaps close up, and the panel darkens to what the uprights and the shade between
+  // them come to, so it never shimmers.
+  float far = smoothstep(0.16, 0.5, pixel);
+  float solid = max(step(toPost, 0.06), step(rail, 0.035));
+  if (max(step(offCentre, mix(0.15, 0.5, far)), solid) < 0.5) discard;
+  diffuseColor.rgb *= mix(1.0, 0.72, far * (1.0 - solid));
+#else
+  // How much of the pixel the uprights, posts and bottom rail cover: from afar, an even veil.
+  float upright = mix(clamp((0.15 - offCentre) / pixel + 0.5, 0.0, 1.0), 0.3, smoothstep(0.5, 1.0, pixel));
+  float post = clamp((0.06 - toPost) / max(fwidth(vRail.x), 1e-4) + 0.5, 0.0, 1.0);
+  float foot = clamp((0.035 - rail) / max(fwidth(vRail.y), 1e-4) + 0.5, 0.0, 1.0);
+  float cover = max(upright, max(post * min(1.0, 0.12 / max(fwidth(vRail.x), 1e-4)), foot * min(1.0, 0.07 / max(fwidth(vRail.y), 1e-4))));
+  float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  diffuseColor.a = cover + (dither - 0.5) * 0.25 * step(0.01, cover) * step(cover, 0.99);
+  if (diffuseColor.a < 0.05) discard;
+#endif
+  diffuseColor.rgb *= mix(0.86, 1.0, vRail.y);
 }`);
   });
   return material;
