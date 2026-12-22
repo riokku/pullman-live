@@ -3,10 +3,11 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { describe, expect, it } from 'vitest';
-import { NEAR_TREES, pickNear } from '../src/treeDetail';
+import { setBare } from '../src/bareTrees';
+import { NEAR_TREES, pickNear, TreeDetail } from '../src/treeDetail';
 import { TREE_KINDS } from '../src/treeKinds';
 import { fitShape, TREE_MODELS_URL, treeShape, treeShapes, type TreeModels } from '../src/treeModels';
-import type { TreeShape } from '../src/trees';
+import { standInShape, type TreeCrowns, type TreeShape } from '../src/trees';
 
 async function loadModels(): Promise<TreeModels> {
   const bytes = readFileSync(`public/${TREE_MODELS_URL}`);
@@ -112,5 +113,22 @@ describe('trees near the camera', () => {
     crowns.setMatrixAt(1, m.makeTranslation(NEAR_TREES + 50, 8, 0));
     crowns.setMatrixAt(2, m.makeTranslation(0, 8, -300));
     expect(pickNear(crowns, new THREE.Vector3(0, 100, 0), NEAR_TREES)).toEqual([0, 2]);
+  });
+
+  it('leaves the far leafy crowns out of the shadows while the trees are bare, and only then', () => {
+    const shape = standInShape('maple'), material = new THREE.MeshBasicMaterial();
+    const trees: TreeCrowns = {
+      kind: 'maple', leafy: true, shades: [0], matrices: new Float32Array(16),
+      crowns: new THREE.InstancedMesh(shape.crown, material, 1), trunks: new THREE.InstancedMesh(shape.trunk, material, 1),
+      spots: [{ x: 0, z: 0, y: 0, height: 12, radius: 4, conifer: false, shade: 0 }],
+    };
+    const detail = new TreeDetail([trees], { maple: standInShape('maple') }, {}, true, 1);
+    const near = detail.group.getObjectByName('maple-crowns-near')!;
+    for (const bare of [false, true, false]) {
+      setBare(bare);
+      detail.update(new THREE.PerspectiveCamera());
+      expect(trees.crowns.castShadow).toBe(!bare);
+      expect(near.castShadow).toBe(bare);
+    }
   });
 });
