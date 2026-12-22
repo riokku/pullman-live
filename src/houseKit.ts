@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { SWATCH_BASE, SWATCHES, type Swatch } from './paintedSheet';
 import { seededRandom } from './random';
 import { roofTileShift } from './roofTiles';
+import type { HouseTrim } from './houseTrim';
 
 /**
  * Storybook houses built in code from their real outlines (decision 0012).
@@ -185,6 +186,8 @@ export interface HouseMesh {
   paintedUv: number[];
   /** The middle of its chimney's top, if it has a chimney (smoke rises from it: see chimneySmoke.ts). */
   chimney?: V3;
+  /** Where its solid woodwork goes, for when it's near the camera (see houseTrim.ts). */
+  trim?: HouseTrim;
 }
 
 export const UP: V3 = [0, 1, 0];
@@ -220,6 +223,8 @@ const DECK = linear('#9a7652');
 /** How far an apartment walkway reaches out from its wall, and how wide its stairs are (metres). */
 const WALKWAY_DEPTH = 1.5;
 const STAIR_WIDTH = 1.0;
+/** How high a house's ground-floor window sills are above its floor (metres): a little low, as its eaves are. */
+const SILL = 0.68;
 /** How high a railing stands above its deck (metres). */
 const RAIL_HEIGHT = 0.95;
 
@@ -238,6 +243,10 @@ export function buildHouse(site: HouseSite): HouseMesh {
   const shutters = random() < 0.25 && storeys === 1;
   const area = Math.abs(signedArea(ring));
   const shed = area < 35 && storeys === 1;
+  const wood: HouseTrim = { trim, door, roof: scale(site.roof, 0.9), centre: centroid(ring), windows: [], doors: [], walls: [], gables: [] };
+  out.trim = wood;
+  // The underside of the roof's overhang meets the walls here: a house's windows and door stop short of it.
+  const soffit = site.plan.blocks.reduce((low, b) => Math.min(low, eaves - (b.rise * EAVES_OVERHANG) / b.halfWidth - FASCIA), eaves);
 
   // Walls: a stone foundation, then lap siding up to the eaves, darker low down and warm at the top.
   let around = 0;
@@ -258,6 +267,10 @@ export function buildHouse(site: HouseSite): HouseMesh {
       'siding', [[around, -floor], [around + length, -floor], [around + length, -eaves], [around, -eaves]], out3,
     );
     around += length;
+    wood.walls.push({
+      x: x0, z: z0, dx: (x1 - x0) / length, dz: (z1 - z0) / length, length, floor, eaves,
+      starts: length > 0.5 && outsideCorner(ring, i), ends: length > 0.5 && outsideCorner(ring, (i + 1) % ring.length),
+    });
   }
 
   // A flat ceiling at the eaves, under the roofs: it fills any odd corner the roofs don't reach.
@@ -302,13 +315,13 @@ export function buildHouse(site: HouseSite): HouseMesh {
       [roofUv(b1, eaveL[1]), roofUv(b0, eaveL[0]), roofUv(r0, ridgeL[0]), roofUv(r1, ridgeL[1])], UP);
     // …the painted boards along their eaves, and the shadowed underside of the overhang.
     const fasciaColour = scale(trim, 0.95);
-    const soffit = scale(trim, 0.55);
+    const underside = scale(trim, 0.55);
     for (const [p, q, side] of [[a0, a1, -1], [b1, b0, 1]] as const) {
       const outward: V3 = [block.across[0] * side, 0, block.across[1] * side];
       mesh.quad([p, q, lower(q, FASCIA), lower(p, FASCIA)], [fasciaColour, fasciaColour, fasciaColour, fasciaColour], 'trim',
         [[0, -p[1]], [hl * 2, -q[1]], [hl * 2, -q[1] + FASCIA], [0, -p[1] + FASCIA]], outward);
       const wallP = at(eaveL[side < 0 ? 0 : 1], side * hw, edgeY - FASCIA), wallQ = at(eaveL[side < 0 ? 1 : 0], side * hw, edgeY - FASCIA);
-      mesh.quad([lower(p, FASCIA), lower(q, FASCIA), wallQ, wallP], [soffit, soffit, soffit, soffit], 'trim',
+      mesh.quad([lower(p, FASCIA), lower(q, FASCIA), wallQ, wallP], [underside, underside, underside, underside], 'trim',
         [[0, 0], [hl * 2, 0], [hl * 2, EAVES_OVERHANG], [0, EAVES_OVERHANG]], DOWN);
     }
     // The two ends: a gable wall with boards along the roof's edge, or a sloped hip.
@@ -322,7 +335,7 @@ export function buildHouse(site: HouseSite): HouseMesh {
           [[s0, -ea[1]], [s1, -eb[1]], [s1, -eb[1] + FASCIA], [s0, -ea[1] + FASCIA]], outward);
         const inner = sign * hl;
         mesh.quad([lower(ea, FASCIA), lower(eb, FASCIA), at(inner, s1, edgeY - FASCIA), at(inner, s0, edgeY - FASCIA)],
-          [soffit, soffit, soffit, soffit], 'trim', [[s0, 0], [s1, 0], [s1, EAVES_OVERHANG], [s0, EAVES_OVERHANG]], DOWN);
+          [underside, underside, underside, underside], 'trim', [[s0, 0], [s1, 0], [s1, EAVES_OVERHANG], [s0, EAVES_OVERHANG]], DOWN);
         return;
       }
       // Where the ridge crosses the gable wall (the ridge is a little crooked, so worked out along it).
@@ -336,6 +349,7 @@ export function buildHouse(site: HouseSite): HouseMesh {
         mesh.quad([e, r, lower(r, FASCIA), lower(e, FASCIA)], [fasciaColour, fasciaColour, fasciaColour, fasciaColour], 'trim',
           [[0, -e[1]], [hw, -r[1]], [hw, -r[1] + FASCIA], [0, -e[1] + FASCIA]], outward);
       }
+      wood.gables.push({ feet: [ea, eb], peak: r, nx: outward[0], nz: outward[2] });
       gableEnds.push({
         centre: [block.centre[0] + block.along[0] * wallL, block.centre[1] + block.along[1] * wallL],
         outward: [outward[0], outward[2]],
@@ -363,7 +377,7 @@ export function buildHouse(site: HouseSite): HouseMesh {
   const room = (eaves - floor) / storeys;
   const sills = storeys > 1
     ? Array.from({ length: storeys }, (_, k) => floor + k * room + 0.8)
-    : room >= 5.4 ? [floor + 0.8, floor + 3.6] : [floor + 0.8];
+    : room >= 5.4 ? [floor + SILL, floor + 3.6] : [floor + SILL];
   for (let i = 0; i < ring.length; i++) {
     const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
     const length = Math.hypot(x1 - x0, z1 - z0);
@@ -394,13 +408,14 @@ export function buildHouse(site: HouseSite): HouseMesh {
       let windowSills = sills;
       if (doorSlots.has(k)) {
         if (t < 0.75 || length - t < 0.75) continue;
-        const height = Math.min(2.1, room - 0.3);
+        const height = Math.min(2.1, room - 0.3, storeys === 1 ? Math.max(soffit - floor - 0.18, 1.7) : Infinity);
         if (height < 1.6) continue;
         const centre: Point = [x0 + dir[0] * t, z0 + dir[1] * t];
         for (let f = 0; f < (walkways ? storeys : 1); f++) {   // with walkways, a front door on every floor
           const y = floor + f * room;
           mesh.panel(centre, dir, outward, 0.03, 0.62, y, Math.min(y + height + 0.22, floor + (f + 1) * room - 0.06), trim, 'trim');
           mesh.panel(centre, dir, outward, 0.055, 0.48, y, y + height, door, 'wood');
+          wood.doors.push({ x: centre[0], z: centre[1], nx: outward[0], nz: outward[1], width: 0.96, bottom: y, height, hood: storeys === 1 && soffit - floor - height > 1.1 });
         }
         if (storeys === 1 || walkways) continue;
         windowSills = sills.slice(1); // the stairs' landings above an entry still have windows
@@ -416,11 +431,12 @@ export function buildHouse(site: HouseSite): HouseMesh {
           mesh.window([x0 + dir[0] * t, z0 + dir[1] * t], dir, outward, 1.05, level + 0.1, Math.min(2.0, room - 0.45), trim, random() < LIT_SHARE);
           continue;
         }
-        const height = Math.min(1.35, (storeys > 1 ? sill - 0.8 + room : eaves) - 0.3 - sill);
+        const height = Math.min(1.35, storeys > 1 ? room - 1.1 : soffit - 0.24 - sill);
         if (height < 0.7) continue;
         const wobble = (random() - 0.5) * 0.06;
         const centre: Point = [x0 + dir[0] * t, z0 + dir[1] * t];
         mesh.window(centre, dir, outward, width, sill + wobble, height, trim, random() < LIT_SHARE);
+        wood.windows.push({ x: centre[0], z: centre[1], nx: outward[0], nz: outward[1], width, bottom: sill + wobble, height, shutters });
         if (shutters) {
           for (const side of [-1, 1]) {
             const c: Point = [centre[0] + dir[0] * side * (width / 2 + 0.1 + width * 0.22), centre[1] + dir[1] * side * (width / 2 + 0.1 + width * 0.22)];
@@ -436,6 +452,7 @@ export function buildHouse(site: HouseSite): HouseMesh {
     if (gable.rise < 1.9 || shed) continue;
     const height = Math.min(0.8, gable.rise - 1.1);
     mesh.window(gable.centre, gable.across, gable.outward, 0.62, eaves + 0.3, height, trim, random() < LIT_SHARE * 0.6);
+    wood.windows.push({ x: gable.centre[0], z: gable.centre[1], nx: gable.outward[0], nz: gable.outward[1], width: 0.62, bottom: eaves + 0.3, height, shutters: false });
   }
 
   // A brick chimney on some houses, poking up through the roof near one end.
@@ -794,6 +811,12 @@ export function signedArea(ring: Point[]): number {
     sum += x0 * z1 - x1 * z0;
   }
   return sum / 2;
+}
+
+/** Whether two walls meet pointing outwards at corner `i` (the ring runs anticlockwise from above). */
+function outsideCorner(ring: Point[], i: number): boolean {
+  const [x0, z0] = ring[(i + ring.length - 1) % ring.length], [x1, z1] = ring[i], [x2, z2] = ring[(i + 1) % ring.length];
+  return (x1 - x0) * (z2 - z1) - (z1 - z0) * (x2 - x1) < -0.2 * Math.hypot(x1 - x0, z1 - z0) * Math.hypot(x2 - x1, z2 - z1);
 }
 
 export function centroid(ring: Point[]): Point {
