@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { reshade, shadingGroups } from '../carSurfaces';
 import type { CarParts, Pane } from './carShapes';
 
 /**
@@ -33,7 +34,7 @@ const SAME_DENT = 0.7;
 const MOST_DENTS = 10;
 /** A dent sags a little as well as pushing in: this much down for every metre in. */
 const SAG = 0.35;
-/** How rumpled a dent is: corners wander by this share of its depth. */
+/** How rumpled a dent is: the metal wanders by this share of its depth, in waves about half a metre long (so a lamp or a grille crumples in one piece with the body round it). */
 const CRUMPLE = 0.25;
 
 /** How hard a knock is for the car (0 to 1), from the camera `jolt`: heavier cars shrug off more. */
@@ -132,10 +133,9 @@ export function dentedBy(dents: readonly Dent[], x: number, y: number, z: number
   return out;
 }
 
-/** A steady made-up wobble from -1 to 1 for a point, the same every time (to the nearest centimetre). */
+/** A steady made-up wobble from -1 to 1 for a point, the same every time, rolling smoothly from place to place. */
 function wobble(x: number, y: number, z: number, k: number): number {
-  const s = Math.sin(Math.round(x * 100) * 12.9898 + Math.round(y * 100) * 78.233 + Math.round(z * 100) * 37.719 + k * 4.1) * 43758.5453;
-  return (s - Math.floor(s)) * 2 - 1;
+  return Math.sin(x * 9.1 + y * 4.3 + k * 2.4) * Math.cos(z * 8.3 - y * 5.7 + k * 4.1);
 }
 
 /** How thick the cracks in a window are drawn (metres). */
@@ -189,12 +189,12 @@ function strip(pane: Pane, a: [number, number], b: [number, number], width: numb
 
 /** A spot `u` across and `v` up a window, in the car's own space, just outside the glass. */
 function onPane(pane: Pane, u: number, v: number): [number, number, number] {
-  const y = pane.y + v;
+  const y = pane.y + v, out = CRACK_OUT - v * (pane.lean ?? 0);
   switch (pane.side) {
-    case 'front': return [pane.x - u, y, pane.z + CRACK_OUT];
-    case 'back': return [pane.x + u, y, pane.z - CRACK_OUT];
-    case 'left': return [pane.x + CRACK_OUT, y, pane.z + u];
-    case 'right': return [pane.x - CRACK_OUT, y, pane.z - u];
+    case 'front': return [pane.x - u, y, pane.z + out];
+    case 'back': return [pane.x + u, y, pane.z - out];
+    case 'left': return [pane.x + out, y, pane.z + u];
+    case 'right': return [pane.x - out, y, pane.z - u];
   }
 }
 
@@ -228,6 +228,9 @@ export class CarDamage {
   private geometry: THREE.BufferGeometry | null = null;
   private rest = new Float32Array(0);
   private give = new Float32Array(0);
+  /** Which way each corner faced, and which corners shade as one, so curved metal still looks curved with a dent in it. */
+  private restNormals = new Float32Array(0);
+  private shading: number[][] = [];
   private outline: Outline = { halfWidth: 1, front: 2, back: 2 };
   private parts: CarParts | null = null;
   private readonly moved = new THREE.Vector3();
@@ -242,6 +245,9 @@ export class CarDamage {
     this.geometry = geometry;
     this.parts = parts;
     this.rest = Float32Array.from(geometry.attributes.position.array as ArrayLike<number>);
+    if (!geometry.getAttribute('normal')) geometry.computeVertexNormals();
+    this.restNormals = Float32Array.from(geometry.attributes.normal.array as ArrayLike<number>);
+    this.shading = shadingGroups(geometry);
     const give = geometry.getAttribute('give');
     this.give = give ? Float32Array.from(give.array as ArrayLike<number>) : new Float32Array(this.rest.length / 3).fill(1);
     geometry.computeBoundingBox();
@@ -260,7 +266,8 @@ export class CarDamage {
     if (this.wear === 0 && this.dents.length === 0 && this.cracked.size === 0) return;
     this.geometry.attributes.position.array.set(this.rest);
     this.geometry.attributes.position.needsUpdate = true;
-    this.geometry.computeVertexNormals();
+    this.geometry.attributes.normal.array.set(this.restNormals);
+    this.geometry.attributes.normal.needsUpdate = true;
     this.use(this.geometry, this.parts);
   }
 
@@ -314,7 +321,7 @@ export class CarDamage {
       positions[i + 2] = rest[i + 2] + this.moved.z;
     }
     geometry.attributes.position.needsUpdate = true;
-    geometry.computeVertexNormals();
+    reshade(geometry, this.shading);
     this.showCracks();
   }
 

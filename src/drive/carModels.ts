@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { buildCar, buildTractor, cabinWidth, DRIVE_CARS, seatsOf, sideWindow, TRACTOR_SEATS, type CarSpec, type Seats } from '../carKit';
-import type { CarParts, Pane } from './carShapes';
+import { buildCar, buildTractor, DRIVE_CARS, DUST, glassPanes, seatsOf, TRACTOR_SEATS, type CarSpec, type Seats } from '../carKit';
+import type { CarParts } from './carShapes';
 import type { CarKind } from './cars';
 import { LampFinder } from './headlights';
 
@@ -15,23 +15,16 @@ export interface CarModel {
 
 /** Where damage shows on a car built from `spec`: its windows follow the cabin's outline. */
 function partsOf(spec: CarSpec): CarParts {
-  const [windscreenFoot, windscreenTop, backTop, backFoot] = spec.cabin;
-  const across = cabinWidth(spec);
-  const sloped = (a: [number, number], b: [number, number], side: 'front' | 'back', w: number): Pane =>
-    ({ side, x: 0, y: (a[1] + b[1]) / 2, z: (a[0] + b[0]) / 2, w, h: Math.hypot(b[0] - a[0], b[1] - a[1]) - 0.24 });
-  const window = sideWindow(spec);
-  const zs = window.map(([z]) => z), ys = window.map(([, y]) => y);
-  const z = (Math.max(...zs) + Math.min(...zs)) / 2, w = Math.max(...zs) - Math.min(...zs);
-  const y = (Math.max(...ys) + Math.min(...ys)) / 2, h = Math.max(...ys) - Math.min(...ys);
+  const { front, back, left } = glassPanes(spec);
   return {
     paint: spec.paint,
     bodyMid: (0.3 + spec.belt) / 2,
-    bonnet: [0, spec.belt, (spec.length / 2 + windscreenFoot[0]) / 2],
+    bonnet: [0, spec.belt, (spec.length / 2 + spec.cabin[0][0]) / 2],
     panes: [
-      sloped(windscreenFoot, windscreenTop, 'front', across - 0.3),
-      sloped(backTop, backFoot, 'back', across - 0.34),
-      { side: 'left', x: across / 2, y, z, w, h },
-      { side: 'right', x: -across / 2, y, z, w, h },
+      { side: 'front', ...front },
+      { side: 'back', ...back },
+      { side: 'left', ...left },
+      { side: 'right', ...left, x: -left.x },
     ],
   };
 }
@@ -50,10 +43,10 @@ export const CAR_MODELS: Record<CarKind, CarModel> = {
       bonnet: [0, 1.42, 0.95],
       // The cab sits between the back wheels, narrower than the stand-in's; a red panel covers the bottom of its front glass.
       panes: [
-        { side: 'front', x: 0, y: 1.95, z: 0.02, w: 1.0, h: 0.76 },
-        { side: 'back', x: 0, y: 1.72, z: -1.42, w: 1.0, h: 1.2 },
-        { side: 'left', x: 0.55, y: 1.72, z: -0.7, w: 1.3, h: 1.2 },
-        { side: 'right', x: -0.55, y: 1.72, z: -0.7, w: 1.3, h: 1.2 },
+        { side: 'front', x: 0, y: 1.95, z: 0.0375, w: 1.0, h: 0.76 },
+        { side: 'back', x: 0, y: 1.72, z: -1.4375, w: 1.0, h: 1.2 },
+        { side: 'left', x: 0.5625, y: 1.72, z: -0.7, w: 1.3, h: 1.2 },
+        { side: 'right', x: -0.5625, y: 1.72, z: -0.7, w: 1.3, h: 1.2 },
       ],
     },
   },
@@ -86,8 +79,8 @@ export async function loadCarModel(kind: CarKind): Promise<THREE.BufferGeometry 
 
 /**
  * Every triangle of a model in one geometry, each coloured by its material (times its painted
- * light, where a part carries one in a `light` attribute) and lit flat (one direction per
- * triangle), like the stand-in shapes and the town. Each corner gets a `give`
+ * light and a little road dust, where a part carries them in `light` and `dust` attributes), its
+ * curves shading smoothly as the model's own normals do. Each corner gets a `give`
  * for denting (see `damage.ts`): 0 on the tyres and hubcaps, 1 everywhere else, and a `glass`:
  * 1 on the glass, which comes after everything else, 0 elsewhere. Where its
  * lamps are goes in `userData.lamps` (see `LampFinder`), when it has a pair at each end.
@@ -95,10 +88,13 @@ export async function loadCarModel(kind: CarKind): Promise<THREE.BufferGeometry 
 export function flattenCar(root: THREE.Object3D): THREE.BufferGeometry {
   const positions: number[] = [];
   const colours: number[] = [];
+  const normals: number[] = [];
   const give: number[] = [];
   const glass: number[] = [];
   const lamps = new LampFinder();
   const v = new THREE.Vector3();
+  const upright = new THREE.Matrix3();
+  const shown = new THREE.Color();
   root.updateMatrixWorld(true);
   const meshes: THREE.Mesh[] = [];
   root.traverse((object) => { if (object instanceof THREE.Mesh) meshes.push(object); });
@@ -112,14 +108,22 @@ export function flattenCar(root: THREE.Object3D): THREE.BufferGeometry {
     const dents = RIGID.test(material.name) ? 0 : 1;
     const lamp = FRONT_LAMP.test(material.name) ? 'front' : TAIL_LAMP.test(material.name) ? 'back' : null;
     const see = GLASS.test(material.name) ? 1 : 0;
-    const light = geometry.getAttribute('light');
+    const light = geometry.getAttribute('light'), dust = geometry.getAttribute('dust');
+    if (!geometry.getAttribute('normal')) geometry.computeVertexNormals();
+    const normal = geometry.getAttribute('normal');
+    upright.getNormalMatrix(object.matrixWorld);
     const count = geometry.index ? geometry.index.count : position.count;
     for (let i = 0; i < count; i++) {
       const at = geometry.index ? geometry.index.getX(i) : i;
       v.fromBufferAttribute(position, at).applyMatrix4(object.matrixWorld);
       positions.push(v.x, v.y, v.z);
-      if (light) colours.push(colour.r * light.getX(at), colour.g * light.getY(at), colour.b * light.getZ(at));
-      else colours.push(colour.r, colour.g, colour.b);
+      v.fromBufferAttribute(normal, at).applyMatrix3(upright).normalize();
+      normals.push(v.x, v.y, v.z);
+      v.fromArray(positions, positions.length - 3);
+      shown.copy(colour);
+      if (dust) shown.lerp(DUST, dust.getX(at));
+      if (light) colours.push(shown.r * light.getX(at), shown.g * light.getY(at), shown.b * light.getZ(at));
+      else colours.push(shown.r, shown.g, shown.b);
       give.push(dents);
       glass.push(see);
       if (lamp) lamps.add(lamp, v.x, v.y, v.z);
@@ -130,7 +134,7 @@ export function flattenCar(root: THREE.Object3D): THREE.BufferGeometry {
   car.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
   car.setAttribute('give', new THREE.Float32BufferAttribute(give, 1));
   car.setAttribute('glass', new THREE.Float32BufferAttribute(glass, 1));
-  car.computeVertexNormals();
+  car.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   const spots = lamps.spots();
   if (spots) car.userData.lamps = spots;
   return car;

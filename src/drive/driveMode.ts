@@ -26,7 +26,7 @@ import { CAR_MODELS, loadCarModel } from './carModels';
 import { DriftPops, exhaustRate, SpeedStreaks, tailpipe } from './exhaust';
 import { Riders } from './riders';
 import type { Seats } from '../carKit';
-import { paintedFinish } from '../storybook';
+import { carFinish } from '../trafficCars';
 import { RoadTops } from './roadTops';
 import { settleOnWheels, STILL_WHEELS, takeWheels, turnWheels, type Contact, type Wheel, type WheelTurn } from './wheels';
 import { CarDamage, smokiness, type Hurt } from './damage';
@@ -421,8 +421,8 @@ export class DriveMode {
     private readonly buildings: BuildingIndex,
   ) {
     const paint = this.paint = new THREE.MeshLambertMaterial({ vertexColors: true });
-    // The town's brush strokes, like the traffic and the buses.
-    paintedFinish(paint);
+    // Brush strokes that move with the car, like the traffic's.
+    carFinish(paint);
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), [paint, this.glass]);
     this.mesh.add(this.damage.cracks);
     this.riders = new Riders(paint);
