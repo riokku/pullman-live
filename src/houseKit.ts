@@ -41,6 +41,8 @@ export type KitTile = keyof typeof TILE_METRES;
 /** How far the roof reaches past the long walls, and past a gable end (metres). */
 export const EAVES_OVERHANG = 0.45;
 export const GABLE_OVERHANG = 0.32;
+/** How far a gable's underside reaches back in, past the wall it stands on (metres). */
+const GABLE_UNDERSIDE = 0.6;
 /** How deep the painted board along the roof's edge is (metres). */
 export const FASCIA = 0.16;
 /** How steep the roofs are: rise for each metre of the house's width, and the highest rise. */
@@ -347,6 +349,11 @@ export function buildHouse(site: HouseSite): HouseMesh {
       const left = at(wallL, -hw, eaves), right = at(wallL, hw, eaves);
       mesh.tri(left, right, peak, [wallHigh, wallHigh, scale(site.wall, 1.06, 0.03)], 'siding',
         [[-hw, -eaves], [hw, -eaves], [0, -peak[1]]], outward);
+      // The roof is squared up but real walls rarely are, so the gable can stand a little out from the wall
+      // below: its underside reaches back past the wall, or the sky would show through the slit.
+      const inner = sign * (hl - GABLE_UNDERSIDE), shade = scale(site.wall, 0.6);
+      mesh.quad([left, right, at(inner, hw, eaves), at(inner, -hw, eaves)], [shade, shade, shade, shade], 'siding',
+        [[-hw, 0], [hw, 0], [hw, GABLE_UNDERSIDE], [-hw, GABLE_UNDERSIDE]], DOWN);
       for (const e of [ea, eb]) {
         mesh.quad([e, r, lower(r, FASCIA), lower(e, FASCIA)], [fasciaColour, fasciaColour, fasciaColour, fasciaColour], 'trim',
           [[0, -e[1]], [hw, -r[1]], [hw, -r[1] + FASCIA], [0, -e[1] + FASCIA]], outward);
