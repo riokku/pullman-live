@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildBuildings, type HouseDoor } from '../src/buildings';
 import type { MapBuilding, MapRoad } from '../src/data';
-import { frontWalkPlaces, rayIntoStretch, stepGeometry, STEP_DEPTH } from '../src/frontWalks';
+import { flightRailings, flightSteps, frontWalkPlaces, rayIntoStretch, stepGeometry, STEP_DEPTH } from '../src/frontWalks';
 import { frontDoor } from '../src/houseKit';
 import type { Terrain } from '../src/terrain';
 
@@ -130,5 +130,39 @@ describe('front steps', () => {
     let top = -Infinity;
     for (let i = 0; i < positions.count; i++) top = Math.max(top, positions.getY(i));
     expect(top).toBeCloseTo(0.24);
+  });
+});
+
+describe('flights of steps', () => {
+  const high = { ...DOOR, floor: 2, out: 10 };
+
+  it('go from a high door down to its walk, one step at a time', () => {
+    const steps = flightSteps(high, () => 0);
+    expect(2 - steps * 0.18).toBeGreaterThan(0);
+    expect(2 - steps * 0.18).toBeLessThan(0.2);
+  });
+
+  it('are longer where the ground falls away', () => {
+    const out = (x: number, z: number) => (x - DOOR.x) * DOOR.nx + (z - DOOR.z) * DOOR.nz;
+    expect(flightSteps(high, (x, z) => -0.2 * out(x, z))).toBeGreaterThan(flightSteps(high, () => 0));
+  });
+
+  it('are left out for a low door, without a walk, and where the walk is too short', () => {
+    expect(flightSteps({ ...high, floor: 0.5 }, () => 0)).toBe(0);
+    expect(flightSteps({ ...high, out: 0 }, () => 0)).toBe(0);
+    expect(flightSteps({ ...high, out: 3 }, () => 0)).toBe(0);
+  });
+
+  it('have railings on both sides, of the landing and the steps, once they are tall', () => {
+    expect(flightRailings([high], () => 0)).toHaveLength(4);
+    expect(flightRailings([{ ...high, floor: 0.8 }], () => 0)).toHaveLength(0);
+  });
+
+  it('have handrails that face outward', () => {
+    const shape = stepGeometry([high], () => 0), p = shape.getAttribute('position'), n = shape.getAttribute('normal');
+    let highest = 0;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > p.getY(highest)) highest = i;
+    expect(p.getY(highest)).toBeCloseTo(1.99 + 0.95 + 0.03);
+    expect(Array.from({ length: p.count }, (_, i) => i).filter((i) => p.getY(i) > 2.9 && n.getY(i) < -0.1)).toHaveLength(0);
   });
 });
