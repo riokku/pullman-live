@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import type { GroundPainter } from './ground';
 import { seededRandom } from './random';
 import { paintedFinish } from './storybook';
-import { bareBranchesFor, bareCrowns } from './bareTrees';
+import { bareBranchesFor, bareCrowns, isBare } from './bareTrees';
 import { bareShrub } from './bareBranches';
+import { BUSH_FADE, leafyBush, paintedSprays, withoutSprays } from './leafyCrowns';
 import { evenlyThinned } from './water';
 import type { Season } from './seasons';
 
@@ -13,7 +14,8 @@ import type { Season } from './seasons';
  * metre and three metres tall that the laser passed through the way it passes
  * through leaves (a car or a roof stops it dead). Each is drawn where the
  * survey found it, as tall and as wide as it measured, as a rounded storybook
- * clump that the seasons colour like the trees.
+ * clump that the seasons colour like the trees. Near the camera painted leaves
+ * cover them, as they do the trees (decision 0177).
  */
 
 /** `public/data/bushes.json`, as written by `tools/fetch-trees.mjs`. */
@@ -77,28 +79,98 @@ export function evergreenShape(): THREE.BufferGeometry {
 export interface Shrubbery {
   group: THREE.Group;
   kinds: { leafy: boolean; crowns: THREE.InstancedMesh; shades: number[]; matrices: Float32Array; colours: Record<Season, string[]> }[];
+  /** The leaves over the bushes near the camera. */
+  foliage: BushFoliage;
 }
 
-/** Draws the bushes. `max` limits how many on slower devices: they thin out evenly, not from one side of town. */
-export function plantBushes(spots: readonly BushSpot[], ground: GroundPainter, max: number): Shrubbery {
+/** The camera moves this far (m) before the bushes near it are picked again. */
+const PICK_AGAIN = 12;
+
+/**
+ * The painted leaves on the bushes near the camera (decision 0177). There are tens of thousands of
+ * bushes and leaves show only close up, so the town's bushes are plain shapes, and as the camera moves the ones
+ * near it are given leaves in the bush's own place, size and colour.
+ */
+export class BushFoliage {
+  readonly group = new THREE.Group();
+  private readonly kinds: { bushes: THREE.InstancedMesh; sprays: THREE.InstancedMesh; leafy: boolean }[] = [];
+  private readonly pickedFrom = new THREE.Vector3(Infinity, Infinity, Infinity);
+  /** Changes when the seasons recolour the bushes, or strip them bare. */
+  private pickedLook = '';
+
+  constructor() {
+    this.group.name = 'bush-foliage';
+  }
+
+  cover(bushes: THREE.InstancedMesh, shape: THREE.BufferGeometry, material: THREE.Material, leafy: boolean): void {
+    const sprays = new THREE.InstancedMesh(shape, material, bushes.count);
+    sprays.name = `${bushes.name}-foliage`;
+    sprays.count = 0;
+    sprays.setColorAt(0, new THREE.Color());
+    // Which bushes they're on changes as the camera moves; they're only ever near it.
+    sprays.frustumCulled = false;
+    sprays.raycast = () => {}; // never picked by taps or clicks
+    this.group.add(sprays);
+    this.kinds.push({ bushes, sprays, leafy });
+  }
+
+  /** Call every frame. */
+  update(camera: THREE.Vector3): void {
+    const look = `${isBare()} ${this.kinds.map((k) => k.bushes.instanceColor!.version).join()}`;
+    if (look === this.pickedLook && camera.distanceTo(this.pickedFrom) < PICK_AGAIN) return;
+    this.pickedLook = look;
+    this.pickedFrom.copy(camera);
+    const reach = (BUSH_FADE.gone + PICK_AGAIN) ** 2;
+    for (const { bushes, sprays, leafy } of this.kinds) {
+      const from = bushes.instanceMatrix.array, to = sprays.instanceMatrix.array;
+      const colourFrom = bushes.instanceColor!.array, colourTo = sprays.instanceColor!.array;
+      let n = 0;
+      // Bare winter bushes have no leaves to draw.
+      for (let i = 0; i < bushes.count && !(leafy && isBare()); i++) {
+        const x = from[i * 16 + 12] - camera.x, y = from[i * 16 + 13] - camera.y, z = from[i * 16 + 14] - camera.z;
+        if (x * x + y * y + z * z > reach) continue;
+        for (let k = 0; k < 16; k++) to[n * 16 + k] = from[i * 16 + k];
+        for (let k = 0; k < 3; k++) colourTo[n * 3 + k] = colourFrom[i * 3 + k];
+        n++;
+      }
+      sprays.count = n;
+      sprays.visible = n > 0;
+      for (const [changed, size] of [[sprays.instanceMatrix, 16], [sprays.instanceColor!, 3]] as const) {
+        changed.clearUpdateRanges();
+        changed.addUpdateRange(0, n * size);
+        changed.needsUpdate = true;
+      }
+    }
+  }
+}
+
+/**
+ * Draws the bushes. `max` limits how many on slower devices: they thin out evenly, not from one side of town.
+ * `foliage` (0 to 1) is how thickly they're covered in leaves.
+ */
+export function plantBushes(spots: readonly BushSpot[], ground: GroundPainter, max: number, foliage = 1): Shrubbery {
   const kept = evenlyThinned(spots, max);
   for (const b of kept) ground.shadowAt(b.x, b.z, b.radius * 0.9, b.height);
   const group = new THREE.Group();
   group.name = 'bushes';
-  const leafyMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  const evergreenMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  paintedFinish(leafyMaterial);
-  paintedFinish(evergreenMaterial);
+  const leafyMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const evergreenMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const spraysMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
+  for (const material of [leafyMaterial, evergreenMaterial, spraysMaterial]) {
+    paintedFinish(material);
+    paintedSprays(material, 'bush');
+  }
   // Leafy bushes lose their leaves in winter, as the leafy trees do: bare stems close up, and
   // a faint haze of their outline from a little way off, where the stems are too thin to see (decision 0130).
   bareCrowns(leafyMaterial, BUSH_HAZE);
+  const cover = new BushFoliage();
   const kinds = [
-    { leafy: true, shape: shrubShape(), material: leafyMaterial, colours: BUSH_COLOURS, bushes: kept.filter((b) => !b.evergreen) },
-    { leafy: false, shape: evergreenShape(), material: evergreenMaterial, colours: EVERGREEN_BUSH_COLOURS, bushes: kept.filter((b) => b.evergreen) },
+    { leafy: true, shape: leafyBush('leafy', shrubShape(), foliage), material: leafyMaterial, colours: BUSH_COLOURS, bushes: kept.filter((b) => !b.evergreen) },
+    { leafy: false, shape: leafyBush('evergreen', evergreenShape(), foliage), material: evergreenMaterial, colours: EVERGREEN_BUSH_COLOURS, bushes: kept.filter((b) => b.evergreen) },
   ].map(({ leafy, shape, material, colours, bushes }) => {
-    const crowns = new THREE.InstancedMesh(shape, material, bushes.length);
+    const crowns = new THREE.InstancedMesh(shape.body, material, bushes.length);
     crowns.name = leafy ? 'leafy-bushes' : 'evergreen-bushes';
-    if (leafy) bareBranchesFor(crowns, bareShrub(shrubHull()));
+    if (leafy) bareBranchesFor(crowns, withoutSprays(bareShrub(shrubHull())));
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), colour = new THREE.Color();
     bushes.forEach((b, i) => {
       q.setFromAxisAngle(up, b.turn);
@@ -108,9 +180,10 @@ export function plantBushes(spots: readonly BushSpot[], ground: GroundPainter, m
     });
     crowns.instanceMatrix.needsUpdate = true;
     group.add(crowns);
+    cover.cover(crowns, shape.sprays, spraysMaterial, leafy);
     return { leafy, crowns, shades: bushes.map((b) => b.shade), matrices: new Float32Array(crowns.instanceMatrix.array), colours };
   });
-  return { group, kinds };
+  return { group, kinds, foliage: cover };
 }
 
 /** Sizes a shape to stand on the ground (y = 0), a unit tall and a unit out from its middle, then paints its light. */

@@ -36,6 +36,17 @@ const SPRAYS: Record<Exclude<TreeKind, 'spruce'>, { tile: Tile; count: number; s
   poplar: { tile: 'leaves', count: 100, size: 1.75, tilt: 0.7 },
   pine: { tile: 'needles', count: 110, size: 2.1, tilt: 0.9 },
 };
+/**
+ * The same for the bushes (decision 0177), whose shapes are a unit across and stretched to size.
+ * Bushes are small, so their sprays are gone much sooner.
+ */
+const BUSH_SPRAYS = {
+  leafy: { tile: 'leaves', count: 20, size: 0.8, tilt: 0.75 },
+  evergreen: { tile: 'leaves', count: 34, size: 0.5, tilt: 0.6 },
+} as const;
+export const BUSH_FADE = { from: 70, gone: 190 };
+const BUSH_COVER_SPAN = 1.5;
+
 /** How much smaller the plain crown under the sprays is, so they stay within the tree's measured size. */
 const TUCK = 0.86;
 /** How far the painted leaf cover on the plain crown runs before it repeats (m). */
@@ -45,10 +56,29 @@ const COVER_SPAN = 2.2;
 export function leafyCrown(kind: TreeKind, shape: TreeShape, density: number): THREE.BufferGeometry {
   const parts = new Foliage();
   if (kind === 'spruce') growSpruce(parts, shape, density);
-  else growSprays(parts, shape, SPRAYS[kind], density);
+  else growSprays(parts, shape.crown, SPRAYS[kind], density, COVER_SPAN);
   const crown = swayFrom(parts.finish(), shape.crownMiddle);
   if (kind === 'spruce') snowOnMiddle(crown);
   return crown;
+}
+
+/**
+ * A bush's shape under its painted leaf cover, and apart from it the sprays of leaves (small, close ones on an evergreen)
+ * that lie over it, so only the bushes near the camera need them. `density` (0 to 1) thins them out for phones.
+ */
+export function leafyBush(kind: 'leafy' | 'evergreen', shape: THREE.BufferGeometry, density: number): { body: THREE.BufferGeometry; sprays: THREE.BufferGeometry } {
+  const parts = new Foliage();
+  growSprays(parts, shape, BUSH_SPRAYS[kind], density, BUSH_COVER_SPAN);
+  // (The plain shape's corners come first.)
+  const all = parts.finish(), split = shape.getAttribute('position').count;
+  const part = (from: number, to?: number) => {
+    const geometry = new THREE.BufferGeometry();
+    for (const [name, attribute] of Object.entries(all.attributes)) {
+      geometry.setAttribute(name, new THREE.Float32BufferAttribute(attribute.array.slice(from * attribute.itemSize, to && to * attribute.itemSize), attribute.itemSize));
+    }
+    return geometry;
+  };
+  return { body: part(0, split), sprays: part(split) };
 }
 
 /**
@@ -70,14 +100,14 @@ export function withoutSprays(geometry: THREE.BufferGeometry): THREE.BufferGeome
 }
 
 /** Sprays scattered evenly over the outside of a crown's rounded masses. */
-function growSprays(parts: Foliage, shape: TreeShape, look: { tile: Tile; count: number; size: number; tilt: number }, density: number): void {
+function growSprays(parts: Foliage, crown: THREE.BufferGeometry, look: { tile: Tile; count: number; size: number; tilt: number }, density: number, coverSpan: number): void {
   const rand = seededRandom(173);
-  const body = roundedBody(shape.crown);
+  const body = roundedBody(crown);
   const triangles = body.position.length / 3;
   // The plain crown, drawn in a little: it is the shaded inside of the tree seen between the sprays.
   for (let i = 0; i < body.position.length; i++) {
     const at = body.position[i].clone().multiplyScalar(TUCK);
-    parts.corner(at, body.normal[i], body.colour[i].clone().multiplyScalar(0.85), ...leafCover(body, i), 0, at.clone().sub(body.position[i]));
+    parts.corner(at, body.normal[i], body.colour[i].clone().multiplyScalar(0.85), ...leafCover(body, i, coverSpan), 0, at.clone().sub(body.position[i]));
   }
   const reachOf: number[] = [];
   let area = 0;
@@ -223,12 +253,12 @@ function roundedBody(crown: THREE.BufferGeometry): { position: THREE.Vector3[]; 
 }
 
 /** Where a corner of the plain crown is on the painted leaf cover, laid flat over its face from the side it faces most. */
-function leafCover(body: { position: THREE.Vector3[] }, i: number): [number, number] {
+function leafCover(body: { position: THREE.Vector3[] }, i: number, span: number): [number, number] {
   const [a, b, c] = [0, 1, 2].map((k) => body.position[i - (i % 3) + k]);
   const face = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a));
   const p = body.position[i], x = Math.abs(face.x), y = Math.abs(face.y), z = Math.abs(face.z);
   const [u, v] = y > x && y > z ? [p.x, p.z] : x > z ? [p.z, p.y] : [p.x, p.y];
-  return [u / COVER_SPAN, v / COVER_SPAN];
+  return [u / span, v / span];
 }
 
 /** Where a point of a tile (0 to 1 each way) is in the whole picture, kept off the tile's very edge. */
@@ -363,9 +393,10 @@ function smoothPicture(picture: THREE.DataTexture): THREE.DataTexture {
 }
 
 /** Draws the sprays of crowns from `leafyCrown`, shrinking them away with distance (and leaves crowns marked by `withoutSprays` as they are). */
-export function paintedSprays(material: THREE.MeshLambertMaterial): void {
+export function paintedSprays(material: THREE.MeshLambertMaterial, on: 'tree' | 'bush' = 'tree'): void {
+  const fade = on === 'bush' ? BUSH_FADE : FADE;
   material.side = THREE.DoubleSide;
-  patchShader(material, 'leaf-sprays', (shader) => {
+  patchShader(material, `leaf-sprays-${on}`, (shader) => {
     shader.uniforms.uSprays = { value: sprayPicture() };
     shader.uniforms.uLeafCover = { value: coverPicture() };
     shader.vertexShader = shader.vertexShader
@@ -375,7 +406,7 @@ vSpray = spray;
 #ifdef USE_INSTANCING
 {
   float away = distance((modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz, cameraPosition);
-  transformed -= sprayOut * smoothstep(${FADE.from.toFixed(1)}, ${FADE.gone.toFixed(1)}, away);
+  transformed -= sprayOut * smoothstep(${fade.from.toFixed(1)}, ${fade.gone.toFixed(1)}, away);
 }
 #endif`);
     shader.fragmentShader = shader.fragmentShader
