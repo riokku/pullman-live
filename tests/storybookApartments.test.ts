@@ -161,7 +161,7 @@ describe('storybook apartment buildings', () => {
     for (const y of [0.25, 3.15, 6.05]) expect(level(y)).toHaveLength(2);
     expect(Math.min(...mesh.railings!.map((r) => r.from[1]))).toBeCloseTo(-3); // the first flight starts on the ground
     // Not on nearly level ground, nor where the extra flight wouldn't fit along the wall.
-    expect(buildHouse(site({ groundAt: () => -0.2 }))).toEqual(buildHouse(site({ groundAt: undefined })));
+    expect(buildHouse(site({ groundAt: () => -0.2 })).positions).toEqual(buildHouse(site({ groundAt: undefined })).positions);
   });
 
   it('draws the railings a square of the town at a time, and lets taps through', () => {

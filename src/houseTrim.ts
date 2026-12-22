@@ -33,6 +33,8 @@ export interface HouseTrim {
   brackets?: (Opening & { out: number })[];
   /** `hood`: whether there's bare wall above it for a little roof. */
   doors: (Opening & { hood: boolean })[];
+  /** A daylight basement's door (see foundations.ts), kept apart from the front door that the flower beds go round. */
+  backDoor?: Opening & { hood: boolean };
   /** Each wall from its start, along (dx, dz) for `length`, from the floor up to the eaves; and whether it starts and ends at an outside corner. */
   walls: { x: number; z: number; dx: number; dz: number; length: number; floor: number; eaves: number; starts: boolean; ends: boolean }[];
   /** The roof's edge at each gable end: its two feet and its peak. */
@@ -139,6 +141,7 @@ export function houseBoards(house: HouseTrim, place: PlaceBoard): void {
   const { trim, door } = house, dull = shade(trim, 0.92);
   for (const w of house.windows) windowBoards(place, w, trim, door);
   for (const d of house.doors) doorBoards(place, d, house);
+  if (house.backDoor) doorBoards(place, house.backDoor, house);
   for (const b of house.boards ?? []) board(place, b.from, b.to, b.tall, b.nx, b.nz, b.near, b.far, b.colour);
   for (const b of house.brackets ?? []) onOpening(place, b).box(-b.width / 2, b.width / 2, 0, b.height, 0, b.out, trim);
   for (const w of house.walls) {

@@ -4,6 +4,7 @@ import { patchShader } from './shaderPatch';
 import { SWATCH_BASE, SWATCHES, swatchShader } from './paintedSheet';
 import { TILE_METRES } from './houseKit';
 import { ROOF_TILE_PARS } from './roofTiles';
+import { FOUNDATION_MARK, FOUNDATION_PARS } from './foundations';
 
 /**
  * Hand-painted landmarks (decision 0010, step 3).
@@ -16,7 +17,8 @@ import { ROOF_TILE_PARS } from './roofTiles';
 
 /**
  * How a vertex is marked in the `painted` attribute: on a hand-painted surface, or on a lamp. Else 0.
- * Surfaces painted with a tile of the shared sheet are marked from SWATCH_BASE up (paintedSheet.ts).
+ * Surfaces painted with a tile of the shared sheet are marked from SWATCH_BASE up (paintedSheet.ts),
+ * and the houses' masonry bases from FOUNDATION_MARK up (foundations.ts).
  */
 export const PAINTED = 1;
 export const LAMP = 2;
@@ -90,14 +92,20 @@ export function showPaintedSurfaces(material: THREE.Material, atlas: THREE.Textu
     shader.uniforms.uPaintedSheet = sheetUniform;
     shader.uniforms.uPaintedNight = NIGHT_UNIFORM;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float painted;\nattribute vec2 paintedUv;\nvarying float vPainted;\nvarying vec2 vPaintedUv;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPainted = painted;\nvPaintedUv = paintedUv;');
+      .replace('#include <common>', '#include <common>\nattribute float painted;\nattribute vec2 paintedUv;\nvarying float vPainted;\nvarying vec2 vPaintedUv;\nvarying vec2 vFoot;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+vPainted = painted;
+vPaintedUv = paintedUv;
+// For the houses' bases: how far along the wall this is, and the height of the wall's top.
+vFoot = vec2(position.x * normal.z - position.z * normal.x, position.y + paintedUv.x);`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uPaintedAtlas;\nuniform sampler2D uPaintedSheet;\nuniform float uPaintedNight;\nvarying float vPainted;\nvarying vec2 vPaintedUv;\nfloat paintedGlass = 0.0;\nfloat paintedLamp = 0.0;\nvec3 picture = vec3(1.0);' + ROOF_TILE_PARS)
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uPaintedAtlas;\nuniform sampler2D uPaintedSheet;\nuniform float uPaintedNight;\nvarying float vPainted;\nvarying vec2 vPaintedUv;\nvarying vec2 vFoot;\nfloat paintedGlass = 0.0;\nfloat paintedLamp = 0.0;\nvec3 picture = vec3(1.0);' + ROOF_TILE_PARS + FOUNDATION_PARS)
       .replace('#include <color_fragment>', `#include <color_fragment>
 if (abs(vPainted - ${ROOF_MARK.toFixed(1)}) < 0.5) {
   picture = roofTiles(vPaintedUv * ${TILE_METRES.shingle[0].toFixed(1)});
   diffuseColor.rgb *= picture;
+} else if (vPainted > ${(FOUNDATION_MARK - 0.5).toFixed(1)}) {
+  diffuseColor.rgb = foundationWall(floor(vPainted - ${FOUNDATION_MARK.toFixed(1)} + 0.5), vFoot.x, vPaintedUv.x, vPaintedUv.y, vFoot.y, diffuseColor.rgb);
 } else if (vPainted > ${(SWATCH_BASE - 0.5).toFixed(1)}) {${swatchShader()}
 } else if (vPainted > ${((PAINTED + LAMP) / 2).toFixed(1)}) {
   paintedLamp = 1.0;
