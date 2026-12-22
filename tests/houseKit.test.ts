@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildHouse, frontWall, inStorybookStreets, planRoof, pointInRing, streetFinder, TILE_METRES, type HouseSite, type Point } from '../src/houseKit';
+import { FOUNDATION_MARK } from '../src/foundations';
 import { LIT_GLASS_BLUE, SWATCH_BASE, SWATCHES } from '../src/paintedSheet';
 
 /** A 12 × 8 m house, anticlockwise seen from above (x east, z south). */
@@ -61,7 +62,7 @@ function coveredFromBelow(p: number[], x: number, z: number, y: number): boolean
 }
 
 describe('storybook houses', () => {
-  it('is whole triangles, every corner painted with a tile of the shared sheet', () => {
+  it('is whole triangles, every corner painted with a tile of the shared sheet or as its masonry base', () => {
     const house = buildHouse(site(ELL));
     const corners = house.positions.length / 3;
     expect(house.positions.length % 9).toBe(0);
@@ -69,6 +70,7 @@ describe('storybook houses', () => {
     expect(house.painted).toHaveLength(corners);
     expect(house.paintedUv).toHaveLength(corners * 2);
     for (const mark of house.painted) {
+      if (mark >= FOUNDATION_MARK && mark < FOUNDATION_MARK + 3) continue;
       expect(mark).toBeGreaterThanOrEqual(SWATCH_BASE);
       expect(mark).toBeLessThan(SWATCH_BASE + SWATCHES.length);
     }
@@ -78,7 +80,7 @@ describe('storybook houses', () => {
   it('uses siding walls, shingle roofs and glass windows, some lit at night and some dark', () => {
     const house = buildHouse(site(BOX));
     const used = new Set(house.painted.map((mark) => SWATCHES[mark - SWATCH_BASE]));
-    for (const tile of ['siding', 'shingle', 'glass', 'trim', 'stone'] as const) expect(used.has(tile)).toBe(true);
+    for (const tile of ['siding', 'shingle', 'glass', 'trim'] as const) expect(used.has(tile)).toBe(true);
     const glass = SWATCH_BASE + SWATCHES.indexOf('glass');
     const blues = new Set<boolean>();
     for (let i = 0; i < house.painted.length; i++) if (house.painted[i] === glass) blues.add(house.colours[i * 3 + 2] >= LIT_GLASS_BLUE);

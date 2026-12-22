@@ -4,13 +4,14 @@ import { RAIL_HEIGHT, type Railing } from './railings';
 import { seededRandom } from './random';
 import { roofTileShift } from './roofTiles';
 import type { HouseTrim } from './houseTrim';
+import { Basement, drawFoundation, foundationFinish, type FootWall } from './foundations';
 
 /**
  * Storybook houses built in code from their real outlines (decision 0012).
  *
  * Every house keeps its true shape and place. Its outline is split into a few overlapping
  * rectangles, and each gets its own pitched roof, so an L-shaped house gets a cross-gabled
- * roof and a T-shaped one a wing. The walls are lap siding on a stone foundation, the roofs
+ * roof and a T-shaped one a wing. The walls are lap siding on a masonry base (foundations.ts), the roofs
  * are shingles with deep eaves and a cream edge, and each house gets framed windows (some lit
  * at night), a front door facing the street, shutters or a chimney on some, and a little
  * wonkiness. Everything is painted with tiles of the shared sheet (decision 0011), with the
@@ -175,7 +176,7 @@ export interface HouseSite {
   roof: RGB;
   /** The nearest point of a street, so the front door faces it (null: none nearby). */
   street: Point | null;
-  /** The height of the ground, so an apartment building's stairs reach it on a slope (default: level). */
+  /** The height of the ground, for the foot of the base, and so an apartment building's stairs reach it on a slope (default: level). */
   groundAt?: (x: number, z: number) => number;
   /** How many floors: more than one for an apartment building (a row of windows on each). Default 1. */
   storeys?: number;
@@ -219,7 +220,6 @@ export function linear(hex: string): RGB {
 }
 const TRIMS = ['#f4ecd8', '#f4ecd8', '#f4ecd8', '#fbf7ee', '#fbf7ee', '#6b4b36'].map(linear);
 const DOORS = ['#8f3a2c', '#2f5a4c', '#34506e', '#c49a35', '#5b3c2a', '#6f2f45', '#3d6b6b'].map(linear);
-const FOUNDATION = linear('#9c968c');
 const CHIMNEYS = ['#a0523f', '#8c4a3c', '#9b958c'].map(linear);
 const FLUE: RGB = [0.03, 0.03, 0.03];
 /** Lit rooms in the usual teal glass, blue enough to glow at night (LIT_GLASS_BLUE); dark rooms a deeper teal. */
@@ -257,19 +257,20 @@ export function buildHouse(site: HouseSite): HouseMesh {
   // The underside of the roof's overhang meets the walls here: a house's windows and door stop short of it.
   const soffit = site.plan.blocks.reduce((low, b) => Math.min(low, eaves - (b.rise * EAVES_OVERHANG) / b.halfWidth - FASCIA), eaves);
 
-  // Walls: a stone foundation, then lap siding up to the eaves, darker low down and warm at the top.
+  // Walls: a masonry base, then lap siding up to the eaves, darker low down and warm at the top.
   let around = 0;
+  const foundation = foundationFinish(site.wall, site.seed);
+  const footWall = ([x0, z0]: Point, [x1, z1]: Point, length: number): FootWall => {
+    const dir: Point = [(x1 - x0) / length, (z1 - z0) / length];
+    return { start: [x0, z0], dir, outward: [-dir[1], dir[0]], length, floor, groundAt: site.groundAt ?? (() => base + 0.6) };
+  };
   const wallLow = scale(site.wall, 0.84), wallHigh = scale(site.wall, 1.03, 0.02);
   for (let i = 0; i < ring.length; i++) {
     const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
     const length = Math.hypot(x1 - x0, z1 - z0);
     if (length < 1e-3) continue;
     const out3: V3 = [(z1 - z0) * -1, 0, x1 - x0];
-    mesh.quad(
-      [[x0, base, z0], [x1, base, z1], [x1, floor, z1], [x0, floor, z0]],
-      [scale(FOUNDATION, 0.55), scale(FOUNDATION, 0.55), scale(FOUNDATION, 0.85), scale(FOUNDATION, 0.85)],
-      'stone', [[around, -base], [around + length, -base], [around + length, -floor], [around, -floor]], out3,
-    );
+    drawFoundation(mesh, footWall(ring[i], ring[(i + 1) % ring.length], length), base, foundation);
     mesh.quad(
       [[x0, floor, z0], [x1, floor, z1], [x1, eaves, z1], [x0, eaves, z0]],
       [wallLow, wallLow, wallHigh, wallHigh],
@@ -389,6 +390,7 @@ export function buildHouse(site: HouseSite): HouseMesh {
   const doorWall = shed ? -1 : frontWall(ring, site.street);
   // Window boxes along the front of some houses (their own dice, so nothing else about the house changes).
   const boxes = storeys === 1 && !shed && seededRandom(site.seed ^ 0xb0c5)() < BOX_SHARE;
+  const basement = new Basement(site.seed, storeys > 1);
   // An apartment building's floors: each its own height, with a painted band where they meet.
   const room = (eaves - floor) / storeys;
   const sills = storeys > 1
@@ -408,6 +410,24 @@ export function buildHouse(site: HouseSite): HouseMesh {
     if (i === doorWall) {
       const doors = storeys > 1 ? Math.max(1, Math.round(length / 16)) : 1;
       for (let d = 0; d < doors; d++) doorSlots.add(nearestSlot(slots, length, doors === 1 ? 0.42 : (d + 0.5) / doors));
+    }
+    if (!shed) {
+      // Where the base stands tall on a slope, a daylight basement (its own dice, so nothing above it changes).
+      const along = (t: number): Point => [x0 + dir[0] * t, z0 + dir[1] * t];
+      const { windows, door: back } = basement.openings(footWall(ring[i], ring[(i + 1) % ring.length], length), slots,
+        i === doorWall ? [...doorSlots].map((k) => ((k + 0.5) * length) / slots) : null);
+      for (const { at, width, bottom, height, lit } of windows) {
+        const [x, z] = along(at);
+        mesh.window([x, z], dir, outward, width, bottom, height, trim, lit);
+        wood.windows.push({ x, z, nx: outward[0], nz: outward[1], width, bottom, height, shutters: false });
+      }
+      if (back) {
+        const [x, z] = along(back.at), { width, bottom, height } = back;
+        // Its frame runs down into the ground, which may slope a little across it.
+        mesh.panel([x, z], dir, outward, 0.03, width / 2 + 0.14, bottom - 0.4, bottom + height + 0.16, trim, 'trim');
+        mesh.panel([x, z], dir, outward, 0.055, width / 2, bottom, bottom + height, door, 'wood');
+        wood.backDoor = { x, z, nx: outward[0], nz: outward[1], width, bottom, height, hood: false };
+      }
     }
     const mid: Point = [(x0 + x1) / 2, (z0 + z1) / 2];
     for (let k = 1; k < storeys; k++) {
@@ -647,9 +667,9 @@ export class Painter {
 
   /**
    * A plain triangle in its colours with no tile, marked `mark` in the `painted` attribute (LAMP in
-   * paintedAtlas.ts glows after dark), wound to face `facing`.
+   * paintedAtlas.ts glows after dark), wound to face `facing`. `uv` goes to the shader as it is.
    */
-  marked(p: V3, q: V3, r: V3, colours: RGB[], mark: number, facing: V3): void {
+  marked(p: V3, q: V3, r: V3, colours: RGB[], mark: number, facing: V3, uv: Point[] = [[0, 0], [0, 0], [0, 0]]): void {
     const e1 = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], e2 = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
     const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
     if (Math.hypot(n[0], n[1], n[2]) < 1e-6) return;
@@ -659,7 +679,7 @@ export class Painter {
       this.out.positions.push(...corners[k]);
       this.out.colours.push(...colours[k]);
       this.out.painted.push(mark);
-      this.out.paintedUv.push(0, 0);
+      this.out.paintedUv.push(...uv[k]);
     }
   }
 
