@@ -1,21 +1,23 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { inTileOrder, TILE, TownTiles } from '../src/townTiles';
+import { FAR, inTileOrder, TILE, TownTiles } from '../src/townTiles';
 import { inView } from '../src/treeDetail';
 import type { TreeSpot } from '../src/trees';
 
 /** Plants back and forth across four blocks, so neighbours in the list are far apart on the map. */
 const scattered = Array.from({ length: 40 }, (_, i) => ({ x: (i % 2 ? 1 : -1) * (100 + i), z: (i % 4 < 2 ? 1 : -1) * (100 + i), id: i }));
 
-function planted(spots: readonly { x: number; z: number }[]) {
+const HERE = new THREE.Vector3();
+
+function planted(spots: readonly { x: number; z: number }[], far?: () => THREE.BufferGeometry) {
   const whole: THREE.InstancedMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshLambertMaterial(), spots.length);
   spots.forEach((s, i) => {
     whole.setMatrixAt(i, new THREE.Matrix4().makeTranslation(s.x, 5, s.z));
     whole.setColorAt(i, new THREE.Color(i / 100, 0, 0));
   });
   const tiles = new TownTiles();
-  tiles.add(whole, spots);
-  tiles.update();
+  tiles.add(whole, spots, far);
+  tiles.update(HERE);
   return { whole, tiles, blocks: tiles.group.children as THREE.InstancedMesh[] };
 }
 
@@ -53,18 +55,35 @@ describe('the town in blocks', () => {
   it('passes on a knocked-over tree, new colours, and a new shape', () => {
     const { whole, tiles, blocks } = planted(inTileOrder(scattered));
     const before = blocks.map((b) => [b.instanceMatrix.version, b.instanceColor!.version]);
-    tiles.update();
+    tiles.update(HERE);
     expect(blocks.map((b) => [b.instanceMatrix.version, b.instanceColor!.version])).toEqual(before);
     whole.setMatrixAt(0, new THREE.Matrix4().makeTranslation(1, 2, 3));
     whole.instanceMatrix.needsUpdate = true;
     whole.instanceColor!.needsUpdate = true;
     whole.geometry = new THREE.SphereGeometry();
     whole.castShadow = true;
-    tiles.update();
+    tiles.update(HERE);
     expect([...blocks[0].instanceMatrix.array.slice(12, 15)]).toEqual([1, 2, 3]);
     expect(blocks[0].instanceMatrix.version).toBeGreaterThan(before[0][0]);
     expect(blocks[0].instanceColor!.version).toBeGreaterThan(before[0][1]);
     expect(blocks.every((b) => b.geometry === whole.geometry && b.castShadow)).toBe(true);
+  });
+
+  it('draws the simple shape only in blocks with every plant far off', () => {
+    let simple: THREE.BufferGeometry = new THREE.TetrahedronGeometry();
+    const { whole, tiles, blocks } = planted(inTileOrder(scattered), () => simple);
+    expect(blocks.every((b) => b.geometry === whole.geometry)).toBe(true);
+    // Just over FAR east of the nearest plant in the eastern blocks: those are near, the western ones far.
+    const camera = new THREE.Vector3(FAR + 50, 5, 0);
+    tiles.update(camera);
+    const nearest = (b: THREE.InstancedMesh) => Math.min(...Array.from({ length: b.count }, (_, i) => new THREE.Vector3().fromArray(b.instanceMatrix.array, i * 16 + 12).distanceTo(camera)));
+    for (const b of blocks) if (b.geometry === simple) expect(nearest(b)).toBeGreaterThanOrEqual(FAR);
+    expect(blocks.filter((b) => b.geometry === simple)).toHaveLength(2);
+    simple = new THREE.OctahedronGeometry(); // the season changes
+    tiles.update(camera);
+    expect(blocks.filter((b) => b.geometry === simple)).toHaveLength(2);
+    tiles.update(HERE);
+    expect(blocks.every((b) => b.geometry === whole.geometry)).toBe(true);
   });
 });
 

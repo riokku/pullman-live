@@ -71,6 +71,26 @@ export function shrubHull(): THREE.BufferGeometry {
   return fitAndPaint(merge([new THREE.IcosahedronGeometry(0.8, 0)]));
 }
 
+/**
+ * A leafy shrub a long way off, where it's only a few dots on the screen: a five-sided dome with no
+ * underside, a little slimmer than the shrub's widest reach so it covers about as much of the view.
+ */
+export function farShrub(): THREE.BufferGeometry {
+  const dome = new THREE.LatheGeometry([[0.72, 0], [0.9, 0.5], [0, 1]].map(([r, y]) => new THREE.Vector2(r, y)), 5).toNonIndexed();
+  return fitAndPaint(merge([withoutFlatFaces(dome)])).scale(0.88, 1, 0.88);
+}
+
+/** Leaves out triangles with no area (a lathe makes them where it closes to a point). */
+function withoutFlatFaces(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
+  const p = geometry.getAttribute('position'), kept: number[] = [];
+  const t = new THREE.Triangle();
+  for (let i = 0; i < p.count; i += 3) {
+    t.setFromAttributeAndIndices(p, i, i + 1, i + 2);
+    if (t.getArea() > 1e-6) kept.push(...t.a.toArray(), ...t.b.toArray(), ...t.c.toArray());
+  }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(kept, 3));
+}
+
 /** An evergreen shrub, a metre tall and two across: one dense, rounded dome. */
 export function evergreenShape(): THREE.BufferGeometry {
   return fitAndPaint(merge([new THREE.IcosahedronGeometry(0.8, 1).scale(1, 0.75, 1).translate(0, 0.5, 0)]));
@@ -79,7 +99,9 @@ export function evergreenShape(): THREE.BufferGeometry {
 /** The bushes, both kinds, with what the seasons need to recolour them (see `Seasons`). */
 export interface Shrubbery {
   group: THREE.Group;
-  kinds: { leafy: boolean; crowns: THREE.InstancedMesh; spots: BushSpot[]; shades: number[]; matrices: Float32Array; colours: Record<Season, string[]> }[];
+  kinds: { leafy: boolean; crowns: THREE.InstancedMesh; spots: BushSpot[]; shades: number[]; matrices: Float32Array; colours: Record<Season, string[]>;
+    /** Its shape for blocks of the town a long way off, where it has a simpler one. */
+    far?: () => THREE.BufferGeometry }[];
   /** The leaves over the bushes near the camera. */
   foliage: BushFoliage;
 }
@@ -165,6 +187,10 @@ export function plantBushes(spots: readonly BushSpot[], ground: GroundPainter, m
   // a faint haze of their outline from a little way off, where the stems are too thin to see (decision 0130).
   bareCrowns(leafyMaterial, BUSH_HAZE);
   const cover = new BushFoliage();
+  // There are tens of thousands, most of them far off: there each is a simple dome, or in winter only the haze (decision 0185).
+  const farLeafy = leafyBush('leafy', farShrub(), 0).body, farBare = withoutSprays(farShrub());
+  farBare.setAttribute('bareHaze', new THREE.BufferAttribute(new Float32Array(farBare.getAttribute('position').count).fill(1), 1));
+  const farShape = () => (isBare() ? farBare : farLeafy);
   const kinds = [
     { leafy: true, shape: leafyBush('leafy', shrubShape(), foliage), material: leafyMaterial, colours: BUSH_COLOURS, bushes: inTileOrder(kept.filter((b) => !b.evergreen)) },
     { leafy: false, shape: leafyBush('evergreen', evergreenShape(), foliage), material: evergreenMaterial, colours: EVERGREEN_BUSH_COLOURS, bushes: inTileOrder(kept.filter((b) => b.evergreen)) },
@@ -182,7 +208,7 @@ export function plantBushes(spots: readonly BushSpot[], ground: GroundPainter, m
     crowns.instanceMatrix.needsUpdate = true;
     group.add(crowns);
     cover.cover(crowns, shape.sprays, spraysMaterial, leafy);
-    return { leafy, crowns, spots: bushes, shades: bushes.map((b) => b.shade), matrices: new Float32Array(crowns.instanceMatrix.array), colours };
+    return { leafy, crowns, spots: bushes, shades: bushes.map((b) => b.shade), matrices: new Float32Array(crowns.instanceMatrix.array), colours, far: leafy ? farShape : undefined };
   });
   return { group, kinds, foliage: cover };
 }

@@ -157,6 +157,23 @@ describe('plantBushes', () => {
     setBare(false);
     expect(kinds[0].crowns.geometry).toBe(leafy);
   });
+
+  it('have a far simpler shape a long way off, only the haze in winter', () => {
+    const [leafy, evergreen] = plantBushes(spots, ground, 100).kinds;
+    const corners = (g: THREE.BufferGeometry) => g.getAttribute('position').count;
+    const summer = leafy.far!();
+    expect(corners(summer) * 4).toBeLessThanOrEqual(corners(shrubShape()));
+    summer.computeBoundingBox();
+    expect(summer.boundingBox!.max.y).toBeCloseTo(0.86, 1); // drawn in under its leaves, and filled out by the shader far off
+    setBare(true);
+    const winter = leafy.far!();
+    expect([...winter.getAttribute('bareHaze').array].every((h) => h === 1)).toBe(true);
+    // Everything the crowns' shader reads.
+    for (const name of ['normal', 'color', 'spray', 'sprayOut']) expect(winter.getAttribute(name).count).toBe(corners(winter));
+    setBare(false);
+    expect(leafy.far!()).toBe(summer);
+    expect(evergreen.far).toBeUndefined();
+  });
 });
 
 describe('leaves on the bushes', () => {

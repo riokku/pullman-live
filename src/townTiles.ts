@@ -13,6 +13,8 @@ import * as THREE from 'three';
 export const TILE = 500;
 /** How far a plant can reach from where it's placed (m): the tallest trees, swaying. */
 const REACH = 45;
+/** Blocks at least this far from the camera (m) draw their plants' far shape, if they have one. */
+export const FAR = 300;
 
 interface Placed { x: number; z: number }
 
@@ -33,7 +35,9 @@ export function inTileOrder<T extends Placed>(things: readonly T[]): T[] {
 
 interface Tiled {
   whole: THREE.InstancedMesh;
-  tiles: { mesh: THREE.InstancedMesh; start: number }[];
+  /** `box` is where the block's plants stand. */
+  tiles: { mesh: THREE.InstancedMesh; start: number; box: THREE.Box3 }[];
+  far?: () => THREE.BufferGeometry;
   placedAt: number;
   colouredAt: number;
 }
@@ -46,8 +50,11 @@ export class TownTiles {
     this.group.name = 'town-tiles';
   }
 
-  /** Draws `whole` in blocks from now on. Its plants must be in block order (`inTileOrder`), standing at `spots`. */
-  add(whole: THREE.InstancedMesh, spots: readonly Placed[]): void {
+  /**
+   * Draws `whole` in blocks from now on. Its plants must be in block order (`inTileOrder`), standing at `spots`.
+   * `far` gives a simpler shape for blocks a long way off (asked every frame, as it can change with the seasons).
+   */
+  add(whole: THREE.InstancedMesh, spots: readonly Placed[], far?: () => THREE.BufferGeometry): void {
     whole.visible = false;
     const tiles: Tiled['tiles'] = [];
     for (let start = 0, end = 0; start < spots.length; start = end) {
@@ -64,19 +71,19 @@ export class TownTiles {
       mesh.boundingSphere.radius += REACH;
       mesh.raycast = () => {}; // never picked by taps or clicks
       this.group.add(mesh);
-      tiles.push({ mesh, start });
+      tiles.push({ mesh, start, box });
     }
-    this.tiled.push({ whole, tiles, placedAt: -1, colouredAt: -1 });
+    this.tiled.push({ whole, tiles, far, placedAt: -1, colouredAt: -1 });
   }
 
-  /** Call every frame: passes on whatever has changed on the whole meshes. */
-  update(): void {
+  /** Call every frame: passes on whatever has changed on the whole meshes, and picks each block's shape for how far off it is. */
+  update(camera: THREE.Vector3): void {
     for (const tiled of this.tiled) {
-      const { whole, tiles } = tiled, colours = whole.instanceColor;
+      const { whole, tiles, far } = tiled, colours = whole.instanceColor;
       const moved = whole.instanceMatrix.version !== tiled.placedAt, recoloured = colours !== null && colours.version !== tiled.colouredAt;
-      for (const { mesh, start } of tiles) {
+      for (const { mesh, start, box } of tiles) {
         // The shape changes with the seasons, and when the models arrive.
-        mesh.geometry = whole.geometry;
+        mesh.geometry = far && box.distanceToPoint(camera) >= FAR ? far() : whole.geometry;
         mesh.castShadow = whole.castShadow;
         mesh.receiveShadow = whole.receiveShadow;
         mesh.customDepthMaterial = whole.customDepthMaterial;

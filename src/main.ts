@@ -265,7 +265,8 @@ async function start(): Promise<void> {
   // All of them drawn a block at a time, so those out of view are skipped.
   const townTiles = new TownTiles();
   for (const { crowns, trunks, spots } of forest.kinds) for (const mesh of [crowns, trunks]) townTiles.add(mesh, spots);
-  for (const { crowns, spots } of [...bushes.kinds, water.brush]) townTiles.add(crowns, spots);
+  for (const { crowns, spots, far } of bushes.kinds) townTiles.add(crowns, spots, far);
+  townTiles.add(water.brush.crowns, water.brush.spots);
   scene.add(townTiles.group);
   const seasons = new Seasons([...forest.kinds, water.brush, ...bushes.kinds], terrainMesh.material as THREE.MeshLambertMaterial, countryside.material as THREE.MeshLambertMaterial);
   seasons.apply(seasonFor(new Date()), false);
@@ -975,7 +976,7 @@ async function start(): Promise<void> {
       keepCameraInTown(controls, camera, terrain, offset);
     }
     forest.detail?.update(camera);
-    townTiles.update();
+    townTiles.update(camera.position);
     bushes.foliage.update(camera.position);
     grass.update(camera.position);
     houseTrim.update(camera.position);
