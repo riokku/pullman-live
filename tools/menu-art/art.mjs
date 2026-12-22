@@ -8,6 +8,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import opentype from 'opentype.js';
 import { loadCarModel } from '../../src/drive/carModels.ts';
 import { SHEET_GRID, SHEET_GUTTER, SHEET_SIZE, SWATCHES } from '../../src/paintedSheet.ts';
+import { PLACE_CATEGORIES } from '../../src/palette.ts';
 import { buildBus } from '../../src/transit/busModel.ts';
 
 /** Drawn at twice their size on the page, so they stay sharp on phones. */
@@ -255,6 +256,37 @@ async function vehicle(kind, w) {
   for (let i = 0; i < 9; i++) block(27, 15, 60, pick(stones), w / 2 + (i - 4) * 26, 10, 22, { round: 6, scale: 130, turn: between(-0.04, 0.04) });
 }
 
+/** What each kind of place has on its sign, drawn on a 100 by 100 square, in the order of PLACE_CATEGORIES. */
+const EMBLEMS = [
+  // A steaming cup.
+  (g) => { g.fill(new Path2D('M20 46h50v12a25 25 0 0 1-50 0zM16 86h58v7H16z')); g.lineWidth = 8; g.stroke(new Path2D('M70 52h7a9 9 0 0 1 0 19h-9M34 36q-7-9 0-17t0-14M54 36q-7-9 0-17t0-14')); },
+  // An apple.
+  (g) => { g.fill(new Path2D('M50 36c-9-8-33-7-33 19 0 23 17 39 26 39 4 0 5-2 7-2s3 2 7 2c9 0 26-16 26-39 0-26-24-27-33-19z')); g.fill(new Path2D('M50 28c0-14 10-22 24-22 0 14-10 22-24 22z')); g.lineWidth = 7; g.stroke(new Path2D('M50 36q0-12-8-19')); },
+  // A star.
+  (g) => g.fill(new Path2D('M50 5l13.5 28.5 31.5 4-23 21.5 6 31L50 75 22 90l6-31L5 37.500l31.500-4z'.replace(/(\.\d)00/g, '$1'))),
+  // A service bell.
+  (g) => { g.fill(new Path2D('M14 70a36 36 0 0 1 72 0zM8 77h84v12H8z')); g.beginPath(); g.arc(50, 26, 8, 0, 7); g.fill(); },
+  // A shopping bag.
+  (g) => { g.fill(new Path2D('M18 34h64l7 58H11z')); g.lineWidth = 8; g.stroke(new Path2D('M34 40V27a16 16 0 0 1 32 0v13')); },
+];
+
+/** A shop sign on a post: a painted board in its category's colour under a little shingle roof. */
+function shopSign(x, colour, emblem) {
+  const face = painted('wood', colour, '#30180c', '#fff3d0', 'x', 60), g = face.map.image.getContext('2d');
+  g.globalAlpha = 1; g.lineCap = g.lineJoin = 'round';
+  g.translate(46, 40); g.scale(4.2, 4.2);
+  // A dark edge under the cream keeps the emblem clear when it's tiny.
+  g.fillStyle = g.strokeStyle = 'rgba(45, 18, 6, 0.75)'; g.save(); g.translate(2, 5); emblem(g); g.restore();
+  g.fillStyle = g.strokeStyle = '#fff4d6'; emblem(g);
+  block(10, 62, 12, wood, x, 31, 0, { round: 3 });
+  block(100, 90, 14, wood, x, 96, 6, { round: 9, wobble: 0.5 });
+  add(new THREE.PlaneGeometry(83, 74), new THREE.MeshStandardMaterial({ map: face.map, roughness: 0.8 }), x, 95, 15);
+  for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
+    const mesh = block(17, 15, 20, pick(shingles), x + side * (6 + i * 10.6), 155 - i * 4.6, 18 + i * 0.5, { round: 4 });
+    mesh.rotation.z = -side * 0.4;
+  }
+}
+
 /** Lime plaster: soft patches that wrap round the edges, so it repeats without a seam. */
 function plaster() {
   const n = 512, [canvas, g] = canvasOf(n);
@@ -310,6 +342,8 @@ const pieces = {
   bus: () => draw(260, 150, () => vehicle('bus', 260)),
   taxi: () => draw(260, 150, () => vehicle('taxi', 260)),
   plaster: async () => plaster(),
+  // The signs over the map's shops (src/places.ts), side by side.
+  'shop-signs': () => draw(120 * EMBLEMS.length, 176, () => EMBLEMS.forEach((emblem, i) => shopSign(60 + i * 120, PLACE_CATEGORIES[i].colour, emblem)), 1.1),
   ...Object.fromEntries(Object.entries(planks).map(([name, material]) => [`plank-${name}`, () => draw(200, 44, () => plank(200, 44, material), 0.9)])),
 };
 

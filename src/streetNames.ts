@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { MapData } from './data';
 import type { Terrain } from './terrain';
+import plank from './ui/plank-teal.webp';
 
 const DIRECTIONS: Record<string, string> = { Northeast: 'NE', Northwest: 'NW', Southeast: 'SE', Southwest: 'SW', North: 'N', South: 'S', East: 'E', West: 'W' };
 const KINDS: Record<string, string> = {
@@ -41,17 +42,21 @@ export function labelSpots(roads: MapData['roads']): { name: string; x: number; 
 }
 
 /**
- * Street names that appear as you zoom in. All labels are one mesh, drawn
- * from one picture of every name, so they cost about the same as one object.
+ * Street names that appear as you zoom in, each on a painted board like a street sign. All labels
+ * are one mesh, drawn from one picture of every name, so they cost about the same as one object.
  */
-export function buildStreetNames(map: MapData, terrain: Terrain): THREE.Mesh {
+export async function buildStreetNames(map: MapData, terrain: Terrain): Promise<THREE.Mesh> {
   const spots = labelSpots(map.roads);
   const names = [...new Set(spots.map((s) => s.name))];
 
   // Pack every name into one picture, row by row.
-  const FONT_PX = 30, ROW = 44, WIDTH = 2048, PAD = 10;
+  const FONT_PX = 29, ROW = 48, WIDTH = 2048, PAD = 17;
   const measure = document.createElement('canvas').getContext('2d')!;
-  const font = `600 ${FONT_PX}px Inter, system-ui, -apple-system, "Segoe UI", sans-serif`;
+  const font = `800 ${FONT_PX}px "Alegreya Sans", system-ui, -apple-system, "Segoe UI", sans-serif`;
+  const board = new Image();
+  board.src = plank;
+  // Without the lettering or the board, names still show in a standard font on plain teal.
+  await Promise.allSettled([document.fonts.load(font), board.decode()]);
   measure.font = font;
   const boxes = new Map<string, { x: number; y: number; w: number }>();
   let x = 0, y = 0;
@@ -67,13 +72,12 @@ export function buildStreetNames(map: MapData, terrain: Terrain): THREE.Mesh {
   const ctx = canvas.getContext('2d')!;
   ctx.font = font;
   ctx.textBaseline = 'middle';
-  ctx.lineJoin = 'round';
   for (const [name, box] of boxes) {
-    ctx.strokeStyle = 'rgba(255,255,255,0.95)';
-    ctx.lineWidth = 7;
-    ctx.strokeText(name, box.x + PAD, box.y + ROW / 2);
-    ctx.fillStyle = '#2b3640';
-    ctx.fillText(name, box.x + PAD, box.y + ROW / 2);
+    drawBoard(ctx, board, box.x + 1, box.y + 2, box.w - 2, ROW - 4);
+    ctx.fillStyle = 'rgba(3, 22, 28, 0.8)';
+    ctx.fillText(name, box.x + PAD + 1, box.y + ROW / 2 + 3);
+    ctx.fillStyle = '#fff0cc';
+    ctx.fillText(name, box.x + PAD, box.y + ROW / 2 + 1);
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -115,10 +119,13 @@ export function buildStreetNames(map: MapData, terrain: Terrain): THREE.Mesh {
         float distance = -mv.z;
         // Names show up as you zoom in, and fade out further away.
         vFade = 1.0 - smoothstep(650.0, 950.0, distance);
-        // Keep the text about 15 pixels tall on screen at any distance.
-        float height = 15.0 * uPixel * distance / projectionMatrix[1][1];
+        // Keep the boards about 19 pixels tall on screen at any distance.
+        float height = 19.0 * uPixel * distance / projectionMatrix[1][1];
         mv.xy += corner * vec2(size.x, size.y) * height * 0.5;
         gl_Position = projectionMatrix * mv;
+        // Judged as if a little nearer, so the houses beside a street don't cut its name in half.
+        vec4 nearer = projectionMatrix * vec4(mv.xy, min(mv.z + 28.0, -1.0), 1.0);
+        gl_Position.z = nearer.z / nearer.w * gl_Position.w;
         if (vFade <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         vUv = uv;
       }`,
@@ -140,4 +147,18 @@ export function buildStreetNames(map: MapData, terrain: Terrain): THREE.Mesh {
   mesh.frustumCulled = false;
   mesh.renderOrder = 5;
   return mesh;
+}
+
+/** Draws the plank at any width: its ends keep their shape and only the middle stretches. */
+function drawBoard(ctx: CanvasRenderingContext2D, board: HTMLImageElement, x: number, y: number, w: number, h: number): void {
+  if (!board.naturalWidth) {
+    ctx.fillStyle = '#16565f';
+    ctx.fillRect(x, y, w, h);
+    return;
+  }
+  const { naturalWidth: W, naturalHeight: H } = board;
+  const end = H / 2, shown = h / 2;
+  ctx.drawImage(board, 0, 0, end, H, x, y, shown, h);
+  ctx.drawImage(board, end, 0, W - 2 * end, H, x + shown, y, w - 2 * shown, h);
+  ctx.drawImage(board, W - end, 0, end, H, x + w - shown, y, shown, h);
 }
