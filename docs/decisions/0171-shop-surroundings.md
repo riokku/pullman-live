@@ -19,6 +19,7 @@ The map data is rebuilt from OpenStreetMap by `tools/fetch-map.mjs` (and by the 
 - **No space under a building.** A traced lot often takes in a shop's footprint, so parking space lines are now left out wherever they would run under any building. This also tidies a few mapped lots elsewhere in town.
 - **This first set covers the shops on Bishop Boulevard and South Grand Avenue:** Sunset Mart, Imported Car Service, WSECU, the back lane behind Dollar Tree, DQ and Papa Murphy's, Grocery Outlet and Harbor Freight, Thai Ginger, Old European with Jin's Mart and Texaco and Heritage Auto Repair, the shops by Blaine Street, Phikun's and the liquor store, and Bristol Bay Flooring.
 - **A second set covers North Grand Avenue and Chase:** the forecourt shared by Mobil, Cougar Country and Sunshine Laundromat, the lot north of Another Round Brewing's row of shops and the drive along its front, and the lot and drive-through lane round Chase.
+- **A third set covers the shops on Stadium Way, near campus and on the east side:** the drive and lanes round Red Bento's row, the big lot behind Minh's row, the yard and small lot at Evergreen Tire, the lots behind The Coug and north of Valhalla, the lot round Domino's, the forecourt shared by Cougs Corner Mart, Tin Tan Tacos and The Land, the lots round Tokyo Seoul and Zoe Coffee and Kitchen, the strip and angled spaces in front of Sella's row, and the lot round Heros and Sports beside Via Family Chiropractic. Mang's Sushi and Lilly Bee's already stand on downtown sidewalks, so they need no file.
 
 ## Consequences
 
