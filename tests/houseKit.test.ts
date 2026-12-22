@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { buildHouse, frontWall, inStorybookStreets, planRoof, streetFinder, TILE_METRES, type HouseSite, type Point } from '../src/houseKit';
+import { buildHouse, frontWall, inStorybookStreets, planRoof, pointInRing, streetFinder, TILE_METRES, type HouseSite, type Point } from '../src/houseKit';
 import { LIT_GLASS_BLUE, SWATCH_BASE, SWATCHES } from '../src/paintedSheet';
 
 /** A 12 × 8 m house, anticlockwise seen from above (x east, z south). */
@@ -46,6 +46,20 @@ describe('storybook house roofs', () => {
   });
 });
 
+/** Whether a triangle at height `y` faces down over a spot. */
+function coveredFromBelow(p: number[], x: number, z: number, y: number): boolean {
+  for (let i = 0; i < p.length; i += 9) {
+    if ([1, 4, 7].some((k) => Math.abs(p[i + k] - y) > 1e-6)) continue;
+    // Seen from above, a triangle facing down turns the same way round the spot at every side.
+    const turns = [0, 3, 6].map((k) => {
+      const j = (k + 3) % 9;
+      return (p[i + j] - p[i + k]) * (z - p[i + k + 2]) - (p[i + j + 2] - p[i + k + 2]) * (x - p[i + k]);
+    });
+    if (turns.every((turn) => turn >= -1e-6)) return true;
+  }
+  return false;
+}
+
 describe('storybook houses', () => {
   it('is whole triangles, every corner painted with a tile of the shared sheet', () => {
     const house = buildHouse(site(ELL));
@@ -83,6 +97,22 @@ describe('storybook houses', () => {
       expect(y).toBeLessThan(3.4 + 3.4 + 1.5);
     }
     expect(buildHouse(site(BOX))).toEqual(house);
+  });
+
+  it('closes the underside of a gable that stands out from a wall that is not quite square', () => {
+    const skewed: Point[] = [[0, 0], [0.12, 8], [12, 8], [12.1, 0]];
+    const plan = planRoof(skewed), house = buildHouse(site(skewed, { plan }));
+    const [block] = plan.blocks;
+    let gaps = 0;
+    for (const side of [-1, 1]) for (let t = -0.95; t < 1; t += 0.1) {
+      // Just behind the gable's foot: outside the real wall here and there, and always closed from below.
+      const l = side * (block.halfLength - 0.005);
+      const x = block.centre[0] + block.along[0] * l + block.across[0] * block.halfWidth * t;
+      const z = block.centre[1] + block.along[1] * l + block.across[1] * block.halfWidth * t;
+      if (!pointInRing([x, z], skewed)) gaps++;
+      expect(coveredFromBelow(house.positions, x, z, 3.4)).toBe(true);
+    }
+    expect(gaps).toBeGreaterThan(5);
   });
 
   it('keeps a modest triangle budget', () => {
