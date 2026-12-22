@@ -25,8 +25,10 @@ export interface HouseTrim {
   roof: RGB;
   /** The house's middle (x, z). */
   centre: [number, number];
-  /** `box`: whether it has a window box, planted by houseFlowers.ts. */
-  windows: (Opening & { shutters: boolean; box?: boolean })[];
+  /** `box`: whether it has a window box, planted by houseFlowers.ts. `bars`: how many upright glazing bars (one if not given). */
+  windows: (Opening & { shutters: boolean; box?: boolean; bars?: number })[];
+  /** The blocks under a flat-roofed building's cornice, each standing out `out` metres (see shopKit.ts). */
+  brackets?: (Opening & { out: number })[];
   /** `hood`: whether there's bare wall above it for a little roof. */
   doors: (Opening & { hood: boolean })[];
   /** Each wall from its start, along (dx, dz) for `length`, from the floor up to the eaves; and whether it starts and ends at an outside corner. */
@@ -88,8 +90,12 @@ function windowBoards(place: PlaceBoard, w: HouseTrim['windows'][number], trim: 
   box(-half - 0.22, half + 0.22, h + 0.15, h + 0.2, 0, 0.2, trim);
   box(-half - 0.2, half + 0.2, -0.12, 0, 0, 0.2, trim);
   // Glazing bars, in front of the glass.
-  box(-0.025, 0.025, 0, h, 0.05, 0.085, trim);
-  box(-half, half, h * 0.55 - 0.025, h * 0.55 + 0.025, 0.05, 0.08, trim);
+  const bars = w.bars ?? 1, across = h * (w.bars === undefined ? 0.55 : 0.72);
+  for (let k = 1; k <= bars; k++) {
+    const u = -half + (w.width * k) / (bars + 1);
+    box(u - 0.025, u + 0.025, 0, h, 0.05, 0.085, trim);
+  }
+  box(-half, half, across - 0.025, across + 0.025, 0.05, 0.08, trim);
   if (w.box) {
     box(-half - 0.08, half + 0.08, -0.4, -0.14, 0, 0.34, shade(door, 1.1));
     box(-half - 0.11, half + 0.11, -0.2, -0.14, 0, 0.37, trim);
@@ -131,6 +137,7 @@ export function houseBoards(house: HouseTrim, place: PlaceBoard): void {
   const { trim, door } = house, dull = shade(trim, 0.92);
   for (const w of house.windows) windowBoards(place, w, trim, door);
   for (const d of house.doors) doorBoards(place, d, house);
+  for (const b of house.brackets ?? []) onOpening(place, b).box(-b.width / 2, b.width / 2, 0, b.height, 0, b.out, trim);
   for (const w of house.walls) {
     const nx = -w.dz, nz = w.dx;
     const along = (u: number, y: number): V3 => [w.x + w.dx * u, y, w.z + w.dz * u];

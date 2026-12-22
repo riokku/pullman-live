@@ -190,6 +190,8 @@ export interface HouseMesh {
   chimney?: V3;
   /** Where its solid woodwork goes, for when it's near the camera (see houseTrim.ts). */
   trim?: HouseTrim;
+  /** A block's woodwork, a stretch of wall at a time, as blocks can be far bigger than a house (see shopKit.ts). */
+  trims?: HouseTrim[];
 }
 
 export const UP: V3 = [0, 1, 0];

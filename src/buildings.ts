@@ -25,7 +25,7 @@ export interface BuildingLayer {
   frontDoors: HouseDoor[];
   /** The top of each house's chimney, for its smoke (see chimneySmoke.ts). */
   chimneys: ChimneyTop[];
-  /** Where each house's woodwork goes, for the houses near the camera (see houseTrim.ts). */
+  /** Where the houses' and blocks' woodwork goes, for those near the camera (see houseTrim.ts). */
   trims: HouseTrim[];
 }
 
@@ -131,7 +131,9 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
       // Its name board: the names of the shops in it, or its own name.
       const names = style !== 'shop' ? [] : inside.length > 0 ? inside.map((place) => ({ text: place.n, at: [place.x, place.z] as [number, number] }))
         : building.n ? [{ text: building.n, at: null }] : [];
-      addPainted(buildBlock({ ring, base, ground: maxGround, height: building.h, seed, street, style, names }));
+      const block = buildBlock({ ring, base, ground: maxGround, height: building.h, seed, street, style, names, groundAt: (x, z) => terrain.heightAt(x, z) });
+      if (block.trims) trims.push(...block.trims);
+      addPainted(block);
       return;
     }
 
