@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BUSH_COLOURS, bushSpots, evergreenShape, plantBushes, shrubShape } from '../src/bushes';
 import { setBare } from '../src/bareTrees';
+import { BUSH_FADE } from '../src/leafyCrowns';
 import type { GroundPainter } from '../src/ground';
 // @ts-expect-error: plain JavaScript build tool, no type declarations
 import { bushSpacing, findBushes } from '../tools/bushes.mjs';
@@ -155,5 +156,51 @@ describe('plantBushes', () => {
     expect(kinds[1].crowns.geometry).toBe(evergreen);
     setBare(false);
     expect(kinds[0].crowns.geometry).toBe(leafy);
+  });
+});
+
+describe('leaves on the bushes', () => {
+  const ground = { shadowAt: () => {} } as unknown as GroundPainter;
+  const spots = bushSpots({ source: '', bushes: [0, 0, 1, 1, 0, 5, 5, 2, 1.5, 1, 900, 0, 1, 0.6, 0] }, () => 3);
+  const leaves = (planted: ReturnType<typeof plantBushes>) => planted.foliage.group.children as THREE.InstancedMesh[];
+
+  it('are only on the bushes near the camera, each in its bush\'s own place and colour', () => {
+    const planted = plantBushes(spots, ground, 100);
+    planted.foliage.update(new THREE.Vector3(0, 10, 0));
+    const [leafy, evergreen] = leaves(planted);
+    expect([leafy.count, evergreen.count]).toEqual([1, 1]);
+    planted.foliage.update(new THREE.Vector3(900, 10, 0));
+    expect([leafy.count, evergreen.count]).toEqual([1, 0]);
+    const at = new THREE.Matrix4(), bush = new THREE.Matrix4();
+    leafy.getMatrixAt(0, at);
+    planted.kinds[0].crowns.getMatrixAt(1, bush);
+    expect(at.elements).toEqual(bush.elements);
+    planted.foliage.update(new THREE.Vector3(0, BUSH_FADE.gone * 2, 0));
+    expect([leafy.count, evergreen.count]).toEqual([0, 0]);
+  });
+
+  it('change colour with the seasons, and drop in winter', () => {
+    const planted = plantBushes(spots, ground, 100);
+    const camera = new THREE.Vector3(0, 10, 0), [leafy, evergreen] = leaves(planted);
+    planted.foliage.update(camera);
+    const red = new THREE.Color(1, 0, 0), now = new THREE.Color();
+    planted.kinds[0].crowns.setColorAt(0, red);
+    planted.kinds[0].crowns.instanceColor!.needsUpdate = true;
+    planted.foliage.update(camera);
+    leafy.getColorAt(0, now);
+    expect(now.getHex()).toBe(red.getHex());
+    setBare(true);
+    planted.foliage.update(camera);
+    expect([leafy.count, evergreen.count]).toEqual([0, 1]);
+    setBare(false);
+    planted.foliage.update(camera);
+    expect(leafy.count).toBe(1);
+  });
+
+  it('are fewer on phones, and leave the bush itself as cheap as it was', () => {
+    const corners = (g: THREE.BufferGeometry) => g.getAttribute('position').count;
+    const full = plantBushes(spots, ground, 100, 1), phone = plantBushes(spots, ground, 100, 0.5);
+    expect(corners(leaves(phone)[0].geometry)).toBeLessThan(corners(leaves(full)[0].geometry));
+    expect(corners(full.kinds[0].crowns.geometry)).toBe(corners(shrubShape()));
   });
 });

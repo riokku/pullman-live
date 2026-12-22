@@ -250,8 +250,8 @@ async function start(): Promise<void> {
   const gates = buildGatesAndBollards(map, groundAt);
   const clearOfGates = clearOfBarriers(gates.circles);
   const bushes = plantBushes(bushSpots(bushData, (x, z) => terrain.heightAt(x, z))
-    .filter((b) => !inPlayground(b.x, b.z) && !onPoolDeck(b.x, b.z) && clearOfHydrantsAndBoxes(b.x, b.z, b.radius) && clearOfGates(b.x, b.z, b.radius) && !inDogPark(b.x, b.z, map.dogParks ?? []) && [...fountainSpots, ...picnicSpots, ...dogParkAndBenchSpots].every((f) => Math.hypot(f.x - b.x, f.z - b.z) > f.r + b.radius + 0.3) && clearOfArt(b.x, b.z, b.radius)), ground, QUALITY.bushes);
-  scene.add(bushes.group);
+    .filter((b) => !inPlayground(b.x, b.z) && !onPoolDeck(b.x, b.z) && clearOfHydrantsAndBoxes(b.x, b.z, b.radius) && clearOfGates(b.x, b.z, b.radius) && !inDogPark(b.x, b.z, map.dogParks ?? []) && [...fountainSpots, ...picnicSpots, ...dogParkAndBenchSpots].every((f) => Math.hypot(f.x - b.x, f.z - b.z) > f.r + b.radius + 0.3) && clearOfArt(b.x, b.z, b.radius)), ground, QUALITY.bushes, QUALITY.foliage);
+  scene.add(bushes.group, bushes.foliage.group);
   const seasons = new Seasons([...forest.kinds, water.brush, ...bushes.kinds], terrainMesh.material as THREE.MeshLambertMaterial, countryside.material as THREE.MeshLambertMaterial);
   seasons.apply(seasonFor(new Date()), false);
   seasons.watch(lamps.setSeason);
@@ -365,6 +365,7 @@ async function start(): Promise<void> {
     forest.group.traverse((o) => { o.castShadow = true; });
     water.group.traverse((o) => { o.castShadow = o.name !== 'water'; o.receiveShadow = true; });
     bushes.group.traverse((o) => { o.castShadow = o.receiveShadow = true; });
+    bushes.foliage.group.traverse((o) => { o.receiveShadow = true; });
   }
   document.body.append(timeControl.root);
   const lightScale = (streetLights.material as THREE.ShaderMaterial).uniforms.uScale;
@@ -934,6 +935,7 @@ async function start(): Promise<void> {
       keepCameraInTown(controls, camera, terrain, offset);
     }
     forest.detail?.update(camera);
+    bushes.foliage.update(camera.position);
     places.update(camera);
     planLayer.update(camera);
     locator.update(camera);
