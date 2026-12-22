@@ -70,6 +70,7 @@ as an app that opens without a connection.
   visit the map also opens offline, with buses following the timetable (`public/sw.js`).
 - **Look:** a storybook version of Pullman: golden light, a painted sky with a warm haze at the horizon, and soft brush strokes on the buildings, trees, traffic and people. New models follow the [storybook style guide](docs/storybook-style.md) (see `docs/decisions/0010-storybook-look.md`).
   The menus match the town: cards are little lamplit houses, buttons are painted planks, signs are timber, and the start screen opens on the town at night (see `docs/decisions/0182-storybook-menus.md`).
+  Soft painted clouds drift slowly across the sky: a few on a clear day, more as Pullman's real sky clouds over, pink at dusk and dim blue-grey at night (invented shapes, not the real clouds; see `docs/decisions/0187-painted-clouds.md`).
   The houses on Pioneer Hill (east of Grand Avenue, south of Main Street, up to Bishop Boulevard) Sunnyside Hill (west of Grand Avenue, south of West Main Street and Old Wawawai Road), College Hill (between downtown and the WSU campus, Greek houses included) Military Hill (north of Davis Way, west of North Grand Avenue) West Pullman (the newer streets on the west side of town, either side of Davis Way and Old Wawawai Road) the houses north of College Hill (Valley Road, Upper and Lower Drive, and Skyview Drive off Terre View) and the homes beyond Bishop Boulevard (Johnson Road, Bleasner Drive and Old Moscow Road) are storybook houses built by the map from their real outlines: painted siding and shingle roofs, deep eaves, framed windows that light up at night, a front door facing the street, and shutters or a chimney on some (see `docs/decisions/0012-storybook-houses-built-in-code.md`).
   Their roofs are laid with chunky, round-ended tiles you can pick out from the map, each its own shade, with caps along the ridge and a little moss (see `docs/decisions/0175-roof-tiles.md`).
   Each house's front door has a concrete step up to it, two on sloping ground, and a narrow concrete walk runs from the step straight out to the curb wherever no tree, bush or building is in the way, or to the driveway where it meets one (see `docs/decisions/0051-front-walks.md`).
@@ -80,6 +81,7 @@ as an app that opens without a connection.
   Trees have full, clumpy crowns of rounded leaf masses, lighter on top and cooler underneath, on trunks that flare into roots; drooping skirts for the spruces and tufted tops for the ponderosa pines (see `docs/decisions/0014-storybook-trees.md`).
   Near the camera the trees are covered in painted leaves, bursts of needles on the ponderosa pines, and tiers of drooping boughs on the spruces (see `docs/decisions/0173-leafy-trees.md`).
   The bushes and hedges near the camera have painted leaves too, with small, close ones on the evergreens (see `docs/decisions/0177-leafy-bushes.md`).
+  The willow brush by the river and creeks has narrow, arching sprays of leaves near the camera and bare red-brown stems in winter, and the Riverwalk's boulders are broken blocks of basalt with moss on top (see `docs/decisions/0186-willow-brush.md`).
   The grass is painted too: broad lighter and darker patches, brush strokes (finer up close), little clusters of clover and, in spring and summer, drifts of tiny white daisies and yellow buttercups (see `docs/decisions/0059-painted-grass.md`).
   Near the camera, tufts of grass stand up from the lawns and sway in the wind, in the lawn's own colours through the seasons, until snow buries them (see `docs/decisions/0178-grass-tufts.md`).
   Near the camera, houses have solid woodwork: window frames with glazing bars, panelled front doors, corner boards and gable timbers (see `docs/decisions/0181-house-woodwork.md`).
@@ -389,6 +391,7 @@ src/            The map (runs in the browser)
   locate.ts, nearby.ts   "Near me" (location stays on the device)
   share.ts, tour.ts      Share links and the guided tour
   dayNight.ts, sun.ts, sunShadows.ts, seasons.ts, timeControl.ts   Sun, night, seasons and the time slider
+  paintedClouds.ts, skyColours.ts   The painted clouds on the sky, and blending sky colours by the sun's height (see docs/decisions/0187-painted-clouds.md)
   lampLight.ts    Warm pools of light under the street lights, lamp posts and front doors after dark
   chimneySmoke.ts  Smoke from the houses' chimneys in the cold months
   holidays.ts     Holiday decorations by date (December: lights, snowmen and a big tree downtown)

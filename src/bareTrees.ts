@@ -26,11 +26,40 @@ interface Swap {
 }
 const swaps: Swap[] = [];
 
+/** The materials of crowns that go bare, and whether the screen can blend their haze softly (see `softHaze`). */
+const crownMaterials: THREE.Material[] = [];
+let blends = false;
+
+/**
+ * Whether the picture is drawn with several samples to a pixel (as nearly all screens do, to smooth
+ * edges). The haze then covers only some of each pixel's samples, a soft tint (decision 0189);
+ * without them it stays a stipple of whole pixels.
+ */
+export function softHaze(samples: number): void {
+  blends = samples >= 4;
+  for (const material of crownMaterials) blendHaze(material);
+}
+
+/** Lets a crown's alpha pick how many samples it covers, only while it's bare: leaves are solid, and quicker drawn so. */
+function blendHaze(material: THREE.Material): void {
+  const soft = blends && isBare();
+  if (material.alphaToCoverage === soft) return;
+  material.alphaToCoverage = soft;
+  // The covered samples take the crown's colour, and the picture stays opaque itself.
+  material.blending = soft ? THREE.CustomBlending : THREE.NormalBlending;
+  material.blendSrc = THREE.OneFactor;
+  material.blendDst = THREE.ZeroFactor;
+  material.blendSrcAlpha = THREE.ZeroFactor;
+  material.blendDstAlpha = THREE.OneFactor;
+  material.needsUpdate = true;
+}
+
 /** Turns bare winter crowns on or off, and snow lying along their branches. */
 export function setBare(bare: boolean, snow = false): void {
   BARE.value = bare ? 1 : 0;
   BARE_SNOW.value = snow ? 1 : 0;
   for (const swap of swaps) swap.mesh.geometry = bare ? swap.bare : swap.leafy;
+  for (const material of crownMaterials) blendHaze(material);
 }
 
 /** Whether the crowns are bare now. */
@@ -67,8 +96,8 @@ const HAZE_FULL = 750;
 
 /**
  * Lets crowns drawn with `material` go bare in winter with `bareBranchesFor`: the branches
- * are drawn solid, and the outline marked as haze (`bareHaze` 1) as a sparse stipple that
- * fades in with distance. When it snows, snow lies along the tops of the branches and greys
+ * are drawn solid, and the outline marked as haze (`bareHaze` 1) as a faint tint that
+ * fades in with distance (a sparse stipple where the screen can't blend it). When it snows, snow lies along the tops of the branches and greys
  * the haze.
  *
  * A tree's crown is stretched to its measured spread, its trunk only to its height (`trees.ts`),
@@ -76,6 +105,8 @@ const HAZE_FULL = 750;
  * way the trunk's is: branches and trunk stay in proportion, and meet as one piece.
  */
 export function bareCrowns(material: THREE.Material, haze: { from: number; full: number } = { from: HAZE_FROM, full: HAZE_FULL }): void {
+  crownMaterials.push(material);
+  blendHaze(material);
   patchShader(material, `bare-crowns-${haze.from}-${haze.full}`, (shader) => {
     shader.uniforms.uBare = BARE;
     shader.uniforms.uBareSnow = BARE_SNOW;
@@ -97,7 +128,13 @@ vBareHaze = bareHaze;
 if (uBare > 0.5 && vBareHaze > 0.5) {
   float coverage = ${FAR_COVERAGE} * smoothstep(${haze.from.toFixed(1)}, ${haze.full.toFixed(1)}, length(vViewPosition));
   float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+#ifdef OPAQUE
   if (dither >= coverage) discard;
+#else
+  // The dither only smooths the steps between one sample covered and the next.
+  diffuseColor.a = coverage + (dither - 0.5) * 0.25;
+  if (diffuseColor.a < 0.05) discard;
+#endif
   diffuseColor.rgb *= 0.95;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.96, 0.97, 0.98), 0.45 * uBareSnow);
 }`)

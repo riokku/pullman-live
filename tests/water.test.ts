@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { MapData, MapRoad } from '../src/data';
-import { bankBrush, boulderShape, brushShape, evenlyThinned, pondLevel, riverwalkBoulders, WATER_SHARE } from '../src/water';
+import { setBare } from '../src/bareTrees';
+import type { Terrain } from '../src/terrain';
+import { bankBrush, bareBrushShape, BOULDER_SHAPES, boulderShape, brushShape, buildWaterways, evenlyThinned, pondLevel, riverwalkBoulders, WATER_SHARE, farBareBrush } from '../src/water';
 
 const straightRiver = { w: 9, p: [0, 0, 200, 0] };
 const road = (p: number[], w = 8, n?: string): MapRoad => ({ k: 'minor', w, p, ...(n && { n }) }) as MapRoad;
@@ -116,11 +118,74 @@ describe('painted brush and boulders', () => {
     expect(brushShape().getAttribute('position').count / 3).toBe(60);
   });
 
-  it('paints brush and boulders lighter on top and cooler underneath', () => {
-    for (const shape of [brushShape(), boulderShape()]) {
-      const { top, under, blueUnder } = topAndUnder(shape);
-      expect(top).toBeGreaterThan(under + 0.25);
-      expect(blueUnder).toBeGreaterThan(0.1);
+  it('paints brush lighter on top and cooler underneath', () => {
+    const { top, under, blueUnder } = topAndUnder(brushShape());
+    expect(top).toBeGreaterThan(under + 0.25);
+    expect(blueUnder).toBeGreaterThan(0.1);
+  });
+
+  it('breaks each boulder a different way, in few triangles, facing outward, light on top and dark at its foot', () => {
+    const seen = new Set<string>();
+    for (let variant = 0; variant < BOULDER_SHAPES; variant++) {
+      const shape = boulderShape(variant), p = shape.getAttribute('position'), c = shape.getAttribute('color'), n = shape.getAttribute('normal');
+      seen.add(Array.from(p.array).join());
+      expect(p.count / 3).toBeLessThanOrEqual(60);
+      expect(Array.from(p.array)).toEqual(Array.from(boulderShape(variant).getAttribute('position').array));
+      let top = 0, tops = 0, foot = 0, feet = 0, reach = 0;
+      for (let i = 0; i < p.count; i++) {
+        // Nothing looks down: a face turned inside out would.
+        expect(n.getY(i)).toBeGreaterThan(-0.5);
+        reach = Math.max(reach, Math.hypot(p.getX(i), p.getZ(i)));
+        if (n.getY(i) > 0.8) { top += c.getY(i); tops++; }
+        if (p.getY(i) < 0) { foot += c.getY(i); feet++; }
+      }
+      expect(tops).toBeGreaterThan(0);
+      expect(top / tops).toBeGreaterThan(foot / feet + 0.3);
+      expect(reach).toBeGreaterThan(0.45);
+      expect(reach).toBeLessThan(0.75);
     }
+    expect(seen.size).toBe(BOULDER_SHAPES);
+    // The single block: every side faces away from its middle.
+    const p = boulderShape(1).getAttribute('position'), n = boulderShape(1).getAttribute('normal');
+    for (let i = 0; i < p.count; i += 3) {
+      if (n.getY(i) > 0.8) continue;
+      const x = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, z = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3;
+      expect(x * n.getX(i) + z * n.getZ(i)).toBeGreaterThan(0);
+    }
+  });
+
+  it('gives the brush bare stems in winter, about as big as the leafy clump', () => {
+    const size = (g: THREE.BufferGeometry) => { g.computeBoundingBox(); return g.boundingBox!.getSize(new THREE.Vector3()); };
+    const leafy = size(brushShape()), bare = size(bareBrushShape());
+    expect(bare.x / leafy.x).toBeGreaterThan(0.75);
+    expect(bare.x / leafy.x).toBeLessThan(1.25);
+    expect(bare.y / leafy.y).toBeGreaterThan(0.75);
+    expect(bare.y / leafy.y).toBeLessThan(1.25);
+
+    const map = { waterways: [straightRiver], roads: [], buildings: [], areas: [] } as unknown as MapData;
+    const { brush, brushSprays } = buildWaterways(map, { heightAt: () => 0 } as unknown as Terrain, 100);
+    const summer = brush.crowns.geometry;
+    setBare(true);
+    const winter = brush.crowns.geometry;
+    setBare(false);
+    expect(winter).not.toBe(summer);
+    expect(brush.crowns.geometry).toBe(summer);
+    // Every attribute the shaders read is there, on both shapes and on the sprays.
+    for (const shape of [summer, winter, brushSprays.shape]) for (const name of ['normal', 'color', 'spray', 'sprayOut']) expect(shape.getAttribute(name), name).toBeDefined();
+    for (const shape of [summer, winter]) for (const name of ['bareHaze', 'bareGirth']) expect(shape.getAttribute(name), name).toBeDefined();
+  });
+});
+
+describe('bare brush a long way off', () => {
+  it('is only the haze, in a third of the triangles, about as big as the stems', () => {
+    const far = farBareBrush(), near = bareBrushShape();
+    expect(far.getAttribute('position').count / 3).toBe(20);
+    expect([...far.getAttribute('bareHaze').array].every((h) => h === 1)).toBe(true);
+    // Everything the shader reads.
+    for (const name of ['normal', 'color', 'spray', 'sprayOut', 'bareGirth']) expect(far.getAttribute(name).count).toBe(60);
+    far.computeBoundingBox();
+    near.computeBoundingBox();
+    expect(far.boundingBox!.max.y / near.boundingBox!.max.y).toBeGreaterThan(0.8);
+    expect(far.boundingBox!.max.y / near.boundingBox!.max.y).toBeLessThan(1.2);
   });
 });

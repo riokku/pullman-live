@@ -213,19 +213,19 @@ function trunkTop(trunk: THREE.BufferGeometry): { x: number; y: number; z: numbe
  * a unit tall and a unit out from its middle, as `shrubShape` is (each bush is sized from it).
  * A fountain of thin stems springs up and out from the ground like a spirea's or a forsythia's,
  * with twiggy side shoots along them, together filling out the bush's dome. `hull`, the leafy bush's outline, stays as a
- * faint haze for bushes seen from afar.
+ * faint haze for bushes seen from afar. `stems` is how many there are, and `thin` how thick against a yard bush's.
  */
-export function bareShrub(hull: THREE.BufferGeometry): THREE.BufferGeometry {
+export function bareShrub(hull: THREE.BufferGeometry, stems = SHRUB_STEMS, thin = 1): THREE.BufferGeometry {
   const rand = seededRandom(37);
   const parts = new Parts();
-  for (let i = 0; i < SHRUB_STEMS; i++) {
+  for (let i = 0; i < stems; i++) {
     const around = i * 2.39996 + rand() * 0.6;
     // A fountain of thin stems from a clump at the middle, out to the bush's rounded outline:
     // some nearly upright, the outer ones leaning far out, so together they fill a dome.
-    const tilt = 0.15 + 1.15 * ((i + rand()) / SHRUB_STEMS);
+    const tilt = 0.15 + 1.15 * ((i + rand()) / stems);
     const foot = new THREE.Vector3(Math.cos(around) * 0.08, 0, Math.sin(around) * 0.08);
     const tip = shrubDome(new THREE.Vector3(Math.cos(around) * Math.sin(tilt), Math.cos(tilt), Math.sin(around) * Math.sin(tilt)).multiplyScalar(0.92 + rand() * 0.08));
-    parts.limb(foot, tip, 0.05, 0.016, SHRUB_BARK.stem, 3, 0, rand);
+    parts.limb(foot, tip, 0.05 * thin, 0.016 * thin, SHRUB_BARK.stem, 3, 0, rand);
     // Side shoots all along the upper stem, angling out and up, each with a twig of its own.
     // They are thin enough to be drawn as flat slivers, which costs far less.
     const along = new THREE.Vector3().subVectors(tip, foot).normalize();
@@ -234,16 +234,16 @@ export function bareShrub(hull: THREE.BufferGeometry): THREE.BufferGeometry {
       const out = along.clone().applyAxisAngle(UP, (f % 2 ? 1 : -1) * (0.5 + rand() * 0.5));
       out.setY(out.y + 0.35).normalize();
       const end = shrubDome(from.clone().addScaledVector(out, 0.28 + rand() * 0.16));
-      parts.sliver(from, end, 0.035, SHRUB_BARK.twig);
+      parts.sliver(from, end, 0.035 * thin, SHRUB_BARK.twig);
       const twigFrom = new THREE.Vector3().lerpVectors(from, end, 0.5 + rand() * 0.3);
       const twigOut = out.clone().applyAxisAngle(UP, (f % 2 ? -1 : 1) * (0.5 + rand() * 0.4)).setY(out.y + 0.3).normalize();
-      parts.sliver(twigFrom, shrubDome(twigFrom.clone().addScaledVector(twigOut, 0.14 + rand() * 0.1)), 0.025, SHRUB_BARK.twig);
+      parts.sliver(twigFrom, shrubDome(twigFrom.clone().addScaledVector(twigOut, 0.14 + rand() * 0.1)), 0.025 * thin, SHRUB_BARK.twig);
     }
   }
   // A bush keeps the thickness it's built with: only trees' crowns and trunks are sized apart.
-  const stems = parts.finish(0);
-  stems.deleteAttribute('bareGirth');
-  return withHaze(stems, hull);
+  const clump = parts.finish(0);
+  clump.deleteAttribute('bareGirth');
+  return withHaze(clump, hull);
 }
 
 /** Bush bark, multiplied by each bush's winter colour: greyer than a tree's, paler at the twigs. */
