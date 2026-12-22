@@ -28,6 +28,24 @@ if (uBoughSnow > 0.5) {
 }
 
 /**
+ * Snow on the bushes: a ragged cap on top of each, thinning out down its sides to green (decision 0194).
+ * For a material that already has the painted finish, whose place on the map and noise it uses.
+ */
+export function snowyBushes(material: THREE.Material): void {
+  patchShader(material, 'snowy-bushes', (shader) => {
+    shader.uniforms.uBushSnow = SNOW_UNIFORM;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', 'uniform float uBushSnow;\nvoid main() {')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+if (uBushSnow > 0.5) {
+  float up = dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+  float ragged = storyNoise(vStoryWorld.xz * 5.0 + vStoryWorld.y * 3.0) - 0.5;
+  diffuseColor.rgb = mix(diffuseColor.rgb, ${BOUGH_SNOW}, ${SNOW_COVER.toFixed(2)} * smoothstep(0.2, 0.6, up + ragged * 0.7));
+}`);
+  });
+}
+
+/**
  * Marks how far out along its tier each corner of an evergreen crown sits (`boughOut`): 0 at the
  * trunk, 1 at the tier's outermost tips. A tier is the crown at about that height.
  */

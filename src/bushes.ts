@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GroundPainter } from './ground';
 import { seededRandom } from './random';
+import { snowyBushes } from './snowyBoughs';
 import { paintedFinish } from './storybook';
 import { bareBranchesFor, bareCrowns, isBare } from './bareTrees';
 import { bareShrub } from './bareBranches';
@@ -183,6 +184,8 @@ export function plantBushes(spots: readonly BushSpot[], ground: GroundPainter, m
     paintedFinish(material);
     paintedSprays(material, 'bush');
   }
+  // (Leafy bushes are bare when it snows in winter, so the sprays with snow on are the evergreens'.)
+  for (const material of [evergreenMaterial, spraysMaterial]) snowyBushes(material);
   // Leafy bushes lose their leaves in winter, as the leafy trees do: bare stems close up, and
   // a faint haze of their outline from a little way off, where the stems are too thin to see (decision 0130).
   bareCrowns(leafyMaterial, BUSH_HAZE);
