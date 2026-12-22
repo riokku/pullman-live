@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="description" content="An unofficial live 3D map of Pullman, Washington, with real-time buses." />
-    <meta name="theme-color" content="#bfe3f2" />
+    <meta name="theme-color" content="#0c2233" />
     <title>Pullman Live</title>
     <link rel="stylesheet" href="/src/style.css" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -23,19 +23,25 @@
     <canvas id="scene" aria-label="3D map of Pullman. Use the arrow keys to move around, or press question mark for all keys." role="img"></canvas>
 
     <header class="title">
-      <h1>Pullman Live</h1>
-      <p>Unofficial live map</p>
+      <button class="home-button" id="home-button" type="button" aria-label="Menu" title="Back to the start screen, to switch to the driving game">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M3 4.600q7-.800 14 0M3 10.200q7 .700 14-.200M3 15.600q7-.600 14 .100"/></svg>
+      </button>
+      <div>
+        <h1>Pullman Live</h1>
+        <p>Unofficial live map</p>
+      </div>
     </header>
 
     <div class="status" id="status" role="status" aria-live="polite">Loading buses…</div>
     <div class="top-actions">
-      <button class="action-pill" id="plan-button" type="button" title="Plan a trip by bus (P)">Plan a trip</button>
-      <button class="action-pill secondary" id="near-button" type="button" title="The bus stops closest to you (N)">Near me</button>
-      <button class="action-pill plain" id="tour-button" type="button">Take a tour</button>
-      <button class="action-pill plain" id="home-button" type="button" title="Back to the start screen, to switch to the driving game">☰ Menu</button>
-      <button class="action-pill plain" id="my-stops-button" type="button" title="Your saved stops and their next buses (M)" hidden>★ My stops</button>
-      <button class="action-pill plain" id="list-button" type="button" title="Every stop and its next buses, as a list (L)">Arrivals list</button>
-      <button class="alerts-pill" id="alerts-pill" type="button" hidden></button>
+      <div class="action-row">
+        <button class="action-pill" id="plan-button" type="button" title="Plan a trip by bus (P)">Plan a trip</button>
+        <button class="action-pill secondary" id="near-button" type="button" title="The bus stops closest to you (N)">Near me</button>
+        <button class="alerts-pill" id="alerts-pill" type="button" hidden></button>
+        <button class="action-pill plain" id="my-stops-button" type="button" title="Your saved stops and their next buses (M)" hidden>★ My stops</button>
+        <button class="action-pill plain" id="list-button" type="button" title="Every stop and its next buses, as a list (L)">Arrivals list</button>
+        <button class="action-pill plain" id="tour-button" type="button">Take a tour</button>
+      </div>
     </div>
     <button class="follow-pill" id="follow-pill" type="button" hidden></button>
 
@@ -56,21 +62,21 @@
 
     <div class="loading" id="loading" role="dialog" aria-labelledby="start-title">
       <div class="loading-box">
-        <h1 id="start-title">Pullman Live</h1>
+        <h1 id="start-title"><img src="/src/ui/title.webp" alt="Pullman Live" width="800" height="220" /></h1>
         <p class="start-tagline">An unofficial 3D Pullman. Where to?</p>
         <div class="start-choices">
           <button class="start-choice" type="button" data-mode="map">
-            <span class="start-icon" aria-hidden="true">🚌</span>
+            <img class="start-picture" src="/src/ui/bus.webp" alt="" width="260" height="150" />
             <span class="start-name">Live map</span>
             <span class="start-what">Buses in real time, arrivals, trip planning, shops and places</span>
           </button>
           <button class="start-choice" type="button" data-mode="drive">
-            <span class="start-icon" aria-hidden="true">🚗</span>
+            <img class="start-picture" src="/src/ui/taxi.webp" alt="" width="260" height="150" />
             <span class="start-name">Driving game</span>
             <span class="start-what">Drive around town, pick up passengers, smash a few fences</span>
           </button>
         </div>
-        <p id="loading-text" role="status">Loading the hills…</p>
+        <p id="loading-text" class="loading-text" role="status">Loading the hills…</p>
       </div>
     </div>
 

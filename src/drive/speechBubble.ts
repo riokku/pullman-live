@@ -20,6 +20,7 @@ export class SpeechBubble {
   private readonly onScreen = new THREE.Vector3();
   private until = -Infinity;
   private shownFor = SHOWN_FOR;
+  private halfWidth = 0;
 
   constructor(kind: 'rider' | 'street') {
     this.element = document.createElement('div');
@@ -51,6 +52,7 @@ export class SpeechBubble {
     this.element.classList.remove('is-new');
     void this.element.offsetWidth;
     this.element.classList.add('is-new');
+    this.halfWidth = this.element.offsetWidth / 2;
   }
 
   /** Keeps the bubble over its point, which can move (`x, y, z`; omit to stay put), and fades it out in time. */
@@ -62,7 +64,9 @@ export class SpeechBubble {
     this.onScreen.copy(this.spot).project(camera);
     // Behind the camera: out of sight for now.
     const behind = this.onScreen.z > 1;
-    const px = (this.onScreen.x * 0.5 + 0.5) * innerWidth;
+    // Kept a little in from the sides, so the words are never cut off on a phone.
+    const edge = Math.min(innerWidth / 2, this.halfWidth + 8);
+    const px = Math.min(innerWidth - edge, Math.max(edge, (this.onScreen.x * 0.5 + 0.5) * innerWidth));
     const py = (-this.onScreen.y * 0.5 + 0.5) * innerHeight;
     this.element.style.transform = `translate(${Math.round(px)}px, ${Math.round(py)}px)`;
     this.element.style.opacity = behind ? '0' : String(Math.min(1, left / FADE));
