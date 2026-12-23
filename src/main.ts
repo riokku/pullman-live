@@ -23,7 +23,7 @@ import { buildRailTracks } from './railTracks';
 import { buildSportsFields } from './sportsFields';
 import { buildWheatFields, paintWheat, setWheatSeason } from './wheatFields';
 import { buildLotCurbs } from './lotCurbs';
-import { buildParkingLots } from './parkingLots';
+import { buildParkingLots, type SpaceLine, spaceLines } from './parkingLots';
 import { forgetStreetStrips } from './ribbons';
 import { bridgeSpans, buildBridges, withRoadBridges } from './bridges';
 import { buildBridgePieces } from './bridgeKit';
@@ -87,7 +87,8 @@ import { hollowness, paintHills } from './paintedHills';
 import { SunShadows } from './sunShadows';
 import { buildStreetNames } from './streetNames';
 import { AmbientLife } from './ambient';
-import { loadTrafficLooks } from './trafficCars';
+import { clearSpaces, PARKED_LENGTH, PARKED_WIDTH, parkCars, ParkedCars, parkingSpaces } from './parkedCars';
+import { carFinish, loadTrafficLooks } from './trafficCars';
 import { Birds, DETAIL_TIME } from './details';
 import { buildWaterways } from './water';
 import { clearOfCircles, HouseFlowers } from './houseFlowers';
@@ -126,8 +127,8 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 /** Phones and tablets get a lighter scene so it stays smooth. */
 const isTouchDevice = matchMedia('(pointer: coarse)').matches;
 const QUALITY = isTouchDevice
-  ? { terrainEvery: 3, texture: 2048, trees: 8000, foliage: 0.5, grass: { reach: 18, across: 20 }, houseTrim: { reach: 80, boards: 9000 }, flowers: { plants: 2500, slices: 1200 }, brush: 3000, bushes: 10000, lampMap: 1024, pixelRatio: 1.5, sunShadows: false }
-  : { terrainEvery: 2, texture: 4096, trees: 30000, foliage: 1, grass: { reach: 34, across: 24 }, houseTrim: { reach: 110, boards: 16000 }, flowers: { plants: 6000, slices: 3000 }, brush: 14000, bushes: 60000, lampMap: 2048, pixelRatio: 2, sunShadows: true };
+  ? { terrainEvery: 3, texture: 2048, trees: 8000, foliage: 0.5, grass: { reach: 18, across: 20 }, houseTrim: { reach: 80, boards: 9000 }, flowers: { plants: 2500, slices: 1200 }, brush: 3000, bushes: 10000, lampMap: 1024, parkedCars: { share: 0.5, close: 30, simple: 110 }, pixelRatio: 1.5, sunShadows: false }
+  : { terrainEvery: 2, texture: 4096, trees: 30000, foliage: 1, grass: { reach: 34, across: 24 }, houseTrim: { reach: 110, boards: 16000 }, flowers: { plants: 6000, slices: 3000 }, brush: 14000, bushes: 60000, lampMap: 2048, parkedCars: { share: 1, close: 50, simple: 200 }, pixelRatio: 2, sunShadows: true };
 
 const loadingText = document.getElementById('loading-text')!;
 const say = (text: string) => { loadingText.textContent = text; };
@@ -429,6 +430,9 @@ async function start(): Promise<void> {
   const afterFirstView: (() => void)[] = [];
   let streetNames: THREE.Mesh | null = null;
   let ambient: AmbientLife | null = null;
+  /** The parking spaces' lines, once worked out: the parked cars stand between them. */
+  let paintedSpaces: SpaceLine[] = [];
+  let parkedCars: ParkedCars | null = null;
   let birds: Birds | null = null;
   let holidays: HolidayDecorations | null = null;
   /** Each landmark model's roof-edge height by building, once the models have loaded. */
@@ -475,7 +479,8 @@ async function start(): Promise<void> {
     },
     () => {
       // The parking lots, with white lines for the spaces along their aisles.
-      const lots = buildParkingLots(map, terrain, renderer.capabilities.getMaxAnisotropy(), siteAisles(), siteIslands());
+      paintedSpaces = spaceLines(map, siteAisles(), siteIslands());
+      const lots = buildParkingLots(map, terrain, renderer.capabilities.getMaxAnisotropy(), paintedSpaces);
       lots.add(buildLotCurbs(map, terrain, siteCurbLines()));
       lots.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
       lay(lots);
@@ -529,6 +534,25 @@ async function start(): Promise<void> {
       life.useBridges(bridges);
       loadTrafficLooks().then((looks) => life.dressCars(looks))
         .catch((err: unknown) => console.error('The traffic car models could not load; keeping the simple shapes', err));
+    },
+    async () => {
+      // Cars standing in the parking lots (decoration, like the traffic), as full as the aerial photos show, solid to drive into.
+      const looks = await loadTrafficLooks();
+      const clear = clearSpaces([
+        ...fromSurvey(treeData.trees).map(({ x, z }) => ({ x, z, r: 0.5 })),
+        ...fromSurvey(bushData.bushes).map((b) => ({ x: b.x, z: b.z, r: b.radius * 0.8 })),
+        ...streetTrees.map(({ x, z }) => ({ x, z, r: 0.5 })),
+        ...lightSpots.map(({ x, z }) => ({ x, z, r: 0.3 })),
+        ...(drive.places ?? []).map(({ x, z }) => ({ x, z, r: 2.5 })),
+      ], siteIslands(), map.roads);
+      const unbuilt = (x: number, z: number) => driveBuildings.tallestAt(x, z) === 0 && !drive.furniture?.push(x, z, PARKED_WIDTH / 2);
+      const cars = parkCars(parkingSpaces(paintedSpaces),
+        (x, z, inX, inZ) => clear(x, z, inX, inZ) && [-1.3, 0, 1.3].every((d) => unbuilt(x + inX * d, z + inZ * d)), QUALITY.parkedCars.share);
+      parkedCars = new ParkedCars(cars, groundAt, looks, QUALITY.parkedCars, carFinish);
+      lampLight.shineOn(parkedCars.group);
+      scene.add(parkedCars.group);
+      drive.furniture?.add(cars.flatMap((c) => vehicleCircles(c.x, c.z, c.heading, PARKED_LENGTH, PARKED_WIDTH)));
+      if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { parkedCars, cars });
     },
     () => {
       // Birds circling overhead by day.
@@ -1009,6 +1033,7 @@ async function start(): Promise<void> {
     }
     forest.detail?.update(camera);
     townTiles.update(camera.position);
+    parkedCars?.update(camera.position);
     bushes.foliage.update(camera.position);
     grass.update(camera.position);
     houseTrim.update(camera.position);
