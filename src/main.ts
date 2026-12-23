@@ -47,6 +47,7 @@ import { buildBikeRacks, hoopPlaces, mappedHoops } from './bikeRacks';
 import { binPlaces, buildLitterBins } from './litterBins';
 import { treeKind, treeSetting } from './treeKinds';
 import { loadTreeModels } from './treeModels';
+import { stopsBehindCurbs } from './transit/stopCurbs';
 import { buildStopShapes } from './transit/stopKit';
 import { loadBusModel } from './transit/busModel';
 import { paintWrap } from './transit/busWrap';
@@ -275,6 +276,8 @@ async function start(): Promise<void> {
   lay(highStreetPlaza);
   // The street corners' curves, kept off the buildings, trees and everything standing downtown.
   const { corners } = townCorners(map, sides, bulbs, bulbOutSpots, [...trunksOf(treeData.trees), ...streetTrees, ...lampSpots, ...benchSpots, ...hoopSpots, ...binSpots]);
+  // The bus stop signs that stand in the street, or right on its edge, go back behind the curb.
+  stopsBehindCurbs(transit, map.roads, corners);
   /** Something beside a street, stepped back behind the curb where it would stand on a rounded corner. */
   const behindCorner = <T extends { x: number; z: number }>(spot: T): T => corners.stepBack(spot, 0.75);
   const terrainMesh = terrain.buildMesh(ground.texture(renderer.capabilities.getMaxAnisotropy()));
@@ -671,7 +674,7 @@ async function start(): Promise<void> {
         (x, z) => !driveRoads.onRoad(x, z) && driveBuildings.tallestAt(x, z) === 0, lightScale, holidayPreview(location.search));
       scene.add(holidays.group);
       // If the landmark models are already in, their roofs get lights too (else they follow when the models arrive).
-      if (landmarkRoofs) holidays.lightLandmarks(landmarkRoofs);
+      if (landmarkRoofs) holidays.lightLandmarks(landmarkRoofs, buildings.mesh);
       const festive = holidays;
       drive.festive = () => festive;
       if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { holidays });
@@ -1179,7 +1182,7 @@ async function start(): Promise<void> {
   // Hand-made landmark models load once the map is showing, so they never hold it up.
   import('./landmarkModels')
     .then(({ addLandmarks }) => addLandmarks(buildings, map.buildings, terrain))
-    .then((roofs) => { landmarkRoofs = roofs; holidays?.lightLandmarks(roofs); places.standOnRoofs(buildings.mesh); })
+    .then((roofs) => { landmarkRoofs = roofs; holidays?.lightLandmarks(roofs, buildings.mesh); places.standOnRoofs(buildings.mesh); })
     .catch((err: unknown) => console.error('Landmarks could not load', err))
     // The buildings' shapes are settled now: from here on, draw only the blocks of them in view.
     .then(() => { scene.add(drawInBlocks(buildings)); })
