@@ -69,6 +69,7 @@ as an app that opens without a connection.
 - **Screen readers:** the first control on the page skips to a list of every stop and its next buses.
 - **Install:** "Install app" in Chrome or Edge, or "Add to Home Screen" on a phone. After one
   visit the map also opens offline, with buses following the timetable (`public/sw.js`).
+  Files from older versions are only cleared out while online, once the newest version has loaded and is stored.
 - **Look:** a storybook version of Pullman: golden light, a painted sky with a warm haze at the horizon, and soft brush strokes on the buildings, trees, traffic and people. New models follow the [storybook style guide](docs/storybook-style.md) (see `docs/decisions/0010-storybook-look.md`).
   The menus match the town: cards are little lamplit houses, buttons are painted planks, signs are timber, and the start screen opens on the town at night (see `docs/decisions/0182-storybook-menus.md`).
   The marks on the map match too: arrival times ride over the buses on wooden tags painted in the route's colour, saved stops wear a carved gold star, and a building you tap lights up as if by lantern.

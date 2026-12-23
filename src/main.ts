@@ -1090,7 +1090,8 @@ async function start(): Promise<void> {
     .then((roofs) => { landmarkRoofs = roofs; holidays?.lightLandmarks(roofs); places.standOnRoofs(buildings.mesh); })
     .catch((err: unknown) => console.error('Landmarks could not load', err))
     // The buildings' shapes are settled now: from here on, draw only the blocks of them in view.
-    .then(() => { scene.add(drawInBlocks(buildings)); });
+    .then(() => { scene.add(drawInBlocks(buildings)); })
+    .finally(() => { void treesShaped.then(() => keepForOffline(true)); });
 }
 
 /** Keeps the view over the map and the camera above the ground. */
@@ -1114,6 +1115,18 @@ function nextFrame(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }
 
+/** Hands the offline helper the list of files this visit has loaded, so they're there next time without a connection. */
+function keepForOffline(finished: boolean): void {
+  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+  void navigator.serviceWorker.ready.then((registration) => {
+    const used = performance.getEntriesByType('resource').map((entry) => entry.name);
+    registration.active?.postMessage({ store: ['/', ...used], finished });
+  });
+}
+
+// Browsers only list a page's first 250 files unless asked for more, and the town has over 400.
+performance.setResourceTimingBufferSize(2000);
+
 start().catch((err: unknown) => {
   console.error(err);
   say('Sorry, the map could not load. Please refresh to try again.');
@@ -1125,12 +1138,8 @@ start().catch((err: unknown) => {
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js')
-      .then(() => navigator.serviceWorker.ready)
-      .then((registration) => {
-        // Hand over what this visit already loaded, so it's there next time without a connection.
-        const used = performance.getEntriesByType('resource').map((entry) => entry.name);
-        registration.active?.postMessage({ store: ['/', ...used] });
-      })
+      // Once now, in case the visit is short, and again when the town has finished loading (see start).
+      .then(() => keepForOffline(false))
       .catch((err: unknown) => console.warn('Offline support is unavailable', err));
   });
 }
