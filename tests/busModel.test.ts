@@ -40,9 +40,40 @@ describe('storybook bus', () => {
     expect(high.r).toBeGreaterThan(high.b);
   });
 
-  it('stays within a small triangle budget, as every bus on the map shares it', () => {
+  it('stays within a triangle budget, as every bus on the map is drawn with it', () => {
     const triangles = (bus.livery.getAttribute('position').count + bus.rest.getAttribute('position').count) / 3;
-    expect(triangles).toBeLessThan(2500);
+    expect(triangles).toBeLessThan(5000);
+  });
+
+  it('is skinned all round, with nothing inside out', () => {
+    const seen = (side: THREE.Side) => [bus.livery, bus.rest].map((g) => new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side })));
+    const outsides = seen(THREE.FrontSide), both = seen(THREE.DoubleSide), ray = new THREE.Raycaster();
+    const middle = new THREE.Vector3();
+    for (let turn = 0; turn < 360; turn += 7) {
+      for (const from of [1.2, 3, 9]) {
+        for (const [y, z] of [[1, -3], [1.6, 0], [2.4, 3]]) {
+          const angle = THREE.MathUtils.degToRad(turn);
+          const eye = new THREE.Vector3(Math.sin(angle) * 14, from, Math.cos(angle) * 14);
+          ray.set(eye, middle.set(0, y, z).sub(eye).normalize());
+          const first = ray.intersectObjects(both)[0], outside = ray.intersectObjects(outsides)[0];
+          expect(outside?.distance).toBeCloseTo(first.distance, 5);
+        }
+      }
+    }
+  });
+
+  it('keeps its doors clear of the wheels and bumpers', () => {
+    const meshes = [bus.livery, bus.rest].map((g) => new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })));
+    const ray = new THREE.Raycaster();
+    // The doors are on the kerb side, the right of a bus facing north (+x); tyres and bumpers stand out past the body.
+    for (const [from, to] of [[-4.5, -3.44], [-0.03, 1.03]]) {
+      for (let z = from; z <= to; z += 0.1) {
+        for (const y of [0.55, 0.8, 1.2, 1.8, 2.3]) {
+          ray.set(new THREE.Vector3(5, y, z), new THREE.Vector3(-1, 0, 0));
+          expect(ray.intersectObjects(meshes)[0].point.x).toBeLessThan(1.32);
+        }
+      }
+    }
   });
 
   it("leaves the map's heading arrow showing on top of the roof", () => {

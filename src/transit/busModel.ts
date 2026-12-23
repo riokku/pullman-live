@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { box, paintedLight, roundedSlab } from '../vehicleKit';
+import { addWheel, dash, DUST, lit, NEAR, type Piece } from '../carKit';
+import { glazed, roundCorners, Skin, softBox, turned, type Point } from '../carSurfaces';
+import { box, paintedLight } from '../vehicleKit';
 
 /**
  * The bus, split in two: the livery (painted in each route's colour on the
- * map) and the rest (windows, wheels, lamps, white roof), coloured here. Both
+ * map) and the rest (windows, wheels, lamps, cream roof), coloured here. Both
  * face north (-z), like the map's buses, and both carry the painted light in
  * their vertex colours: warm on top, cool underneath (for the livery, as a
  * tint over the route's colour).
@@ -16,8 +18,9 @@ export interface BusShape {
 
 /**
  * The storybook bus (docs/storybook-style.md: "a little rounder and shorter, with big wheels and
- * chunky bumpers, like toys"), built in code like the houses and shops (decision 0025). It is
- * about 10.7 m long with its bumpers, 2.7 m wide and 3.3 m tall to its roof.
+ * chunky bumpers, like toys"), built in code like the houses and shops (decision 0025), with the
+ * storybook cars' curved surfaces, glass and wheels (decision 0201). It is about 10.7 m long with
+ * its bumpers, 2.7 m wide and 3.3 m tall to its roof.
  */
 export async function loadBusModel(): Promise<BusShape> {
   return buildBus();
@@ -29,119 +32,330 @@ export async function loadBusModel(): Promise<BusShape> {
  */
 export const ARROW_HEIGHT = 3.34;
 
-/** Half the body's width, to the outside of its sides. */
+/** Half the body's width at the bottom of its sides, how far its ends are from the middle there, and how round its upright corners are. */
 const HALF = 1.33;
-/** The ends of the body, front (+z, as built) and back. */
-const FRONT = 5.0, BACK = -5.0;
-/** Where the axles are, as built (the bus is turned round at the end). */
-const AXLES = [3.2, -2.9];
-/** The wheels' radius: big, like a toy's. */
+const END = 5;
+const CORNER = 0.32;
+/** The bottom of the sides, and the top, where the roof starts. */
+const SILL = 0.42;
+const EAVE = 2.55;
+/** Where the axles are along the bus (built facing +z), the wheels' radius (big, like a toy's) and the openings' round them. */
+const AXLES = [2.55, -2.9];
 const WHEEL = 0.66;
-/** How high the axles are: fourteen-sided wheels sit on a flat side, a little under their radius from the axle. */
-const AXLE_Y = WHEEL * Math.cos(Math.PI / 14);
+const ARCH = 0.74;
+/** The wheels stand on a corner of their tread, so the axles are just their radius up. */
+const AXLE_Y = WHEEL;
+/** How many steps round each wheel opening and each upright corner. */
+const ARCH_STEPS = 8;
+const CORNER_STEPS = 4;
+
+/** The windows' bottom and top, and how far the glass is set into the body. */
+const WINDOW: [number, number] = [1.62, 2.4];
+const GLASS_IN = 0.035;
+/** The doors, on the kerb side (the bus's right, -x): one ahead of the front wheel, one in the middle. */
+const FRONT_DOOR: [number, number] = [3.42, 4.52];
+const BACK_DOOR: [number, number] = [-1.05, 0.05];
+const DOOR: [number, number] = [0.5, 2.42];
+/** The cream stripe under the windows. */
+const STRIPE: [number, number] = [1.45, 1.55];
 
 const COLOURS = {
   roof: '#fbf3e4',
-  stripe: '#fbf3e4',
   glass: '#2c5566',
-  door: '#3b6b78',
-  doorFrame: '#2a2d33',
-  sign: '#f2b84b',
+  seal: '#23262c',
   bumper: '#3f434c',
   arch: '#1f2026',
   tyre: '#2b2b30',
   hub: '#d9d4c7',
+  trim: '#cfcabd',
   lamp: '#fff1c9',
+  signal: '#e89a34',
   tail: '#c8372d',
-  pod: '#e8e2d6',
-  rack: '#2a2c31',
+  sign: '#f2b84b',
+  plate: '#f4eedc',
 };
+type Part = keyof typeof COLOURS | 'livery';
+type Add = (part: Part, geometry: THREE.BufferGeometry, shade?: number) => void;
 
-/** One piece of the bus: its shape and colour (null for the livery, which takes the route's colour). */
-interface Piece {
-  geometry: THREE.BufferGeometry;
-  colour: string | null;
-}
+/** Half the bus's width at a height, and how far its front (1) or back (-1) face is from the middle: it leans in a touch towards the roof. */
+const halfAt = (y: number) => HALF - 0.035 * (Math.min(y, EAVE) - SILL);
+const endAt = (end: number, y: number) => END - (end > 0 ? 0.06 : 0.02) * (Math.min(y, EAVE) - SILL);
+
+/** A place on the way round the bus, seen from above: where its skin is there at a height, `out` metres proud of it. */
+interface Spot { at: (y: number, out: number) => Point; side: number; z: number; x: number }
+
+/** A spot on a side (1 the left, -1 the right), `z` along the bus. */
+const onSide = (side: number, z: number): Spot => ({ at: (y, out) => [side * (halfAt(y) + out), y, z], side, z, x: side * HALF });
+/** The spots round an upright corner, from the side to the end. */
+const roundCorner = (side: number, end: number): Spot[] => Array.from({ length: CORNER_STEPS + 1 }, (_, i) => {
+  const angle = (i / CORNER_STEPS) * (Math.PI / 2), c = Math.cos(angle), s = Math.sin(angle);
+  return {
+    at: (y, out) => {
+      const round = Math.max(CORNER + out, 0.05);
+      return [side * (halfAt(y) + out - round + round * c), y, end * (endAt(end, y) + out - round + round * s)];
+    },
+    side: 0, z: end * END, x: side * HALF,
+  };
+});
 
 /** Builds the bus as a `BusShape`, facing north. */
 export function buildBus(): BusShape {
-  const pieces: Piece[] = [];
-  const add = (geometry: THREE.BufferGeometry, colour: string | null) => pieces.push({ geometry, colour });
-
-  // The body, in the route's colour, with its bottom corners rounded; the white roof sits on it like a lid.
-  add(roundedSlab(BACK, FRONT, 0.42, 2.62, 2 * HALF, { topFront: 0.12, topBack: 0.12, bottomFront: 0.22, bottomBack: 0.22 }), null);
-  add(roundedSlab(BACK - 0.03, FRONT + 0.03, 2.55, 3.3, 2 * HALF + 0.06, { topFront: 0.5, topBack: 0.35, bottomFront: 0.05, bottomBack: 0.05 }), COLOURS.roof);
-  // The air conditioner on the roof, towards the back.
-  add(roundedSlab(-3.6, -1.0, 3.24, 3.46, 1.7, { topFront: 0.1, topBack: 0.1, bottomFront: 0, bottomBack: 0 }), COLOURS.pod);
-
-  // Windows along both sides, with the doors on the kerb side (the bus's right, -x).
-  const panes: [number, number][] = [[-4.4, -3.05], [-2.9, -1.55], [-1.4, -0.05], [0.1, 1.45], [1.6, 2.95], [3.1, 4.45]];
-  const frontDoor: [number, number] = [3.3, 4.4], backDoor: [number, number] = [-1.0, 0.05];
-  for (const side of [1, -1]) {
-    for (const [z0, z1] of panes) {
-      const blocked = side < 0 && [frontDoor, backDoor].some(([d0, d1]) => z1 > d0 && z0 < d1);
-      if (!blocked) add(sidePanel(side, z0, z1, 1.62, 2.42), COLOURS.glass);
-    }
-    // A cream stripe under the windows, broken by the doors on the kerb side.
-    const stripes: [number, number][] = side > 0 ? [[BACK + 0.1, FRONT - 0.1]] : [[BACK + 0.1, backDoor[0] - 0.05], [backDoor[1] + 0.05, frontDoor[0] - 0.05]];
-    for (const [z0, z1] of stripes) add(sidePanel(side, z0, z1, 1.42, 1.52), COLOURS.stripe);
-  }
-  for (const [z0, z1] of [frontDoor, backDoor]) {
-    add(sidePanel(-1, z0, z1, 0.5, 2.46), COLOURS.doorFrame);
-    const mid = (z0 + z1) / 2;
-    add(sidePanel(-1, z0 + 0.08, mid - 0.03, 0.6, 2.38, 0.08), COLOURS.door);
-    add(sidePanel(-1, mid + 0.03, z1 - 0.08, 0.6, 2.38, 0.08), COLOURS.door);
+  const parts = new Map<Part, Piece[]>();
+  const add: Add = (part, geometry, shade = 1) => {
+    const pieces = parts.get(part) ?? [];
+    pieces.push({ geometry, shade });
+    parts.set(part, pieces);
+  };
+  addWalls(add);
+  addRoof(add);
+  addTrim(add);
+  addFront(add);
+  addBack(add);
+  for (const z of AXLES) for (const side of [1, -1]) {
+    addWheelArch(side, z, add);
+    addWheel(WHEEL, 0.4, [side * (HALF - 0.16), AXLE_Y, z], side, NEAR, (part, geometry, shade) => add(part as Part, geometry, shade));
   }
 
-  // The big windscreen and the destination sign above it; a smaller window at the back.
-  add(endPanel(1, -1.15, 1.15, 1.2, 2.48, FRONT), COLOURS.glass);
-  add(endPanel(1, -0.9, 0.9, 2.68, 3.0, FRONT + 0.03), COLOURS.sign);
-  add(endPanel(-1, -0.95, 0.95, 1.8, 2.42, BACK), COLOURS.glass);
-
-  // Chunky bumpers, and the bike rack folded up on the front one.
-  add(roundedSlab(FRONT - 0.05, FRONT + 0.32, 0.28, 0.72, 2 * HALF + 0.08, { topFront: 0.12, topBack: 0, bottomFront: 0.12, bottomBack: 0 }), COLOURS.bumper);
-  add(roundedSlab(BACK - 0.32, BACK + 0.05, 0.28, 0.72, 2 * HALF + 0.08, { topFront: 0, topBack: 0.12, bottomFront: 0, bottomBack: 0.12 }), COLOURS.bumper);
-  for (const x of [-0.55, 0.55]) add(box(0.07, 0.5, 0.07, x, 0.72, FRONT + 0.2), COLOURS.rack);
-  add(box(1.17, 0.07, 0.07, 0, 1.18, FRONT + 0.2), COLOURS.rack);
-
-  // Round headlamps and tall tail lamps.
-  for (const x of [-0.92, 0.92]) {
-    add(new THREE.CylinderGeometry(0.17, 0.17, 0.08, 10).rotateX(Math.PI / 2).translate(x, 0.98, FRONT + 0.03), COLOURS.lamp);
-    add(box(0.28, 0.5, 0.06, Math.sign(x) * 1.0, 0.95, BACK - 0.03), COLOURS.tail);
-  }
-
-  // Mirrors on chunky arms at the front corners.
-  for (const side of [1, -1]) {
-    add(box(0.32, 0.07, 0.07, side * (HALF + 0.14), 2.35, FRONT - 0.25), COLOURS.rack);
-    add(box(0.1, 0.42, 0.24, side * (HALF + 0.33), 2.0, FRONT - 0.25), COLOURS.rack);
-  }
-
-  // Big wheels in dark arches, with cream hubcaps.
-  for (const z of AXLES) {
-    for (const side of [1, -1]) {
-      add(new THREE.CircleGeometry(WHEEL + 0.16, 14, 0, Math.PI).rotateY((side * Math.PI) / 2).translate(side * (HALF + 0.005), AXLE_Y, z), COLOURS.arch);
-      add(new THREE.CylinderGeometry(WHEEL, WHEEL, 0.42, 14).rotateZ(Math.PI / 2).translate(side * (HALF + 0.05 - 0.21), AXLE_Y, z), COLOURS.tyre);
-      add(new THREE.CylinderGeometry(0.3, 0.3, 0.06, 10).rotateZ(Math.PI / 2).translate(side * (HALF + 0.07), AXLE_Y, z), COLOURS.hub);
-    }
-  }
-
-  const livery = merge(pieces.filter((p) => p.colour === null));
-  const rest = merge(pieces.filter((p) => p.colour !== null));
+  const livery = coloured(parts.get('livery')!, null);
+  const rest = mergeGeometries([...parts].filter(([part]) => part !== 'livery').map(([part, pieces]) => coloured(pieces, part as keyof typeof COLOURS)))!;
   // Built facing +z: turn it round to face north like the map's buses.
   livery.rotateY(Math.PI);
   rest.rotateY(Math.PI);
   return { livery, rest };
 }
 
-/** A thin panel on one side of the body (`side` 1 for +x, -1 for -x), from `z0` to `z1` and `y0` to `y1`. */
-function sidePanel(side: number, z0: number, z1: number, y0: number, y1: number, thick = 0.05): THREE.BufferGeometry {
-  return box(thick, y1 - y0, z1 - z0, side * (HALF + thick / 2 - 0.01), y0, (z0 + z1) / 2);
+/** An upright rectangle as an outline (across, up), anticlockwise. */
+const upright = ([u0, u1]: [number, number], [v0, v1]: [number, number]): [number, number][] => [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+
+/** The body in the route's colour: two sides and two ends with their windows set in, joined by round corners. */
+function addWalls(add: Add): void {
+  const paint = new Skin(), reveal = new Skin();
+  const middle: Point = [0, 1.6, 0];
+
+  interface Opening { shape: [number, number][]; door?: boolean }
+  const wall = (outline: [number, number][], openings: Opening[], place: (u: number, v: number, depth: number) => Point) => {
+    const holes = openings.map(({ shape, door }) => roundCorners(shape, door ? 0.06 : 0.11, 2));
+    const flat = (points: readonly [number, number][]) => points.map(([u, v]) => new THREE.Vector2(u, v));
+    const all = [...outline, ...holes.flat()];
+    for (const corners of THREE.ShapeUtils.triangulateShape(flat(outline), holes.map(flat))) {
+      const [p, q, r] = corners.map((i) => place(all[i][0], all[i][1], 0));
+      paint.tri(p, q, r, [p[0] * 0.5, p[1], p[2] * 0.5]);
+    }
+    holes.forEach((hole, k) => {
+      const cu = (openings[k].shape[0][0] + openings[k].shape[1][0]) / 2, cv = (openings[k].shape[0][1] + openings[k].shape[2][1]) / 2;
+      const depth = openings[k].door ? 0.07 : GLASS_IN;
+      hole.forEach((p, i) => {
+        const q = hole[(i + 1) % hole.length];
+        reveal.quad(place(...p, 0), place(...q, 0), place(...q, depth), place(...p, depth), place(p[0] + q[0] - cu, p[1] + q[1] - cv, depth / 2));
+      });
+      const inside: Point = [0, cv, place(cu, cv, 0)[2] * 0.5];
+      if (!openings[k].door) {
+        add('glass', glazed(hole, (u, v) => place(u, v, GLASS_IN), inside));
+        return;
+      }
+      // A door: two dark-framed leaves, each with a tall window, and a bright rail to hold on each.
+      reveal.fill(hole.map(([u, v]) => place(u, v, depth)), inside);
+      const half = (openings[k].shape[1][0] - openings[k].shape[0][0]) / 2;
+      for (const side of [1, -1]) {
+        const leaf: [number, number] = side > 0 ? [cu + 0.035, cu + half - 0.07] : [cu - half + 0.07, cu - 0.035];
+        add('glass', glazed(roundCorners(upright(leaf, [DOOR[0] + 0.12, DOOR[1] - 0.09]), 0.06, 2), (u, v) => place(u, v, depth - 0.02), inside));
+        const rail = place(cu + side * 0.1, 1.2, 0.03);
+        add('trim', softBox(0.03, 0.62, 0.035, rail[0], 0.95, rail[2], 0.01));
+      }
+    });
+  };
+
+  // Along the bottom of a side, up and over each wheel.
+  const archEnds = AXLES.slice().sort((p, q) => p - q);
+  const bottom: [number, number][] = archEnds.flatMap((z): [number, number][] => [
+    [z - ARCH, SILL],
+    ...Array.from({ length: ARCH_STEPS + 1 }, (_, i): [number, number] => {
+      const angle = Math.PI * (1 - i / ARCH_STEPS);
+      return [z + ARCH * Math.cos(angle), AXLE_Y + ARCH * Math.sin(angle)];
+    }),
+    [z + ARCH, SILL],
+  ]);
+  const straight = END - CORNER;
+  for (const side of [1, -1]) {
+    const from = (y: number) => -(endAt(-1, y) - CORNER), to = (y: number) => endAt(1, y) - CORNER;
+    const outline: [number, number][] = [[from(SILL), SILL], ...bottom, [to(SILL), SILL], [to(EAVE), EAVE], [from(EAVE), EAVE]];
+    const panes: [number, number][] = side > 0
+      ? [[-4.4, -3.07], [-2.93, -1.6], [-1.46, -0.13], [0.01, 1.34], [1.48, 2.81], [2.95, 4.4]]
+      : [[-4.4, -2.87], [-2.71, -1.2], [0.2, 1.66], [1.8, 3.26]];
+    const openings: Opening[] = panes.map((pane) => ({ shape: upright(pane, WINDOW) }));
+    if (side < 0) for (const door of [FRONT_DOOR, BACK_DOOR]) openings.push({ shape: upright(door, DOOR), door: true });
+    wall(outline, openings, (u, v, depth) => [side * (halfAt(v) - depth), v, Math.max(-straight, Math.min(straight, u))]);
+  }
+  for (const end of [1, -1]) {
+    const x = (y: number) => halfAt(y) - CORNER;
+    const outline: [number, number][] = [[-x(SILL), SILL], [x(SILL), SILL], [x(EAVE), EAVE], [-x(EAVE), EAVE]];
+    // A big windscreen in two panes, and one smaller window at the back.
+    const openings: Opening[] = (end > 0 ? [upright([-0.95, -0.035], [1.3, 2.44]), upright([0.035, 0.95], [1.3, 2.44])] : [upright([-0.82, 0.82], [1.78, 2.4])]).map((shape) => ({ shape }));
+    wall(outline, openings, (u, v, depth) => [u, v, end * (endAt(end, v) - depth)]);
+    for (const side of [1, -1]) {
+      const spots = roundCorner(side, end);
+      paint.band(spots.map((s) => s.at(SILL, 0)), spots.map((s) => s.at(EAVE, 0)), middle);
+    }
+  }
+  add('livery', paint.geometry(40));
+  add('seal', reveal.geometry(50));
 }
 
-/** A thin panel on the front (`end` 1) or back (`end` -1), from `x0` to `x1` and `y0` to `y1`, on the face at `at`. */
-function endPanel(end: number, x0: number, x1: number, y0: number, y1: number, at: number): THREE.BufferGeometry {
-  const thick = 0.05;
-  return box(x1 - x0, y1 - y0, thick, (x0 + x1) / 2, y0, at + end * (thick / 2 - 0.01));
+/** Every spot round the bus, from the back of its left side forwards and round, the sides cut at each of `cuts`. */
+function allRound(cuts: readonly number[] = []): Spot[] {
+  const along = cuts.slice().sort((p, q) => p - q);
+  return [
+    ...along.map((z) => onSide(1, z)), ...roundCorner(1, 1), ...roundCorner(-1, 1).reverse(),
+    ...along.slice().reverse().map((z) => onSide(-1, z)), ...roundCorner(-1, -1), ...roundCorner(1, -1).reverse(),
+  ];
+}
+
+/** A band wrapped along `spots`, its cross-section `profile` (how far out from the skin, how high), leaving out what `skip` says. */
+function wrapped(spots: readonly Spot[], profile: readonly (readonly [out: number, y: number])[], core: readonly [out: number, y: number], options: { closed?: boolean; skip?: (a: Spot, b: Spot) => boolean; crease?: number } = {}): THREE.BufferGeometry {
+  const skin = new Skin();
+  for (let i = 0; i + (options.closed ? 0 : 1) < spots.length; i++) {
+    const a = spots[i], b = spots[(i + 1) % spots.length];
+    if (options.skip?.(a, b)) continue;
+    const row = (s: Spot) => profile.map(([out, y]) => s.at(y, out));
+    const ca = a.at(core[1], core[0]), cb = b.at(core[1], core[0]);
+    skin.band(row(a), row(b), [(ca[0] + cb[0]) / 2, core[1], (ca[2] + cb[2]) / 2]);
+  }
+  return skin.geometry(options.crease ?? 50);
+}
+
+/** The cream roof, sitting on the body like a lid with a soft round edge, and the air conditioner on its back half. */
+function addRoof(add: Add): void {
+  const spots = allRound();
+  const top: [number, number] = [-0.42, 3.3];
+  add('roof', wrapped(spots, [[-0.02, EAVE - 0.01], [0.035, EAVE + 0.03], [0.035, 2.96], [0.005, 3.09], [-0.075, 3.2], [-0.2, 3.272], top], [-0.6, 2.7], { closed: true, crease: 60 }));
+  const lid = new Skin();
+  lid.fill(spots.map((s) => s.at(top[1], top[0])), [0, 2, 0]);
+  add('roof', lid.geometry());
+  // A thin shadow line where the roof meets the body.
+  add('livery', wrapped(spots, [[0.006, EAVE - 0.045], [0.006, EAVE]], [-0.2, EAVE], { closed: true }), 0.55);
+
+  add('roof', softBox(1.7, 0.24, 2.6, 0, 3.24, -2.4, 0.09), 0.93);
+  for (let i = 0; i < 5; i++) add('seal', box(1.1, 0.012, 0.07, 0, 3.478, -3.2 + i * 0.16));
+  add('roof', softBox(0.8, 0.09, 0.8, 0, 3.28, -0.35, 0.035), 0.95);
+}
+
+/** The cream stripe, the rolled bottom edge, seams between the panels, and the chunky bumpers. */
+function addTrim(add: Add): void {
+  const inDoor = (a: Spot, b: Spot) => a.side < 0 && b.side < 0 && [FRONT_DOOR, BACK_DOOR].some(([from, to]) => { const z = (a.z + b.z) / 2; return z > from - 0.05 && z < to + 0.05; });
+  const inScreen = (a: Spot, b: Spot) => a.z === END && b.z === END && a.x !== b.x;
+  const doorEdges = [FRONT_DOOR, BACK_DOOR].flatMap(([from, to]) => [from - 0.05, to + 0.05]);
+  add('roof', wrapped(allRound(doorEdges), [[-0.01, STRIPE[0]], [0.014, STRIPE[0] + 0.012], [0.014, STRIPE[1] - 0.012], [-0.01, STRIPE[1]]], [-0.2, 1.5], { closed: true, skip: (a, b) => inDoor(a, b) || inScreen(a, b) }));
+
+  // The bottom edge rolls under, between the wheels.
+  const archEdges = AXLES.flatMap((z) => [z - ARCH, z + ARCH]);
+  const inArch = (a: Spot, b: Spot) => a.side !== 0 && a.side === b.side && AXLES.some((z) => Math.abs((a.z + b.z) / 2 - z) < ARCH);
+  add('livery', wrapped(allRound(archEdges), [[0, SILL], [-0.03, SILL - 0.08], [-0.12, SILL - 0.11]], [-0.2, SILL + 0.1], { closed: true, skip: inArch, crease: 70 }), 0.9);
+  add('seal', box(1.7, 0.05, 2 * END - 0.6, 0, SILL - 0.1, 0));
+
+  // Seams between the panels, a darker stroke of the bus's own colour.
+  for (const [side, z] of [[1, -4.3], [1, -1.4], [1, -0.1], [1, 1.2], [1, 3.75], [-1, -4.3], [-1, -1.5], [-1, 0.9]]) {
+    const skin = new Skin();
+    const at = (y: number, dz: number) => onSide(side, z + dz).at(y, 0.004);
+    skin.quad(at(SILL, -0.011), at(SILL, 0.011), at(STRIPE[0], 0.011), at(STRIPE[0], -0.011), [0, 1, z]);
+    add('livery', skin.geometry(), 0.5);
+  }
+
+  for (const end of [1, -1]) {
+    // (Shorter round the front, where the door is.)
+    const reach = end > 0 ? FRONT_DOOR[1] + 0.05 : END - 0.78;
+    const path = [onSide(1, end * reach), ...roundCorner(1, end), ...roundCorner(-1, end).reverse(), onSide(-1, end * reach)];
+    // It stands well out from the ends, and thins to the body along the sides (clear of the front door).
+    const skin = new Skin(), face: [number, number][] = [[0, 0.75], [0.7, 0.74], [1, 0.64], [1, 0.4], [0.75, 0.3], [0, 0.28]];
+    const deep = (s: Spot) => { const [, , z] = s.at(0.5, 0); return 0.07 + 0.25 * THREE.MathUtils.smoothstep(Math.abs(z), reach + 0.05, END - 0.05); };
+    const row = (s: Spot) => face.map(([out, y]) => s.at(y, out * deep(s)));
+    for (let i = 0; i + 1 < path.length; i++) {
+      const p = path[i].at(0.5, 0.02), q = path[i + 1].at(0.5, 0.02);
+      skin.band(row(path[i]), row(path[i + 1]), [(p[0] + q[0]) / 2, 0.52, (p[2] + q[2]) / 2]);
+    }
+    for (const s of [path[0], path[path.length - 1]]) skin.fill(row(s), [s.x, 0.5, end * END]);
+    add('bumper', skin.geometry(60));
+  }
+}
+
+/** A round headlamp or signal set in a bright rim, facing out of an end. */
+function roundLamp(part: Part, radius: number, x: number, y: number, end: number, add: Add): void {
+  const at: Point = [x, y, end * endAt(end, y)];
+  add('trim', turned([[-0.03, radius * 1.25], [0.03, radius * 1.2], [0.045, radius * 1.08], [0.02, radius * 0.95]], 14, at, 'z', end, 60));
+  add(part, turned([[0.02, radius], [0.05, radius * 0.6], [0.06, 0]], 14, at, 'z', end, 70));
+}
+
+/** The destination sign, lamps, a smiling grille, the wipers, the mirrors, and the bike rack folded up on the bumper. */
+function addFront(add: Add): void {
+  const roofFace = endAt(1, EAVE) + 0.035;
+  // The sign: a dark board with a painted scribble in amber, not real letters.
+  add('seal', softBox(1.86, 0.33, 0.08, 0, 2.62, roofFace, 0.03));
+  const strokes: [x: number, wide: number, high: number][] = [
+    [-0.72, 0.09, 0.19], [-0.58, 0.05, 0.19], [-0.4, 0.05, 0.19], [-0.3, 0.08, 0.12], [-0.19, 0.06, 0.12], [-0.08, 0.09, 0.12], [0.02, 0.04, 0.19],
+    [0.2, 0.08, 0.19], [0.31, 0.06, 0.12], [0.41, 0.08, 0.12], [0.5, 0.04, 0.19], [0.6, 0.08, 0.12], [0.71, 0.06, 0.12],
+  ];
+  for (const [x, wide, high] of strokes) add('sign', dash(wide, high, [x, 2.69 + high / 2, roofFace + 0.043], 1));
+
+  for (const side of [1, -1]) {
+    roundLamp('lamp', 0.165, side * 0.84, 1.03, 1, add);
+    roundLamp('signal', 0.065, side * 0.57, 1.07, 1, add);
+    // A big mirror hanging from a curved arm at each front corner, like an ear.
+    add('seal', softBox(0.34, 0.06, 0.07, side * (HALF + 0.1), 2.44, END - 0.22, 0.025));
+    add('livery', softBox(0.13, 0.46, 0.27, side * (HALF + 0.27), 2.0, END - 0.22, 0.055));
+    add('trim', dash(0.09, 0.36, [side * (HALF + 0.27), 2.23, END - 0.22 - 0.137], -1), 0.85);
+  }
+  const face = endAt(1, 1);
+  add('trim', softBox(0.8, 0.13, 0.05, 0, 0.8, face, 0.025));
+  for (const y of [0.835, 0.875]) add('seal', dash(0.7, 0.022, [0, y, face + 0.0255], 1));
+
+  // A wiper resting on each half of the windscreen.
+  for (const side of [1, -1]) {
+    const skin = new Skin();
+    const on = (x: number, y: number): Point => [side * x, y, endAt(1, y) - GLASS_IN + 0.008];
+    skin.quad(on(0.12, 1.34), on(0.12, 1.365), on(0.74, 1.5), on(0.74, 1.48), [0, 1.4, 0]);
+    add('seal', skin.geometry());
+  }
+
+  // The bike rack: a bright hoop with two trays, folded up against the front.
+  const rack = END + 0.2;
+  for (const side of [1, -1]) add('trim', softBox(0.05, 0.5, 0.05, side * 0.44, 0.72, rack, 0.018), 0.8);
+  add('trim', softBox(0.93, 0.05, 0.05, 0, 1.2, rack, 0.018), 0.8);
+  add('trim', softBox(0.86, 0.035, 0.04, 0, 0.98, rack, 0.012), 0.7);
+}
+
+/** The tall tail lamps, the engine's louvres under the back window, and the number plate. */
+function addBack(add: Add): void {
+  const face = -endAt(-1, 1);
+  for (const side of [1, -1]) {
+    add('trim', softBox(0.25, 0.62, 0.07, side * 0.87, 0.8, face, 0.03));
+    add('tail', softBox(0.19, 0.34, 0.09, side * 0.87, 1.05, face - 0.012, 0.035));
+    add('signal', softBox(0.19, 0.17, 0.09, side * 0.87, 0.84, face - 0.012, 0.035));
+  }
+  add('seal', softBox(1.24, 0.5, 0.05, 0, 0.86, face, 0.02));
+  for (let i = 0; i < 5; i++) add('livery', softBox(1.16, 0.05, 0.05, 0, 0.9 + i * 0.09, face - 0.018, 0.015), 0.85);
+  add('plate', box(0.42, 0.15, 0.03, 0, 1.58, -endAt(-1, 1.6) - 0.012));
+  for (const [x, w] of [[-0.13, 0.07], [-0.05, 0.05], [0.05, 0.08], [0.14, 0.05]]) add('seal', dash(w, 0.06, [x, 1.655, -endAt(-1, 1.6) - 0.0285], -1));
+}
+
+/** The dark inside of a wheel opening, and the rolled lip round it. */
+function addWheelArch(side: number, axle: number, add: Add): void {
+  const well = new Skin(), lip = new Skin(), last = ARCH_STEPS + 2;
+  // Straight up from the bottom of the side to the axle's height, round over the wheel, and down again.
+  const spot = (i: number, radius: number, out: number): Point => {
+    const angle = Math.PI * Math.min(1, Math.max(0, (i - 1) / ARCH_STEPS));
+    const y = SILL + (AXLE_Y - SILL) * Math.min(1, i, last - i) + radius * Math.sin(angle);
+    return [side * (halfAt(y) + out), y, axle + radius * Math.cos(angle)];
+  };
+  const deep = (i: number): Point => { const [, y, z] = spot(i, ARCH, 0); return [side * (HALF - 0.5), y, z]; };
+  for (let i = 1; i <= last; i++) {
+    // The well faces in towards the wheel: away from a spot straight out through its roof.
+    const [, y, z] = spot(i - 0.5, ARCH * 2, 0);
+    well.quad(spot(i - 1, ARCH, 0), spot(i, ARCH, 0), deep(i), deep(i - 1), [side * (HALF - 0.25), y, z]);
+    const profile = (k: number) => [spot(k, ARCH + 0.055, -0.006), spot(k, ARCH + 0.03, 0.035), spot(k, ARCH - 0.012, -0.004)];
+    lip.band(profile(i - 1), profile(i), spot(i - 0.5, ARCH + 0.02, -0.06));
+  }
+  well.fill(Array.from({ length: last + 1 }, (_, i) => deep(i)), [0, AXLE_Y, axle]);
+  add('arch', well.geometry(30));
+  add('livery', lip.geometry(70), 0.88);
 }
 
 /** The bus's height, for the painted light. */
@@ -152,22 +366,17 @@ export function busLight(y: number, into = new THREE.Color()): THREE.Color {
   return paintedLight(y, TALL, into);
 }
 
-/** The pieces as one flat-shaded geometry, each corner coloured by its piece and the painted light. */
-function merge(pieces: Piece[]): THREE.BufferGeometry {
-  const light = new THREE.Color(), base = new THREE.Color();
-  const flat = pieces.map(({ geometry, colour }) => {
-    const g = (geometry.index ? geometry.toNonIndexed() : geometry).deleteAttribute('uv').deleteAttribute('normal');
-    const position = g.getAttribute('position');
-    const colours = new Float32Array(position.count * 3);
-    base.set(colour ?? '#ffffff');
-    for (let i = 0; i < position.count; i++) {
-      busLight(position.getY(i), light).multiply(base);
-      colours.set([light.r, light.g, light.b], i * 3);
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(colours, 3));
-    return g;
-  });
-  const merged = mergeGeometries(flat)!;
-  merged.computeVertexNormals();
-  return merged;
+/** One part's pieces as a single shape, its corners coloured by the painted light and road dust (the livery, by the light alone: a tint). */
+function coloured(pieces: Piece[], part: keyof typeof COLOURS | null): THREE.BufferGeometry {
+  const shape = lit(pieces, TALL, part === 'tyre' || part === 'hub');
+  const light = shape.getAttribute('light'), dust = shape.getAttribute('dust');
+  const base = new THREE.Color(part ? COLOURS[part] : '#ffffff'), shown = new THREE.Color();
+  const colours = new Float32Array(light.count * 3);
+  for (let i = 0; i < light.count; i++) {
+    shown.copy(base);
+    if (part) shown.lerp(DUST, dust.getX(i));
+    colours.set([shown.r * light.getX(i), shown.g * light.getY(i), shown.b * light.getZ(i)], i * 3);
+  }
+  shape.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+  return shape.deleteAttribute('light').deleteAttribute('dust');
 }
