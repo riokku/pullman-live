@@ -107,7 +107,7 @@ import { WeatherEffects } from './weatherEffects';
 import { updateTreeWind } from './treeSway';
 import { ChimneySmoke, smokingShare } from './chimneySmoke';
 import { fillSurveyedTags } from './buildingSurvey';
-import { addSiteFixes, buildSiteFixes, bushesOffSpaces, onPlantedIsland, siteAisles, siteCurbLines, siteIslands, treesOntoIslands } from './siteFixes';
+import { addSiteFixes, buildSiteFixes, bushesOffSpaces, plantedIslands, siteAisles, siteCurbLines, siteIslands, treesOntoIslands } from './siteFixes';
 import { busRouteFrom, onBusRoute } from './drive/busRun';
 import { DriveMode } from './drive/driveMode';
 import { surfaceFor } from './drive/roadSurface';
@@ -189,6 +189,7 @@ async function start(): Promise<void> {
   const streetTrees = streetTreePlaces(map.roads);
   const planted = new Set(streetTreeSpots(streetTrees, groundAt));
   const surveyed = treeSpots(treeData, groundAt);
+  const onPlantedIsland = plantedIslands();
   const alwaysKept = new Set([...planted, ...surveyed.filter((t) => onPlantedIsland(t.x, t.z))]);
   const forest = plantTrees([...surveyed, ...planted], (t) => (planted.has(t) ? 'maple' : treeKind(t, setting, t.shade)), ground, QUALITY.trees, alwaysKept);
   scene.add(forest.group, buildTreeGrates(streetTrees, groundAt));

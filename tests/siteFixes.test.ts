@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MapArea, MapBuilding, MapData, MapRoad } from '../src/data';
 import { insideRing, spaceLines } from '../src/parkingLots';
 import type { Terrain } from '../src/terrain';
-import { addSiteFixes, buildSiteFixes, bushesOffSpaces, ISLAND_CURB_HEIGHT, onPlantedIsland, SITE_FIXES, siteAisles, siteIslands, type SiteFix, treesOntoIslands } from '../src/siteFixes';
+import { addSiteFixes, buildSiteFixes, bushesOffSpaces, ISLAND_CURB_HEIGHT, plantedIslands, SITE_FIXES, siteAisles, siteIslands, type SiteFix, treesOntoIslands } from '../src/siteFixes';
 
 const rectangle = (x0: number, z0: number, x1: number, z1: number) => [x0, z0, x1, z0, x1, z1, x0, z1];
 
@@ -103,13 +103,23 @@ describe('planted strips between the rows', () => {
     expect(treesOntoIslands(trees, map, fixes)).toBe(1);
     expect(trees.slice(0, 5)).toEqual([30, 17.9, 8, 3, 0]);
     expect(trees.slice(5)).toEqual([30, 20, 8, 3, 0, 30, 4, 8, 3, 0, 30, 60, 8, 3, 0]);
-    expect(onPlantedIsland(30, 17.9, fixes)).toBe(true);
+    expect(plantedIslands(fixes)(30, 17.9)).toBe(true);
   });
 
   it('take the bushes too, and those left out on the asphalt go', () => {
     const bushes = [30, 15, 1, 1, 0, 30, 4, 1, 1, 0, 30, 60, 1, 1, 0];
     bushesOffSpaces(bushes, map, fixes);
     expect(bushes).toEqual([30, 17.9, 1, 1, 0, 30, 60, 1, 1, 0]);
+  });
+
+  it('are sorted out quickly, for all the trees in a town', () => {
+    // Every loading of the page does this, so it mustn't go through every island for every tree.
+    const trees = Array.from({ length: 50000 }, (_, i) => [(i % 250) * 20 - 2500, Math.floor(i / 250) * 20 - 2000, 8, 3, 0]).flat();
+    const started = performance.now();
+    treesOntoIslands(trees, map);
+    bushesOffSpaces(trees, map);
+    // It takes a few hundredths of a second; before, it was over ten seconds.
+    expect(performance.now() - started).toBeLessThan(2000);
   });
 
   it('are drawn over exactly their own ground, however their outline bends', () => {
