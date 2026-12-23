@@ -3,7 +3,7 @@ import { band, type BulbOut, fill, inset, Pieces, snowy, wall } from './bulbOuts
 import type { FlatPoints, MapArea, MapData } from './data';
 import { Sweep } from './extrude';
 import { groundPatch } from './groundPatch';
-import { distanceToSegment } from './lines';
+import { distanceToSegment, SpatialGrid } from './lines';
 import { PALETTE } from './palette';
 import { insideRing } from './parkingLots';
 import { paintedFinish } from './storybook';
@@ -68,6 +68,20 @@ export function siteIslands(fixes: readonly SiteFix[] = SITE_FIXES): FlatPoints[
   return fixes.flatMap((f) => (f.islands ?? []).map((i) => closed(i.p)));
 }
 
+/** Outlines filed by where they are, each reaching `margin` metres further: the town has far more trees and bushes than any one is near. */
+function filed(rings: readonly FlatPoints[], margin: number): SpatialGrid<FlatPoints> {
+  const grid = new SpatialGrid<FlatPoints>(20);
+  for (const ring of rings) {
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (let i = 0; i < ring.length; i += 2) {
+      minX = Math.min(minX, ring[i]); maxX = Math.max(maxX, ring[i]);
+      minZ = Math.min(minZ, ring[i + 1]); maxZ = Math.max(maxZ, ring[i + 1]);
+    }
+    grid.add(minX - margin, minZ - margin, maxX + margin, maxZ + margin, ring);
+  }
+  return grid;
+}
+
 /** A tree this near an island (metres) belongs on it: the survey marks a crown's top, which can lean out over the spaces. */
 export const TREE_REACH = 3.5;
 /** A tree moved onto an island stands this far inside its curb (metres), or on a narrow one its middle. */
@@ -80,12 +94,12 @@ const TREE_INSET = 0.9;
 export function treesOntoIslands(trees: number[], map: Pick<MapData, 'areas'>, fixes: readonly SiteFix[] = SITE_FIXES): number {
   const lots = map.areas.filter((a) => a.k === 'parking');
   const all = siteIslands(fixes);
-  const planted = fixes.flatMap((f) => (f.islands ?? []).filter((i) => i.top !== 'concrete').map((i) => closed(i.p)));
+  const planted = filed(fixes.flatMap((f) => (f.islands ?? []).filter((i) => i.top !== 'concrete').map((i) => closed(i.p))), TREE_REACH);
   let moved = 0;
   for (let t = 0; t + 4 < trees.length; t += 5) {
     const x = trees[t], z = trees[t + 1];
     let near = TREE_REACH, to: [number, number] | undefined;
-    for (const ring of planted) {
+    for (const ring of planted.at(x, z)) {
       for (let i = 2; i < ring.length; i += 2) {
         const ax = ring[i - 2], az = ring[i - 1], bx = ring[i], bz = ring[i + 1];
         const away = distanceToSegment(x, z, ax, az, bx, bz);
@@ -105,9 +119,10 @@ export function treesOntoIslands(trees: number[], map: Pick<MapData, 'areas'>, f
   return moved;
 }
 
-/** Whether a point is on a planted island: its trees are kept however small, as the photos show them. */
-export function onPlantedIsland(x: number, z: number, fixes: readonly SiteFix[] = SITE_FIXES): boolean {
-  return fixes.some((f) => (f.islands ?? []).some((i) => i.top !== 'concrete' && insideRing(x, z, i.p)));
+/** A test for whether a point is on a planted island: its trees are kept however small, as the photos show them. */
+export function plantedIslands(fixes: readonly SiteFix[] = SITE_FIXES): (x: number, z: number) => boolean {
+  const planted = filed(fixes.flatMap((f) => (f.islands ?? []).filter((i) => i.top !== 'concrete').map((i) => i.p)), 0);
+  return (x, z) => planted.at(x, z).some((ring) => insideRing(x, z, ring));
 }
 
 /**
@@ -118,10 +133,10 @@ export function onPlantedIsland(x: number, z: number, fixes: readonly SiteFix[] 
 export function bushesOffSpaces(bushes: number[], map: Pick<MapData, 'areas'>, fixes: readonly SiteFix[] = SITE_FIXES): void {
   treesOntoIslands(bushes, map, fixes);
   const islands = siteIslands(fixes);
-  const lots = map.areas.filter((a) => a.k === 'parking' && islands.some((ring) => insideRing(ring[0], ring[1], a.p)));
+  const lots = filed(map.areas.filter((a) => a.k === 'parking' && islands.some((ring) => insideRing(ring[0], ring[1], a.p))).map((a) => a.p), 0);
   for (let b = bushes.length - 5; b >= 0; b -= 5) {
     const x = bushes[b], z = bushes[b + 1];
-    if (lots.some((lot) => insideRing(x, z, lot.p)) && !islands.some((ring) => insideRing(x, z, ring))) bushes.splice(b, 5);
+    if (lots.at(x, z).some((lot) => insideRing(x, z, lot)) && !islands.some((ring) => insideRing(x, z, ring))) bushes.splice(b, 5);
   }
 }
 
