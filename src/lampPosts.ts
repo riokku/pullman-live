@@ -247,7 +247,7 @@ export function buildLampPosts(places: readonly LampPlace[], groundAt: (x: numbe
 }
 
 /** Frosted glass that lights up warm after dark. */
-function glowsAtNight(material: THREE.Material): void {
+export function glowsAtNight(material: THREE.Material): void {
   patchShader(material, 'lamp-globe', (shader) => {
     shader.uniforms.uGlobeNight = NIGHT_UNIFORM;
     shader.fragmentShader = shader.fragmentShader
