@@ -378,7 +378,10 @@ async function start(): Promise<void> {
   // Each street light on its pole, with an arm out over the street (the trees' trunks, the buildings and the houses' front walks kept clear).
   const ownLights = ownLamps(lamps);
   ownLights.glows = [...ownLights.glows, ...campusGlobes(campus, groundAt)];
-  const lightSpots = streetLightPlaces(map, ownLights, [...trunksOf(treeData.trees), ...streetTrees], buildings.frontDoors);
+  // (None on or right beside the campus's malls: their own lamps are traced from photos.)
+  const onMall = onCampusPaving(campusWalks(campus));
+  const lightSpots = streetLightPlaces(map, ownLights, [...trunksOf(treeData.trees), ...streetTrees], buildings.frontDoors)
+    .filter(({ x, z }) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx, dz]) => onMall(x + dx, z + dz)));
   // Slim metal poles in the neighbourhoods built since 1975; wooden utility poles in the older ones.
   const lightPoles = buildStreetLightPoles(lightSpots, groundAt, (x, z) => (inNewerNeighbourhood(streetAges, x, z) ? 'metal' : 'wood'));
   lightPoles.group.children.forEach((mesh) => { mesh.castShadow &&= QUALITY.sunShadows; mesh.receiveShadow = QUALITY.sunShadows; });
@@ -510,7 +513,7 @@ async function start(): Promise<void> {
     },
     () => {
       // WSU's malls, plazas and walks: brick, pavers, stone and concrete, with their steps, seat walls, lamps and benches.
-      const paving = buildCampusPaving(campusWalks(campus), terrain);
+      const paving = buildCampusPaving(campusWalks(campus, groundAt), terrain);
       paving.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
       lay(paving);
       const grounds = buildCampusGrounds(campus, groundAt);
