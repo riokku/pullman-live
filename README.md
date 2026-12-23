@@ -263,6 +263,7 @@ as an app that opens without a connection.
   The Electrical and Mechanical Engineering building on the WSU campus is modelled from WSU's photo, floor plans and the aerial view: the tall brick tower with three columns of windows between two blank shafts, the glass doors the footbridge over NE Spokane Street leads into, the glazed corridor on the yard, and the laboratories behind (decision 0220).
   The Engineering Teaching Research Laboratory on the WSU campus is modelled from the aerial view and a photo that shows its west side: brick under a pale stone top storey, sloping metal roofs, a glazed stair on College Avenue, a tall brick tower at each end, and the glazed bridge over the walk to the building next door (decision 0224).
   The Engineering Laboratory on the WSU campus is modelled from a photo of its back and WSU Libraries' photo of its front: two long gabled brick wings under green shingles, round brick arches over many-paned steel windows, and the white-roofed range between them (decision 0224).
+  The Albrook Hydraulics Laboratory on the WSU campus is modelled from WSU Libraries' photos and the aerial view: three halls stepping up the hill, in ribbed metal, brick, and pale panels between concrete fins, with its yard, drives and parking spaces (decision 0224).
 
 ## Where the data comes from
 
