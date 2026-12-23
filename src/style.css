@@ -54,7 +54,7 @@ button { -webkit-tap-highlight-color: transparent; }
 
 /* Planks: anything you press, and the notes that float over the map. */
 :where(.action-pill, .alerts-pill, .routes button, .place-filter button, .time-pill, .status, .tooltip, .follow-pill, .bus-alert, .home-button,
-  .card .button, .card-close, .time-panel .button, .season-row button, .day-switch button, .save-stop, .swap, .loading-text, .drive-again, .drive-mode, .drive-cars button, .drive-stop, .drive-mute, .drive-toggle, .drive-pad button) {
+  .card .button, .card-close, .start-go, .time-panel .button, .season-row button, .day-switch button, .save-stop, .swap, .loading-text, .drive-again, .drive-mode, .drive-cars button, .drive-stop, .drive-mute, .drive-toggle, .drive-pad button) {
   --wood: var(--brown);
   border: solid transparent; border-width: 5px 9px; border-image: var(--wood) 20 36 fill / 10px 18px stretch;
   border-radius: 8px; background: none; padding: 3px 8px 4px; color: var(--cream); box-shadow: 0 4px 9px rgb(4 10 18 / 0.45);
@@ -68,7 +68,7 @@ button { -webkit-tap-highlight-color: transparent; }
 /* Pale and amber wood take dark lettering. */
 :is(.season-row button, .day-switch button, .save-stop, .swap, .action-pill.secondary, .home-button, .drive-toggle, .search-box input) { --wood: var(--pale); color: var(--ink); text-shadow: none; }
 :is(.alerts-pill, .routes button[aria-pressed='true']:not(.route-lines-toggle), .place-filter button[aria-pressed='true'], .time-pill.previewing,
-  .bus-alert.is-ringing, .drive-again, .drive-cars button[aria-pressed='true'], .season-row button[aria-pressed='true'], .day-switch button[aria-pressed='true'], .save-stop[aria-pressed='true']) {
+  .bus-alert.is-ringing, .drive-again, .start-go, .drive-cars button[aria-pressed='true'], .season-row button[aria-pressed='true'], .day-switch button[aria-pressed='true'], .save-stop[aria-pressed='true']) {
   --wood: var(--amber); color: var(--ink); text-shadow: none; box-shadow: 0 0 20px 2px rgb(255 170 60 / 0.42), 0 4px 9px rgb(4 10 18 / 0.45);
 }
 :is(.drive-stop, .drive-pad [data-key='brake']) { --wood: var(--red); }
@@ -228,8 +228,17 @@ body:has(.loading:not(.done)) > :not(canvas, .loading, script) { visibility: hid
 .loading-box h1 img { position: relative; display: block; width: 100%; height: auto; }
 .loading-box p { margin: 0; }
 .loading-box .start-tagline { margin-top: 2px; font-size: 20px; font-weight: 700; color: #ffe2ac; text-shadow: 0 2px 8px #000; }
-.loading-text { width: fit-content; margin: 0 auto; padding: 5px 12px 6px; font-size: 16px; font-weight: 600; }
-.loading-text[hidden] { display: none; }
+/* While the town loads: only the sign, what's loading, and a bar with a lamp's glow running along it. The ways in keep their room, so the sign stays put. */
+.loading-box { position: relative; }
+.start-wait { position: absolute; left: 0; right: 0; margin-top: 26px; }
+.loading.loaded .start-wait { display: none; }
+.loading:not(.loaded) :is(.start-tagline, .start-choices) { visibility: hidden; opacity: 0; }
+.start-tagline, .start-choices { transition: opacity 0.5s; }
+.start-wait .loading-text { width: fit-content; margin: 0 auto; padding: 8px 18px 9px; font-size: 19px; font-weight: 600; }
+.loading-bar { position: relative; width: min(300px, 70%); height: 10px; margin: 18px auto 0; overflow: hidden; border-radius: 5px; background: rgb(3 14 34 / 0.7); box-shadow: 0 0 0 2px rgb(255 226 172 / 0.35); }
+.loading-bar::after { content: ''; position: absolute; inset: 0 60% 0 0; border-radius: 5px; background: linear-gradient(90deg, transparent, #ffb84d 40%, #ffe2ac); animation: loading-glow 1.5s ease-in-out infinite; }
+.loading.failed .loading-bar { display: none; }
+@keyframes loading-glow { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 .start-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 110px; margin: 128px 46px 34px; }
 .start-choice {
   position: relative; display: grid; justify-items: center; align-content: start; gap: 2px; padding: 22px 16px 34px; font: inherit; cursor: pointer; transition: translate 0.16s, filter 0.16s;
@@ -245,12 +254,15 @@ body:has(.loading:not(.done)) > :not(canvas, .loading, script) { visibility: hid
 /* Chimneys to the outside, clear of the words between the houses. */
 .start-choice + .start-choice { --chimney: 73%; }
 /* The lamps turn up when you're about to go in. */
-.start-choice:is(:hover, :focus-visible, [aria-pressed='true']) { translate: 0 -4px; filter: brightness(1.09); box-shadow: 0 0 60px 14px rgb(255 176 70 / 0.5), var(--shadow); }
+.start-choice:is(:hover, :focus-visible) { translate: 0 -4px; filter: brightness(1.09); box-shadow: 0 0 60px 14px rgb(255 176 70 / 0.5), var(--shadow); }
 .start-choice:focus-visible { outline: none; }
-.start-choice:focus-visible .start-name { text-decoration: underline 3px var(--brick); text-underline-offset: 4px; }
+.start-choice:focus-visible .start-go { outline: 3px solid var(--brick); outline-offset: 2px; }
 .start-picture { width: 100%; max-width: 250px; height: auto; display: block; }
 .start-name { font: 800 30px/1.1 var(--title-font); margin-top: 4px; }
 .start-what { font-size: 16px; font-weight: 600; color: #573518; line-height: 1.25; text-wrap: balance; }
+/* What to press: the whole house is the button, and this plank says so. */
+.start-go { margin-top: 10px; padding: 7px 22px 9px; font: 800 20px/1.1 var(--title-font); white-space: nowrap; }
+.start-choice:active .start-go { translate: 0 1.5px; }
 @media (max-width: 760px) {
   .start-choices { grid-template-columns: minmax(0, 340px); justify-content: center; gap: 92px; margin: 82px 26px 26px; }
   .start-choice { grid-template-columns: 132px 1fr; justify-items: start; text-align: left; column-gap: 12px; padding: 20px 6px 28px 4px; }
@@ -260,9 +272,10 @@ body:has(.loading:not(.done)) > :not(canvas, .loading, script) { visibility: hid
     background: url('./ui/lantern-left.webp') -13px 116px / 80px no-repeat, url('./ui/lantern-right.webp') calc(100% + 13px) 116px / 80px no-repeat,
       url('./ui/flowers-left.webp') 28px 100% / 62px no-repeat, url('./ui/flowers-right.webp') calc(100% - 30px) 100% / 58px no-repeat;
   }
-  .start-picture { grid-row: span 2; align-self: center; }
+  .start-picture { grid-row: span 3; align-self: center; }
   .start-name { margin: 0; font-size: 25px; align-self: end; }
   .start-what { font-size: 15px; }
+  .start-go { margin-top: 7px; padding: 5px 16px 7px; font-size: 18px; }
   .loading-box .start-tagline { font-size: 17px; }
 }
 @media (max-height: 700px) and (min-width: 761px) {
@@ -278,6 +291,8 @@ body:has(.loading:not(.done)) > :not(canvas, .loading, script) { visibility: hid
   .start-choices { margin: 72px 20px 22px; gap: 80px; }
   .start-choice { grid-template-columns: 96px 1fr; column-gap: 10px; padding: 14px 2px 24px; }
   .start-name { font-size: 22px; }
+  .start-picture { grid-row: span 2; }
+  .start-go { grid-column: 1 / -1; justify-self: center; }
 }
 @media (max-height: 480px) and (min-width: 561px) {
   .loading { padding-top: 0; }
@@ -290,8 +305,12 @@ body:has(.loading:not(.done)) > :not(canvas, .loading, script) { visibility: hid
   .start-picture { grid-row: span 2; align-self: center; }
   .start-name { margin: 0; font-size: 21px; align-self: end; }
   .start-what { font-size: 14px; }
+  .start-go { grid-column: 1 / -1; justify-self: center; margin-top: 4px; padding: 3px 22px 5px; font-size: 16px; }
 }
-@media (prefers-reduced-motion: reduce) { .start-choice { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .start-choice, .start-tagline, .start-choices { transition: none; }
+  .loading-bar::after { inset: 0; animation: none; }
+}
 
 /* Phones: the card becomes a sheet along the bottom. */
 @media (max-width: 640px) {

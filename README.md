@@ -19,7 +19,7 @@ as an app that opens without a connection.
 
 ## Using the map
 
-- **Start screen:** every visit opens on a start screen with two ways in, kept apart: **Live map** (buses, arrivals, trip planning, shops and places) and **Driving game**. You can pick while the town is still loading. **☰** (Menu) on the title sign, or stopping the game, goes back to it. Shared links (a stop, bus, route, place or the tour) skip it and open the map, and `#drive` opens the game. See `docs/decisions/0009-start-screen.md`.
+- **Start screen:** every visit opens on a start screen with two ways in, kept apart: **Live map** (buses, arrivals, trip planning, shops and places) and **Driving game**. While the town loads, only a loading message shows; then each way in appears with its own button. **☰** (Menu) on the title sign, or stopping the game, goes back to it. Shared links (a stop, bus, route, place or the tour) skip it and open the map, and `#drive` opens the game. See `docs/decisions/0009-start-screen.md` and `docs/decisions/0207-start-when-ready.md`.
 - **Mouse or finger:** drag to move, scroll or pinch to zoom, right-drag or two fingers to turn. With a mouse, point at a shop or stop to see whether it's open or when the next bus comes.
 - **Keyboard:** arrow keys or W A S D move, + and − zoom, Q and E turn, R and F tilt,
   `/` searches, L opens the arrivals list, M opens My stops, P plans a trip, N finds the stops near you, B switches the bus route lines on or off, Esc closes a card (or, with no card open, stops following a bus) and ? shows all the keys.
