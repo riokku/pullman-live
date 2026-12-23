@@ -14,7 +14,7 @@ Chris's choices:
 
 How it works (`src/startScreen.ts`):
 
-- The start screen is the loading screen. Its two choices work straight away, so someone can pick while the town loads. The choice is kept, and they go in as soon as the town is ready.
+- The start screen is the loading screen. (At first its two choices worked while the town loaded. Since decision 0207 they appear only once it's ready.)
 - Once loaded, the town shows blurred behind the choices, rather than plain blue.
 - The map's keyboard shortcuts do nothing while the start screen is up.
 - On the start screen, Menu / Options on a controller starts the driving game.

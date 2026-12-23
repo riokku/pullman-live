@@ -134,7 +134,7 @@ const loadingText = document.getElementById('loading-text')!;
 const say = (text: string) => { loadingText.textContent = text; };
 
 async function start(): Promise<void> {
-  // The start screen: shown first (its choices work while the town loads), and again whenever someone leaves the map or the game.
+  // The start screen: shown first (what is loading, then the two ways in), and again whenever someone leaves the map or the game.
   const startScreen = new StartScreen(document.getElementById('loading')!);
   const canvas = document.getElementById('scene') as HTMLCanvasElement;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -1116,6 +1116,7 @@ function nextFrame(): Promise<void> {
 start().catch((err: unknown) => {
   console.error(err);
   say('Sorry, the map could not load. Please refresh to try again.');
+  document.getElementById('loading')!.classList.add('failed');
 });
 
 // Lets the map be installed as an app and open without a connection (see public/sw.js).
