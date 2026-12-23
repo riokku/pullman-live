@@ -1,4 +1,5 @@
 import type { MapRoad } from './data';
+import { walksOn } from './bridgeWalks';
 
 /**
  * The lidar ground is "bare earth": the survey takes bridges (and the fill under their ends)
@@ -48,6 +49,9 @@ export function levelBridgeApproaches(roads: readonly MapRoad[], ground: Ground)
 /** Both ends of every bridge, with the street that leads onto each. */
 export function bridgeApproaches(roads: readonly MapRoad[], heightAt: (x: number, z: number) => number): Approach[] {
   const out: Approach[] = [];
+  // Sidewalks mapped as several short bridges on one street's: where two meet is out over the creek, not on a bank.
+  const carried = new Set(roads.flatMap((r) => (r.b === 1 && r.k !== 'path' ? walksOn(r, roads).paths : [])));
+  const meets = (bridge: MapRoad, x: number, z: number) => [...carried].some((o) => o !== bridge && [0, o.p.length - 2].some((k) => Math.hypot(o.p[k] - x, o.p[k + 1] - z) < 0.1));
   for (const bridge of roads) {
     if (bridge.b !== 1 || bridge.p.length < 4) continue;
     const p = bridge.p;
@@ -55,6 +59,7 @@ export function bridgeApproaches(roads: readonly MapRoad[], heightAt: (x: number
     for (const end of [0, 1]) {
       const i = end ? p.length - 2 : 0;
       const j = end ? p.length - 4 : 2;
+      if (carried.has(bridge) && meets(bridge, p[i], p[i + 1])) continue;
       const line = outwardLine(roads, bridge, p[i], p[i + 1], p[i] - p[j], p[i + 1] - p[j + 1]);
       out.push({ line, half, grade: streetGrade(line, heightAt) });
     }

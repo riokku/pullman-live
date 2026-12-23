@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { MapData, MapRoad } from '../src/data';
 import type { Terrain } from '../src/terrain';
-import { BRIDGE_PIECES, BridgeDecks, withRoadBridges, bridgeLayout, bridgeSpans, buildBridges, type BridgePieces } from '../src/bridges';
+import { BRIDGE_PIECES, BridgeDecks, withRoadBridges, bridgeLayout, bridgeSpans, buildBridges, pillarsOf, type BridgePieces } from '../src/bridges';
 import { buildBridgePieces } from '../src/bridgeKit';
+import { bushesOffBridges } from '../src/bridgeWalks';
 
 /** A creek bed: flat banks at 10 m, dropping to 4 m between x = 10 and x = 50. */
 const creek = (x: number) => (x > 10 && x < 50 ? 4 : 10);
@@ -98,6 +99,58 @@ describe('withRoadBridges', () => {
   });
 });
 
+describe('a street bridge with sidewalks', () => {
+  // A walk mapped as a footbridge of its own, 7 m south of the middle of a 10 m street.
+  const walk: MapRoad = { k: 'path', w: 2, p: [2, 7, 58, 7], b: 1, f: 1 };
+  const [street, carried] = bridgeSpans(mapWith(road, walk), heightAt);
+  const parts = bridgeLayout(street, heightAt);
+  const of = (piece: string) => parts.filter((p) => p.piece === piece);
+
+  it('draws the walk on the street\'s own deck, not as a footbridge beside it', () => {
+    expect(street.walks).toEqual({ left: 0, right: 3.25 });
+    expect(carried.carried).toBe(true);
+    expect(bridgeLayout(carried, heightAt)).toHaveLength(0);
+    // The railing on that side moves out to the walk's edge; the other stays at the street's.
+    expect([...new Set(of('road_rail').map((p) => p.z.toFixed(2)))].sort()).toEqual(['-5.15', '8.40']);
+    // The deck reaches under both.
+    const deck = of('road_deck')[0];
+    expect([deck.z - deck.sx / 2, deck.z + deck.sx / 2]).toEqual([expect.closeTo(-5.3), expect.closeTo(8.55)]);
+  });
+
+  it('keeps people level with the walk, and slopes them down to the sidewalk off its ends', () => {
+    const decks = new BridgeDecks([carried], 0);
+    const top = of('side_walk')[0].y;
+    expect(decks.at(30, 7, 10)).toBeCloseTo(top);
+    expect(decks.at(60.9, 7, 10)).toBeLessThan(top - 0.2);
+    expect(of('side_walk').filter((p) => p.pitch > 0.05)).toHaveLength(2);
+  });
+
+  it('has no bushes growing up through it', () => {
+    const bush = (x: number, z: number) => [x, z, 1, 1, 0];
+    const bushes = [...bush(30, 7), ...bush(30, -7), ...bush(80, 7)];
+    bushesOffBridges(bushes, [road, walk]);
+    expect(bushes).toEqual([...bush(30, -7), ...bush(80, 7)]);
+  });
+
+  it('leaves a footbridge further off, or across the street, on its own', () => {
+    for (const p of [[0, 12, 60, 12], [30, -20, 30, 20]]) {
+      expect(bridgeSpans(mapWith(road, { ...walk, p }), heightAt)[0].walks).toBeUndefined();
+    }
+  });
+});
+
+describe('the Kamiaken Street bridge', () => {
+  const [span] = bridgeSpans(mapWith({ ...road, n: 'Northeast Kamiaken Street' }), heightAt);
+
+  it('has balustrades both sides and a lantern pillar at each corner', () => {
+    const parts = bridgeLayout(span, heightAt);
+    expect(parts.filter((p) => p.piece === 'balustrade')).toHaveLength(40);
+    expect(parts.some((p) => p.piece === 'road_rail')).toBe(false);
+    expect(pillarsOf(span).map((p) => [p.x, p.z].map((v) => +v.toFixed(2)))).toEqual([[0.7, -5.15], [0.7, 5.15], [59.3, -5.15], [59.3, 5.15]]);
+    expect(bridgeSpans(mapWith(road), heightAt)[0].balustrade).toBeUndefined();
+  });
+});
+
 describe('the storybook bridge parts', () => {
   const pieces = buildBridgePieces();
   const bounds = (piece: THREE.BufferGeometry) => new THREE.Box3().setFromBufferAttribute(piece.getAttribute('position') as THREE.BufferAttribute);
@@ -106,7 +159,8 @@ describe('the storybook bridge parts', () => {
     for (const name of BRIDGE_PIECES) {
       const piece = pieces[name];
       expect(piece.getAttribute('color').count).toBe(piece.getAttribute('position').count);
-      expect(piece.getAttribute('position').count / 3).toBeLessThan(250);
+      // (Only four pillars, on one bridge.)
+      expect(piece.getAttribute('position').count / 3).toBeLessThan(name === 'pillar' ? 320 : 250);
     }
   });
 

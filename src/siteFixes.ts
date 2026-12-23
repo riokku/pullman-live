@@ -42,6 +42,8 @@ export interface SiteFix {
   campus?: CampusGrounds;
   /** Mapped paths moved to where people really walk, so nobody walks through a bed: `points` move (from x, z to x, z) and `via` adds points between two that follow each other (their x, z, x, z). */
   ways?: { points?: [number, number, number, number][]; via?: { between: [number, number, number, number]; p: FlatPoints }[] };
+  /** Where a bridge really ends, if the map has it end further along its street or path (from x, z to x, z): what leads onto it is drawn up to there. */
+  bridgeEnds?: [number, number, number, number][];
 }
 
 /** An aisle as the parking lots read it: a line, its width, and marked as an aisle. */
@@ -85,10 +87,24 @@ function moveWays(roads: MapRoad[], { points = [], via = [] }: NonNullable<SiteF
   }
 }
 
+/** Moves the ends of the bridges a place's fixes name; what met each one there now runs on to its new end, through the old one. */
+function moveBridgeEnds(roads: MapRoad[], ends: NonNullable<SiteFix['bridgeEnds']>): void {
+  for (const road of roads) {
+    for (const [x, z, toX, toZ] of ends) {
+      const n = road.p.length;
+      const first = road.p[0] === x && road.p[1] === z;
+      if (!first && !(road.p[n - 2] === x && road.p[n - 1] === z)) continue;
+      const rest = road.b !== 1 ? road.p : first ? road.p.slice(2) : road.p.slice(0, n - 2);
+      road.p = first ? [toX, toZ, ...rest] : [...rest, toX, toZ];
+    }
+  }
+}
+
 /** Adds the fixes' paved ground to the map's parking lots, so everything that reads them sees it. */
 export function addSiteFixes(map: Pick<MapData, 'areas'> & Partial<Pick<MapData, 'roads'>>, fixes: readonly SiteFix[] = SITE_FIXES): void {
   for (const fix of fixes) {
     if (fix.ways) moveWays(map.roads ?? [], fix.ways);
+    if (fix.bridgeEnds) moveBridgeEnds(map.roads ?? [], fix.bridgeEnds);
     for (const lot of fix.paved ?? []) {
       map.areas.push({ k: 'parking', t: 1, p: closed(lot.p), ...(lot.m && { m: lot.m }) } as MapArea);
     }

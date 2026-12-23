@@ -3,10 +3,14 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { MapData, MapRoad } from './data';
 import type { Terrain } from './terrain';
 import { paintedFinish } from './storybook';
+import { glowsAtNight } from './lampPosts';
+import { SNOW_UNIFORM } from './seasons';
+import { patchShader } from './shaderPatch';
+import { hasBalustrade, WALK_KERB, walkProfile, walksOn } from './bridgeWalks';
 import { crossingsOf, entersBuilding, flightDown, isRing, overpassProfile, profileAt, ringAsSpan, type Crossing, type Flight } from './overpasses';
 
 /** The parts each bridge is built from, repeated and stretched along it (built in `bridgeKit.ts`). */
-export const BRIDGE_PIECES = ['road_rail', 'foot_rail', 'road_deck', 'foot_deck', 'abutment', 'pier', 'walk_rail', 'walk_deck', 'step'] as const;
+export const BRIDGE_PIECES = ['road_rail', 'foot_rail', 'road_deck', 'foot_deck', 'abutment', 'pier', 'walk_rail', 'walk_deck', 'step', 'side_walk', 'kerb', 'balustrade', 'pillar'] as const;
 export type BridgePiece = (typeof BRIDGE_PIECES)[number];
 export type BridgePieces = Record<BridgePiece, THREE.BufferGeometry>;
 
@@ -19,6 +23,17 @@ const FOOT_DECK_LIFT = 0.12;
 const FOOT_MIN_WIDTH = 2;
 /** How high above the land a road's strip floats, by kind (as `roads.ts` draws it). */
 const ROAD_LIFT = { service: 0.25, minor: 0.29, major: 0.33 };
+/** A road's strip lies this far over the deck (metres). */
+const SURFACE = 0.02;
+/** How far a walk slopes down to the sidewalk off a bridge's end (metres), and how high the sidewalk lies there. */
+const RAMP_RUN = 3;
+const SIDEWALK_TOP = 0.1;
+/** Where the land drops away more than this off a bridge's end (metres), the sidewalk turns the corner there instead, and no slope is drawn. */
+const STEEPEST_RAMP = 0.6;
+/** How far in from a bridge's end its lantern pillars stand (metres). */
+const PILLAR_IN = 0.7;
+/** The balustrade carries on from its downtown pillar to the corner of Porchlight Pizza, as in photos. */
+const WING_TO = { x: -188.5, z: 76 };
 /** A pier goes under long bridges about this often (metres). */
 const PIER_EVERY = 14;
 /** How far beside a road bridge buses and route lines still count as on it (metres). */
@@ -59,6 +74,9 @@ export interface Placement {
   sz: number;
 }
 
+/** A short slope from the end of a bridge's walk down to the sidewalk: from (x, z) at height `top`, `RAMP_RUN` metres the way (ux, uz) points, to height `foot`. */
+interface Ramp { x: number; z: number; ux: number; uz: number; top: number; foot: number }
+
 /** A bridge's centre line and deck, as the map draws it: a straight slope from one bank to the other. */
 export interface Span {
   p: number[];
@@ -81,6 +99,14 @@ export interface Span {
   crossings?: Crossing[];
   /** steps from an overpass's open ends down to the ground */
   flights?: Flight[];
+  /** how much wider than its street a street bridge is on the left and right, for its walks */
+  walks?: { left: number; right: number };
+  /** a walk on a street bridge's own deck: people cross on it, but the street's bridge draws it */
+  carried?: true;
+  /** the slopes from a walk's ends down to the sidewalks leading onto it, for the people on them */
+  ramps?: Ramp[];
+  /** a street bridge with concrete balustrades and lantern pillars (Kamiaken Street) */
+  balustrade?: true;
 }
 
 /**
@@ -88,17 +114,43 @@ export interface Span {
  * become overpasses, high enough for the traffic under them (see `overpasses.ts`).
  */
 export function bridgeSpans(map: MapData, heightAt: (x: number, z: number) => number): Span[] {
-  return map.roads.filter((r) => r.b === 1 && r.p.length >= 4).map((road) => spanOf(road, map, heightAt));
+  const bridges = map.roads.filter((r) => r.b === 1 && r.p.length >= 4);
+  const spans = new Map(bridges.map((road) => [road, spanOf(road, heightAt)]));
+  for (const road of bridges) {
+    const span = spans.get(road)!;
+    const { left, right, paths } = walksOn(road, bridges);
+    if (left || right) span.walks = { left, right };
+    if (hasBalustrade(road)) span.balustrade = true;
+    for (const path of paths) carry(spans.get(path)!, span, heightAt);
+  }
+  for (const span of spans.values()) if (span.foot && !span.carried) makeOverpass(span, map, heightAt);
+  return [...spans.values()];
 }
 
-function spanOf(road: MapRoad, map: MapData, heightAt: (x: number, z: number) => number): Span {
+/** Puts a footpath on a street's bridge: at the height of the walk there. */
+function carry(walk: Span, street: Span, heightAt: (x: number, z: number) => number): void {
+  walk.carried = true;
+  walk.profile = walkProfile(walk.p, street.p, street.h0, street.h1, street.total, street.lift + SURFACE + WALK_KERB - walk.lift);
+  walk.ramps = ([0, 1] as const).map((end) => rampDown(walk, end, slopeAt(walk, end ? walk.total : 0) + walk.lift, 0, heightAt));
+}
+
+/** The slope down from one end of a bridge's walk, `across` metres to the right of the span's own line. */
+function rampDown({ p }: Span, end: 0 | 1, top: number, across: number, heightAt: (x: number, z: number) => number): Ramp {
+  const i = end ? p.length - 2 : 0, j = end ? p.length - 4 : 2;
+  const dx = p[i] - p[j], dz = p[i + 1] - p[j + 1], length = Math.hypot(dx, dz) || 1;
+  const ux = dx / length, uz = dz / length, right = end ? across : -across;
+  const x = p[i] - uz * right, z = p[i + 1] + ux * right;
+  return { x, z, ux, uz, top, foot: Math.min(top, heightAt(x + ux * RAMP_RUN, z + uz * RAMP_RUN) + SIDEWALK_TOP) };
+}
+
+function spanOf(road: MapRoad, heightAt: (x: number, z: number) => number): Span {
   const foot = road.k === 'path';
   const ring = foot && isRing(road.p);
   const shape = ring ? ringAsSpan(road.p, PLAZA_WALK) : { p: road.p, width: foot ? Math.max(road.w, FOOT_MIN_WIDTH) : road.w };
   const p = shape.p;
   let total = 0;
   for (let i = 2; i < p.length; i += 2) total += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
-  const span: Span = {
+  return {
     p,
     foot,
     width: shape.width,
@@ -106,11 +158,9 @@ function spanOf(road: MapRoad, map: MapData, heightAt: (x: number, z: number) =>
     h1: heightAt(p[p.length - 2], p[p.length - 1]),
     total,
     // Just under the road's strip, so the strip stays the road's surface.
-    lift: foot ? FOOT_DECK_LIFT : ROAD_LIFT[road.k as keyof typeof ROAD_LIFT] - 0.02,
+    lift: foot ? FOOT_DECK_LIFT : ROAD_LIFT[road.k as keyof typeof ROAD_LIFT] - SURFACE,
     style: foot ? (ring ? 'plaza' : 'plank') : 'road',
   };
-  if (foot) makeOverpass(span, map, heightAt);
-  return span;
 }
 
 /** Raises a footbridge that crosses a street to clear the traffic, with steps where an open end is left high. */
@@ -153,12 +203,16 @@ function slopeAt(span: Span, travelled: number): number {
  */
 export function bridgeLayout(span: Span, heightAt: (x: number, z: number) => number): Placement[] {
   const out: Placement[] = [];
+  if (span.carried) return out;
   const { p, width, style } = span;
   const deck = DECK_PIECE[style];
-  const rail = RAIL_PIECE[style];
+  const rail = span.balustrade ? 'balustrade' : RAIL_PIECE[style];
+  const walks = span.walks ?? { left: 0, right: 0 };
+  // A deck with a wider walk on one side reaches out further there.
+  const middle = (walks.right - walks.left) / 2;
   // Railings stand just outside the deck's surface; the deck reaches out under them.
   const railOut = width / 2 + RAIL_OUT[style];
-  const deckWidth = width + DECK_EXTRA[style];
+  const deckWidth = width + walks.left + walks.right + DECK_EXTRA[style];
   let travelled = 0;
   for (let i = 2; i < p.length; i += 2) {
     const x0 = p[i - 2], z0 = p[i - 1];
@@ -178,9 +232,16 @@ export function bridgeLayout(span: Span, heightAt: (x: number, z: number) => num
       // Each part tilts with the deck under it (an overpass's deck climbs and levels off along it).
       const pitch = -Math.atan((slopeAt(span, along + each) - slopeAt(span, along)) / each);
       const stretch = each / PIECE_LENGTH;
-      out.push({ piece: deck, x, y, z, heading, pitch, sx: deckWidth, sy: 1, sz: stretch });
+      out.push({ piece: deck, x: x + rx * middle, y, z: z + rz * middle, heading, pitch, sx: deckWidth, sy: 1, sz: stretch });
       for (const side of [-1, 1]) {
-        out.push({ piece: rail, x: x + rx * railOut * side, y, z: z + rz * railOut * side, heading, pitch, sx: 1, sy: 1, sz: stretch });
+        const walk = side < 0 ? walks.left : walks.right;
+        const at = (across: number) => ({ x: x + rx * across * side, z: z + rz * across * side, heading, pitch, sy: 1, sz: stretch });
+        // The railing stands on the deck's edge: up on the walk, where there is one.
+        const walkTop = y + SURFACE + WALK_KERB;
+        out.push({ piece: rail, y: walk ? walkTop : y, ...at(railOut + walk), sx: 1 });
+        if (!walk) continue;
+        out.push({ piece: 'side_walk', y: walkTop, ...at(width / 2 + (walk + 0.3) / 2), sx: walk + 0.3 });
+        out.push({ piece: 'kerb', y: walkTop, ...at(width / 2), sx: 1 });
       }
     }
     travelled += length;
@@ -196,9 +257,23 @@ export function bridgeLayout(span: Span, heightAt: (x: number, z: number) => num
     let low = top;
     for (let d = 0; d <= 5; d += 1) low = Math.min(low, heightAt(x - (ox / length) * d, z - (oz / length) * d));
     out.push({
-      piece: 'abutment', x, y: top, z, heading: Math.atan2(-ox, -oz), pitch: 0,
-      sx: deckWidth + 0.6, sy: Math.max(2.5, top - low + 1), sz: 1,
+      piece: 'abutment', x: x + (oz / length) * middle * (end ? -1 : 1), y: top, z: z - (ox / length) * middle * (end ? -1 : 1), heading: Math.atan2(-ox, -oz), pitch: 0,
+      sx: span.walks ? deckWidth - 0.1 : deckWidth + 0.6, sy: Math.max(2.5, top - low + 1), sz: 1,
     });
+  }
+  for (const end of [0, 1] as const) {
+    for (const side of [-1, 1]) {
+      const walk = side < 0 ? walks.left : walks.right;
+      if (!walk) continue;
+      // As wide as the walk and the railing's foot, so it covers the end block.
+      const wide = walk + 0.55;
+      const { x, z, ux, uz, top, foot } = rampDown(span, end, (end ? span.h1 : span.h0) + span.lift + SURFACE + WALK_KERB, side * (width / 2 + wide / 2), heightAt);
+      if (top - foot > STEEPEST_RAMP) continue;
+      out.push({
+        piece: 'side_walk', x, y: top, z, heading: Math.atan2(ux, uz), pitch: Math.atan2(top - foot, RAMP_RUN),
+        sx: wide, sy: 1, sz: Math.hypot(RAMP_RUN, top - foot) / PIECE_LENGTH,
+      });
+    }
   }
   // Piers, evenly along long bridges, wherever the deck is well above the ground; an overpass's
   // stand just off each street's kerbs instead, never in the traffic.
@@ -207,7 +282,10 @@ export function bridgeLayout(span: Span, heightAt: (x: number, z: number) => num
     const top = slopeAt(span, s) + span.lift - DECK_DEPTH[style];
     const ground = heightAt(at.x, at.z);
     if (top - ground < 0.5) return;
-    out.push({ piece: 'pier', x: at.x, y: top, z: at.z, heading: at.heading, pitch: 0, sx: width * 0.75, sy: top - ground + 1, sz: 1 });
+    const wide = width + walks.left + walks.right;
+    out.push({
+      piece: 'pier', x: at.x - Math.cos(at.heading) * middle, y: top, z: at.z + Math.sin(at.heading) * middle, heading: at.heading, pitch: 0, sx: wide * 0.75, sy: top - ground + 1, sz: 1,
+    });
   };
   const crossings = span.crossings ?? [];
   const clearOfStreets = (s: number) => crossings.every((c) => Math.abs(s - c.s) > c.half);
@@ -219,8 +297,38 @@ export function bridgeLayout(span: Span, heightAt: (x: number, z: number) => num
   for (const c of crossings) {
     for (const s of [c.s - c.half, c.s + c.half]) if (s > 1 && s < span.total - 1 && clearOfStreets(s - Math.sign(s - c.s) * 0.01)) pierAt(s);
   }
+  if (span.balustrade) out.push(...pillarsOf(span), ...wingOf(span));
   for (const flight of span.flights ?? []) out.push(...flightLayout(flight, deckWidth, railOut, heightAt));
   return out;
+}
+
+/** The lantern pillars at the four corners of a bridge with balustrades, each closing off the end of one. */
+export function pillarsOf(span: Span): Placement[] {
+  const { p, width, walks = { left: 0, right: 0 } } = span;
+  const out: Placement[] = [];
+  for (const end of [0, 1]) {
+    const i = end ? p.length - 2 : 0, j = end ? p.length - 4 : 0;
+    const dx = p[j + 2] - p[j], dz = p[j + 3] - p[j + 1], length = Math.hypot(dx, dz) || 1;
+    const back = end ? -PILLAR_IN : PILLAR_IN;
+    for (const side of [-1, 1]) {
+      const across = (width / 2 + (side < 0 ? walks.left : walks.right) + RAIL_OUT.road) * side;
+      out.push({
+        piece: 'pillar', x: p[i] + (dx / length) * back - (dz / length) * across, y: (end ? span.h1 : span.h0) + span.lift + SURFACE + WALK_KERB, z: p[i + 1] + (dz / length) * back + (dx / length) * across,
+        heading: Math.atan2(dx, dz), pitch: 0, sx: 1, sy: 1, sz: 1,
+      });
+    }
+  }
+  return out;
+}
+
+/** The short length of balustrade from the nearest pillar to Porchlight Pizza's corner, on a wall down the river bank. */
+function wingOf(span: Span): Placement[] {
+  const away = (p: Placement) => Math.hypot(p.x - WING_TO.x, p.z - WING_TO.z);
+  const from = pillarsOf(span).sort((a, b) => away(a) - away(b))[0];
+  const length = away(from);
+  if (length > 8) return [];
+  const at = { x: from.x, y: from.y, z: from.z, heading: Math.atan2(WING_TO.x - from.x, WING_TO.z - from.z), pitch: 0, sz: length / PIECE_LENGTH };
+  return [{ piece: 'balustrade', ...at, sx: 1, sy: 1 }, { piece: 'kerb', ...at, sx: 1.8, sy: 9 }];
 }
 
 /** A flight of solid steps down from an overpass's end, railings either side tilted with it. */
@@ -280,9 +388,36 @@ export function buildBridges(spans: Span[], pieces: BridgePieces, heightAt: (x: 
   geometry.computeVertexNormals();
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   paintedFinish(material);
+  snowOnTop(material);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'bridges';
   return mesh;
+}
+
+/** Snow lies on whatever faces up: the walks, the copings and the pillars' caps. (`paintedFinish` passes on where each spot is.) */
+function snowOnTop(material: THREE.Material): void {
+  patchShader(material, 'bridge-snow', (shader) => {
+    shader.uniforms.uBridgeSnow = SNOW_UNIFORM;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uBridgeSnow;')
+      .replace('#include <lights_lambert_fragment>', `if (uBridgeSnow > 0.0) {
+  float faceUp = abs(normalize(cross(dFdx(vStoryWorld), dFdy(vStoryWorld))).y);
+  float drift = 0.55 + 0.35 * storyNoise(vStoryWorld.xz * 0.7);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.99), uBridgeSnow * drift * smoothstep(0.55, 0.85, faceUp));
+}
+#include <lights_lambert_fragment>`);
+  });
+}
+
+/** The glass of the lanterns on the bridges' pillars, which glows at night, and where each one is. */
+export function buildBridgeLanterns(spans: Span[], glass: THREE.BufferGeometry, height: number): { mesh: THREE.InstancedMesh; glows: THREE.Vector3[] } {
+  const places = spans.filter((s) => s.balustrade).flatMap(pillarsOf);
+  const material = new THREE.MeshLambertMaterial({ color: '#f6ecd0', flatShading: true });
+  glowsAtNight(material);
+  const mesh = new THREE.InstancedMesh(glass, material, places.length);
+  places.forEach(({ x, y, z, heading }, i) => mesh.setMatrixAt(i, new THREE.Matrix4().makeRotationY(heading).setPosition(x, y, z)));
+  mesh.name = 'bridge-lanterns';
+  return { mesh, glows: places.map(({ x, y, z }) => new THREE.Vector3(x, y + height, z)) };
 }
 
 /** A bridge stretch, for `BridgeDecks`. */
@@ -328,6 +463,9 @@ export class BridgeDecks {
           });
         }
         travelled += length;
+      }
+      for (const r of span.ramps ?? []) {
+        this.add({ ax: r.x, az: r.z, bx: r.x + r.ux * RAMP_RUN, bz: r.z + r.uz * RAMP_RUN, ya: r.top - standLift, yb: r.foot - standLift, half });
       }
       // Up and down an overpass's steps.
       for (const f of span.flights ?? []) {
