@@ -232,6 +232,8 @@ const DECK = linear('#9a7652');
 /** How far an apartment walkway reaches out from its wall, and how wide its stairs are (metres). */
 const WALKWAY_DEPTH = 1.5;
 const STAIR_WIDTH = 1.0;
+/** Those stairs' concrete treads and landings. */
+const TREAD = linear('#b8ad9c');
 /** How high a house's ground-floor window sills are above its floor (metres): a little low, as its eaves are. */
 const SILL = 0.68;
 /** How many houses have window boxes. */
@@ -508,29 +510,45 @@ export function buildHouse(site: HouseSite): HouseMesh {
 }
 
 /**
- * Walkways along the upper floors of an apartment building's street side, each with a railing,
- * on posts down to the ground, and a flight of outside stairs up to each, climbing along the wall
- * just outside the walkways. False (nothing built) if the wall is too short for the stairs.
+ * Walkways along the upper floors of an apartment building's street side, each with a railing, on
+ * posts down to the ground, and outside stairs up to them just beyond the walkways. The stairs turn
+ * back on themselves at a landing halfway up each storey, so they stay at one end of the wall
+ * (decision 0231). False (nothing built) if the wall is too short.
  */
 function addWalkways(wall: WallFrame, length: number, base: number, floor: number, room: number, storeys: number, trim: RGB, groundAt?: HouseSite['groundAt']): boolean {
-  const gap = 0.4, start = 0.6, steep = 1.25;   // each flight's length along the wall for its height: a comfortable slope
-  if (length < 10 || start + (storeys - 1) * (room * steep + gap) > length - 0.6) return false;
-  const top = floor + (storeys - 1) * room;
+  const start = 0.6, steep = 1.25, landing = 1.05;   // `steep`: each flight's length along the wall for its height, a comfortable slope
+  if (length < 10 || start + (storeys - 1) * (room * steep + 0.4) > length - 0.6) return false;
+  const top = floor + (storeys - 1) * room, foot = start + landing;
+  const near: [number, number] = [WALKWAY_DEPTH, WALKWAY_DEPTH + STAIR_WIDTH], far: [number, number] = [near[1], near[1] + STAIR_WIDTH];
   // Where the ground drops away from the front doors, the ground floor has a walkway too, with stairs down.
-  const [x, , z] = wall.at(start, WALKWAY_DEPTH + STAIR_WIDTH / 2, 0), ground = Math.max(base, groundAt?.(x, z) ?? floor);
-  const raised = floor - ground > 0.7 && start + (top - ground) * steep + storeys * gap <= length - 0.6;
-  let from = raised ? ground : floor, foot = start;
+  const [x, , z] = wall.at(foot, near[1], 0), ground = Math.max(base, groundAt?.(x, z) ?? floor);
+  const raised = floor - ground > 0.7;
+  let from = raised ? ground : Math.min(floor, ground);
   for (let k = raised ? 0 : 1; k < storeys; k++) {
-    const y = floor + k * room, arrive = foot + (y - from) * steep;
+    const y = floor + k * room;
     wall.ledge([0.15, length - 0.15], [0, WALKWAY_DEPTH], [y - 0.22, y], DECK);
-    // The flight that arrives here and the next one up leave a gap in the railing.
-    const gapEnd = k < storeys - 1 ? arrive + gap + 1.0 : arrive + 0.2;
-    wall.railing(0.15, arrive - 1.0, WALKWAY_DEPTH - 0.06, y, trim);
-    wall.railing(gapEnd, length - 0.15, WALKWAY_DEPTH - 0.06, y, trim);
-    wall.flight(foot, arrive, from, y, trim);
+    wall.railing(0.15, start, WALKWAY_DEPTH - 0.06, y, trim);
+    wall.railing(foot, length - 0.15, WALKWAY_DEPTH - 0.06, y, trim);
+    // The landing the stairs arrive on, level with the walkway, open to it and to the flight up.
+    wall.ledge([start, foot], [near[0], far[1]], [y - 0.16, y], TREAD);
+    wall.side(start + 0.05, near[0], far[1] - 0.05, y, trim);
+    wall.railing(start, foot, far[1] - 0.05, y, trim);
+    if (k === storeys - 1) wall.side(foot, near[1], far[1] - 0.05, y, trim);
+    if (y - from < 1.6) {
+      // A few steps up from the ground.
+      wall.flight(foot + (y - from) * steep, foot, near, from, y, trim);
+    } else {
+      const half = (from + y) / 2, turn = foot + (half - from) * steep;
+      wall.flight(foot, turn, far, from, half, trim);
+      wall.ledge([turn, turn + landing], [near[0], far[1]], [half - 0.16, half], TREAD);
+      wall.railing(turn, turn + landing, far[1] - 0.05, half, trim);
+      wall.side(turn + landing - 0.05, near[0], far[1] - 0.05, half, trim);
+      wall.flight(turn, foot, near, half, y, trim);
+      for (const n of [near[0] + 0.12, far[1] - 0.12]) wall.post(turn + landing - 0.12, n, base, half - 0.16, trim);
+    }
     from = y;
-    foot = arrive + gap;
   }
+  wall.post(start + 0.12, far[1] - 0.12, base, top - 0.16, trim);
   // Posts under the walkways' outer edge, about every 6 metres.
   const posts = Math.max(2, Math.round(length / 6) + 1);
   for (let p = 0; p < posts; p++) {
@@ -572,6 +590,11 @@ class WallFrame {
     this.rail([u0, n, y], [u1, n, y], colour);
   }
 
+  /** A railing out from the wall, `u` along it, from `n0` to `n1`, standing on a deck at `y`. */
+  side(u: number, n0: number, n1: number, y: number, colour: RGB): void {
+    this.rail([u, n0, y], [u, n1, y], colour);
+  }
+
   /** A railing from one spot to another, each `u` along the wall, `n` out and at height `y`: its panel, and a solid handrail along the top. */
   private rail(from: V3, to: V3, colour: RGB): void {
     this.railings.push({ from: this.at(...from), to: this.at(...to), colour });
@@ -588,27 +611,27 @@ class WallFrame {
     }
   }
 
-  /** A flight of outside stairs just beyond the walkways, climbing along the wall from `y0` at `u0` to `y1` at `u1`, with a railing on its outer side. */
-  flight(u0: number, u1: number, y0: number, y1: number, colour: RGB): void {
-    const n0 = WALKWAY_DEPTH, n1 = WALKWAY_DEPTH + STAIR_WIDTH, thick = 0.25;
+  /** A flight of outside stairs from `n0` to `n1` out from the wall, climbing along it from `y0` at `u0` to `y1` at `u1` (either way): concrete treads between painted metal sides, with a railing on its outer side. */
+  flight(u0: number, u1: number, [n0, n1]: [number, number], y0: number, y1: number, colour: RGB): void {
+    const thick = 0.25;
     const p = (u: number, n: number, y: number) => this.at(u, n, y);
     const slope = Math.hypot(u1 - u0, y1 - y0);
     const out: V3 = [this.outward[0], 0, this.outward[1]], back: V3 = [-out[0], 0, -out[2]];
-    const side = scale(DECK, 0.85), under = scale(DECK, 0.55);
-    this.mesh.quad([p(u0, n0, y0), p(u1, n0, y1), p(u1, n1, y1), p(u0, n1, y0)], [DECK, DECK, DECK, DECK], 'wood',
+    const side = scale(colour, 0.75), under = scale(TREAD, 0.55);
+    this.mesh.quad([p(u0, n0, y0), p(u1, n0, y1), p(u1, n1, y1), p(u0, n1, y0)], [TREAD, TREAD, TREAD, TREAD], 'trim',
       [[n0, 0], [n0, slope], [n1, slope], [n1, 0]], UP);
-    this.mesh.quad([p(u0, n0, y0 - thick), p(u1, n0, y1 - thick), p(u1, n1, y1 - thick), p(u0, n1, y0 - thick)], [under, under, under, under], 'wood',
+    this.mesh.quad([p(u0, n0, y0 - thick), p(u1, n0, y1 - thick), p(u1, n1, y1 - thick), p(u0, n1, y0 - thick)], [under, under, under, under], 'trim',
       [[n0, 0], [n0, slope], [n1, slope], [n1, 0]], DOWN);
     for (const [n, facing] of [[n1, out], [n0, back]] as const) {
-      this.mesh.quad([p(u0, n, y0 - thick), p(u1, n, y1 - thick), p(u1, n, y1), p(u0, n, y0)], [side, side, side, side], 'wood',
+      this.mesh.quad([p(u0, n, y0 - thick), p(u1, n, y1 - thick), p(u1, n, y1), p(u0, n, y0)], [side, side, side, side], 'trim',
         [[u0, -y0 + thick], [u1, -y1 + thick], [u1, -y1], [u0, -y0]], facing);
     }
     this.rail([u0, n1 - 0.06, y0], [u1, n1 - 0.06, y1], colour);
     // Real steps, for when the camera is near.
     const steps = Math.max(1, Math.round((y1 - y0) / 0.19)), tread = (u1 - u0) / steps, rise = (y1 - y0) / steps;
     for (let k = 0; k < steps; k++) {
-      const y = y0 + (k + 1) * rise;
-      this.boards.push({ from: this.at(u0 + k * tread, 0, y), to: this.at(u0 + (k + 1) * tread, 0, y), tall: rise + 0.03, nx: this.outward[0], nz: this.outward[1], near: n0, far: n1 - 0.12, colour: k % 2 ? DECK : scale(DECK, 0.94) });
+      const y = y0 + (k + 1) * rise, [a, b] = [u0 + k * tread, u0 + (k + 1) * tread].sort((s, t) => s - t);
+      this.boards.push({ from: this.at(a, 0, y), to: this.at(b, 0, y), tall: rise + 0.03, nx: this.outward[0], nz: this.outward[1], near: n0, far: n1 - 0.12, colour: k % 2 ? TREAD : scale(TREAD, 0.94) });
     }
   }
 
