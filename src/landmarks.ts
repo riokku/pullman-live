@@ -395,6 +395,7 @@ export const LANDMARKS: Landmark[] = [
   { note: 'Mang\'s Sushi and Lilly Bee\'s', model: 'models/landmarks/mangs_lilly_bees.glb', x: -118, z: 133.93, rotationDegrees: 0 },
   { name: "Mary's Park picnic shielter", model: 'models/landmarks/marys_park_shelter.glb', x: 1131.08, z: 1880.44, rotationDegrees: 0 },
   { note: 'Pullman Regional Hospital, with the medical offices beside it', model: 'models/landmarks/pullman_regional_hospital.glb', x: 565.58, z: 2041.84, rotationDegrees: 0 },
+  { note: 'Hampton Inn by Hilton Pullman', model: 'models/landmarks/hampton_inn_pullman.glb', x: 792.37, z: 1662.4, rotationDegrees: 0 },
   { name: 'KQQQ Radio Station', model: 'models/landmarks/kqqq_radio.glb', x: -2130.5, z: 505.05, rotationDegrees: 0 },
 ];
 
