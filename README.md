@@ -394,6 +394,7 @@ src/            The map (runs in the browser)
   gatesAndBollards.ts The gates, bollards and barriers on roads and paths, standing across the way they're on
   paintedHills.ts The hills painted in light and shade, with pale crests and deep green hollows
   lotCurbs.ts    The curbs round the parking lots, open for aisles, paths and buildings
+  parkedCars.ts  The cars standing in the parking spaces: how full each lot is, and how they are drawn near and far
   parkingLots.ts The parking lots and the space lines along their aisles (tools/parking.mjs reads what each lot is made of)
   trafficLights.ts The traffic lights at the signalled junctions: where each pole stands, its pole, arm and head, and the light cycle
   sideStreetSidewalks.ts  The plain concrete sidewalks along the streets crossing downtown Main
