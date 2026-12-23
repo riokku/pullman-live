@@ -71,10 +71,10 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
   // Built code has its version in the file name, so a stored copy is always right.
-  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/models/') || url.pathname.startsWith('/icons/')) {
+  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/models/')) {
     event.respondWith(storedFirst(request));
   } else {
-    // The page itself and the map data: fresh when online, the stored copy when not.
+    // The page itself, the map data and the app icons: fresh when online, the stored copy when not.
     event.respondWith(networkFirst(request));
   }
 });
