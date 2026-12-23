@@ -1,5 +1,5 @@
 import { HttpsProxyAgent } from 'https-proxy-agent';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 
 // While developing, the browser can't read Pullman Transit's live feed
 // directly (it doesn't allow other websites to), so Vite passes it through.
@@ -25,8 +25,21 @@ const liveFeedProxy = {
   },
 };
 
+/** Lists every built file in build-files.json, so the offline helper (public/sw.js) can tell which stored ones are old. */
+const listBuildFiles: Plugin = {
+  name: 'list-build-files',
+  generateBundle: {
+    order: 'post',
+    handler(_options, bundle) {
+      const files = Object.keys(bundle).filter((file) => file.startsWith('assets/')).map((file) => `/${file}`);
+      this.emitFile({ type: 'asset', fileName: 'build-files.json', source: JSON.stringify(files) });
+    },
+  },
+};
+
 export default defineConfig({
   base: './',
+  plugins: [listBuildFiles],
   server: { proxy: liveFeedProxy },
   preview: { proxy: liveFeedProxy },
 });

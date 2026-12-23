@@ -20,9 +20,9 @@ function helper(site: (path: string) => Response, stored = new Map<string, Respo
       listeners.fetch({ request: { url: `https://town.test${path}`, method: 'GET', mode }, respondWith: (response: Promise<Response>) => { answer = response; } });
       return (await answer!).text();
     },
-    async store(paths: string[]): Promise<void> {
+    async store(paths: string[], finished = false): Promise<void> {
       let done: Promise<void> | undefined;
-      listeners.message({ data: { store: paths }, waitUntil: (work: Promise<void>) => { done = work; } });
+      listeners.message({ data: { store: paths, finished }, waitUntil: (work: Promise<void>) => { done = work; } });
       await done;
     },
   };
@@ -60,5 +60,52 @@ describe('the offline helper, when the site answers with its web page in place o
     online = false;
     expect(await sw.get('/', 'navigate')).toBe('<!doctype html>');
     expect(await sw.get('/assets/index.js')).toBe('run()');
+  });
+});
+
+describe('the offline helper, clearing out old versions of the site', () => {
+  const kept = (...paths: string[]) => new Map(paths.map((path) => [path, code()]));
+  /** The site online, with these files in its newest version. */
+  const online = (...files: string[]) => (path: string) =>
+    path === '/build-files.json' ? Response.json(files) : files.includes(path) ? code() : page();
+
+  it("forgets the old version's files once the new version has loaded and is stored", async () => {
+    const sw = helper(online('/assets/new.js'), kept('/assets/old.js', '/models/hall.glb'));
+    await sw.store(['/', '/assets/new.js'], true);
+    expect([...sw.stored.keys()].sort()).toEqual(['/', '/assets/new.js', '/models/hall.glb']);
+  });
+
+  it('forgets nothing without a connection', async () => {
+    const sw = helper(() => { throw new Error('offline'); }, kept('/assets/index.js', '/assets/landmarks.js'));
+    await sw.store(['/', '/assets/index.js'], true);
+    expect(sw.stored.size).toBe(2);
+  });
+
+  it('forgets nothing while the town is still loading', async () => {
+    const sw = helper(online('/assets/new.js'), kept('/assets/old.js'));
+    await sw.store(['/assets/new.js']);
+    expect(sw.stored.has('/assets/old.js')).toBe(true);
+  });
+
+  it("keeps the newest version's files that this visit didn't need", async () => {
+    const sw = helper(online('/assets/index.js', '/assets/driving.js'), kept('/assets/index.js', '/assets/driving.js'));
+    await sw.store(['/assets/index.js'], true);
+    expect(sw.stored.has('/assets/driving.js')).toBe(true);
+  });
+
+  it('forgets nothing if the site was updated while the page was open', async () => {
+    const sw = helper(online('/assets/new.js'), kept('/assets/old.js', '/assets/old-landmarks.js'));
+    await sw.store(['/assets/old.js'], true);
+    expect(sw.stored.size).toBe(2);
+  });
+
+  it("forgets nothing if a new file couldn't be stored, or the list of files isn't there", async () => {
+    const files = online('/assets/new.js');
+    const missing = helper((path) => (path === '/assets/new.js' ? page() : files(path)), kept('/assets/old.js'));
+    await missing.store(['/assets/new.js'], true);
+    expect(missing.stored.has('/assets/old.js')).toBe(true);
+    const unlisted = helper((path) => (path === '/build-files.json' ? page() : code()), kept('/assets/old.js'));
+    await unlisted.store(['/assets/new.js'], true);
+    expect(unlisted.stored.has('/assets/old.js')).toBe(true);
   });
 });

@@ -23,12 +23,6 @@ self.addEventListener('message', (event) => {
   if (!Array.isArray(urls)) return;
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    // Forget code from older versions of the site that this visit no longer uses.
-    const current = new Set(urls.map((href) => new URL(href, self.location.origin).pathname));
-    for (const request of await cache.keys()) {
-      const path = new URL(request.url).pathname;
-      if (path.startsWith('/assets/') && !current.has(path)) await cache.delete(request);
-    }
     for (const href of urls) {
       const url = new URL(href, self.location.origin);
       if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) continue;
@@ -42,8 +36,34 @@ self.addEventListener('message', (event) => {
         // Offline already, or the file moved: it will be stored on a later visit.
       }
     }
+    if (event.data.finished) await clearOldVersions(cache, urls);
   })());
 });
+
+// Forgets code from older versions of the site. Only once the town has finished loading, and only when the site
+// itself says which files its newest version has: without a connection there's no answer, and everything stays.
+async function clearOldVersions(cache, urls) {
+  let newest;
+  try {
+    const response = await fetch('/build-files.json', { cache: 'no-store' });
+    if (!response.ok || isWebPage(response)) return;
+    newest = new Set(await response.json());
+  } catch {
+    return;
+  }
+  // This visit must be running the newest version, with all its code stored. If the site was updated
+  // since the page opened, the older files are still the ones in use.
+  for (const href of urls) {
+    const path = new URL(href, self.location.origin).pathname;
+    if (!path.startsWith('/assets/')) continue;
+    const stored = await cache.match(path, { ignoreVary: true });
+    if (!newest.has(path) || !stored || isWebPage(stored)) return;
+  }
+  for (const request of await cache.keys()) {
+    const path = new URL(request.url).pathname;
+    if (path.startsWith('/assets/') && !newest.has(path)) await cache.delete(request);
+  }
+}
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
