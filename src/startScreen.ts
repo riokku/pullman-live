@@ -15,16 +15,15 @@ export function modeForLink(hash: string): Mode | null {
 }
 
 /**
- * The screen everyone sees first: it shows while the town loads, then offers the live map or the
- * driving game. A choice made while it's still loading is kept until the town is ready. It comes
- * back whenever someone leaves either one.
+ * The screen everyone sees first: only the sign and what's loading, until the town is ready to play
+ * in; then the live map and the driving game, each with its button. It comes back whenever someone
+ * leaves either one.
  */
 export class StartScreen {
   private readonly root: HTMLElement;
   private readonly status: HTMLElement;
   private loaded = false;
-  private waiting: Mode | null = null;
-  /** Called with the choice once the town is ready for it. */
+  /** Called with the choice. */
   onChoose: ((mode: Mode) => void) | null = null;
 
   constructor(root: HTMLElement) {
@@ -39,41 +38,22 @@ export class StartScreen {
     return !this.root.classList.contains('done');
   }
 
-  /** Picks a way in, as if its button had been pressed. */
+  /** Picks a way in, as if its button had been pressed. Does nothing until the town has loaded. */
   choose(mode: Mode): void {
-    if (!this.open) return;
-    if (this.loaded) {
-      this.hide();
-      this.onChoose?.(mode);
-      return;
-    }
-    this.waiting = mode;
-    for (const button of this.root.querySelectorAll<HTMLButtonElement>('[data-mode]')) {
-      button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
-    }
+    if (!this.open || !this.loaded) return;
+    this.hide();
+    this.onChoose?.(mode);
   }
 
-  /**
-   * The town has loaded: go in now if a choice is waiting, otherwise wait for one (the town shows
-   * behind). If a link has already gone in (the screen is hidden), it's ready for when they come back.
-   */
+  /** The town has loaded: show the two ways in (or, if a link has already gone in, have them ready for later). */
   ready(): void {
     this.loaded = true;
     this.root.classList.add('loaded');
     this.status.hidden = true;
-    if (!this.open) {
-      this.waiting = null;
-    } else if (this.waiting) {
-      const mode = this.waiting;
-      this.waiting = null;
-      this.choose(mode);
-    } else {
-      this.focusFirst();
-    }
+    if (this.open) this.focusFirst();
   }
 
   show(): void {
-    for (const button of this.root.querySelectorAll<HTMLButtonElement>('[data-mode]')) button.removeAttribute('aria-pressed');
     this.root.classList.remove('done');
     this.focusFirst();
   }
