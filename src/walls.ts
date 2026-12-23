@@ -47,6 +47,7 @@ export function buildWalls(map: Pick<MapData, 'barriers'>, terrain: Terrain): TH
   const solids = new Map<MapBarrier['k'], Sweep>();
   const concrete = new Map<MapBarrier['k'], ConcreteSweep>();
   const rails = new Sweep();
+  const caps = new Sweep();
   const mesh = new Sweep();
   const posts: THREE.Matrix4[] = [];
   for (const barrier of map.barriers ?? []) {
@@ -56,15 +57,17 @@ export function buildWalls(map: Pick<MapData, 'barriers'>, terrain: Terrain): TH
     const n = line.length / 2;
     const ground = (i: number) => terrain.heightAt(line[i * 2], line[i * 2 + 1]);
     if (barrier.k === 'chain') {
-      const rail: number[][][] = [], panel: number[][][] = [];
+      const rail: number[][][] = [], panel: number[][][] = [], cap: number[][][] = [];
       for (let i = 0; i < n; i++) {
         const x = line[i * 2], z = line[i * 2 + 1], y = ground(i);
         const { dx, dz } = directionAt(line, i);
         posts.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y - 0.1, z), new THREE.Quaternion(), new THREE.Vector3(1, height + 0.1, 1)));
         rail.push(wallSection(x, z, -dz, dx, y + height - 0.06, 0.06, 0.05, 0));
+        cap.push(wallSection(x, z, -dz, dx, y + height - 0.05, 0.12, 0.13, 0));
         panel.push([[x, y + 0.03, z], [x, y + height - 0.05, z]]);
       }
-      rails.add(rail, true);
+      if (barrier.cap) caps.add(cap, true);
+      else rails.add(rail, true);
       mesh.add(panel);
       continue;
     }
@@ -97,6 +100,7 @@ export function buildWalls(map: Pick<MapData, 'barriers'>, terrain: Terrain): TH
   }
   const steel = new THREE.MeshLambertMaterial({ color: PALETTE.chainLink, flatShading: true });
   if (!rails.empty) group.add(rails.build(new THREE.MeshLambertMaterial({ color: PALETTE.chainLink, flatShading: true, side: THREE.DoubleSide }), 'fence-rails'));
+  if (!caps.empty) group.add(caps.build(new THREE.MeshLambertMaterial({ color: '#d9bf3a', flatShading: true, side: THREE.DoubleSide }), 'fence-caps'));
   if (posts.length) {
     const postShape = new THREE.BoxGeometry(POST_SIZE, 1, POST_SIZE).translate(0, 0.5, 0);
     const postMesh = new THREE.InstancedMesh(postShape, steel, posts.length);

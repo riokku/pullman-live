@@ -25,6 +25,8 @@ export interface Park {
   without?: { buildings?: Spot[]; areas?: { k: MapArea['k']; at: Spot }[]; walks?: Spot[]; streams?: Spot[] };
   /** Walks whose surface (or width) the map has wrong, found by a spot along them that no other walk runs through. */
   resurfaced?: { at: Spot; s: NonNullable<MapRoad['s']>; w?: number }[];
+  /** Ball fields and courts, by a spot in each, whose lines are laid out here instead: the map's own shape is left as plain grass. */
+  regrassed?: Spot[];
   /** Walks the map leaves out. */
   walks?: Pick<MapRoad, 'p' | 'w' | 's' | 'st'>[];
   /** Ponds the map leaves out. */
@@ -70,6 +72,7 @@ export function fixParks(map: MapData, parks: readonly Park[] = PARKS): void {
     for (const { at, s, w } of park.resurfaced ?? []) {
       for (const road of map.roads) if (isPath(road) && runsThrough(road.p, at)) Object.assign(road, { s }, w && { w });
     }
+    for (const area of map.areas) if (area.k === 'pitch' && park.regrassed?.some(([x, z]) => insideRing(x, z, area.p))) area.s = 'grass';
     for (const walk of park.walks ?? []) map.roads.push({ k: 'path', ...walk });
     for (const p of park.ponds ?? []) map.areas.push({ k: 'water', p: closed(p) });
     for (const { at, p } of park.playgrounds ?? []) {
@@ -116,7 +119,8 @@ export function realPieces(pieces: readonly PlayPiece[], playgrounds: readonly F
 export function clearOfParks(parks: readonly Park[] = PARKS): (x: number, z: number, r: number) => boolean {
   const boxed = parks.map((park) => {
     const rings = [...(park.over ?? []), ...(park.under ?? []), ...(park.beds ?? []), ...(park.basins ?? [])].map((a) => a.p).concat(park.ponds ?? []);
-    const lines = (park.hedges ?? []).map((h) => ({ p: h.p, half: h.w / 2 })), circles = [...(park.things ?? []).map((t) => ({ x: t.x, z: t.z, r: reachOf(t) })), ...(park.shrubs ?? [])];
+    // (The survey takes long fences for rows of bushes, too.)
+    const lines = [...(park.hedges ?? []).map((h) => ({ p: h.p, half: h.w / 2 })), ...(park.fences ?? []).map((f) => ({ p: f.p, half: 1 }))], circles = [...(park.things ?? []).map((t) => ({ x: t.x, z: t.z, r: reachOf(t) })), ...(park.shrubs ?? [])];
     const all = [...rings.flat(), ...lines.flatMap((l) => l.p), ...circles.flatMap((c) => [c.x, c.z])];
     const xs = all.filter((_, i) => i % 2 === 0), zs = all.filter((_, i) => i % 2 === 1);
     return { rings, lines, circles, x0: Math.min(...xs) - 5, x1: Math.max(...xs) + 5, z0: Math.min(...zs) - 5, z1: Math.max(...zs) + 5 };
