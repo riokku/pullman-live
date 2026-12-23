@@ -215,7 +215,12 @@ for a, b, z0 in (((1.2, 30.2), (2.2, 8.0), F1 + 0.1), ((9.7, -23.9), (10.2, -40.
     S.panel(side, m - 1.15, m + 1.15, g + 0.05, g + 2.6, 0.52, 'frame')
     S.panel(side, m - 1.0, m - 0.05, g + 0.25, g + 2.45, 0.54, 'door')
     S.panel(side, m + 0.05, m + 1.0, g + 0.25, g + 2.45, 0.54, 'door')
-S.flat([(1.2, 30.2), (2.2, 8), (8.5, -10), (9.7, -23.9), (10.2, -40), (14, -40), (18.6, -61.0), (30.2, -60.2), (27, -5), (19, 3), (14.8, 35), (10.5, 58), (-5.9, 56)], ROOF, 'roof')
+S.flat([(1.2, 30.2), (2.2, 8), (8.5, -10), (9.7, -23.9), (10.2, -40), (13, -40), (17.5, -61.0), (30.2, -60.2), (27, -5), (19, 3), (16.5, 35), (10.5, 58), (-5.9, 56)], ROOF, 'roof')
+# Its east side steps down to the old gym and the low roofs round it.
+for a, b in (((30.2, -60.2), (27, -5)), ((27, -5), (19, 3))):
+    side = Side(a, b)
+    S.wall(side, PARAPET, 'white')
+    S.coping(side, PARAPET, 'silver', inside=ROOF)
 
 
 # ---- 5. the big rooms on the east side -------------------------------------------------------------------
@@ -241,7 +246,7 @@ for k, side in ((0.3, shop[2]), (0.7, shop[2])):         # the shops' roll-up do
     S.panel(side, m - 2.0, m + 2.0, g - 0.3, g + 3.5, 0.04, 'silver')
     for r in range(5):
         S.panel(side, m - 1.8, m + 1.8, g + 0.05 + r * 0.66, g + 0.63 + r * 0.66, 0.07, 'white')
-career = block([(-6.8, 74.8), (-5.7, 56), (10.5, 58), (12, 33), (35, 34), (32.3, 82.2), (18.9, 81.2), (3.98, 75.4)], 13.0, foot=8.6)
+career = block([(-6.8, 74.8), (-5.7, 56), (10.5, 58), (12, 33), (35, 34), (32.3, 82.2), (18.9, 81.4), (3.98, 75.95)], 13.0, foot=8.6)
 for m in (0.12, 0.3, 0.48, 0.66, 0.84):
     side = career[4]
     z0 = max(9.0, S.highest(side, m * side.L - 1.7, m * side.L + 1.7) + 0.7)
@@ -260,7 +265,7 @@ for m in (0.12, 0.88):
     g = S.highest(east[1], m * east[1].L - 1, m * east[1].L + 1)
     S.door(east[1], m * east[1].L - 1.1, m * east[1].L + 1.1, g, g + 2.4)
     S.slab(east[1], m * east[1].L - 1.7, m * east[1].L + 1.7, 0, 1.4, g + 2.9, g + 3.2, 'silver')
-lockers = block([(28.2, -46), (69.2, -43), (67, -36), (28, -34)], 9.0, foot=4.4)
+lockers = block([(28.2, -47.8), (69.2, -44.6), (67.4, -32.8), (28, -34)], 9.0, foot=4.4)
 
 # The old gym under its low grey hipped roof.
 ring = [Vector(p) for p in ((25.6, -36), (67.8, -33), (69.2, -1.6), (27.4, -4.6))]
@@ -283,6 +288,10 @@ g0, g1 = S.ground(*SW) - 0.9, S.ground(*SE) - 0.9
 at_z = lambda z: south.at(LEAN * z / GYM)
 S.poly([(*south.at(0), g0), (*south.at(south.L), g1), (*south.at(south.L), CON), (*at_z(CON), CON)], 'concrete')
 S.poly([(*at_z(CON), CON), (*south.at(south.L), CON), (*south.at(south.L), GYM), (*at_z(GYM), GYM)], 'brick')
+# The wedge between the commons and the gym's leaning side is roofed over.
+S.flat([(30.2, -60.2), (33.5, -60), (33, -47.5), (29.3, -47.5)], 11.0, 'roof')
+S.wall(Side((30.2, -60.2), (33.5, -60)), 11.0, 'white')
+S.wall(Side((33, -47.5), (29.3, -47.5)), 11.0, 'white')
 panes = []
 for m, w in ((0.215, 1.7), (0.29, 1.7), (0.5, 3.3), (0.665, 3.3), (0.86, 1.6), (0.93, 1.6)):
     s = m * south.L
@@ -299,7 +308,7 @@ S.wall(gym_east, GYM, 'brick', base='concrete', base_top=CON)
 S.courses(gym_east, CON + 0.2, GYM - 0.5, BUFF, count=18)
 g = S.highest(gym_east, 3, 6)
 S.door(gym_east, 3.4, 5.8, g, g + 2.4)
-S.wall(Side(NE, NW), GYM, 'brick', every=99)
+S.poly([(*NE, -0.8), (*NW, -0.8), (*(Vector(NW) + south.t * LEAN), GYM), (*NE, GYM)], 'brick')
 top_w = [at_z(GYM), Vector(SE), Vector(NE), Vector(NW) + south.t * LEAN]
 for i in range(4):
     S.coping(Side(top_w[i], top_w[(i + 1) % 4]), GYM + 0.1, 'silver', h=0.4, inside=GYM - 0.35)
@@ -335,7 +344,8 @@ S.wall(upper, top + 0.2, 'dark')
 S.door(upper, 2.6, 4.8, F1, F1 + 2.5, frame='white')
 curtain(upper, 0.3, 6.8, F2 - 1.0, top - 0.2, 1.6)
 curtain(upper, 0.3, 2.3, F1 + 0.1, F2 - 1.2, 1.9)
-S.poly([(18.6, -61.6, -0.5), (18.6, -66.5, -0.5), (18.6, -66.5, PARAPET), (18.6, -61.6, PARAPET)], 'brick')
+S.slab(Side((18.6, -61.0), (18.6, -66.5)), 0, 5.5, -0.4, 0, -0.5, PARAPET, 'brick', skip='U')
+S.poly([(19.0, -66.5, 5), (19.0, -61.0, 5), (19.0, -61.0, PARAPET), (19.0, -66.5, PARAPET)], 'brick')     # seen over the canopy
 STEPS, y0, y1 = 18, -83.4, -69.5
 xl, xr = 19.7, 24.1
 z = lambda k: 0.35 + (F1 - 0.35) * k / STEPS
@@ -355,7 +365,7 @@ S.poly([(*p, CT(*p)) for p in (C0, C1, C2, C3)], 'roof_grey')
 S.poly([(*p, CT(*p) - 0.95) for p in (C3, C2, C1, C0)], 'soffit')
 for p, q in ((C0, C1), (C3, C0)):
     S.poly([(*p, CT(*p) - 0.95), (*q, CT(*q) - 0.95), (*q, CT(*q)), (*p, CT(*p))], 'silver')
-    S.poly([(*p, CT(*p) - 0.12), (*q, CT(*q) - 0.12), (*q, CT(*q) + 0.12), (*p, CT(*p) + 0.12)], 'white')
+    S.poly([(*p, CT(*p) - 0.12), (*q, CT(*q) - 0.12), (*q, CT(*q)), (*p, CT(*p))], 'white')
 for x, y in ((22, -84), (27, -83.9), (30.5, -83.7), (22, -78), (22, -72)):    # lights in its underside
     h = CT(x, y) - 1.0
     S.poly([(x - 0.25, y + 0.25, h), (x + 0.25, y + 0.25, h), (x + 0.25, y - 0.25, h), (x - 0.25, y - 0.25, h)], 'lamp')

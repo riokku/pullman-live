@@ -11,7 +11,7 @@ Three of the biggest buildings on the map were plain red boxes with even rows of
 - **Sunnyside Elementary** (about 2,500): tan walls on a grey block foot under grey hipped roofs with cut-off corners, the dark walls round its flat roofs, the set-back entrance, the gym, the sign board and the flagpole.
 - **Jefferson Elementary** (about 2,150): brick under big gable roofs, the deep porch on brick pillars, and the white triangle with its arched window over the doors. Its north wing is drawn at its present length, about 10 m longer at each end than the map's outline.
 - **The ground outside**, traced from aerial photos in `src/sites/`: drop-off loops, plazas and walks up to the doors, planted beds, and play courts. The school lots traced earlier are left as they were.
-- **New roofs (`newRoofs`).** A site file can now mark parts built since the map was drawn, because the tree survey took those roofs for trees.
+- **New roofs (`newRoofs`).** A site file can now mark parts built since the map was drawn, because the tree survey took those roofs for trees: Jefferson's north wing, and a corner of the high school that reaches past its outline.
 - `tools/landmark-footprint.mjs` has a new `--margin`, so a model can reach a sign standing out in front.
 
 ## Consequences

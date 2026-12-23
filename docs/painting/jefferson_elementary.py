@@ -75,7 +75,7 @@ for x0, x1, mat, ends in ((W, -35.5, 'shingle_new', (True, False)), (-35.5, 33.8
     S.gable((x0, MID), (x1, MID), HALF, EH, RH, mat, 'white', 'soffit', wall='brick', ends=ends)
 for x in (-20.2, 23.6):         # shallow bays under the north eaves, and the skylights
     bay = Side((x + 5, N1), (x - 5, N1))
-    S.slab(bay, 0, bay.L, 0, 1.0, -0.5, EH - 0.3, 'brick', skip='TU')
+    S.slab(bay, 0, bay.L, 0, 1.0, -0.5, EH - 0.3, 'brick', skip='U')
     windows(Side(bay.at(0, 1.0), bay.at(bay.L, 1.0)), (0.27, 0.73), HIGH)
 
 
@@ -155,6 +155,9 @@ for i in range(4):
         pts = pts[:3]
     S.poly(pts, 'shingle')
     S.poly([(*eave[i], low - 0.4), (*eave[i + 1], low - 0.4), (*eave[i + 1], low), (*eave[i], low)], 'white')
+# Behind its top edge, the slopes that join it to the ridges of the wings.
+S.poly([(*PEAK, RL), (0, (WS + WN) / 2, RL), (*tops[0], heights[0])], 'shingle')
+S.poly([(*PEAK, RL), (*tops[3], heights[3]), (*tops[4], heights[4]), (0, -18.2, RL)], 'shingle')
 S.flat([eave[0], eave[1], eave[2], eave[3], eave[4], (13.9, -30.2), (-5.8, -30), (-16.5, WS + 2.9), (-31.2, WS + 2.9), (-31.2, WS - 0.7)], low - 0.38, 'soffit')
 
 
