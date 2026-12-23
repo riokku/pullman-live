@@ -1,0 +1,205 @@
+import * as THREE from 'three';
+import type { FlatPoints, MapArea, MapBarrier, MapData, MapRoad } from './data';
+import { type BedPlant, buildBedGrass } from './lotBeds';
+import { distanceToSegment } from './lines';
+import { insideRing } from './parkingLots';
+import { type Bed, buildParkFlowers, type Hedge, hedgeGeometry, leafyFinish, plantParkBed, type ShrubMound, shrubMounds } from './parkPlanting';
+import { type Basin, basinGeometry, basinWater, buildPaving, type LowWall, type Paving, wallGeometry } from './parkSurfaces';
+import { buildThings, reachOf, type Thing } from './parkThings';
+import type { PlayPiece } from './playgrounds';
+import type { Season } from './seasons';
+import type { Terrain } from './terrain';
+
+/**
+ * The town's parks as current photos show them (decision 0217): what OpenStreetMap leaves out or
+ * has wrong, one file for each park in `src/parks/`. Traced by eye over aerial photos and checked
+ * against photos taken on the ground (both looked at, never copied). A park first puts the map's
+ * own data right, before anything is built from it: walks, ponds, playgrounds and outlines that
+ * aren't there. Then it adds what the map has no word for: paving, flower beds, clipped hedges,
+ * low walls, basins, and its own structures, such as Reaney Park's bandstand.
+ */
+export interface Park {
+  /** The park, for people reading. */
+  name: string;
+  /** What to take off the map: buildings (built here instead) by a spot inside them, areas by kind and a spot inside, walks by one of their points. */
+  without?: { buildings?: Spot[]; areas?: { k: MapArea['k']; at: Spot }[]; walks?: Spot[]; streams?: Spot[] };
+  /** Walks whose surface (or width) the map has wrong, found by one of their points that no other walk shares. */
+  resurfaced?: { at: Spot; s: NonNullable<MapRoad['s']>; w?: number }[];
+  /** Walks the map leaves out. */
+  walks?: Pick<MapRoad, 'p' | 'w' | 's' | 'st'>[];
+  /** Ponds the map leaves out. */
+  ponds?: FlatPoints[];
+  /** Ponds, by a spot in each, whose shore is made level so the water fills it from bank to bank. */
+  levelled?: Spot[];
+  /** Playgrounds (by a spot inside) whose real equipment is known, in place of the made-up set; and their true outline, if the map's is off. */
+  playgrounds?: { at: Spot; p?: FlatPoints; pieces: Omit<PlayPiece, 'colour'>[] }[];
+  fences?: MapBarrier[];
+  /** Paving and soil under the walks, and over them. Later ones cover earlier ones. */
+  under?: Paving[];
+  over?: Paving[];
+  beds?: Bed[];
+  hedges?: Hedge[];
+  shrubs?: ShrubMound[];
+  grasses?: BedPlant[];
+  walls?: LowWall[];
+  basins?: Basin[];
+  things?: Thing[];
+}
+
+export type Spot = [number, number];
+
+const files = import.meta.glob<{ park: Park }>('./parks/*.ts', { eager: true });
+
+/** Every park put right, from `src/parks/`. */
+export const PARKS: readonly Park[] = Object.keys(files).sort().map((f) => files[f].park);
+
+const closed = (p: FlatPoints): FlatPoints => (p[0] === p[p.length - 2] && p[1] === p[p.length - 1] ? p : [...p, p[0], p[1]]);
+
+/** Whether one of a line's points is at a spot (within half a metre). */
+function hasPoint(p: FlatPoints, [x, z]: Spot): boolean {
+  for (let i = 0; i + 1 < p.length; i += 2) if (Math.hypot(p[i] - x, p[i + 1] - z) < 0.5) return true;
+  return false;
+}
+
+/** Puts the map's data right for the parks. Run it before anything else reads the map. */
+export function fixParks(map: MapData, parks: readonly Park[] = PARKS): void {
+  for (const park of parks) {
+    const { buildings = [], areas = [], walks = [], streams = [] } = park.without ?? {};
+    const isPath = (r: MapRoad) => r.k === 'path';
+    map.buildings = map.buildings.filter((b) => !buildings.some(([x, z]) => insideRing(x, z, b.p)));
+    map.areas = map.areas.filter((a) => !areas.some(({ k, at }) => a.k === k && insideRing(at[0], at[1], a.p)));
+    map.roads = map.roads.filter((r) => !isPath(r) || !walks.some((at) => hasPoint(r.p, at)));
+    map.waterways = map.waterways.filter((w) => !streams.some((at) => hasPoint(w.p, at)));
+    for (const { at, s, w } of park.resurfaced ?? []) {
+      for (const road of map.roads) if (isPath(road) && hasPoint(road.p, at)) Object.assign(road, { s }, w && { w });
+    }
+    for (const walk of park.walks ?? []) map.roads.push({ k: 'path', ...walk });
+    for (const p of park.ponds ?? []) map.areas.push({ k: 'water', p: closed(p) });
+    for (const { at, p } of park.playgrounds ?? []) {
+      if (!p) continue;
+      const same = (o: FlatPoints) => insideRing(at[0], at[1], o);
+      map.playgrounds = (map.playgrounds ?? []).map((o) => (same(o) ? closed(p) : o));
+    }
+    (map.barriers ??= []).push(...(park.fences ?? []));
+  }
+}
+
+/** How far past a pond's shore the ground is made level: a grid square's diagonal, so no slope of the coarse ground cuts through the water. */
+const shoreMargin = (terrain: Pick<Terrain, 'step'>) => terrain.step * 1.42;
+
+/** Makes the ground level under the parks' ponds, at the height of their shores. Run it before anything is placed on the ground. */
+export function levelParkPonds(map: Pick<MapData, 'areas'>, terrain: Terrain, parks: readonly Park[] = PARKS): void {
+  for (const [x, z] of parks.flatMap((p) => p.levelled ?? [])) {
+    const pond = map.areas.find((a) => a.k === 'water' && insideRing(x, z, a.p));
+    if (!pond) continue;
+    const { p } = pond, xs = p.filter((_, i) => i % 2 === 0), zs = p.filter((_, i) => i % 2 === 1), margin = shoreMargin(terrain);
+    const shore = xs.map((sx, i) => terrain.heightAt(sx, zs[i])).sort((a, b) => a - b), level = shore[Math.floor(shore.length * 0.3)];
+    terrain.levelTo(Math.min(...xs) - margin, Math.min(...zs) - margin, Math.max(...xs) + margin, Math.max(...zs) + margin,
+      (gx, gz) => (insideRing(gx, gz, p) || toOutline(gx, gz, p) < margin ? level : null));
+  }
+}
+
+function toOutline(x: number, z: number, p: FlatPoints): number {
+  let near = Infinity;
+  for (let i = 0; i + 3 < p.length; i += 2) near = Math.min(near, distanceToSegment(x, z, p[i], p[i + 1], p[i + 2], p[i + 3]));
+  return near;
+}
+
+/** The playgrounds' equipment with the parks' real pieces in place of the made-up ones. */
+export function realPieces(pieces: readonly PlayPiece[], playgrounds: readonly FlatPoints[], parks: readonly Park[] = PARKS): PlayPiece[] {
+  const known = parks.flatMap((p) => p.playgrounds ?? []);
+  const outlines = playgrounds.filter((o) => known.some(({ at }) => insideRing(at[0], at[1], o)));
+  return [
+    ...pieces.filter((p) => !outlines.some((o) => insideRing(p.x, p.z, o))),
+    ...known.flatMap(({ pieces: real }) => real.map((p, i) => ({ ...p, colour: i % 4 }))),
+  ];
+}
+
+/** Whether a bush the survey found there still has room: it's not on a park's paving, in its beds or basins, or in a structure (which the survey takes for a bush). */
+export function clearOfParks(parks: readonly Park[] = PARKS): (x: number, z: number, r: number) => boolean {
+  const boxed = parks.map((park) => {
+    const rings = [...(park.over ?? []), ...(park.under ?? []), ...(park.beds ?? []), ...(park.basins ?? [])].map((a) => a.p);
+    const lines = (park.hedges ?? []).map((h) => ({ p: h.p, half: h.w / 2 })), circles = [...(park.things ?? []).map((t) => ({ x: t.x, z: t.z, r: reachOf(t) })), ...(park.shrubs ?? [])];
+    const all = [...rings.flat(), ...lines.flatMap((l) => l.p), ...circles.flatMap((c) => [c.x, c.z])];
+    const xs = all.filter((_, i) => i % 2 === 0), zs = all.filter((_, i) => i % 2 === 1);
+    return { rings, lines, circles, x0: Math.min(...xs) - 5, x1: Math.max(...xs) + 5, z0: Math.min(...zs) - 5, z1: Math.max(...zs) + 5 };
+  });
+  return (x, z, r) => boxed.every((b) => x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1 || (
+    !b.rings.some((ring) => insideRing(x, z, ring))
+    && !b.lines.some((l) => toOutline(x, z, l.p) < l.half + r)
+    && !b.circles.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + r)));
+}
+
+/** Whether a tree's trunk stands clear of the parks' basins, buildings and structures (the survey took some of them for trees). */
+export function trunkClearOfParks(x: number, z: number, parks: readonly Park[] = PARKS): boolean {
+  return parks.every((park) => !(park.basins ?? []).some((b) => insideRing(x, z, b.p))
+    && !(park.things ?? []).some((t) => (t.ring ? insideRing(x, z, t.ring) : reachOf(t) >= 1 && Math.hypot(t.x - x, t.z - z) < reachOf(t) + 0.3)));
+}
+
+/** What the car bumps into in drive mode: the parks' structures, walls, hedges and basins. */
+export function parkCircles(parks: readonly Park[] = PARKS): { x: number; z: number; r: number }[] {
+  const along = (p: FlatPoints, r: number) => {
+    const out: { x: number; z: number; r: number }[] = [];
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const steps = Math.max(1, Math.ceil(Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]) / 1.2));
+      for (let s = 0; s <= steps; s++) out.push({ x: p[i] + ((p[i + 2] - p[i]) * s) / steps, z: p[i + 1] + ((p[i + 3] - p[i + 1]) * s) / steps, r });
+    }
+    return out;
+  };
+  return parks.flatMap((park) => [
+    ...(park.things ?? []).flatMap((t) => (t.ring ? along(closed(t.ring), 0.6) : [])),
+    ...(park.things ?? []).filter((t) => reachOf(t) > 0).map((t) => ({ x: t.x, z: t.z, r: reachOf(t) })),
+    ...(park.walls ?? []).flatMap((w) => along(w.p, w.w / 2 + 0.1)),
+    ...(park.hedges ?? []).flatMap((h) => along(h.p, h.w / 2)),
+    ...(park.basins ?? []).flatMap((b) => along(closed(b.p), 0.4)),
+    ...(park.shrubs ?? []).map(({ x, z, r }) => ({ x, z, r: r * 0.8 })),
+  ]);
+}
+
+export interface BuiltParks {
+  /** Laid on the ground, so no grass grows through it. */
+  laid: THREE.Group;
+  /** Standing on it. */
+  standing: THREE.Group;
+  setSeason: (season: Season, snow: boolean) => void;
+}
+
+/** Everything the parks add. `plants` (0 to 1) is how many of the flowers are drawn, for slower devices. */
+export function buildParks(map: Pick<MapData, 'roads'>, terrain: Terrain, trunks: readonly { x: number; z: number }[], plants = 1, parks: readonly Park[] = PARKS): BuiltParks {
+  const groundAt = (x: number, z: number) => terrain.heightAt(x, z);
+  const laid = new THREE.Group(), standing = new THREE.Group();
+  laid.name = 'park-paving';
+  standing.name = 'parks';
+  const soil = (park: Park, over: boolean): Paving[] => (park.beds ?? []).filter((b) => b.soil !== false && !!b.over === over).map((b) => ({ p: b.p, s: 'earth' }));
+  laid.add(buildPaving(parks.flatMap((p) => [...(p.under ?? []), ...soil(p, false)]), terrain, false));
+  laid.add(buildPaving(parks.flatMap((p) => [...(p.over ?? []), ...soil(p, true)]), terrain, true));
+  const walls = wallGeometry(parks.flatMap((p) => p.walls ?? []), groundAt), basins = parks.flatMap((p) => p.basins ?? []);
+  standing.add(walls, basinGeometry(basins, groundAt), basinWater(basins, groundAt));
+
+  const green = new THREE.MeshLambertMaterial({ vertexColors: true });
+  leafyFinish(green);
+  standing.add(new THREE.Mesh(hedgeGeometry(parks.flatMap((p) => p.hedges ?? []), groundAt), green), new THREE.Mesh(shrubMounds(parks.flatMap((p) => p.shrubs ?? []), groundAt), green));
+
+  const seasons: BuiltParks['setSeason'][] = [];
+  for (const park of parks) {
+    const flowers = (park.beds ?? []).flatMap((bed) => plantParkBed(bed, map.roads, trunks, plants));
+    if (flowers.length) {
+      const built = buildParkFlowers(flowers, groundAt);
+      standing.add(built.group);
+      seasons.push(built.setSeason);
+    }
+    const [always, summer] = [false, true].map((only) => (park.things ?? []).filter((t) => !!t.summer === only));
+    if (always.length) standing.add(buildThings(park.name, always, groundAt));
+    if (summer.length) {
+      const out = buildThings(`${park.name} in summer`, summer, groundAt);
+      standing.add(out);
+      seasons.push((season) => { out.visible = season === 'summer'; });
+    }
+  }
+  const grass = buildBedGrass(parks.map((p) => p.grasses ?? []), groundAt);
+  standing.add(grass.group);
+  return {
+    laid, standing,
+    setSeason: (season, snow) => { for (const set of [...seasons, grass.setSeason]) set(season, snow); },
+  };
+}

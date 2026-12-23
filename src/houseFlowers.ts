@@ -349,7 +349,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const matrix = new THREE.Matrix4(), at = new THREE.Vector3(), scale = new THREE.Vector3(), quaternion = new THREE.Quaternion();
 
 /** Leaves and petals, each in its plant's own colour, nodding in the same wind as the trees and grass. */
-function flowerMaterial(reach: number): THREE.MeshLambertMaterial {
+export function flowerMaterial(reach: number): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   patchShader(material, 'house-flowers', (shader) => {
     Object.assign(shader.uniforms, WIND_UNIFORMS);
@@ -364,7 +364,7 @@ uniform float uWindTime;`)
       .replace('#include <color_vertex>', `#include <color_vertex>
 vColor.rgb = aPetal > 1.5 ? color : aPetal > 0.5 ? color * aBloom : color * aLeaf;`)
       .replace('#include <project_vertex>', `if (aPetal > 0.5 && aBloom.r < 0.0) transformed = vec3(0.0);
-vec3 plant = instanceMatrix[3].xyz;
+vec3 plant = (modelMatrix * instanceMatrix[3]).xyz;
 transformed *= 1.0 - smoothstep(${(reach * 0.75).toFixed(1)}, ${reach.toFixed(1)}, distance(cameraPosition, plant));
 vec4 mvPosition = instanceMatrix * vec4(transformed, 1.0);
 float nod = 0.6 + 0.4 * sin(uWindTime * 2.1 + plant.x * 1.7 + plant.z * 1.3);

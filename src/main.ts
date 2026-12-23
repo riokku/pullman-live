@@ -110,6 +110,7 @@ import { ChimneySmoke, smokingShare } from './chimneySmoke';
 import { fillSurveyedTags } from './buildingSurvey';
 import { addSiteFixes, buildSiteFixes, bushesOffSpaces, lawnPaint, plantedIslands, siteAisles, siteCurbLines, SITE_FIXES, siteIslands, treesOntoIslands } from './siteFixes';
 import { buildBedGrass, plantLotBeds } from './lotBeds';
+import { buildParks, clearOfParks, fixParks, levelParkPonds, parkCircles, realPieces, trunkClearOfParks } from './parks';
 import { busRouteFrom, onBusRoute } from './drive/busRun';
 import { DriveMode } from './drive/driveMode';
 import { surfaceFor } from './drive/roadSurface';
@@ -129,8 +130,8 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 /** Phones and tablets get a lighter scene so it stays smooth. */
 const isTouchDevice = matchMedia('(pointer: coarse)').matches;
 const QUALITY = isTouchDevice
-  ? { terrainEvery: 3, texture: 2048, trees: 8000, foliage: 0.5, grass: { reach: 18, across: 20 }, houseTrim: { reach: 80, boards: 9000 }, flowers: { plants: 2500, slices: 1200 }, brush: 3000, bushes: 10000, lampMap: 1024, parkedCars: { share: 0.5, close: 30, simple: 110 }, pixelRatio: 1.5, sunShadows: false }
-  : { terrainEvery: 2, texture: 4096, trees: 30000, foliage: 1, grass: { reach: 34, across: 24 }, houseTrim: { reach: 110, boards: 16000 }, flowers: { plants: 6000, slices: 3000 }, brush: 14000, bushes: 60000, lampMap: 2048, parkedCars: { share: 1, close: 50, simple: 200 }, pixelRatio: 2, sunShadows: true };
+  ? { terrainEvery: 3, texture: 2048, trees: 8000, foliage: 0.5, grass: { reach: 18, across: 20 }, houseTrim: { reach: 80, boards: 9000 }, flowers: { plants: 2500, slices: 1200 }, parkPlants: 0.5, brush: 3000, bushes: 10000, lampMap: 1024, parkedCars: { share: 0.5, close: 30, simple: 110 }, pixelRatio: 1.5, sunShadows: false }
+  : { terrainEvery: 2, texture: 4096, trees: 30000, foliage: 1, grass: { reach: 34, across: 24 }, houseTrim: { reach: 110, boards: 16000 }, flowers: { plants: 6000, slices: 3000 }, parkPlants: 1, brush: 14000, bushes: 60000, lampMap: 2048, parkedCars: { share: 1, close: 50, simple: 200 }, pixelRatio: 2, sunShadows: true };
 
 const loadingText = document.getElementById('loading-text')!;
 const say = (text: string) => { loadingText.textContent = text; };
@@ -166,6 +167,8 @@ async function start(): Promise<void> {
   ]);
   // Fill in what the unlabelled buildings really are, before anything reads their tags.
   fillSurveyedTags(map.buildings);
+  // The parks' walks, ponds and playgrounds put right after current photos.
+  fixParks(map);
   // The paved forecourts and lots round the shops that the map leaves out, traced by hand.
   addSiteFixes(map);
   // The surveyed trees that would stand among the parked cars go onto the planted island beside them.
@@ -176,6 +179,7 @@ async function start(): Promise<void> {
 
   // Build the streets' embankments back up at each end of every bridge, before anything is placed on the ground.
   levelBridgeApproaches(map.roads, terrain);
+  levelParkPonds(map, terrain);
 
   say('Laying out streets and parks…');
   await nextFrame();
@@ -192,7 +196,7 @@ async function start(): Promise<void> {
   // Downtown's young street trees, too new for the survey, planted with the rest: maples, in their grates.
   const streetTrees = streetTreePlaces(map.roads);
   const planted = new Set(streetTreeSpots(streetTrees, groundAt));
-  const surveyed = treeSpots(treeData, groundAt);
+  const surveyed = treeSpots(treeData, groundAt).filter((t) => trunkClearOfParks(t.x, t.z));
   const onPlantedIsland = plantedIslands();
   const alwaysKept = new Set([...planted, ...surveyed.filter((t) => onPlantedIsland(t.x, t.z))]);
   const forest = plantTrees([...surveyed, ...planted], (t) => (planted.has(t) ? 'maple' : treeKind(t, setting, t.shade)), ground, QUALITY.trees, alwaysKept);
@@ -278,8 +282,9 @@ async function start(): Promise<void> {
   // The gates, bollards and barriers OpenStreetMap marks on roads and paths, across the way they're on.
   const gates = buildGatesAndBollards(map, groundAt);
   const clearOfGates = clearOfBarriers(gates.circles);
+  const clearOfParkThings = clearOfParks();
   const bushes = plantBushes(bushSpots(bushData, (x, z) => terrain.heightAt(x, z))
-    .filter((b) => !inPlayground(b.x, b.z) && !onPoolDeck(b.x, b.z) && clearOfHydrantsAndBoxes(b.x, b.z, b.radius) && clearOfGates(b.x, b.z, b.radius) && !inDogPark(b.x, b.z, map.dogParks ?? []) && [...fountainSpots, ...picnicSpots, ...dogParkAndBenchSpots].every((f) => Math.hypot(f.x - b.x, f.z - b.z) > f.r + b.radius + 0.3) && clearOfArt(b.x, b.z, b.radius)), ground, QUALITY.bushes, QUALITY.foliage);
+    .filter((b) => !inPlayground(b.x, b.z) && !onPoolDeck(b.x, b.z) && clearOfHydrantsAndBoxes(b.x, b.z, b.radius) && clearOfGates(b.x, b.z, b.radius) && clearOfParkThings(b.x, b.z, b.radius) && !inDogPark(b.x, b.z, map.dogParks ?? []) && [...fountainSpots, ...picnicSpots, ...dogParkAndBenchSpots].every((f) => Math.hypot(f.x - b.x, f.z - b.z) > f.r + b.radius + 0.3) && clearOfArt(b.x, b.z, b.radius)), ground, QUALITY.bushes, QUALITY.foliage);
   // The willow brush by the water gets its leaves near the camera along with the bushes.
   bushes.foliage.cover(water.brush.crowns, water.brushSprays.shape, water.brushSprays.material, true);
   scene.add(bushes.group, bushes.foliage.group);
@@ -516,12 +521,22 @@ async function start(): Promise<void> {
     () => {
       // Play towers with slides, swing sets and spring riders in the parks' and schools' playgrounds.
       const surveyed = (n: readonly number[]) => Array.from({ length: Math.floor(n.length / 5) }, (_, i) => ({ x: n[i * 5], z: n[i * 5 + 1], radius: n[i * 5 + 3] }));
-      const pieces = playgroundPieces(map.playgrounds ?? [], [...surveyed(treeData.trees), ...streetTrees], surveyed(bushData.bushes), map.roads, map.buildings);
+      const pieces = realPieces(playgroundPieces(map.playgrounds ?? [], [...surveyed(treeData.trees), ...streetTrees], surveyed(bushData.bushes), map.roads, map.buildings), map.playgrounds ?? []);
       const playgrounds = buildPlaygrounds(pieces, map.playgrounds ?? [], groundAt);
       // In drive mode the car bumps off the equipment.
       drive.furniture?.add(playCircles(pieces));
       playgrounds.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
       scene.add(playgrounds);
+    },
+    () => {
+      // The parks' own paving, beds, hedges and structures: Reaney Park's bandstand, Lawson Gardens' pool and roses, and so on.
+      const parks = buildParks(map, terrain, fromSurvey(treeData.trees), QUALITY.parkPlants);
+      for (const part of [parks.laid, parks.standing]) part.traverse((o) => (o.receiveShadow = QUALITY.sunShadows));
+      parks.standing.traverse((o) => (o.castShadow = QUALITY.sunShadows && !(o instanceof THREE.InstancedMesh) && o.name !== 'park-basin-water'));
+      drive.furniture?.add(parkCircles());
+      lay(parks.laid);
+      scene.add(parks.standing);
+      seasons.watch(parks.setSeason);
     },
     () => {
       // The outdoor swimming pools: water in a concrete deck, covered outside summer.
