@@ -164,6 +164,9 @@ describe('planted strips between the rows', () => {
     expect(bushes.length).toBe(10);
     bushesOffSpaces(bushes, { areas: [] }, [{ name: 'yard', paved, bare: true }]);
     expect(bushes).toEqual([15, 5, 1, 1, 0]);
+    // A concrete walk beside it is bare too.
+    bushesOffSpaces(bushes, { areas: [] }, [{ name: 'yard', paved, bare: true, islands: [{ p: rectangle(12, 0, 18, 10), top: 'concrete' }] }]);
+    expect(bushes).toEqual([]);
   });
 
   it('are sorted out quickly, for all the trees in a town', () => {

@@ -75,8 +75,10 @@ class Kit:
 
     def both(self, pts, mat):
         """A thin sheet seen from both sides."""
-        self.poly(pts, mat)
-        self.poly(list(reversed(pts)), mat)
+        pts = [Vector(p) for p in pts]
+        n = (pts[1] - pts[0]).cross(pts[2] - pts[0]).normalized() * 0.003
+        self.poly([p + n for p in pts], mat)            # a little apart, or welding the corners would drop one of them
+        self.poly([p - n for p in reversed(pts)], mat)
 
     def box(self, u0, u1, v0, v1, z0, z1, mat, skip='B', top=None):
         """An upright box; `skip` leaves out sides: T(op), B(ottom), S, E, N, W."""

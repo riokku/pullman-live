@@ -188,7 +188,7 @@ for z, h, x0, x1, turned in ((1425.2, gym_h, -117.0, -107.0, True), (1435.2, gym
     if turned: K.wall(b, a, (zb - 1.6, za - 1.6), (zb, za), 'green')
     else: K.wall(a, b, (za - 1.6, zb - 1.6), (za, zb), 'green')
 for z, turned in ((north_end + OVER, True), (south_end - 0.05, False)):  # the gym's two gables
-    pts = [(-107.0, -z, FL + 5.0), (-72.4, -z, FL + 5.0), (-72.4, -z, gym(-72.4)), (RIDGE_X, -z, RIDGE), (-107.0, -z, gym(-107.0))]
+    pts = [(-107.0, -z, FL + 5.0), (-72.0, -z, FL + 5.0), (-72.0, -z, gym(-72.0)), (RIDGE_X, -z, RIDGE), (-107.0, -z, gym(-107.0))]
     K.poly(list(reversed(pts)) if turned else pts, 'green')
     g = Side((-85.0, -z), (-98.0, -z)) if turned else Side((-98.0, -z), (-85.0, -z))
     K.on(g, 5.3, 7.7, FL + 7.0, FL + 9.0, 'eave', out=0.05)
