@@ -65,6 +65,40 @@ interface Piece {
 
 /** Builds the bus as a `BusShape`, facing north. */
 export function buildBus(): BusShape {
+  const pieces = busPieces();
+  const livery = merge(pieces.filter((p) => p.colour === null));
+  const rest = merge(pieces.filter((p) => p.colour !== null));
+  // Built facing +z: turn it round to face north like the map's buses.
+  livery.rotateY(Math.PI);
+  rest.rotateY(Math.PI);
+  return { livery, rest };
+}
+
+/** The parts the driving game looks for by name: wheels that turn and lamps that glow. */
+const PART_NAMES: Record<string, string> = {
+  [COLOURS.tyre]: 'bus_tyre', [COLOURS.hub]: 'bus_hub', [COLOURS.lamp]: 'bus_lamp', [COLOURS.tail]: 'bus_tail',
+};
+
+/**
+ * The bus you drive in the driving game: the same shapes, painted `livery`, facing +z as the
+ * game's cars do, with its wheels and lamps named as the cars' are. Its windows stay solid:
+ * there's nothing modelled inside.
+ */
+export function buildDrivenBus(livery: string): THREE.Group {
+  const bus = new THREE.Group();
+  for (const { geometry, colour } of busPieces()) {
+    // Painted with the light alone, which the game multiplies by the part's colour.
+    const part = merge([{ geometry, colour: null }]);
+    part.setAttribute('light', part.getAttribute('color'));
+    part.deleteAttribute('color');
+    const name = (colour && PART_NAMES[colour]) || 'bus_body';
+    bus.add(new THREE.Mesh(part, new THREE.MeshLambertMaterial({ name, color: colour ?? livery })));
+  }
+  return bus;
+}
+
+/** Every piece of the bus, facing +z. */
+function busPieces(): Piece[] {
   const pieces: Piece[] = [];
   const add = (geometry: THREE.BufferGeometry, colour: string | null) => pieces.push({ geometry, colour });
 
@@ -125,12 +159,7 @@ export function buildBus(): BusShape {
     }
   }
 
-  const livery = merge(pieces.filter((p) => p.colour === null));
-  const rest = merge(pieces.filter((p) => p.colour !== null));
-  // Built facing +z: turn it round to face north like the map's buses.
-  livery.rotateY(Math.PI);
-  rest.rotateY(Math.PI);
-  return { livery, rest };
+  return pieces;
 }
 
 /** A thin panel on one side of the body (`side` 1 for +x, -1 for -x), from `z0` to `z1` and `y0` to `y1`. */

@@ -104,6 +104,7 @@ import { updateTreeWind } from './treeSway';
 import { ChimneySmoke, smokingShare } from './chimneySmoke';
 import { fillSurveyedTags } from './buildingSurvey';
 import { addSiteFixes, buildSiteFixes, siteAisles, siteCurbLines } from './siteFixes';
+import { busRouteFrom, onBusRoute } from './drive/busRun';
 import { DriveMode } from './drive/driveMode';
 import { surfaceFor } from './drive/roadSurface';
 import { BusAlertWatcher } from './busAlertWatcher';
@@ -771,6 +772,7 @@ async function start(): Promise<void> {
   drive.drawnRoads = roads;
   drive.lightScale = lightScale.value;
   drive.places = passengerSpots(map, driveRoads, driveBuildings);
+  drive.busRoute = busRouteFrom(transit);
   drive.furniture = new FurnitureIndex(furnitureCircles(lampSpots, benchSpots, hoopSpots));
   // The street-light poles are solid too (and the playgrounds' equipment, added once it's placed).
   drive.furniture.add(poleCircles(lightSpots));
@@ -788,7 +790,7 @@ async function start(): Promise<void> {
   const sceneryForDriving = () => {
     scenery ??= new Scenery(forest, placeStreetProps(
       map.roads,
-      (x, z) => !driveRoads.onRoad(x, z) && driveBuildings.tallestAt(x, z) === 0,
+      (x, z) => !driveRoads.onRoad(x, z) && driveBuildings.tallestAt(x, z) === 0 && !(drive.busRoute && onBusRoute(drive.busRoute, x, z)),
       (x, z, nx, nz) => [6, 10, 15, 20].some((d) => driveBuildings.tallestAt(x + nx * d, z + nz * d) > 0),
     ).concat(binSpots.map(({ x, z, heading }) => ({ kind: 'litterBin' as const, x, z, heading, shade: 0 }))), (x, z) => terrain.heightAt(x, z));
     return scenery;

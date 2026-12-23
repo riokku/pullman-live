@@ -55,6 +55,8 @@ function carvedArrow(glow: THREE.MeshBasicMaterial): THREE.Group {
  */
 export class PassengerMarkers {
   readonly group = new THREE.Group();
+  /** How much higher the arrow floats, over something taller than a car (metres). */
+  raise = 0;
   private readonly beams: THREE.Mesh[] = [];
   private readonly people: THREE.Mesh[] = [];
   private readonly arrow: THREE.Group;
@@ -119,7 +121,7 @@ export class PassengerMarkers {
     const far = target && Math.hypot(target.x - car.x, target.z - car.z) > 15;
     this.arrow.visible = !!far;
     if (!target || !far) return;
-    this.arrowTilt.position.set(car.x, car.y + ARROW_HEIGHT + Math.sin(time * 3) * 0.15, car.z);
+    this.arrowTilt.position.set(car.x, car.y + ARROW_HEIGHT + this.raise + Math.sin(time * 3) * 0.15, car.z);
     const view = Math.atan2(car.x - camera.x, car.z - camera.z);
     this.arrowTilt.rotation.y = view;
     this.arrow.rotation.y = Math.atan2(target.x - car.x, target.z - car.z) - view;

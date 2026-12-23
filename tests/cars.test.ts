@@ -93,7 +93,7 @@ describe('how each car drives', () => {
     const grip = { taxi: 1.1, hatchback: 1.25, pickup: 0.95, tractor: 0.6 };
     for (const info of CARS) {
       const speed = info.kind === 'tractor' ? 10 : 20;
-      expect(pullAt(info, speed)).toBeCloseTo(grip[info.kind], 1);
+      expect(pullAt(info, speed)).toBeCloseTo(grip[info.kind as keyof typeof grip], 1);
     }
   });
 
