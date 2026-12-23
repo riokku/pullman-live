@@ -2,18 +2,20 @@ import * as THREE from 'three';
 import type { FlatPoints, MapArea, MapData } from './data';
 import { groundPatch } from './groundPatch';
 import { distanceToSegment, SpatialGrid, stretchGrid } from './lines';
-import { SNOW_UNIFORM } from './seasons';
+import { PALETTE } from './palette';
+import { MARKS, NOISE, PLACE_GRAIN } from './roads';
 import { patchShader } from './shaderPatch';
 import { paintedFinish } from './storybook';
 import type { Terrain } from './terrain';
-import { mottle, paintTrailConcrete, paintTrailGravel, seeded, stones } from './trails';
+import { paintTrailConcrete, paintTrailGravel } from './trails';
+import { shovelledSnow } from './winterPaving';
 
 /**
  * The parking lots, laid over the ground as crisp patches of asphalt (or gravel or concrete, as
  * OpenStreetMap says), with white parking-space lines along both sides of every mapped parking
  * aisle, wherever a whole space fits inside the lot and clear of the streets and other aisles.
  * Before, each lot was a flat grey shape in the ground's picture, soft at the edges and unmarked.
- * See docs/decisions/0062-parking-lots.md.
+ * See docs/decisions/0062-parking-lots.md, and 0200 for the painted asphalt and the curbs (`lotCurbs.ts`).
  */
 
 export type LotSurface = 'asphalt' | 'concrete' | 'gravel';
@@ -53,7 +55,7 @@ export interface SpaceLine {
 }
 
 /** Whether a point is inside a ring (even–odd rule). */
-function insideRing(x: number, z: number, ring: FlatPoints): boolean {
+export function insideRing(x: number, z: number, ring: FlatPoints): boolean {
   let inside = false;
   for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
     const xi = ring[i], zi = ring[i + 1], xj = ring[j], zj = ring[j + 1];
@@ -209,43 +211,88 @@ export function lotGeometry(map: Pick<MapData, 'areas'>, terrain: Terrain): THRE
   return geometry;
 }
 
-/** A parking lot's asphalt: darker than the trails', with grit, a soft mottle and the odd oil stain where cars stand. */
-export function paintLotAsphalt(ctx: CanvasRenderingContext2D, size: number): void {
-  const rand = seeded(61);
-  ctx.fillStyle = '#64605c';
-  ctx.fillRect(0, 0, size, size);
-  mottle(ctx, size, rand, 30, 'rgba(255,252,248,0.022)', 'rgba(25,24,24,0.028)');
-  stones(ctx, size, rand, 900, ['rgba(220,216,210,0.22)', 'rgba(40,40,42,0.22)'], 0.0025);
-  mottle(ctx, size, rand, 2, 'rgba(30,28,26,0.05)', 'rgba(30,28,26,0.04)');
-}
-
-const LOT_PAINTERS: Record<LotSurface, (ctx: CanvasRenderingContext2D, size: number) => void> = {
-  asphalt: paintLotAsphalt,
+/** The painted textures; asphalt's is worked out by place in town instead (`paintedLot`). */
+const LOT_PAINTERS: Record<Exclude<LotSurface, 'asphalt'>, (ctx: CanvasRenderingContext2D, size: number) => void> = {
   concrete: paintTrailConcrete,
   gravel: paintTrailGravel,
 };
 
-/** Snow settling on a material in winter (`amount` of the way to white). */
-function snowOn(material: THREE.MeshLambertMaterial, name: string, amount: number): void {
-  patchShader(material, name, (shader) => {
-    shader.uniforms.uLotSnow = SNOW_UNIFORM;
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uLotSnow;')
-      .replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.99), uLotSnow * ${amount.toFixed(2)});`);
+/** Where each point is in town, for the lots' asphalt and lines. */
+function placeInTown(shader: Parameters<THREE.Material['onBeforeCompile']>[0], declare: string): void {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec2 vLot;')
+    .replace('#include <project_vertex>', '#include <project_vertex>\nvLot = (modelMatrix * vec4(transformed, 1.0)).xz;');
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vLot;\n${declare}`);
+}
+
+/**
+ * A lot's asphalt (decision 0200): the streets' own stones, cracks and lines of tar, over broad
+ * warm and cool patches, with the odd soft oil mark where cars stand. It's laid by place in town,
+ * so no pattern repeats.
+ */
+export function paintedLot(material: THREE.Material): void {
+  patchShader(material, 'painted-lot', (shader) => {
+    placeInTown(shader, NOISE + MARKS);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+{
+  vec3 c = diffuseColor.rgb;
+  vec2 p = vLot;
+  float px = length(fwidth(p));
+  c *= mix(vec3(0.92, 0.94, 1.03), vec3(1.07, 1.03, 0.96), roadNoise(p * 0.035 + 13.0));
+${PLACE_GRAIN}
+  // Oil marks: soft uneven rounds in some of the squares of a wide grid.
+  vec2 cell = floor(p / 3.1);
+  float kind = roadHash(cell + 71.0);
+  if (kind < 0.3) {
+    vec2 middle = (cell + 0.3 + 0.4 * vec2(roadHash(cell + 5.0), roadHash(cell + 41.0))) * 3.1;
+    float away = length(p - middle) + (roadNoise(p * 3.0) - 0.5) * 0.35;
+    float size = 0.25 + kind * 1.4;
+    c *= 1.0 - 0.2 * (1.0 - smoothstep(size * 0.3, size, away)) * (1.0 - smoothstep(0.2, 0.8, px));
+  }
+  diffuseColor.rgb = c;
+}`);
   });
 }
 
+/** The space lines' paint, worn through to the asphalt here and there. */
+function wornLines(material: THREE.Material): void {
+  const asphalt = new THREE.Color(PALETTE.parking);
+  patchShader(material, 'worn-lot-lines', (shader) => {
+    placeInTown(shader, NOISE);
+    shader.uniforms.uLotAsphalt = { value: asphalt };
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uLotAsphalt;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  float wear = roadNoise(vLot * 5.0) * 0.5 + roadNoise(vLot * 14.0) * 0.5;
+  // Some parts of a lot were painted longer ago than others.
+  float old = 0.35 + 0.65 * roadNoise(vLot * 0.06 + 23.0);
+  float near = 1.0 - smoothstep(0.04, 0.2, length(fwidth(vLot)));
+  diffuseColor.rgb = mix(diffuseColor.rgb, uLotAsphalt, max(0.18 * old, smoothstep(0.75 - 0.3 * old, 0.85 - 0.2 * old, wear) * 0.8 * near));
+}`);
+  });
+}
+
+/** How much of a ploughed lot stays under snow (0 to 1). */
+const SNOW_LEFT = 0.72;
+
 function lotMaterial(surface: LotSurface, maxAnisotropy: number): THREE.MeshLambertMaterial {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 256;
-  LOT_PAINTERS[surface](canvas.getContext('2d')!, 256);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.anisotropy = maxAnisotropy;
-  const material = new THREE.MeshLambertMaterial({ map: texture, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const material = new THREE.MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  if (surface === 'asphalt') material.color.set(PALETTE.parking);
+  else {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 256;
+    LOT_PAINTERS[surface](canvas.getContext('2d')!, 256);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.anisotropy = maxAnisotropy;
+    material.map = texture;
+  }
+  // The latest change is painted first: the asphalt, then snow over it, then the brush strokes.
   paintedFinish(material);
-  snowOn(material, 'lot-snow', 0.75);
+  shovelledSnow(material, SNOW_LEFT);
+  if (surface === 'asphalt') paintedLot(material);
   return material;
 }
 
@@ -256,7 +303,8 @@ export function buildParkingLots(map: Pick<MapData, 'roads' | 'areas'> & Partial
   const lots = new THREE.Mesh(lotGeometry(map, terrain), LOT_SURFACES.map((s) => lotMaterial(s, maxAnisotropy)));
   lots.name = 'parking-lot-surfaces';
   const paint = new THREE.MeshLambertMaterial({ color: '#efece4', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  snowOn(paint, 'lot-line-snow', 0.9);
+  shovelledSnow(paint, SNOW_LEFT);
+  wornLines(paint);
   const lines = new THREE.Mesh(spaceLineGeometry(spaceLines(map, extraAisles), terrain), paint);
   lines.name = 'parking-space-lines';
   group.add(lots, lines);

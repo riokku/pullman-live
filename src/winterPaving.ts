@@ -58,7 +58,7 @@ if (uPaveSnow > 0.5) {
   vec3 damp = diffuseColor.rgb * vec3(0.72, 0.75, 0.82);
   vec3 snow = mix(${PACKED_SNOW}, ${SNOW_WHITE}, fresh);
   // Close up, crumbs of snow and grit on the cleared paving, and boot and tyre marks in the snow.
-  float crumbs = step(0.93, paveHash(floor(p / 0.06))) * near;
+  float crumbs = step(0.93, paveHash(floor(p / 0.06))) * (1.0 - smoothstep(0.015, 0.05, length(fwidth(p))));
   damp = mix(damp, ${PACKED_SNOW}, crumbs * 0.7);
   snow *= 1.0 - 0.06 * smoothstep(0.55, 0.8, paveNoise(p * 4.0)) * near;
   diffuseColor.rgb = mix(damp, snow, covered);

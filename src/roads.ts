@@ -79,7 +79,7 @@ export function buildRoads(map: MapData, terrain: Terrain, bulbs: readonly Bulb[
 }
 
 /** Shared by the asphalt and the paint: a smooth noise without sin(), steady far from the middle of town. */
-const NOISE = `
+export const NOISE = `
 float roadHash(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
@@ -94,10 +94,10 @@ float roadNoise(vec2 p) {
 }`;
 
 /**
- * Two marks for `ROAD_GRAIN`: how far p is (metres) from a wandering line, where a smooth noise
+ * Two marks for `PLACE_GRAIN`: how far p is (metres) from a wandering line, where a smooth noise
  * crosses its middle, and small round stones. `px` is how much ground a pixel covers.
  */
-const MARKS = `
+export const MARKS = `
 float roadLine(vec2 p, float px) {
   float n = roadNoise(p) - 0.5;
   return abs(n) * px / max(length(vec2(dFdx(n), dFdy(n))) * 1.41, 1e-5);
@@ -151,16 +151,14 @@ const WINTER_STREET = `
   }`;
 
 /**
- * What a street is made of, seen up close (decision 0176): stones in the tar, a dabbed mottle,
- * thin cracks, wider ones mended with wandering lines of black tar, and dust in the gutters.
+ * What asphalt is made of, seen up close (decision 0176): stones in the tar, a dabbed mottle,
+ * thin cracks, and wider ones mended with wandering lines of black tar. It paints the colour `c`
+ * at `p` in town, where a pixel covers `px` metres. Streets and parking lots share it.
  *
  * All of it is laid by place in town rather than along each strip, so it runs unbroken through
  * junctions, where strips overlap. Each layer fades before it gets as small as a pixel.
  */
-const ROAD_GRAIN = `
-  {
-    vec2 p = vRoadWorld.xz;
-    float px = length(fwidth(p));
+export const PLACE_GRAIN = `
     // Dabs of lighter and darker grey, about a metre across.
     float dabs = roadNoise(p * 0.8 + 31.0) * 0.6 + roadNoise(p * 2.1 + 7.0) * 0.4;
     c *= 1.0 + (dabs - 0.5) * 0.3 * (1.0 - smoothstep(0.3, 1.2, px));
@@ -178,7 +176,14 @@ const ROAD_GRAIN = `
       c *= 1.0 - 0.45 * seen * smoothstep(0.52, 0.6, old) * (1.0 - smoothstep(0.05, 0.08 + px, tar));
       float crack = roadLine(q * 0.34 + 77.0, px);
       c *= 1.0 - 0.3 * seen * smoothstep(0.5, 0.4, old) * smoothstep(0.45, 0.6, roadNoise(p * 0.21 + 5.0)) * (1.0 - smoothstep(0.012, 0.03 + px, crack));
-    }
+    }`;
+
+/** A street's grain, with dust in its gutters. */
+const ROAD_GRAIN = `
+  {
+    vec2 p = vRoadWorld.xz;
+    float px = length(fwidth(p));
+${PLACE_GRAIN}
     // Dust and grit blown into the gutters, in ragged drifts.
     float drift = smoothstep(0.84, 0.99, abs(across) + (roadNoise(p * 0.9 + 11.0) - 0.5) * 0.18);
     c = mix(c, vec3(0.56, 0.5, 0.41), drift * 0.3 * (1.0 - smoothstep(0.3, 1.0, px)));
