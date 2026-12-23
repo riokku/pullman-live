@@ -174,16 +174,16 @@ export function spaceLines(map: Pick<MapData, 'roads' | 'areas'> & Partial<Pick<
           }
         }
       }
-      const has = new Set(found.map((f) => f.side * (f.k + 1)));
-      /** How many lines in a row a line is one of. */
-      const run = (side: number, k: number) => {
-        let from = k, to = k;
-        while (has.has(side * from)) from--;
-        while (has.has(side * (to + 2))) to++;
-        return to - from + 1;
+      const at = new Map(found.map((f) => [f.side * (f.k + 1), f.line]));
+      /** Whether a line is one of only one or two in a row, with an island beside them. */
+      const leftOver = (side: number, k: number) => {
+        let from = k + 1, to = k + 1;
+        while (at.has(side * (from - 1))) from--;
+        while (at.has(side * (to + 1))) to++;
+        return to - from < 2 && [from, to].some((n) => besideIsland(at.get(side * n)!, ux, uz));
       };
       for (const { line, side, k } of found) {
-        if (islands.length && run(side, k) <= 2 && besideIsland(line, ux, uz)) continue;
+        if (islands.length && leftOver(side, k)) continue;
         lines.push(line);
         placed.add(Math.min(line.x0, line.x1) - reach, Math.min(line.z0, line.z1) - reach, Math.max(line.x0, line.x1) + reach, Math.max(line.z0, line.z1) + reach, line);
       }
