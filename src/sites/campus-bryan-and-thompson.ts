@@ -6,7 +6,7 @@ const bandAcross = (z0: number, z1: number, half = 4.7) => [roadX(z0) - half, z0
 
 /**
  * The walks round Bryan Hall (with the clock tower) and Thompson Hall, and Library Road Mall
- * between Bryan and Holland halls. Traced over the aerial photo; the grey asphalt with its pale
+ * between Bryan and Holland halls. Traced over the aerial photo; the grey pavers with their pale
  * concrete bands, the doors' beds and the boulders are from WSU's 2025 design guidelines and
  * Wikimedia Commons.
  */
@@ -15,7 +15,7 @@ export const site: SiteFix = {
   campus: {
     walks: [
       // Library Road Mall, down to Terrell Mall, with its bands of concrete.
-      { m: 'asphalt', p: [roadX(-75) - 4.6, -75, roadX(-75) + 4.6, -75, roadX(-35) + 4.6, -35, roadX(24.3) + 4.6, 24.3, roadX(24.3) - 4.6, 24.1, roadX(-35) - 4.6, -35] },
+      { m: 'cobble', turn: 3, p: [roadX(-75) - 4.6, -75, roadX(-75) + 4.6, -75, roadX(-35) + 4.6, -35, roadX(24.3) + 4.6, 24.3, roadX(24.3) - 4.6, 24.1, roadX(-35) - 4.6, -35] },
       ...[[-75, -72.4], [-60.1, -57.5], [-35.2, -32.8], [-6.1, -3.4]].map(([a, b]) => ({ m: 'concrete' as const, over: 1 as const, turn: 2, p: bandAcross(a, b) })),
       { m: 'concrete', over: 1, turn: 2, p: [920.8, 21.9, 934.6, 22.4, 934.6, 24.5, 920.8, 24] },
       // Over to Holland Library.
