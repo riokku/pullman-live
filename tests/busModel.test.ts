@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { ARROW_HEIGHT, buildBus, busLight } from '../src/transit/busModel';
+import { ARROW_HEIGHT, BUS_LAMPS, buildBus, busLight } from '../src/transit/busModel';
 
 describe('storybook bus', () => {
   const bus = buildBus();
@@ -72,6 +72,40 @@ describe('storybook bus', () => {
           ray.set(new THREE.Vector3(5, y, z), new THREE.Vector3(-1, 0, 0));
           expect(ray.intersectObjects(meshes)[0].point.x).toBeLessThan(1.32);
         }
+      }
+    }
+  });
+
+  it('shines after dark from its windows, sign and lamps, and nowhere else', () => {
+    const glow = bus.rest.getAttribute('glow'), position = bus.rest.getAttribute('position');
+    const at = new THREE.Vector3();
+    let lit = 0;
+    for (let i = 0; i < glow.count; i++) {
+      if (glow.getX(i) === 0) continue;
+      lit++;
+      at.fromBufferAttribute(position, i);
+      // On the skin of the bus, above the bumpers and under the roof.
+      expect(Math.abs(at.x) > 1.15 || Math.abs(at.z) > 4.8).toBe(true);
+      expect(at.y).toBeGreaterThan(0.6);
+      expect(at.y).toBeLessThan(2.95);
+    }
+    expect(lit).toBeGreaterThan(300);
+    expect(lit).toBeLessThan(glow.count / 2);
+    expect(bus.livery.getAttribute('glow')).toBeUndefined();
+  });
+
+  it("puts the lamps' glows on the modelled lamps, warm ones in front and red ones behind", () => {
+    const mesh = new THREE.Mesh(bus.rest, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+    const glow = bus.rest.getAttribute('glow'), ray = new THREE.Raycaster();
+    for (const [lamps, end] of [[BUS_LAMPS.front, -1], [BUS_LAMPS.back, 1]] as const) {
+      for (const [x, y, z] of lamps) {
+        ray.set(new THREE.Vector3(x, y, end * 8), new THREE.Vector3(0, 0, -end));
+        const hit = ray.intersectObject(mesh)[0];
+        expect(Math.abs(hit.point.z - z)).toBeLessThan(0.08);
+        const corner = hit.face!.a;
+        expect(glow.getX(corner)).toBeGreaterThan(0.5);
+        if (end > 0) expect(glow.getY(corner)).toBeLessThan(0.1);
+        else expect(glow.getY(corner)).toBeGreaterThan(0.8);
       }
     }
   });

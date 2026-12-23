@@ -1023,6 +1023,8 @@ async function start(): Promise<void> {
   // off the main thread).
   say('Almost there…');
   lampLight.shineOn(scene);
+  // Buses come and go: each one that joins the map catches the lamplight too.
+  buses.onNewBus = (bus) => lampLight.shineOn(bus);
   // On a slow connection the trees' models can arrive after all this: their near crowns need the lamplight too.
   void treesShaped.then(() => lampLight.shineOn(forest.group));
   await renderer.compileAsync(scene, camera).catch(() => undefined);
