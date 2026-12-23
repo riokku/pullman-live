@@ -64,6 +64,15 @@ export class RoadTops {
   }
 }
 
+const made = new WeakMap<THREE.BufferGeometry, RoadTops>();
+
+/** The tops of a drawn street mesh, filed once and shared by the buses and the driving game. */
+export function roadTopsOf(asphalt: THREE.BufferGeometry): RoadTops {
+  let tops = made.get(asphalt);
+  if (!tops) made.set(asphalt, tops = new RoadTops(asphalt));
+  return tops;
+}
+
 /** One number for a grid square (squares run ±2^20 each way: far beyond the map). */
 function cellKey(gx: number, gz: number): number {
   return (gx + 1048576) * 2097152 + (gz + 1048576);

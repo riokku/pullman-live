@@ -15,15 +15,15 @@ import { arrivalTag, starMaterial } from './mapMarks';
 import { ARROW_HEIGHT, designOf, SIGN, WHEEL, type BusDesign, type BusShape } from './busModel';
 import { rolled, turnWheels } from './busWheels';
 import { CRIMSON, routeSign, wearWrap, type Painting } from './busWrap';
-import { tiltOnGround } from '../groundTilt';
+import type { RoadTops } from '../drive/roadTops';
+import { standOnRoad } from './busGround';
 import { paintedFinish } from '../storybook';
 import { carFinish } from '../trafficCars';
 import { busGlows, lightAfterDark } from './busLights';
 
 const POLL_SECONDS = 10;
-/** A bus leans with the land this far ahead and behind its middle, and to each side (metres): it's about 11 m long and 2.6 m wide. */
-const BUS_HALF_LENGTH = 4.5;
-const BUS_HALF_WIDTH = 1.1;
+/** A bus that has moved less than this (metres) is still on the same street, or the same bridge. */
+const SAME_ROAD = 25;
 /** A live bus further than this from its route line is on a detour. */
 const OFF_ROUTE_METRES = 45;
 const VEHICLES_URL: string = import.meta.env.VITE_VEHICLES_URL ?? 'api/vehicles';
@@ -112,9 +112,10 @@ class Bus {
     }
   }
 
-  update(dt: number, terrain: Terrain, camera: THREE.Camera): void {
+  /** `tops` is the streets as they're drawn, once they're ready to stand on. */
+  update(dt: number, terrain: Terrain, camera: THREE.Camera, tops: RoadTops | null = null): void {
     const pos = this.object.position;
-    const wasX = pos.x, wasZ = pos.z;
+    const wasX = pos.x, wasY = pos.y, wasZ = pos.z;
     if (this.shape) {
       this.distance = Math.min(this.targetDistance, this.distance + this.speed * dt);
       const at = pointAlong(this.shape, this.distance);
@@ -131,8 +132,10 @@ class Bus {
     let diff = this.targetHeading - this.heading;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     this.heading += diff * Math.min(1, dt * 4);
-    // Facing along (sin, -cos) of its heading, leaning with the land like the other traffic.
-    pos.y = tiltOnGround((x, z) => terrain.heightAt(x, z), pos.x, pos.z, Math.sin(this.heading), -Math.cos(this.heading), BUS_HALF_LENGTH, BUS_HALF_WIDTH, this.object.quaternion, true);
+    // Facing along (sin, -cos) of its heading, its wheels on the street as it's drawn.
+    const land = terrain.heightAt(pos.x, pos.z);
+    const near = Math.hypot(pos.x - wasX, pos.z - wasZ) < SAME_ROAD ? Math.max(wasY, land) : land;
+    pos.y = standOnRoad(tops, (x, z) => terrain.heightAt(x, z), pos.x, pos.z, Math.sin(this.heading), -Math.cos(this.heading), near, this.object.quaternion);
     // Grow when zoomed out so buses stay easy to spot.
     const scale = THREE.MathUtils.clamp(camera.position.distanceTo(pos) / 260, 1, 7);
     this.object.scale.setScalar(scale);
@@ -277,6 +280,7 @@ export class BusLayer {
   private scheduleTimer = 0;
   /** The Blender bus, once it has downloaded (until then, the simple stand-in). */
   private busLooks: BusLooks | null = null;
+  private roadTops: RoadTops | null = null;
 
   constructor(data: TransitData, terrain: Terrain) {
     this.data = data;
@@ -359,7 +363,7 @@ export class BusLayer {
         this.scheduleTimer = 1;
       }
     }
-    for (const bus of this.buses.values()) bus.update(dt, this.terrain, camera);
+    for (const bus of this.buses.values()) bus.update(dt, this.terrain, camera, this.roadTops);
     this.scaleStops(camera);
     for (const [bus, tag] of this.arrivalTags) {
       // Just over the roof, which grows with the bus as the view pulls back.
@@ -535,6 +539,11 @@ export class BusLayer {
 
   private clearBuses(): void {
     for (const [key, bus] of this.buses) this.removeBus(key, bus);
+  }
+
+  /** Stands the buses on the streets as they're drawn, which float a little above the land. */
+  rideOn(tops: RoadTops): void {
+    this.roadTops = tops;
   }
 
   /** Draws every bus, now and from now on, with the storybook bus, in its own design, in place of the stand-in. */
