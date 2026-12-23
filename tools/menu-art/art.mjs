@@ -9,7 +9,8 @@ import opentype from 'opentype.js';
 import { loadCarModel } from '../../src/drive/carModels.ts';
 import { SHEET_GRID, SHEET_GUTTER, SHEET_SIZE, SWATCHES } from '../../src/paintedSheet.ts';
 import { PLACE_CATEGORIES } from '../../src/palette.ts';
-import { buildBus } from '../../src/transit/busModel.ts';
+import { buildBus, buildDrivenBus } from '../../src/transit/busModel.ts';
+import { paintWrap, wearWrap } from '../../src/transit/busWrap.ts';
 import { iconSheet } from './icons.mjs';
 
 /** Drawn at twice their size on the page, so they stay sharp on phones. */
@@ -70,7 +71,7 @@ function painted(swatch, colour, dark, light, along = 'y', strokes = 150) {
 
 const grain = (colour, dark, light, along = 'x') => painted('wood', colour, dark, light, along);
 const oak = ['#5c3a26', '#1d100e', '#a9784e'];
-const wood = grain(...oak, 'y'), woodAcross = grain(...oak);
+let wood = grain(...oak, 'y'), woodAcross = grain(...oak);
 const planks = {
   brown: woodAcross,
   teal: grain('#1d6470', '#06232e', '#62b3ae'),
@@ -80,8 +81,8 @@ const planks = {
   red: grain('#a03a26', '#3c0f0c', '#e08a5c'),
   green: grain('#3f7136', '#12301a', '#92bd6a'),
 };
-const stones = ['#67707a', '#59636f', '#7c7568'].map((c) => painted('trim', c, '#252d3a', '#b9b6a4', 'x'));
-const shingles = ['#69302c', '#7c3a30', '#4c2629', '#5d3a34', '#453038', '#83443a'].map((c) => painted('wood', c, '#1a1020', '#b98476'));
+let stones = ['#67707a', '#59636f', '#7c7568'].map((c) => painted('trim', c, '#252d3a', '#b9b6a4', 'x'));
+let shingles = ['#69302c', '#7c3a30', '#4c2629', '#5d3a34', '#453038', '#83443a'].map((c) => painted('wood', c, '#1a1020', '#b98476'));
 const iron = new THREE.MeshStandardMaterial({ color: '#181a20', roughness: 0.5, metalness: 0.5 });
 const flame = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.7, 0.55) });
 
@@ -92,7 +93,6 @@ const softRound = (stops) => {
   return textureOf(canvas);
 };
 const haloPicture = softRound([[0, '255,196,96,.85'], [0.18, '255,160,60,.36'], [0.5, '255,130,40,.1'], [1, '255,120,30,0']]);
-const puffPicture = softRound([[0, '255,255,255,.7'], [0.5, '255,255,255,.35'], [1, '255,255,255,0']]);
 
 // ---- Pieces
 
@@ -145,7 +145,8 @@ function lantern(x, y, s, side, power = 1) {
 const leaf = new THREE.IcosahedronGeometry(1, 0);
 const petal = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, flatShading: true, emissive: c, emissiveIntensity: 0.12 });
 const greens = ['#2e5a2c', '#3f7434', '#1f4528', '#5a8a3a'].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, flatShading: true }));
-const garden = ['#c8362c', '#e05a48', '#8a5cc4'].map(petal), wisteria = ['#8a5cc4', '#b48ae0'].map(petal);
+let garden = ['#c8362c', '#e05a48', '#8a5cc4'].map(petal);
+const wisteria = ['#8a5cc4', '#b48ae0'].map(petal);
 
 /** A clump of leaves with a few flowers in it. */
 function leaves(x, y, w, h, count, flowers = garden) {
@@ -230,31 +231,36 @@ function chain(w, h) {
   for (let i = -1; i < 4; i++) { const link = add(new THREE.TorusGeometry(6, 2, 6, 14), iron, w / 2, i * (h / 2), 4); link.rotation.y = i % 2 ? 1.3 : 0; link.scale.y = 1.3; }
 }
 
-function chimney(w, h) {
-  for (let row = 0; row < 5; row++) for (const side of [-1, 1]) block(17 + between(-2, 4), 13, 16, pick(stones), w / 2 + side * 9 + (row % 2 ? 2 : -2), 6 + row * 13, 0, { round: 4, scale: 120 });
-  block(48, 9, 22, pick(stones), w / 2, 72, 2, { round: 3 });
-  for (let i = 0; i < 7; i++) {
-    const puff = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffPicture, color: '#7f9cc8', transparent: true, opacity: 0.6 - i * 0.075 }));
-    const size = 30 + i * 6;
-    puff.position.set(w / 2 + Math.sin(i * 0.9) * 7, 84 + i * 13, -20); puff.scale.set(size, size * 1.2, 1);
-    scene.add(puff);
-  }
-}
-
 async function vehicle(kind, w) {
   const taxi = kind === 'taxi', shapes = taxi ? { rest: await loadCarModel('taxi') } : buildBus();
   const model = new THREE.Group();
   for (const [part, geometry] of Object.entries(shapes)) model.add(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, color: part === 'livery' ? '#c8402a' : '#fff', roughness: 0.55 })));
+  standOnStones(model, w, taxi ? 222 : 262, taxi ? -0.85 : Math.PI - 0.95, taxi ? 32 : 30, 60);
+}
+
+/** Turns a vehicle to show its side, lights it like a lamp would, and stands it on a row of stones. */
+function standOnStones(model, w, length, turn, y, lampSide) {
   const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
-  model.scale.setScalar((taxi ? 222 : 262) / size.z);
-  model.rotation.y = taxi ? -0.85 : Math.PI - 0.95;
+  model.scale.setScalar(length / size.z);
+  model.rotation.y = turn;
   const tilted = new THREE.Group();
-  tilted.add(model); tilted.rotation.x = 0.24; tilted.position.set(w / 2, taxi ? 32 : 30, 190);
+  tilted.add(model); tilted.rotation.x = 0.24; tilted.position.set(w / 2, y, 190);
   scene.add(tilted);
   const light = new THREE.PointLight('#ffe2b0', 28000, 420, 1.7);
-  light.position.set(w / 2 + 60, 160, 330);
+  light.position.set(w / 2 + lampSide, 160, 330);
   scene.add(light);
   for (let i = 0; i < 9; i++) block(27, 15, 60, pick(stones), w / 2 + (i - 4) * 26, 10, 22, { round: 6, scale: 130, turn: between(-0.04, 0.04) });
+}
+
+/** The bus you drive, in its cougar painting (src/transit/busWrap.ts). */
+async function cougarBus(w) {
+  const painting = await paintWrap(2048), model = new THREE.Group();
+  for (const mesh of buildDrivenBus('cougar').children) {
+    const paint = new THREE.MeshStandardMaterial({ vertexColors: !!mesh.geometry.attributes.color, color: mesh.material.color, roughness: 0.5 });
+    wearWrap(paint, painting, true, true);
+    model.add(new THREE.Mesh(mesh.geometry, paint));
+  }
+  standOnStones(model, w, 262, -0.95, 30, -60);
 }
 
 /** What each kind of place has on its sign, drawn on a 100 by 100 square, in the order of PLACE_CATEGORIES. */
@@ -300,6 +306,33 @@ function plaster() {
   return canvas.toDataURL('image/webp', 0.8);
 }
 
+// ---- Game day, for the start screen (docs/decisions/0209-game-day-start-screen.md)
+
+const cloth = (c) => new THREE.MeshStandardMaterial({ map: painted('trim', c, '#30080f', '#fff0e0', 'y', 60).map, roughness: 0.95, side: THREE.DoubleSide });
+/** A string of cloth pennants, sagging between its ends. */
+function bunting(w, h, colours) {
+  const mats = colours.map(cloth), sag = (x) => h - 8 - Math.sin((x / w) * Math.PI) * (h * 0.36), n = Math.round(w / 46);
+  for (let x = 0; x < w; x += 8) { const m = add(new THREE.CylinderGeometry(1.4, 1.4, 9, 5), woodAcross, x + 4, sag(x + 4), 6); m.rotation.z = Math.PI / 2 + Math.atan2(sag(x + 8) - sag(x), 8); }
+  for (let i = 0; i < n; i++) {
+    const x = (i + 0.5) * (w / n), t = Math.atan2(sag(x + 4) - sag(x - 4), 8), shape = new THREE.Shape([[-17, 0], [17, 0], [between(-2, 2), -42]].map((p) => new THREE.Vector2(...p)));
+    const g = new THREE.ExtrudeGeometry(shape, { depth: 1.5, bevelEnabled: true, bevelSize: 0.8, bevelThickness: 0.8, bevelSegments: 1 }), uv = g.attributes.uv;
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) / 160 + i * 0.3, uv.getY(k) / 160);
+    const m = add(g, mats[i % mats.length], x, sag(x), 8); m.rotation.set(between(-0.25, 0.1), between(-0.4, 0.4), t + between(-0.05, 0.05));
+  }
+}
+
+const PLAIN = { wood, woodAcross, stones, shingles, garden };
+const crimsonWood = grain('#701626', '#2a040b', '#b04a58');
+const GAME_DAY = {
+  wood: grain('#4a4f55', '#16191d', '#8f989e', 'y'), woodAcross,
+  stones: ['#7d868c', '#6b757c', '#939a9e'].map((c) => painted('trim', c, '#252d3a', '#d5d8d8', 'x')),
+  shingles: ['#6e1726', '#7e1c2d', '#5a111e', '#741828', '#4e0f1a', '#8a2536'].map((c) => painted('wood', c, '#2a060e', '#e08a92')),
+  garden: ['#b3263c', '#e9e4dc', '#9aa3a8'].map(petal),
+};
+const paintIn = (colours) => { ({ wood, woodAcross, stones, shingles, garden } = colours); };
+/** Builds a piece in crimson and gray, then puts the everyday colours back. */
+const gameDay = (build, extra) => async () => { paintIn({ ...GAME_DAY, ...extra }); await build(); paintIn(PLAIN); };
+
 // ---- Drawing
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -339,7 +372,7 @@ const pieces = {
   'flowers-left': () => draw(96, 66, () => leaves(46, 31, 72, 46, 110), 1.2),
   'flowers-right': () => draw(96, 66, () => leaves(48, 29, 66, 42, 95), 1.2),
   ivy: () => draw(44, 210, () => { for (let i = 0; i < 15; i++) leaves(22 + Math.sin(i) * 6, 14 + i * 12.5, 25 - i * 0.8, 20, 9, wisteria); }, 1.2),
-  chimney: () => draw(72, 180, () => chimney(72, 180)),
+  bunting: () => draw(760, 96, () => bunting(760, 96, ['#a11c33', '#eae3d6', '#6b757c']), 0.9),
   bus: () => draw(260, 150, () => vehicle('bus', 260)),
   taxi: () => draw(260, 150, () => vehicle('taxi', 260)),
   plaster: async () => plaster(),
@@ -348,6 +381,12 @@ const pieces = {
   ...Object.fromEntries(Object.entries(planks).map(([name, material]) => [`plank-${name}`, () => draw(200, 44, () => plank(200, 44, material), 0.9)])),
   // The small icons in the words and buttons, all on one sheet.
   icons: async () => iconSheet(),
+  // The start screen's, in crimson and gray.
+  'home-roof': () => draw(REPEAT + 2 * END, 88, gameDay(() => roof(REPEAT + 2 * END, 3)), 1),
+  'home-frame': () => draw(REPEAT + 2 * END, 160, gameDay(() => frame(REPEAT + 2 * END, 160)), 0.8),
+  'home-title': () => draw(800, 220, gameDay(() => title(800, 220), { woodAcross: crimsonWood }), 0.25),
+  'home-flowers': () => draw(96, 66, gameDay(() => leaves(48, 33, 73, 46, 110)), 1.2),
+  'home-bus': () => draw(260, 150, gameDay(() => cougarBus(260))),
 };
 
 const art = {};
