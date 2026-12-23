@@ -188,4 +188,22 @@ describe('planted strips between the rows', () => {
       expect(x > 4.3 && x < 15.7 && z > 4.3).toBe(false);
     }
   });
+
+  it('never reach across the middle of a street or lane, which would leave a scrap on its far side', () => {
+    const { roads } = JSON.parse(readFileSync('public/data/map.json', 'utf8')) as MapData;
+    const points = (p: ArrayLike<number>) => Array.from({ length: p.length / 2 }, (_, i) => [p[i * 2], p[i * 2 + 1]]);
+    const side = ([ax, az]: number[], [bx, bz]: number[], [cx, cz]: number[]) => Math.sign((bx - ax) * (cz - az) - (bz - az) * (cx - ax));
+    const cross = (a: number[], b: number[], c: number[], d: number[]) => side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b);
+    const reach = (line: number[][]) => [0, 1].flatMap((k) => [Math.min(...line.map((v) => v[k])), Math.max(...line.map((v) => v[k]))]);
+    const lanes = roads.filter((r) => r.k !== 'path').map((r) => points(r.p)).map((line) => ({ line, box: reach(line) }));
+    const across: string[] = [];
+    for (const fix of SITE_FIXES) for (const island of fix.islands ?? []) {
+      const edge = points(island.p), [x0, x1, z0, z1] = reach(edge);
+      for (const { line, box } of lanes) {
+        if (box[0] > x1 || box[1] < x0 || box[2] > z1 || box[3] < z0) continue;
+        if (line.some((b, i) => i > 0 && edge.some((c, j) => cross(line[i - 1], b, c, edge[(j + 1) % edge.length])))) across.push(`${fix.name}: ${edge[0]}`);
+      }
+    }
+    expect(across).toEqual([]);
+  });
 });
