@@ -27,6 +27,8 @@ export interface SiteFix {
   paved?: { p: FlatPoints; m?: 'g' | 'c' }[];
   /** The aerial photos show the paved ground bare: bushes the survey put on it (parked goods, most likely) are taken away. */
   bare?: boolean;
+  /** Where the survey's "trees" are something else, such as a sign or a lamp in a yard (x, z): the photos show no tree there. */
+  notTrees?: [number, number][];
   /** The middle lines of the lots' aisles, `w` metres wide: spaces are painted along both sides wherever they fit inside a lot. */
   aisles?: { p: FlatPoints; w: number }[];
   /** Raised islands in a lot, ringed by a curb, as outlines: grass on top unless `top` says bark mulch or concrete. */
@@ -84,6 +86,17 @@ function filed(rings: readonly FlatPoints[], margin: number): SpatialGrid<FlatPo
     grid.add(minX - margin, minZ - margin, maxX + margin, maxZ + margin, ring);
   }
   return grid;
+}
+
+/** How far from the traced point a false tree may lie (metres). */
+const FALSE_TREE_REACH = 1.5;
+
+/** Takes away the surveyed "trees" the photos show to be something else. Changes the list (five numbers a tree, x and z first). */
+export function dropFalseTrees(trees: number[], fixes: readonly SiteFix[] = SITE_FIXES): void {
+  const wrong = fixes.flatMap((f) => f.notTrees ?? []);
+  for (let t = trees.length - 5; t >= 0; t -= 5) {
+    if (wrong.some(([x, z]) => Math.hypot(trees[t] - x, trees[t + 1] - z) < FALSE_TREE_REACH)) trees.splice(t, 5);
+  }
 }
 
 /** A tree this near an island (metres) belongs on it: the survey marks a crown's top, which can lean out over the spaces. */

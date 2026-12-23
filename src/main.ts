@@ -110,7 +110,7 @@ import { WeatherEffects } from './weatherEffects';
 import { updateTreeWind } from './treeSway';
 import { ChimneySmoke, smokingShare } from './chimneySmoke';
 import { fillSurveyedTags } from './buildingSurvey';
-import { addSiteFixes, buildSiteFixes, bushesOffSpaces, lawnPaint, plantedIslands, siteAisles, siteCurbLines, SITE_FIXES, siteIslands, treesOntoIslands } from './siteFixes';
+import { addSiteFixes, buildSiteFixes, bushesOffSpaces, dropFalseTrees, lawnPaint, plantedIslands, siteAisles, siteCurbLines, SITE_FIXES, siteIslands, treesOntoIslands } from './siteFixes';
 import { buildBedGrass, plantLotBeds } from './lotBeds';
 import { busRouteFrom, onBusRoute } from './drive/busRun';
 import { DriveMode } from './drive/driveMode';
@@ -171,6 +171,7 @@ async function start(): Promise<void> {
   // The paved forecourts and lots round the shops that the map leaves out, traced by hand.
   addSiteFixes(map);
   // The surveyed trees that would stand among the parked cars go onto the planted island beside them.
+  dropFalseTrees(treeData.trees);
   treesOntoIslands(treeData.trees, map);
   bushesOffSpaces(bushData.bushes, map);
   // Low shrubs and clumps of grass in the lots' bark beds, where the photos show them.

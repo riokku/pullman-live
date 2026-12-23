@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { MapArea, MapBuilding, MapData, MapRoad } from '../src/data';
 import { insideRing, spaceLines } from '../src/parkingLots';
 import type { Terrain } from '../src/terrain';
-import { addSiteFixes, buildSiteFixes, bushesOffSpaces, folded, ISLAND_CURB_HEIGHT, plantedIslands, SITE_FIXES, siteAisles, siteIslands, type SiteFix, treesOntoIslands } from '../src/siteFixes';
+import { addSiteFixes, buildSiteFixes, bushesOffSpaces, dropFalseTrees, folded, ISLAND_CURB_HEIGHT, plantedIslands, SITE_FIXES, siteAisles, siteIslands, type SiteFix, treesOntoIslands } from '../src/siteFixes';
 
 const rectangle = (x0: number, z0: number, x1: number, z1: number) => [x0, z0, x1, z0, x1, z1, x0, z1];
 
@@ -167,6 +167,12 @@ describe('planted strips between the rows', () => {
     // A concrete walk beside it is bare too.
     bushesOffSpaces(bushes, { areas: [] }, [{ name: 'yard', paved, bare: true, islands: [{ p: rectangle(12, 0, 18, 10), top: 'concrete' }] }]);
     expect(bushes).toEqual([]);
+  });
+
+  it('lose the trees the photos show to be something else', () => {
+    const trees = [30, 15, 8, 3, 0, 33, 15, 8, 3, 0];
+    dropFalseTrees(trees, [{ name: 'sign', notTrees: [[30.4, 14.8]] }]);
+    expect(trees).toEqual([33, 15, 8, 3, 0]);
   });
 
   it('are sorted out quickly, for all the trees in a town', () => {
