@@ -6,15 +6,17 @@ The big lots were bare asphalt with trees standing in the parking spaces. A firs
 
 ## Decision
 
-- The strips in the two places with the most trees are traced by hand from aerial photos: the lot on North Fairway Road and the stepped lots on Forest Way (`src/sites/fairway-road-lot.ts`, `src/sites/forest-way-lot.ts`). The photos (Esri World Imagery, and the USGS's NAIP for the Fairway lot) were only looked at, never copied, as in decision 0171.
-- Traced points are kept half a metre clear of the drawn streets, whose mapped lines are up to a metre off the photos.
-- Spaces beside an island are moved out to end at its curb, and no space line crosses one. This applies to the shops' islands too.
+- The strips and beds are traced by hand from aerial photos, a file for each place in `src/sites/`: the lot on North Fairway Road and the stepped lots on Forest Way first, then the new lot in the research park, the campus lot by the hedge, the big store lot on the south side and the lots round the big building on the north side. The photos (Esri World Imagery, and the USGS's NAIP for the Fairway lot) were only looked at, never copied, as in decision 0171.
+- Traced points are kept half a metre clear of the drawn streets and lanes. Some lanes are drawn wider than they are, so a few beds are up to 1.8 m narrower or further over than in the photos.
+- Spaces beside an island are moved out to end at its curb, and no space line crosses one. This applies to the shops' islands too. One or two lines left on their own beside an island aren't painted.
+- A curb has a point wherever it crosses a fold in the ground's mesh, as the top inside it does, so neither pokes through the other. The islands are nudged towards the camera a little more than the lots are; otherwise the asphalt covers them in a wide view.
 - A surveyed tree within 3.5 m of a planted island moves onto it: the survey marks the top of the crown, which can lean over the cars. Trees on islands are drawn however small they are.
 - Surveyed bushes move the same way. Any left out on the asphalt of a traced lot are taken away; the photos show nothing there.
 - The Fairway lot's outer lane isn't marked as a parking aisle in OpenStreetMap, so its rows are traced as aisles.
 
 ## Consequences
 
-- About 140 of the 575 trees in parking lots now stand in the right kind of place. The other lots still have trees in bare asphalt until they're traced.
+- The other lots still have trees in bare asphalt until they're traced. Not all need it: the lot beside Beasley Coliseum is already mapped with its strips cut out, and the one with the most trees left (by x 690, z 315) is a works yard with no islands.
+- The big store's spaces slant in the photos but are painted square to the lanes, as in every lot.
 - What's planted is a guess where the photos were taken with the leaves off: grass where it looks green, bark where it looks brown.
 - The photos are a snapshot; a lot rebuilt since won't match.

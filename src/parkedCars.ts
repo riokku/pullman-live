@@ -63,6 +63,10 @@ export const LOT_FULLNESS: readonly { name: string; x: number; z: number; r: num
   { name: 'the big store on the north side', x: 1130, z: -2210, r: 130, full: 0.07 },
   { name: 'Bishop Boulevard corner', x: 820, z: 1687, r: 80, full: 0.4 },
   { name: 'the new lot in the research park', x: 723, z: -1700, r: 110, full: 0.01 },
+  { name: 'the campus lot by the hedge', x: 1430, z: 181, r: 65, full: 0.12 },
+  { name: 'the big store on the south side, by the shop', x: 75, z: 2003, r: 52, full: 0.5 },
+  { name: 'the big store on the south side, by the shop, further along', x: 150, z: 2003, r: 45, full: 0.5 },
+  { name: 'the big store on the south side, the far rows', x: 165, z: 1925, r: 150, full: 0.1 },
 ];
 export const USUALLY = 0.33;
 

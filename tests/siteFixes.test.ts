@@ -1,8 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { MapArea, MapBuilding, MapData, MapRoad } from '../src/data';
 import { insideRing, spaceLines } from '../src/parkingLots';
 import type { Terrain } from '../src/terrain';
-import { addSiteFixes, buildSiteFixes, bushesOffSpaces, ISLAND_CURB_HEIGHT, plantedIslands, SITE_FIXES, siteAisles, siteIslands, type SiteFix, treesOntoIslands } from '../src/siteFixes';
+import { addSiteFixes, buildSiteFixes, bushesOffSpaces, folded, ISLAND_CURB_HEIGHT, plantedIslands, SITE_FIXES, siteAisles, siteIslands, type SiteFix, treesOntoIslands } from '../src/siteFixes';
 
 const rectangle = (x0: number, z0: number, x1: number, z1: number) => [x0, z0, x1, z0, x1, z1, x0, z1];
 
@@ -29,6 +30,42 @@ describe('the hand-traced fixes round the shops', () => {
     for (const fix of SITE_FIXES) {
       for (const lot of fix.paved ?? []) {
         for (const v of lot.p) expect(Math.abs(v)).toBeLessThan(3000);
+      }
+    }
+  });
+
+  it('trace islands that keep off the streets, never cross themselves and all run the same way round', () => {
+    const map = JSON.parse(readFileSync(new URL('../public/data/map.json', import.meta.url), 'utf8')) as MapData;
+    const side = (p: readonly number[], a: number, b: number, c: number) => Math.sign((p[b] - p[a]) * (p[c + 1] - p[a + 1]) - (p[b + 1] - p[a + 1]) * (p[c] - p[a]));
+    // The big lots, traced point by point: the shops' own small islands came first, by other means.
+    const lots = SITE_FIXES.filter((f) => /\blots?\b/i.test(f.name) && (f.islands?.length ?? 0) >= 8);
+    expect(lots.length).toBeGreaterThanOrEqual(6);
+    for (const { name, islands = [] } of lots) {
+      for (const { p } of islands) {
+        const at = `${name}, island at ${p[0]}, ${p[1]}`;
+        const n = p.length;
+        let area = 0;
+        for (let i = 0; i < n; i += 2) area += p[i] * p[(i + 3) % n] - p[(i + 2) % n] * p[i + 1];
+        expect(area, at).toBeGreaterThan(0);
+        for (let i = 0; i < n; i += 2) {
+          for (let j = i + 4; j < n; j += 2) {
+            const i2 = (i + 2) % n, j2 = (j + 2) % n;
+            if (j2 === i) continue;
+            expect(side(p, i, i2, j) * side(p, i, i2, j2) < 0 && side(p, j, j2, i) * side(p, j, j2, i2) < 0, at).toBe(false);
+          }
+        }
+        for (const road of map.roads) {
+          if (road.k === 'path') continue;
+          for (let r = 2; r < road.p.length; r += 2) {
+            const [ax, az, bx, bz] = road.p.slice(r - 2, r + 2);
+            if (Math.min(ax, bx) > p[0] + 90 || Math.max(ax, bx) < p[0] - 90 || Math.min(az, bz) > p[1] + 90 || Math.max(az, bz) < p[1] - 90) continue;
+            for (let i = 0; i < n; i += 2) {
+              const t = Math.max(0, Math.min(1, ((p[i] - ax) * (bx - ax) + (p[i + 1] - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2 || 1)));
+              const clear = Math.hypot(p[i] - ax - t * (bx - ax), p[i + 1] - az - t * (bz - az)) - road.w / 2;
+              if (clear < 0) expect.fail(`${at} stands ${-clear} m into a street`);
+            }
+          }
+        }
       }
     }
   });
@@ -90,6 +127,14 @@ describe('planted strips between the rows', () => {
     }
   });
 
+  it('leave no line or two on their own past their ends, but keep a proper row there', () => {
+    const past = (from: number) => spaceLines(map, siteAisles(fixes), [rectangle(from, 11, 55, 29)]).filter((l) => l.x0 < from && l.z0 < 20);
+    // Room for a line or two: not a row of spaces, so none are painted.
+    expect(past(7).filter((l) => l.z1 > l.z0)).toEqual([]);
+    // Room for a whole row: it stays.
+    expect(past(25).filter((l) => l.z1 > l.z0).length).toBeGreaterThan(5);
+  });
+
   it('never have a space line across them', () => {
     for (const l of lines) {
       for (const t of [0, 0.25, 0.5, 0.75, 0.95]) {
@@ -120,6 +165,17 @@ describe('planted strips between the rows', () => {
     bushesOffSpaces(trees, map);
     // It takes a few hundredths of a second; before, it was over ten seconds.
     expect(performance.now() - started).toBeLessThan(2000);
+  });
+
+  it('have curbs that bend at every fold of the ground, and nowhere else', () => {
+    const ground = { minX: 0, minZ: 0, step: 10 };
+    const curb = (p: number[]) => folded(p, ground).map((v) => Math.round(v * 1000) / 1000);
+    // Along one square and into the next: over its slanting fold, its edge, then the next one's slanting fold.
+    expect(curb([2, 4, 18, 4])).toEqual([2, 4, 6, 4, 10, 4, 16, 4, 18, 4]);
+    // Running along a grid line or stopping on one adds no doubled points.
+    expect(curb([0, 0, 10, 0])).toEqual([0, 0, 10, 0]);
+    // Corners stay just where they were traced.
+    expect(curb([1, 1, 3, 1, 3, 3])).toEqual([1, 1, 3, 1, 3, 3]);
   });
 
   it('are drawn over exactly their own ground, however their outline bends', () => {
