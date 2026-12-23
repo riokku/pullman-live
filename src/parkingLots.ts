@@ -315,8 +315,8 @@ function lotMaterial(surface: LotSurface, maxAnisotropy: number): THREE.MeshLamb
   return material;
 }
 
-/** The parking lots and their painted spaces, ready to add to the scene. */
-export function buildParkingLots(map: Pick<MapData, 'roads' | 'areas'> & Partial<Pick<MapData, 'buildings'>>, terrain: Terrain, maxAnisotropy = 1, extraAisles: readonly { p: FlatPoints; w: number; a: 1 }[] = [], islands: readonly FlatPoints[] = []): THREE.Group {
+/** The parking lots and their painted spaces (`spaceLines`), ready to add to the scene. */
+export function buildParkingLots(map: Pick<MapData, 'roads' | 'areas'> & Partial<Pick<MapData, 'buildings'>>, terrain: Terrain, maxAnisotropy = 1, spaces: readonly SpaceLine[] = spaceLines(map)): THREE.Group {
   const group = new THREE.Group();
   group.name = 'parking-lots';
   const lots = new THREE.Mesh(lotGeometry(map, terrain), LOT_SURFACES.map((s) => lotMaterial(s, maxAnisotropy)));
@@ -324,7 +324,7 @@ export function buildParkingLots(map: Pick<MapData, 'roads' | 'areas'> & Partial
   const paint = new THREE.MeshLambertMaterial({ color: '#efece4', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   shovelledSnow(paint, SNOW_LEFT);
   wornLines(paint);
-  const lines = new THREE.Mesh(spaceLineGeometry(spaceLines(map, extraAisles, islands), terrain), paint);
+  const lines = new THREE.Mesh(spaceLineGeometry(spaces, terrain), paint);
   lines.name = 'parking-space-lines';
   group.add(lots, lines);
   return group;

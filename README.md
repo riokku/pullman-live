@@ -131,6 +131,7 @@ as an app that opens without a connection.
   Paved lots have the streets' painted asphalt, worn lines, and concrete curbs where they meet the grass (the curbs are a guess; see `docs/decisions/0200-lot-curbs-and-asphalt.md`).
   Round the shops on Bishop Boulevard, South Grand Avenue, North Grand Avenue and Stadium Way, round Chase, the shops near campus and those on the east side, the forecourts, yards and back lanes OpenStreetMap leaves out are traced by hand from aerial photos and paved too, with rows of spaces, curbed islands and curbs along their edges, and no space line ever runs under a building (see `docs/decisions/0171-shop-surroundings.md`).
   The lot on North Fairway Road and the stepped lots on Forest Way have their real planted strips between the rows, traced from aerial photos, with the trees standing in them and the spaces ending at their curbs (see `docs/decisions/0206-lot-strips.md`).
+  Cars stand in the parking spaces: decoration, not live, but as many and in the colours aerial photos show, with snow on their roofs in winter, and solid to drive into (see `docs/decisions/0208-parked-cars.md`).
   The town's 30 playgrounds, in the parks and school yards, have wood chips inside a low timber edging, with a play tower and slide, a swing set and a mix of climbing frames, see-saws and spring riders, different from the playgrounds nearby, where the lidar survey found their equipment (see `docs/decisions/0049-playgrounds.md` and `docs/decisions/0057-more-playground-pieces.md`).
   The town's seven outdoor swimming pools sit level in pale concrete decks, ringed by a stone edge, their turquoise water rippling with light and the two lap pools at the park lined with lanes. Outside summer they wear dark green-grey covers, which snow settles on (see `docs/decisions/0065-swimming-pools.md`).
   The town's four mapped fountains stand in stone basins, a jet rising from a bowl on a pedestal and spilling over into the pool below; in winter the water's off and the basins stand empty (see `docs/decisions/0077-fountains.md`).
@@ -393,6 +394,7 @@ src/            The map (runs in the browser)
   gatesAndBollards.ts The gates, bollards and barriers on roads and paths, standing across the way they're on
   paintedHills.ts The hills painted in light and shade, with pale crests and deep green hollows
   lotCurbs.ts    The curbs round the parking lots, open for aisles, paths and buildings
+  parkedCars.ts  The cars standing in the parking spaces: how full each lot is, and how they are drawn near and far
   parkingLots.ts The parking lots and the space lines along their aisles (tools/parking.mjs reads what each lot is made of)
   trafficLights.ts The traffic lights at the signalled junctions: where each pole stands, its pole, arm and head, and the light cycle
   sideStreetSidewalks.ts  The plain concrete sidewalks along the streets crossing downtown Main
