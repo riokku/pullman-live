@@ -10,6 +10,8 @@ The menus are made of the same things as the town, seen by lamplight:
 
 - **Cards and panels are little houses:** plaster walls in a timber frame, on stone, under a shingle roof, with a lantern and flowers. The wall scrolls; the roof and close button stay put. Phones get a lower roof and no lantern.
 - **Buttons are painted planks:** teal for the main one, brown for the rest, amber for whatever is switched on or needs attention, red to stop, green to go. Pale and amber wood take dark lettering.
+- **Small controls:** tabs and small buttons are pale planks, amber when chosen; boxes you type in are recesses in the timber; stops you can choose are paper labels on brass tacks.
+- **The speed dial** is a brass and timber instrument with a lantern glow.
 - **Signs are boards held with iron:** the title, and the driving game's board.
 - **Notes that float on their own** (bus status, clock, tooltips, banners) are night-blue planks.
 - **The start screen** is a picture of the town at night, which fades to the real town as you go in. A picture is there while the town loads, and is easier on phones than the live town.
