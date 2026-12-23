@@ -5,7 +5,7 @@ import { buildHouse, type HouseMesh, distanceToRing, EAVES_OVERHANG, SIDING_COLO
 import { buildOutbuilding, inStorageYard, outbuildingKind } from './outbuildingKit';
 import { blockLights, blockStyle, buildBlock } from './shopKit';
 import { shortStreetName } from './streetNames';
-import { surveyedFront } from './buildingSurvey';
+import { surveyedFront, surveyedRoof } from './buildingSurvey';
 import { landmarkBuildings } from './landmarks';
 import { BUILDING_COLOURS, ROOF_COLOURS, buildingFamily } from './palette';
 import { hashString } from './random';
@@ -135,7 +135,7 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
       // Its name board: the names of the shops in it, or its own name.
       const names = style !== 'shop' ? [] : inside.length > 0 ? inside.map((place) => ({ text: place.n, at: [place.x, place.z] as [number, number] }))
         : building.n ? [{ text: building.n, at: null }] : [];
-      const block = buildBlock({ ring, base, ground: maxGround, height: building.h, seed, street, style, names, groundAt: (x, z) => terrain.heightAt(x, z) });
+      const block = buildBlock({ ring, base, ground: maxGround, height: building.h, seed, street, style, names, roof: surveyedRoof(ring) ?? undefined, groundAt: (x, z) => terrain.heightAt(x, z) });
       if (block.trims) trims.push(...block.trims);
       addPainted(block);
       return;
