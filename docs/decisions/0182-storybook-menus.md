@@ -15,6 +15,7 @@ The menus are made of the same things as the town, seen by lamplight:
 - **Signs are boards held with iron:** the title, and the driving game's board.
 - **Notes that float on their own** (bus status, clock, tooltips, banners) are night-blue planks.
 - **The start screen** is a picture of the town at night, which fades to the real town as you go in. A picture is there while the town loads, and is easier on phones than the live town.
+- **Icons** are our own painted set, on one small sheet (`src/ui/icons.webp`). The code still writes a plain symbol where an icon goes, and `src/icons.ts` shows the picture there.
 - **Lettering:** Sansita for titles and Alegreya Sans for everything else, both open licence and served from our own site.
 
 The pieces are pictures in `src/ui/`, drawn from small lit 3D models by `tools/menu-art/` using the town's own painted sheet, bus and taxi. They stretch to fit any size of card (CSS `border-image`), so the menus add no 3D work while the map runs. `night.webp` is a capture of the map itself in summer, with pins, labels and route lines hidden. Nothing is copied from the reference.
@@ -33,5 +34,6 @@ Layout changes that came with it:
 - About 400 KB of pictures and 120 KB of fonts to download once. Text shows in a standard font until they arrive.
 - The app icon and the link picture are put together from the same pieces (`tools/menu-art/share.html`).
 - Bus route and shop category colours are unchanged, since they carry meaning.
-- Emoji remain for passengers, the driving game's cars and a few list icons.
+- Emoji remain only in what people in the town say (`src/drive/chatter.ts`): that's how those characters talk.
+- A new icon needs a drawing in `tools/menu-art/icons.mjs` and its symbol in `src/icons.ts`. A symbol without one still shows as the device's own emoji.
 - The menus don't change with the town's day and night, and the start screen is always a summer evening. The night picture needs retaking if campus changes a lot.

@@ -1,3 +1,4 @@
+import { iconNodes } from './icons';
 import type { SearchIndex, SearchResult } from './search';
 
 /** A short live line under a result: whether a shop is open, or a stop's next bus. */
@@ -66,7 +67,7 @@ export class SearchBox {
       button.type = 'button';
       button.tabIndex = -1;
       const icon = result.kind === 'stop' ? '🚏' : result.kind === 'building' ? '🏛' : result.kind === 'route' ? '🚌' : '📍';
-      button.innerHTML = `<span aria-hidden="true">${icon}</span> `;
+      button.append(...iconNodes(icon), ' ');
       if (result.colour) {
         const chip = document.createElement('span');
         chip.className = 'search-route-chip';

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { BuildingLayer } from './buildings';
 import type { MapData, TransitRoute } from './data';
+import { iconNodes, setIconText } from './icons';
 import { placeCategory, prettyKind } from './palette';
 import type { Picked } from './picking';
 import { googleMapsLink, type PlacePins } from './places';
@@ -374,11 +375,7 @@ export class Hud {
       b.dataset.bus = String(object.id);
       const name = info?.label ? `Bus ${info.label}` : '';
       const where = next ? `next stop ${this.buses.data.stops[next.stopIndex].name}` : 'finishing its run';
-      const icon = document.createElement('span');
-      icon.className = 'route-bus-icon';
-      icon.setAttribute('aria-hidden', 'true');
-      icon.textContent = '🚌';
-      b.append(icon, name ? `${name} · ${where}` : where[0].toUpperCase() + where.slice(1));
+      b.append(...iconNodes('🚌'), ' ', name ? `${name} · ${where}` : where[0].toUpperCase() + where.slice(1));
       b.addEventListener('click', () => this.goToBus(object));
       if (next) return arrivalRow(next.arrival, b);
       const li = document.createElement('li');
@@ -415,9 +412,9 @@ export class Hud {
     this.onLink?.(null);
     const intro = document.createElement('p');
     intro.className = 'note';
-    intro.textContent = this.myStops.saved.length
-      ? 'Every stop with its next buses, your saved stops (★) first. Choose a stop for more times and live updates.'
-      : 'Every stop with its next buses. Choose a stop for more times and live updates.';
+    setIconText(intro, this.myStops.saved.length
+      ? 'Every stop with its next buses, your saved ★ stops first. Choose a stop for more times and live updates.'
+      : 'Every stop with its next buses. Choose a stop for more times and live updates.');
     const label = document.createElement('label');
     label.className = 'list-filter';
     label.textContent = 'Find a stop';
@@ -464,7 +461,7 @@ export class Hud {
       .filter((index) => index >= 0);
     const note = document.createElement('p');
     note.className = 'note';
-    note.textContent = 'Saved on this device only. Open any bus stop and tap “☆ Save stop” to add it here.';
+    setIconText(note, 'Saved on this device only. Open any bus stop and tap “☆ Save stop” to add it here.');
     if (!indices.length) {
       this.cardBody.replaceChildren(heading('My stops'), note);
       this.revealCard();
@@ -873,7 +870,7 @@ export class Hud {
     const bell = document.createElement('button');
     bell.type = 'button';
     bell.className = on ? 'alert-bell on' : 'alert-bell';
-    bell.textContent = '🔔';
+    setIconText(bell, '🔔');
     const minutes = ALERT_LEAD / 60;
     bell.title = on ? `Alert set: tap to cancel` : `Tell me when the ${route} is ${minutes} min away`;
     bell.setAttribute('aria-label', bell.title);
@@ -914,7 +911,7 @@ export class Hud {
   private walkLine(walkSeconds: number): [HTMLElement] {
     const line = document.createElement('p');
     line.className = 'walk-from-you';
-    line.append(`🚶 ${walkMinutes(walkSeconds)} min walk from you`);
+    line.append(...iconNodes(`🚶 ${walkMinutes(walkSeconds)} min walk from you`));
     return [line];
   }
 
@@ -1038,7 +1035,7 @@ export class Hud {
     b.className = 'save-stop';
     const show = () => {
       const saved = this.myStops.has(id);
-      b.textContent = saved ? '★ In My stops' : '☆ Save stop';
+      setIconText(b, saved ? '★ In My stops' : '☆ Save stop');
       b.setAttribute('aria-pressed', String(saved));
       b.title = saved ? 'Tap to remove it from My stops' : 'Keep this stop in My stops, on this device';
     };
@@ -1307,7 +1304,7 @@ function chip(colour: string): HTMLElement {
 function markSaved(button: HTMLElement, name: string): void {
   const star = document.createElement('span');
   star.className = 'saved-star';
-  star.textContent = '★';
+  setIconText(star, '★');
   star.title = 'In My stops';
   button.prepend(star);
   button.setAttribute('aria-label', `${name}, in My stops`);
