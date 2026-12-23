@@ -79,14 +79,15 @@ export class LampLight {
       const { material } = object as THREE.Mesh;
       if (!material) return;
       for (const m of Array.isArray(material) ? material : [material]) {
-        if (!(m instanceof THREE.MeshLambertMaterial) || this.lit.has(m)) continue;
-        this.lit.add(m);
-        this.light(m);
+        if (m instanceof THREE.MeshLambertMaterial) this.shineOnPaint(m);
       }
     });
   }
 
-  private light(material: THREE.MeshLambertMaterial): void {
+  /** Lets one material catch the lamplight. */
+  shineOnPaint(material: THREE.MeshLambertMaterial): void {
+    if (this.lit.has(material)) return;
+    this.lit.add(material);
     patchShader(material, 'lamplight', (shader) => {
       Object.assign(shader.uniforms, this.uniforms);
       shader.vertexShader = shader.vertexShader

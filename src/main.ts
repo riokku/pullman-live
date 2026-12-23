@@ -601,7 +601,8 @@ async function start(): Promise<void> {
   buses.useStopModels(buildStopShapes());
   // The storybook bus in its two designs, in place of the simple shapes, once they're painted.
   const busPaint = isTouchDevice ? 1024 : 2048;
-  Promise.all([loadBusModel('cougar'), loadBusModel('hills'), paintWrap(busPaint)])
+  const cougarPainting = paintWrap(busPaint);
+  Promise.all([loadBusModel('cougar'), loadBusModel('hills'), cougarPainting])
     .then(([cougar, hills, wrap]) => buses.useModel({ cougar: { ...cougar, wrap }, hills: { ...hills, wrap: paintHillsBus(busPaint) } }))
     .catch((err: unknown) => console.error("The bus model could not load; keeping the simple shapes", err));
 
@@ -788,6 +789,9 @@ async function start(): Promise<void> {
   drive.lightScale = lightScale.value;
   drive.places = passengerSpots(map, driveRoads, driveBuildings);
   drive.busRoute = busRouteFrom(transit);
+  // The bus you drive wears the same painting as the town's.
+  drive.busPainting = cougarPainting;
+  drive.onNewPaint = (paint) => lampLight.shineOnPaint(paint);
   drive.furniture = new FurnitureIndex(furnitureCircles(lampSpots, benchSpots, hoopSpots));
   // The street-light poles are solid too (and the playgrounds' equipment, added once it's placed).
   drive.furniture.add(poleCircles(lightSpots));
