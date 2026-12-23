@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { ARROW_HEIGHT, BUS_LAMPS, SIGN, buildBus, busLight } from '../src/transit/busModel';
+import { ARROW_HEIGHT, BUS_LAMPS, SIGN, buildBus, busLight, designOf } from '../src/transit/busModel';
 import { FACE, furLight, WRAP } from '../src/transit/busWrap';
 
 describe('storybook bus', () => {
@@ -149,5 +149,25 @@ describe('storybook bus', () => {
         expect(top).toBeLessThan(ARROW_HEIGHT);
       }
     }
+  });
+});
+
+describe('the two paint designs', () => {
+  it('puts the hills on the 25- buses and the cougar on every other, known or not', () => {
+    // Both numbers are in the live feed's sample (tests/vehiclepositions-sample.pb).
+    expect(designOf('25-324')).toBe('hills');
+    expect(designOf('315')).toBe('cougar');
+    expect(designOf('325')).toBe('cougar');
+    expect(designOf(undefined)).toBe('cougar');
+  });
+
+  it('keeps one shape, but runs the hills over the last window on each side alone', () => {
+    const cougar = buildBus('cougar').rest, hills = buildBus('hills').rest;
+    const filmed = (rest: typeof cougar) => { const film = rest.getAttribute('film'); return Array.from({ length: film.count }, (_, i) => i).filter((i) => film.getX(i) > 0); };
+    expect(hills.getAttribute('position').array).toEqual(cougar.getAttribute('position').array);
+    // The bus faces north (-z), so its back is at +z.
+    expect(filmed(hills).length).toBeGreaterThan(0);
+    for (const i of filmed(hills)) expect(hills.getAttribute('position').getZ(i)).toBeGreaterThan(3);
+    expect(filmed(cougar).some((i) => cougar.getAttribute('position').getZ(i) < 0)).toBe(true);
   });
 });

@@ -46,6 +46,7 @@ import { loadTreeModels } from './treeModels';
 import { buildStopShapes } from './transit/stopKit';
 import { loadBusModel } from './transit/busModel';
 import { paintWrap } from './transit/busWrap';
+import { paintHillsBus } from './transit/busHills';
 import { Scenery } from './drive/scenery';
 import { placeStreetProps } from './drive/smashables';
 import { FurnitureIndex, furnitureCircles } from './drive/streetFurniture';
@@ -587,8 +588,10 @@ async function start(): Promise<void> {
   buses.start();
   // The storybook bus stop signs, and shelters at the busiest stops.
   buses.useStopModels(buildStopShapes());
-  // The storybook bus in its cougar paint, in place of the simple shapes, once it's painted.
-  Promise.all([loadBusModel(), paintWrap(isTouchDevice ? 1024 : 2048)]).then(([shape, wrap]) => buses.useModel(shape, wrap))
+  // The storybook bus in its two designs, in place of the simple shapes, once they're painted.
+  const busPaint = isTouchDevice ? 1024 : 2048;
+  Promise.all([loadBusModel('cougar'), loadBusModel('hills'), paintWrap(busPaint)])
+    .then(([cougar, hills, wrap]) => buses.useModel({ cougar: { ...cougar, wrap }, hills: { ...hills, wrap: paintHillsBus(busPaint) } }))
     .catch((err: unknown) => console.error("The bus model could not load; keeping the simple shapes", err));
 
   const follower = new BusFollower(controls, camera, (object) => buses.isOnMap(object));

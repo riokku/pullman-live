@@ -12,9 +12,9 @@ import { planGlide, projectOntoShape, type ShapeLine } from './track';
 import { shelterSpots } from './shelters';
 import type { StopShapes } from './stopKit';
 import { arrivalTag, starMaterial } from './mapMarks';
-import { ARROW_HEIGHT, SIGN, WHEEL, type BusShape } from './busModel';
+import { ARROW_HEIGHT, designOf, SIGN, WHEEL, type BusDesign, type BusShape } from './busModel';
 import { rolled, turnWheels } from './busWheels';
-import { CRIMSON, routeSign, wearWrap } from './busWrap';
+import { CRIMSON, routeSign, wearWrap, type Painting } from './busWrap';
 import { tiltOnGround } from '../groundTilt';
 import { paintedFinish } from '../storybook';
 import { carFinish } from '../trafficCars';
@@ -73,7 +73,7 @@ class Bus {
   private speed = 0;
 
   /** `wheelSpin` is how far its wheels have turned, shared with its model's material. */
-  constructor(model: THREE.Group, info: BusInfo, colour: string, readonly wheelSpin: { value: number }) {
+  constructor(model: THREE.Group, info: BusInfo, colour: string, readonly wheelSpin: { value: number }, readonly design: BusDesign) {
     this.object = model;
     this.info = info;
     this.trail = new Trail(colour);
@@ -276,7 +276,7 @@ export class BusLayer {
   private readonly tagRoot = new THREE.Group();
   private scheduleTimer = 0;
   /** The Blender bus, once it has downloaded (until then, the simple stand-in). */
-  private busShape: BusLook | null = null;
+  private busLooks: BusLooks | null = null;
 
   constructor(data: TransitData, terrain: Terrain) {
     this.data = data;
@@ -475,7 +475,7 @@ export class BusLayer {
       const tripIndex = v.tripId !== undefined ? this.tripById.get(v.tripId) : undefined;
       const trip = tripIndex !== undefined ? this.data.trips[tripIndex] : undefined;
       const route = this.routeById.get(v.routeId ?? trip?.route ?? '');
-      const bus = this.busFor_(`live:${v.vehicleId}`, route);
+      const bus = this.busFor_(`live:${v.vehicleId}`, route, designOf(v.label));
       bus.info = {
         route, tripIndex, headsign: trip?.headsign, live: true, label: v.label,
         updated: v.timestamp ? new Date(v.timestamp * 1000) : new Date(), speed: v.speed,
@@ -514,13 +514,13 @@ export class BusLayer {
     if (this.status.mode === 'scheduled' && this.status.buses !== count) this.setStatus({ mode: 'scheduled', buses: count });
   }
 
-  private busFor_(key: string, route?: TransitRoute): Bus {
+  private busFor_(key: string, route?: TransitRoute, design: BusDesign = 'cougar'): Bus {
     let bus = this.buses.get(key);
-    if (!bus || bus.info.route?.id !== route?.id) {
+    if (!bus || bus.info.route?.id !== route?.id || bus.design !== design) {
       if (bus) this.removeBus(key, bus);
       const colour = route?.color ?? GREY_BUS;
       const wheelSpin = { value: 0 };
-      bus = new Bus(busModel(route, this.busShape, wheelSpin), { route, live: false }, colour, wheelSpin);
+      bus = new Bus(busModel(route, this.busLooks?.[design] ?? null, wheelSpin), { route, live: false }, colour, wheelSpin, design);
       this.buses.set(key, bus);
       this.busRoot.add(bus.object);
       this.trailRoot.add(bus.trail.mesh);
@@ -537,13 +537,13 @@ export class BusLayer {
     for (const [key, bus] of this.buses) this.removeBus(key, bus);
   }
 
-  /** Draws every bus, now and from now on, with the storybook bus, wearing the painting `wrap`, in place of the stand-in. */
-  useModel(shape: BusShape, wrap: THREE.Texture): void {
-    this.busShape = { ...shape, wrap };
+  /** Draws every bus, now and from now on, with the storybook bus, in its own design, in place of the stand-in. */
+  useModel(looks: BusLooks): void {
+    this.busLooks = looks;
     for (const bus of this.buses.values()) {
       disposeMaterials(bus.object);
       bus.object.clear();
-      bus.object.add(...busModel(bus.info.route, this.busShape, bus.wheelSpin).children);
+      bus.object.add(...busModel(bus.info.route, looks[bus.design], bus.wheelSpin).children);
       this.onNewBus?.(bus.object);
     }
   }
@@ -741,10 +741,11 @@ export class BusLayer {
 const GREY_BUS = '#8a8f99';
 
 /** The bus's shapes, and the painting they wear. */
-type BusLook = BusShape & { wrap: THREE.Texture };
+type BusLook = BusShape & { wrap: Painting };
+export type BusLooks = Record<BusDesign, BusLook>;
 
 /**
- * A bus in the real buses' cougar paint, its route's name on the sign, with an arrow in the route's
+ * A bus in one of the real buses' designs, its route's name on the sign, with an arrow in the route's
  * colour on the roof showing which way it's going, even from far away. Its wheels turn by `wheelSpin`. It's the storybook bus once that's built, and a
  * simple stand-in (body, dark windows, white roof) until then.
  */
