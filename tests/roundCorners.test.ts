@@ -120,6 +120,21 @@ describe('rounded corners through the whole town', () => {
     expect(curbsAcross(curbs, onAsphalt, 1.5).length).toBeLessThanOrEqual(5);
   }, 30_000);
 
+  it('leaves no sliver of the old corner out in the street', () => {
+    const streets = asphalt(drawn);
+    const slivers = corners.corners.filter((c) => {
+      const old = oldCorner(c), away = Math.hypot(old.x - c.x, old.z - c.z), ux = (old.x - c.x) / away, uz = (old.z - c.z) / away;
+      let land = 0;
+      for (let along = c.r - away; along <= 3; along += 0.15) for (let aside = -2; aside <= 2; aside += 0.15) {
+        const x = old.x + ux * along - uz * aside, z = old.z + uz * along + ux * aside;
+        if (Math.hypot(x - c.x, z - c.z) > c.r + 0.05 && !corners.at(x, z) && !streets(x, z)) land++;
+      }
+      return land > 3;
+    });
+    // (Two are by thin notches the streets' own strips have where they bend sharply, corner or not.)
+    expect(slivers.length).toBeLessThanOrEqual(2);
+  }, 30_000);
+
   it('joins the curved sidewalks to the straight ones without a gap', () => {
     const lines = sidewalkLines(drawn, sides, bulbs, corners).map((l) => l.p);
     const ends = lines.flatMap((p) => [[p[0], p[1]], [p[p.length - 2], p[p.length - 1]]]);
@@ -131,7 +146,8 @@ describe('rounded corners through the whole town', () => {
     const drawnStreet = (i: number) => ({ road: map.roads[i], colour: new THREE.Color(), seed: 0, lift: 0.3 });
     for (const c of corners.corners) {
       const { points, triangles } = cornerSurface(c, drawnStreet(c.a.road), drawnStreet(c.b.road), { at: () => 0.3 }, FLAT);
-      for (const p of points) expect(Math.abs(p.y - 0.3)).toBeLessThan(0.02);
+      // (Twice `OVER` at most: these streets go on under the whole corner, so its outer edge is raised too.)
+      for (const p of points) expect(Math.abs(p.y - 0.3)).toBeLessThan(0.031);
       for (let t = 0; t < triangles.length; t += 3) {
         const [a, b, d] = [0, 1, 2].map((k) => points[triangles[t + k]]);
         expect((b.x - a.x) * (d.z - a.z) - (b.z - a.z) * (d.x - a.x)).toBeLessThan(0);

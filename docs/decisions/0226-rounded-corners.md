@@ -22,8 +22,9 @@ Streets are drawn as straight-edged strips, so where two met the corner between 
 
 ## Consequences
 
-- 1,425 corners are rounded and 66 stay square.
-- COST
+- 1,420 corners are rounded and 71 stay square.
+- Finding the corners takes about 0.1 s as the page loads. The streets, curbs and sidewalks have about 79,000 more triangles between them (8%), and only those in view are drawn (0227).
+- Where a street bends right at a corner, a smaller curve is used, so no sliver of the old curb is left in the road.
 - One radius per kind of corner: a real one can be a few metres off, as Bishop at King Drive is (about 12 m really).
 - Corners with alleys, driveways and parking lot entrances are still square, and so are those on bridges.
 - Where only one of the streets has a sidewalk at its curb, that sidewalk runs straight into the curve instead of round it.

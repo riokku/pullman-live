@@ -55,6 +55,8 @@ const FURTHEST_START = 16;
 const FOLLOW = 45;
 /** The most a street's own bend may take its edge off the straight line the corner is drawn along (metres). */
 const EDGE_OFF = 0.35;
+/** It may bend away by less near the old corner, where a sliver of land with the old curb on it would be left in the street (metres). */
+const LAND_LEFT = 0.2;
 /** Room kept behind the curve, past the curb: to a wall, and to a trunk or anything standing (metres). */
 const CLEAR_OF_WALL = 0.4, CLEAR_OF_TRUNK = 0.4;
 /** The middle of the sidewalk is this far behind the street's edge (metres), and the inside of its curve at least this big. */
@@ -250,7 +252,10 @@ function meetsEdges(c: RoundCorner, streets: StreetGrid): boolean {
   for (const s of [c.a, c.b]) {
     const x = c.x + s.ux * c.r, z = c.z + s.uz * c.r;
     if (Math.hypot(old.x - x, old.z - z) > FURTHEST_START) return false;
-    for (const t of [0, 0.5, 1]) if (Math.abs(pastEdge(x + (old.x - x) * t, z + (old.z - z) * t, streets)) > EDGE_OFF) return false;
+    for (const t of [0, 0.5, 0.8, 0.9, 1]) {
+      const past = pastEdge(x + (old.x - x) * t, z + (old.z - z) * t, streets);
+      if (past < -EDGE_OFF || past > (t > 0.5 ? LAND_LEFT : EDGE_OFF)) return false;
+    }
   }
   return true;
 }
