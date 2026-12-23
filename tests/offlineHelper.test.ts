@@ -109,3 +109,18 @@ describe('the offline helper, clearing out old versions of the site', () => {
     expect(unlisted.stored.has('/assets/old.js')).toBe(true);
   });
 });
+
+describe('the offline helper and the app icons', () => {
+  const icon = '/icons/icon-192.png';
+
+  it('shows a new icon to someone who has the old one stored, and keeps it for later', async () => {
+    const sw = helper(() => new Response('new icon'), new Map([[icon, new Response('old icon')]]));
+    expect(await sw.get(icon)).toBe('new icon');
+    expect(await sw.stored.get(icon)!.clone().text()).toBe('new icon');
+  });
+
+  it('falls back to the stored icon without a connection', async () => {
+    const sw = helper(() => { throw new Error('offline'); }, new Map([[icon, new Response('old icon')]]));
+    expect(await sw.get(icon)).toBe('old icon');
+  });
+});

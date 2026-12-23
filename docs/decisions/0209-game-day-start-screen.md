@@ -16,5 +16,7 @@ Chris asked for the home page to feel more like Pullman and WSU, keeping its sto
 
 - The background is `src/ui/stadium.webp`, painted by `tools/menu-art/stadium.html` over `stadium-scene.webp`. That capture needs retaking if the stadium's model changes a lot.
 - The house pieces are the `home-` pictures and `bunting.webp`, drawn by `tools/menu-art/`.
-- `night.webp`, `title.webp` and `bus.webp` are now used only to draw the link picture and app icons (`tools/menu-art/share.html`), so visitors no longer download them.
+- The picture shown when the link is shared uses the same stadium, sign, pennants and bus (`tools/menu-art/share.html`). The app icon has the same bus on a plainer drawing of the stadium, with a dimmed crowd and a rim of light round the bus so it stays clear when it's tiny.
+- The offline helper now fetches the app icons fresh when online, because their file names don't change when the pictures do.
+- `night.webp` is gone. `title.webp` and `bus.webp` aren't shown anywhere any more.
 - It's always game night, whatever the season or the real time of day.
