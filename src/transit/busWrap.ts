@@ -298,16 +298,18 @@ function furPicture(width: number, tall: number, noise: (x: number, y: number) =
 /**
  * Lays the painting on a bus's body, by where each spot is on the bus (facing north, -z), so the
  * ends take the colours at the picture's edges, unless the front has a picture of its own. With `glass`, it's laid thinly over the
- * windows whose corners are marked `film`, as on the real bus, where you can see out through it.
+ * windows whose corners are marked `film`, as on the real bus, where you can see out through it; corners
+ * marked 1 are the body itself. A bus that dents, or faces another way, carries each spot's place on the
+ * undented bus in `wrapAt`: say so with `placed`.
  */
-export function wearWrap(material: THREE.Material, { sides, nose }: Painting, glass: boolean): void {
+export function wearWrap(material: THREE.Material, { sides, nose }: Painting, glass: boolean, placed = false): void {
   const { length, low, high } = WRAP;
-  patchShader(material, `bus-wrap${glass ? '-glass' : ''}${nose ? '-nose' : ''}`, (shader) => {
+  patchShader(material, `bus-wrap${glass ? '-glass' : ''}${nose ? '-nose' : ''}${placed ? '-placed' : ''}`, (shader) => {
     shader.uniforms.uWrap = { value: sides };
     if (nose) shader.uniforms.uNose = { value: nose.map };
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWrapAt;${glass ? '\nattribute float film;\nvarying float vFilm;' : ''}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvWrapAt = position;${glass ? '\nvFilm = film;' : ''}`);
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWrapAt;${placed ? '\nattribute vec3 wrapAt;' : ''}${glass ? '\nattribute float film;\nvarying float vFilm;' : ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvWrapAt = ${placed ? 'wrapAt' : 'position'};${glass ? '\nvFilm = film;' : ''}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform sampler2D uWrap;
@@ -327,7 +329,7 @@ ${nose ? `  // The front, from halfway round its corners. It leans back a little
   return textureGrad(uWrap, at, dx, dy).rgb;
 }`)
       .replace('#include <color_fragment>', glass
-        ? '#include <color_fragment>\nfilmed = busWrap();\n// The white lettering shows strongest.\nfilmOver = vFilm > 0.01 ? mix(vFilm, 0.9, smoothstep(0.6, 0.8, min(filmed.r, min(filmed.g, filmed.b)))) : 0.0;\ndiffuseColor.rgb = mix(diffuseColor.rgb, filmed, filmOver);'
+        ? '#include <color_fragment>\nfilmed = busWrap();\n// The white lettering shows strongest.\nfilmOver = vFilm > 0.01 ? mix(vFilm, 0.9, smoothstep(0.6, 0.8, min(filmed.r, min(filmed.g, filmed.b)))) : 0.0;\ndiffuseColor.rgb = vFilm > 0.99 ? diffuseColor.rgb * filmed : mix(diffuseColor.rgb, filmed, filmOver);'
         : '#include <color_fragment>\ndiffuseColor.rgb *= busWrap();');
   });
 }

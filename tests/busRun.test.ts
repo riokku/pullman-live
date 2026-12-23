@@ -188,4 +188,20 @@ describe('the bus you drive', () => {
     expect(wheels).toHaveLength(4);
     expect(wheels.filter((w) => w.front)).toHaveLength(2);
   });
+
+  it('carries where the painting goes on its body and windows, the front of the picture at its front', () => {
+    const { body } = takeWheels(flattenCar(CAR_MODELS.bus.build()));
+    const at = body.getAttribute('position'), wrapAt = body.getAttribute('wrapAt'), film = body.getAttribute('film'), glow = body.getAttribute('glow');
+    expect([wrapAt.count, film.count, glow.count]).toEqual([at.count, at.count, at.count]);
+    let painted = 0, filmed = 0, lit = 0;
+    for (let i = 0; i < at.count; i++) {
+      expect(wrapAt.getZ(i)).toBeCloseTo(-at.getZ(i), 4);
+      expect(wrapAt.getX(i)).toBeCloseTo(-at.getX(i), 4);
+      if (film.getX(i) === 1) painted++; else if (film.getX(i) > 0) filmed++;
+      if (glow.getX(i) > 0) lit++;
+    }
+    expect(Math.min(painted, filmed, lit)).toBeGreaterThan(50);
+    // The cars have no painting to carry.
+    expect(flattenCar(CAR_MODELS.taxi.build()).getAttribute('film')).toBeUndefined();
+  });
 });
