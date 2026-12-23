@@ -28,6 +28,8 @@ export interface Thing {
   c3?: string;
   /** Its length (metres), where that varies. */
   len?: number;
+  /** How deep a shed is. */
+  wide?: number;
   /** A building's outline on the map, its walls' height and its roof's rise. */
   ring?: FlatPoints;
   h?: number;
@@ -41,6 +43,9 @@ const WHITE = '#f1ece0', CREAM = '#efe3c6', IRON = '#34363b', STEEL = '#a7adb2';
 
 const post = (part: Part, x: number, z: number, y0: number, y1: number, thick: number, c: string, round = true) => part.add(
   round ? new THREE.CylinderGeometry(thick / 2, thick / 2, y1 - y0, 8).translate(x, (y0 + y1) / 2, z) : box(thick, y1 - y0, thick, x, y0, z), c);
+
+/** A shade darker, for every other rib or course of a roof. */
+const darker = (c: string) => new THREE.Color(c).multiplyScalar(0.92).getStyle();
 
 /** A straight bar between two points. */
 function bar(part: Part, a: readonly number[], b: readonly number[], thick: number, c: string, round = true): void {
@@ -496,6 +501,233 @@ function boulder({ x, z, len = 0.9, c = '#8d877d' }: Thing): Part {
   return part;
 }
 
+/** A ball field's dugout: a low shed open to the field (+z) behind chain-link, its sheet-metal roof sloping to the back, a bench inside. */
+function dugout({ len = 7, c = '#8d7fa0', c2 = '#b9b2a6' }: Thing): Part {
+  const part = new Part(), half = len / 2;
+  part.add(box(len, 0.35, 2.3, 0, -0.25, 0), '#c9c4ba');
+  part.add(box(len, 2.05, 0.14, 0, 0, -1.05), c2);
+  for (const x of [-half + 0.07, half - 0.07]) part.add(box(0.14, 2.05, 1.3, x, 0, -0.4), c2);
+  for (let k = 0; k <= 3; k++) post(part, -half + 0.07 + (k * (len - 0.14)) / 3, 1.05, 0, 2.4, 0.08, STEEL);
+  for (const y of [0.15, 1.15]) bar(part, [-half, y, 1.05], [half, y, 1.05], 0.045, STEEL);
+  const ribs = Math.round(len / 0.6);
+  for (let k = 0; k < ribs; k++) part.add(new THREE.BoxGeometry(len / ribs, 0.09, 2.9).rotateX(-0.13).translate(-half + ((k + 0.5) * len) / ribs, 2.3, 0), k % 2 ? c : darker(c));
+  part.add(box(len - 0.8, 0.08, 0.4, 0, 0.42, -0.7), '#a88a63');
+  return part;
+}
+
+/** Aluminium bleachers climbing away from the field (+z is the front), with rails round the back of taller ones. `h` is how many rows. */
+function bleachers({ len = 6, h: rows = 4 }: Thing): Part {
+  const part = new Part(), half = len / 2, back = -(rows - 1) * 0.7;
+  for (let k = 0; k < rows; k++) {
+    const y = 0.42 + k * 0.22, z = -k * 0.7;
+    part.add(box(len, 0.05, 0.28, 0, y, z), '#d3d6d8');
+    if (k) part.add(box(len, 0.04, 0.26, 0, y - 0.3, z + 0.32), '#b9bdc0');
+  }
+  for (let k = 0; k <= 3; k++) {
+    const x = -half + 0.3 + (k * (len - 0.6)) / 3;
+    bar(part, [x, 0.05, 0.2], [x, 0.05, back - 0.15], 0.06, STEEL);
+    bar(part, [x, 0.36, 0], [x, 0.36 + (rows - 1) * 0.22, back], 0.05, STEEL);
+    for (let j = 0; j < rows; j++) bar(part, [x, 0, -j * 0.7], [x, 0.4 + j * 0.22, -j * 0.7], 0.05, STEEL);
+  }
+  if (rows > 3) {
+    const top = 0.4 + (rows - 1) * 0.22;
+    for (let k = 0; k <= 3; k++) post(part, -half + (k * len) / 3, back - 0.25, 0, top + 0.95, 0.05, STEEL);
+    for (const y of [top + 0.45, top + 0.95]) {
+      bar(part, [-half, y, back - 0.25], [half, y, back - 0.25], 0.045, STEEL);
+      for (const x of [-half, half]) bar(part, [x, y, back - 0.25], [x, y - 0.45, back + 1.1], 0.045, STEEL);
+    }
+  }
+  return part;
+}
+
+/** A ball field's floodlights: a tall pole with two rows of lamps facing the field (+z). */
+function fieldLight({ h = 17 }: Thing): Part {
+  const part = new Part();
+  part.add(new THREE.CylinderGeometry(0.11, 0.2, h + 0.3, 8).translate(0, h / 2 - 0.3, 0), '#8a7a66');
+  for (const y of [h - 0.9, h - 0.15]) {
+    part.add(box(2.7, 0.1, 0.1, 0, y, 0.12), STEEL);
+    for (const x of [-1.1, 0, 1.1]) part.add(new THREE.CylinderGeometry(0.34, 0.2, 0.42, 9).rotateX(Math.PI / 2 + 0.5).translate(x, y + 0.02, 0.42), '#dfe3e6');
+  }
+  return part;
+}
+
+/** The mesh hood leaning in over home plate from the top of a backstop `len` wide and `h` high (the field is at +z): pipes, with wires between, and boards along the foot. */
+function backstopHood({ len = 6, h = 3.4 }: Thing): Part {
+  const part = new Part(), half = len / 2;
+  const at = (t: number, up: number) => [-half + t * len, h + 1.7 * up, 1.9 * up];
+  for (let k = 0; k <= 3; k++) {
+    post(part, -half + (k * len) / 3, 0, 0, h, 0.09, STEEL);
+    bar(part, at(k / 3, 0), at(k / 3, 1), 0.07, STEEL);
+  }
+  for (const up of [0, 1]) bar(part, at(0, up), at(1, up), 0.07, STEEL);
+  for (let k = 1; k < 20; k++) bar(part, at(k / 20, 0), at(k / 20, 1), 0.014, STEEL, false);
+  for (let k = 1; k < 8; k++) bar(part, at(0, k / 8), at(1, k / 8), 0.014, STEEL, false);
+  part.add(box(len, 0.75, 0.06, 0, 0, 0.06), '#5b5f60');
+  return part;
+}
+
+/** A field's name on a navy board between two of its backstop's posts, read from either side. */
+function fieldSign({ text = [''], len = 4, h = 2.8, c = '#26375f' }: Thing): Part {
+  const part = new Part();
+  for (const x of [-len / 2, len / 2]) post(part, x, 0, 0, h + 0.7, 0.1, STEEL);
+  for (const turn of [0, Math.PI]) {
+    part.add(box(len, 0.55, 0.05, 0, h, 0.03).rotateY(turn), c);
+    part.add(letters(text[0], 0.27, len - 0.4).translate(0, h + 0.28, 0.075).rotateY(turn), WHITE);
+  }
+  return part;
+}
+
+/** A plain shed or restroom `len` long (along x) and `wide` deep, with a ribbed gable roof and doors in the front (+z). */
+function gableShed({ len = 5, wide = 4, h = 2.6, rise = 1, c = '#8d7fa0', c2 = '#cfc6b4', c3 = '#7a7468' }: Thing): Part {
+  const part = new Part(), half = wide / 2 + 0.35, slope = Math.atan2(rise, half), run = Math.hypot(rise, half);
+  part.add(box(len, h + 0.5, wide, 0, -0.5, 0), c2);
+  part.add(box(len + 0.08, 0.6, wide + 0.08, 0, -0.5, 0), '#a9a297');
+  const ribs = Math.max(4, Math.round(len / 0.8)), long = len + 0.7;
+  for (const side of [-1, 1]) {
+    const end = new THREE.BufferGeometry(), x = (side * len) / 2;
+    end.setAttribute('position', new THREE.Float32BufferAttribute([x, h, -wide / 2, x, h, wide / 2, x, h + rise, 0], 3));
+    part.add(end, c2);
+    for (let k = 0; k < ribs; k++) part.add(new THREE.BoxGeometry(long / ribs, 0.09, run).translate(0, 0, run / 2).rotateX(slope).rotateY(side > 0 ? 0 : Math.PI).translate(-long / 2 + ((k + 0.5) * long) / ribs, h + rise, 0), k % 2 ? c : darker(c));
+  }
+  const [doors, width] = len > 12 ? [[-len / 3, 0, len / 3], 2.4] : [[-len / 5, len / 5], 0.95];
+  for (const x of doors) part.add(box(width, 2.05, 0.1, x, 0, wide / 2 + 0.02), c3);
+  return part;
+}
+
+/** An eight-sided roof on posts, open all round. */
+function canopy({ len = 6, c = '#2f5f9e', h = 2.7 }: Thing): Part {
+  const part = new Part(), r = len / 2;
+  for (let k = 0; k < 8; k++) { const [x, z] = corner8(r - 0.45, k); post(part, x, z, -0.2, h, 0.14, '#6f6a62', false); }
+  part.add(drum(r, r, h - 0.02, h + 0.2), '#e6e1d4');
+  for (let k = 0; k < 6; k++) part.add(drum((r + 0.25) * (1 - k / 6), (r + 0.25) * (1 - (k + 1) / 6), h + 0.2 + k * 0.24, h + 0.2 + (k + 1) * 0.24), k % 2 ? c : darker(c));
+  return part;
+}
+
+/** A tennis or pickleball net across a court (along x). */
+function courtNet({ len = 11.9 }: Thing): Part {
+  const part = new Part(), half = len / 2;
+  for (const x of [-half, half]) post(part, x, 0, 0, 1.08, 0.08, '#3d4a42');
+  bar(part, [-half, 1, 0], [half, 1, 0], 0.07, WHITE, false);
+  for (let y = 0.12; y < 0.95; y += 0.16) bar(part, [-half, y, 0], [half, y, 0], 0.014, IRON, false);
+  for (let x = -half + 0.3; x < half; x += 0.3) part.add(box(0.012, 0.95, 0.012, x, 0.04, 0), IRON);
+  return part;
+}
+
+/** A tall play tower with a tube of a slide winding down its front (+z), a straight slide each side, ladders and an arched top. */
+function spiralTower({ c = '#56b4e0', c2 = '#5b3f86' }: Thing): Part {
+  const part = new Part(), decks: [number, number][] = [[-1.55, 1.3], [0, 2], [1.55, 1.3]];
+  for (const [x, deck] of decks) {
+    playTower(part, x, 0, deck, c2, null);
+    for (const a of [-0.75, 0.75]) for (const b of [-0.75, 0.75]) post(part, x + a, b, deck + 1, deck + 1.75, 0.13, c2, false);
+    for (let k = -3; k <= 3; k++) part.add(box(0.07, 1, 0.05, x + k * 0.2, deck + 0.05, -0.75), c2);
+  }
+  part.add(new THREE.CylinderGeometry(0.85, 0.85, 1.6, 10, 1, true, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2).translate(0, 3.65, 0), c);
+  // The winding slide: short sloping treads round a post, one turn and a quarter.
+  const steps = 20;
+  post(part, 0, 1.75, 0, 2.7, 0.14, c2);
+  for (let k = 0; k < steps; k++) {
+    const turn = Math.PI + (k / steps) * Math.PI * 2.5, y = 2 - (1.75 * k) / steps;
+    part.add(new THREE.BoxGeometry(0.85, 0.07, 0.62).rotateZ(0.12).translate(0.72, y, 0).rotateY(turn - Math.PI / 2).translate(0, 0, 1.75), c);
+    part.add(new THREE.BoxGeometry(0.08, 0.38, 0.62).translate(1.14, y + 0.17, 0).rotateY(turn - Math.PI / 2).translate(0, 0, 1.75), c);
+  }
+  for (const side of [-1, 1]) {
+    const slope = new Part();
+    slide(slope, 0, 0, 1.3, c);
+    part.add(slope.finish(0).rotateY((side * Math.PI) / 2).translate(side * 2.3, 0, 0), c);
+    for (let k = 1; k < 6; k++) bar(part, [side * 1.2, k * 0.24, -1.35 + k * 0.1], [side * 1.9, k * 0.24, -1.35 + k * 0.1], 0.05, c2);
+    for (const x of [1.2, 1.9]) bar(part, [side * x, 0, -1.45], [side * x, 2.2, -0.7], 0.06, c2);
+  }
+  return part;
+}
+
+/** A picnic shelter with a roof sloping down from a high front (+z), `len` along x and `wide` deep, on heavy posts over a slab, its tables under it. */
+function openShelter({ len = 8, wide = 6, h = 2.3, rise = 1.3, c = '#6b5a4a', c2 = '#5a4a40', c3 = '#7b3328' }: Thing): Part {
+  const part = new Part(), run = wide + 1.2, tilt = Math.atan2(rise, wide), middle = h + rise / 2 + 0.3, ribs = Math.round(len / 0.55), long = len + 1;
+  part.add(box(len, 0.4, wide, 0, -0.32, 0), '#cbc4b6');
+  for (let k = 0; k < ribs; k++) part.add(new THREE.BoxGeometry(long / ribs, 0.14, run / Math.cos(tilt)).rotateX(-tilt).translate(-long / 2 + ((k + 0.5) * long) / ribs, middle, 0), k % 2 ? c : darker(c));
+  // A deep board all round the roof's edge.
+  for (const side of [-1, 1]) {
+    part.add(new THREE.BoxGeometry(0.12, 0.42, run / Math.cos(tilt)).rotateX(-tilt).translate((side * long) / 2, middle - 0.1, 0), darker(c));
+    part.add(box(long, 0.42, 0.12, 0, middle - 0.3 + (side * rise * run) / wide / 2, (side * run) / 2), darker(c));
+  }
+  for (let k = 0; k <= 2; k++) for (const side of [-1, 1]) post(part, -len / 2 + 0.5 + (k * (len - 1)) / 2, side * (wide / 2 - 0.4), -0.4, middle + side * rise * 0.42 - 0.1, 0.32, c2);
+  for (let k = 0; k < Math.floor(len / 3.4); k++) for (const z of [-wide / 4, wide / 4]) {
+    const x = (k + 0.5 - Math.floor(len / 3.4) / 2) * 3.2;
+    part.add(box(1.8, 0.08, 0.75, x, 0.78, z), c3);
+    for (const s of [-0.68, 0.68]) part.add(box(1.8, 0.07, 0.3, x, 0.5, z + s), c3);
+    for (const s of [-0.6, 0.6]) part.add(box(0.12, 0.72, 1.3, x + s, 0.08, z), darker(c3));
+  }
+  return part;
+}
+
+/** A small flat-roofed park building behind a deep band of wooden shingles: white walls, piers of rounded stone at its corners, and coloured doors in the front (+z). */
+function shingledBlock({ len = 5.4, wide = 9, h = 2.4, c = '#7d6553', c2 = '#3f9d92' }: Thing): Part {
+  const part = new Part(), band = 1.35, rows = 4;
+  part.add(box(len, h + 0.6, wide, 0, -0.5, 0), WHITE);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) for (let k = 0; k < 7; k++) for (let j = 0; j < 2; j++) part.add(new THREE.DodecahedronGeometry(0.29, 0).scale(1, 0.72, 1).rotateY(k * 1.7 + j).translate(x * (len / 2 - 0.08 - j * 0.42), 0.12 + k * 0.38, z * (wide / 2 - 0.02)), ['#8c8880', '#a39c90', '#77746f'][(k + j) % 3]);
+  for (let r = 0; r < rows; r++) {
+    const out = 0.62 - r * 0.09, y = h + (r * band) / rows, high = band / rows + 0.05;
+    for (const [long, deep, turn] of [[len + out * 2, wide / 2 + out, 0], [len + out * 2, wide / 2 + out, Math.PI], [wide + out * 2, len / 2 + out, Math.PI / 2], [wide + out * 2, len / 2 + out, -Math.PI / 2]]) {
+      const count = Math.round(long / 0.42);
+      for (let k = 0; k < count; k++) part.add(box(long / count, high - ((k * 7 + r) % 3) * 0.02, 0.09, -long / 2 + ((k + 0.5) * long) / count, y, deep).rotateY(turn), (k * 5 + r * 3) % 4 ? c : darker(c));
+    }
+  }
+  part.add(box(len + 0.9, 0.1, wide + 0.9, 0, h - 0.04, 0), '#5a4a40');
+  part.add(box(len + 0.4, 0.08, wide + 0.4, 0, h + band - 0.25, 0), '#6d665e');
+  for (const x of [-0.5, 0.5]) part.add(box(0.96, 2.05, 0.1, x, 0, wide / 2 + 0.02), c2);
+  return part;
+}
+
+/** A basketball hoop: a steel post leaning in over the court (+z), a white board, an orange ring and its net. */
+function hoop(): Part {
+  const part = new Part();
+  post(part, 0, -0.9, -0.2, 2.6, 0.16, STEEL);
+  bar(part, [0, 2.55, -0.9], [0, 3.35, 0], 0.13, STEEL);
+  part.add(box(1.8, 1.05, 0.06, 0, 2.9, 0.04), WHITE);
+  part.add(box(0.6, 0.45, 0.02, 0, 3.05, 0.08), '#c8452f');
+  part.add(new THREE.TorusGeometry(0.24, 0.025, 6, 14).rotateX(Math.PI / 2).translate(0, 3.05, 0.36), '#d9662b');
+  part.add(new THREE.CylinderGeometry(0.23, 0.15, 0.4, 10, 1, true).translate(0, 2.84, 0.36), '#e4e4de');
+  return part;
+}
+
+/** A cone of climbing ropes round a tall pole, over a ring to stand on that turns. */
+function ropeCone({ c = '#e0bd38', c2 = '#b8574c' }: Thing): Part {
+  const part = new Part(), high = 4.2, r = 1.75;
+  post(part, 0, 0, 0, high + 0.4, 0.17, c);
+  part.add(new THREE.TorusGeometry(r, 0.1, 7, 28).rotateX(Math.PI / 2).translate(0, 0.48, 0), c);
+  part.add(new THREE.RingGeometry(r - 0.45, r, 28).rotateX(-Math.PI / 2).translate(0, 0.5, 0), c2);
+  part.add(new THREE.TorusGeometry(0.62, 0.06, 6, 18).rotateX(Math.PI / 2).translate(0, 2.9, 0), c);
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * Math.PI * 2, b = ((k + 1) / 12) * Math.PI * 2;
+    bar(part, [Math.sin(a) * r, 0.5, Math.cos(a) * r], [Math.sin(a) * 0.1, high, Math.cos(a) * 0.1], 0.035, '#d8d2c4', false);
+    for (const y of [1, 1.5, 2, 2.5, 3.2]) { const q = r * (1 - (y - 0.5) / (high - 0.5)); bar(part, [Math.sin(a) * q, y, Math.cos(a) * q], [Math.sin(b) * q, y, Math.cos(b) * q], 0.03, '#d8d2c4', false); }
+  }
+  return part;
+}
+
+/** A little train engine to climb in: a round boiler in front (+z), a cab behind. */
+function playTrain({ c = '#e0b32e', c2 = '#2f62ad' }: Thing): Part {
+  const part = new Part();
+  part.add(box(1.1, 0.22, 3, 0, 0.4, 0), c2);
+  part.add(new THREE.CylinderGeometry(0.46, 0.46, 1.6, 12).rotateX(Math.PI / 2).translate(0, 1.02, 0.65), c);
+  part.add(new THREE.CylinderGeometry(0.5, 0.5, 0.12, 12).rotateX(Math.PI / 2).translate(0, 1.02, 1.45), c2);
+  part.add(new THREE.CylinderGeometry(0.16, 0.12, 0.5, 8).translate(0, 1.65, 1.05), c2);
+  for (const x of [-0.5, 0.5]) for (const z of [-1.35, -0.25]) post(part, x, z, 0.6, 1.95, 0.12, c2, false);
+  for (const x of [-0.52, 0.52]) part.add(box(0.07, 0.65, 1.1, x, 0.6, -0.8), c2);
+  part.add(box(1.35, 0.12, 1.5, 0, 1.92, -0.8), c2);
+  for (const x of [-0.6, 0.6]) for (const z of [-1, 0, 1]) part.add(new THREE.CylinderGeometry(0.32, 0.32, 0.1, 12).rotateZ(Math.PI / 2).translate(x, 0.32, z), c);
+  return part;
+}
+
+/** A roundabout: a low deck that turns, with looped rails to hold. */
+function roundabout({ c = '#b8322c', c2 = '#a7adb2' }: Thing): Part {
+  const part = new Part();
+  part.add(new THREE.CylinderGeometry(1.25, 1.25, 0.12, 18).translate(0, 0.3, 0), c);
+  part.add(new THREE.CylinderGeometry(0.3, 0.4, 0.26, 10).translate(0, 0.13, 0), IRON);
+  for (let k = 0; k < 6; k++) part.add(new THREE.TorusGeometry(0.42, 0.035, 6, 12, Math.PI).scale(1, 1.6, 1).translate(0.72, 0.36, 0).rotateY((k / 6) * Math.PI * 2), c2);
+  return part;
+}
+
 const ready = (shape: () => THREE.BufferGeometry) => (t: Thing) => { void t; return shape(); };
 
 /** How each kind is built, how tall it's painted (light at the top, cooler at the foot), and how wide it is to bump into. */
@@ -506,6 +738,10 @@ const THINGS = {
   stake: [stake, 0.4, 0.3], fort: [fort, 4, 3.4], archClimber: [archClimber, 4, 2.4], spinner: [spinner, 2.2, 0.5], pipeSwings: [pipeSwings, 3, 1.5],
   pavilion: [pavilion, 4, 0], wallSign: [wallSign, 1.4, 1.6],
   islet: [islet, 1, 0], discBasket: [discBasket, 1.8, 0.4], kiosk: [kiosk, 2.8, 0.9], zigzagShelter: [zigzagShelter, 4.6, 0], pipeTable: [pipeTable, 0.8, 1], boulder: [boulder, 0.8, 0.4],
+  dugout: [dugout, 2.6, 2.4], bleachers: [bleachers, 2, 2.2], fieldLight: [fieldLight, 0, 0.4], backstopHood: [backstopHood, 5, 0], fieldSign: [fieldSign, 0, 0],
+  gableShed: [gableShed, 4, 2.6], canopy: [canopy, 4.4, 0], courtNet: [courtNet, 1, 0],
+  spiralTower: [spiralTower, 4, 3], openShelter: [openShelter, 4, 0], shingledBlock: [shingledBlock, 3.8, 0], hoop: [hoop, 3.6, 0.5],
+  ropeCone: [ropeCone, 4.4, 1.8], playTrain: [playTrain, 2, 1.5], roundabout: [roundabout, 1, 1.3],
   bench: [ready(benchShape), 0, 0.8], table: [ready(() => tableShape(false)), 0, 1], purpleRider: [ready(() => riderShape('#7d4fa5')), 0, 0.6],
 } satisfies Record<string, [(t: Thing) => Part | THREE.BufferGeometry, number, number]>;
 export type ThingKind = keyof typeof THINGS;

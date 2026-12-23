@@ -4,6 +4,7 @@ import type { FlatPoints, MapData } from '../src/data';
 import { distanceToSegment } from '../src/lines';
 import { insideRing } from '../src/parkingLots';
 import { plantParkBed } from '../src/parkPlanting';
+import { ballField, racketCourt } from '../src/parkSports';
 import { clearOfParks, fixParks, levelParkPonds, type Park, PARKS, realPieces, trunkClearOfParks } from '../src/parks';
 import { reachOf, thingShape } from '../src/parkThings';
 import type { Terrain } from '../src/terrain';
@@ -19,11 +20,13 @@ describe('putting the map right for a park', () => {
     resurfaced: [{ at: [20, 20], s: 'g', w: 3 }],
     walks: [{ p: [0, 0, 9, 0], w: 2, s: 'c' }],
     ponds: [[100, 0, 110, 0, 110, 10, 100, 10]],
+    regrassed: [[400, 0]],
+    fences: [{ k: 'chain', p: [380, 0, 420, 0], cap: true }],
     playgrounds: [{ at: [200, 0], p: [195, -5, 205, -5, 205, 5], pieces: [{ kind: 'rider', x: 201, z: -3, heading: 0 }] }],
   };
   const map = small({
     buildings: [{ p: square(0, 0, 3), h: 4, k: 'yes' }, { p: square(30, 0, 3), h: 4, k: 'yes' }],
-    areas: [{ k: 'water', p: square(50, 0, 3) }, { k: 'park', p: square(50, 0, 30) }],
+    areas: [{ k: 'water', p: square(50, 0, 3) }, { k: 'park', p: square(50, 0, 30) }, { k: 'pitch', s: 'baseball', p: square(400, 0, 9) }, { k: 'pitch', s: 'tennis', p: square(450, 0, 9) }],
     roads: [{ k: 'path', w: 2, p: [5, 5, 9, 9] }, { k: 'path', w: 2, p: [20, 20, 25, 25] }, { k: 'minor', w: 7, p: [5, 5, 20, 20] }],
     playgrounds: [square(200, 0, 8), square(300, 0, 8)],
   });
@@ -41,6 +44,13 @@ describe('putting the map right for a park', () => {
     const [pond] = map.areas.filter((a) => a.k === 'water');
     expect(pond.p.slice(-2)).toEqual([100, 0]);
     expect(map.roads.find((r) => r.k === 'path' && r.p[0] === 20)).toMatchObject({ s: 'g', w: 3 });
+  });
+
+  it('takes the painted lines off only the fields laid out here, and fences are not planted as bushes', () => {
+    expect(map.areas.filter((a) => a.k === 'pitch').map((a) => a.s)).toEqual(['grass', 'tennis']);
+    expect(map.barriers).toHaveLength(1);
+    expect(clearOfParks([park])(390, 0.5, 0.3)).toBe(false);
+    expect(clearOfParks([park])(390, 4, 0.3)).toBe(true);
   });
 
   it('swaps in the real play equipment, and leaves other playgrounds alone', () => {
@@ -64,6 +74,24 @@ describe('putting the map right for a park', () => {
   });
 });
 
+describe('ball fields and courts', () => {
+  const middle = (p: FlatPoints) => [0, 1].map((k) => p.filter((_, i) => i % 2 === k).reduce((a, b) => a + b, 0) / (p.length / 2));
+
+  it('stand the bases in a square between home and second', () => {
+    const [home, first, third, second] = ballField({ home: [10, 20], second: [10, -6], dirt: [square(10, 8, 15)], foul: 60 }).slice(-4).map(({ p }) => middle(p));
+    for (const [[x, z], [wx, wz]] of [[home, [10, 20]], [first, [23, 7]], [third, [-3, 7]], [second, [10, -6]]]) {
+      expect(x).toBeCloseTo(wx);
+      expect(z).toBeCloseTo(wz);
+    }
+  });
+
+  it('lay courts at their real size, and only lines for one painted over another', () => {
+    const [court] = racketCourt('tennis', 0, 0, 0, 1);
+    expect(Math.max(...court.p.filter((_, i) => i % 2 === 1))).toBeCloseTo(11.885);
+    expect(racketCourt('pickleball', 0, 0, 1, 0, null).every((q) => q.s === 'chalk')).toBe(true);
+  });
+});
+
 describe('the parks', () => {
   it('name things the map really has, so a fresh map that moves them is noticed', () => {
     for (const park of PARKS) {
@@ -71,6 +99,7 @@ describe('the parks', () => {
       for (const [x, z] of park.without?.buildings ?? []) expect(map.buildings.some((b) => insideRing(x, z, b.p)), `${park.name} building ${x},${z}`).toBe(true);
       for (const { k, at } of park.without?.areas ?? []) expect(map.areas.some((a) => a.k === k && insideRing(at[0], at[1], a.p)), `${park.name} ${k} ${at}`).toBe(true);
       for (const [x, z] of [...(park.without?.walks ?? []), ...(park.resurfaced ?? []).map((r) => r.at)]) expect(map.roads.filter((r) => r.k === 'path' && has(r.p, x, z)), `${park.name} walk ${x},${z}`).not.toHaveLength(0);
+      for (const [x, z] of park.regrassed ?? []) expect(map.areas.some((a) => a.k === 'pitch' && insideRing(x, z, a.p)), `${park.name} pitch ${x},${z}`).toBe(true);
       for (const { at } of park.playgrounds ?? []) expect((map.playgrounds ?? []).some((p) => insideRing(at[0], at[1], p)), `${park.name} playground ${at}`).toBe(true);
     }
   });
