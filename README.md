@@ -63,7 +63,7 @@ as an app that opens without a connection.
   Press **🏁 Time trial** for one lap of a downtown loop (Main, Pine, McKenzie, High, Paradise and Grand) against the clock: a 3-2-1 countdown on the start line, then through eight gates in order, following the arrow.
   At each gate you see your time and how far ahead or behind your best you are, and each car keeps its own best lap.
   When the clock runs out, press Drive again; your best round is remembered on that device.
-  It has sound, made in the browser; mute it with the 🔊 button or M. It's the groundwork for a driving game (see `docs/decisions/0003-driving-game-groundwork.md`).
+  It has sound, made in the browser; mute it with the speaker button or M. It's the groundwork for a driving game (see `docs/decisions/0003-driving-game-groundwork.md`).
 - **Route lines:** the **Route lines** button at the start of the route buttons hides the coloured bus route lines (or press B). Buses and stops stay, and tapping a route's button still shows that one route's line. The map remembers the choice on that device.
 - **Screen readers:** the first control on the page skips to a list of every stop and its next buses.
 - **Install:** "Install app" in Chrome or Edge, or "Add to Home Screen" on a phone. After one
@@ -71,6 +71,7 @@ as an app that opens without a connection.
 - **Look:** a storybook version of Pullman: golden light, a painted sky with a warm haze at the horizon, and soft brush strokes on the buildings, trees, traffic and people. New models follow the [storybook style guide](docs/storybook-style.md) (see `docs/decisions/0010-storybook-look.md`).
   The menus match the town: cards are little lamplit houses, buttons are painted planks, signs are timber, and the start screen opens on the town at night (see `docs/decisions/0182-storybook-menus.md`).
   The marks on the map match too: arrival times ride over the buses on wooden tags painted in the route's colour, saved stops wear a carved gold star, and a building you tap lights up as if by lantern.
+  The little icons in the menus, the driving game and the clock (cars, passengers, weather, bells and the rest) are painted to match, one set of 48 made for this map.
   Soft painted clouds drift slowly across the sky: a few on a clear day, more as Pullman's real sky clouds over, pink at dusk and dim blue-grey at night (invented shapes, not the real clouds; see `docs/decisions/0187-painted-clouds.md`).
   The houses on Pioneer Hill (east of Grand Avenue, south of Main Street, up to Bishop Boulevard) Sunnyside Hill (west of Grand Avenue, south of West Main Street and Old Wawawai Road), College Hill (between downtown and the WSU campus, Greek houses included) Military Hill (north of Davis Way, west of North Grand Avenue) West Pullman (the newer streets on the west side of town, either side of Davis Way and Old Wawawai Road) the houses north of College Hill (Valley Road, Upper and Lower Drive, and Skyview Drive off Terre View) and the homes beyond Bishop Boulevard (Johnson Road, Bleasner Drive and Old Moscow Road) are storybook houses built by the map from their real outlines: painted siding and shingle roofs, deep eaves, framed windows that light up at night, a front door facing the street, and shutters or a chimney on some (see `docs/decisions/0012-storybook-houses-built-in-code.md`).
   Their roofs are laid with chunky, round-ended tiles you can pick out from the map, each its own shade, with caps along the ridge and a little moss (see `docs/decisions/0175-roof-tiles.md`).
@@ -410,6 +411,7 @@ src/            The map (runs in the browser)
   keyboardMap.ts  Keyboard controls
   startScreen.ts  The start screen: Live map or Driving game
   style.css       How the menus, cards and popups look (ui/ holds their pictures, drawn by tools/menu-art/; see docs/decisions/0182-storybook-menus.md)
+  icons.ts        The small painted icons: which symbol in the words each one stands in for
   myStops.ts      "My stops": saved stops, kept in this browser only
   busAlertWatcher.ts, transit/busAlert.ts   "Tell me when it's close" bus alerts
   weather.ts, weatherEffects.ts   Live weather: reading it, and rain, snow, fog and clouds on the map

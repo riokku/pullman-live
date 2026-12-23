@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { setIconText } from '../icons';
 
 /** A bubble stays up this long (seconds), plus a little more for a long line... */
 const SHOWN_FOR = 2.6;
@@ -7,8 +8,8 @@ const PER_WORD = 0.12;
 const FADE = 0.35;
 
 /**
- * A comic-style speech bubble over something in the 3D world: an emoji and a
- * line of words, kept over its spot on screen as the camera moves, then faded
+ * A comic-style speech bubble over something in the 3D world: a small face or
+ * icon and a line of words, kept over its spot on screen as the camera moves, then faded
  * away. Drive mode has two: one over your car for the passenger, one over
  * whoever's out walking and calling to you.
  */
@@ -40,9 +41,9 @@ export class SpeechBubble {
     return this.element.hidden ? '' : this.words.textContent ?? '';
   }
 
-  /** Pops up `line` with `emoji` at `now` (seconds), over the world point (x, y, z). */
+  /** Pops up `line` with the icon for `emoji` at `now` (seconds), over the world point (x, y, z). */
   say(emoji: string, line: string, now: number, x: number, y: number, z: number): void {
-    this.face.textContent = emoji;
+    setIconText(this.face, emoji);
     this.words.textContent = line;
     this.spot.set(x, y, z);
     this.shownFor = SHOWN_FOR + PER_WORD * line.split(/\s+/).length;

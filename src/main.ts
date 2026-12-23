@@ -106,6 +106,7 @@ import { addSiteFixes, buildSiteFixes, siteAisles } from './siteFixes';
 import { DriveMode } from './drive/driveMode';
 import { surfaceFor } from './drive/roadSurface';
 import { BusAlertWatcher } from './busAlertWatcher';
+import { paintIcons } from './icons';
 import { RoadIndex } from './drive/roads';
 import { BuildingIndex, vehicleCircles } from './drive/obstacles';
 import type { VehicleCircle } from './drive/traffic';
@@ -747,6 +748,7 @@ async function start(): Promise<void> {
   document.getElementById('list-button')!.addEventListener('click', openArrivals);
   // "My stops" shows up once a stop has been saved.
   const myStopsButton = document.getElementById('my-stops-button') as HTMLButtonElement;
+  paintIcons(myStopsButton);
   const showMyStopsButton = () => {
     myStopsButton.hidden = hud.myStops.saved.length === 0;
     const ids = new Set(hud.myStops.saved);

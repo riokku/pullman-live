@@ -1,4 +1,5 @@
 import type { DayNight } from './dayNight';
+import { setIconText } from './icons';
 import { SEASONS, type Season, seasonFor, type Seasons } from './seasons';
 import { fahrenheit, weatherLine, weatherSymbol } from './weather';
 import { WEATHER_CHOICES, type WeatherChoice, type WeatherEffects } from './weatherEffects';
@@ -62,7 +63,7 @@ export class TimeControl {
       seasonRow.append(b);
     }
     this.snowButton.type = 'button';
-    this.snowButton.textContent = '❄ Snow';
+    setIconText(this.snowButton, '❄ Snow');
     this.snowButton.addEventListener('click', () => { this.seasons.snow = !this.seasons.snow; this.applySeason(); });
     seasonRow.append(this.snowButton);
     const weatherLabel = document.createElement('p');
@@ -146,7 +147,7 @@ export class TimeControl {
     const icon = weatherSymbol(this.weather.look, night);
     const temperature = choice === 'live' && live?.temperatureC != null ? `${fahrenheit(live.temperatureC)}° · ` : '';
     const previewing = !!this.dayNight.override || choice !== 'live';
-    this.pill.textContent = `${icon} ${temperature}${TIME_FORMAT.format(time).toLowerCase()}${previewing ? ' (preview)' : ''}`;
+    setIconText(this.pill, `${icon} ${temperature}${TIME_FORMAT.format(time).toLowerCase()}${previewing ? ' (preview)' : ''}`);
     this.pill.classList.toggle('previewing', previewing);
     this.pill.title = live && choice === 'live' ? `Time and weather in Pullman: ${weatherLine(live)}` : 'Time of day in Pullman';
     this.nowButton.hidden = !previewing;

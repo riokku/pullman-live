@@ -10,6 +10,7 @@ import { loadCarModel } from '../../src/drive/carModels.ts';
 import { SHEET_GRID, SHEET_GUTTER, SHEET_SIZE, SWATCHES } from '../../src/paintedSheet.ts';
 import { PLACE_CATEGORIES } from '../../src/palette.ts';
 import { buildBus } from '../../src/transit/busModel.ts';
+import { iconSheet } from './icons.mjs';
 
 /** Drawn at twice their size on the page, so they stay sharp on phones. */
 const SHARP = 2;
@@ -345,6 +346,8 @@ const pieces = {
   // The signs over the map's shops (src/places.ts), side by side.
   'shop-signs': () => draw(120 * EMBLEMS.length, 176, () => EMBLEMS.forEach((emblem, i) => shopSign(60 + i * 120, PLACE_CATEGORIES[i].colour, emblem)), 1.1),
   ...Object.fromEntries(Object.entries(planks).map(([name, material]) => [`plank-${name}`, () => draw(200, 44, () => plank(200, 44, material), 0.9)])),
+  // The small icons in the words and buttons, all on one sheet.
+  icons: async () => iconSheet(),
 };
 
 const art = {};
