@@ -53,9 +53,10 @@ export class RibbonBuilder {
   /**
    * A round patch of the same surface (a dead-end street's bulb), hugging the ground like a strip.
    * Its points carry, as a strip's do, a place along (here: along the street it ends, `dx`, `dz`)
-   * and across (here: out from the middle, 0 to 1 at the rim, so its edge darkens like a gutter).
+   * and across (here: out from the middle, 0 to 1 at the rim, so its edge darkens like a gutter,
+   * unless `gutter` is false: a patch in the middle of a junction has none).
    */
-  addDisc(x: number, z: number, radius: number, dx: number, dz: number, colour: THREE.Color, lift: number): void {
+  addDisc(x: number, z: number, radius: number, dx: number, dz: number, colour: THREE.Color, lift: number, gutter = true): void {
     const disc = discOnGround(this.terrain, x, z, radius);
     const start = this.positions.length / 3;
     this.strips++;
@@ -64,7 +65,7 @@ export class RibbonBuilder {
       this.positions.push(disc.xs[v], disc.ys[v] + lift, disc.zs[v]);
       this.colours.push(colour.r, colour.g, colour.b);
       const ox = disc.xs[v] - x, oz = disc.zs[v] - z;
-      this.along.push(-(ox * dx + oz * dz), Math.hypot(ox, oz) / radius, seed);
+      this.along.push(-(ox * dx + oz * dz), gutter ? Math.hypot(ox, oz) / radius : 0, seed);
       this.ends.push(0);
     }
     for (const t of disc.triangles) this.indices.push(start + t);
@@ -182,10 +183,18 @@ function stripShape(line: number[], width: number, rows: number, heightAt: (x: n
   for (let i = 0; i < n - 1; i++) {
     for (let r = 0; r < rows - 1; r++) {
       const a = i * rows + r, b = a + 1, c = a + rows, d = c + 1;
-      strip.triangles.push(a, b, c, b, d, c);
+      // (On the inside of a sharp bend the strip folds back over itself. Those triangles face down, so
+      // they'd never be seen, but they'd darken the ones beside them that share their corners.)
+      if (facesUp(strip, a, b, c)) strip.triangles.push(a, b, c);
+      if (facesUp(strip, b, d, c)) strip.triangles.push(b, d, c);
     }
   }
   return strip;
+}
+
+/** Whether a triangle's top is its front, going by its corners' order. */
+function facesUp({ xs, zs }: Strip, a: number, b: number, c: number): boolean {
+  return (xs[b] - xs[a]) * (zs[c] - zs[a]) - (zs[b] - zs[a]) * (xs[c] - xs[a]) < 0;
 }
 
 /**
