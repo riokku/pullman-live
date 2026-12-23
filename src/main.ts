@@ -37,6 +37,7 @@ import { buildLampPosts, lampPlaces, ownLamps } from './lampPosts';
 import { buildDowntownSidewalks, sidewalkStretches } from './downtownSidewalks';
 import { buildSideStreetSidewalks } from './sideStreetSidewalks';
 import { buildBulbOuts, bulbOutPlaces } from './bulbOuts';
+import { lightBehindCorner, signalBehindCorner, townCorners } from './townCorners';
 import { buildSouthBeds, plantingStripPlaces, southBedPlaces } from './plantingStrips';
 import { buildPinePlaza } from './pinePlaza';
 import { buildHighStreetPlaza } from './highStreetPlaza';
@@ -45,6 +46,7 @@ import { buildBikeRacks, hoopPlaces, mappedHoops } from './bikeRacks';
 import { binPlaces, buildLitterBins } from './litterBins';
 import { treeKind, treeSetting } from './treeKinds';
 import { loadTreeModels } from './treeModels';
+import { stopsBehindCurbs } from './transit/stopCurbs';
 import { buildStopShapes } from './transit/stopKit';
 import { loadBusModel } from './transit/busModel';
 import { paintWrap } from './transit/busWrap';
@@ -69,7 +71,7 @@ import { walkMinutes } from './transit/catchBus';
 import { ShareLinks } from './share';
 import { Tour } from './tour';
 import { buildStreetLights, DayNight } from './dayNight';
-import { DOOR_POOL, GLOBE_POOL, LampLight, paintLight, STREET_POOL } from './lampLight';
+import { DOOR_POOL, FLOOD_POOL, GLOBE_POOL, LampLight, paintLight, STREET_POOL } from './lampLight';
 import { inNewerNeighbourhood, type StreetAges } from './streetAges';
 import { buildStreetLightPoles, streetLightPlaces, trunksOf } from './streetLightPoles';
 import { signalPoles, TrafficLights } from './trafficLights';
@@ -115,7 +117,7 @@ import { buildCampusGrounds, campusCircles, campusGlobes, campusTrees, campusWal
 import { buildCampusPaving, onCampusPaving, pathsOffPaving } from './campusPaving';
 import { addSiteFixes, buildSiteFixes, bushesOffSpaces, campusPlaces, dropFalseTrees, lawnPaint, plantedIslands, siteAisles, siteCurbLines, SITE_FIXES, siteIslands, treesOffNewRoofs, treesOntoIslands } from './siteFixes';
 import { buildBedGrass, plantLotBeds } from './lotBeds';
-import { buildParks, clearOfParks, fixParks, levelParkPonds, parkCircles, PARKS, realPieces, trunkClearOfParks } from './parks';
+import { buildParks, clearOfParks, fixParks, levelParkPonds, parkCircles, parkFloodlights, PARKS, realPieces, trunkClearOfParks } from './parks';
 import { busRouteFrom, onBusRoute } from './drive/busRun';
 import { DriveMode } from './drive/driveMode';
 import { surfaceFor } from './drive/roadSurface';
@@ -254,7 +256,8 @@ async function start(): Promise<void> {
   lay(sideWalks);
   // The bulb-outs at downtown Main's corners: brick, a planting bed, and stripes on the street beside them.
   // With them, east of Pine, the long planted strip out in the north parking lane.
-  const bulbOuts = buildBulbOuts([...bulbOutPlaces(map.roads, map.buildings), ...plantingStripPlaces(map.roads)], groundAt, renderer.capabilities.getMaxAnisotropy());
+  const bulbOutSpots = [...bulbOutPlaces(map.roads, map.buildings), ...plantingStripPlaces(map.roads)];
+  const bulbOuts = buildBulbOuts(bulbOutSpots, groundAt, renderer.capabilities.getMaxAnisotropy());
   bulbOuts.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; o.castShadow = QUALITY.sunShadows && o.name === 'bulb-out-beds'; });
   lay(bulbOuts);
   // East of Pine, raised planting beds along the south curb.
@@ -269,6 +272,12 @@ async function start(): Promise<void> {
   const highStreetPlaza = buildHighStreetPlaza(groundAt, renderer.capabilities.getMaxAnisotropy());
   highStreetPlaza.receiveShadow = QUALITY.sunShadows;
   lay(highStreetPlaza);
+  // The street corners' curves, kept off the buildings, trees and everything standing downtown.
+  const { corners } = townCorners(map, sides, bulbs, bulbOutSpots, [...trunksOf(treeData.trees), ...streetTrees, ...lampSpots, ...benchSpots, ...hoopSpots, ...binSpots]);
+  // The bus stop signs that stand in the street, or right on its edge, go back behind the curb.
+  stopsBehindCurbs(transit, map.roads, corners);
+  /** Something beside a street, stepped back behind the curb where it would stand on a rounded corner. */
+  const behindCorner = <T extends { x: number; z: number }>(spot: T): T => corners.stepBack(spot, 0.75);
   const terrainMesh = terrain.buildMesh(ground.texture(renderer.capabilities.getMaxAnisotropy()));
   const countryside = terrain.buildApron(PALETTE.countryside);
   scene.add(terrainMesh, countryside);
@@ -289,22 +298,22 @@ async function start(): Promise<void> {
   dogParksAndBenches.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
   scene.add(dogParksAndBenches);
   const onPoolDeck = poolTest(pools);
-  const hydrants = hydrantSpots(map);
+  const hydrants = hydrantSpots(map).map(behindCorner);
   const picnicTables = tableSpots(map);
   const firePits = firePitsOf(map);
   const picnicSpots = picnicCircles(picnicTables, firePits);
-  const postBoxes = postBoxSpots(map);
+  const postBoxes = postBoxSpots(map).map(behindCorner);
   const art = artSpots(map);
   const artRings = artCircles(art);
   const clearOfArt = (x: number, z: number, r: number) => artRings.every((c) => Math.hypot(x - c.x, z - c.z) > c.r + r);
-  const stopSigns = stopSignSpots(map);
+  const stopSigns = stopSignSpots(map).map(behindCorner);
   const clearOfHydrantsAndBoxes = clearOfStreetThings([...hydrants, ...postBoxes, ...stopSigns, ...hoopSpots]);
   // The gates, bollards and barriers OpenStreetMap marks on roads and paths, across the way they're on.
   const gates = buildGatesAndBollards(map, groundAt);
   const clearOfGates = clearOfBarriers(gates.circles);
   const clearOfParkThings = clearOfParks();
   const bushes = plantBushes(bushSpots(bushData, (x, z) => terrain.heightAt(x, z))
-    .filter((b) => !inPlayground(b.x, b.z) && !onPoolDeck(b.x, b.z) && clearOfHydrantsAndBoxes(b.x, b.z, b.radius) && clearOfGates(b.x, b.z, b.radius) && clearOfParkThings(b.x, b.z, b.radius) && !inDogPark(b.x, b.z, map.dogParks ?? []) && [...fountainSpots, ...picnicSpots, ...dogParkAndBenchSpots].every((f) => Math.hypot(f.x - b.x, f.z - b.z) > f.r + b.radius + 0.3) && clearOfArt(b.x, b.z, b.radius)), ground, QUALITY.bushes, QUALITY.foliage);
+    .filter((b) => !corners.at(b.x, b.z, b.radius * 0.7) && !inPlayground(b.x, b.z) && !onPoolDeck(b.x, b.z) && clearOfHydrantsAndBoxes(b.x, b.z, b.radius) && clearOfGates(b.x, b.z, b.radius) && clearOfParkThings(b.x, b.z, b.radius) && !inDogPark(b.x, b.z, map.dogParks ?? []) && [...fountainSpots, ...picnicSpots, ...dogParkAndBenchSpots].every((f) => Math.hypot(f.x - b.x, f.z - b.z) > f.r + b.radius + 0.3) && clearOfArt(b.x, b.z, b.radius)), ground, QUALITY.bushes, QUALITY.foliage);
   // The willow brush by the water gets its leaves near the camera along with the bushes.
   bushes.foliage.cover(water.brush.crowns, water.brushSprays.shape, water.brushSprays.material, true);
   scene.add(bushes.group, bushes.foliage.group);
@@ -341,7 +350,7 @@ async function start(): Promise<void> {
   await nextFrame();
   // The streets as they're drawn: joined up where one stretch meets the next at an angle.
   const drawn = joinStreets(map.roads);
-  const roads = buildRoads({ ...map, roads: drawn }, terrain, bulbs);
+  const roads = buildRoads({ ...map, roads: drawn }, terrain, bulbs, corners);
   roads.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
   lay(roads);
   // The mini roundabouts' little raised islands.
@@ -352,18 +361,19 @@ async function start(): Promise<void> {
   }
   // And the raised concrete ones where people wait half way over.
   const roadTops = roadTopsOf((roads.getObjectByName('asphalt') as THREE.Mesh).geometry);
+  const streetTop = (x: number, z: number) => roadTops.at(x, z, terrain.heightAt(x, z) + 1) ?? terrain.heightAt(x, z);
   const crossingIslands = buildCrossingIslands(CROSSING_ISLANDS, (x, z) => roadTops.at(x, z) ?? terrain.heightAt(x, z), renderer.capabilities.getMaxAnisotropy());
   crossingIslands.traverse((o) => { o.castShadow = o.receiveShadow = QUALITY.sunShadows; });
   lay(crossingIslands);
   // Curbs where streets have sidewalks, and the walls, fences and hedges on the map.
-  const curbs = buildCurbs({ roads: drawn }, terrain, sides, bulbs, inPavedGap);
+  const curbs = buildCurbs({ roads: drawn }, terrain, sides, bulbs, inPavedGap, { corners, streetTop });
   const walls = buildWalls({ barriers: [...(map.barriers ?? []), ...runs.map((run) => run.fence)] }, terrain);
   forgetStreetStrips();
   curbs.receiveShadow = QUALITY.sunShadows;
   walls.traverse((o) => { o.castShadow = o.receiveShadow = QUALITY.sunShadows && o.name !== 'fence-mesh'; });
   scene.add(curbs, walls);
   // The sidewalks around town, as concrete slabs behind the curbs and along the mapped sidewalk paths.
-  const townSidewalks = buildNeighbourhoodSidewalks(sidewalkLines(drawn, sides, bulbs), terrain, renderer.capabilities.getMaxAnisotropy());
+  const townSidewalks = buildNeighbourhoodSidewalks(sidewalkLines(drawn, sides, bulbs, corners), terrain, renderer.capabilities.getMaxAnisotropy());
   townSidewalks.receiveShadow = QUALITY.sunShadows;
   lay(townSidewalks);
   // The storybook bridge parts (see `bridgeKit.ts`) laid along every bridge.
@@ -378,7 +388,11 @@ async function start(): Promise<void> {
   // Each street light on its pole, with an arm out over the street (the trees' trunks, the buildings and the houses' front walks kept clear).
   const ownLights = ownLamps(lamps);
   ownLights.glows = [...ownLights.glows, ...campusGlobes(campus, groundAt)];
-  const lightSpots = streetLightPlaces(map, ownLights, [...trunksOf(treeData.trees), ...streetTrees], buildings.frontDoors);
+  // (None on or right beside the campus's malls: their own lamps are traced from photos.)
+  const onMall = onCampusPaving(campusWalks(campus));
+  const lightSpots = streetLightPlaces(map, ownLights, [...trunksOf(treeData.trees), ...streetTrees], buildings.frontDoors)
+    .map((light) => lightBehindCorner(light, corners))
+    .filter(({ x, z }) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx, dz]) => onMall(x + dx, z + dz)));
   // Slim metal poles in the neighbourhoods built since 1975; wooden utility poles in the older ones.
   const lightPoles = buildStreetLightPoles(lightSpots, groundAt, (x, z) => (inNewerNeighbourhood(streetAges, x, z) ? 'metal' : 'wood'));
   lightPoles.group.children.forEach((mesh) => { mesh.castShadow &&= QUALITY.sunShadows; mesh.receiveShadow = QUALITY.sunShadows; });
@@ -386,7 +400,7 @@ async function start(): Promise<void> {
   // Drawn a block at a time too, the poles in a simpler shape far off.
   for (const { mesh, spots, far } of lightPoles.pieces) townTiles.add(mesh, spots, far);
   // The traffic lights at the signalled junctions: a pole and mast arm over each way in, the lights taking turns.
-  const trafficLights = new TrafficLights(signalPoles(map), groundAt);
+  const trafficLights = new TrafficLights(signalPoles(map).map((pole) => signalBehindCorner(pole, corners)), groundAt);
   trafficLights.group.children.forEach((mesh) => { mesh.castShadow &&= QUALITY.sunShadows; mesh.receiveShadow = QUALITY.sunShadows; });
   scene.add(trafficLights.group);
   // The fire hydrants and post boxes OpenStreetMap maps, each stepped clear of the street.
@@ -409,13 +423,15 @@ async function start(): Promise<void> {
     gates.mesh.castShadow = gates.mesh.receiveShadow = QUALITY.sunShadows;
     scene.add(gates.mesh);
   }
-  const streetLights = buildStreetLights(lightSpots, terrain, ownLights);
+  const floodlights = parkFloodlights();
+  const streetLights = buildStreetLights(lightSpots, terrain, ownLights, floodlights);
   scene.add(streetLights);
   const dayNight = new DayNight(scene, hemisphere, sun, streetLights);
   // After dark the street lights, downtown's lamp posts and the front doors cast warm pools of light.
   const lampLight = new LampLight(paintLight([
     ...lightSpots.map(({ x, z }) => ({ x, z, ...STREET_POOL })),
     ...ownLights.glows.map(({ x, z }) => ({ x, z, ...GLOBE_POOL })),
+    ...floodlights.map(({ field }) => ({ ...field, ...FLOOD_POOL })),
     ...buildings.frontDoors.map((d) => ({ x: d.x + d.nx, z: d.z + d.nz, ...DOOR_POOL })),
   ], terrain, QUALITY.lampMap, groundAt), terrain);
   dayNight.addWindows(buildings.mesh.material as THREE.MeshLambertMaterial);
@@ -510,7 +526,7 @@ async function start(): Promise<void> {
     },
     () => {
       // WSU's malls, plazas and walks: brick, pavers, stone and concrete, with their steps, seat walls, lamps and benches.
-      const paving = buildCampusPaving(campusWalks(campus), terrain);
+      const paving = buildCampusPaving(campusWalks(campus, groundAt), terrain);
       paving.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
       lay(paving);
       const grounds = buildCampusGrounds(campus, groundAt);
@@ -638,7 +654,7 @@ async function start(): Promise<void> {
         ...drivewaySpots.map((d) => ({ x0: d.x0, z0: d.z0, x1: d.x1, z1: d.z1, width: DRIVEWAY_WIDTH })),
         ...walks.filter((w) => w.out > 0).map((w) => ({ x0: w.x, z0: w.z, x1: w.x + w.nx * w.out, z1: w.z + w.nz * w.out, width: WALK_WIDTH })),
       ]);
-      const wallRuns = retainingWallRuns(map, sides, terrain, (x, z) => clear(x, z) && driveBuildings.tallestAt(x, z) === 0);
+      const wallRuns = retainingWallRuns(map, sides, terrain, (x, z) => clear(x, z) && !corners.at(x, z, 2.6) && driveBuildings.tallestAt(x, z) === 0);
       drive.furniture?.add(wallCircles(wallRuns));
       afterFirstView.unshift(() => {
         const retainingWalls = buildRetainingWalls(wallRuns, renderer.capabilities.getMaxAnisotropy());
@@ -867,7 +883,7 @@ async function start(): Promise<void> {
   showMyStopsButton();
   myStopsButton.addEventListener('click', openMyStops);
   // Drive mode, the driving game: opened from the start screen or the #drive link.
-  const driveRoads = new RoadIndex(map.roads, (x, z) => terrain.heightAt(x, z));
+  const driveRoads = new RoadIndex(map.roads, (x, z) => terrain.heightAt(x, z), (x, z) => !!corners.at(x, z));
   const driveBuildings = new BuildingIndex(map.buildings);
   // Where a flower bed can go: clear of the trees, bushes and buildings.
   const roomForFlowers = clearOfCircles([

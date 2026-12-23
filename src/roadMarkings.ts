@@ -2,6 +2,7 @@ import type { FlatPoints, MapCrossing, MapRoad } from './data';
 import { JunctionPaint } from './junctionPaint';
 import { offsetLine, SpatialGrid } from './lines';
 import { EDGE_INSET, paintOf } from './roadPaint';
+import type { CornerFinder } from './roundCorners';
 
 /**
  * The paint on Pullman's streets, from OpenStreetMap (decision 0015): centre and lane
@@ -17,6 +18,8 @@ export interface Marking {
   colour: 'white' | 'yellow';
   /** the street is a bridge, drawn level */
   bridge: boolean;
+  /** for the line along a street's edge: how far in from the edge it is (m) */
+  inset?: number;
 }
 
 /** US dashes: 3 m of paint, 9 m gap. */
@@ -68,7 +71,11 @@ export function laneMarkings(road: MapRoad): Marking[] {
     for (let k = 1; k < each; k++) for (const side of [-1, 1]) dashes(side * (inner + k * lane), 'white');
   }
   // A white line along each edge: a fog line, or the line of a bike lane.
-  if (paint.edges) for (const side of [-1, 1]) solid(side * (road.w / 2 - EDGE_INSET[paint.edges]), 'white');
+  if (paint.edges) for (const side of [-1, 1]) {
+    const inset = EDGE_INSET[paint.edges];
+    solid(side * (road.w / 2 - inset), 'white');
+    out[out.length - 1].inset = inset;
+  }
   return out;
 }
 
@@ -170,7 +177,7 @@ export class StreetFinder {
 const rank = (road: MapRoad) => ({ major: 3, minor: 2, service: 1, path: 0 })[road.k];
 
 /** Crosswalk paint, across the street the crossing is on. */
-export function crosswalkMarkings(crossing: MapCrossing, streets: StreetFinder): Marking[] {
+export function crosswalkMarkings(crossing: MapCrossing, streets: StreetFinder, corners?: CornerFinder): Marking[] {
   const spot = streets.at(crossing.x, crossing.z, 1.5);
   if (!spot) return [];
   const { road, x, z, dx, dz } = spot;
@@ -179,19 +186,24 @@ export function crosswalkMarkings(crossing: MapCrossing, streets: StreetFinder):
   // (nx, nz) points across the street, to its right.
   const nx = -dz, nz = dx;
   const span = road.w - 0.6;
+  // How much further it reaches on a side (-1 left, +1 right), `a` metres along from its middle, where the street widens into a rounded corner.
+  const wider = (side: -1 | 1, a: number) => corners?.widening(x + dx * a + nx * side * road.w / 2, z + dz * a + nz * side * road.w / 2, nx * side, nz * side) ?? 0;
   const out: Marking[] = [];
   if (crossing.s === 'l') {
     // Two white lines across the street, 3 m apart.
     for (const a of [-1.5, 1.5]) {
       const cx = x + dx * a, cz = z + dz * a;
-      out.push({ p: [cx - nx * span / 2, cz - nz * span / 2, cx + nx * span / 2, cz + nz * span / 2], w: 0.3, colour: 'white', bridge });
+      const left = span / 2 + wider(-1, a), right = span / 2 + wider(1, a);
+      out.push({ p: [cx - nx * left, cz - nz * left, cx + nx * right, cz + nz * right], w: 0.3, colour: 'white', bridge });
     }
     return out;
   }
   // Bars along the street, 0.6 m wide with 0.6 m between, the crossing 3 m deep.
   const bars = Math.max(1, Math.floor((span + 0.6) / 1.2));
   const first = -((bars - 1) * 1.2) / 2;
-  for (let k = 0; k < bars; k++) {
+  // (More bars on a side that widens, as far as the whole bar is on asphalt.)
+  const more = (side: -1 | 1) => Math.floor(Math.min(wider(side, -1.5), wider(side, 1.5)) / 1.2);
+  for (let k = -more(-1); k < bars + more(1); k++) {
     const o = first + k * 1.2;
     const cx = x + nx * o, cz = z + nz * o;
     out.push({ p: [cx - dx * 1.5, cz - dz * 1.5, cx + dx * 1.5, cz + dz * 1.5], w: 0.6, colour: 'white', bridge });
@@ -233,13 +245,15 @@ export function stopApproach(x: number, z: number, streets: StreetFinder): StopA
  * The white line where traffic stops at a stop sign: across the lane heading into the junction
  * (the whole street, if it's one way), just short of the street it meets.
  */
-export function stopLine(x: number, z: number, streets: StreetFinder): Marking | null {
+export function stopLine(x: number, z: number, streets: StreetFinder, corners?: CornerFinder): Marking | null {
   const approach = stopApproach(x, z, streets);
   if (!approach) return null;
   const { road, hx, hz } = approach;
   // Traffic keeps right, so the lane is on the right.
   const rx = -hz, rz = hx;
-  const [from, to] = road.o ? [-road.w / 2 + 0.3, road.w / 2 - 0.3] : [0.15, road.w / 2 - 0.3];
+  // (Out to the curb, where the street widens into a rounded corner.)
+  const wider = (side: -1 | 1) => corners?.widening(approach.x + rx * side * road.w / 2, approach.z + rz * side * road.w / 2, rx * side, rz * side) ?? 0;
+  const to = road.w / 2 - 0.3 + wider(1), from = road.o ? -road.w / 2 + 0.3 - wider(-1) : 0.15;
   return { p: [approach.x + rx * from, approach.z + rz * from, approach.x + rx * to, approach.z + rz * to], w: 0.45, colour: 'white', bridge: false };
 }
 
@@ -257,7 +271,7 @@ export function pointAlong(p: FlatPoints, distance: number): { x: number; z: num
 }
 
 /** Every marking in town. */
-export function allMarkings(roads: readonly MapRoad[], crossings: readonly MapCrossing[], stops: readonly number[]): Marking[] {
+export function allMarkings(roads: readonly MapRoad[], crossings: readonly MapCrossing[], stops: readonly number[], corners?: CornerFinder): Marking[] {
   const streets = new StreetFinder(roads);
   const out: Marking[] = [];
   // Lines stop short of the streets they meet and of crosswalks, as in aerial photos (decision 0223).
@@ -270,12 +284,16 @@ export function allMarkings(roads: readonly MapRoad[], crossings: readonly MapCr
     for (const m of laneMarkings(road)) {
       // (A bridge is drawn as one straight slope from end to end, so its lines stay whole.)
       if (m.bridge) out.push(m);
-      else for (const p of junctions.pieces(m.p, road)) out.push({ ...m, p });
+      else {
+        // (A line along the edge stops where the edge starts to curve away at a rounded corner.)
+        const { inset } = m, curving = corners && inset !== undefined ? (x: number, z: number) => !!corners.at(x, z, 0, inset + 0.1) : undefined;
+        for (const p of junctions.pieces(m.p, road, curving)) out.push({ ...m, p });
+      }
     }
   }
-  for (const crossing of crossings) out.push(...crosswalkMarkings(crossing, streets));
+  for (const crossing of crossings) out.push(...crosswalkMarkings(crossing, streets, corners));
   for (let i = 0; i + 1 < stops.length; i += 2) {
-    const line = stopLine(stops[i], stops[i + 1], streets);
+    const line = stopLine(stops[i], stops[i + 1], streets, corners);
     if (line) out.push(line);
   }
   return out;

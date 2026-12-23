@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { broadFlight, buildCampusGrounds, campusCircles, campusGlobes, campusTrees, plantCampus } from '../src/campusGrounds';
+import { broadFlight, buildCampusGrounds, campusCircles, campusGlobes, campusTrees, campusWalks, plantCampus } from '../src/campusGrounds';
 import { onCampusPaving, pathsOffPaving, pavingGeometry } from '../src/campusPaving';
 import type { MapData, MapRoad } from '../src/data';
 import { insideRing } from '../src/parkingLots';
-import { campusPlaces, SITE_FIXES } from '../src/siteFixes';
+import { addSiteFixes, campusPlaces, SITE_FIXES } from '../src/siteFixes';
 import type { Terrain } from '../src/terrain';
 
 const square = [0, 0, 20, 0, 20, 20, 0, 20];
@@ -58,6 +58,38 @@ describe('the paving', () => {
   });
 });
 
+describe('the paved landings', () => {
+  const place = { flights: [{ p: [0, 0, 9, 0] as [number, number, number, number], w: 5, top: 'band' as const }] }, hill = (x: number) => x * 0.1;
+
+  it('lie level at the top of their steps, clear of the ground', () => {
+    const [landing] = campusWalks([place], hill), xs = corners(landing.p).map(([x]) => x);
+    expect(landing.m).toBe('band');
+    expect(Math.max(...xs)).toBeCloseTo(9, 5);
+    expect(Math.min(...xs)).toBeGreaterThan(1);
+    expect(landing.level).toBeGreaterThan(hill(9));
+    const at = pavingGeometry([landing], 0, { step: 8, minX: -40, minZ: -40, heightAt: hill } as unknown as Terrain)!;
+    for (let i = 0; i < 3; i++) expect(at.getAttribute('position').getY(i)).toBeCloseTo(landing.level!, 5);
+    expect(campusWalks([place])).toEqual([]);
+  });
+});
+
+describe('a path a place moves', () => {
+  const between: [number, number, number, number] = [0, 0, 10, 0];
+
+  it('goes by its new points, whichever way it was drawn, and keeps its joins', () => {
+    const there = road([0, 0, 10, 0, 20, 0]), back = road([10, 0, 0, 0]), street = road([0, 0, 10, 0], { k: 'minor' });
+    addSiteFixes({ areas: [], roads: [there, back, street] }, [{ name: '', ways: { via: [{ between, p: [3, 1, 6, 1] }], points: [[10, 0, 10, 2]] } }]);
+    expect(there.p).toEqual([0, 0, 3, 1, 6, 1, 10, 2, 20, 0]);
+    expect(back.p).toEqual([10, 2, 6, 1, 3, 1, 0, 0]);
+    expect(street.p).toEqual([0, 0, 10, 0]);
+  });
+
+  it('is found on the map by every place that moves one', () => {
+    const joined = (a: number[]) => map.roads.some((r) => r.k === 'path' && corners(r.p).some(([x, z], i, all) => i > 0 && [[...all[i - 1], x, z], [x, z, ...all[i - 1]]].some((s) => s.every((v, k) => v === a[k]))));
+    for (const f of SITE_FIXES) for (const v of f.ways?.via ?? []) expect(joined(v.between), v.between.join()).toBe(true);
+  });
+});
+
 describe('a broad flight of steps', () => {
   const bank = (x: number) => (x < 0 ? 0 : x > 6 ? 0.96 : (0.96 * x) / 6);
   const { flight, steps } = broadFlight([0, 0, 6, 0], 10, bank);
@@ -75,7 +107,7 @@ describe('a broad flight of steps', () => {
 });
 
 describe('the trees on the campus paving', () => {
-  const place = { walks: [{ m: 'brick' as const, p: square }], trees: { p: [5, 5, 15, 15], turn: 0 } };
+  const place = { walks: [{ m: 'brick' as const, p: square }], trees: { p: [5, 5, 15, 15], turn: 0 }, shrubs: [3, 9] };
   const bed = [16, 0, 20, 0, 20, 4, 16, 4];
 
   it('move to where the photos show them, and no others are left on bare paving', () => {
@@ -84,7 +116,7 @@ describe('the trees on the campus paving', () => {
     const at = Array.from({ length: trees.length / 5 }, (_, i) => trees.slice(i * 5, i * 5 + 5));
     // In its bed; off the paving; moved, keeping its size; and a young one where none was near.
     expect(at).toEqual([[18, 2, 5, 2, 0], [40, 40, 5, 2, 0], [5, 5, 9, 3, 0], [15, 15, 7.5, 2.6, 0]]);
-    expect(bushes).toEqual([18, 2, 1, 1, 0]);
+    expect(bushes).toEqual([18, 2, 1, 1, 0, 3, 9, 1, 1.05, 1]);
     expect(campusTrees([place])).toEqual(new Set(['5,5', '15,15']));
   });
 });
