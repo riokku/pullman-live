@@ -83,6 +83,13 @@ describe('outbuilding kit', () => {
     expect(top).toBeLessThan(6.5 + 0.5);
   });
 
+  it('breaks up a long barn with posts and a loading door on one side', () => {
+    const barn: Point[] = [[0, 0], [0, 14], [60, 14], [60, 0]];
+    const doors = tileQuads(buildOutbuilding('barn', { ring: barn, base: -0.6, ground: 0, seed: 7, height: 6.5 }), 'siding');
+    expect(doors.length).toBe(2);
+    expect(doors.filter(([x]) => x > 20 && x < 40)).toHaveLength(1);
+  });
+
   it('gives a wide greenhouse several glass spans, each with its own ridge', () => {
     const wide: Point[] = [[0, 0], [0, 21], [30, 21], [30, 0]];
     const mesh = buildOutbuilding('greenhouse', { ring: wide, base: -0.6, ground: 0, seed: 7, height: 7 });

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { PAVED_GAPS } from './crossingIslands';
 import type { MapData, MapRoad } from './data';
+import { roadTopsOf } from './drive/roadTops';
 import { PALETTE } from './palette';
 import { RibbonBuilder } from './ribbons';
 import { allMarkings } from './roadMarkings';
@@ -49,6 +51,8 @@ export function buildRoads(map: MapData, terrain: Terrain, bulbs: readonly Bulb[
   }
   // The round bulbs at the dead ends (`turningCircles.ts`), a hair over their street.
   for (const b of bulbs) asphalt.addDisc(b.x, b.z, b.r, b.dx, b.dz, colours[b.kind as keyof typeof colours], roadLift(b.kind) + 0.01);
+  // The small gaps between streets that are really road, just under every street.
+  for (const g of PAVED_GAPS) asphalt.addDisc(g.x, g.z, g.r, 1, 0, colours[g.kind], roadLift('service') - 0.01, false);
   const paint = { white: new THREE.Color(PALETTE.roadPaint), yellow: new THREE.Color(PALETTE.roadLine) };
   // Above every street, so a crosswalk shows where it runs into the street it crosses.
   for (const m of allMarkings(map.roads, map.crossings ?? [], map.stops ?? [])) markings.add(m.p, m.w, paint[m.colour], 0.38, m.bridge);
@@ -73,9 +77,27 @@ export function buildRoads(map: MapData, terrain: Terrain, bulbs: readonly Bulb[
   // Drive mode's wheels roll on this (see `drive/roadTops.ts`).
   surface.name = 'asphalt';
   const lines = markings.build(paintMaterial);
+  layOn(surface.geometry, lines.geometry);
   lines.name = 'road-markings';
   group.add(surface, lines);
   return group;
+}
+
+/** Paint lies this far above the asphalt under it (metres). */
+const PAINT_ABOVE = 0.05;
+
+/**
+ * Raises the paint wherever the asphalt under it stands higher: a wide street is lifted clear of
+ * folds in the ground (`ribbons.ts`) that a thin line of paint isn't, and hid about a quarter of
+ * it, leaving crosswalks as stray triangles.
+ */
+function layOn(asphalt: THREE.BufferGeometry, paint: THREE.BufferGeometry): void {
+  const tops = roadTopsOf(asphalt), position = paint.getAttribute('position');
+  for (let i = 0; i < position.count; i++) {
+    const y = position.getY(i), top = tops.at(position.getX(i), position.getZ(i), y);
+    if (top !== null && top + PAINT_ABOVE > y) position.setY(i, top + PAINT_ABOVE);
+  }
+  paint.computeVertexNormals();
 }
 
 /** Shared by the asphalt and the paint: a smooth noise without sin(), steady far from the middle of town. */
