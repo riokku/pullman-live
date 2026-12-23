@@ -129,6 +129,7 @@ as an app that opens without a connection.
   The sports fields show what they're for, crisp at any distance: soccer and football fields with mown stripes and their white lines, baseball diamonds with a clay infield, green tennis and blue pickleball courts with their lines, lined asphalt basketball courts, sand volleyball courts and a red running track with lanes, as OpenStreetMap says (see `docs/decisions/0061-sports-fields.md`).
   Parking lots are crisp dark asphalt (or gravel or concrete, as OpenStreetMap says) with white space lines along both sides of every aisle, wherever a whole space fits (see `docs/decisions/0062-parking-lots.md`).
   Paved lots have the streets' painted asphalt, worn lines, and concrete curbs where they meet the grass (the curbs are a guess; see `docs/decisions/0200-lot-curbs-and-asphalt.md`).
+  The trees standing in them have curbed beds with low bushes (see `docs/decisions/0206-lot-beds.md`).
   Round the shops on Bishop Boulevard, South Grand Avenue, North Grand Avenue and Stadium Way, round Chase, the shops near campus and those on the east side, the forecourts, yards and back lanes OpenStreetMap leaves out are traced by hand from aerial photos and paved too, with rows of spaces, curbed islands and curbs along their edges, and no space line ever runs under a building (see `docs/decisions/0171-shop-surroundings.md`).
   The town's 30 playgrounds, in the parks and school yards, have wood chips inside a low timber edging, with a play tower and slide, a swing set and a mix of climbing frames, see-saws and spring riders, different from the playgrounds nearby, where the lidar survey found their equipment (see `docs/decisions/0049-playgrounds.md` and `docs/decisions/0057-more-playground-pieces.md`).
   The town's seven outdoor swimming pools sit level in pale concrete decks, ringed by a stone edge, their turquoise water rippling with light and the two lap pools at the park lined with lanes. Outside summer they wear dark green-grey covers, which snow settles on (see `docs/decisions/0065-swimming-pools.md`).
@@ -392,6 +393,7 @@ src/            The map (runs in the browser)
   gatesAndBollards.ts The gates, bollards and barriers on roads and paths, standing across the way they're on
   paintedHills.ts The hills painted in light and shade, with pale crests and deep green hollows
   lotCurbs.ts    The curbs round the parking lots, open for aisles, paths and buildings
+  lotBeds.ts     The planting beds round the trees in the parking lots
   parkingLots.ts The parking lots and the space lines along their aisles (tools/parking.mjs reads what each lot is made of)
   trafficLights.ts The traffic lights at the signalled junctions: where each pole stands, its pole, arm and head, and the light cycle
   sideStreetSidewalks.ts  The plain concrete sidewalks along the streets crossing downtown Main
