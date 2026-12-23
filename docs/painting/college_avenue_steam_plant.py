@@ -2,13 +2,16 @@
 # shape, painted in the storybook style.
 #
 # Its outline is OpenStreetMap's, its heights come from the 2024 lidar survey, its plan from the
-# aerial view, and its look from WSU's photo of it from the railway crossing to its south-west. It is
+# aerial view, and its look from WSU's photo of it from the railway crossing to its south-west and from
+# Robert Ashworth's five photos of 2002 and 2013 on Wikimedia Commons (decision 0230). It is
 # the old coal-fired heart of campus, beside the railway at the foot of College Avenue:
 #   - the red-brick boiler halls with tall many-paned windows and pale concrete copings;
-#   - the tall cream-clad boiler house at the south-west corner, its end walls stepped;
-#   - the round tile coal silo on its red steel stand, against the west side;
-#   - the tall white chimney at the south-east corner and the square brick stack in the middle;
-#   - the lower brick wing to the south-east, the two-storey ranges to the north, doors, roof units
+#   - the tall boiler house at the south-west corner, clad in cream ribbed metal, its end walls stepped, and
+#     the lower cream storey beside it;
+#   - the round tile coal silo on its red brick room, held up on red steel legs against the west side, with
+#     the red coal lift beside it;
+#   - the tall white chimney at the south-east corner and the rusty steel stack in the middle;
+#   - the lower brick wing to the south-east, the ranges to the north (the last one a grey metal shed), doors, roof units
 #     and lamps.
 #
 # 1 unit = 1 m, origin at the OpenStreetMap outline's centre, +X east, +Y north, Z = 0 at the lowest
@@ -64,19 +67,24 @@ MATS = {  # key: (tile, colour); tile 'lamp' is a lamp
     'brick': ('brick', (0.4, 0.12, 0.065)),            # the orange-red brick
     'base': ('stone', (0.5, 0.48, 0.44)),              # the concrete base along the foot of the walls
     'cast': ('stone', (0.7, 0.68, 0.62)),              # the pale concrete copings and bands
-    'tan': ('stone', (0.74, 0.6, 0.32)),               # the cream cladding of the boiler house
+    'tan': ('siding', (0.78, 0.64, 0.33)),             # the cream ribbed-metal cladding of the boiler house
+    'metal': ('siding', (0.55, 0.57, 0.58)),           # the grey metal shed at the north end
+    'metal_roof': ('siding', (0.6, 0.62, 0.63)),
+    'tan_roof': ('flat_roof', (0.72, 0.6, 0.36)),      # and its roof, the same cream from above
     'white': ('trim', (0.82, 0.83, 0.82)),             # the pale window frames
     'white_roof': ('flat_roof', (0.62, 0.62, 0.6)),    # the pale flat roofs
     'unit': ('flat_roof', (0.5, 0.51, 0.52)),          # roof units
     'frame': ('iron', (0.13, 0.13, 0.14)),             # the chimney's cap, lamp posts
     'rust': ('iron', (0.34, 0.08, 0.04)),              # the red-painted steel: the silo's stand, pipes
-    'silo': ('brick', (0.2, 0.085, 0.06)),             # the dark glazed tile of the coal silo
-    'stack': ('stone', (0.86, 0.86, 0.83)),            # the white chimney
+    'silo': ('brick', (0.27, 0.13, 0.09)),             # the brown glazed tile of the coal silo
+    'stack': ('trim', (0.93, 0.93, 0.9)),              # the white chimney
+    'rusty': ('iron', (0.55, 0.2, 0.07)),              # the steel stack in the middle, rusted orange
     'door': ('trim', (0.42, 0.44, 0.45)),              # grey steel doors
     'glass': ('glass', GLASS),
     'glass_dark': ('glass', (0.035, 0.09, 0.11)),      # rooms left dark at night
     'lamp': ('lamp', (1.0, 0.88, 0.6)),
 }
+RIBBED = {'tan', 'metal', 'metal_roof'}   # their ribs run up the wall or down the slope
 # ---- the mesh builder (in the hall's own frame) -------------------------------------------
 class Mesh:
     def __init__(self):
@@ -367,17 +375,26 @@ def coping(side, top):
     band(side.a, side.b, top - 0.35, top + 0.05, 0.14, 'cast', ends=False)
 
 
-def hall(poly, top, inside=(), parapet=0.6):
-    """A flat-roofed brick hall with a coping; returns its sides."""
+def parapet_back(side, roof, top, mat='brick', thick=0.4):
+    """The inner face of a parapet and the top across it. The map draws only front faces, so without
+    this you would look through a parapet from behind, and between two halls you would see grass."""
+    a, b = side.at(-0.05), side.at(side.L + 0.05)
+    A, B = side.at(-0.05, -thick), side.at(side.L + 0.05, -thick)
+    M.quad((*B, roof - 0.05), (*A, roof - 0.05), (*A, top), (*B, top), mat)
+    M.quad((*a, top), (*b, top), (*B, top), (*A, top), 'cast')
+
+
+def hall(poly, top, inside=(), parapet=0.6, roof='white_roof'):
+    """A flat-roofed brick hall with a coping; returns its sides. The sides in `inside` stand against
+    another hall: they are walled all the same, since the hall beside them may be lower or stop short."""
     sides = []
     for i in range(len(poly)):
         sd = Side(poly[i], poly[(i + 1) % len(poly)])
         sides.append(sd)
-        if i in inside:
-            continue
-        brick_side(sd, top + parapet)
+        brick_side(sd, top + parapet, base=i not in inside)
         coping(sd, top + parapet)
-    M.poly([(x, y, top) for x, y in poly], 'white_roof')
+        parapet_back(sd, top, top + parapet + 0.05)
+    M.poly([(x, y, top) for x, y in poly], roof)
     return sides
 
 
@@ -394,14 +411,49 @@ def cyl(cu, cv, r0, r1, z0, z1, mat, segs=12, top=None):
 
 # ---- 1. the two-storey ranges to the north -----------------------------------------------------------
 NORTH = rect(-10.0, 11.2, 28.0, 44.1)
-NS = hall(NORTH, 13.0)
-for i in (1, 2, 3):
-    sd = NS[i]
-    g = ground_of(sd)
-    for z0 in (g + 1.2, g + 5.4, g + 9.4):
-        if z0 + 2.4 < 12.6:
-            tall_row(sd, z0, z0 + 2.4, w=2.0, bay=3.8, bar=1.2)
-    proud(sd, 0, sd.L, g + 4.4, g + 4.7, 0.1, 'cast')
+SHED_EAVE, SHED_RIDGE = 11.6, 13.6     # a grey metal shed under one low gable, its west end wall in brick
+NS = [Side(NORTH[i], NORTH[(i + 1) % 4]) for i in range(4)]
+SM = (28.0 + 44.1) / 2
+
+
+def gable_end(sd, mat):
+    k = 5
+    for j in range(k):
+        s0, s1 = sd.L * j / k, sd.L * (j + 1) / k
+        h = [SHED_RIDGE - abs(s - sd.L / 2) / (sd.L / 2) * (SHED_RIDGE - SHED_EAVE) for s in (s0, s1)]
+        p0, p1 = sd.at(s0), sd.at(s1)
+        pts = [(*p0, foot(p0)), (*p1, foot(p1)), (*p1, h[1])]
+        if s0 < sd.L / 2 < s1:
+            pts.append((*sd.at(sd.L / 2), SHED_RIDGE))
+        M.poly(pts + [(*p0, h[0])], mat)
+
+
+gable_end(NS[1], 'metal')
+gable_end(NS[3], 'brick')
+for i in (0, 2):
+    a, b = NS[i].a, NS[i].b
+    for j in range(4):
+        p, q = a.lerp(b, j / 4), a.lerp(b, (j + 1) / 4)
+        M.quad((*p, foot(p)), (*q, foot(q)), (*q, SHED_EAVE), (*p, SHED_EAVE), 'metal')
+O = 0.35                                # its eaves
+drop = O * (SHED_RIDGE - SHED_EAVE) / (SM - 28.0)
+U0, U1, V0, V1, E = -10.0 - O, 11.2 + O, 28.0 - O, 44.1 + O, SHED_EAVE - drop
+M.quad((U0, V0, E), (U1, V0, E), (U1, SM, SHED_RIDGE), (U0, SM, SHED_RIDGE), 'metal_roof')
+M.quad((U0, SM, SHED_RIDGE), (U1, SM, SHED_RIDGE), (U1, V1, E), (U0, V1, E), 'metal_roof')
+M.quad((U1, V0, E - 0.02), (U0, V0, E - 0.02), (U0, SM, SHED_RIDGE - 0.02), (U1, SM, SHED_RIDGE - 0.02), 'metal')
+M.quad((U1, SM, SHED_RIDGE - 0.02), (U0, SM, SHED_RIDGE - 0.02), (U0, V1, E - 0.02), (U1, V1, E - 0.02), 'metal')
+sd = NS[3]                              # the west end: tall glazed doors and a round vent over them
+for s in (4.2, 8.05, 11.9):
+    g = ground_l(*sd.at(s))
+    pane(sd, s - 1.45, s + 1.45, g, g + 4.6, 'white', 0.04)
+    for a in range(3):
+        for b in range(4):
+            pane(sd, s - 1.3 + a * 0.9, s - 0.5 + a * 0.9, g + 0.15 + b * 1.1, g + 1.1 + b * 1.1, lit(), 0.07)
+c, z = sd.at(sd.L / 2, 0.08), 10.6
+M.poly([(c.x, c.y - 0.55 * math.cos(math.pi * k / 4), z + 0.55 * math.sin(math.pi * k / 4)) for k in range(8)], 'frame')
+sd = NS[1]                              # louvres in the metal end
+for s in (4.0, 12.0):
+    pane(sd, s - 0.7, s + 0.7, SHED_EAVE - 2.0, SHED_EAVE - 0.8, 'white', 0.05)
 
 MID = [(-12.3, 9.2), (11.3, 9.2), (11.3, 28.0), (-12.3, 28.0)]
 MS = hall(MID, 10.6, inside=(0,))
@@ -436,18 +488,28 @@ WEST = rect(-11.6, -5.0, -20.5, -9.5)
 WS = hall(WEST, 16.5, inside=(0, 1, 2))
 sd = WS[3]   # its west side, with the tall windows in the photo
 g = ground_of(sd)
-tall_row(sd, g + 2.2, 14.6, w=2.0, bay=3.2, bar=1.5)
+tall_row(sd, g + 3.6, 14.4, w=2.0, bay=4.2, s0=0.9, bar=1.5)
+for z in (g + 7.0, g + 10.6):                # the cream bars across them
+    for s in (3.55, 7.75):
+        proud(sd, s - 1.15, s + 1.15, z, z + 0.3, 0.12, 'cast')
+proud(sd, 0, sd.L, g - 0.6, g + 2.8, 0.05, 'base')   # its deep concrete foot
 proud(sd, 0, sd.L, 15.0, 15.3, 0.12, 'cast')
 
-MIDB = rect(-5.0, 5.0, -20.5, -9.5)
-MB = hall(MIDB, 22.5, inside=(0, 2))
-for i in (1, 3):
-    sd = MB[i]
-    tall_row(sd, 17.8, 21.4, w=1.8, bay=3.2, bar=1.2, clear=-99)
-# the square brick stack in the middle, cut down to a stub over the roof
-M.box(-0.5, 2.5, -15.5, -12.5, 22.5, 32.0, 'brick', skip=('B',))
-M.box(-0.65, 2.65, -15.65, -12.35, 31.6, 32.1, 'cast', skip=('B',))
-M.box(-0.1, 2.1, -15.1, -12.9, 32.0, 32.05, 'frame', skip=('B',))
+MIDB = rect(-5.0, 5.0, -20.5, -9.5)     # the cream storey over the middle of the halls, a strip of windows under its roof
+MB = hall(MIDB, 16.0, parapet=0.0)
+for i in range(4):
+    sd = Side(MIDB[i], MIDB[(i + 1) % 4])
+    M.quad((*sd.a, 16.0), (*sd.b, 16.0), (*sd.b, 22.9), (*sd.a, 22.9), 'tan')
+    parapet_back(sd, 22.5, 22.95, 'tan', 0.25)
+    if i in (1, 3):
+        for s in (1.9, 4.3, 6.7, 9.1):
+            pane(sd, s - 1.0, s + 1.0, 20.7, 21.9, 'frame', 0.04)
+            pane(sd, s - 0.9, s + 0.9, 20.8, 21.8, lit(), 0.07)
+M.poly([(x, y, 22.5) for x, y in MIDB], 'tan_roof')
+# the round steel stack over it, rusted orange
+cyl(1.0, -14.0, 0.95, 0.95, 22.4, 33.0, 'rusty', segs=12)
+cyl(1.0, -14.0, 1.05, 1.05, 32.6, 33.1, 'rust', segs=12, top='frame')
+cyl(1.0, -14.0, 1.6, 1.6, 22.5, 22.9, 'rust', segs=12, top='rust')
 
 EAST = rect(5.0, 15.5, -20.0, -9.5)
 ES = hall(EAST, 16.5, inside=(2, 3))
@@ -460,11 +522,12 @@ SPLIT, EAVE, RIDGE = 10.6, 22.2, 24.0
 TS = [Side(*e) for e in (((TU0, TV0), (TU1, TV0)), ((TU1, TV0), (TU1, TV1)), ((TU1, TV1), (TU0, TV1)), ((TU0, TV1), (TU0, TV0)))]
 for i, sd in enumerate(TS):
     if i == 2:          # its north side stands against the blocks behind it, up to their roofs
-        M.quad((*sd.a, 16.5), (*sd.b, 16.5), (*sd.b, EAVE + 0.6), (*sd.a, EAVE + 0.6), 'tan')
+        M.quad((*sd.a, SPLIT), (*sd.b, SPLIT), (*sd.b, EAVE + 0.6), (*sd.a, EAVE + 0.6), 'tan')
         coping(sd, EAVE + 0.6)
+        parapet_back(sd, EAVE, EAVE + 0.65, 'tan')
         continue
     if i == 1:          # its east side: the lower wing covers the brick part
-        M.quad((*sd.a, SPLIT), (*sd.b, SPLIT), (*sd.b, EAVE), (*sd.a, EAVE), 'tan')
+        M.quad((*sd.a, SPLIT - 1), (*sd.b, SPLIT - 1), (*sd.b, EAVE), (*sd.a, EAVE), 'tan')
     else:
         brick_side(sd, SPLIT)
         M.quad((*sd.a, SPLIT), (*sd.b, SPLIT), (*sd.b, EAVE), (*sd.a, EAVE), 'tan')
@@ -472,6 +535,7 @@ for i, sd in enumerate(TS):
     if i == 0:
         coping(sd, EAVE + 0.6)
         M.quad((*sd.a, EAVE), (*sd.b, EAVE), (*sd.b, EAVE + 0.6), (*sd.a, EAVE + 0.6), 'tan')
+        parapet_back(sd, EAVE, EAVE + 0.65, 'tan')
 STEPS = [(0.0, EAVE + 0.6), (1.6, EAVE + 1.5), (3.4, RIDGE + 0.6)]   # the stepped end walls: (from the corner, height)
 
 
@@ -486,6 +550,10 @@ def stepped_end(sd):
         pts += [(L - STEPS[k + 1][0], z), (L - d, z)]
     pts.append((L, EAVE))
     M.poly([(*sd.at(s), z) for s, z in reversed(pts)], 'tan')
+    M.poly([(*sd.at(s, -0.3), z) for s, z in pts], 'tan')          # its back, seen over the roof
+    for (s0, z0), (s1, z1) in zip(pts, pts[1:]):                    # and its thickness: the top and side of each step
+        A, B, C, D = sd.at(s0), sd.at(s1), sd.at(s1, -0.3), sd.at(s0, -0.3)
+        M.quad((*A, z0 + 0.05), (*B, z1 + 0.05), (*C, z1 + 0.05), (*D, z0 + 0.05), 'cast')
     for k, (d, z) in enumerate(STEPS):
         if k + 1 < n:
             nd = STEPS[k + 1][0]
@@ -498,13 +566,20 @@ def stepped_end(sd):
 stepped_end(TS[1])
 stepped_end(TS[3])
 TM = (TV0 + TV1) / 2     # its low roof, ridge east and west, hidden behind the stepped ends
-M.quad((TU0, TV0, EAVE), (TU1, TV0, EAVE), (TU1, TM, RIDGE), (TU0, TM, RIDGE), 'white_roof')
-M.quad((TU0, TM, RIDGE), (TU1, TM, RIDGE), (TU1, TV1, EAVE), (TU0, TV1, EAVE), 'white_roof')
+M.quad((TU0, TV0, EAVE), (TU1, TV0, EAVE), (TU1, TM, RIDGE), (TU0, TM, RIDGE), 'tan_roof')
+M.quad((TU0, TM, RIDGE), (TU1, TM, RIDGE), (TU1, TV1, EAVE), (TU0, TV1, EAVE), 'tan_roof')
 # windows: two rows in the brick part, a small window high in each end
 for i in (0, 3):
     sd = TS[i]
     g = ground_of(sd)
-    tall_row(sd, g + 1.3, g + 4.0, w=2.0, bay=3.6, bar=1.0)
+    tall_row(sd, g + 1.3, g + 4.0, w=2.0, bay=3.6, bar=1.0, skip=((1.0, 4.0),) if i == 0 else ())
+    if i == 0:                                      # the door the walk from College Avenue leads to
+        d = ground_l(*sd.at(2.6)) + 0.1
+        pane(sd, 1.4, 3.8, d - 0.6, d + 3.2, 'white', 0.05)
+        for q in (1.55, 2.65):
+            pane(sd, q, q + 1.0, d, d + 2.2, 'door', 0.08)
+            pane(sd, q, q + 1.0, d + 2.35, d + 3.05, lit(), 0.08)
+            pane(sd, q + 0.15, q + 0.85, d + 1.1, d + 2.0, 'glass', 0.1)
     tall_row(sd, max(g + 5.2, 5.4), SPLIT - 0.9, w=2.0, bay=3.6, bar=1.2, clear=-99)
 for sd in (TS[1], TS[3]):
     window_s = sd.L / 2
@@ -525,49 +600,54 @@ sd = LS[2]   # its north side: only above the east block's foot it shows, so no 
 # ---- 5. the tall white chimney at the south-east corner, on its base ------------------------------------------
 CU, CV = 17.0, -16.6
 g = ground_l(CU, CV)
-M.box(15.5, 19.2, -18.6, -14.6, g - 0.6, g + 3.0, 'base', skip=('B',))
-cyl(CU, CV, 2.0, 1.6, g + 3.0, 46.4, 'stack', segs=14)
-cyl(CU, CV, 1.68, 1.66, 46.4, 47.2, 'frame', segs=14, top='frame')
-for z in (g + 12.0, g + 24.0, 38.0):
-    r = 2.0 - (z - g - 3.0) / (46.4 - g - 3.0) * 0.4
-    cyl(CU, CV, r + 0.05, r + 0.05, z, z + 0.25, 'frame', segs=14)
+M.box(15.3, 19.0, -18.6, -14.6, g - 0.6, g + 2.0, 'brick', skip=('B',))
+M.box(15.1, 19.2, -18.8, -14.4, g + 2.0, g + 3.0, 'stack')
+cyl(CU, CV, 1.95, 1.5, g + 3.0, 45.4, 'stack', segs=16)
+cyl(CU, CV, 1.56, 1.52, 45.4, 47.2, 'frame', segs=16, top='frame')
 # the flue from the hall to it
 M.box(15.5, 16.0, -17.2, -15.9, 18.0, 19.6, 'rust', skip=())
 
 # ---- 6. the round tile coal silo on its red steel stand ------------------------------------------------------
-SB = [(-21.0, -8.2), (-11.6, -8.2), (-11.6, -1.8), (-21.0, -1.8)]   # its brick foot
-SBS = hall(SB, 5.6, inside=(1,))
-sd = SBS[3]
-g = ground_of(sd)
-pane(sd, sd.L / 2 - 1.4, sd.L / 2 + 1.4, g, g + 3.4, 'door', 0.06)
-QU, QV, QR = -15.4, -5.3, 3.9
-cyl(QU, QV, QR - 0.1, QR - 0.1, 5.6, 7.6, 'rust', segs=8)                # the steel ring it stands in
-for k in range(8):
-    a = 2 * math.pi * (k + 0.5) / 8
-    pu, pv = QU + (QR - 0.2) * math.cos(a), QV + (QR - 0.2) * math.sin(a)
-    M.box(pu - 0.15, pu + 0.15, pv - 0.15, pv + 0.15, 5.6, 8.2, 'rust', skip=('B',))
-cyl(QU, QV, QR, QR, 7.6, 25.0, 'silo', segs=14)
-for z in (11.6, 16.0, 20.4):                                               # its bands
-    cyl(QU, QV, QR + 0.06, QR + 0.06, z, z + 0.3, 'silo', segs=14)
-cyl(QU, QV, QR, 1.2, 25.0, 26.4, 'rust', segs=14, top='rust')             # its cone
-M.box(QU - 1.0, QU + 1.0, QV - 1.0, QV + 1.0, 26.4, 28.2, 'rust', skip=('B',))   # the head house
-for p in ((QU - 1.1, QV - 1.1), (QU + 1.1, QV - 1.1), (QU + 1.1, QV + 1.1), (QU - 1.1, QV + 1.1)):
-    M.box(p[0] - 0.05, p[0] + 0.05, p[1] - 0.05, p[1] + 0.05, 28.2, 29.3, 'rust', skip=('B',))
-M.box(QU - 1.15, QU + 1.15, QV - 1.15, QV + 1.15, 29.2, 29.35, 'rust', skip=('B',))
-# the red conveyor up to the hall and the red pipes on the hall's west side
-M.box(-13.0, -11.6, -5.8, -4.2, 21.0, 22.2, 'rust', skip=())
+SU0, SU1, SV0, SV1 = -21.0, -11.9, -8.2, -1.8
+ROOM, TOP = 5.2, 9.0                       # the brick room it stands on, held up on steel legs over the coal yard
+M.box(SU0, SU1, SV0, SV1, ROOM, TOP, 'brick')
+M.box(SU0 - 0.15, SU1, SV0 - 0.15, SV1 + 0.15, TOP - 0.25, TOP + 0.05, 'rust')
+M.box(SU0 - 0.1, SU1, SV0 - 0.1, SV1 + 0.1, ROOM - 0.35, ROOM + 0.05, 'rust')
+for u in (SU0 + 0.2, (SU0 + SU1) / 2, SU1 - 0.3):
+    for v in (SV0 + 0.2, SV1 - 0.2):
+        g = ground_l(u, v)
+        M.box(u - 0.18, u + 0.18, v - 0.18, v + 0.18, g - 0.5, ROOM - 0.3, 'rust', skip=('B',))
+        M.box(u - 0.4, u + 0.4, v - 0.4, v + 0.4, g - 0.5, g + 0.25, 'base', skip=('B',))
+for i, s in ((0, 6.6), (3, 3.2)):          # its little window and its cream door
+    sd = Side(*[((SU0, SV0), (SU1, SV0)), None, None, ((SU0, SV1), (SU0, SV0))][i])
+    if i == 0:
+        pane(sd, s - 0.55, s + 0.55, ROOM + 1.5, ROOM + 2.7, 'white', 0.04)
+        pane(sd, s - 0.45, s + 0.45, ROOM + 1.6, ROOM + 2.6, lit(), 0.07)
+    else:
+        pane(sd, s - 0.6, s + 0.6, ROOM + 0.4, ROOM + 2.6, 'tan', 0.04)
+QU, QV, QR = -16.7, -5.0, 3.15
+cyl(QU, QV, QR, QR, TOP, 25.0, 'silo', segs=18, top='frame')
+for z in (17.6, 24.8):                                                      # its steel hoops
+    cyl(QU, QV, QR + 0.06, QR + 0.06, z, z + 0.25, 'frame', segs=18)
+# the red coal lift between the silo and the hall, with its platform and head
+M.box(-13.3, -12.3, -5.6, -4.4, TOP, 28.0, 'rust')
+M.box(-14.4, -11.7, -6.3, -3.7, 26.6, 26.8, 'frame')
+for u, v in ((-14.3, -6.2), (-11.8, -6.2), (-14.3, -3.8), (-11.8, -3.8)):
+    M.box(u - 0.05, u + 0.05, v - 0.05, v + 0.05, 26.8, 27.9, 'frame', skip=('B',))
+for v in (-6.2, -3.8):
+    M.box(-14.3, -11.8, v - 0.04, v + 0.04, 27.8, 27.9, 'frame')
+M.box(-14.9, -13.2, -5.3, -4.7, 25.2, 26.4, 'rust')                        # its chute into the silo
 for v in (-9.4, -8.9):
     g = ground_l(-11.8, v)
     M.box(-11.95, -11.7, v - 0.12, v + 0.12, g - 0.3, 21.8, 'rust', skip=('B',))
 
 # ---- 7. doors, roof units and lamps ----------------------------------------------------------------------------
-for sd, s in ((LS[0], LS[0].L * 0.65), (MS[3], MS[3].L * 0.5), (NS[1], NS[1].L * 0.4)):
+for sd, s in ((LS[0], LS[0].L * 0.65), (MS[3], MS[3].L * 0.5)):
     g = ground_l(*sd.at(s))
     pane(sd, s - 1.9, s + 1.9, g, g + 3.6, 'door', 0.06)
     a, b = sd.at(s - 2.3, 0.0), sd.at(s + 2.3, 1.2)
     M.box(min(a.x, b.x), max(a.x, b.x), min(a.y, b.y), max(a.y, b.y), g + 3.8, g + 4.1, 'cast')
-for u0, u1, v0, v1, z, h in ((-6.0, -1.0, 32.0, 36.0, 13.0, 1.5), (3.0, 7.0, 38.0, 41.0, 13.0, 1.2),
-                              (-6.0, -1.0, 14.0, 18.0, 10.6, 1.4), (4.0, 8.0, 20.0, 24.0, 10.6, 1.4),
+for u0, u1, v0, v1, z, h in ((-6.0, -1.0, 14.0, 18.0, 10.6, 1.4), (4.0, 8.0, 20.0, 24.0, 10.6, 1.4),
                               (6.0, 10.0, -8.0, -4.0, 22.5, 1.6), (8.0, 12.0, -27.0, -23.0, 10.6, 1.3)):
     M.box(u0, u1, v0, v1, z, z + h, 'unit', skip=('B',))
 for p in ((-15.0, -14.0), (-15.0, 14.0), (6.0, -33.5), (20.5, -24.0)):
@@ -604,7 +684,7 @@ for f in bm.faces:
         ty = n.cross(tx).normalized()
     for l in f.loops:
         p = l.vert.co
-        l[uvl].uv = (p.dot(tx) / tw, p.dot(ty) / th)
+        l[uvl].uv = (p.dot(ty) / 3.4, p.dot(tx) / 3.4) if keys[f.material_index] in RIBBED else (p.dot(tx) / tw, p.dot(ty) / th)
 
 tree = BVHTree.FromBMesh(bm)
 col = bm.loops.layers.float_color.new('Col')
