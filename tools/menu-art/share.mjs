@@ -1,6 +1,7 @@
-// Draws the app icons and the link picture out of the menu's own art (src/ui/): the bus, the night town and the title sign.
+// Draws the app icons and the link picture out of the menu's own art (src/ui/): the bus for the icons, and the start
+// screen's stadium, sign, pennants and cougar bus for the link.
 const picture = async (name) => { const image = new Image(); image.src = `../../src/ui/${name}.webp`; await image.decode(); return image; };
-const [busArt, night, title] = await Promise.all(['bus', 'night', 'title'].map(picture));
+const [busArt, stadium, title, pennants, cougarArt] = await Promise.all(['bus', 'stadium', 'home-title', 'bunting', 'home-bus'].map(picture));
 await document.fonts.load('800 30px "Alegreya Sans"');
 
 function sheet(w, h) {
@@ -14,12 +15,18 @@ function glow(g, x, y, r, colour, strength) {
   g.fillStyle = light; g.fillRect(x - r, y - r, r * 2, r * 2);
 }
 
-/** The menu's bus lifted off its stones, with its windows lit for the evening. */
-const bus = (() => {
+/** One of the menu's buses lifted off its stones, cut out along its underside and front wheel. */
+function liftBus(art, underside, wheel) {
   const [canvas, g] = sheet(520, 300);
-  const outline = new Path2D('M0 0H520V240L108 268V283L12 262z');
-  outline.ellipse(180, 250, 32.5, 32.5, 0, 0, 7);
-  g.save(); g.clip(outline); g.drawImage(busArt, 0, 0); g.restore();
+  const outline = new Path2D(`M0 0H520${underside}z`);
+  outline.ellipse(...wheel, 0, 0, 7);
+  g.save(); g.clip(outline); g.drawImage(art, 0, 0); g.restore();
+  return [canvas, g];
+}
+const [cougarBus] = liftBus(cougarArt, 'V212L440 233H398L225 248L112 260V272L12 252', [194, 238, 30, 30.5]);
+/** The plain bus, with its windows lit for the evening. */
+const bus = (() => {
+  const [canvas, g] = liftBus(busArt, 'V240L108 268V283L12 262', [180, 250, 32.5, 32.5]);
   const pixels = g.getImageData(0, 0, 520, 300), p = pixels.data;
   for (let i = 0; i < p.length; i += 4) {
     const x = (i / 4) % 520, y = Math.floor(i / 4 / 520);
@@ -74,23 +81,21 @@ async function rounded(size) {
   return canvas.toDataURL('image/png');
 }
 
-/** What a shared link shows: the town at night, the sign and the bus. */
+/** What a shared link shows: the start screen's game night, with its sign and the cougar bus out on the field. */
 function linkPicture() {
   const [canvas, g] = sheet(1200, 630);
-  g.imageSmoothingQuality = 'high'; g.drawImage(night, 0, 0, 1600, 840, 0, 0, 1200, 630);
-  const dusk = g.createLinearGradient(0, 0, 0, 630);
-  dusk.addColorStop(0, 'rgb(8 18 40 / 0.45)'); dusk.addColorStop(0.5, 'rgb(8 18 40 / 0.05)'); dusk.addColorStop(1, 'rgb(12 10 20 / 0.8)');
-  g.fillStyle = dusk; g.fillRect(0, 0, 1200, 630);
-  glow(g, 600, 210, 480, '255 176 84', 0.3);
-  g.drawImage(title, 180, 78, 840, 231);
-  glow(g, 600, 500, 330, '255 176 84', 0.45);
-  const road = g.createLinearGradient(0, 430, 0, 630);
-  road.addColorStop(0, '#6d4a34'); road.addColorStop(1, '#2a1a14');
-  g.fillStyle = road; underWheels(g, 420, 335, 360, 1200, 630);
-  g.drawImage(bus, 420, 335, 360, 208);
+  g.imageSmoothingQuality = 'high'; g.drawImage(stadium, 0, 60, 1600, 840, 0, 0, 1200, 630);
+  const shade = g.createLinearGradient(0, 400, 0, 630);
+  shade.addColorStop(0, 'rgb(6 14 20 / 0)'); shade.addColorStop(1, 'rgb(6 14 20 / 0.8)');
+  g.fillStyle = shade; g.fillRect(0, 400, 1200, 230);
+  g.drawImage(pennants, 272, 196, 656, 83);
+  g.drawImage(title, 180, -10, 840, 231);
+  // The bus's shadow on the grass, then the bus.
+  g.save(); g.filter = 'blur(5px)'; g.fillStyle = 'rgb(4 16 8 / 0.65)'; g.beginPath(); g.ellipse(608, 543, 176, 15, -0.17, 0, 7); g.fill(); g.restore();
+  g.drawImage(cougarBus, 415, 368, 370, 213);
   g.font = '800 31px "Alegreya Sans"'; g.textAlign = 'center';
-  g.fillStyle = 'rgb(10 6 6 / 0.8)'; g.fillText('Unofficial live 3D map with real-time buses', 601, 611);
-  g.fillStyle = '#ffe9bd'; g.fillText('Unofficial live 3D map with real-time buses', 600, 609);
+  g.fillStyle = 'rgb(10 6 6 / 0.8)'; g.fillText('Unofficial live 3D map with real-time buses', 601, 613);
+  g.fillStyle = '#ffe9bd'; g.fillText('Unofficial live 3D map with real-time buses', 600, 611);
   return canvas.toDataURL('image/jpeg', 0.86);
 }
 
