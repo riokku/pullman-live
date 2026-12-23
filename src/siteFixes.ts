@@ -189,7 +189,7 @@ export function buildSiteFixes(groundAt: (x: number, z: number) => number, fixes
   }
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
   paintedFinish(material);
-  snowy(material, 'site-island-snow', 0.6);
+  snowy(material, 'site-island-snow', 0.92);
   const islands = new THREE.Mesh(pieces.geometry(), material);
   islands.name = 'site-islands';
   group.add(islands);
