@@ -16,5 +16,5 @@ Each is rebuilt by its own script in `docs/painting/`, with shared parts (walls 
 
 - The fronts can be recognised from the street, and the signs and windows light at night.
 - The files are bigger than before: Zeppoz is 266 KB (from 46 KB) and Safeway 189 KB (from 85 KB). Rosauers is 140 KB.
-- Bushes the survey put on traced concrete, such as Safeway's loading ramp, are now left out everywhere (`bushesOffSpaces` in `src/siteFixes.ts`).
+- Bushes the survey put on Safeway's loading ramp and cafe corner are left out: the aerial view shows them bare.
 - A shop that changes its front needs its script changed and run again.

@@ -157,10 +157,16 @@ describe('planted strips between the rows', () => {
     expect(bushes).toEqual([30, 17.9, 1, 1, 0, 30, 60, 1, 1, 0]);
   });
 
-  it('leave no bush standing on traced concrete, such as a loading ramp', () => {
-    const bushes = [5, 5, 1, 1, 0, 25, 5, 1, 1, 0];
-    bushesOffSpaces(bushes, { areas: [] }, [{ name: 'ramp', paved: [{ p: rectangle(0, 0, 10, 10), m: 'c' }] }]);
-    expect(bushes).toEqual([25, 5, 1, 1, 0]);
+  it('clear the bushes off paved ground the photos show bare, and leave the rest', () => {
+    const paved = [{ p: rectangle(0, 0, 10, 10) }];
+    const bushes = [5, 5, 1, 1, 0, 15, 5, 1, 1, 0];
+    bushesOffSpaces(bushes, { areas: [] }, [{ name: 'yard', paved }]);
+    expect(bushes.length).toBe(10);
+    bushesOffSpaces(bushes, { areas: [] }, [{ name: 'yard', paved, bare: true }]);
+    expect(bushes).toEqual([15, 5, 1, 1, 0]);
+    // A concrete walk beside it is bare too.
+    bushesOffSpaces(bushes, { areas: [] }, [{ name: 'yard', paved, bare: true, islands: [{ p: rectangle(12, 0, 18, 10), top: 'concrete' }] }]);
+    expect(bushes).toEqual([]);
   });
 
   it('are sorted out quickly, for all the trees in a town', () => {
