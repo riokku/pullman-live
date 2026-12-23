@@ -9,7 +9,7 @@ import { box, paintedLight } from '../vehicleKit';
  * map) and the rest (windows, wheels, lamps, cream roof), coloured here. Both
  * face north (-z), like the map's buses, and both carry the painted light in
  * their vertex colours: warm on top, cool underneath (for the livery, as a
- * tint over the route's colour).
+ * tint over the route's colour). The rest also carries how brightly each corner shines after dark, in `glow`.
  */
 export interface BusShape {
   livery: THREE.BufferGeometry;
@@ -73,9 +73,20 @@ const COLOURS = {
   tail: '#c8372d',
   sign: '#f2b84b',
   plate: '#f4eedc',
+  rider: '#2b5464',
 };
 type Part = keyof typeof COLOURS | 'livery';
 type Add = (part: Part, geometry: THREE.BufferGeometry, shade?: number) => void;
+
+/** Riders sit at these places along the bus, seen through the windows on both sides; the driver sits at the last, on the left. */
+const RIDERS = [-3.95, -2.25, 0.7, 2.35];
+const DRIVER = 3.72;
+
+/** The middles of the lamps' faces on the bus as it's drawn, facing north (-z), for the soft glows round them. */
+export const BUS_LAMPS: { front: Point[]; back: Point[] } = {
+  front: [[0.84, 1.03, -5.02], [-0.84, 1.03, -5.02]],
+  back: [[0.87, 1.22, 5.05], [-0.87, 1.22, 5.05]],
+};
 
 /** Half the bus's width at a height, and how far its front (1) or back (-1) face is from the middle: it leans in a touch towards the roof. */
 const halfAt = (y: number) => HALF - 0.035 * (Math.min(y, EAVE) - SILL);
@@ -109,6 +120,7 @@ export function buildBus(): BusShape {
   addWalls(add);
   addRoof(add);
   addTrim(add);
+  addRiders(add);
   addFront(add);
   addBack(add);
   for (const z of AXLES) for (const side of [1, -1]) {
@@ -199,6 +211,30 @@ function addWalls(add: Add): void {
   }
   add('livery', paint.geometry(40));
   add('seal', reveal.geometry(50));
+}
+
+/** People on board, as soft dark shapes against the windows: hardly there by day, and clear once the lights are on behind them. */
+function addRiders(add: Add): void {
+  const rider = (place: (u: number, v: number) => Point, size: number, tall: number, down = 0) => {
+    const skin = new Skin(), foot = WINDOW[0] + 0.005, inside = place(0, foot).map((n) => n * 0.5) as [number, number, number];
+    const shoulders: [number, number][] = [[-0.23, 0], [0.23, 0], [0.21, 0.11], [0.12, 0.19], [-0.12, 0.19], [-0.21, 0.11]];
+    skin.fill(shoulders.map(([u, v]) => place(u * size, foot + v * tall)), inside);
+    const head = Array.from({ length: 10 }, (_, i): Point => {
+      const angle = (i / 10) * Math.PI * 2;
+      return place(Math.sin(angle) * 0.125 * size, foot + 0.28 * tall + Math.cos(angle) * 0.14 * size);
+    });
+    skin.fill(head, inside);
+    // Down to the bottom of a window that starts lower than the seats.
+    if (down) skin.quad(place(-0.23 * size, foot - down), place(0.23 * size, foot - down), place(0.23 * size, foot), place(-0.23 * size, foot), inside);
+    add('rider', skin.geometry());
+  };
+  // Just outside the glass, in the depth of the window frame.
+  const depth = GLASS_IN - 0.008;
+  for (const side of [1, -1]) {
+    for (const [i, z] of RIDERS.entries()) rider((u, v) => [side * (halfAt(v) - depth), v, z + u], 0.95 + (i % 2) * 0.1, 0.92 + ((i * 7) % 3) * 0.12);
+  }
+  rider((u, v) => [halfAt(v) - depth, v, DRIVER + u], 1, 1.1);
+  rider((u, v) => [0.5 + u, v, endAt(1, v) - depth], 1, 1.1, 0.31);
 }
 
 /** Every spot round the bus, from the back of its left side forwards and round, the sides cut at each of `cuts`. */
@@ -366,6 +402,16 @@ export function busLight(y: number, into = new THREE.Color()): THREE.Color {
   return paintedLight(y, TALL, into);
 }
 
+/** How brightly a corner of a part shines after dark: warm light through the windows, brightest up by the ceiling lamps, with the driver's end kept dim. */
+function glowOf(part: keyof typeof COLOURS, y: number, z: number, into: THREE.Color): THREE.Color {
+  if (part === 'lamp') return into.setRGB(1, 0.86, 0.6);
+  if (part === 'tail') return into.setRGB(0.55, 0.03, 0.02);
+  if (part === 'sign') return into.setRGB(0.95, 0.5, 0.08);
+  if (part !== 'glass') return into.setRGB(0, 0, 0);
+  const bright = (z > END - 0.35 ? 0.3 : 1) * THREE.MathUtils.lerp(0.35, 1, THREE.MathUtils.smoothstep(y, z > END - 0.35 ? 0.6 : 1.2, WINDOW[1]));
+  return into.setRGB(0.9 * bright, 0.4 * bright, 0.085 * bright);
+}
+
 /** One part's pieces as a single shape, its corners coloured by the painted light and road dust (the livery, by the light alone: a tint). */
 function coloured(pieces: Piece[], part: keyof typeof COLOURS | null): THREE.BufferGeometry {
   const shape = lit(pieces, TALL, part === 'tyre' || part === 'hub');
@@ -378,5 +424,10 @@ function coloured(pieces: Piece[], part: keyof typeof COLOURS | null): THREE.Buf
     colours.set([shown.r * light.getX(i), shown.g * light.getY(i), shown.b * light.getZ(i)], i * 3);
   }
   shape.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+  if (part) {
+    const position = shape.getAttribute('position'), glow = new Float32Array(light.count * 3);
+    for (let i = 0; i < light.count; i++) glowOf(part, position.getY(i), position.getZ(i), shown).toArray(glow, i * 3);
+    shape.setAttribute('glow', new THREE.BufferAttribute(glow, 3));
+  }
   return shape.deleteAttribute('light').deleteAttribute('dust');
 }
