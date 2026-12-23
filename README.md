@@ -262,6 +262,7 @@ as an app that opens without a connection.
   Dana Hall on the WSU campus is modelled from photos, WSU's floor plans and the aerial view: the long brick front on NE Spokane Street with big many-paned windows above a pale stone foot, two stone doorways with tall windows and steel panels, and the paved yard behind (decision 0220).
   The Electrical and Mechanical Engineering building on the WSU campus is modelled from WSU's photo, floor plans and the aerial view: the tall brick tower with three columns of windows between two blank shafts, the glass doors the footbridge over NE Spokane Street leads into, the glazed corridor on the yard, and the laboratories behind (decision 0220).
   The Engineering Teaching Research Laboratory on the WSU campus is modelled from the aerial view and a photo that shows its west side: brick under a pale stone top storey, sloping metal roofs, a glazed stair on College Avenue, a tall brick tower at each end, and the glazed bridge over the walk to the building next door (decision 0224).
+  The Engineering Laboratory on the WSU campus is modelled from a photo of its back and WSU Libraries' photo of its front: two long gabled brick wings under green shingles, round brick arches over many-paned steel windows, and the white-roofed range between them (decision 0224).
 
 ## Where the data comes from
 
