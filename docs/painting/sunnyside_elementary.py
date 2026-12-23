@@ -25,7 +25,7 @@ MATS = {  # key: (tile, colour, linear)
     'tan': ('trim', (0.6, 0.4, 0.2)),
     'block': ('stone', (0.24, 0.235, 0.24)),        # the grey block foot
     'shingle': ('shingle', (0.2, 0.2, 0.205)),
-    'dark': ('shingle', (0.075, 0.068, 0.07)),      # the dark walls above the roofs
+    'dark': ('shingle', (0.125, 0.115, 0.115)),      # the dark walls above the roofs
     'cream': ('trim', (0.66, 0.6, 0.44)),           # edge boards
     'soffit': ('trim', (0.4, 0.34, 0.24)),
     'white': ('trim', (0.7, 0.7, 0.68)),

@@ -193,7 +193,7 @@ for a, sgn in ((t0, 1), (t1, -1)):
     o = slant.at(DOOR - sgn * (HW + 0.45), face + 0.45)
     u = slant.at(DOOR, face + 0.45)
     zo, zu = zb - 0.35 + 0.1, zb + TIP + 0.1
-    S.poly([(*u, zu), (*o, zo), (*end, zu)][::sgn], 'shingle')
+    S.poly([(*u, zu), (*o, zo), (*end, zu)][::-sgn], 'shingle')
     edge = [(*o, zo - 0.45), (*u, zu - 0.55), (*u, zu), (*o, zo)]
     S.poly(edge if sgn > 0 else edge[::-1], 'white')
     S.poly([(*o, zo - 0.45), (*slant.at(DOOR - sgn * (HW + 0.45), face), zo - 0.45), (*slant.at(DOOR, face), zu - 0.55), (*u, zu - 0.55)][::-sgn], 'white')
