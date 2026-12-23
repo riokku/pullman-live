@@ -15,6 +15,7 @@ import { arrivalTag, starMaterial } from './mapMarks';
 import { ARROW_HEIGHT, type BusShape } from './busModel';
 import { tiltOnGround } from '../groundTilt';
 import { paintedFinish } from '../storybook';
+import { carFinish } from '../trafficCars';
 
 const POLL_SECONDS = 10;
 /** A bus leans with the land this far ahead and behind its middle, and to each side (metres): it's about 11 m long and 2.6 m wide. */
@@ -739,10 +740,10 @@ function busModel(colour: string, shape: BusShape | null): THREE.Group {
   if (shape) {
     // The geometry is shared by every bus; only the materials are their own.
     // The livery's vertex colours are the painted light, tinting the route's colour (see `busModel.ts`).
-    const livery = new THREE.MeshLambertMaterial({ color: colour, vertexColors: true, flatShading: true });
-    const rest = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-    paintedFinish(livery);
-    paintedFinish(rest);
+    const livery = new THREE.MeshLambertMaterial({ color: colour, vertexColors: true });
+    const rest = new THREE.MeshLambertMaterial({ vertexColors: true });
+    carFinish(livery);
+    carFinish(rest);
     group.add(
       new THREE.Mesh(shape.livery, livery),
       new THREE.Mesh(shape.rest, rest),
