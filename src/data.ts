@@ -42,6 +42,8 @@ export interface MapBarrier {
   p: FlatPoints;
   /** height (m), when tagged */
   h?: number;
+  /** for a chain-link fence round a ball field: the yellow safety cap along its top */
+  cap?: true;
 }
 
 /**

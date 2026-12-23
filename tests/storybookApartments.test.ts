@@ -67,9 +67,32 @@ describe('storybook apartment buildings', () => {
     expect(doors).toBeGreaterThanOrEqual(2); // a 40 m front: an entry every 16 metres or so
   });
 
+  it('climbs to its upper floors by stairs that turn back halfway up each storey', () => {
+    const { railings } = buildHouse(site());
+    const flights = railings!.map(({ from, to }) => [from, to].sort((a, b) => a[1] - b[1])).filter(([low, high]) => high[1] - low[1] > 0.5);
+    expect(flights).toHaveLength(4); // two flights a storey, for two storeys
+    for (let k = 0; k < 4; k += 2) {
+      const [[lowA, highA], [lowB, highB]] = [flights[k], flights[k + 1]];
+      // The second starts at the landing where the first ends, and goes back the other way, beside it.
+      expect(lowB[1]).toBeCloseTo(highA[1], 5);
+      expect(lowB[0]).toBeCloseTo(highA[0], 5);
+      expect(highB[0]).toBeCloseTo(lowA[0], 5);
+      expect(Math.abs(lowB[2] - lowA[2])).toBeGreaterThan(0.9);
+    }
+    // They stay at one end, and end at the top floor.
+    const along = flights.flat().map(([x]) => x);
+    expect(Math.max(...along) - Math.min(...along)).toBeLessThan(3);
+    expect(flights[3][1][1]).toBeCloseTo(0.25 + 2 * 2.9, 5);
+  });
+
+  it('reaches the ground with its stairs where that falls away', () => {
+    const { railings } = buildHouse(site({ base: -4, groundAt: () => -2 }));
+    expect(Math.min(...railings!.flatMap(({ from, to }) => [from[1], to[1]]))).toBeCloseTo(-2, 5);
+  });
+
   it('keeps a sensible triangle budget and is the same on every visit', () => {
     const mesh = buildHouse(site());
-    expect(mesh.positions.length / 9).toBeLessThan(900); // about 680, walkways, stairs and balconies included
+    expect(mesh.positions.length / 9).toBeLessThan(1000); // about 960, walkways, stairs and balconies included
     expect(buildHouse(site())).toEqual(mesh);
   });
 
@@ -139,10 +162,11 @@ describe('storybook apartment buildings', () => {
   it('has railings along its walkways and stairs and round its balconies, handed over to be drawn on their own', () => {
     const { railings } = buildHouse(site());
     const front = railings!.filter((r) => r.from[2] > 14.5), back = railings!.filter((r) => r.from[2] < 0.01);
-    // Each of the two upper walkways has one either side of the stairs' gap; each of the two flights has one that climbs a floor.
-    expect(front.filter((r) => r.from[1] === r.to[1])).toHaveLength(4);
+    // On each of the two upper floors: the walkway's either side of the stairs, and the front and end of the
+    // stairs' landing there and of the one halfway up. The top landing's other end is closed off too.
+    expect(front.filter((r) => r.from[1] === r.to[1])).toHaveLength(2 * 6 + 1);
     const flights = front.filter((r) => r.to[1] > r.from[1]);
-    expect(flights.map((r) => r.to[1] - r.from[1])).toEqual([expect.closeTo(2.9), expect.closeTo(2.9)]);
+    expect(flights.map((r) => r.to[1] - r.from[1])).toEqual(Array(4).fill(expect.closeTo(1.45)));
     expect(back.length % 3).toBe(0); // a front and two sides to each balcony
     expect(back.length).toBeGreaterThan(5);
   });
@@ -158,10 +182,13 @@ describe('storybook apartment buildings', () => {
   it('has stairs down from a ground-floor walkway where the ground drops away', () => {
     const mesh = buildHouse(site({ base: -3.6, groundAt: (_x, z) => (z > 14 ? -3 : 0) }));
     const level = (y: number) => mesh.railings!.filter((r) => r.from[2] > 14.5 && r.from[1] === r.to[1] && Math.abs(r.from[1] - y) < 0.01);
-    for (const y of [0.25, 3.15, 6.05]) expect(level(y)).toHaveLength(2);
+    for (const y of [0.25, 3.15]) expect(level(y)).toHaveLength(4);
+    expect(level(6.05)).toHaveLength(5);
     expect(Math.min(...mesh.railings!.map((r) => r.from[1]))).toBeCloseTo(-3); // the first flight starts on the ground
-    // Not on nearly level ground, nor where the extra flight wouldn't fit along the wall.
-    expect(buildHouse(site({ groundAt: () => -0.2 })).positions).toEqual(buildHouse(site({ groundAt: undefined })).positions);
+    // On nearly level ground there's no such walkway, but the stairs still start on the ground.
+    const lows = buildHouse(site({ groundAt: () => -0.2 })).railings!.map((r) => Math.min(r.from[1], r.to[1])).sort((a, b) => a - b);
+    expect(lows[0]).toBeCloseTo(-0.2);
+    expect(lows[1]).toBeGreaterThan(1);
   });
 
   it('draws the railings a square of the town at a time, and lets taps through', () => {
