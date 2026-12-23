@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { buildCar, buildTractor, DRIVE_CARS, DUST, glassPanes, seatsOf, TRACTOR_SEATS, type CarSpec, type Seats } from '../carKit';
 import { buildDrivenBus } from '../transit/busModel';
-import { BUS_RED, carParts, type CarParts } from './carShapes';
+import { carParts, type CarParts } from './carShapes';
 import type { CarKind } from './cars';
 import { LampFinder } from './headlights';
 
@@ -32,7 +32,7 @@ function partsOf(spec: CarSpec): CarParts {
 
 /** Every car you can pick. Each shows its stand-in shape from `carShapes.ts` until its model is ready. */
 export const CAR_MODELS: Record<CarKind, CarModel> = {
-  bus: { build: () => buildDrivenBus(BUS_RED), parts: carParts('bus') },
+  bus: { build: () => buildDrivenBus(), parts: carParts('bus') },
   taxi: { build: () => buildCar(DRIVE_CARS.taxi), parts: partsOf(DRIVE_CARS.taxi), seats: seatsOf(DRIVE_CARS.taxi) },
   hatchback: { build: () => buildCar(DRIVE_CARS.hatchback), parts: partsOf(DRIVE_CARS.hatchback), seats: seatsOf(DRIVE_CARS.hatchback) },
   pickup: { build: () => buildCar(DRIVE_CARS.pickup), parts: partsOf(DRIVE_CARS.pickup), seats: seatsOf(DRIVE_CARS.pickup) },
@@ -61,6 +61,9 @@ const FRONT_LAMP = /_lamp$/;
 const TAIL_LAMP = /_tail$/;
 /** The glass, drawn see-through so the people inside show (see `glassFrom`). */
 const GLASS = /_glass$/;
+
+/** What a model that wears a painting carries at each corner (see `buildDrivenBus`), kept through to the car. */
+export const PAINTING_PARTS = ['wrapAt', 'film', 'glow'] as const;
 
 const built = new Map<CarKind, THREE.BufferGeometry>();
 
@@ -93,6 +96,7 @@ export function flattenCar(root: THREE.Object3D): THREE.BufferGeometry {
   const normals: number[] = [];
   const give: number[] = [];
   const glass: number[] = [];
+  const worn = new Map(PAINTING_PARTS.map((name) => [name, [] as number[]]));
   const lamps = new LampFinder();
   const v = new THREE.Vector3();
   const upright = new THREE.Matrix3();
@@ -128,6 +132,10 @@ export function flattenCar(root: THREE.Object3D): THREE.BufferGeometry {
       else colours.push(shown.r, shown.g, shown.b);
       give.push(dents);
       glass.push(see);
+      for (const [name, values] of worn) {
+        const part = geometry.getAttribute(name);
+        if (part) for (let c = 0; c < part.itemSize; c++) values.push(part.getComponent(at, c));
+      }
       if (lamp) lamps.add(lamp, v.x, v.y, v.z);
     }
   }
@@ -137,6 +145,7 @@ export function flattenCar(root: THREE.Object3D): THREE.BufferGeometry {
   car.setAttribute('give', new THREE.Float32BufferAttribute(give, 1));
   car.setAttribute('glass', new THREE.Float32BufferAttribute(glass, 1));
   car.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  for (const [name, values] of worn) if (values.length) car.setAttribute(name, new THREE.Float32BufferAttribute(values, name === 'film' ? 1 : 3));
   const spots = lamps.spots();
   if (spots) car.userData.lamps = spots;
   return car;

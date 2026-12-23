@@ -175,16 +175,30 @@ export function buildBus(design: BusDesign = 'cougar'): BusShape {
 }
 
 /**
- * The bus you drive in the driving game: the same shapes, painted `livery`, facing +z as the
- * game's cars do, one mesh a part, named as the cars' parts are (`bus_tyre`, `bus_lamp`). Its
- * glass is `bus_window`, so the game keeps it solid: there's nothing modelled inside.
+ * The bus you drive in the driving game: the same shapes, facing +z as the game's cars do, one
+ * mesh a part, named as the cars' parts are (`bus_tyre`, `bus_lamp`). Its glass is `bus_window`,
+ * so the game keeps it solid: there's nothing modelled inside. Its body is white, for the painting
+ * to go on: each corner says where on the bus it is (`wrapAt`), how much of the painting it wears
+ * (`film`) and how brightly its window shines after dark (`glow`). The game lights the lamps itself.
  */
-export function buildDrivenBus(livery: string): THREE.Group {
+export function buildDrivenBus(design: BusDesign = 'cougar'): THREE.Group {
   const bus = new THREE.Group();
   for (const [part, pieces] of busParts()) {
     const name = `bus_${part === 'glass' ? 'window' : part}`;
-    const color = part === 'livery' ? livery : COLOURS[part];
-    bus.add(new THREE.Mesh(lit(pieces, TALL, part === 'tyre' || part === 'hub'), new THREE.MeshStandardMaterial({ name, color })));
+    const color = part === 'livery' ? '#ffffff' : part === 'hub' ? DESIGNS[design].hub : COLOURS[part];
+    const shape = lit(pieces, TALL, part === 'tyre' || part === 'hub'), position = shape.getAttribute('position');
+    const wrapAt = new Float32Array(position.count * 3), film = new Float32Array(position.count), glow = new Float32Array(position.count * 3);
+    const shine = new THREE.Color();
+    for (let i = 0; i < position.count; i++) {
+      const y = position.getY(i), z = position.getZ(i);
+      wrapAt.set([-position.getX(i), y, -z], i * 3);
+      film[i] = part === 'livery' ? 1 : filmOn(part, z, design);
+      if (part === 'glass' || part === 'film') glowOf(part, y, z, shine).toArray(glow, i * 3);
+    }
+    shape.setAttribute('wrapAt', new THREE.BufferAttribute(wrapAt, 3));
+    shape.setAttribute('film', new THREE.BufferAttribute(film, 1));
+    shape.setAttribute('glow', new THREE.BufferAttribute(glow, 3));
+    bus.add(new THREE.Mesh(shape, new THREE.MeshStandardMaterial({ name, color })));
   }
   return bus;
 }
@@ -456,6 +470,11 @@ function glowOf(part: keyof typeof COLOURS, y: number, z: number, into: THREE.Co
   return into.setRGB(0.9 * bright, 0.4 * bright, 0.085 * bright);
 }
 
+/** How much of the painting lies over a part (a window, or a rider behind one) at `z` along the bus. */
+function filmOn(part: keyof typeof COLOURS, z: number, design: BusDesign): number {
+  return (part === 'film' || (part === 'rider' && z < DRIVER - 0.5)) && DESIGNS[design].films(z) ? FILM : 0;
+}
+
 /** One part's pieces as a single shape, its corners coloured by the painted light and road dust (the livery, by the light alone: a tint). */
 function coloured(pieces: Piece[], part: keyof typeof COLOURS | null, design: BusDesign): THREE.BufferGeometry {
   const shape = lit(pieces, TALL, part === 'tyre' || part === 'hub');
@@ -476,7 +495,7 @@ function coloured(pieces: Piece[], part: keyof typeof COLOURS | null, design: Bu
     const axle = new Float32Array(light.count * 3);
     if (part === 'tyre' || part === 'hub') for (let i = 0; i < light.count; i++) axle.set([AXLE_Y, -AXLES[position.getZ(i) > 0 ? 0 : 1], 1], i * 3);
     shape.setAttribute('axle', new THREE.BufferAttribute(axle, 3));
-    shape.setAttribute('film', new THREE.BufferAttribute(Float32Array.from({ length: light.count }, (_, i) => ((part === 'film' || (part === 'rider' && position.getZ(i) < DRIVER - 0.5)) && DESIGNS[design].films(position.getZ(i)) ? FILM : 0)), 1));
+    shape.setAttribute('film', new THREE.BufferAttribute(Float32Array.from({ length: light.count }, (_, i) => filmOn(part, position.getZ(i), design)), 1));
   }
   return shape.deleteAttribute('light').deleteAttribute('dust');
 }
