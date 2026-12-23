@@ -76,6 +76,22 @@ describe('string lights', () => {
     expect(bulbs.phases.length).toBe(count);
   });
 
+  it("drop to a landmark model's lower roofs, and stay off where it has none", () => {
+    // A model 30 m long: 8 m tall to x = 10, a 5 m wing to x = 20, then only a paved yard.
+    const model = { ring: [[0, 0], [0, 10], [30, 10], [30, 0]] as [number, number][], eaves: 108, model: true as const };
+    const bulbs = eavesBulbs([model], undefined, (x) => (x < 10 ? 108 : x < 20 ? 105 : null));
+    const at = Array.from({ length: bulbs.positions.length / 3 }, (_, i) => ({ x: bulbs.positions[i * 3], y: bulbs.positions[i * 3 + 1] }));
+    expect(at.some(({ x }) => x > 11 && x < 19)).toBe(true);
+    for (const { x, y } of at) {
+      // Every other bulb goes by the one before it, so one may hang a bulb's gap past where the roof changes.
+      expect(x).toBeLessThan(20 + BULB_GAP);
+      if (Math.abs(x - 10) < BULB_GAP) continue;
+      const roof = x < 10 ? 108 : 105;
+      expect(y).toBeLessThanOrEqual(roof);
+      expect(y).toBeGreaterThan(roof - 0.4);
+    }
+  });
+
   it('come in all five colours across a street', () => {
     const bulbs = eavesBulbs(litBuildings(street, flat));
     const seen = new Set<string>();

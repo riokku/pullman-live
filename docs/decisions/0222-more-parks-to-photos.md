@@ -17,5 +17,5 @@ Decision 0217 put three parks right. City Playfield, Kruegel Park, McGee Park an
 - Seen only from above, so guessed from the side: the dugouts, the sheds and blue-roofed shelter at City Playfield, Military Hill's brown shelter, and Kruegel Park's 2022 shelter (no photo of the new one was found).
 - The play sets have the photos' colours and general make-up, not their exact parts. Which way each one faces is a guess.
 - McGee's ball field is plain grass: no dirt shows from the air.
-- The floodlights don't light up at night.
+- The floodlights didn't light up at night (they do since decision 0229).
 - Left out: Quann Field's scoreboard, batting cages and green-roofed shed, whose shapes can't be made out.

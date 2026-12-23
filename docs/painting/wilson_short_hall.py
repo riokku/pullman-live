@@ -331,8 +331,8 @@ for x0_, x1_, y0_, y1_, zt in ((-10.0, -6.0, -6.5, -1.5, 23.4), (3.5, 6.5, -6.5,
     M.box(x0_, x1_, y0_, y1_, ROOF, zt, 'plant', skip=('B',))
     M.box(x0_ - 0.05, x1_ + 0.05, y0_ - 0.05, y1_ + 0.05, zt, zt + 0.12, 'cornice', skip=('B',))
 
-# ---- 6. old-style lamps round the courtyard, as in the photo -------------------------------------------------
-for p in ((-12.5, -19.5), (12.5, -19.5), (-28.0, -6.0), (32.0, -4.0)):
+# ---- 6. old-style lamps round the courtyard, as in the photo (none at the east corner: it stood in the middle of Troy Mall) ----
+for p in ((-12.5, -19.5), (12.5, -19.5), (-28.0, -6.0)):
     g = ground(*p)
     M.box(p[0] - 0.1, p[0] + 0.1, p[1] - 0.1, p[1] + 0.1, g - 0.3, g + 3.8, 'rail', skip=('B',))
     M.box(p[0] - 0.22, p[0] + 0.22, p[1] - 0.22, p[1] + 0.22, g + 3.8, g + 3.9, 'rail', skip=('B',))

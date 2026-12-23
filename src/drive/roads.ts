@@ -23,8 +23,9 @@ export class RoadIndex {
   /**
    * @param heightAt the ground height, needed to know how high bridge decks are
    *   (they run in a straight slope from one end to the other, as they are drawn)
+   * @param onCorner whether a spot is on a street corner's rounded asphalt
    */
-  constructor(roads: readonly MapRoad[], heightAt?: (x: number, z: number) => number) {
+  constructor(roads: readonly MapRoad[], heightAt?: (x: number, z: number) => number, private readonly onCorner: (x: number, z: number) => boolean = () => false) {
     for (const road of roads) {
       if (!DRIVABLE.has(road.k)) continue;
       const half = road.w / 2;
@@ -56,7 +57,7 @@ export class RoadIndex {
     for (const piece of this.near(x, z)) {
       if (distanceToPiece(piece, x, z) <= piece.half + VERGE) return true;
     }
-    return false;
+    return this.onCorner(x, z);
   }
 
   /**

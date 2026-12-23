@@ -5,7 +5,7 @@ import { distanceToSegment } from '../src/lines';
 import { insideRing } from '../src/parkingLots';
 import { plantParkBed } from '../src/parkPlanting';
 import { ballField, racketCourt } from '../src/parkSports';
-import { clearOfParks, fixParks, levelParkPonds, type Park, PARKS, realPieces, trunkClearOfParks } from '../src/parks';
+import { clearOfParks, fixParks, levelParkPonds, type Park, parkFloodlights, PARKS, realPieces, trunkClearOfParks } from '../src/parks';
 import { reachOf, thingShape } from '../src/parkThings';
 import type { Terrain } from '../src/terrain';
 
@@ -100,7 +100,9 @@ describe('the parks', () => {
       for (const { k, at } of park.without?.areas ?? []) expect(map.areas.some((a) => a.k === k && insideRing(at[0], at[1], a.p)), `${park.name} ${k} ${at}`).toBe(true);
       for (const [x, z] of [...(park.without?.walks ?? []), ...(park.resurfaced ?? []).map((r) => r.at)]) expect(map.roads.filter((r) => r.k === 'path' && has(r.p, x, z)), `${park.name} walk ${x},${z}`).not.toHaveLength(0);
       for (const [x, z] of park.regrassed ?? []) expect(map.areas.some((a) => a.k === 'pitch' && insideRing(x, z, a.p)), `${park.name} pitch ${x},${z}`).toBe(true);
-      for (const { at } of park.playgrounds ?? []) expect((map.playgrounds ?? []).some((p) => insideRing(at[0], at[1], p)), `${park.name} playground ${at}`).toBe(true);
+      for (const at of park.without?.playgrounds ?? []) expect((map.playgrounds ?? []).some((p) => insideRing(at[0], at[1], p)), `${park.name} playground ${at}`).toBe(true);
+      for (const [x, z] of park.paved ?? []) expect(map.areas.some((a) => a.k === 'parking' && insideRing(x, z, a.p)), `${park.name} lot ${x},${z}`).toBe(true);
+      for (const { at, fresh } of park.playgrounds ?? []) expect((map.playgrounds ?? []).some((p) => insideRing(at[0], at[1], p)), `${park.name} playground ${at}`).toBe(!fresh);
     }
   });
 
@@ -110,8 +112,16 @@ describe('the parks', () => {
       shape.computeBoundingBox();
       const { min, max } = shape.boundingBox!;
       expect([min.x, min.y, max.y].every(Number.isFinite), thing.kind).toBe(true);
-      expect(min.y, thing.kind).toBeLessThan(0.3);
+      // (The shade sail hangs from its own frame.)
+      if (thing.kind !== 'shadeSail') expect(min.y, thing.kind).toBeLessThan(0.3);
     }
+  });
+
+  it('light the field in front of each floodlight, from the top of its pole', () => {
+    const [light] = parkFloodlights([{ name: 'Test', things: [{ kind: 'fieldLight', x: 10, z: 20, heading: Math.PI / 2 }] }]);
+    expect(light.up).toBeGreaterThan(15);
+    expect(light.field.x).toBeCloseTo(34);
+    expect(light.field.z).toBeCloseTo(20);
   });
 
   it('keep the survey\'s bushes and trunks out of the structures', () => {

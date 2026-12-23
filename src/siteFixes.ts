@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { band, type BulbOut, fill, inset, Pieces, snowy, wall } from './bulbOuts';
-import type { FlatPoints, MapArea, MapData } from './data';
+import type { FlatPoints, MapArea, MapData, MapRoad } from './data';
 import { Sweep } from './extrude';
 import { groundPatch } from './groundPatch';
 import { distanceToSegment, SpatialGrid } from './lines';
@@ -40,6 +40,8 @@ export interface SiteFix {
   newRoofs?: FlatPoints[];
   /** On campus: the paving of a mall, plaza or walk and what stands on it (see `campusGrounds.ts`). Its planted beds are `islands`. */
   campus?: CampusGrounds;
+  /** Mapped paths moved to where people really walk, so nobody walks through a bed: `points` move (from x, z to x, z) and `via` adds points between two that follow each other (their x, z, x, z). */
+  ways?: { points?: [number, number, number, number][]; via?: { between: [number, number, number, number]; p: FlatPoints }[] };
 }
 
 /** An aisle as the parking lots read it: a line, its width, and marked as an aisle. */
@@ -65,9 +67,28 @@ function closed(p: FlatPoints): FlatPoints {
   return p[0] === p[n - 2] && p[1] === p[n - 1] ? p.slice() : [...p, p[0], p[1]];
 }
 
+/** Moves the paths a place's fixes name: first the points added (between points as mapped), then the points moved. */
+function moveWays(roads: MapRoad[], { points = [], via = [] }: NonNullable<SiteFix['ways']>): void {
+  for (const road of roads) {
+    if (road.k !== 'path') continue;
+    for (const { between: [ax, az, bx, bz], p } of via) {
+      for (let i = 0; i + 3 < road.p.length; i += 2) {
+        const [x0, z0, x1, z1] = road.p.slice(i, i + 4);
+        const back = x0 === bx && z0 === bz && x1 === ax && z1 === az;
+        if (!back && !(x0 === ax && z0 === az && x1 === bx && z1 === bz)) continue;
+        const added = back ? pairs(p).reverse().flat() : p;
+        road.p = [...road.p.slice(0, i + 2), ...added, ...road.p.slice(i + 2)];
+        break;
+      }
+    }
+    for (const [x, z, toX, toZ] of points) for (let i = 0; i < road.p.length; i += 2) if (road.p[i] === x && road.p[i + 1] === z) [road.p[i], road.p[i + 1]] = [toX, toZ];
+  }
+}
+
 /** Adds the fixes' paved ground to the map's parking lots, so everything that reads them sees it. */
-export function addSiteFixes(map: Pick<MapData, 'areas'>, fixes: readonly SiteFix[] = SITE_FIXES): void {
+export function addSiteFixes(map: Pick<MapData, 'areas'> & Partial<Pick<MapData, 'roads'>>, fixes: readonly SiteFix[] = SITE_FIXES): void {
   for (const fix of fixes) {
+    if (fix.ways) moveWays(map.roads ?? [], fix.ways);
     for (const lot of fix.paved ?? []) {
       map.areas.push({ k: 'parking', t: 1, p: closed(lot.p), ...(lot.m && { m: lot.m }), ...(lot.yard && { yard: true }) } as MapArea);
     }
