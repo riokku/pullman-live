@@ -118,7 +118,7 @@ function halves(l: SpaceLine, o: SpaceLine): boolean {
 export function spaceLines(map: Pick<MapData, 'roads' | 'areas'> & Partial<Pick<MapData, 'buildings'>>, extraAisles: readonly { p: FlatPoints; w: number; a: 1 }[] = [], islands: readonly FlatPoints[] = [], slanted: readonly SlantedRow[] = []): SpaceLine[] {
   const lots = new SpatialGrid<FlatPoints>(50);
   for (const area of map.areas) {
-    if (area.k !== 'parking') continue;
+    if (area.k !== 'parking' || area.yard) continue;
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
     for (let i = 0; i < area.p.length; i += 2) {
       minX = Math.min(minX, area.p[i]); maxX = Math.max(maxX, area.p[i]);

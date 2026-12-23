@@ -24,8 +24,8 @@ import type { CampusGrounds } from './campusGrounds';
 export interface SiteFix {
   /** The place, for people reading. */
   name: string;
-  /** Paved ground the map leaves out, as outlines (x, z pairs): asphalt unless `m` says gravel (g) or concrete (c). */
-  paved?: { p: FlatPoints; m?: 'g' | 'c' }[];
+  /** Paved ground the map leaves out, as outlines (x, z pairs): asphalt unless `m` says gravel (g) or concrete (c). No spaces are painted on a `yard`: a walk, or where trucks turn. */
+  paved?: { p: FlatPoints; m?: 'g' | 'c'; yard?: true }[];
   /** The aerial photos show the paved ground bare: bushes the survey put on it (parked goods, most likely) are taken away. */
   bare?: boolean;
   /** Where the survey's "trees" are something else, such as a sign or a lamp in a yard (x, z): the photos show no tree there. */
@@ -69,7 +69,7 @@ function closed(p: FlatPoints): FlatPoints {
 export function addSiteFixes(map: Pick<MapData, 'areas'>, fixes: readonly SiteFix[] = SITE_FIXES): void {
   for (const fix of fixes) {
     for (const lot of fix.paved ?? []) {
-      map.areas.push({ k: 'parking', t: 1, p: closed(lot.p), ...(lot.m && { m: lot.m }) } as MapArea);
+      map.areas.push({ k: 'parking', t: 1, p: closed(lot.p), ...(lot.m && { m: lot.m }), ...(lot.yard && { yard: true }) } as MapArea);
     }
   }
 }
