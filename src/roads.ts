@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { PAVED_GAPS } from './crossingIslands';
+import { layCorners } from './cornerPaving';
 import type { MapData, MapRoad } from './data';
-import { roadTopsOf } from './drive/roadTops';
+import { roadTopsOf, type RoadTops } from './drive/roadTops';
 import { PALETTE } from './palette';
 import { RibbonBuilder } from './ribbons';
 import { allMarkings } from './roadMarkings';
+import type { CornerFinder } from './roundCorners';
 import { SNOW_UNIFORM, WINTER_UNIFORM } from './seasons';
 import { patchShader } from './shaderPatch';
 import { paintedFinish } from './storybook';
@@ -27,7 +29,7 @@ export function roadLift(kind: MapRoad['k']): number {
  * Streets as painted asphalt on the ground (decision 0015), with their real paint
  * from OpenStreetMap: centre and lane lines, crosswalks and stop lines (`roadMarkings.ts`).
  */
-export function buildRoads(map: MapData, terrain: Terrain, bulbs: readonly Bulb[] = []): THREE.Object3D {
+export function buildRoads(map: MapData, terrain: Terrain, bulbs: readonly Bulb[] = [], corners?: CornerFinder): THREE.Object3D {
   const asphalt = new RibbonBuilder(terrain);
   const markings = new RibbonBuilder(terrain);
   const colours = {
@@ -43,7 +45,9 @@ export function buildRoads(map: MapData, terrain: Terrain, bulbs: readonly Bulb[
     const road = map.roads[b.road];
     ends.set(road, [...(ends.get(road) ?? []), { x: b.x, z: b.z, r: b.r - BULB_OVERLAP }]);
   }
+  const seeds = new Map<MapRoad, number>();
   for (const road of roads) {
+    seeds.set(road, asphalt.nextSeed);
     const colour = colours[road.k as keyof typeof colours], lift = roadLift(road.k);
     const circles = ends.get(road);
     if (!circles) asphalt.add(road.p, road.w, colour, lift, road.b === 1);
@@ -55,7 +59,7 @@ export function buildRoads(map: MapData, terrain: Terrain, bulbs: readonly Bulb[
   for (const g of PAVED_GAPS) asphalt.addDisc(g.x, g.z, g.r, 1, 0, colours[g.kind], roadLift('service') - 0.01, false);
   const paint = { white: new THREE.Color(PALETTE.roadPaint), yellow: new THREE.Color(PALETTE.roadLine) };
   // Above every street, so a crosswalk shows where it runs into the street it crosses.
-  for (const m of allMarkings(map.roads, map.crossings ?? [], map.stops ?? [])) markings.add(m.p, m.w, paint[m.colour], 0.38, m.bridge);
+  for (const m of allMarkings(map.roads, map.crossings ?? [], map.stops ?? [], corners)) markings.add(m.p, m.w, paint[m.colour], 0.38, m.bridge);
 
   const material = new THREE.MeshLambertMaterial({
     vertexColors: true,
@@ -76,8 +80,18 @@ export function buildRoads(map: MapData, terrain: Terrain, bulbs: readonly Bulb[
   const surface = asphalt.build(material);
   // Drive mode's wheels roll on this (see `drive/roadTops.ts`).
   surface.name = 'asphalt';
+  const tops = roadTopsOf(surface.geometry);
+  if (corners) {
+    // The rounded corners, lying on the streets as drawn.
+    layCorners(asphalt, corners, (i) => {
+      const road = map.roads[i];
+      return { road, colour: colours[road.k as keyof typeof colours], seed: seeds.get(road) ?? 0, lift: roadLift(road.k) };
+    }, tops, terrain);
+    asphalt.geometry(surface.geometry);
+    tops.follow(surface.geometry);
+  }
   const lines = markings.build(paintMaterial);
-  layOn(surface.geometry, lines.geometry);
+  layOn(tops, lines.geometry);
   lines.name = 'road-markings';
   group.add(surface, lines);
   return group;
@@ -91,8 +105,8 @@ const PAINT_ABOVE = 0.05;
  * folds in the ground (`ribbons.ts`) that a thin line of paint isn't, and hid about a quarter of
  * it, leaving crosswalks as stray triangles.
  */
-function layOn(asphalt: THREE.BufferGeometry, paint: THREE.BufferGeometry): void {
-  const tops = roadTopsOf(asphalt), position = paint.getAttribute('position');
+function layOn(tops: RoadTops, paint: THREE.BufferGeometry): void {
+  const position = paint.getAttribute('position');
   for (let i = 0; i < position.count; i++) {
     const y = position.getY(i), top = tops.at(position.getX(i), position.getZ(i), y);
     if (top !== null && top + PAINT_ABOVE > y) position.setY(i, top + PAINT_ABOVE);
