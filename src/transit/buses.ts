@@ -12,7 +12,8 @@ import { planGlide, projectOntoShape, type ShapeLine } from './track';
 import { shelterSpots } from './shelters';
 import type { StopShapes } from './stopKit';
 import { arrivalTag, starMaterial } from './mapMarks';
-import { ARROW_HEIGHT, SIGN, type BusShape } from './busModel';
+import { ARROW_HEIGHT, SIGN, WHEEL, type BusShape } from './busModel';
+import { rolled, turnWheels } from './busWheels';
 import { CRIMSON, routeSign, wearWrap } from './busWrap';
 import { tiltOnGround } from '../groundTilt';
 import { paintedFinish } from '../storybook';
@@ -71,7 +72,8 @@ class Bus {
   private targetDistance = 0;
   private speed = 0;
 
-  constructor(model: THREE.Group, info: BusInfo, colour: string) {
+  /** `wheelSpin` is how far its wheels have turned, shared with its model's material. */
+  constructor(model: THREE.Group, info: BusInfo, colour: string, readonly wheelSpin: { value: number }) {
     this.object = model;
     this.info = info;
     this.trail = new Trail(colour);
@@ -112,6 +114,7 @@ class Bus {
 
   update(dt: number, terrain: Terrain, camera: THREE.Camera): void {
     const pos = this.object.position;
+    const wasX = pos.x, wasZ = pos.z;
     if (this.shape) {
       this.distance = Math.min(this.targetDistance, this.distance + this.speed * dt);
       const at = pointAlong(this.shape, this.distance);
@@ -133,6 +136,7 @@ class Bus {
     // Grow when zoomed out so buses stay easy to spot.
     const scale = THREE.MathUtils.clamp(camera.position.distanceTo(pos) / 260, 1, 7);
     this.object.scale.setScalar(scale);
+    this.wheelSpin.value = rolled(this.wheelSpin.value, pos.x - wasX, pos.z - wasZ, this.heading, WHEEL * scale);
     this.trail.update(pos, scale, terrain);
     this.trail.mesh.visible = this.object.visible;
   }
@@ -515,7 +519,8 @@ export class BusLayer {
     if (!bus || bus.info.route?.id !== route?.id) {
       if (bus) this.removeBus(key, bus);
       const colour = route?.color ?? GREY_BUS;
-      bus = new Bus(busModel(route, this.busShape), { route, live: false }, colour);
+      const wheelSpin = { value: 0 };
+      bus = new Bus(busModel(route, this.busShape, wheelSpin), { route, live: false }, colour, wheelSpin);
       this.buses.set(key, bus);
       this.busRoot.add(bus.object);
       this.trailRoot.add(bus.trail.mesh);
@@ -538,7 +543,7 @@ export class BusLayer {
     for (const bus of this.buses.values()) {
       disposeMaterials(bus.object);
       bus.object.clear();
-      bus.object.add(...busModel(bus.info.route, this.busShape).children);
+      bus.object.add(...busModel(bus.info.route, this.busShape, bus.wheelSpin).children);
       this.onNewBus?.(bus.object);
     }
   }
@@ -740,10 +745,10 @@ type BusLook = BusShape & { wrap: THREE.Texture };
 
 /**
  * A bus in the real buses' cougar paint, its route's name on the sign, with an arrow in the route's
- * colour on the roof showing which way it's going, even from far away. It's the storybook bus once that's built, and a
+ * colour on the roof showing which way it's going, even from far away. Its wheels turn by `wheelSpin`. It's the storybook bus once that's built, and a
  * simple stand-in (body, dark windows, white roof) until then.
  */
-function busModel(route: TransitRoute | undefined, shape: BusLook | null): THREE.Group {
+function busModel(route: TransitRoute | undefined, shape: BusLook | null, wheelSpin: { value: number }): THREE.Group {
   const colour = route?.color ?? GREY_BUS;
   const group = new THREE.Group();
   const arrow = new THREE.Shape([new THREE.Vector2(0, 4.2), new THREE.Vector2(-1.05, 1.4), new THREE.Vector2(0, 2.2), new THREE.Vector2(1.05, 1.4)]);
@@ -756,6 +761,7 @@ function busModel(route: TransitRoute | undefined, shape: BusLook | null): THREE
     carFinish(livery);
     wearWrap(livery, shape.wrap, false);
     lightAfterDark(rest);
+    turnWheels(rest, wheelSpin);
     carFinish(rest);
     wearWrap(rest, shape.wrap, true);
     group.add(
