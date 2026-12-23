@@ -44,13 +44,18 @@ float storyNoise(vec2 p) {
   vec3 p = vStoryWorld;
   vec3 n = normalize(cross(dFdx(p), dFdy(p)));
   // Strokes run along a roof's slope or across a wall, like a brush would.
-  vec2 strokes;
-  if (abs(n.y) > 0.6) strokes = p.xz * vec2(0.8, 0.3);
-  else {
-    vec2 along = normalize(vec2(n.z, -n.x) + vec2(1e-4));
-    strokes = vec2(dot(p.xz, along) * 0.3, p.y * 1.3);
+  // On a wall they're painted from its two sides, by how far it faces each. (Measuring along the
+  // wall itself won't do: n is a little rough from pixel to pixel, and hundreds of metres from the
+  // middle of town that roughness spreads the strokes into rings and ripples.)
+  float stroke = 0.0;
+  if (abs(n.y) > 0.6) {
+    vec2 strokes = p.xz * vec2(0.8, 0.3);
+    stroke = storyNoise(strokes) * 0.6 + storyNoise(strokes * 2.7 + 7.1) * 0.4;
+  } else {
+    vec2 east = p.xy * vec2(0.3, 1.3), south = p.zy * vec2(0.3, 1.3) + 19.0;
+    float facing = smoothstep(0.2, 0.8, n.x * n.x / max(n.x * n.x + n.z * n.z, 1e-6));
+    stroke = mix(storyNoise(east) * 0.6 + storyNoise(east * 2.7 + 7.1) * 0.4, storyNoise(south) * 0.6 + storyNoise(south * 2.7 + 7.1) * 0.4, facing);
   }
-  float stroke = storyNoise(strokes) * 0.6 + storyNoise(strokes * 2.7 + 7.1) * 0.4;
   float storyNear = 1.0 - smoothstep(0.2, 1.2, length(fwidth(p)));
   float storyPatch = storyNoise(p.xz * 0.035 + p.y * 0.02);
   vec3 c = diffuseColor.rgb;

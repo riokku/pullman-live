@@ -32,6 +32,12 @@ const CLOSE_ENDS_FROM = 0.3;
 const ROAD_LIFT: Record<MapRoad['k'], number> = { path: 0, service: 0.25, minor: 0.29, major: 0.33 };
 /** Round a dead-end street's bulb, the curb bends every this many metres. */
 const BULB_CURB_STEP = 1;
+/** Along a street, a curb is checked for streets crossing it this often (metres): less than the narrowest is wide. */
+const CHECK_EVERY = 2;
+/** It's broken where it's this far inside another street (metres), not where it only runs along its edge, and cut off right at that street's edge. */
+const WELL_INSIDE = 0.2, AT_EDGE = 0.02;
+/** A street's edge is drawn cutting this far across the inside of its own gentle bends (metres), and its curb with it. */
+const OWN_BEND = 0.3;
 /** An untagged side is guessed every this many metres along the street... */
 const SAMPLE_EVERY = 10;
 /** ...a sidewalk path within this range out from the street's middle counts as its own... */
@@ -88,43 +94,84 @@ function guessSide(road: MapRoad, side: -1 | 1, sidewalks: SpatialGrid<{ x0: num
   return seen.size >= Math.max(1, length / METRES_PER_HOME) ? 'y' : 'n';
 }
 
+/** A point along a street's edge: where, the way out from the street (unit), and the height of the street there. */
+interface CurbPlace { x: number; z: number; nx: number; nz: number; street: number }
+
+/** The place `t` of the way (0 to 1) from `a` to `b`. */
+function between(a: CurbPlace, b: CurbPlace, t: number): CurbPlace {
+  const mix = (from: number, to: number) => from + (to - from) * t;
+  const nx = mix(a.nx, b.nx), nz = mix(a.nz, b.nz), len = Math.hypot(nx, nz) || 1;
+  return { x: mix(a.x, b.x), z: mix(a.z, b.z), nx: nx / len, nz: nz / len, street: mix(a.street, b.street) };
+}
+
+/**
+ * A curb's places with a gap (null) wherever it's `broken`, cut right where each gap starts and
+ * ends. Looked at every `CHECK_EVERY`, not only at the places themselves: they can be further apart
+ * than a street is wide, and the curb would run straight across it.
+ */
+function breakCurb(places: readonly CurbPlace[], broken: (place: CurbPlace, within: number) => boolean): (CurbPlace | null)[] {
+  const out: (CurbPlace | null)[] = [];
+  let was: CurbPlace | null = null, wasBroken = false;
+  places.forEach((place, i) => {
+    const from = places[i - 1];
+    const parts = from ? Math.max(1, Math.ceil(Math.hypot(place.x - from.x, place.z - from.z) / CHECK_EVERY)) : 1;
+    for (let k = 1; k <= parts; k++) {
+      const at = k === parts ? place : between(from, place, k / parts), atBroken = broken(at, WELL_INSIDE);
+      if (was && atBroken !== wasBroken) {
+        // Halve the way to the edge of the gap until it's within a few centimetres.
+        let clear = wasBroken ? at : was, gone = wasBroken ? was : at;
+        for (let n = 0; n < 6; n++) {
+          const middle = between(clear, gone, 0.5);
+          if (broken(middle, AT_EDGE)) gone = middle;
+          else clear = middle;
+        }
+        out.push(...(wasBroken ? [null, clear] : [clear, null]));
+      }
+      if (k === parts && !atBroken) out.push(at);
+      was = at;
+      wasBroken = atBroken;
+    }
+  });
+  return out;
+}
+
 /**
  * Curbs along the streets' edges (not on bridges, whose railings `bridges.ts` draws), broken
- * where another street, a driveway or an alley meets them.
+ * where another street, a driveway or an alley meets them, and where `pavedOver` says a scrap of
+ * ground between streets is really road (`crossingIslands.ts`).
  */
-export function buildCurbs(map: Pick<MapData, 'roads'>, terrain: Terrain, sides: readonly (StreetSides | null)[], bulbs: readonly Bulb[] = []): THREE.Mesh {
+export function buildCurbs(map: Pick<MapData, 'roads'>, terrain: Terrain, sides: readonly (StreetSides | null)[], bulbs: readonly Bulb[] = [], pavedOver: (x: number, z: number) => boolean = () => false): THREE.Mesh {
   const streets = stretchGrid(map.roads.flatMap((r, owner) => (r.k === 'path' ? [] : [{ p: r.p, half: r.w / 2, owner }])));
-  // Inside another street's surface (not just touching its edge, as where one stretch of a street meets the next).
-  const onOtherStreet = (x: number, z: number, owner: number) =>
-    streets.at(x, z).some((s) => s.owner !== owner && distanceToSegment(x, z, s.x0, s.z0, s.x1, s.z1) < s.half - 0.2);
+  // Inside another street's surface (not just touching its edge, as where one stretch of a street meets the next),
+  // or its own where it comes round in a loop to meet itself, or inside a sharp bend.
+  const onOtherStreet = (x: number, z: number, owner: number, within = WELL_INSIDE) =>
+    streets.at(x, z).some((s) => distanceToSegment(x, z, s.x0, s.z0, s.x1, s.z1) < s.half - (s.owner === owner ? OWN_BEND : within));
   const inBulb = insideBulbs(bulbs);
   const sweep = new ConcreteSweep();
   map.roads.forEach((road, owner) => {
     const s = sides[owner];
     if (!s || road.b === 1) return;
     const line = densify(road.p, terrain.step / 2);
-    const half = road.w / 2;
     const lift = ROAD_LIFT[road.k];
     // The street's own edges, as roads.ts draws it (lifted clear of folds in the ground).
     const strip = streetStrip(terrain, road.p, road.w);
     for (const side of [-1, 1] as const) {
       if ((side < 0 ? s.left : s.right) === 'n') continue;
-      const sections: (number[][] | null)[] = [];
+      const places: CurbPlace[] = [];
       for (let i = 0; i < line.length / 2; i++) {
-        const x = line[i * 2], z = line[i * 2 + 1];
         const { dx, dz } = directionAt(line, i);
         const nx = -dz * side, nz = dx * side;
-        const ex = x + nx * half, ez = z + nz * half;
-        const ox = x + nx * (half + CURB_WIDTH), oz = z + nz * (half + CURB_WIDTH);
-        if (onOtherStreet(ex, ez, owner) || onOtherStreet(ox, oz, owner) || inBulb(ex, ez, -0.05)) {
-          sections.push(null);
-          continue;
-        }
-        const street = strip.ys[i * strip.rows + (side < 0 ? 0 : strip.rows - 1)] + lift;
+        places.push({ x: line[i * 2] + nx * road.w / 2, z: line[i * 2 + 1] + nz * road.w / 2, nx, nz, street: strip.ys[i * strip.rows + (side < 0 ? 0 : strip.rows - 1)] + lift });
+      }
+      const broken = ({ x, z, nx, nz }: CurbPlace, within: number) => onOtherStreet(x, z, owner, within) || onOtherStreet(x + nx * CURB_WIDTH, z + nz * CURB_WIDTH, owner, within) || inBulb(x, z, -0.05) || pavedOver(x, z);
+      const sections = breakCurb(places, broken).map((place) => {
+        if (!place) return null;
+        const { x: ex, z: ez, nx, nz, street } = place;
+        const ox = ex + nx * CURB_WIDTH, oz = ez + nz * CURB_WIDTH;
         const top = Math.max(street + CURB_HEIGHT, terrain.heightAt(ox, oz) + 0.05);
         // Street side, top, and the back down into the ground.
-        sections.push([[ex, street - CURB_SINK.front, ez], [ex, top, ez], [ox, top, oz], [ox, terrain.heightAt(ox, oz) - CURB_SINK.back, oz]]);
-      }
+        return [[ex, street - CURB_SINK.front, ez], [ex, top, ez], [ox, top, oz], [ox, terrain.heightAt(ox, oz) - CURB_SINK.back, oz]];
+      });
       sweep.add(sections, CURB_SINK, CLOSE_ENDS_FROM);
     }
   });

@@ -379,6 +379,8 @@ const BARN_DOORS = ['#eeede6', '#c9cccc', '#7b4a3a', '#5e6b5a'].map(linear);
 /** A barn's roof: rise for each metre of its half-width, and the most it rises (metres). */
 const BARN_PITCH = 0.27;
 const BARN_MAX_RISE = 2.4;
+/** A barn's side at least this long is broken up by posts and a loading door (metres). */
+const LONG_BARN = 32;
 /** The darker band along the foot of a barn's walls (metres). */
 const BARN_BAND = 1.0;
 
@@ -426,17 +428,31 @@ function buildBarn(mesh: Painter, site: OutbuildingSite, blocks: RoofBlock[], ra
       } else if (!small && length >= 8) {
         // Small windows high on the long walls, about every 8 metres.
         const count = Math.floor(length / 8);
+        const dir: Point = [block.along[0], block.along[1]];
+        const out: Point = [outward[0] / (Math.hypot(outward[0], outward[2]) || 1), outward[2] / (Math.hypot(outward[0], outward[2]) || 1)];
+        if (index === 0 && length >= LONG_BARN) longBarnSide(mesh, (k) => p(-hl + (k * length) / count, s0, 0), count, dir, out, site, eaves, wall, s0 < 0 ? doorColour : null);
         for (let k = 0; k < count; k++) {
           const l = -hl + ((k + 0.5) * length) / count;
           const centre = p(l, s0 + Math.sign(s0) * 0.01, 0);
-          const dir: Point = [block.along[0], block.along[1]];
-          const out: Point = [outward[0] / (Math.hypot(outward[0], outward[2]) || 1), outward[2] / (Math.hypot(outward[0], outward[2]) || 1)];
           mesh.window([centre[0], centre[2]], dir, out, 1.0, eaves - 1.5, 0.8, scale(wall, 1.05), random() < BARN_LIT);
         }
       }
     }
     metalRoof(mesh, block, eaves, BARN_PITCH, roof, scale(wall, 1.0), BARN_MAX_RISE);
   });
+}
+
+/** A long barn's side: steel posts between the windows, and (given a colour) a roll-up loading door in the bay beside the middle. */
+function longBarnSide(mesh: Painter, at: (bay: number) => V3, bays: number, dir: Point, out: Point, site: OutbuildingSite, eaves: number, wall: RGB, door: RGB | null): void {
+  const spot = (k: number): Point => { const [x, , z] = at(k); return [x, z]; };
+  const doorAt = Math.floor(bays / 2), height = Math.min(3.6, eaves - site.ground - 0.4);
+  for (let k = 1; k < bays; k++) {
+    if (door && k === doorAt) continue;
+    mesh.panel(spot(k), dir, out, 0.06, 0.13, site.base, eaves - 0.05, scale(wall, 0.78), 'trim');
+  }
+  if (!door || height < 2) return;
+  mesh.panel(spot(doorAt), dir, out, 0.06, 1.95, site.base, site.ground + height + 0.15, scale(door, 0.6), 'trim');
+  mesh.panel(spot(doorAt), dir, out, 0.085, 1.8, site.ground, site.ground + height, door, 'siding');
 }
 
 /** A barn's end doors: a big roll-up door in the middle (a garage door on a small shed) and a walk-in door beside it. */

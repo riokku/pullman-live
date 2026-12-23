@@ -87,3 +87,24 @@ describe('offsetLine', () => {
     expect(offsetLine([0, 0, 10, 0], 2, 1)).toEqual([0, 2, 10, 2]);
   });
 });
+
+describe('where a curb is broken', () => {
+  const both = { left: 'y', right: 'y' } as const;
+  const tops = (roads: MapRoad[], paved?: (x: number, z: number) => boolean) => {
+    const at = buildCurbs({ roads }, { heightAt: () => 10, step: 60 } as unknown as Terrain, [both, null], [], paved).geometry.getAttribute('position');
+    return Array.from({ length: at.count }, (_, i) => ({ x: at.getX(i), z: at.getZ(i) }));
+  };
+
+  it('stops right at the edges of a street that crosses between two of its points', () => {
+    const curb = tops([street([0, 0, 30, 0]), street([15, -20, 15, 20])]);
+    expect(curb.filter((p) => p.x > 11.1 && p.x < 18.9)).toEqual([]);
+    expect(Math.max(...curb.filter((p) => p.x < 15).map((p) => p.x))).toBeCloseTo(11, 0);
+    expect(Math.min(...curb.filter((p) => p.x > 15).map((p) => p.x))).toBeCloseTo(19, 0);
+  });
+
+  it('leaves out a gap that is really road', () => {
+    const curb = tops([street([0, 0, 30, 0])], (x, z) => z > 0 && Math.abs(x - 15) < 5);
+    expect(curb.some((p) => p.z > 0 && Math.abs(p.x - 15) < 4.8)).toBe(false);
+    expect(curb.some((p) => p.z < 0 && Math.abs(p.x) < 31)).toBe(true);
+  });
+});
