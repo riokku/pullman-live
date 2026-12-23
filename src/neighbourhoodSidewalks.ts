@@ -161,7 +161,8 @@ export function buildNeighbourhoodSidewalks(lines: readonly SidewalkLine[], terr
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = THREE.RepeatWrapping;
   texture.anisotropy = maxAnisotropy;
-  const material = new THREE.MeshLambertMaterial({ map: texture });
+  // Nudged in front of the parking lots, or their asphalt hides a path that runs along a lot's edge.
+  const material = new THREE.MeshLambertMaterial({ map: texture, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   paintedFinish(material);
   // Snow lies on them too, shovelled clear in stretches, less often than downtown (`winterPaving.ts`).
   shovelledSnow(material, 0.6);
