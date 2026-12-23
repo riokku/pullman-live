@@ -15,6 +15,8 @@ import { arrivalTag, starMaterial } from './mapMarks';
 import { ARROW_HEIGHT, type BusShape } from './busModel';
 import { tiltOnGround } from '../groundTilt';
 import { paintedFinish } from '../storybook';
+import { carFinish } from '../trafficCars';
+import { busGlows, lightAfterDark } from './busLights';
 
 const POLL_SECONDS = 10;
 /** A bus leans with the land this far ahead and behind its middle, and to each side (metres): it's about 11 m long and 2.6 m wide. */
@@ -240,6 +242,8 @@ export class BusLayer {
   private shelters: THREE.InstancedMesh | null = null;
   status: FeedStatus = { mode: 'loading' };
   onStatus?: (status: FeedStatus) => void;
+  /** Called with each new bus on the map, so the street lamps can shine on it too. */
+  onNewBus?: (bus: THREE.Object3D) => void;
 
   readonly data: TransitData;
   readonly schedule: Schedule;
@@ -514,6 +518,7 @@ export class BusLayer {
       this.buses.set(key, bus);
       this.busRoot.add(bus.object);
       this.trailRoot.add(bus.trail.mesh);
+      this.onNewBus?.(bus.object);
     }
     return bus;
   }
@@ -533,6 +538,7 @@ export class BusLayer {
       disposeMaterials(bus.object);
       bus.object.clear();
       bus.object.add(...busModel(bus.info.route?.color ?? GREY_BUS, shape).children);
+      this.onNewBus?.(bus.object);
     }
   }
 
@@ -739,13 +745,15 @@ function busModel(colour: string, shape: BusShape | null): THREE.Group {
   if (shape) {
     // The geometry is shared by every bus; only the materials are their own.
     // The livery's vertex colours are the painted light, tinting the route's colour (see `busModel.ts`).
-    const livery = new THREE.MeshLambertMaterial({ color: colour, vertexColors: true, flatShading: true });
-    const rest = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-    paintedFinish(livery);
-    paintedFinish(rest);
+    const livery = new THREE.MeshLambertMaterial({ color: colour, vertexColors: true });
+    const rest = new THREE.MeshLambertMaterial({ vertexColors: true });
+    carFinish(livery);
+    carFinish(rest);
+    lightAfterDark(rest);
     group.add(
       new THREE.Mesh(shape.livery, livery),
       new THREE.Mesh(shape.rest, rest),
+      busGlows(),
       new THREE.Mesh(new THREE.ShapeGeometry(arrow).rotateX(-Math.PI / 2).translate(0, ARROW_HEIGHT, 0), new THREE.MeshBasicMaterial({ color: colour })),
     );
     return group;

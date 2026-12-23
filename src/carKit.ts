@@ -103,7 +103,7 @@ const COLOURS = {
 export const DUST = new THREE.Color('#b9a27c');
 
 /** How finely a car is drawn: close up, or simply, for the traffic far off (see `carDetail.ts`). */
-interface Detail extends BodyDetail {
+export interface Detail extends BodyDetail {
   /** Steps round each corner of a window, and round each corner of the roof. */
   corner: number;
   roof: number;
@@ -111,7 +111,7 @@ interface Detail extends BodyDetail {
   /** Small things: seams, handles, trim and the depth of the window frames. */
   small: boolean;
 }
-const NEAR: Detail = { arch: 7, ends: [0, 38, 72], section: 'fine', corner: 2, roof: 3, wheel: 14, small: true };
+export const NEAR: Detail = { arch: 7, ends: [0, 38, 72], section: 'fine', corner: 2, roof: 3, wheel: 14, small: true };
 const FAR: Detail = { arch: 4, ends: [0, 72], section: 'coarse', corner: 0, roof: 1, wheel: 8, small: false };
 
 /** The three looks of the made-up traffic. */
@@ -205,7 +205,7 @@ function doorWindow(spec: CarSpec, y: number): [number, number] {
 }
 
 /** One piece of a part: its shape, and how much darker than the rest of its part it's painted. */
-interface Piece { geometry: THREE.BufferGeometry; shade: number }
+export interface Piece { geometry: THREE.BufferGeometry; shade: number }
 
 /** The parts that turn as the car goes, so they're painted the same all round. */
 const WHEEL = /^(tyre|hub)$/;
@@ -274,7 +274,7 @@ type Add = (part: string, geometry: THREE.BufferGeometry, shade?: number) => voi
  * A round tyre `across` wide and its domed hubcap, turned about an axle at `at`, facing out towards
  * `side`. A `whole` one has an inside face too, for wheels seen from behind as they steer.
  */
-function addWheel(radius: number, across: number, at: Point, side: number, detail: Detail, add: Add, whole = false): void {
+export function addWheel(radius: number, across: number, at: Point, side: number, detail: Detail, add: Add, whole = false): void {
   const out = across / 2, rim = radius * 0.6;
   if (!detail.small) {
     add('tyre', turned([[-out, radius], [out, radius], [out, 0]], detail.wheel, at, 'x', side));
@@ -365,7 +365,7 @@ function addEnds(spec: CarSpec, detail: Detail, shape: BodyShape, add: Add): voi
 }
 
 /** A flat dab of paint `w` by `h`, facing along the car towards `end`. */
-function dash(w: number, h: number, [x, y, z]: Point, end: number): THREE.BufferGeometry {
+export function dash(w: number, h: number, [x, y, z]: Point, end: number): THREE.BufferGeometry {
   const skin = new Skin();
   skin.quad([x - w / 2, y - h / 2, z], [x + w / 2, y - h / 2, z], [x + w / 2, y + h / 2, z], [x - w / 2, y + h / 2, z], [x, y, z - end]);
   return skin.geometry();
@@ -642,7 +642,7 @@ const DUST_TOP = 0.62;
  * The pieces of one part as one non-indexed geometry: each corner's painted light in `light`
  * (times the piece's shade and its own `tint`, if it has one), and how dusty it is in `dust`.
  */
-function lit(pieces: Piece[], tall: number, turns: boolean): THREE.BufferGeometry {
+export function lit(pieces: Piece[], tall: number, turns: boolean): THREE.BufferGeometry {
   const flat = pieces.map(({ geometry, shade }) => ({ shade, geometry: geometry.index ? geometry.toNonIndexed() : geometry }));
   const count = flat.reduce((sum, { geometry }) => sum + geometry.getAttribute('position').count, 0);
   const positions = new Float32Array(count * 3), normals = new Float32Array(count * 3), light = new Float32Array(count * 3), dust = new Float32Array(count);
