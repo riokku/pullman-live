@@ -134,6 +134,7 @@ as an app that opens without a connection.
   Paved lots have the streets' painted asphalt, worn lines, and concrete curbs where they meet the grass (the curbs are a guess; see `docs/decisions/0200-lot-curbs-and-asphalt.md`).
   Round the shops on Bishop Boulevard, South Grand Avenue, North Grand Avenue and Stadium Way, round Chase, the shops near campus and those on the east side, the forecourts, yards and back lanes OpenStreetMap leaves out are traced by hand from aerial photos and paved too, with rows of spaces, curbed islands and curbs along their edges, and no space line ever runs under a building (see `docs/decisions/0171-shop-surroundings.md`).
   Most of the bigger lots, among them those on North Fairway Road and Forest Way, in the research park, by the creek, at the school and the golf course and round the big stores, have their real planted strips and beds, traced from aerial photos, with the trees standing in them and the spaces ending at their curbs (see `docs/decisions/0206-lot-strips.md`).
+  Low shrubs and clumps of tall grass grow in the lots' bark beds, gold in autumn and straw in winter, and the lots' grass islands change with the lawns (see `docs/decisions/0213-planted-beds.md`).
   Cars stand in the parking spaces: decoration, not live, but as many and in the colours aerial photos show, with snow on their roofs in winter, and solid to drive into (see `docs/decisions/0208-parked-cars.md`).
   The town's 30 playgrounds, in the parks and school yards, have wood chips inside a low timber edging, with a play tower and slide, a swing set and a mix of climbing frames, see-saws and spring riders, different from the playgrounds nearby, where the lidar survey found their equipment (see `docs/decisions/0049-playgrounds.md` and `docs/decisions/0057-more-playground-pieces.md`).
   The town's seven outdoor swimming pools sit level in pale concrete decks, ringed by a stone edge, their turquoise water rippling with light and the two lap pools at the park lined with lanes. Outside summer they wear dark green-grey covers, which snow settles on (see `docs/decisions/0065-swimming-pools.md`).
@@ -398,6 +399,7 @@ src/            The map (runs in the browser)
   retainingWalls.ts The stone retaining walls behind the sidewalks where the ground climbs steeply, estimated from the lidar ground
   gatesAndBollards.ts The gates, bollards and barriers on roads and paths, standing across the way they're on
   paintedHills.ts The hills painted in light and shade, with pale crests and deep green hollows
+  lotBeds.ts     The shrubs, grass clumps and bark in the lots' planted beds
   lotCurbs.ts    The curbs round the parking lots, open for aisles, paths and buildings
   parkedCars.ts  The cars standing in the parking spaces: how full each lot is, and how they are drawn near and far
   parkingLots.ts The parking lots and the space lines along their aisles (tools/parking.mjs reads what each lot is made of)
