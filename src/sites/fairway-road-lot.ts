@@ -3,6 +3,13 @@ import type { SiteFix } from '../siteFixes';
 /** The big lot on North Fairway Road, above the playing fields: planted strips with trees between its rows, and a curbed bed at the end of each. */
 export const site: SiteFix = {
   name: 'North Fairway Road lot',
+  // The lane round the outside has spaces along it too: by the road, at the north end and at the west end.
+  aisles: [
+    { p: [1559.3, -479.9, 1576.1, -496, 1604.3, -522.5, 1640.3, -553], w: 4.5 },
+    { p: [1577, -604.4, 1604, -604], w: 4.5 },
+    { p: [1513.9, -564.8, 1524.7, -544.1], w: 4.5 },
+    { p: [1515.8, -571, 1564, -607], w: 4.5 },
+  ],
   islands: [
     // The west end of the first double row.
     { p: [1516.4, -566.6, 1516.5, -566.6, 1518.3, -563, 1519.8, -559.7, 1521.4, -557.7, 1523.2, -557.7, 1523.7, -557, 1522.4, -556, 1521.5, -556.3, 1520.6, -557.9, 1519, -560.9, 1517.5, -563.9], top: 'bark' },

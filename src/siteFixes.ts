@@ -105,6 +105,26 @@ export function treesOntoIslands(trees: number[], map: Pick<MapData, 'areas'>, f
   return moved;
 }
 
+/** Whether a point is on a planted island: its trees are kept however small, as the photos show them. */
+export function onPlantedIsland(x: number, z: number, fixes: readonly SiteFix[] = SITE_FIXES): boolean {
+  return fixes.some((f) => (f.islands ?? []).some((i) => i.top !== 'concrete' && insideRing(x, z, i.p)));
+}
+
+/**
+ * Moves the surveyed bushes in the traced lots onto the islands beside them, and takes away those
+ * left out on the asphalt, which the aerial photos show bare (the survey most likely saw a parked
+ * car). Changes the list (five numbers a bush, x and z first).
+ */
+export function bushesOffSpaces(bushes: number[], map: Pick<MapData, 'areas'>, fixes: readonly SiteFix[] = SITE_FIXES): void {
+  treesOntoIslands(bushes, map, fixes);
+  const islands = siteIslands(fixes);
+  const lots = map.areas.filter((a) => a.k === 'parking' && islands.some((ring) => insideRing(ring[0], ring[1], a.p)));
+  for (let b = bushes.length - 5; b >= 0; b -= 5) {
+    const x = bushes[b], z = bushes[b + 1];
+    if (lots.some((lot) => insideRing(x, z, lot.p)) && !islands.some((ring) => insideRing(x, z, ring))) bushes.splice(b, 5);
+  }
+}
+
 /** The fixes' aisles, for the parking lots to paint spaces along. */
 export function siteAisles(fixes: readonly SiteFix[] = SITE_FIXES): SiteAisle[] {
   return fixes.flatMap((f) => (f.aisles ?? []).map((a) => ({ p: a.p, w: a.w, a: 1 as const })));
@@ -117,7 +137,7 @@ export const ISLAND_CURB_WIDTH = 0.2;
 const LOT_LIFT = 0.03;
 /** An island's top sits a little under its curb. */
 const TOP_DROP = 0.03;
-const TOPS = { grass: '#8fbd63', bark: '#6b4a33', concrete: '#d9d3c8' } as const;
+const TOPS = { grass: '#90ab62', bark: '#5d4a3a', concrete: '#d9d3c8' } as const;
 /** The map's own frame, for the shared bulb-out pieces: along is x, out is z. */
 const MAP_FRAME: BulbOut = { x: 0, z: 0, ax: 1, az: 0, ox: 0, oz: 1 };
 
@@ -156,10 +176,14 @@ export function buildSiteFixes(groundAt: (x: number, z: number) => number, fixes
         fill(pieces, MAP_FRAME, inner.slice(0, -1), top - TOP_DROP, colour);
         continue;
       }
-      const patch = groundPatch(terrain, inner.flat());
-      const corner = (i: number) => [patch.xs[i], patch.ys[i] + top - TOP_DROP, patch.zs[i]];
-      for (let i = 0; i < patch.triangles.length; i += 3) {
-        pieces.triangle(corner(patch.triangles[i]), corner(patch.triangles[i + 1]), corner(patch.triangles[i + 2]), colour);
+      // Cut into triangles first: laid on the ground whole, a shape with inward corners can leave stray slivers.
+      const outline = inner.slice(0, -1).map(([x, z]) => new THREE.Vector2(x, z));
+      for (const piece of THREE.ShapeUtils.triangulateShape(outline, [])) {
+        const patch = groundPatch(terrain, piece.flatMap((i) => [outline[i].x, outline[i].y]));
+        const corner = (i: number) => [patch.xs[i], patch.ys[i] + top - TOP_DROP, patch.zs[i]];
+        for (let i = 0; i < patch.triangles.length; i += 3) {
+          pieces.triangle(corner(patch.triangles[i]), corner(patch.triangles[i + 1]), corner(patch.triangles[i + 2]), colour);
+        }
       }
     }
   }
