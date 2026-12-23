@@ -46,6 +46,7 @@ import { buildBikeRacks, hoopPlaces, mappedHoops } from './bikeRacks';
 import { binPlaces, buildLitterBins } from './litterBins';
 import { treeKind, treeSetting } from './treeKinds';
 import { loadTreeModels } from './treeModels';
+import { stopsBehindCurbs } from './transit/stopCurbs';
 import { buildStopShapes } from './transit/stopKit';
 import { loadBusModel } from './transit/busModel';
 import { paintWrap } from './transit/busWrap';
@@ -273,6 +274,8 @@ async function start(): Promise<void> {
   lay(highStreetPlaza);
   // The street corners' curves, kept off the buildings, trees and everything standing downtown.
   const { corners } = townCorners(map, sides, bulbs, bulbOutSpots, [...trunksOf(treeData.trees), ...streetTrees, ...lampSpots, ...benchSpots, ...hoopSpots, ...binSpots]);
+  // The bus stop signs that stand in the street, or right on its edge, go back behind the curb.
+  stopsBehindCurbs(transit, map.roads, corners);
   /** Something beside a street, stepped back behind the curb where it would stand on a rounded corner. */
   const behindCorner = <T extends { x: number; z: number }>(spot: T): T => corners.stepBack(spot, 0.75);
   const terrainMesh = terrain.buildMesh(ground.texture(renderer.capabilities.getMaxAnisotropy()));
