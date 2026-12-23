@@ -16,6 +16,7 @@ import { buildGarageDoors, garageDoorPlaces, type GarageDoor } from './garageDoo
 import { PALETTE } from './palette';
 import { PlacePins } from './places';
 import { buildRoads } from './roads';
+import { roadTopsOf } from './drive/roadTops';
 import { buildTrails } from './trails';
 import { buildOutdoorStairs } from './outdoorStairs';
 import { buildRailTracks } from './railTracks';
@@ -434,6 +435,11 @@ async function start(): Promise<void> {
     () => { if (!buildings.mesh.geometry.boundsTree) buildings.mesh.geometry.computeBoundsTree(); },
     () => places.standOnRoofs(buildings.mesh),
     () => { void buildStreetNames(map, terrain).then((names) => { streetNames = names; scene.add(names); }); },
+    () => {
+      // The buses' wheels on the streets as they're drawn, a little above the land.
+      const asphalt = roads.getObjectByName('asphalt');
+      if (asphalt instanceof THREE.Mesh) buses.rideOn(roadTopsOf(asphalt.geometry));
+    },
     () => {
       // The wheat fields, with their strips following the hillsides.
       const wheat = buildWheatFields(map, terrain, (watcher) => seasons.watch(watcher));

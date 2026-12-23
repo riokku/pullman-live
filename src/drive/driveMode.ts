@@ -29,7 +29,7 @@ import { DriftPops, exhaustRate, SpeedStreaks, tailpipe } from './exhaust';
 import { Riders } from './riders';
 import type { Seats } from '../carKit';
 import { carFinish } from '../trafficCars';
-import { RoadTops } from './roadTops';
+import { roadTopsOf, type RoadTops } from './roadTops';
 import { settleOnWheels, STILL_WHEELS, takeWheels, turnWheels, type Contact, type Wheel, type WheelTurn } from './wheels';
 import { CarDamage, smokiness, type Hurt } from './damage';
 import { AT_REST, BOB, curbCrossings, JELLY, kick, limit, MOST_BOB, ROCK, squashFromKnock, squashScale, stepSpring, type Spring } from './springs';
@@ -527,7 +527,7 @@ export class DriveMode {
     this.car = { x: spot.x, z: spot.z, heading: spot.heading, speed: 0 };
     this.height = Infinity;
     const asphalt = this.drawnRoads?.getObjectByName('asphalt');
-    if (!this.roadTops && asphalt instanceof THREE.Mesh) this.roadTops = new RoadTops(asphalt.geometry);
+    if (!this.roadTops && asphalt instanceof THREE.Mesh) this.roadTops = roadTopsOf(asphalt.geometry);
     this.air = grounded(0);
     this.settleSprings();
     this.active = true;
