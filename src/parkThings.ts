@@ -152,7 +152,7 @@ function parkSign({ text = [''], c = WHITE, c2 = '#2f6b45', len = 2.4 }: Thing):
   }
   text.forEach((line, k) => {
     const y = high - 0.02 - k * 0.42;
-    for (const turn of [0, Math.PI]) part.add(letters(line, k ? 0.2 : 0.27, len - 0.3).translate(0, y, 0.075).rotateY(turn), '#26382e');
+    for (const turn of [0, Math.PI]) part.add(letters(line, k ? 0.2 : text.length > 1 ? 0.27 : 0.34, len - 0.3).translate(0, text.length > 1 ? y : (low + high) / 2 + 0.1, 0.075).rotateY(turn), '#26382e');
   });
   return part;
 }
@@ -713,6 +713,8 @@ const THINGS = {
   ropeCone: [ropeCone, 4.4, 1.8], playTrain: [playTrain, 2, 1.5], roundabout: [roundabout, 1, 1.3],
   fanShelter: [more.fanShelter, 5, 0], deckFort: [more.deckFort, 3.4, 2.8],
   railing: [more.railing, 1.2, 0], forestFort: [more.forestFort, 5, 4], trainFort: [more.trainFort, 3.6, 2.2], sailSwings: [more.sailSwings, 3.4, 1.5], chimes: [more.chimes, 2.6, 0.6],
+  shadeFrame: [more.shadeFrame, 4.6, 0.5], shadeSail: [more.shadeSail, 4.6, 0], monkeyBars: [more.monkeyBars, 2.4, 1.6], swingSeat: [more.swingSeat, 2.4, 1],
+  postShelter: [more.postShelter, 4.4, 0], skateRamp: [more.skateRamp, 2.6, 2], skateBox: [more.skateBox, 1, 2], stoneMarker: [more.stoneMarker, 1.6, 0.8], cornerTable: [more.cornerTable, 0.8, 1.1],
   bench: [ready(benchShape), 0, 0.8], table: [ready(() => tableShape(false)), 0, 1], purpleRider: [ready(() => riderShape('#7d4fa5')), 0, 0.6],
 } satisfies Record<string, [(t: Thing) => Part | THREE.BufferGeometry, number, number]>;
 export type ThingKind = keyof typeof THINGS;

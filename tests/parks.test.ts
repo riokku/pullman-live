@@ -102,7 +102,7 @@ describe('the parks', () => {
       for (const [x, z] of park.regrassed ?? []) expect(map.areas.some((a) => a.k === 'pitch' && insideRing(x, z, a.p)), `${park.name} pitch ${x},${z}`).toBe(true);
       for (const at of park.without?.playgrounds ?? []) expect((map.playgrounds ?? []).some((p) => insideRing(at[0], at[1], p)), `${park.name} playground ${at}`).toBe(true);
       for (const [x, z] of park.paved ?? []) expect(map.areas.some((a) => a.k === 'parking' && insideRing(x, z, a.p)), `${park.name} lot ${x},${z}`).toBe(true);
-      for (const { at } of park.playgrounds ?? []) expect((map.playgrounds ?? []).some((p) => insideRing(at[0], at[1], p)), `${park.name} playground ${at}`).toBe(true);
+      for (const { at, fresh } of park.playgrounds ?? []) expect((map.playgrounds ?? []).some((p) => insideRing(at[0], at[1], p)), `${park.name} playground ${at}`).toBe(!fresh);
     }
   });
 
@@ -112,7 +112,8 @@ describe('the parks', () => {
       shape.computeBoundingBox();
       const { min, max } = shape.boundingBox!;
       expect([min.x, min.y, max.y].every(Number.isFinite), thing.kind).toBe(true);
-      expect(min.y, thing.kind).toBeLessThan(0.3);
+      // (The shade sail hangs from its own frame.)
+      if (thing.kind !== 'shadeSail') expect(min.y, thing.kind).toBeLessThan(0.3);
     }
   });
 

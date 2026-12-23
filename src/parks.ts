@@ -35,8 +35,12 @@ export interface Park {
   ponds?: FlatPoints[];
   /** Ponds, by a spot in each, whose shore is made level so the water fills it from bank to bank. */
   levelled?: Spot[];
-  /** Playgrounds (by a spot inside) whose real equipment is known, in place of the made-up set; and their true outline, if the map's is off. */
-  playgrounds?: { at: Spot; p?: FlatPoints; pieces: Omit<PlayPiece, 'colour'>[] }[];
+  /** Floors that lie level in the ground, such as a skate park's: made level inside this outline. */
+  flat?: FlatPoints[];
+  /** Where what the survey took for bushes is something else (reeds, a shade sail), so none are planted. */
+  bushless?: FlatPoints[];
+  /** Playgrounds (by a spot inside) whose real equipment is known, in place of the made-up set; and their true outline, if the map's is off (or `fresh`: it has none there). */
+  playgrounds?: { at: Spot; p?: FlatPoints; fresh?: true; pieces: Omit<PlayPiece, 'colour'>[] }[];
   fences?: MapBarrier[];
   /** Paving and soil under the walks, and over them. Later ones cover earlier ones. */
   under?: Paving[];
@@ -79,8 +83,9 @@ export function fixParks(map: MapData, parks: readonly Park[] = PARKS): void {
     for (const area of map.areas) if (area.k === 'pitch' && park.regrassed?.some(([x, z]) => insideRing(x, z, area.p))) area.s = 'grass';
     for (const walk of park.walks ?? []) map.roads.push({ k: 'path', ...walk });
     for (const p of park.ponds ?? []) map.areas.push({ k: 'water', p: closed(p) });
-    for (const { at, p } of park.playgrounds ?? []) {
+    for (const { at, p, fresh } of park.playgrounds ?? []) {
       if (!p) continue;
+      if (fresh) (map.playgrounds ??= []).push(closed(p));
       const same = (o: FlatPoints) => insideRing(at[0], at[1], o);
       map.playgrounds = (map.playgrounds ?? []).map((o) => (same(o) ? closed(p) : o));
     }
@@ -91,13 +96,13 @@ export function fixParks(map: MapData, parks: readonly Park[] = PARKS): void {
 /** How far past a pond's shore the ground is made level: a grid square's diagonal, so no slope of the coarse ground cuts through the water. */
 const shoreMargin = (terrain: Pick<Terrain, 'step'>) => terrain.step * 1.42;
 
-/** Makes the ground level under the parks' ponds, at the height of their shores. Run it before anything is placed on the ground. */
+/** Makes the ground level under the parks' ponds, at the height of their shores, and under their level floors. Run it before anything is placed on the ground. */
 export function levelParkPonds(map: Pick<MapData, 'areas'>, terrain: Terrain, parks: readonly Park[] = PARKS): void {
-  for (const [x, z] of parks.flatMap((p) => p.levelled ?? [])) {
-    const pond = map.areas.find((a) => a.k === 'water' && insideRing(x, z, a.p));
-    if (!pond) continue;
-    const { p } = pond, xs = p.filter((_, i) => i % 2 === 0), zs = p.filter((_, i) => i % 2 === 1), margin = shoreMargin(terrain);
-    const shore = xs.map((sx, i) => terrain.heightAt(sx, zs[i])).sort((a, b) => a - b), level = shore[Math.floor(shore.length * 0.3)];
+  const ponds = parks.flatMap((p) => p.levelled ?? []).map(([x, z]) => map.areas.find((a) => a.k === 'water' && insideRing(x, z, a.p))?.p);
+  for (const [k, p] of [ponds, parks.flatMap((park) => park.flat ?? [])].flatMap((all, kind) => all.map((ring) => [kind, ring] as const))) {
+    if (!p) continue;
+    const xs = p.filter((_, i) => i % 2 === 0), zs = p.filter((_, i) => i % 2 === 1), margin = shoreMargin(terrain);
+    const shore = xs.map((sx, i) => terrain.heightAt(sx, zs[i])).sort((a, b) => a - b), level = shore[Math.floor(shore.length * (k ? 0.5 : 0.3))];
     terrain.levelTo(Math.min(...xs) - margin, Math.min(...zs) - margin, Math.max(...xs) + margin, Math.max(...zs) + margin,
       (gx, gz) => (insideRing(gx, gz, p) || toOutline(gx, gz, p) < margin ? level : null));
   }
@@ -122,7 +127,7 @@ export function realPieces(pieces: readonly PlayPiece[], playgrounds: readonly F
 /** Whether a bush the survey found there still has room: it's not on a park's paving, in its beds or basins, or in a structure (which the survey takes for a bush). */
 export function clearOfParks(parks: readonly Park[] = PARKS): (x: number, z: number, r: number) => boolean {
   const boxed = parks.map((park) => {
-    const rings = [...(park.over ?? []), ...(park.under ?? []), ...(park.beds ?? []), ...(park.basins ?? [])].map((a) => a.p).concat(park.ponds ?? []);
+    const rings = [...(park.over ?? []), ...(park.under ?? []), ...(park.beds ?? []), ...(park.basins ?? [])].map((a) => a.p).concat(park.ponds ?? [], park.bushless ?? []);
     // (The survey takes long fences for rows of bushes, too.)
     const lines = [...(park.hedges ?? []).map((h) => ({ p: h.p, half: h.w / 2 })), ...(park.fences ?? []).map((f) => ({ p: f.p, half: 1 }))], circles = [...(park.things ?? []).map((t) => ({ x: t.x, z: t.z, r: reachOf(t) })), ...(park.shrubs ?? [])];
     const all = [...rings.flat(), ...lines.flatMap((l) => l.p), ...circles.flatMap((c) => [c.x, c.z])];

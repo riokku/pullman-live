@@ -243,3 +243,138 @@ export function chimes(): Part {
   for (let k = 0; k < 7; k++) part.add(box(0.14, 0.05, 0.95 - k * 0.07, 1.26 + k * 0.18, 0.95, 1), '#aab1b7');
   return part;
 }
+
+/** The posts and sloping beams that hold Harrison Tot Lot's shade sail: four corners `len` apart, meeting at a peak. */
+const SAIL = { low: 2.4, peak: 4.3 };
+export function shadeFrame({ len = 6.6, c = '#d9d8d2' }: Thing): Part {
+  const part = new Part(), half = len / 2;
+  for (const x of [-half, half]) for (const z of [-half, half]) {
+    post(part, x, z, -0.3, SAIL.low, 0.16, c);
+    bar(part, [x, SAIL.low, z], [0, SAIL.peak, 0], 0.12, c);
+  }
+  return part;
+}
+
+/** The sail itself: red and yellow panels, their lower edges drawn up between the corners. */
+export function shadeSail({ len = 6.6, c = '#d63a30', c2 = '#f0c02e' }: Thing): Part {
+  const part = new Part(), half = len / 2, y = SAIL.low + 0.12, peak = SAIL.peak + 0.12;
+  const corners: [number, number][] = [[-half, -half], [half, -half], [half, half], [-half, half]];
+  corners.forEach(([ax, az], k) => {
+    const [bx, bz] = corners[(k + 1) % 4], mx = (ax + bx) * 0.4, mz = (az + bz) * 0.4, my = y + 0.35;
+    for (const [p, q, colour] of [[[ax, y, az], [mx, my, mz], c], [[mx, my, mz], [bx, y, bz], c2]] as const) {
+      const panel = new THREE.BufferGeometry();
+      panel.setAttribute('position', new THREE.Float32BufferAttribute([0, peak, 0, ...q, ...p], 3));
+      part.add(panel, colour);
+    }
+  });
+  return part;
+}
+
+/** Overhead bars to swing along, `len` along x, with a ladder at each end. */
+export function monkeyBars({ len = 3.2, c = '#3f6fc0' }: Thing): Part {
+  const part = new Part(), half = len / 2, h = 2.1;
+  for (const z of [-0.45, 0.45]) {
+    for (const x of [-half, half]) post(part, x, z, 0, h, 0.1, '#6f767d');
+    bar(part, [-half, h, z], [half, h, z], 0.09, c);
+  }
+  for (let k = 0; k <= 8; k++) bar(part, [-half + (k * len) / 8, h, -0.45], [-half + (k * len) / 8, h, 0.45], 0.05, c);
+  for (const x of [-half, half]) for (const y of [0.4, 0.8, 1.2]) bar(part, [x, y, -0.45], [x, y, 0.45], 0.05, c);
+  return part;
+}
+
+/** Woodcraft Park's bench that swings from a frame of dark pipe. */
+export function swingSeat({ c = '#6b4a34' }: Thing): Part {
+  const part = new Part(), h = 1.95;
+  for (const x of [-1.05, 1.05]) for (const z of [-0.6, 0.6]) bar(part, [x, -0.2, z], [x, h, 0], 0.07, IRON);
+  bar(part, [-1.1, h, 0], [1.1, h, 0], 0.08, IRON);
+  for (const x of [-0.72, 0.72]) for (const z of [-0.22, 0.25]) bar(part, [x, h, 0], [x, 0.5, z], 0.025, IRON);
+  for (let k = 0; k < 4; k++) {
+    part.add(box(1.5, 0.04, 0.1, 0, 0.46, -0.18 + k * 0.13), c);
+    part.add(box(1.5, 0.1, 0.04, 0, 0.56 + k * 0.13, -0.26 - k * 0.025), c);
+  }
+  return part;
+}
+
+/** An open shelter on posts, `len` along x and `wide` deep: a hipped roof, or a gabled one where `text` says so; a table under it. */
+export function postShelter({ len = 5, wide = 5, h = 2.4, rise = 1.3, c = '#4f8a72', c2 = '#ece9e0', c3 = '#8a7158', text }: Thing): Part {
+  const part = new Part(), x1 = len / 2 + 0.45, z1 = wide / 2 + 0.45, top = h + 0.2 + rise, gabled = text?.[0] === 'gabled', ridge = gabled ? x1 : Math.max(0.35, x1 - z1);
+  for (const x of len > 6.5 ? [-len / 2 + 0.3, 0, len / 2 - 0.3] : [-len / 2 + 0.3, len / 2 - 0.3]) for (const z of [-1, 1]) post(part, x, z * (wide / 2 - 0.3), -0.4, h, 0.2, c2, false);
+  for (const z of [-1, 1]) part.add(box(len, 0.24, 0.14, 0, h - 0.06, z * (wide / 2 - 0.3)), c2);
+  for (const x of [-1, 1]) part.add(box(0.14, 0.24, wide - 0.4, x * (len / 2 - 0.3), h - 0.06, 0), c2);
+  const face = (points: number[], colour: string) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(points, 3)); part.add(g, colour); };
+  const y = h + 0.2, ribs = Math.round((x1 * 2) / 0.6);
+  for (const s of [-1, 1]) {
+    // Each long slope in ribbed strips: where the hip cuts them, their tops follow it down.
+    for (let k = 0; k < ribs; k++) {
+      const a = -x1 + (k * 2 * x1) / ribs, b = a + (2 * x1) / ribs, up = (x: number) => (Math.abs(x) <= ridge ? 1 : (x1 - Math.abs(x)) / (x1 - ridge));
+      const [ta, tb] = [up(a), up(b)], q = [[a, y, s * z1], [b, y, s * z1], [b, y + rise * tb, s * z1 * (1 - tb)], [a, y + rise * ta, s * z1 * (1 - ta)]];
+      face((s > 0 ? [q[0], q[1], q[2], q[0], q[2], q[3]] : [q[2], q[1], q[0], q[3], q[2], q[0]]).flat(), k % 2 ? c : darker(c));
+    }
+    face(s > 0 ? [x1, y, z1, x1, y, -z1, ridge, top, 0] : [-x1, y, -z1, -x1, y, z1, -ridge, top, 0], gabled ? c2 : darker(c));
+    part.add(box(2 * x1, 0.18, 0.08, 0, y - 0.16, s * z1), c2);
+    part.add(box(0.08, 0.18, 2 * z1, s * x1, y - 0.16, 0), c2);
+  }
+  for (const x of len > 6.5 ? [-1.8, 1.8] : [0]) pavilionTable(part, x, 0, c3);
+  return part;
+}
+
+const SKATE = '#d6d1c5';
+
+/** A skate park's quarter pipe, `len` along x: a deck `h` up at the back with rails round it, curving down to the floor in front (+z). */
+export function skateRamp({ len = 9, h = 1.2, c = SKATE }: Thing): Part {
+  const part = new Part(), run = 2.2, deck = 1.7, side = new THREE.Shape();
+  side.moveTo(-deck, -0.4).lineTo(-deck, h).lineTo(0, h);
+  for (let k = 1; k <= 8; k++) { const a = (k / 8) * (Math.PI / 2); side.lineTo(run * Math.sin(a) * 0.98, h * (1 - Math.sin(a) ** 1.3) + 0.02); }
+  side.lineTo(run, -0.4);
+  // The outline is drawn front to back; extruded, it runs along x.
+  part.add(new THREE.ExtrudeGeometry(side, { depth: len, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(len / 2, 0, 0), c);
+  part.add(new THREE.CylinderGeometry(0.035, 0.035, len, 6).rotateZ(Math.PI / 2).translate(0, h + 0.02, 0), '#8f979d');
+  const rail = (a: number[], b: number[]) => {
+    for (const up of [0.5, 1]) bar(part, [a[0], h + up, a[1]], [b[0], h + up, b[1]], 0.05, IRON);
+    const posts = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.6));
+    for (let k = 0; k <= posts; k++) { const x = a[0] + ((b[0] - a[0]) * k) / posts, z = a[1] + ((b[1] - a[1]) * k) / posts; bar(part, [x, h, z], [x, h + 1, z], 0.05, IRON); }
+  };
+  rail([-len / 2 + 0.08, -deck + 0.08], [len / 2 - 0.08, -deck + 0.08]);
+  for (const x of [-1, 1]) rail([x * (len / 2 - 0.08), -deck + 0.08], [x * (len / 2 - 0.08), -0.1]);
+  return part;
+}
+
+/** A block to skate over, `len` along x: a slope up each end to a flat top, with a steel-edged ledge and a rail on it. */
+export function skateBox({ len = 7, wide = 3, h = 0.6, c = SKATE }: Thing): Part {
+  const part = new Part(), half = len / 2, flat = half * 0.4, side = new THREE.Shape();
+  side.moveTo(-half, -0.3).lineTo(-half, 0.02).lineTo(-flat, h).lineTo(flat, h).lineTo(half, 0.02).lineTo(half, -0.3);
+  part.add(new THREE.ExtrudeGeometry(side, { depth: wide, bevelEnabled: false }).translate(0, 0, -wide / 2), c);
+  part.add(box(len * 0.55, h + 0.32, 0.45, 0, 0, wide / 2 - 0.2), darker(c));
+  part.add(box(len * 0.55, 0.05, 0.06, 0, h + 0.29, wide / 2 + 0.02), '#8f979d');
+  for (const x of [-flat, flat]) post(part, x, -wide / 4, h, h + 0.42, 0.06, '#6f767d');
+  bar(part, [-flat - 0.4, h + 0.42, -wide / 4], [flat + 0.4, h + 0.42, -wide / 4], 0.06, '#6f767d');
+  return part;
+}
+
+/** Petry Natural Area's marker: a pillar of squared stone with a plaque and a pointed cap, on a boulder, beside its cedar bench. */
+export function stoneMarker(): Part {
+  const part = new Part(), stone = ['#8f8a80', '#a39d92', '#7f7b73'];
+  part.add(new THREE.DodecahedronGeometry(0.62, 0).scale(1.15, 0.6, 0.85).translate(0, 0.2, 0), '#857f76');
+  for (let k = 0; k < 5; k++) part.add(box(0.44 - (k % 2) * 0.03, 0.21, 0.42 - ((k + 1) % 2) * 0.03, 0, 0.45 + k * 0.21, 0), stone[k % 3]);
+  part.add(box(0.26, 0.17, 0.03, 0, 1.24, 0.21), '#e4e0d6');
+  part.add(new THREE.ConeGeometry(0.36, 0.2, 4).rotateY(Math.PI / 4).translate(0, 1.6, 0), '#b5afa3');
+  for (let k = 0; k < 4; k++) {
+    part.add(box(1.8, 0.05, 0.11, 1.75, 0.44, -0.05 + k * 0.13), '#a4553a');
+    if (k < 3) part.add(box(1.8, 0.12, 0.05, 1.75, 0.56 + k * 0.15, -0.14 - k * 0.03), '#a4553a');
+  }
+  for (const x of [1.05, 2.45]) part.add(box(0.08, 0.5, 0.45, x, -0.06, 0.12), IRON);
+  return part;
+}
+
+/** A black eight-cornered picnic table with four short seats, on one red post. */
+export function cornerTable(): Part {
+  const part = new Part(), black = '#2b2d31';
+  post(part, 0, 0, -0.2, 0.7, 0.2, '#8f3a2c');
+  part.add(new THREE.CylinderGeometry(0.72, 0.72, 0.07, 8).rotateY(Math.PI / 8).translate(0, 0.74, 0), black);
+  for (let k = 0; k < 4; k++) {
+    part.add(box(0.95, 0.06, 0.28, 0, 0.45, 1).rotateY((k * Math.PI) / 2), black);
+    const a = (k * Math.PI) / 2;
+    bar(part, [0, 0.35, 0], [Math.sin(a), 0.43, Math.cos(a)], 0.07, black);
+  }
+  return part;
+}
