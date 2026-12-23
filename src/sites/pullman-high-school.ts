@@ -37,4 +37,6 @@ export const site: SiteFix = {
     // The rounded end of the row of spaces.
     { p: [-613.3, -1745, -611.8, -1746.8, -610, -1746.4, -608.6, -1743.6, -608.8, -1741.4, -612.1, -1738.6, -613.3, -1740.5], top: 'bark' },
   ],
+  // The big room east of the theatre, which reaches past the map's outline: the survey took its corner for a tree.
+  newRoofs: [[-626.4, -1856.6, -607.2, -1855.6, -608.6, -1881.6, -628.2, -1885]],
 };

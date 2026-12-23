@@ -229,7 +229,7 @@ class School:
             self.poly([(*r.at(s0, w), low - thick), (*r.at(s1, w), low - thick), (*r.at(s1, e), low - thick), (*r.at(s0, e), low - thick)][::-sgn], soffit)
             for end, s, back in ((ends[0], s0, -1), (ends[1], s1, 1)):
                 if end:    # the sloping edge board
-                    self.poly([(*r.at(s, e), low - thick), (*r.at(s), ridge - thick), (*r.at(s), ridge), (*r.at(s, e), low)][::sgn * -back], fascia)
+                    self.poly([(*r.at(s, e), low - thick), (*r.at(s), ridge - thick), (*r.at(s), ridge), (*r.at(s, e), low)][::sgn * back], fascia)
         for end, s, back in ((ends[0], 0, -1), (ends[1], r.L, 1)):
             if end and wall:
                 self.poly([(*r.at(s, half), low - 0.4), (*r.at(s, -half), low - 0.4), (*r.at(s, -half), eave), (*r.at(s), ridge), (*r.at(s, half), eave)][::back], wall)

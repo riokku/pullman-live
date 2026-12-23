@@ -126,7 +126,7 @@ def monitor(x0, x1, y0, y1, z0, z1, mat='dark', cap='cream'):
 monitor(-39.4, -17.4, -8, 13.5, EAVE, 8.0)
 monitor(4.2, 22.0, -6.2, 11.0, EAVE, 9.2)
 BAND = 5.0
-for ring in ([(-58.4, -20.4), (-0.6, -20.16), (-0.6, -24.86), (6.0, -25.2), (6.0, -7), (-58.4, -7)],
+for ring in ([(-58.4, -20.4), (-0.6, -20.16), (-0.6, -24.86), (9.9, -25.4), (9.0, -7), (-58.4, -7)],
              [(-58.4, -38.06), (-33.8, -38.26), (-34.2, -20.0), (-58.4, -20.0)]):
     S.flat(ring, BAND - 0.35, 'roof')
 for i in (24, 25, 26, 27, 28, 0):
@@ -138,6 +138,7 @@ for i in (24, 25, 26, 27, 28, 0):
     S.coping(lift, BAND, 'cream', h=0.45, inside=BAND - 0.35)
 back = Side((-0.6, -7), (-58.4, -7))
 S.panel(back, 0, back.L, EAVE, BAND + 0.02, 0, 'dark')
+S.coping(back, BAND + 0.02, 'cream', h=0.2, inside=BAND - 0.35)
 
 # The gym: tall tan walls, high windows and a flat white roof; the stores beside it.
 GY = [(10.2, -37.0), (33.9, -36.9), (32.2, -5.9), (8.6, -6.6)]
@@ -174,6 +175,8 @@ S.box(35.4, 39.7, -7.7, -6.4, 3.1, 3.5, 'white', skip='')
 # ---- 4. the entrance: set back between two flat-topped towers ------------------------------------------------
 front = Side((3.49, 16.44), (-3.7, 16.24))
 S.panel(front, 0, front.L, EAVE, 6.0, 0.02, 'dark')
+S.slab(front, 0, front.L, -1.8, 0, EAVE - 0.6, 6.0, 'dark', skip='UF')
+S.poly([(*front.at(front.L, -1.8), EAVE - 0.6), (*front.at(0, -1.8), EAVE - 0.6), (*front.at(0, -1.8), 6.0), (*front.at(front.L, -1.8), 6.0)], 'dark')     # its back, seen over the roofs
 for a, b in ((0.3, 2.0), (5.2, 6.9)):
     S.window(front, a, b, FLOOR + 0.3, FLOOR + 2.9, 2, rows=(FLOOR + 1.0,), out=0.02)
 entry(front, 3.6, w=2.7, transom=0.75)
