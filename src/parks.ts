@@ -21,9 +21,9 @@ import type { Terrain } from './terrain';
 export interface Park {
   /** The park, for people reading. */
   name: string;
-  /** What to take off the map: buildings (built here instead) by a spot inside them, areas by kind and a spot inside, walks by one of their points. */
+  /** What to take off the map: buildings (built here instead) by a spot inside them, areas by kind and a spot inside, walks and streams by a spot along them. */
   without?: { buildings?: Spot[]; areas?: { k: MapArea['k']; at: Spot }[]; walks?: Spot[]; streams?: Spot[] };
-  /** Walks whose surface (or width) the map has wrong, found by one of their points that no other walk shares. */
+  /** Walks whose surface (or width) the map has wrong, found by a spot along them that no other walk runs through. */
   resurfaced?: { at: Spot; s: NonNullable<MapRoad['s']>; w?: number }[];
   /** Walks the map leaves out. */
   walks?: Pick<MapRoad, 'p' | 'w' | 's' | 'st'>[];
@@ -55,11 +55,8 @@ export const PARKS: readonly Park[] = Object.keys(files).sort().map((f) => files
 
 const closed = (p: FlatPoints): FlatPoints => (p[0] === p[p.length - 2] && p[1] === p[p.length - 1] ? p : [...p, p[0], p[1]]);
 
-/** Whether one of a line's points is at a spot (within half a metre). */
-function hasPoint(p: FlatPoints, [x, z]: Spot): boolean {
-  for (let i = 0; i + 1 < p.length; i += 2) if (Math.hypot(p[i] - x, p[i + 1] - z) < 0.5) return true;
-  return false;
-}
+/** Whether a line runs through a spot (within half a metre). */
+const runsThrough = (p: FlatPoints, [x, z]: Spot) => toOutline(x, z, p) < 0.5;
 
 /** Puts the map's data right for the parks. Run it before anything else reads the map. */
 export function fixParks(map: MapData, parks: readonly Park[] = PARKS): void {
@@ -68,10 +65,10 @@ export function fixParks(map: MapData, parks: readonly Park[] = PARKS): void {
     const isPath = (r: MapRoad) => r.k === 'path';
     map.buildings = map.buildings.filter((b) => !buildings.some(([x, z]) => insideRing(x, z, b.p)));
     map.areas = map.areas.filter((a) => !areas.some(({ k, at }) => a.k === k && insideRing(at[0], at[1], a.p)));
-    map.roads = map.roads.filter((r) => !isPath(r) || !walks.some((at) => hasPoint(r.p, at)));
-    map.waterways = map.waterways.filter((w) => !streams.some((at) => hasPoint(w.p, at)));
+    map.roads = map.roads.filter((r) => !isPath(r) || !walks.some((at) => runsThrough(r.p, at)));
+    map.waterways = map.waterways.filter((w) => !streams.some((at) => runsThrough(w.p, at)));
     for (const { at, s, w } of park.resurfaced ?? []) {
-      for (const road of map.roads) if (isPath(road) && hasPoint(road.p, at)) Object.assign(road, { s }, w && { w });
+      for (const road of map.roads) if (isPath(road) && runsThrough(road.p, at)) Object.assign(road, { s }, w && { w });
     }
     for (const walk of park.walks ?? []) map.roads.push({ k: 'path', ...walk });
     for (const p of park.ponds ?? []) map.areas.push({ k: 'water', p: closed(p) });
@@ -198,6 +195,7 @@ export function buildParks(map: Pick<MapData, 'roads'>, terrain: Terrain, trunks
   }
   const grass = buildBedGrass(parks.map((p) => p.grasses ?? []), groundAt);
   standing.add(grass.group);
+  standing.traverse((o) => { o.renderOrder = 1; });
   return {
     laid, standing,
     setSeason: (season, snow) => { for (const set of [...seasons, grass.setSeason]) set(season, snow); },

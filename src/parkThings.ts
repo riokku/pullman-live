@@ -394,6 +394,35 @@ function discBasket(): Part {
   return part;
 }
 
+/** A small open pavilion: a pyramid roof on four posts, a notice board under it. */
+function pavilion({ len = 5, c = '#3a6ea5' }: Thing): Part {
+  const part = new Part(), half = len / 2 - 0.5;
+  part.add(box(len - 0.4, 0.3, len - 0.4, 0, -0.2, 0), '#cfc8ba');
+  for (const x of [-half, half]) for (const z of [-half, half]) post(part, x, z, 0, 2.7, 0.2, '#7a5a3a', false);
+  part.add(box(len - 0.6, 0.22, len - 0.6, 0, 2.6, 0), '#8a6a48');
+  for (let k = 0; k < 7; k++) {
+    const r0 = (len * 0.72 * (7 - k)) / 7, r1 = (len * 0.72 * (6 - k)) / 7, y = 2.8 + k * 0.24;
+    part.add(new THREE.CylinderGeometry(r1, r0, 0.27, 4).rotateY(Math.PI / 4).translate(0, y + 0.12, 0), k % 2 ? c : new THREE.Color(c).multiplyScalar(0.9).getStyle());
+  }
+  part.add(box(2, 1.1, 0.12, 0, 0.9, -half), '#7a5a3a');
+  part.add(box(1.8, 0.92, 0.16, 0, 0.99, -half), '#e9e2cf');
+  return part;
+}
+
+/** A low stone wall with a place's name on its front. */
+function wallSign({ text = [''], len = 4, c = '#a89e8e' }: Thing): Part {
+  const part = new Part();
+  part.add(box(len, 1.35, 0.5, 0, -0.35, 0), c);
+  part.add(box(len + 0.2, 0.12, 0.64, 0, 1, 0), '#d6cfc0');
+  for (const x of [-len / 2, len / 2]) {
+    part.add(box(0.6, 1.65, 0.7, x, -0.35, 0), '#9a9080');
+    part.add(box(0.72, 0.12, 0.82, x, 1.3, 0), '#d6cfc0');
+  }
+  part.add(box(len - 1.1, 0.62, 0.05, 0, 0.24, 0.25), '#efe8d8');
+  text.forEach((line) => part.add(letters(line, 0.32, len - 1.4).translate(0, 0.55, 0.285), '#3a3f3a'));
+  return part;
+}
+
 /** A notice case on two posts under a little roof. */
 function kiosk({ c = '#3a6ea5' }: Thing): Part {
   const part = new Part();
@@ -467,6 +496,7 @@ const THINGS = {
   sprayHoops: [sprayHoops, 2.2, 1.6], tippingBuckets: [tippingBuckets, 4, 0.3], sprayPost: [sprayPost, 2.5, 0.2],
   guardChair: [guardChair, 2.6, 0.6], divingBoard: [divingBoard, 1.6, 0.5], pennants: [pennants, 2.2, 0], umbrellaTable: [umbrellaTable, 2.7, 1.2],
   stake: [stake, 0.4, 0.3], fort: [fort, 4, 3.4], archClimber: [archClimber, 4, 2.4], spinner: [spinner, 2.2, 0.5], pipeSwings: [pipeSwings, 3, 1.5],
+  pavilion: [pavilion, 4, 0], wallSign: [wallSign, 1.4, 1.6],
   discBasket: [discBasket, 1.8, 0.4], kiosk: [kiosk, 2.8, 0.9], zigzagShelter: [zigzagShelter, 4.6, 0], pipeTable: [pipeTable, 0.8, 1], boulder: [boulder, 0.8, 0.4],
   bench: [ready(benchShape), 0, 0.8], table: [ready(() => tableShape(false)), 0, 1], purpleRider: [ready(() => riderShape('#7d4fa5')), 0, 0.6],
 } satisfies Record<string, [(t: Thing) => Part | THREE.BufferGeometry, number, number]>;

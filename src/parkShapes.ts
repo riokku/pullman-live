@@ -40,3 +40,14 @@ export function strip(x0: number, z0: number, x1: number, z1: number, wide: numb
   const l = Math.hypot(x1 - x0, z1 - z0), nx = (-(z1 - z0) / l) * (wide / 2), nz = ((x1 - x0) / l) * (wide / 2);
   return [x0 + nx, z0 + nz, x1 + nx, z1 + nz, x1 - nx, z1 - nz, x0 - nx, z0 - nz];
 }
+
+/** The strip beside a straight line, from `near` to `far` metres to its right (walking from the first point to the second; to its left if negative). */
+export function beside(x0: number, z0: number, x1: number, z1: number, near: number, far: number): FlatPoints {
+  const l = Math.hypot(x1 - x0, z1 - z0), nx = -(z1 - z0) / l, nz = (x1 - x0) / l;
+  return [x0 + nx * near, z0 + nz * near, x1 + nx * near, z1 + nz * near, x1 + nx * far, z1 + nz * far, x0 + nx * far, z0 + nz * far];
+}
+
+/** A shape drawn along its own axes, set down round a middle with its first axis pointing along `(ux, uz)` (a unit direction). */
+export function placed(p: FlatPoints, x: number, z: number, ux: number, uz: number): FlatPoints {
+  return p.map((_, i) => (i % 2 === 0 ? x + p[i] * ux - p[i + 1] * uz : z + p[i - 1] * uz + p[i] * ux));
+}

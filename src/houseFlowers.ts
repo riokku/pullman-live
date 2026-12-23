@@ -351,7 +351,7 @@ const matrix = new THREE.Matrix4(), at = new THREE.Vector3(), scale = new THREE.
 /** Leaves and petals, each in its plant's own colour, nodding in the same wind as the trees and grass. */
 export function flowerMaterial(reach: number): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  patchShader(material, 'house-flowers', (shader) => {
+  patchShader(material, `house-flowers ${reach}`, (shader) => {
     Object.assign(shader.uniforms, WIND_UNIFORMS);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>

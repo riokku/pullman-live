@@ -13,9 +13,10 @@ import { WATER_LIGHT, WATER_LIGHT_GLSL } from './waterLight';
 /** How each surface is drawn: its colour, and its pattern (plain, scored slabs, bricks, loose bits, or river stones). */
 const SURFACES = {
   concrete: ['#d6cfc2', 1],
-  brick: ['#b4604a', 2],
+  brick: ['#a56e60', 2],
   gravel: ['#84838a', 3],
   asphalt: ['#66656c', 0],
+  chips: ['#a88f70', 3],
   bark: ['#79594a', 3],
   earth: ['#5d4433', 3],
   sand: ['#d9c096', 3],
@@ -86,9 +87,9 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.99), uParkSnow * ${a
 
 function pavingMaterial(over: boolean): THREE.MeshLambertMaterial {
   // Drawn in the order it's listed without leaving its depth, so one shape can lie on another with no flicker.
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: over ? -3 : -0.5, polygonOffsetUnits: over ? -3 : -0.5 });
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: over ? -1.6 : -0.5, polygonOffsetUnits: over ? -1.6 : -0.5 });
   // (A later change to the colour goes in ahead of an earlier one: painted, then the pattern, then snow.)
-  snowOnTops(material, 'park-paving-snow', 0.8);
+  snowOnTops(material, 'park-paving-snow', 0.92);
   patchShader(material, 'park-paving', (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 paving;\nvarying vec3 vPaving;')
@@ -130,7 +131,8 @@ export function buildPaving(shapes: readonly Paving[], terrain: Terrain, over: b
   geometry.setIndex(indices);
   const mesh = new THREE.Mesh(geometry, pavingMaterial(over));
   mesh.name = over ? 'park-paving-over' : 'park-paving-under';
-  // After the ground (and over the walks, for the upper layer), before nothing else in particular.
+  // After the ground (and over the walks, for the upper layer). What stands on it is drawn later still (see `buildParks`):
+  // from far off, the offset above would otherwise paint over anything this low.
   mesh.renderOrder = over ? 0.6 : 0.5;
   return mesh;
 }
@@ -229,12 +231,16 @@ export function basinWater(basins: readonly Basin[], groundAt: (x: number, z: nu
   for (const b of basins) {
     const y = basinTop(b, groundAt) - WATER_BELOW, ring: THREE.Vector2[] = [];
     for (let i = 0; i + 1 < b.p.length; i += 2) ring.push(new THREE.Vector2(b.p[i], b.p[i + 1]));
-    for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(ring, [])) for (const v of [ring[i], ring[j], ring[k]]) positions.push(v.x, y, v.y);
+    // Wound to face up, whichever way round the outline runs.
+    for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(ring, [])) {
+      const up = (ring[j].x - ring[i].x) * (ring[k].y - ring[i].y) - (ring[j].y - ring[i].y) * (ring[k].x - ring[i].x) < 0;
+      for (const v of up ? [ring[i], ring[j], ring[k]] : [ring[i], ring[k], ring[j]]) positions.push(v.x, y, v.y);
+    }
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(positions.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-  const material = new THREE.MeshLambertMaterial({ color: '#2f4f55', side: THREE.DoubleSide });
+  const material = new THREE.MeshLambertMaterial({ color: '#2f4f55' });
   patchShader(material, 'park-basin', (shader) => {
     Object.assign(shader.uniforms, { uBasinTime: DETAIL_TIME, uBasinSnow: SNOW_UNIFORM }, WATER_LIGHT);
     shader.vertexShader = shader.vertexShader

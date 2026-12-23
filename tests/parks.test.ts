@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { FlatPoints, MapData } from '../src/data';
+import { distanceToSegment } from '../src/lines';
 import { insideRing } from '../src/parkingLots';
 import { plantParkBed } from '../src/parkPlanting';
 import { clearOfParks, fixParks, levelParkPonds, type Park, PARKS, realPieces, trunkClearOfParks } from '../src/parks';
@@ -66,7 +67,7 @@ describe('putting the map right for a park', () => {
 describe('the parks', () => {
   it('name things the map really has, so a fresh map that moves them is noticed', () => {
     for (const park of PARKS) {
-      const map = real(), has = (p: FlatPoints, x: number, z: number) => p.some((_, i) => i % 2 === 0 && Math.hypot(p[i] - x, p[i + 1] - z) < 0.5);
+      const map = real(), has = (p: FlatPoints, x: number, z: number) => p.some((_, i) => i % 2 === 0 && i + 3 < p.length && distanceToSegment(x, z, p[i], p[i + 1], p[i + 2], p[i + 3]) < 0.5);
       for (const [x, z] of park.without?.buildings ?? []) expect(map.buildings.some((b) => insideRing(x, z, b.p)), `${park.name} building ${x},${z}`).toBe(true);
       for (const { k, at } of park.without?.areas ?? []) expect(map.areas.some((a) => a.k === k && insideRing(at[0], at[1], a.p)), `${park.name} ${k} ${at}`).toBe(true);
       for (const [x, z] of [...(park.without?.walks ?? []), ...(park.resurfaced ?? []).map((r) => r.at)]) expect(map.roads.filter((r) => r.k === 'path' && has(r.p, x, z)), `${park.name} walk ${x},${z}`).not.toHaveLength(0);

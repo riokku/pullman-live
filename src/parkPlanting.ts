@@ -118,7 +118,7 @@ function tuftShape(tall: number): THREE.BufferGeometry {
   const positions: number[] = [], colours: number[] = [], petals: number[] = [];
   const at = (r: number, k: number, y: number) => [Math.cos((k / 6) * Math.PI * 2) * r, y, Math.sin((k / 6) * Math.PI * 2) * r];
   for (let k = 0; k < 6; k++) {
-    for (const [corners, petal, light] of [[[at(0.24, k, 0), at(0.19, k + 1, tall * 0.65), at(0.24, k + 1, 0)], 0, 0.8], [[at(0.24, k, 0), at(0.19, k, tall * 0.65), at(0.19, k + 1, tall * 0.65)], 0, 0.95], [[at(0.19, k, tall * 0.65), [0, tall, 0], at(0.19, k + 1, tall * 0.65)], k % 3 ? 1 : 0, 0.95]] as const) {
+    for (const [corners, petal, light] of [[[at(0.24, k, 0), at(0.19, k + 1, tall * 0.65), at(0.24, k + 1, 0)], 0, 0.8], [[at(0.24, k, 0), at(0.19, k, tall * 0.65), at(0.19, k + 1, tall * 0.65)], 0, 0.95], [[at(0.19, k, tall * 0.65), [0, tall, 0], at(0.19, k + 1, tall * 0.65)], 1, k % 2 ? 0.9 : 1]] as const) {
       for (const p of corners) { positions.push(...p); colours.push(light, light, light); petals.push(petal); }
     }
   }
