@@ -26,6 +26,8 @@ export interface SiteFix {
   name: string;
   /** Paved ground the map leaves out, as outlines (x, z pairs): asphalt unless `m` says gravel (g) or concrete (c). */
   paved?: { p: FlatPoints; m?: 'g' | 'c' }[];
+  /** The aerial photos show the paved ground bare: bushes the survey put on it (parked goods, most likely) are taken away. */
+  bare?: boolean;
   /** The middle lines of the lots' aisles, `w` metres wide: spaces are painted along both sides wherever they fit inside a lot. */
   aisles?: { p: FlatPoints; w: number }[];
   /** Raised islands in a lot, ringed by a curb, as outlines: grass on top unless `top` says bark mulch or concrete. */
@@ -143,10 +145,12 @@ export function plantedIslands(fixes: readonly SiteFix[] = SITE_FIXES): (x: numb
 export function bushesOffSpaces(bushes: number[], map: Pick<MapData, 'areas'>, fixes: readonly SiteFix[] = SITE_FIXES): void {
   treesOntoIslands(bushes, map, fixes);
   const islands = siteIslands(fixes);
+  const bare = filed(fixes.filter((f) => f.bare).flatMap((f) => [...(f.paved ?? []), ...(f.islands ?? []).filter((i) => i.top === 'concrete')].map((o) => o.p)), 0);
   const lots = filed(map.areas.filter((a) => a.k === 'parking' && islands.some((ring) => insideRing(ring[0], ring[1], a.p))).map((a) => a.p), 0);
   for (let b = bushes.length - 5; b >= 0; b -= 5) {
     const x = bushes[b], z = bushes[b + 1];
-    if (lots.at(x, z).some((lot) => insideRing(x, z, lot)) && !islands.some((ring) => insideRing(x, z, ring))) bushes.splice(b, 5);
+    const onSpaces = lots.at(x, z).some((lot) => insideRing(x, z, lot)) && !islands.some((ring) => insideRing(x, z, ring));
+    if (onSpaces || bare.at(x, z).some((ring) => insideRing(x, z, ring))) bushes.splice(b, 5);
   }
 }
 
