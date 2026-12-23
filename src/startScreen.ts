@@ -53,12 +53,17 @@ export class StartScreen {
     }
   }
 
-  /** The town has loaded: go in now if a choice is waiting, otherwise wait for one (the town shows behind). */
+  /**
+   * The town has loaded: go in now if a choice is waiting, otherwise wait for one (the town shows
+   * behind). If a link has already gone in (the screen is hidden), it's ready for when they come back.
+   */
   ready(): void {
     this.loaded = true;
     this.root.classList.add('loaded');
     this.status.hidden = true;
-    if (this.waiting) {
+    if (!this.open) {
+      this.waiting = null;
+    } else if (this.waiting) {
       const mode = this.waiting;
       this.waiting = null;
       this.choose(mode);
