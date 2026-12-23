@@ -93,6 +93,7 @@ as an app that opens without a connection.
   Front doors that stand high on a slope have flights of steps with open railings down to their front walks (invented; see `docs/decisions/0198-front-stairs.md`).
   Many houses have flower beds along the front and window boxes, changing with the seasons (invented, not real gardens; see `docs/decisions/0182-house-flowers.md`).
   Shops, offices, schools and halls without a model of their own have deep cornices, piers, street doors and striped awnings (partly invented; see `docs/decisions/0183-richer-blocks.md`).
+  Big stores have panelled walls on a stone base with loading doors at the back, and flat roofs show their seams and patches (partly invented; see `docs/decisions/0212-big-store-walls.md`).
   Apartment buildings have open railings with posts and uprights along their walkways, stairs and balconies, and stairs that reach the ground on a slope (invented; see `docs/decisions/0184-apartment-railings.md`). They stay open and crisp from across the street (see `docs/decisions/0193-crisper-railings.md`).
   The wheat fields and the countryside around the map are painted like the Palouse: strips where the drill and combine passed, following the contours around the hills, each field a little riper or greener than the next and some lying fallow as tilled brown soil with furrows and clods, green in spring, gold in summer and pale stubble after harvest (see `docs/decisions/0063-wheat-fields.md`).
   Past the map's edge the countryside rolls away in soft wheat hills, made up from a seeded pattern because the lidar survey stops at the edge; they grow out of the edge's own ground, the roads that run out there follow them, and far away they sink under the haze (see `docs/decisions/0071-rolling-countryside.md`).
@@ -130,6 +131,7 @@ as an app that opens without a connection.
   The sports fields show what they're for, crisp at any distance: soccer and football fields with mown stripes and their white lines, baseball diamonds with a clay infield, green tennis and blue pickleball courts with their lines, lined asphalt basketball courts, sand volleyball courts and a red running track with lanes, as OpenStreetMap says (see `docs/decisions/0061-sports-fields.md`).
   Parking lots are crisp dark asphalt (or gravel or concrete, as OpenStreetMap says) with white space lines along both sides of every aisle, wherever a whole space fits (see `docs/decisions/0062-parking-lots.md`).
   In thirteen lots the spaces slant to the lane the way aerial photos show, and the parked cars with them (see `docs/decisions/0210-slanted-spaces.md`).
+  Street crossings are tidy: curbs stop at the corner, bends join up, crosswalk paint lies on top of the road, and the raised concrete islands where people wait are where aerial photos show them (see `docs/decisions/0211-tidy-crossings.md`).
   Paved lots have the streets' painted asphalt, worn lines, and concrete curbs where they meet the grass (the curbs are a guess; see `docs/decisions/0200-lot-curbs-and-asphalt.md`).
   Round the shops on Bishop Boulevard, South Grand Avenue, North Grand Avenue and Stadium Way, round Chase, the shops near campus and those on the east side, the forecourts, yards and back lanes OpenStreetMap leaves out are traced by hand from aerial photos and paved too, with rows of spaces, curbed islands and curbs along their edges, and no space line ever runs under a building (see `docs/decisions/0171-shop-surroundings.md`).
   Most of the bigger lots, among them those on North Fairway Road and Forest Way, in the research park, by the creek, at the school and the golf course and round the big stores, have their real planted strips and beds, traced from aerial photos, with the trees standing in them and the spaces ending at their curbs (see `docs/decisions/0206-lot-strips.md`).
@@ -342,6 +344,7 @@ src/            The map (runs in the browser)
   overpasses.ts   Raises footbridges that cross a street, with steps down from high ends (see docs/decisions/0128-campus-footbridge-overpasses.md)
   bridgeKit.ts    The storybook bridge parts (railings, decks, end blocks, piers and steps), built in code (see docs/decisions/0029-storybook-bridges-built-in-code.md)
   bridgeApproaches.ts  Builds the ground back up at each end of a bridge, so streets run level onto it (see docs/decisions/0008-smooth-roads-and-bridge-ends.md)
+  crossingIslands.ts The small gaps between streets at crossings: which are road, and the raised islands
   curbs.ts        Curbs, and which side of each street has a sidewalk
   walls.ts        Fences, walls, retaining walls and hedges
   paintedConcrete.ts The painted finish on curbs, concrete walls and the stone walls' caps, and the shape swept along a street that carries it
@@ -359,6 +362,7 @@ src/            The map (runs in the browser)
   garageDoors.ts  The garage doors where a driveway runs up to a house's front wall
   outbuildingKit.ts  Carports, canopies, storage units, barns, sheds, greenhouses and the grandstand built in code from their outlines (see docs/decisions/0017-complex-outbuildings.md, 0018 and 0027)
   shopKit.ts      Shops, offices, schools, the hospital and dormitories built in code from their outlines (see docs/decisions/0019-storybook-shops-and-offices.md and 0183-richer-blocks.md)
+  flatRoofs.ts    The seams, patches and stains on their flat roofs (see docs/decisions/0212-big-store-walls.md)
   shopSigns.ts    The shops' name boards and their raised letters (fonts/ holds the letters, made by tools/make-sign-font.mjs; see docs/decisions/0024-shop-signs.md)
   buildingSurvey.ts  What the buildings OpenStreetMap leaves unlabelled really are, checked by eye (see docs/decisions/0021-surveyed-unlabelled-buildings.md)
   storybook.ts    The painted finish on buildings, trees, traffic and people (see docs/decisions/0010-storybook-look.md)
@@ -373,6 +377,7 @@ src/            The map (runs in the browser)
   bushes.ts       Bushes and hedges from the lidar survey, coloured by the seasons
   trees.ts        Trees (treeKinds.ts picks each one's kind, treeModels.ts loads the models, treeDetail.ts draws the full shapes near the camera, treeSway.ts sways them in the wind, bareTrees.ts and bareBranches.ts strip the leafy ones in winter)
   leafyCrowns.ts  The painted leaves, needles and spruce boughs on the trees near the camera (see docs/decisions/0173-leafy-trees.md)
+  streetJoins.ts Turns the ends of two stretches of street to meet round a bend
   streetTrees.ts  Main Street's young street trees and their grates, placed by hand
   lampPosts.ts    Downtown's lamp posts, with their banners and hanging baskets
   streetLightPoles.ts  The street lights everywhere else: where they stand, and their poles, arms and lamp heads

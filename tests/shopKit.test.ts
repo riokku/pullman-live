@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Point } from '../src/houseKit';
+import { FLAT_ROOF_MARK } from '../src/flatRoofs';
 import { SWATCH_BASE, SWATCHES } from '../src/paintedSheet';
 import { blockFloors, blockLights, blockRoof, blockStyle, buildBlock, type BlockSite } from '../src/shopKit';
 
@@ -62,19 +63,42 @@ describe('shop kit', () => {
     expect(blockLights('shop', 6.5)).toBeLessThan(top);
   });
 
-  it("gives a big store's street side its shop windows and awning, and leaves the other walls blank", () => {
+  it("gives a big store's street side its shop windows and awnings", () => {
     const mesh = buildBlock(site());
     const glass = tileQuads(mesh, 'glass');
     expect(glass.length).toBeGreaterThan(0);
-    // Every pane is on the south wall, facing the street (z = 30), round the entrance in the middle.
-    for (const [x, , z] of glass) {
-      expect(z).toBeGreaterThan(29.9);
-      expect(Math.abs(x - 30)).toBeLessThan(8);
-    }
+    // Every pane is on the south wall, facing the street (z = 30): the entrance, and windows either side.
+    for (const [, , z] of glass) expect(z).toBeGreaterThan(29.9);
+    expect(glass.some(([x]) => x < 20)).toBe(true);
+    expect(glass.some(([x]) => x > 40)).toBe(true);
     // The awning (painted with the wood tile) hangs above the windows.
     const awning = tileQuads(mesh, 'wood');
     expect(awning.length).toBeGreaterThan(0);
     for (const [, y] of awning) expect(y).toBeGreaterThan(3);
+  });
+
+  it("puts a big store's loading doors on its back, clear of the ground on a slope, and none on a small shop", () => {
+    const mesh = buildBlock(site({ base: -2.6, groundAt: (_x, z) => (z < 5 ? -2 : 0) }));
+    const doors = tileQuads(mesh, 'siding'), marks = new Set(mesh.painted);
+    expect(doors.length).toBeGreaterThan(0);
+    for (const [, y, z] of doors) {
+      expect(z).toBeLessThan(0.01); // the north wall; the street is to the south
+      expect(y).toBeGreaterThan(-2.5);
+      expect(y).toBeLessThan(1.5);
+    }
+    expect(marks.has(FLAT_ROOF_MARK)).toBe(true);
+    const small = buildBlock(site({ ring: [[0, 0], [0, 12], [14, 12], [14, 0]], street: [7, 40] }));
+    expect(tileQuads(small, 'siding').filter(([, , z]) => z < 0.01 && z > -0.2)).toHaveLength(0);
+  });
+
+  it('paints a flat roof in its surveyed colour, along its longest wall', () => {
+    const mesh = buildBlock(site({ roof: '#ffffff' }));
+    const roof = mesh.painted.flatMap((mark, i) => (mark === FLAT_ROOF_MARK ? [i] : []));
+    expect(roof).toHaveLength(6);
+    for (const i of roof) expect(mesh.colours.slice(i * 3, i * 3 + 3)).toEqual([1, 1, 1]);
+    const across = roof.map((i) => mesh.paintedUv[i * 2 + 1]), along = roof.map((i) => mesh.paintedUv[i * 2]);
+    expect(Math.max(...along) - Math.min(...along)).toBeCloseTo(60);
+    expect(Math.max(...across) - Math.min(...across)).toBeCloseTo(30);
   });
 
   it('gives an office windows on every wall and floor', () => {
