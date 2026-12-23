@@ -29,6 +29,7 @@ Layout changes that came with it:
 ## Consequences
 
 - About 400 KB of pictures and 120 KB of fonts to download once. Text shows in a standard font until they arrive.
+- The app icon and the link picture are put together from the same pieces (`tools/menu-art/share.html`).
 - Bus route and shop category colours are unchanged, since they carry meaning.
 - Emoji remain for passengers, the driving game's cars and a few list icons.
 - The menus don't change with the town's day and night, and the start screen is always a summer evening. The night picture needs retaking if campus changes a lot.
