@@ -166,6 +166,14 @@ export function parkCircles(parks: readonly Park[] = PARKS): { x: number; z: num
   ]);
 }
 
+/** The ball fields' floodlights: where each one's lamps are (`up` metres above its foot), and the middle of the patch of field it lights. */
+export function parkFloodlights(parks: readonly Park[] = PARKS): { x: number; z: number; up: number; field: { x: number; z: number } }[] {
+  return parks.flatMap((p) => p.things ?? []).filter((t) => t.kind === 'fieldLight').map(({ x, z, heading = 0, h = 17 }) => {
+    const out = (metres: number) => ({ x: x + Math.sin(heading) * metres, z: z + Math.cos(heading) * metres });
+    return { ...out(0.6), up: h - 0.4, field: out(24) };
+  });
+}
+
 export interface BuiltParks {
   /** Laid on the ground, so no grass grows through it. */
   laid: THREE.Group;

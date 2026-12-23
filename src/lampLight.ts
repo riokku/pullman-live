@@ -17,6 +17,8 @@ export interface Pool { x: number; z: number; reach: number; strength: number }
 
 export const STREET_POOL = { reach: 17, strength: 1 } as const;
 export const GLOBE_POOL = { reach: 12, strength: 0.85 } as const;
+/** What a ball field's floodlight throws on the grass. */
+export const FLOOD_POOL = { reach: 36, strength: 0.8 } as const;
 export const DOOR_POOL = { reach: 7, strength: 0.6 } as const;
 
 /** The ground heights are kept in one byte each, in steps of this many metres (the map rises about 133 m). */

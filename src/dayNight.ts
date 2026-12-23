@@ -164,7 +164,7 @@ export interface OwnLamps {
  * Street lights along the town's streets: glowing points that show at night, under the lamp heads
  * of their poles (see `streetLightPlaces`), and round the globes of streets with lamps of their own.
  */
-export function buildStreetLights(lights: readonly StreetLight[], terrain: Terrain, own?: OwnLamps): THREE.Points {
+export function buildStreetLights(lights: readonly StreetLight[], terrain: Terrain, own?: OwnLamps, floodlights: readonly { x: number; z: number; up: number }[] = []): THREE.Points {
   const positions: number[] = [];
   const sizes: number[] = [];
   for (const light of lights) {
@@ -176,6 +176,10 @@ export function buildStreetLights(lights: readonly StreetLight[], terrain: Terra
   for (const glow of own?.glows ?? []) {
     positions.push(glow.x, glow.y, glow.z);
     sizes.push(own!.size);
+  }
+  for (const { x, z, up } of floodlights) {
+    positions.push(x, terrain.heightAt(x, z) + up, z);
+    sizes.push(16);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
