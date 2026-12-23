@@ -108,7 +108,8 @@ import { WeatherEffects } from './weatherEffects';
 import { updateTreeWind } from './treeSway';
 import { ChimneySmoke, smokingShare } from './chimneySmoke';
 import { fillSurveyedTags } from './buildingSurvey';
-import { addSiteFixes, buildSiteFixes, bushesOffSpaces, plantedIslands, siteAisles, siteCurbLines, siteIslands, treesOntoIslands } from './siteFixes';
+import { addSiteFixes, buildSiteFixes, bushesOffSpaces, lawnPaint, plantedIslands, siteAisles, siteCurbLines, SITE_FIXES, siteIslands, treesOntoIslands } from './siteFixes';
+import { buildBedGrass, plantLotBeds } from './lotBeds';
 import { busRouteFrom, onBusRoute } from './drive/busRun';
 import { DriveMode } from './drive/driveMode';
 import { surfaceFor } from './drive/roadSurface';
@@ -170,6 +171,8 @@ async function start(): Promise<void> {
   // The surveyed trees that would stand among the parked cars go onto the planted island beside them.
   treesOntoIslands(treeData.trees, map);
   bushesOffSpaces(bushData.bushes, map);
+  // Low shrubs and clumps of grass in the lots' bark beds, where the photos show them.
+  const bedGrass = plantLotBeds(SITE_FIXES, bushData, treeData.trees);
 
   // Build the streets' embankments back up at each end of every bridge, before anything is placed on the ground.
   levelBridgeApproaches(map.roads, terrain);
@@ -403,6 +406,8 @@ async function start(): Promise<void> {
     bushes.group.traverse((o) => { o.castShadow = o.receiveShadow = true; });
     bushes.foliage.group.traverse((o) => { o.receiveShadow = true; });
   }
+  // The grass on the parking lots' islands, painted like the ground's.
+  const islandLawn = lawnPaint(terrainMesh.material as THREE.MeshLambertMaterial);
   // Solid window frames, doors and boards on the houses near the camera.
   const houseTrim = new HouseTrimLayer(buildings.trims, groundAt, QUALITY.houseTrim);
   houseTrim.mesh.castShadow = houseTrim.mesh.receiveShadow = QUALITY.sunShadows;
@@ -487,9 +492,12 @@ async function start(): Promise<void> {
       lots.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
       lay(lots);
       // The curbed islands in the shops' lots and the curbs along their edges, traced by hand.
-      const siteFixes = buildSiteFixes(groundAt, undefined, terrain);
+      const siteFixes = buildSiteFixes(groundAt, undefined, terrain, islandLawn);
       siteFixes.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
       lay(siteFixes);
+      const clumps = buildBedGrass(bedGrass, groundAt);
+      scene.add(clumps.group);
+      seasons.watch(clumps.setSeason);
     },
     () => {
       // A driveway beside each storybook house, kept off the trees and bushes the survey found.
