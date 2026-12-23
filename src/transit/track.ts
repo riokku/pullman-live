@@ -30,7 +30,8 @@ export function projectOntoShape(shape: ShapeLine, x: number, z: number, hint?: 
   return closest(shape, x, z, -Infinity, Infinity) ?? { distance: 0, offset: Infinity };
 }
 
-function closest(shape: ShapeLine, x: number, z: number, from: number, to: number): Projection | null {
+/** The closest point to (x, z) on the part of a route line between `from` and `to` metres along it. */
+export function closest(shape: ShapeLine, x: number, z: number, from: number, to: number): Projection | null {
   const { p, d } = shape;
   let best: Projection | null = null;
   for (let i = 0; i + 1 < d.length; i++) {

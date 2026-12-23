@@ -117,8 +117,8 @@ const roundCorner = (side: number, end: number): Spot[] => Array.from({ length: 
   };
 });
 
-/** Builds the bus as a `BusShape`, facing north. */
-export function buildBus(): BusShape {
+/** Every piece of the bus by part, facing +z. */
+function busParts(): Map<Part, Piece[]> {
   const parts = new Map<Part, Piece[]>();
   const add: Add = (part, geometry, shade = 1) => {
     const pieces = parts.get(part) ?? [];
@@ -135,13 +135,33 @@ export function buildBus(): BusShape {
     addWheelArch(side, z, add);
     addWheel(WHEEL, 0.4, [side * (HALF - 0.16), AXLE_Y, z], side, NEAR, (part, geometry, shade) => add(part as Part, geometry, shade));
   }
+  return parts;
+}
 
+/** Builds the bus as a `BusShape`, facing north. */
+export function buildBus(): BusShape {
+  const parts = busParts();
   const livery = coloured(parts.get('livery')!, null);
   const rest = mergeGeometries([...parts].filter(([part]) => part !== 'livery').map(([part, pieces]) => coloured(pieces, part as keyof typeof COLOURS)))!;
   // Built facing +z: turn it round to face north like the map's buses.
   livery.rotateY(Math.PI);
   rest.rotateY(Math.PI);
   return { livery, rest };
+}
+
+/**
+ * The bus you drive in the driving game: the same shapes, painted `livery`, facing +z as the
+ * game's cars do, one mesh a part, named as the cars' parts are (`bus_tyre`, `bus_lamp`). Its
+ * glass is `bus_window`, so the game keeps it solid: there's nothing modelled inside.
+ */
+export function buildDrivenBus(livery: string): THREE.Group {
+  const bus = new THREE.Group();
+  for (const [part, pieces] of busParts()) {
+    const name = `bus_${part === 'glass' ? 'window' : part}`;
+    const color = part === 'livery' ? livery : COLOURS[part];
+    bus.add(new THREE.Mesh(lit(pieces, TALL, part === 'tyre' || part === 'hub'), new THREE.MeshStandardMaterial({ name, color })));
+  }
+  return bus;
 }
 
 /** An upright rectangle as an outline (across, up), anticlockwise. */

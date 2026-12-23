@@ -5,7 +5,8 @@
  * (`carModels.ts`). 1 unit = 1 m, time in seconds.
  */
 
-export type CarKind = 'taxi' | 'hatchback' | 'pickup' | 'tractor';
+/** The four cars you can pick, and the bus, which you only drive on its route (see `busRun.ts`). */
+export type CarKind = 'taxi' | 'hatchback' | 'pickup' | 'tractor' | 'bus';
 
 /** How a car drives. */
 export interface Handling {
@@ -53,6 +54,10 @@ export interface CarInfo {
   bodyRadius: number;
   /** ...this far in front of and behind its middle */
   bodyOffset: number;
+  /** a long vehicle needs more circles between those two: how far in front of its middle each is (- behind) */
+  bodyBetween?: readonly number[];
+  /** how far back and how high the camera follows, if not as it follows a car (metres) */
+  camera?: { back: number; up: number };
   /** how heavy it is next to the traffic (the taxi is 1): heavier shoves harder and loses less speed */
   weight: number;
 }
@@ -90,6 +95,19 @@ export const CARS: readonly CarInfo[] = [
 ];
 
 export const TAXI = CARS[0];
+
+/**
+ * The bus: slow to get going, wide in the corners and gentle on the brakes. It isn't one of the
+ * cars to pick; you drive it on its route.
+ */
+export const BUS: CarInfo = {
+  kind: 'bus', name: 'Bus', emoji: '🚌', about: 'long and heavy: brake early, corner gently',
+  // Full braking is an emergency stop; the brake pedal alone does about half (`BUS_BRAKE` in `driveMode.ts`).
+  handling: { topSpeed: 15.5, offRoadTopSpeed: 7, acceleration: 4.5, turnRate: 0.95, cornering: 0.55, braking: 7.5, steerLag: 0.2 },
+  strength: { breakAt: 0.5, slowing: 0.4, bigTrees: false },
+  bodyRadius: 1.4, bodyOffset: 3.9, bodyBetween: [1.3, -1.3], weight: 4,
+  camera: { back: 19, up: 8 },
+};
 
 /** The car of that kind, or the taxi for anything unknown (e.g. an old or edited saved choice). */
 export function carOf(kind: string | null | undefined): CarInfo {

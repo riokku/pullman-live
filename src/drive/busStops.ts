@@ -1,0 +1,55 @@
+import * as THREE from 'three';
+import { buildPeople, peopleFinish } from '../peopleKit';
+import { RibbonBuilder } from '../ribbons';
+import type { Terrain } from '../terrain';
+import type { BusRoute, RunStop } from './busRun';
+
+/** At most this many people wait at a stop. */
+const MOST_WAITING = 4;
+/** They stand this far apart (metres). */
+const APART = 1.1;
+const NEXT_STOP = new THREE.Color('#ffd23f');
+
+/** What you see while driving a bus: the route's line on the road, a beam where to pull up, and people waiting there. */
+export class BusStopMarks {
+  readonly group = new THREE.Group();
+  private readonly beam: THREE.Mesh;
+  private readonly people: THREE.Mesh[];
+
+  constructor(route: BusRoute, private readonly terrain: Terrain) {
+    this.group.name = 'bus-run';
+    const ribbon = new RibbonBuilder(terrain);
+    // As high over the ground as the live map's route lines, so the road never shows through.
+    ribbon.add(route.line.p, 0.9, new THREE.Color(route.colour), 0.5);
+    const line = ribbon.build(new THREE.MeshBasicMaterial({
+      vertexColors: true, transparent: true, opacity: 0.6, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+    }));
+    line.renderOrder = 1;
+    this.beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.4, 2.4, 45, 20, 1, true).translate(0, 22.5, 0),
+      new THREE.MeshBasicMaterial({ color: NEXT_STOP, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    this.beam.renderOrder = 2;
+    const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
+    peopleFinish(paint);
+    this.people = buildPeople(MOST_WAITING).map((shape) => new THREE.Mesh(shape, paint));
+    this.group.add(line, this.beam, ...this.people);
+  }
+
+  /** Marks `stop` as the next one, with `waiting` people at it (nothing at all without a stop). */
+  show(stop: RunStop | null, waiting: number): void {
+    this.beam.visible = !!stop;
+    this.people.forEach((person, i) => { person.visible = !!stop && i < waiting; });
+    if (!stop) return;
+    this.beam.position.set(stop.x, this.terrain.heightAt(stop.x, stop.z), stop.z);
+    // In a row along the kerb, facing the road.
+    const alongX = Math.sin(stop.heading), alongZ = Math.cos(stop.heading);
+    this.people.forEach((person, i) => {
+      const along = (i - (waiting - 1) / 2) * APART;
+      const x = stop.waitX + alongX * along, z = stop.waitZ + alongZ * along;
+      person.position.set(x, this.terrain.heightAt(x, z), z);
+      person.rotation.y = stop.heading + Math.PI / 2;
+    });
+  }
+}

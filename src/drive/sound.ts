@@ -40,6 +40,7 @@ export const ENGINES: Record<CarKind, EngineVoice> = {
   taxi: { idle: 48, climb: 40, gearRise: 22, shifts: [0.45], buzz: 0.35, bright: 700, chug: 0, loud: 1 },
   hatchback: { idle: 62, climb: 55, gearRise: 34, shifts: [0.28, 0.55, 0.8], buzz: 0.6, bright: 1100, chug: 0, loud: 0.9 },
   pickup: { idle: 36, climb: 30, gearRise: 18, shifts: [0.5], buzz: 0.2, bright: 450, chug: 0.3, loud: 1.1 },
+  bus: { idle: 32, climb: 24, gearRise: 20, shifts: [0.25, 0.5, 0.75], buzz: 0.25, bright: 420, chug: 0.2, loud: 1.1 },
   tractor: { idle: 30, climb: 16, gearRise: 0, shifts: [], buzz: 0.15, bright: 380, chug: 0.75, loud: 1.15 },
 };
 

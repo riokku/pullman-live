@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildCar, buildTractor, DRIVE_CARS, DUST, glassPanes, seatsOf, TRACTOR_SEATS, type CarSpec, type Seats } from '../carKit';
-import type { CarParts } from './carShapes';
+import { buildDrivenBus } from '../transit/busModel';
+import { BUS_RED, carParts, type CarParts } from './carShapes';
 import type { CarKind } from './cars';
 import { LampFinder } from './headlights';
 
@@ -9,8 +10,8 @@ export interface CarModel {
   build: () => THREE.Group;
   /** Where damage shows on the model: its paint, the middle of each window and the bonnet top. */
   parts: CarParts;
-  /** Where the driver and a passenger sit (see `riders.ts`). */
-  seats: Seats;
+  /** Where the driver and a passenger sit (see `riders.ts`); none in the bus, whose windows are solid. */
+  seats?: Seats;
 }
 
 /** Where damage shows on a car built from `spec`: its windows follow the cabin's outline. */
@@ -31,6 +32,7 @@ function partsOf(spec: CarSpec): CarParts {
 
 /** Every car you can pick. Each shows its stand-in shape from `carShapes.ts` until its model is ready. */
 export const CAR_MODELS: Record<CarKind, CarModel> = {
+  bus: { build: () => buildDrivenBus(BUS_RED), parts: carParts('bus') },
   taxi: { build: () => buildCar(DRIVE_CARS.taxi), parts: partsOf(DRIVE_CARS.taxi), seats: seatsOf(DRIVE_CARS.taxi) },
   hatchback: { build: () => buildCar(DRIVE_CARS.hatchback), parts: partsOf(DRIVE_CARS.hatchback), seats: seatsOf(DRIVE_CARS.hatchback) },
   pickup: { build: () => buildCar(DRIVE_CARS.pickup), parts: partsOf(DRIVE_CARS.pickup), seats: seatsOf(DRIVE_CARS.pickup) },
