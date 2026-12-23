@@ -168,7 +168,7 @@ raked(BK, FL + 2.0, on(BK), [(0, 'siding')])
 
 O = 0.75                                 # how far the roofs run past the walls
 south = [(SW[0] - O, -24.2), (-9.95, -25.3), (rx(-25.65), -25.65), (-0.6, -24.95), (SE[0] + O, -24.95)]
-north = [(NE[0] + O, 10.3), (0.5, 14.35), (rx(14.75), 14.75), (NW[0] - O, 13.35)]
+north = [(NE[0] + O, 11.5), (0.5, 14.35), (rx(14.75), 14.75), (NW[0] - O, 13.35)]
 slab([south[2], *south[3:], *north[:3]], hall, 'shingle', inner=(5,))
 slab([north[2], north[3], south[0], south[1], south[2]], hall, 'shingle', inner=(4,))
 cap = lambda y: (rx(y), y, RIDGE + D + 0.03)
