@@ -396,6 +396,7 @@ export const LANDMARKS: Landmark[] = [
   { name: "Mary's Park picnic shielter", model: 'models/landmarks/marys_park_shelter.glb', x: 1131.08, z: 1880.44, rotationDegrees: 0 },
   { note: 'Pullman Building Supply', model: 'models/landmarks/pullman_building_supply.glb', x: -79.18, z: 2043.44, rotationDegrees: 0 },
   { note: 'Lincoln Middle School', model: 'models/landmarks/lincoln_middle_school.glb', x: -88.05, z: 1379.72, rotationDegrees: 0 },
+  { note: 'The former Rite Aid in the Wheatland Shopping Center', model: 'models/landmarks/former_rite_aid.glb', x: -247.67, z: 1814.3, rotationDegrees: 0 },
   { name: 'KQQQ Radio Station', model: 'models/landmarks/kqqq_radio.glb', x: -2130.5, z: 505.05, rotationDegrees: 0 },
 ];
 
