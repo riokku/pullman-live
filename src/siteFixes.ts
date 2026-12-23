@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { band, type BulbOut, fill, inset, Pieces, snowy, wall } from './bulbOuts';
-import type { FlatPoints, MapArea, MapData } from './data';
+import type { FlatPoints, MapArea, MapData, MapRoad } from './data';
 import { Sweep } from './extrude';
 import { groundPatch } from './groundPatch';
 import { distanceToSegment, SpatialGrid } from './lines';
@@ -10,6 +10,7 @@ import { patchShader } from './shaderPatch';
 import { paintedFinish } from './storybook';
 import type { Terrain } from './terrain';
 import { barkFinish } from './lotBeds';
+import type { CampusGrounds } from './campusGrounds';
 
 /**
  * Hand-traced fixes round the shops, for what OpenStreetMap leaves out: the paved forecourts,
@@ -27,12 +28,20 @@ export interface SiteFix {
   paved?: { p: FlatPoints; m?: 'g' | 'c' }[];
   /** The aerial photos show the paved ground bare: bushes the survey put on it (parked goods, most likely) are taken away. */
   bare?: boolean;
+  /** Where the survey's "trees" are something else, such as a sign or a lamp in a yard (x, z): the photos show no tree there. */
+  notTrees?: [number, number][];
   /** The middle lines of the lots' aisles, `w` metres wide: spaces are painted along both sides wherever they fit inside a lot. */
   aisles?: { p: FlatPoints; w: number }[];
   /** Raised islands in a lot, ringed by a curb, as outlines: grass on top unless `top` says bark mulch or concrete. */
   islands?: { p: FlatPoints; top?: 'grass' | 'bark' | 'concrete' }[];
   /** Curbs along a lot's edge where it meets the grass, as lines. */
   curbs?: FlatPoints[];
+  /** Outlines of parts built on since the map was drawn: the tree survey took their roofs for trees, so none grow there. */
+  newRoofs?: FlatPoints[];
+  /** On campus: the paving of a mall, plaza or walk and what stands on it (see `campusGrounds.ts`). Its planted beds are `islands`. */
+  campus?: CampusGrounds;
+  /** Mapped paths moved to where people really walk, so nobody walks through a bed: `points` move (from x, z to x, z) and `via` adds points between two that follow each other (their x, z, x, z). */
+  ways?: { points?: [number, number, number, number][]; via?: { between: [number, number, number, number]; p: FlatPoints }[] };
 }
 
 /** An aisle as the parking lots read it: a line, its width, and marked as an aisle. */
@@ -47,15 +56,39 @@ const files = import.meta.glob<{ site: SiteFix }>('./sites/*.ts', { eager: true 
 /** Every place's fixes, from `src/sites/`. */
 export const SITE_FIXES: readonly SiteFix[] = Object.keys(files).sort().map((f) => files[f].site);
 
+/** The campus's malls, plazas and walks. */
+export function campusPlaces(fixes: readonly SiteFix[] = SITE_FIXES): CampusGrounds[] {
+  return fixes.flatMap((f) => f.campus ?? []);
+}
+
 /** An outline closed back to its first point, as the map's areas are. */
 function closed(p: FlatPoints): FlatPoints {
   const n = p.length;
   return p[0] === p[n - 2] && p[1] === p[n - 1] ? p.slice() : [...p, p[0], p[1]];
 }
 
+/** Moves the paths a place's fixes name: first the points added (between points as mapped), then the points moved. */
+function moveWays(roads: MapRoad[], { points = [], via = [] }: NonNullable<SiteFix['ways']>): void {
+  for (const road of roads) {
+    if (road.k !== 'path') continue;
+    for (const { between: [ax, az, bx, bz], p } of via) {
+      for (let i = 0; i + 3 < road.p.length; i += 2) {
+        const [x0, z0, x1, z1] = road.p.slice(i, i + 4);
+        const back = x0 === bx && z0 === bz && x1 === ax && z1 === az;
+        if (!back && !(x0 === ax && z0 === az && x1 === bx && z1 === bz)) continue;
+        const added = back ? pairs(p).reverse().flat() : p;
+        road.p = [...road.p.slice(0, i + 2), ...added, ...road.p.slice(i + 2)];
+        break;
+      }
+    }
+    for (const [x, z, toX, toZ] of points) for (let i = 0; i < road.p.length; i += 2) if (road.p[i] === x && road.p[i + 1] === z) [road.p[i], road.p[i + 1]] = [toX, toZ];
+  }
+}
+
 /** Adds the fixes' paved ground to the map's parking lots, so everything that reads them sees it. */
-export function addSiteFixes(map: Pick<MapData, 'areas'>, fixes: readonly SiteFix[] = SITE_FIXES): void {
+export function addSiteFixes(map: Pick<MapData, 'areas'> & Partial<Pick<MapData, 'roads'>>, fixes: readonly SiteFix[] = SITE_FIXES): void {
   for (const fix of fixes) {
+    if (fix.ways) moveWays(map.roads ?? [], fix.ways);
     for (const lot of fix.paved ?? []) {
       map.areas.push({ k: 'parking', t: 1, p: closed(lot.p), ...(lot.m && { m: lot.m }) } as MapArea);
     }
@@ -84,6 +117,17 @@ function filed(rings: readonly FlatPoints[], margin: number): SpatialGrid<FlatPo
     grid.add(minX - margin, minZ - margin, maxX + margin, maxZ + margin, ring);
   }
   return grid;
+}
+
+/** How far from the traced point a false tree may lie (metres). */
+const FALSE_TREE_REACH = 1.5;
+
+/** Takes away the surveyed "trees" the photos show to be something else. Changes the list (five numbers a tree, x and z first). */
+export function dropFalseTrees(trees: number[], fixes: readonly SiteFix[] = SITE_FIXES): void {
+  const wrong = fixes.flatMap((f) => f.notTrees ?? []);
+  for (let t = trees.length - 5; t >= 0; t -= 5) {
+    if (wrong.some(([x, z]) => Math.hypot(trees[t] - x, trees[t + 1] - z) < FALSE_TREE_REACH)) trees.splice(t, 5);
+  }
 }
 
 /** A tree this near an island (metres) belongs on it: the survey marks a crown's top, which can lean out over the spaces. */
@@ -121,6 +165,14 @@ export function treesOntoIslands(trees: number[], map: Pick<MapData, 'areas'>, f
     moved++;
   }
   return moved;
+}
+
+/** Takes away the "trees" the survey found on roofs newer than the map. Changes the list (five numbers a tree, x and z first). */
+export function treesOffNewRoofs(trees: number[], fixes: readonly SiteFix[] = SITE_FIXES): void {
+  const roofs = fixes.flatMap((f) => (f.newRoofs ?? []).map(closed));
+  for (let t = trees.length - 5; t >= 0; t -= 5) {
+    if (roofs.some((ring) => insideRing(trees[t], trees[t + 1], ring))) trees.splice(t, 5);
+  }
 }
 
 /** A test for whether a point is on a planted island: its trees are kept however small, as the photos show them. */

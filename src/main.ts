@@ -96,6 +96,7 @@ import { clearOfCircles, HouseFlowers } from './houseFlowers';
 import { HouseTrimLayer } from './houseTrim';
 import { buildRailings } from './railings';
 import { drawInBlocks } from './buildingBlocks';
+import { GroundBlocks } from './groundBlocks';
 import { TownTiles } from './townTiles';
 import { bushSpots, plantBushes, type BushData } from './bushes';
 import { buildCurbs, streetSides } from './curbs';
@@ -110,7 +111,9 @@ import { WeatherEffects } from './weatherEffects';
 import { updateTreeWind } from './treeSway';
 import { ChimneySmoke, smokingShare } from './chimneySmoke';
 import { fillSurveyedTags } from './buildingSurvey';
-import { addSiteFixes, buildSiteFixes, bushesOffSpaces, lawnPaint, plantedIslands, siteAisles, siteCurbLines, SITE_FIXES, siteIslands, treesOntoIslands } from './siteFixes';
+import { buildCampusGrounds, campusCircles, campusGlobes, campusTrees, campusWalks, plantCampus } from './campusGrounds';
+import { buildCampusPaving, onCampusPaving, pathsOffPaving } from './campusPaving';
+import { addSiteFixes, buildSiteFixes, bushesOffSpaces, campusPlaces, dropFalseTrees, lawnPaint, plantedIslands, siteAisles, siteCurbLines, SITE_FIXES, siteIslands, treesOffNewRoofs, treesOntoIslands } from './siteFixes';
 import { buildBedGrass, plantLotBeds } from './lotBeds';
 import { buildParks, clearOfParks, fixParks, levelParkPonds, parkCircles, parkFloodlights, PARKS, realPieces, trunkClearOfParks } from './parks';
 import { busRouteFrom, onBusRoute } from './drive/busRun';
@@ -174,8 +177,14 @@ async function start(): Promise<void> {
   // The paved forecourts and lots round the shops that the map leaves out, traced by hand.
   addSiteFixes(map);
   // The surveyed trees that would stand among the parked cars go onto the planted island beside them.
+  dropFalseTrees(treeData.trees);
   treesOntoIslands(treeData.trees, map);
+  treesOffNewRoofs(treeData.trees);
+  treesOffNewRoofs(bushData.bushes);
   bushesOffSpaces(bushData.bushes, map);
+  // The trees on the campus's malls stand where the photos show them, and nothing grows on bare paving.
+  const campus = campusPlaces();
+  plantCampus(campus, treeData.trees, bushData.bushes, siteIslands());
   // Low shrubs and clumps of grass in the lots' bark beds, where the photos show them.
   const bedGrass = plantLotBeds(SITE_FIXES, bushData, treeData.trees);
 
@@ -200,7 +209,8 @@ async function start(): Promise<void> {
   const planted = new Set(streetTreeSpots(streetTrees, groundAt));
   const surveyed = treeSpots(treeData, groundAt).filter((t) => trunkClearOfParks(t.x, t.z));
   const onPlantedIsland = plantedIslands();
-  const alwaysKept = new Set([...planted, ...surveyed.filter((t) => onPlantedIsland(t.x, t.z))]);
+  const onCampusMall = campusTrees(campus);
+  const alwaysKept = new Set([...planted, ...surveyed.filter((t) => onPlantedIsland(t.x, t.z) || onCampusMall.has(`${t.x},${t.z}`))]);
   const forest = plantTrees([...surveyed, ...planted], (t) => (planted.has(t) ? 'maple' : treeKind(t, setting, t.shade)), ground, QUALITY.trees, alwaysKept);
   scene.add(forest.group, buildTreeGrates(streetTrees, groundAt));
   // Downtown's lamp posts, with their banners and hanging baskets, between the street trees.
@@ -225,7 +235,15 @@ async function start(): Promise<void> {
   scene.add(litterBins);
   // Everything laid over the ground, so no grass grows through it.
   const paved = new PavedGround(terrain);
-  const lay = (surface: THREE.Object3D) => { scene.add(surface); paved.lay(surface); };
+  // What covers the whole town is drawn only where it's in view.
+  const groundBlocks = new GroundBlocks(), firstLaid: THREE.Object3D[] = [];
+  let settled = false;
+  const lay = (surface: THREE.Object3D) => {
+    scene.add(surface);
+    paved.lay(surface);
+    if (settled) groundBlocks.add(surface);
+    else firstLaid.push(surface);
+  };
   // Downtown Main's brick-banded concrete sidewalks, from the curb to the shopfronts.
   const sidewalks = buildDowntownSidewalks(map.roads, map.buildings, groundAt, renderer.capabilities.getMaxAnisotropy());
   sidewalks.receiveShadow = QUALITY.sunShadows;
@@ -359,7 +377,11 @@ async function start(): Promise<void> {
   // Real day and night: the sun follows Pullman's clock, and windows and street lights glow after dark.
   // Each street light on its pole, with an arm out over the street (the trees' trunks, the buildings and the houses' front walks kept clear).
   const ownLights = ownLamps(lamps);
-  const lightSpots = streetLightPlaces(map, ownLights, [...trunksOf(treeData.trees), ...streetTrees], buildings.frontDoors);
+  ownLights.glows = [...ownLights.glows, ...campusGlobes(campus, groundAt)];
+  // (None on or right beside the campus's malls: their own lamps are traced from photos.)
+  const onMall = onCampusPaving(campusWalks(campus));
+  const lightSpots = streetLightPlaces(map, ownLights, [...trunksOf(treeData.trees), ...streetTrees], buildings.frontDoors)
+    .filter(({ x, z }) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx, dz]) => onMall(x + dx, z + dz)));
   // Slim metal poles in the neighbourhoods built since 1975; wooden utility poles in the older ones.
   const lightPoles = buildStreetLightPoles(lightSpots, groundAt, (x, z) => (inNewerNeighbourhood(streetAges, x, z) ? 'metal' : 'wood'));
   lightPoles.group.children.forEach((mesh) => { mesh.castShadow &&= QUALITY.sunShadows; mesh.receiveShadow = QUALITY.sunShadows; });
@@ -477,16 +499,28 @@ async function start(): Promise<void> {
       const wheat = buildWheatFields(map, terrain, (watcher) => seasons.watch(watcher));
       wheat.receiveShadow = QUALITY.sunShadows;
       scene.add(wheat);
+      groundBlocks.add(wheat);
     },
     () => {
       // The paths and trails, laid as crisp strips of asphalt, concrete, gravel or dirt.
-      const trails = buildTrails(map, terrain, renderer.capabilities.getMaxAnisotropy());
+      // (Not over the campus's own paving, which is laid in its true shapes below.)
+      const paths = { ...map, roads: pathsOffPaving(map.roads, onCampusPaving(campusWalks(campus))) };
+      const trails = buildTrails(paths, terrain, renderer.capabilities.getMaxAnisotropy());
       trails.receiveShadow = QUALITY.sunShadows;
       lay(trails);
       // The outdoor steps, built as concrete stairs stepping up the ground, with handrails where mapped.
-      const stairs = buildOutdoorStairs(map, (x, z) => terrain.heightAt(x, z));
+      const stairs = buildOutdoorStairs(paths, (x, z) => terrain.heightAt(x, z));
       stairs.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
       lay(stairs);
+    },
+    () => {
+      // WSU's malls, plazas and walks: brick, pavers, stone and concrete, with their steps, seat walls, lamps and benches.
+      const paving = buildCampusPaving(campusWalks(campus, groundAt), terrain);
+      paving.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
+      lay(paving);
+      const grounds = buildCampusGrounds(campus, groundAt);
+      grounds.traverse((o) => { o.castShadow &&= QUALITY.sunShadows; o.receiveShadow &&= QUALITY.sunShadows; });
+      lay(grounds);
     },
     () => {
       // The old railway track still in the ground: ballast and sleepers, and rails across the streets.
@@ -528,6 +562,7 @@ async function start(): Promise<void> {
       houseTrim.makeRoomFor(garages);
       garageDoors.receiveShadow = QUALITY.sunShadows;
       scene.add(garageDoors);
+      groundBlocks.add(garageDoors);
     },
     () => {
       // Play towers with slides, swing sets and spring riders in the parks' and schools' playgrounds.
@@ -859,6 +894,7 @@ async function start(): Promise<void> {
   drive.furniture.add([...hydrants.map(({ x, z }) => ({ x, z, r: HYDRANT_RADIUS })), ...postBoxes.map(({ x, z }) => ({ x, z, r: POST_BOX_RADIUS }))]);
   drive.furniture.add(gates.circles);
   drive.furniture.add(fountainSpots);
+  drive.furniture.add(campusCircles(campus));
   drive.furniture.add(dogParkAndBenchSpots);
   drive.furniture.add(artRings);
   drive.furniture.add(picnicSpots);
@@ -1050,6 +1086,9 @@ async function start(): Promise<void> {
   timer.connect(document);
   const offset = new THREE.Vector3();
   let frames = 0;
+  // Everything for the first view is in place, with all its numbers.
+  for (const piece of [terrainMesh, countryside, curbs, walls, bridgeMesh, ...firstLaid]) groundBlocks.add(piece);
+  settled = true;
   renderer.setAnimationLoop(() => {
     timer.update();
     const dt = Math.min(timer.getDelta(), 0.1);
@@ -1069,6 +1108,7 @@ async function start(): Promise<void> {
     }
     forest.detail?.update(camera);
     townTiles.update(camera.position);
+    groundBlocks.update(camera);
     parkedCars?.update(camera.position);
     bushes.foliage.update(camera.position);
     grass.update(camera.position);
@@ -1098,7 +1138,7 @@ async function start(): Promise<void> {
 
   if (import.meta.env.DEV) {
     // Lets automated screenshots move the camera while developing.
-    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive, water, smoke, grass, paved, townTiles, forest, houseTrim, flowers, buses } });
+    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive, water, smoke, grass, paved, townTiles, groundBlocks, forest, houseTrim, flowers, buses } });
   }
   // Prepare the scene's shaders before lifting the loading screen, so the
   // first moments on the map don't stutter (on most browsers this happens

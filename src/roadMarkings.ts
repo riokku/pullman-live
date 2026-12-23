@@ -1,4 +1,5 @@
 import type { FlatPoints, MapCrossing, MapRoad } from './data';
+import { JunctionPaint } from './junctionPaint';
 import { offsetLine, SpatialGrid } from './lines';
 import { EDGE_INSET, paintOf } from './roadPaint';
 
@@ -259,7 +260,19 @@ export function pointAlong(p: FlatPoints, distance: number): { x: number; z: num
 export function allMarkings(roads: readonly MapRoad[], crossings: readonly MapCrossing[], stops: readonly number[]): Marking[] {
   const streets = new StreetFinder(roads);
   const out: Marking[] = [];
-  for (const road of roads) out.push(...laneMarkings(road));
+  // Lines stop short of the streets they meet and of crosswalks, as in aerial photos (decision 0223).
+  const crosswalks = crossings.flatMap((c) => {
+    const spot = streets.at(c.x, c.z, 1.5);
+    return spot && spot.road.b !== 1 ? [{ x: spot.x, z: spot.z, dx: spot.dx, dz: spot.dz, w: spot.road.w }] : [];
+  });
+  const junctions = new JunctionPaint(roads, crosswalks);
+  for (const road of roads) {
+    for (const m of laneMarkings(road)) {
+      // (A bridge is drawn as one straight slope from end to end, so its lines stay whole.)
+      if (m.bridge) out.push(m);
+      else for (const p of junctions.pieces(m.p, road)) out.push({ ...m, p });
+    }
+  }
   for (const crossing of crossings) out.push(...crosswalkMarkings(crossing, streets));
   for (let i = 0; i + 1 < stops.length; i += 2) {
     const line = stopLine(stops[i], stops[i + 1], streets);
