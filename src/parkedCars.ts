@@ -10,7 +10,7 @@ import { paintByInstance } from './trafficCars';
 /**
  * Cars standing in the parking lots' painted spaces: decoration, not live. How full each lot is,
  * where in it the cars bunch up, and their colours are estimated from aerial photos (looked at,
- * never copied). See docs/decisions/0207-parked-cars.md.
+ * never copied). See docs/decisions/0208-parked-cars.md.
  */
 
 /** One painted space: its middle, which way is in (away from the aisle), and how long it is (metres). */
