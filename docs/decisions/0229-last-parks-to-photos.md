@@ -20,4 +20,4 @@ Decisions 0217 and 0222 put seven parks right. Pullman's smaller parks were stil
 - The skate park has its main ramps, box and ledges, not every slope.
 - Where Woodcraft's swinging bench hangs, and which way Petry's bench and tables face, are guesses.
 - The floodlights glow in the street lights' warm colour, and are on all night, all year.
-- Left alone, as no ground photos were found: the school and apartment playgrounds, and Sunrise, Gannon, Emerald Pointe and Conservation parks, which are mostly open ground.
+- Left alone: the school and apartment playgrounds, and Sunrise and Gannon parks, as we have no ground photos of them yet. The city's plan has photos of Emerald Pointe Park, which is open grass as drawn, and of Conservation Park, which still has to be checked.
