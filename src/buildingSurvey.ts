@@ -112,6 +112,31 @@ export function surveyedFront(ring: readonly [number, number][]): [number, numbe
   return SURVEYED_FRONTS.find(({ at: [px, pz] }) => Math.abs(px - x) <= REACH && Math.abs(pz - z) <= REACH)?.faces ?? null;
 }
 
+/**
+ * The colours of the biggest flat roofs, looked at in aerial photos (decision 0212): each found by the
+ * middle of its outline. A roof of two colours has the one that covers most of it.
+ */
+const SURVEYED_ROOFS: { at: [number, number]; colour: string }[] = [
+  { at: [-672, -1850], colour: '#e6e3d8' }, // a school, mostly white
+  { at: [-856, 414], colour: '#e6e3d8' }, //   a school, white with a grey front
+  { at: [-310, -1062], colour: '#8f8473' }, // a school, brown
+  { at: [-88, 1380], colour: '#a99b87' }, //   taupe, with a white middle
+  { at: [566, 2042], colour: '#b4b6b3' }, //   the hospital, pale grey and white
+  { at: [-79, 2043], colour: '#bfc3c1' }, //   a big store, pale grey metal
+  { at: [439, 1751], colour: '#6f7980' }, //   slate blue
+  { at: [480, 1478], colour: '#aca69b' }, //   warm grey
+  { at: [1116, -1480], colour: '#c2c6c4' }, // pale grey
+  { at: [792, 1662], colour: '#5f6970' }, //   a hotel, dark slate
+  { at: [1557, -2227], colour: '#e6e3d8' }, // white
+  { at: [1020, -2342], colour: '#85857b' }, // half dark grey, half white
+];
+
+/** The colour of a big building's flat roof, if it was looked up in the aerial photos; null if it wasn't. */
+export function surveyedRoof(ring: readonly [number, number][]): string | null {
+  const [x, z] = middleOf(ring);
+  return SURVEYED_ROOFS.find(({ at: [px, pz] }) => Math.abs(px - x) <= REACH && Math.abs(pz - z) <= REACH)?.colour ?? null;
+}
+
 function middleOf(ring: readonly [number, number][]): [number, number] {
   return [ring.reduce((sum, p) => sum + p[0], 0) / ring.length, ring.reduce((sum, p) => sum + p[1], 0) / ring.length];
 }
