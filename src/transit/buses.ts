@@ -12,7 +12,8 @@ import { planGlide, projectOntoShape, type ShapeLine } from './track';
 import { shelterSpots } from './shelters';
 import type { StopShapes } from './stopKit';
 import { arrivalTag, starMaterial } from './mapMarks';
-import { ARROW_HEIGHT, type BusShape } from './busModel';
+import { ARROW_HEIGHT, SIGN, type BusShape } from './busModel';
+import { CRIMSON, routeSign, wearWrap } from './busWrap';
 import { tiltOnGround } from '../groundTilt';
 import { paintedFinish } from '../storybook';
 import { carFinish } from '../trafficCars';
@@ -271,7 +272,7 @@ export class BusLayer {
   private readonly tagRoot = new THREE.Group();
   private scheduleTimer = 0;
   /** The Blender bus, once it has downloaded (until then, the simple stand-in). */
-  private busShape: BusShape | null = null;
+  private busShape: BusLook | null = null;
 
   constructor(data: TransitData, terrain: Terrain) {
     this.data = data;
@@ -514,7 +515,7 @@ export class BusLayer {
     if (!bus || bus.info.route?.id !== route?.id) {
       if (bus) this.removeBus(key, bus);
       const colour = route?.color ?? GREY_BUS;
-      bus = new Bus(busModel(colour, this.busShape), { route, live: false }, colour);
+      bus = new Bus(busModel(route, this.busShape), { route, live: false }, colour);
       this.buses.set(key, bus);
       this.busRoot.add(bus.object);
       this.trailRoot.add(bus.trail.mesh);
@@ -531,13 +532,13 @@ export class BusLayer {
     for (const [key, bus] of this.buses) this.removeBus(key, bus);
   }
 
-  /** Draws every bus, now and from now on, with the Blender model in place of the stand-in. */
-  useModel(shape: BusShape): void {
-    this.busShape = shape;
+  /** Draws every bus, now and from now on, with the storybook bus, wearing the painting `wrap`, in place of the stand-in. */
+  useModel(shape: BusShape, wrap: THREE.Texture): void {
+    this.busShape = { ...shape, wrap };
     for (const bus of this.buses.values()) {
       disposeMaterials(bus.object);
       bus.object.clear();
-      bus.object.add(...busModel(bus.info.route?.color ?? GREY_BUS, shape).children);
+      bus.object.add(...busModel(bus.info.route, this.busShape).children);
       this.onNewBus?.(bus.object);
     }
   }
@@ -734,31 +735,39 @@ export class BusLayer {
 /** A bus whose route isn't known. */
 const GREY_BUS = '#8a8f99';
 
+/** The bus's shapes, and the painting they wear. */
+type BusLook = BusShape & { wrap: THREE.Texture };
+
 /**
- * A bus in its route's colour, with an arrow on the roof showing which way it's
- * going, even from far away. It's the storybook bus once that's built, and a
+ * A bus in the real buses' cougar paint, its route's name on the sign, with an arrow in the route's
+ * colour on the roof showing which way it's going, even from far away. It's the storybook bus once that's built, and a
  * simple stand-in (body, dark windows, white roof) until then.
  */
-function busModel(colour: string, shape: BusShape | null): THREE.Group {
+function busModel(route: TransitRoute | undefined, shape: BusLook | null): THREE.Group {
+  const colour = route?.color ?? GREY_BUS;
   const group = new THREE.Group();
   const arrow = new THREE.Shape([new THREE.Vector2(0, 4.2), new THREE.Vector2(-1.05, 1.4), new THREE.Vector2(0, 2.2), new THREE.Vector2(1.05, 1.4)]);
   if (shape) {
     // The geometry is shared by every bus; only the materials are their own.
-    // The livery's vertex colours are the painted light, tinting the route's colour (see `busModel.ts`).
-    const livery = new THREE.MeshLambertMaterial({ color: colour, vertexColors: true });
+    // The livery's vertex colours are the painted light, tinting the painting (see `busModel.ts`).
+    const livery = new THREE.MeshLambertMaterial({ vertexColors: true });
     const rest = new THREE.MeshLambertMaterial({ vertexColors: true });
+    // (The latest change is painted first: the picture, then the brush strokes over it.)
     carFinish(livery);
-    carFinish(rest);
+    wearWrap(livery, shape.wrap, false);
     lightAfterDark(rest);
+    carFinish(rest);
+    wearWrap(rest, shape.wrap, true);
     group.add(
       new THREE.Mesh(shape.livery, livery),
       new THREE.Mesh(shape.rest, rest),
       busGlows(),
+      routeSign(route?.short ?? 'Pullman', SIGN),
       new THREE.Mesh(new THREE.ShapeGeometry(arrow).rotateX(-Math.PI / 2).translate(0, ARROW_HEIGHT, 0), new THREE.MeshBasicMaterial({ color: colour })),
     );
     return group;
   }
-  const body = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.4, 11).translate(0, 1.6, 0), new THREE.MeshLambertMaterial({ color: colour }));
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.4, 11).translate(0, 1.6, 0), new THREE.MeshLambertMaterial({ color: CRIMSON }));
   const windows = new THREE.Mesh(new THREE.BoxGeometry(2.66, 0.9, 10.2).translate(0, 2.1, 0), new THREE.MeshLambertMaterial({ color: '#2b3440' }));
   const windscreen = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.1, 0.1).translate(0, 2.05, -5.52), new THREE.MeshLambertMaterial({ color: '#2b3440' }));
   const roof = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.25, 10.6).translate(0, 2.92, 0), new THREE.MeshLambertMaterial({ color: '#f4f4f2' }));
@@ -773,11 +782,11 @@ function busModel(colour: string, shape: BusShape | null): THREE.Group {
   return group;
 }
 
-/** Frees a bus's own materials (the model's geometry is shared by every bus). */
+/** Frees a bus's own materials (the model's geometry is shared by every bus, and its sign by those on its route). */
 function disposeMaterials(object: THREE.Object3D): void {
   object.traverse((o) => {
     const mesh = o as THREE.Mesh;
-    if (!mesh.isMesh) return;
+    if (!mesh.isMesh || mesh.userData.shared) return;
     (mesh.material as THREE.Material).dispose();
   });
 }

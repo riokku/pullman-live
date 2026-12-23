@@ -11,14 +11,15 @@ import { BUS_LAMPS } from './busModel';
 
 /** Lights up a bus's windows, sign and lamps as night falls, as brightly as each corner's `glow` says. */
 export function lightAfterDark(material: THREE.Material): void {
+  // The light comes out tinted where the painting lies over a window (see `wearWrap`).
   patchShader(material, 'bus-lights', (shader) => {
     shader.uniforms.uBusNight = NIGHT_UNIFORM;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 glow;\nvarying vec3 vBusGlow;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBusGlow = glow;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uBusNight;\nvarying vec3 vBusGlow;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vBusGlow * uBusNight;');
+      .replace('#include <common>', '#include <common>\nuniform float uBusNight;\nvarying vec3 vBusGlow;\n#ifndef BUS_FILM\n#define BUS_FILM 1.0\n#endif')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vBusGlow * BUS_FILM * uBusNight;');
   });
 }
 

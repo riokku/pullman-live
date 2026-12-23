@@ -3,13 +3,15 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { addWheel, dash, DUST, lit, NEAR, type Piece } from '../carKit';
 import { glazed, roundCorners, Skin, softBox, turned, type Point } from '../carSurfaces';
 import { box, paintedLight } from '../vehicleKit';
+import type { SignPlace } from './busWrap';
 
 /**
- * The bus, split in two: the livery (painted in each route's colour on the
- * map) and the rest (windows, wheels, lamps, cream roof), coloured here. Both
+ * The bus, split in two: the livery (which wears the painting in `busWrap.ts`)
+ * and the rest (windows, wheels, lamps, cream roof), coloured here. Both
  * face north (-z), like the map's buses, and both carry the painted light in
  * their vertex colours: warm on top, cool underneath (for the livery, as a
- * tint over the route's colour). The rest also carries how brightly each corner shines after dark, in `glow`.
+ * tint over the painting). The rest also carries how brightly each corner shines after dark, in `glow`,
+ * and how much of the painting lies over its windows, in `film`.
  */
 export interface BusShape {
   livery: THREE.BufferGeometry;
@@ -56,8 +58,10 @@ const GLASS_IN = 0.035;
 const FRONT_DOOR: [number, number] = [3.42, 4.52];
 const BACK_DOOR: [number, number] = [-1.05, 0.05];
 const DOOR: [number, number] = [0.5, 2.42];
-/** The cream stripe under the windows. */
-const STRIPE: [number, number] = [1.45, 1.55];
+/** How high the seams between the panels go, just under the windows. */
+const SEAM_TOP = 1.5;
+/** How much of the painting shows over the windows along the sides, and the riders behind them. */
+const FILM = 0.45;
 
 const COLOURS = {
   roof: '#fbf3e4',
@@ -66,21 +70,25 @@ const COLOURS = {
   bumper: '#3f434c',
   arch: '#1f2026',
   tyre: '#2b2b30',
-  hub: '#d9d4c7',
+  hub: '#8c3a41',
   trim: '#cfcabd',
   lamp: '#fff1c9',
   signal: '#e89a34',
   tail: '#c8372d',
-  sign: '#f2b84b',
   plate: '#f4eedc',
   rider: '#2b5464',
+  film: '#2c5566',
 };
+/** (`film` is the glass the painting lies over.) */
 type Part = keyof typeof COLOURS | 'livery';
 type Add = (part: Part, geometry: THREE.BufferGeometry, shade?: number) => void;
 
 /** Riders sit at these places along the bus, seen through the windows on both sides; the driver sits at the last, on the left. */
 const RIDERS = [-3.95, -2.25, 0.7, 2.35];
 const DRIVER = 3.72;
+
+/** Where the route's sign goes, on its board over the windscreen, on the bus as it's drawn. */
+export const SIGN: SignPlace = { y: 2.785, z: -(END - 0.06 * (EAVE - SILL) + 0.035 + 0.045), wide: 1.7, high: 0.26 };
 
 /** The middles of the lamps' faces on the bus as it's drawn, facing north (-z), for the soft glows round them. */
 export const BUS_LAMPS: { front: Point[]; back: Point[] } = {
@@ -159,12 +167,12 @@ export function buildDrivenBus(livery: string): THREE.Group {
 /** An upright rectangle as an outline (across, up), anticlockwise. */
 const upright = ([u0, u1]: [number, number], [v0, v1]: [number, number]): [number, number][] => [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
 
-/** The body in the route's colour: two sides and two ends with their windows set in, joined by round corners. */
+/** The painted body: two sides and two ends with their windows set in, joined by round corners. */
 function addWalls(add: Add): void {
   const paint = new Skin(), reveal = new Skin();
   const middle: Point = [0, 1.6, 0];
 
-  interface Opening { shape: [number, number][]; door?: boolean }
+  interface Opening { shape: [number, number][]; door?: boolean; filmed?: boolean }
   const wall = (outline: [number, number][], openings: Opening[], place: (u: number, v: number, depth: number) => Point) => {
     const holes = openings.map(({ shape, door }) => roundCorners(shape, door ? 0.06 : 0.11, 2));
     const flat = (points: readonly [number, number][]) => points.map(([u, v]) => new THREE.Vector2(u, v));
@@ -182,7 +190,7 @@ function addWalls(add: Add): void {
       });
       const inside: Point = [0, cv, place(cu, cv, 0)[2] * 0.5];
       if (!openings[k].door) {
-        add('glass', glazed(hole, (u, v) => place(u, v, GLASS_IN), inside));
+        add(openings[k].filmed ? 'film' : 'glass', glazed(hole, (u, v) => place(u, v, GLASS_IN), inside));
         return;
       }
       // A door: two dark-framed leaves, each with a tall window, and a bright rail to hold on each.
@@ -214,7 +222,7 @@ function addWalls(add: Add): void {
     const panes: [number, number][] = side > 0
       ? [[-4.4, -3.07], [-2.93, -1.6], [-1.46, -0.13], [0.01, 1.34], [1.48, 2.81], [2.95, 4.4]]
       : [[-4.4, -2.87], [-2.71, -1.2], [0.2, 1.66], [1.8, 3.26]];
-    const openings: Opening[] = panes.map((pane) => ({ shape: upright(pane, WINDOW) }));
+    const openings: Opening[] = panes.map((pane) => ({ shape: upright(pane, WINDOW), filmed: !(side > 0 && pane[1] > DRIVER) }));
     if (side < 0) for (const door of [FRONT_DOOR, BACK_DOOR]) openings.push({ shape: upright(door, DOOR), door: true });
     wall(outline, openings, (u, v, depth) => [side * (halfAt(v) - depth), v, Math.max(-straight, Math.min(straight, u))]);
   }
@@ -279,11 +287,13 @@ function wrapped(spots: readonly Spot[], profile: readonly (readonly [out: numbe
   return skin.geometry(options.crease ?? 50);
 }
 
-/** The cream roof, sitting on the body like a lid with a soft round edge, and the air conditioner on its back half. */
+/** The roof, sitting on the body like a lid with a soft round edge, and the air conditioner on its back half. */
 function addRoof(add: Add): void {
   const spots = allRound();
   const top: [number, number] = [-0.42, 3.3];
-  add('roof', wrapped(spots, [[-0.02, EAVE - 0.01], [0.035, EAVE + 0.03], [0.035, 2.96], [0.005, 3.09], [-0.075, 3.2], [-0.2, 3.272], top], [-0.6, 2.7], { closed: true, crease: 60 }));
+  // The painting runs up over the roof's edge; the top is cream.
+  add('livery', wrapped(spots, [[-0.02, EAVE - 0.01], [0.035, EAVE + 0.03], [0.035, 2.96], [0.005, 3.09], [-0.04, 3.155]], [-0.6, 2.7], { closed: true, crease: 60 }));
+  add('roof', wrapped(spots, [[-0.04, 3.155], [-0.075, 3.2], [-0.2, 3.272], top], [-0.6, 2.7], { closed: true, crease: 60 }));
   const lid = new Skin();
   lid.fill(spots.map((s) => s.at(top[1], top[0])), [0, 2, 0]);
   add('roof', lid.geometry());
@@ -295,24 +305,19 @@ function addRoof(add: Add): void {
   add('roof', softBox(0.8, 0.09, 0.8, 0, 3.28, -0.35, 0.035), 0.95);
 }
 
-/** The cream stripe, the rolled bottom edge, seams between the panels, and the chunky bumpers. */
+/** The rolled bottom edge, seams between the panels, and the chunky bumpers. */
 function addTrim(add: Add): void {
-  const inDoor = (a: Spot, b: Spot) => a.side < 0 && b.side < 0 && [FRONT_DOOR, BACK_DOOR].some(([from, to]) => { const z = (a.z + b.z) / 2; return z > from - 0.05 && z < to + 0.05; });
-  const inScreen = (a: Spot, b: Spot) => a.z === END && b.z === END && a.x !== b.x;
-  const doorEdges = [FRONT_DOOR, BACK_DOOR].flatMap(([from, to]) => [from - 0.05, to + 0.05]);
-  add('roof', wrapped(allRound(doorEdges), [[-0.01, STRIPE[0]], [0.014, STRIPE[0] + 0.012], [0.014, STRIPE[1] - 0.012], [-0.01, STRIPE[1]]], [-0.2, 1.5], { closed: true, skip: (a, b) => inDoor(a, b) || inScreen(a, b) }));
-
   // The bottom edge rolls under, between the wheels.
   const archEdges = AXLES.flatMap((z) => [z - ARCH, z + ARCH]);
   const inArch = (a: Spot, b: Spot) => a.side !== 0 && a.side === b.side && AXLES.some((z) => Math.abs((a.z + b.z) / 2 - z) < ARCH);
   add('livery', wrapped(allRound(archEdges), [[0, SILL], [-0.03, SILL - 0.08], [-0.12, SILL - 0.11]], [-0.2, SILL + 0.1], { closed: true, skip: inArch, crease: 70 }), 0.9);
   add('seal', box(1.7, 0.05, 2 * END - 0.6, 0, SILL - 0.1, 0));
 
-  // Seams between the panels, a darker stroke of the bus's own colour.
+  // Seams between the panels, a darker stroke of the paint.
   for (const [side, z] of [[1, -4.3], [1, -1.4], [1, -0.1], [1, 1.2], [1, 3.75], [-1, -4.3], [-1, -1.5], [-1, 0.9]]) {
     const skin = new Skin();
     const at = (y: number, dz: number) => onSide(side, z + dz).at(y, 0.004);
-    skin.quad(at(SILL, -0.011), at(SILL, 0.011), at(STRIPE[0], 0.011), at(STRIPE[0], -0.011), [0, 1, z]);
+    skin.quad(at(SILL, -0.011), at(SILL, 0.011), at(SEAM_TOP, 0.011), at(SEAM_TOP, -0.011), [0, 1, z]);
     add('livery', skin.geometry(), 0.5);
   }
 
@@ -340,23 +345,18 @@ function roundLamp(part: Part, radius: number, x: number, y: number, end: number
   add(part, turned([[0.02, radius], [0.05, radius * 0.6], [0.06, 0]], 14, at, 'z', end, 70));
 }
 
-/** The destination sign, lamps, a smiling grille, the wipers, the mirrors, and the bike rack folded up on the bumper. */
+/** The destination sign's board, lamps, a smiling grille, the wipers, the mirrors, and the bike rack folded up on the bumper. */
 function addFront(add: Add): void {
   const roofFace = endAt(1, EAVE) + 0.035;
-  // The sign: a dark board with a painted scribble in amber, not real letters.
+  // The board behind the route's sign (see `SIGN`).
   add('seal', softBox(1.86, 0.33, 0.08, 0, 2.62, roofFace, 0.03));
-  const strokes: [x: number, wide: number, high: number][] = [
-    [-0.72, 0.09, 0.19], [-0.58, 0.05, 0.19], [-0.4, 0.05, 0.19], [-0.3, 0.08, 0.12], [-0.19, 0.06, 0.12], [-0.08, 0.09, 0.12], [0.02, 0.04, 0.19],
-    [0.2, 0.08, 0.19], [0.31, 0.06, 0.12], [0.41, 0.08, 0.12], [0.5, 0.04, 0.19], [0.6, 0.08, 0.12], [0.71, 0.06, 0.12],
-  ];
-  for (const [x, wide, high] of strokes) add('sign', dash(wide, high, [x, 2.69 + high / 2, roofFace + 0.043], 1));
 
   for (const side of [1, -1]) {
     roundLamp('lamp', 0.165, side * 0.84, 1.03, 1, add);
     roundLamp('signal', 0.065, side * 0.57, 1.07, 1, add);
     // A big mirror hanging from a curved arm at each front corner, like an ear.
     add('seal', softBox(0.34, 0.06, 0.07, side * (HALF + 0.1), 2.44, END - 0.22, 0.025));
-    add('livery', softBox(0.13, 0.46, 0.27, side * (HALF + 0.27), 2.0, END - 0.22, 0.055));
+    add('bumper', softBox(0.13, 0.46, 0.27, side * (HALF + 0.27), 2.0, END - 0.22, 0.055));
     add('trim', dash(0.09, 0.36, [side * (HALF + 0.27), 2.23, END - 0.22 - 0.137], -1), 0.85);
   }
   const face = endAt(1, 1);
@@ -371,11 +371,11 @@ function addFront(add: Add): void {
     add('seal', skin.geometry());
   }
 
-  // The bike rack: a bright hoop with two trays, folded up against the front.
+  // The bike rack: a dark hoop with two trays, folded up against the front.
   const rack = END + 0.2;
-  for (const side of [1, -1]) add('trim', softBox(0.05, 0.5, 0.05, side * 0.44, 0.72, rack, 0.018), 0.8);
-  add('trim', softBox(0.93, 0.05, 0.05, 0, 1.2, rack, 0.018), 0.8);
-  add('trim', softBox(0.86, 0.035, 0.04, 0, 0.98, rack, 0.012), 0.7);
+  for (const side of [1, -1]) add('bumper', softBox(0.05, 0.5, 0.05, side * 0.44, 0.72, rack, 0.018));
+  add('bumper', softBox(0.93, 0.05, 0.05, 0, 1.2, rack, 0.018));
+  add('bumper', softBox(0.86, 0.035, 0.04, 0, 0.98, rack, 0.012));
 }
 
 /** The tall tail lamps, the engine's louvres under the back window, and the number plate. */
@@ -426,8 +426,7 @@ export function busLight(y: number, into = new THREE.Color()): THREE.Color {
 function glowOf(part: keyof typeof COLOURS, y: number, z: number, into: THREE.Color): THREE.Color {
   if (part === 'lamp') return into.setRGB(1, 0.86, 0.6);
   if (part === 'tail') return into.setRGB(0.55, 0.03, 0.02);
-  if (part === 'sign') return into.setRGB(0.95, 0.5, 0.08);
-  if (part !== 'glass') return into.setRGB(0, 0, 0);
+  if (part !== 'glass' && part !== 'film') return into.setRGB(0, 0, 0);
   const bright = (z > END - 0.35 ? 0.3 : 1) * THREE.MathUtils.lerp(0.35, 1, THREE.MathUtils.smoothstep(y, z > END - 0.35 ? 0.6 : 1.2, WINDOW[1]));
   return into.setRGB(0.9 * bright, 0.4 * bright, 0.085 * bright);
 }
@@ -448,6 +447,7 @@ function coloured(pieces: Piece[], part: keyof typeof COLOURS | null): THREE.Buf
     const position = shape.getAttribute('position'), glow = new Float32Array(light.count * 3);
     for (let i = 0; i < light.count; i++) glowOf(part, position.getY(i), position.getZ(i), shown).toArray(glow, i * 3);
     shape.setAttribute('glow', new THREE.BufferAttribute(glow, 3));
+    shape.setAttribute('film', new THREE.BufferAttribute(Float32Array.from({ length: light.count }, (_, i) => (part === 'film' || (part === 'rider' && position.getZ(i) < DRIVER - 0.5) ? FILM : 0)), 1));
   }
   return shape.deleteAttribute('light').deleteAttribute('dust');
 }
