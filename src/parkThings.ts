@@ -5,6 +5,8 @@ import type { FlatPoints } from './data';
 import { benchShape } from './benches';
 import { Part } from './drive/streetKit';
 import fontData from './fonts/dejavu-sans-bold.json';
+import { bar, CREAM, darker, IRON, playTower, post, slide, STEEL, WHITE } from './parkPieces';
+import * as more from './parkStructures';
 import { snowOnTops } from './parkSurfaces';
 import { tableShape } from './picnicTablesAndFirePits';
 import { riderShape } from './playgrounds';
@@ -37,21 +39,6 @@ export interface Thing {
   text?: string[];
   /** Only put out in summer, such as the pool's umbrellas. */
   summer?: true;
-}
-
-const WHITE = '#f1ece0', CREAM = '#efe3c6', IRON = '#34363b', STEEL = '#a7adb2';
-
-const post = (part: Part, x: number, z: number, y0: number, y1: number, thick: number, c: string, round = true) => part.add(
-  round ? new THREE.CylinderGeometry(thick / 2, thick / 2, y1 - y0, 8).translate(x, (y0 + y1) / 2, z) : box(thick, y1 - y0, thick, x, y0, z), c);
-
-/** A shade darker, for every other rib or course of a roof. */
-const darker = (c: string) => new THREE.Color(c).multiplyScalar(0.92).getStyle();
-
-/** A straight bar between two points. */
-function bar(part: Part, a: readonly number[], b: readonly number[], thick: number, c: string, round = true): void {
-  const from = new THREE.Vector3(...(a as [number, number, number])), to = new THREE.Vector3(...(b as [number, number, number])), way = to.clone().sub(from);
-  const shape = round ? new THREE.CylinderGeometry(thick / 2, thick / 2, way.length(), 7) : new THREE.BoxGeometry(thick, way.length(), thick);
-  part.add(shape.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.normalize())).translate((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2), c);
 }
 
 /** An eight-sided drum with one face towards +z. */
@@ -165,7 +152,7 @@ function parkSign({ text = [''], c = WHITE, c2 = '#2f6b45', len = 2.4 }: Thing):
   }
   text.forEach((line, k) => {
     const y = high - 0.02 - k * 0.42;
-    for (const turn of [0, Math.PI]) part.add(letters(line, k ? 0.2 : 0.27, len - 0.3).translate(0, y, 0.075).rotateY(turn), '#26382e');
+    for (const turn of [0, Math.PI]) part.add(letters(line, k ? 0.2 : text.length > 1 ? 0.27 : 0.34, len - 0.3).translate(0, text.length > 1 ? y : (low + high) / 2 + 0.1, 0.075).rotateY(turn), '#26382e');
   });
   return part;
 }
@@ -306,24 +293,6 @@ function stake(): Part {
   bar(part, [0, -0.2, 0], [0, 0.38, 0.05], 0.035, IRON);
   part.add(box(1.7, 0.4, 0.09, 0, -0.1, -0.9), '#7a5a3a');
   return part;
-}
-
-/** A slide from a deck `h` high, running out to +z from (x, z). */
-function slide(part: Part, x: number, z: number, h: number, c: string): void {
-  const run = h * 1.75, length = Math.hypot(run, h - 0.25), tilt = Math.atan2(h - 0.25, run);
-  const piece = (w: number, t: number, dx: number, dy: number) => part.add(new THREE.BoxGeometry(w, t, length).translate(dx, dy, length / 2).rotateX(tilt).translate(x, h, z), c);
-  piece(0.62, 0.05, 0, 0);
-  for (const dx of [-0.31, 0.31]) piece(0.06, 0.26, dx, 0.11);
-  part.add(box(0.62, 0.06, 0.55, x, 0.22, z + run + 0.2), c);
-  part.add(box(0.1, 0.22, 0.1, x, 0, z + run + 0.3), c);
-}
-
-/** One of a play fort's towers: posts, a deck, and a pyramid roof (or none). */
-function playTower(part: Part, x: number, z: number, deck: number, posts: string, roof: string | null): void {
-  const half = 0.75, top = deck + 1.95;
-  for (const a of [-half, half]) for (const b of [-half, half]) post(part, x + a, z + b, 0, roof ? top : deck + 1, 0.13, posts, false);
-  part.add(box(1.6, 0.1, 1.6, x, deck - 0.1, z), '#8d7a63');
-  if (roof) part.add(new THREE.ConeGeometry(1.42, 0.95, 4).rotateY(Math.PI / 4).translate(x, top + 0.45, z), roof);
 }
 
 /** A big play fort: four towers in an L with roofs, panels, a bridge, a net, a ladder and slides. */
@@ -742,6 +711,10 @@ const THINGS = {
   gableShed: [gableShed, 4, 2.6], canopy: [canopy, 4.4, 0], courtNet: [courtNet, 1, 0],
   spiralTower: [spiralTower, 4, 3], openShelter: [openShelter, 4, 0], shingledBlock: [shingledBlock, 3.8, 0], hoop: [hoop, 3.6, 0.5],
   ropeCone: [ropeCone, 4.4, 1.8], playTrain: [playTrain, 2, 1.5], roundabout: [roundabout, 1, 1.3],
+  fanShelter: [more.fanShelter, 5, 0], deckFort: [more.deckFort, 3.4, 2.8],
+  railing: [more.railing, 1.2, 0], forestFort: [more.forestFort, 5, 4], trainFort: [more.trainFort, 3.6, 2.2], sailSwings: [more.sailSwings, 3.4, 1.5], chimes: [more.chimes, 2.6, 0.6],
+  shadeFrame: [more.shadeFrame, 4.6, 0.5], shadeSail: [more.shadeSail, 4.6, 0], monkeyBars: [more.monkeyBars, 2.4, 1.6], swingSeat: [more.swingSeat, 2.4, 1],
+  postShelter: [more.postShelter, 4.4, 0], skateRamp: [more.skateRamp, 2.6, 2], skateBox: [more.skateBox, 1, 2], stoneMarker: [more.stoneMarker, 1.6, 0.8], cornerTable: [more.cornerTable, 0.8, 1.1],
   bench: [ready(benchShape), 0, 0.8], table: [ready(() => tableShape(false)), 0, 1], purpleRider: [ready(() => riderShape('#7d4fa5')), 0, 0.6],
 } satisfies Record<string, [(t: Thing) => Part | THREE.BufferGeometry, number, number]>;
 export type ThingKind = keyof typeof THINGS;

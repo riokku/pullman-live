@@ -69,7 +69,7 @@ import { walkMinutes } from './transit/catchBus';
 import { ShareLinks } from './share';
 import { Tour } from './tour';
 import { buildStreetLights, DayNight } from './dayNight';
-import { DOOR_POOL, GLOBE_POOL, LampLight, paintLight, STREET_POOL } from './lampLight';
+import { DOOR_POOL, FLOOD_POOL, GLOBE_POOL, LampLight, paintLight, STREET_POOL } from './lampLight';
 import { inNewerNeighbourhood, type StreetAges } from './streetAges';
 import { buildStreetLightPoles, streetLightPlaces, trunksOf } from './streetLightPoles';
 import { signalPoles, TrafficLights } from './trafficLights';
@@ -115,7 +115,7 @@ import { buildCampusGrounds, campusCircles, campusGlobes, campusTrees, campusWal
 import { buildCampusPaving, onCampusPaving, pathsOffPaving } from './campusPaving';
 import { addSiteFixes, buildSiteFixes, bushesOffSpaces, campusPlaces, dropFalseTrees, lawnPaint, plantedIslands, siteAisles, siteCurbLines, SITE_FIXES, siteIslands, treesOffNewRoofs, treesOntoIslands } from './siteFixes';
 import { buildBedGrass, plantLotBeds } from './lotBeds';
-import { buildParks, clearOfParks, fixParks, levelParkPonds, parkCircles, PARKS, realPieces, trunkClearOfParks } from './parks';
+import { buildParks, clearOfParks, fixParks, levelParkPonds, parkCircles, parkFloodlights, PARKS, realPieces, trunkClearOfParks } from './parks';
 import { busRouteFrom, onBusRoute } from './drive/busRun';
 import { DriveMode } from './drive/driveMode';
 import { surfaceFor } from './drive/roadSurface';
@@ -412,13 +412,15 @@ async function start(): Promise<void> {
     gates.mesh.castShadow = gates.mesh.receiveShadow = QUALITY.sunShadows;
     scene.add(gates.mesh);
   }
-  const streetLights = buildStreetLights(lightSpots, terrain, ownLights);
+  const floodlights = parkFloodlights();
+  const streetLights = buildStreetLights(lightSpots, terrain, ownLights, floodlights);
   scene.add(streetLights);
   const dayNight = new DayNight(scene, hemisphere, sun, streetLights);
   // After dark the street lights, downtown's lamp posts and the front doors cast warm pools of light.
   const lampLight = new LampLight(paintLight([
     ...lightSpots.map(({ x, z }) => ({ x, z, ...STREET_POOL })),
     ...ownLights.glows.map(({ x, z }) => ({ x, z, ...GLOBE_POOL })),
+    ...floodlights.map(({ field }) => ({ ...field, ...FLOOD_POOL })),
     ...buildings.frontDoors.map((d) => ({ x: d.x + d.nx, z: d.z + d.nz, ...DOOR_POOL })),
   ], terrain, QUALITY.lampMap, groundAt), terrain);
   dayNight.addWindows(buildings.mesh.material as THREE.MeshLambertMaterial);
