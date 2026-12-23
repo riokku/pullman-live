@@ -1034,6 +1034,7 @@ async function start(): Promise<void> {
   // A shared link (or #drive) goes straight where it points; otherwise the start screen offers the way in.
   if (modeForLink(location.hash)) {
     startScreen.hide();
+    startScreen.ready();
     openLink();
   } else {
     startScreen.ready();

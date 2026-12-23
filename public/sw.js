@@ -3,6 +3,10 @@
 // Live bus data (/api/) is never stored: it always comes fresh from the network.
 const CACHE = 'pullman-live-v1';
 
+// For a few seconds after an update, a file can be missing on some servers, and the site answers with its
+// web page instead. Storing that in the file's place would break the site on every later visit.
+const isWebPage = (response) => (response.headers.get('content-type') || '').includes('text/html');
+
 self.addEventListener('install', () => self.skipWaiting());
 
 self.addEventListener('activate', (event) => {
@@ -29,10 +33,11 @@ self.addEventListener('message', (event) => {
       const url = new URL(href, self.location.origin);
       if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) continue;
       const key = url.pathname === '/' || url.pathname === '/index.html' ? '/' : url.pathname;
-      if (await cache.match(key, { ignoreVary: true })) continue;
+      const stored = await cache.match(key, { ignoreVary: true });
+      if (stored && (key === '/' || !isWebPage(stored))) continue;
       try {
         const response = await fetch(key);
-        if (response.ok) await cache.put(key, response);
+        if (response.ok && (key === '/' || !isWebPage(response))) await cache.put(key, response);
       } catch {
         // Offline already, or the file moved: it will be stored on a later visit.
       }
@@ -57,9 +62,9 @@ self.addEventListener('fetch', (event) => {
 async function storedFirst(request) {
   const cache = await caches.open(CACHE);
   const stored = await cache.match(request, { ignoreVary: true });
-  if (stored) return stored;
+  if (stored && !isWebPage(stored)) return stored;
   const response = await fetch(request);
-  if (response.ok) cache.put(request, response.clone());
+  if (response.ok && !isWebPage(response)) cache.put(request, response.clone());
   return response;
 }
 
@@ -67,7 +72,7 @@ async function networkFirst(request) {
   const cache = await caches.open(CACHE);
   try {
     const response = await fetch(request);
-    if (response.ok) cache.put(request.mode === 'navigate' ? '/' : request, response.clone());
+    if (response.ok && (request.mode === 'navigate' || !isWebPage(response))) cache.put(request.mode === 'navigate' ? '/' : request, response.clone());
     return response;
   } catch (error) {
     const stored = await cache.match(request.mode === 'navigate' ? '/' : request, { ignoreSearch: request.mode === 'navigate', ignoreVary: true });
