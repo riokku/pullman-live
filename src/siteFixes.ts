@@ -6,8 +6,10 @@ import { groundPatch } from './groundPatch';
 import { distanceToSegment, SpatialGrid } from './lines';
 import { PALETTE } from './palette';
 import { insideRing } from './parkingLots';
+import { patchShader } from './shaderPatch';
 import { paintedFinish } from './storybook';
 import type { Terrain } from './terrain';
+import { barkFinish } from './lotBeds';
 
 /**
  * Hand-traced fixes round the shops, for what OpenStreetMap leaves out: the paved forecourts,
@@ -152,7 +154,12 @@ export const ISLAND_CURB_WIDTH = 0.2;
 const LOT_LIFT = 0.03;
 /** An island's top sits a little under its curb. */
 const TOP_DROP = 0.03;
-const TOPS = { grass: '#90ab62', bark: '#5d4a3a', concrete: '#d9d3c8' } as const;
+const TOPS = { grass: PALETTE.grass, bark: '#6d5445', concrete: '#d9d3c8' } as const;
+/**
+ * The lots and their lines are nudged towards the camera (see parkingLots.ts), by more the further off they are:
+ * without a bigger nudge here, they cover the islands in a wide view.
+ */
+const NUDGE = { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 } as const;
 /** The map's own frame, for the shared bulb-out pieces: along is x, out is z. */
 const MAP_FRAME: BulbOut = { x: 0, z: 0, ax: 1, az: 0, ox: 0, oz: 1 };
 
@@ -196,11 +203,45 @@ export function folded(p: FlatPoints, terrain: Pick<Terrain, 'minX' | 'minZ' | '
   return [...out, p[p.length - 2], p[p.length - 1]];
 }
 
-/** Islands (a curb round a raised top) and the curbs along the lots' edges. With the terrain, the islands' tops follow every fold of it. */
-export function buildSiteFixes(groundAt: (x: number, z: number) => number, fixes: readonly SiteFix[] = SITE_FIXES, terrain?: Terrain): THREE.Group {
+/**
+ * A paint for the islands' lawns that matches the ground's own grass: the same patches and strokes, the
+ * same seasons, snow and shadows. The ground's picture shows asphalt under a lot, so the lawn keeps a
+ * plain grass colour instead. Make it once the ground is painted but before the lamps shine on it:
+ * they light every material in the scene, and would light this one twice.
+ */
+export function lawnPaint(ground: THREE.MeshLambertMaterial): THREE.MeshLambertMaterial {
+  const material = new THREE.MeshLambertMaterial({ color: PALETTE.grass, map: ground.map, side: THREE.DoubleSide, ...NUDGE });
+  material.onBeforeCompile = ground.onBeforeCompile;
+  material.customProgramCacheKey = ground.customProgramCacheKey;
+  patchShader(material, 'site-lawn', (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = diffuse;');
+  });
+  return material;
+}
+
+/** What the ground's paint reads from a surface: where each point is on the ground's picture, facing up, and how deep in a hollow. */
+function asGround(geometry: THREE.BufferGeometry, { minX, maxX, minZ, maxZ }: Terrain): void {
+  const at = geometry.getAttribute('position'), normals = geometry.getAttribute('normal');
+  const uv = new Float32Array(at.count * 2);
+  for (let i = 0; i < at.count; i++) {
+    uv[i * 2] = (at.getX(i) - minX) / (maxX - minX);
+    uv[i * 2 + 1] = 1 - (at.getZ(i) - minZ) / (maxZ - minZ);
+    // A lawn faces up, whichever way round its triangles were cut.
+    if (normals.getY(i) < 0) normals.setXYZ(i, -normals.getX(i), -normals.getY(i), -normals.getZ(i));
+  }
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  // An island is on neither a crest nor a dip.
+  geometry.setAttribute('aHollow', new THREE.BufferAttribute(new Float32Array(at.count), 1));
+}
+
+/**
+ * Islands (a curb round a raised top) and the curbs along the lots' edges. With the terrain, the islands'
+ * tops follow every fold of it; with `lawn`, their grass is painted like the ground's.
+ */
+export function buildSiteFixes(groundAt: (x: number, z: number) => number, fixes: readonly SiteFix[] = SITE_FIXES, terrain?: Terrain, lawn?: THREE.Material): THREE.Group {
   const group = new THREE.Group();
   group.name = 'site-fixes';
-  const pieces = new Pieces(groundAt);
+  const pieces = new Pieces(groundAt), lawns = new Pieces(groundAt), beds = new Pieces(groundAt);
   const curb = new THREE.Color(PALETTE.curb);
   const lift = LOT_LIFT, top = LOT_LIFT + ISLAND_CURB_HEIGHT;
   for (const fix of fixes) {
@@ -210,9 +251,10 @@ export function buildSiteFixes(groundAt: (x: number, z: number) => number, fixes
       const inner = inset(ring, ISLAND_CURB_WIDTH, true);
       wall(pieces, MAP_FRAME, ring, lift - 0.05, top, curb, middle);
       band(pieces, MAP_FRAME, ring, inner, top, curb);
-      const colour = new THREE.Color(TOPS[island.top ?? 'grass']);
+      const kind = island.top ?? 'grass', colour = new THREE.Color(TOPS[kind]);
+      const tops = { grass: lawns, bark: beds, concrete: pieces }[kind];
       if (!terrain) {
-        fill(pieces, MAP_FRAME, inner.slice(0, -1), top - TOP_DROP, colour);
+        fill(tops, MAP_FRAME, inner.slice(0, -1), top - TOP_DROP, colour);
         continue;
       }
       // Cut into triangles first: laid on the ground whole, a shape with inward corners can leave stray slivers.
@@ -221,19 +263,25 @@ export function buildSiteFixes(groundAt: (x: number, z: number) => number, fixes
         const patch = groundPatch(terrain, piece.flatMap((i) => [outline[i].x, outline[i].y]));
         const corner = (i: number) => [patch.xs[i], patch.ys[i] + top - TOP_DROP, patch.zs[i]];
         for (let i = 0; i < patch.triangles.length; i += 3) {
-          pieces.triangle(corner(patch.triangles[i]), corner(patch.triangles[i + 1]), corner(patch.triangles[i + 2]), colour);
+          tops.triangle(corner(patch.triangles[i]), corner(patch.triangles[i + 1]), corner(patch.triangles[i + 2]), colour);
         }
       }
     }
   }
-  // The lots and their lines are nudged towards the camera (see parkingLots.ts), by more the further off they are:
-  // without a bigger nudge here, they cover the islands in a wide view.
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, ...NUDGE });
   paintedFinish(material);
   snowy(material, 'site-island-snow', 0.92);
-  const islands = new THREE.Mesh(pieces.geometry(), material);
-  islands.name = 'site-islands';
-  group.add(islands);
+  const bark = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, ...NUDGE });
+  snowy(bark, 'site-island-snow', 0.92);
+  barkFinish(bark);
+  for (const [name, part, finish] of [['site-islands', pieces, material], ['site-beds', beds, bark], ['site-lawns', lawns, lawn ?? material]] as const) {
+    const geometry = part.geometry();
+    if (!geometry.getAttribute('position').count) continue;
+    if (name === 'site-lawns' && terrain) asGround(geometry, terrain);
+    const mesh = new THREE.Mesh(geometry, finish);
+    mesh.name = name;
+    group.add(mesh);
+  }
 
   // The curbs along the lots' edges: a low block centred on each line.
   const sweep = new Sweep();

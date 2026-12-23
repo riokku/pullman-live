@@ -149,6 +149,8 @@ const WALKERS_LIGHT = 54;
 const LEAVE_BEYOND = 0.5;
 /** On each stretch of street, a car has this chance of not looking (and may bump into another car). */
 const DOZY_CHANCE = 0.1;
+/** A car only arrives with this much room round it (metres), so it doesn't appear inside another. */
+const ROOM_TO_ARRIVE = 8;
 /** Bumps between cars are gentler than the physics alone would make them. */
 const BUMP_SOFTER = 0.6;
 /** A car honks at most this often (seconds)... */
@@ -451,7 +453,7 @@ class Wanderers {
     this.nearbyBusy = this.nearby.length ? total / this.nearby.length : 0;
   }
 
-  /** Brings someone back, to a spot near the view: more likely a busy one. */
+  /** Brings someone back, to a spot near the view: more likely a busy one. (A car whose spot is taken stays away for now.) */
   private arrive(w: Walker): void {
     const nearby = this.nearby;
     if (!nearby.length) return;
@@ -460,6 +462,7 @@ class Wanderers {
     this.startEdge(w, n, this.net.next[n][Math.floor(this.rand() * this.net.next[n].length)]);
     w.along = this.rand() * w.length;
     w.heading = this.edgeHeading(w);
+    if (this.giveWay && this.spotTaken(w)) return;
     w.age = 0;
     w.pace = 1;
     w.noticing = 0;
@@ -475,6 +478,15 @@ class Wanderers {
     w.dodge = undefined;
     w.dox = w.doz = 0;
     w.away = false;
+  }
+
+  /** Whether another car is already where `w`, on its way along its stretch, would arrive. */
+  private spotTaken(w: Walker): boolean {
+    const xz = this.net.xz, s = this.spots, t = w.along / w.length;
+    const x = xz[w.from * 2] + (xz[w.to * 2] - xz[w.from * 2]) * t - Math.cos(w.heading) * this.keepRight;
+    const z = xz[w.from * 2 + 1] + (xz[w.to * 2 + 1] - xz[w.from * 2 + 1]) * t + Math.sin(w.heading) * this.keepRight;
+    for (let o = 0; o < s.length; o += 5) if (s[o + 4] > 0 && Math.hypot(s[o] - x, s[o + 2] - z) < ROOM_TO_ARRIVE) return true;
+    return false;
   }
 
   /** At a corner, which way on: any way but back (unless it's a dead end), busier ways and main roads more likely. */

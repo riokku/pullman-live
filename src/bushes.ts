@@ -25,10 +25,14 @@ export interface BushData {
   source: string;
   /** Five numbers per bush: x, z, height (m), radius (m), evergreen (1) or leafy (0). */
   bushes: number[];
+  /** How many of them the survey found, if others planted since follow them: those are few, and always drawn. */
+  surveyed?: number;
 }
 
 /** Where one bush stands (x, z on the ground at height y), how big it is, and a random shade and turn. */
-export interface BushSpot { x: number; z: number; y: number; height: number; radius: number; evergreen: boolean; shade: number; turn: number }
+export interface BushSpot { x: number; z: number; y: number; height: number; radius: number; evergreen: boolean; shade: number; turn: number;
+  /** Drawn even where the bushes are thinned out. */
+  always?: boolean }
 
 /** Leafy shrubs through the year: spring has a few in flower (lilac, spirea); in autumn the burning bushes go red among yellowing snowberry and rose. */
 export const BUSH_COLOURS: Record<Season, string[]> = {
@@ -50,7 +54,7 @@ export function bushSpots(data: BushData, groundAt: (x: number, z: number) => nu
   const spots: BushSpot[] = [];
   for (let i = 0; i + 4 < data.bushes.length; i += 5) {
     const [x, z, height, radius, evergreen] = data.bushes.slice(i, i + 5);
-    spots.push({ x, z, y: groundAt(x, z), height, radius, evergreen: evergreen === 1, shade: rand(), turn: rand() * Math.PI * 2 });
+    spots.push({ x, z, y: groundAt(x, z), height, radius, evergreen: evergreen === 1, shade: rand(), turn: rand() * Math.PI * 2, always: i / 5 >= (data.surveyed ?? Infinity) });
   }
   return spots;
 }
@@ -173,7 +177,7 @@ export class BushFoliage {
  * `foliage` (0 to 1) is how thickly they're covered in leaves.
  */
 export function plantBushes(spots: readonly BushSpot[], ground: GroundPainter, max: number, foliage = 1): Shrubbery {
-  const kept = evenlyThinned(spots, max);
+  const kept = [...evenlyThinned(spots.filter((b) => !b.always), max), ...spots.filter((b) => b.always)];
   for (const b of kept) ground.shadowAt(b.x, b.z, b.radius * 0.9, b.height);
   const group = new THREE.Group();
   group.name = 'bushes';

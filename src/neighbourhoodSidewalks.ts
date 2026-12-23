@@ -152,21 +152,26 @@ export function paintSlab(ctx: CanvasRenderingContext2D, size: number): void {
   ctx.fillRect(0, 0, Math.max(1, Math.round(size * 0.025)), size);
 }
 
-/** The sidewalks around town, ready to add to the scene. */
-export function buildNeighbourhoodSidewalks(lines: readonly SidewalkLine[], terrain: Terrain, maxAnisotropy = 1): THREE.Mesh {
+/** The sidewalks' painted concrete slabs: one slab to each unit of u, snow lying on them in winter. */
+export function slabMaterial(maxAnisotropy = 1): THREE.MeshLambertMaterial {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   paintSlab(canvas.getContext('2d')!, 128);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.anisotropy = maxAnisotropy;
   // Nudged in front of the parking lots, or their asphalt hides a path that runs along a lot's edge.
   const material = new THREE.MeshLambertMaterial({ map: texture, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   paintedFinish(material);
   // Snow lies on them too, shovelled clear in stretches, less often than downtown (`winterPaving.ts`).
   shovelledSnow(material, 0.6);
-  const mesh = new THREE.Mesh(sidewalkGeometry(lines, terrain), material);
+  return material;
+}
+
+/** The sidewalks around town, ready to add to the scene. */
+export function buildNeighbourhoodSidewalks(lines: readonly SidewalkLine[], terrain: Terrain, maxAnisotropy = 1): THREE.Mesh {
+  const mesh = new THREE.Mesh(sidewalkGeometry(lines, terrain), slabMaterial(maxAnisotropy));
   mesh.name = 'neighbourhood-sidewalks';
   return mesh;
 }

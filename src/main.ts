@@ -99,6 +99,8 @@ import { drawInBlocks } from './buildingBlocks';
 import { TownTiles } from './townTiles';
 import { bushSpots, plantBushes, type BushData } from './bushes';
 import { buildCurbs, streetSides } from './curbs';
+import { buildCrossingIslands, CROSSING_ISLANDS, inPavedGap } from './crossingIslands';
+import { joinStreets } from './streetJoins';
 import { buildNeighbourhoodSidewalks, sidewalkLines } from './neighbourhoodSidewalks';
 import { buildWalls } from './walls';
 import { buildDogParksAndBenches, dogParkAndBenchCircles, dogRuns, inDogPark, parkBenchSpots } from './dogParksAndBenches';
@@ -108,7 +110,8 @@ import { WeatherEffects } from './weatherEffects';
 import { updateTreeWind } from './treeSway';
 import { ChimneySmoke, smokingShare } from './chimneySmoke';
 import { fillSurveyedTags } from './buildingSurvey';
-import { addSiteFixes, buildSiteFixes, bushesOffSpaces, plantedIslands, siteAisles, siteCurbLines, siteIslands, treesOntoIslands } from './siteFixes';
+import { addSiteFixes, buildSiteFixes, bushesOffSpaces, lawnPaint, plantedIslands, siteAisles, siteCurbLines, SITE_FIXES, siteIslands, treesOntoIslands } from './siteFixes';
+import { buildBedGrass, plantLotBeds } from './lotBeds';
 import { busRouteFrom, onBusRoute } from './drive/busRun';
 import { DriveMode } from './drive/driveMode';
 import { surfaceFor } from './drive/roadSurface';
@@ -170,6 +173,8 @@ async function start(): Promise<void> {
   // The surveyed trees that would stand among the parked cars go onto the planted island beside them.
   treesOntoIslands(treeData.trees, map);
   bushesOffSpaces(bushData.bushes, map);
+  // Low shrubs and clumps of grass in the lots' bark beds, where the photos show them.
+  const bedGrass = plantLotBeds(SITE_FIXES, bushData, treeData.trees);
 
   // Build the streets' embankments back up at each end of every bridge, before anything is placed on the ground.
   levelBridgeApproaches(map.roads, terrain);
@@ -311,7 +316,9 @@ async function start(): Promise<void> {
 
   say('Raising buildings…');
   await nextFrame();
-  const roads = buildRoads(map, terrain, bulbs);
+  // The streets as they're drawn: joined up where one stretch meets the next at an angle.
+  const drawn = joinStreets(map.roads);
+  const roads = buildRoads({ ...map, roads: drawn }, terrain, bulbs);
   roads.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
   lay(roads);
   // The mini roundabouts' little raised islands.
@@ -320,15 +327,20 @@ async function start(): Promise<void> {
     islands.castShadow = islands.receiveShadow = QUALITY.sunShadows;
     lay(islands);
   }
+  // And the raised concrete ones where people wait half way over.
+  const roadTops = roadTopsOf((roads.getObjectByName('asphalt') as THREE.Mesh).geometry);
+  const crossingIslands = buildCrossingIslands(CROSSING_ISLANDS, (x, z) => roadTops.at(x, z) ?? terrain.heightAt(x, z), renderer.capabilities.getMaxAnisotropy());
+  crossingIslands.traverse((o) => { o.castShadow = o.receiveShadow = QUALITY.sunShadows; });
+  lay(crossingIslands);
   // Curbs where streets have sidewalks, and the walls, fences and hedges on the map.
-  const curbs = buildCurbs(map, terrain, sides, bulbs);
+  const curbs = buildCurbs({ roads: drawn }, terrain, sides, bulbs, inPavedGap);
   const walls = buildWalls({ barriers: [...(map.barriers ?? []), ...runs.map((run) => run.fence)] }, terrain);
   forgetStreetStrips();
   curbs.receiveShadow = QUALITY.sunShadows;
   walls.traverse((o) => { o.castShadow = o.receiveShadow = QUALITY.sunShadows && o.name !== 'fence-mesh'; });
   scene.add(curbs, walls);
   // The sidewalks around town, as concrete slabs behind the curbs and along the mapped sidewalk paths.
-  const townSidewalks = buildNeighbourhoodSidewalks(sidewalkLines(map.roads, sides, bulbs), terrain, renderer.capabilities.getMaxAnisotropy());
+  const townSidewalks = buildNeighbourhoodSidewalks(sidewalkLines(drawn, sides, bulbs), terrain, renderer.capabilities.getMaxAnisotropy());
   townSidewalks.receiveShadow = QUALITY.sunShadows;
   lay(townSidewalks);
   // The storybook bridge parts (see `bridgeKit.ts`) laid along every bridge.
@@ -403,6 +415,8 @@ async function start(): Promise<void> {
     bushes.group.traverse((o) => { o.castShadow = o.receiveShadow = true; });
     bushes.foliage.group.traverse((o) => { o.receiveShadow = true; });
   }
+  // The grass on the parking lots' islands, painted like the ground's.
+  const islandLawn = lawnPaint(terrainMesh.material as THREE.MeshLambertMaterial);
   // Solid window frames, doors and boards on the houses near the camera.
   const houseTrim = new HouseTrimLayer(buildings.trims, groundAt, QUALITY.houseTrim);
   houseTrim.mesh.castShadow = houseTrim.mesh.receiveShadow = QUALITY.sunShadows;
@@ -487,9 +501,12 @@ async function start(): Promise<void> {
       lots.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
       lay(lots);
       // The curbed islands in the shops' lots and the curbs along their edges, traced by hand.
-      const siteFixes = buildSiteFixes(groundAt, undefined, terrain);
+      const siteFixes = buildSiteFixes(groundAt, undefined, terrain, islandLawn);
       siteFixes.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
       lay(siteFixes);
+      const clumps = buildBedGrass(bedGrass, groundAt);
+      scene.add(clumps.group);
+      seasons.watch(clumps.setSeason);
     },
     () => {
       // A driveway beside each storybook house, kept off the trees and bushes the survey found.
