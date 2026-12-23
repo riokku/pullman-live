@@ -15,15 +15,20 @@ const REACH = 3;
  */
 export class RoadTops {
   /** The drawn road's corners (x y z each) and which three make each triangle: the mesh's own, not copied. */
-  private readonly points: ArrayLike<number>;
-  private readonly triangles: ArrayLike<number>;
+  private points: ArrayLike<number> = [];
+  private triangles: ArrayLike<number> = [];
   private readonly grid = new Map<number, number[]>();
 
   constructor(geometry: THREE.BufferGeometry) {
+    this.follow(geometry, 0);
+  }
+
+  /** Takes in the triangles added to the drawn road since the first `from` were filed. */
+  follow(geometry: THREE.BufferGeometry, from = this.triangles.length / 3): void {
     this.points = geometry.getAttribute('position').array as ArrayLike<number>;
     const count = this.points.length / 3;
     this.triangles = (geometry.index?.array as ArrayLike<number> | undefined) ?? Array.from({ length: count }, (_, i) => i);
-    for (let t = 0; t < this.triangles.length / 3; t++) {
+    for (let t = from; t < this.triangles.length / 3; t++) {
       const [ax, , az, bx, , bz, cx, , cz] = this.corners(t);
       const x0 = Math.floor(Math.min(ax, bx, cx) / CELL), x1 = Math.floor(Math.max(ax, bx, cx) / CELL);
       const z0 = Math.floor(Math.min(az, bz, cz) / CELL), z1 = Math.floor(Math.max(az, bz, cz) / CELL);

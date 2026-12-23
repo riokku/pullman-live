@@ -71,17 +71,45 @@ export class RibbonBuilder {
     for (const t of disc.triangles) this.indices.push(start + t);
   }
 
+  /**
+   * Adds points of the same surface worked out elsewhere (a rounded corner's), and the triangles
+   * joining them. Each carries its place along and across the street it carries on from, and the
+   * number of that street's strip (`nextSeed`), so its brush strokes run on.
+   */
+  addPoints(points: readonly SurfacePoint[], triangles: readonly number[]): void {
+    const start = this.positions.length / 3;
+    for (const p of points) {
+      this.positions.push(p.x, p.y, p.z);
+      this.colours.push(p.colour.r, p.colour.g, p.colour.b);
+      this.along.push(p.along, p.across, p.seed);
+      this.ends.push(0);
+    }
+    for (const t of triangles) this.indices.push(start + t);
+  }
+
+  /** The number the next strip will carry. */
+  get nextSeed(): number {
+    return (this.strips * 0.618034) % 1;
+  }
+
   build(material: THREE.Material): THREE.Mesh {
-    const geometry = new THREE.BufferGeometry();
+    return new THREE.Mesh(this.geometry(), material);
+  }
+
+  /** The surface so far: into `geometry`, if one is given, in place of what it held. */
+  geometry(geometry = new THREE.BufferGeometry()): THREE.BufferGeometry {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(this.colours, 3));
     geometry.setAttribute('roadCoord', new THREE.Float32BufferAttribute(this.along, 3));
     geometry.setAttribute('roadEnd', new THREE.Float32BufferAttribute(this.ends, 1));
     geometry.setIndex(this.indices);
     geometry.computeVertexNormals();
-    return new THREE.Mesh(geometry, material);
+    return geometry;
   }
 }
+
+/** A point of a surface added with `addPoints`. */
+export interface SurfacePoint { x: number; y: number; z: number; colour: THREE.Color; along: number; across: number; seed: number }
 
 /**
  * A strip's points: `rows` across (left edge first, looking along the line) at each point of the line,
@@ -262,7 +290,7 @@ export function discOnGround(terrain: Terrain, x: number, z: number, radius: num
  * triangles the strip would cut through the ground there. Raises each such triangle's corners
  * by as much as the ground stands above it.
  */
-function clearFolds(terrain: Pick<Terrain, 'heightAt'>, { xs, ys, zs, triangles }: Strip): void {
+export function clearFolds(terrain: Pick<Terrain, 'heightAt'>, { xs, ys, zs, triangles }: Pick<Strip, 'xs' | 'ys' | 'zs' | 'triangles'>): void {
   const raise = new Float32Array(xs.length);
   for (let t = 0; t < triangles.length; t += 3) {
     const a = triangles[t], b = triangles[t + 1], c = triangles[t + 2];

@@ -57,8 +57,8 @@ export class JunctionPaint {
     return false;
   }
 
-  /** The painted pieces of one of `road`'s lines. */
-  pieces(line: readonly number[], road: MapRoad): number[][] {
+  /** The painted pieces of one of `road`'s lines, bare wherever `alsoBare` says too. */
+  pieces(line: readonly number[], road: MapRoad, alsoBare: (x: number, z: number) => boolean = () => false): number[][] {
     const out: number[][] = [];
     let piece: number[] = [], long = 0, afterGap = false;
     const end = (atGap: boolean) => {
@@ -68,7 +68,7 @@ export class JunctionPaint {
       afterGap = true;
     };
     const visit = (x: number, z: number, corner: boolean) => {
-      if (this.bare(x, z, road)) return end(true);
+      if (this.bare(x, z, road) || alsoBare(x, z)) return end(true);
       const n = piece.length;
       if (n) long += Math.hypot(x - tail[0], z - tail[1]);
       // Only the line's own corners and the two ends of a piece are kept.

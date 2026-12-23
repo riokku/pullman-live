@@ -5,6 +5,7 @@ import { ConcreteSweep, paintedConcrete } from './paintedConcrete';
 import { PALETTE } from './palette';
 import { densify, streetStrip } from './ribbons';
 import { paintedFinish } from './storybook';
+import type { CornerFinder } from './roundCorners';
 import type { Terrain } from './terrain';
 import { insideBulbs, type Bulb } from './turningCircles';
 
@@ -38,6 +39,8 @@ const CHECK_EVERY = 2;
 const WELL_INSIDE = 0.2, AT_EDGE = 0.02;
 /** A street's edge is drawn cutting this far across the inside of its own gentle bends (metres), and its curb with it. */
 const OWN_BEND = 0.3;
+/** At a rounded corner, a street's own edge may bend this far from the straight line the corner is drawn along (metres). */
+const ALONG_BEND = 1;
 /** An untagged side is guessed every this many metres along the street... */
 const SAMPLE_EVERY = 10;
 /** ...a sidewalk path within this range out from the street's middle counts as its own... */
@@ -138,9 +141,10 @@ function breakCurb(places: readonly CurbPlace[], broken: (place: CurbPlace, with
 /**
  * Curbs along the streets' edges (not on bridges, whose railings `bridges.ts` draws), broken
  * where another street, a driveway or an alley meets them, and where `pavedOver` says a scrap of
- * ground between streets is really road (`crossingIslands.ts`).
+ * ground between streets is really road (`crossingIslands.ts`). At a rounded corner they're broken
+ * where its curve starts, and a curved curb joins them.
  */
-export function buildCurbs(map: Pick<MapData, 'roads'>, terrain: Terrain, sides: readonly (StreetSides | null)[], bulbs: readonly Bulb[] = [], pavedOver: (x: number, z: number) => boolean = () => false): THREE.Mesh {
+export function buildCurbs(map: Pick<MapData, 'roads'>, terrain: Terrain, sides: readonly (StreetSides | null)[], bulbs: readonly Bulb[] = [], pavedOver: (x: number, z: number) => boolean = () => false, round?: { corners: CornerFinder; streetTop: (x: number, z: number) => number }): THREE.Mesh {
   const streets = stretchGrid(map.roads.flatMap((r, owner) => (r.k === 'path' ? [] : [{ p: r.p, half: r.w / 2, owner }])));
   // Inside another street's surface (not just touching its edge, as where one stretch of a street meets the next),
   // or its own where it comes round in a loop to meet itself, or inside a sharp bend.
@@ -163,7 +167,7 @@ export function buildCurbs(map: Pick<MapData, 'roads'>, terrain: Terrain, sides:
         const nx = -dz * side, nz = dx * side;
         places.push({ x: line[i * 2] + nx * road.w / 2, z: line[i * 2 + 1] + nz * road.w / 2, nx, nz, street: strip.ys[i * strip.rows + (side < 0 ? 0 : strip.rows - 1)] + lift });
       }
-      const broken = ({ x, z, nx, nz }: CurbPlace, within: number) => onOtherStreet(x, z, owner, within) || onOtherStreet(x + nx * CURB_WIDTH, z + nz * CURB_WIDTH, owner, within) || inBulb(x, z, -0.05) || pavedOver(x, z);
+      const broken = ({ x, z, nx, nz }: CurbPlace, within: number) => onOtherStreet(x, z, owner, within) || onOtherStreet(x + nx * CURB_WIDTH, z + nz * CURB_WIDTH, owner, within) || inBulb(x, z, -0.05) || pavedOver(x, z) || !!round?.corners.at(x, z, 0.02, ALONG_BEND);
       const sections = breakCurb(places, broken).map((place) => {
         if (!place) return null;
         const { x: ex, z: ez, nx, nz, street } = place;
@@ -175,6 +179,17 @@ export function buildCurbs(map: Pick<MapData, 'roads'>, terrain: Terrain, sides:
       sweep.add(sections, CURB_SINK, CLOSE_ENDS_FROM);
     }
   });
+  // Round each rounded corner, from one street's curb to the other's.
+  if (round) for (const c of round.corners.corners) {
+    if (!c.curb) continue;
+    sweep.add(round.corners.curve(c, c.r).map(({ x, z, ux, uz }) => {
+      const ox = x - ux * CURB_WIDTH, oz = z - uz * CURB_WIDTH;
+      // (The street's top just inside its edge.)
+      const street = round.streetTop(x + ux * 0.02, z + uz * 0.02);
+      const top = Math.max(street + CURB_HEIGHT, terrain.heightAt(ox, oz) + 0.05);
+      return [[x, street - CURB_SINK.front, z], [x, top, z], [ox, top, oz], [ox, terrain.heightAt(ox, oz) - CURB_SINK.back, oz]];
+    }), CURB_SINK, CLOSE_ENDS_FROM);
+  }
   // Round each dead-end street's bulb, broken where a street or a service road comes in.
   for (const b of bulbs) {
     if (!b.curb) continue;
