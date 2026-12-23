@@ -11,7 +11,7 @@ import type { SignPlace } from './busWrap';
  * face north (-z), like the map's buses, and both carry the painted light in
  * their vertex colours: warm on top, cool underneath (for the livery, as a
  * tint over the painting). The rest also carries how brightly each corner shines after dark, in `glow`,
- * and how much of the painting lies over its windows, in `film`.
+ * how much of the painting lies over its windows, in `film`, and where its wheels' axles are, in `axle`.
  */
 export interface BusShape {
   livery: THREE.BufferGeometry;
@@ -43,7 +43,7 @@ const SILL = 0.42;
 const EAVE = 2.55;
 /** Where the axles are along the bus (built facing +z), the wheels' radius (big, like a toy's) and the openings' round them. */
 const AXLES = [2.55, -2.9];
-const WHEEL = 0.66;
+export const WHEEL = 0.66;
 const ARCH = 0.74;
 /** The wheels stand on a corner of their tread, so the axles are just their radius up. */
 const AXLE_Y = WHEEL;
@@ -134,8 +134,19 @@ function busParts(): Map<Part, Piece[]> {
   for (const z of AXLES) for (const side of [1, -1]) {
     addWheelArch(side, z, add);
     addWheel(WHEEL, 0.4, [side * (HALF - 0.16), AXLE_Y, z], side, NEAR, (part, geometry, shade) => add(part as Part, geometry, shade));
+    add('hub', wheelNuts(side, z), 0.5);
   }
   return parts;
+}
+
+/** A ring of dark nuts on a wheel's hub, which show it turning. */
+function wheelNuts(side: number, axle: number): THREE.BufferGeometry {
+  const skin = new Skin(), out = side * (HALF + 0.075), count = 8;
+  for (let i = 0; i < count; i++) {
+    const angle = (i / count) * Math.PI * 2, y = AXLE_Y + Math.cos(angle) * 0.29, z = axle + Math.sin(angle) * 0.29;
+    skin.fill(Array.from({ length: 6 }, (_, k): Point => [out, y + Math.cos((k * Math.PI) / 3) * 0.032, z + Math.sin((k * Math.PI) / 3) * 0.032]), [0, y, z]);
+  }
+  return skin.geometry();
 }
 
 /** Builds the bus as a `BusShape`, facing north. */
@@ -447,6 +458,10 @@ function coloured(pieces: Piece[], part: keyof typeof COLOURS | null): THREE.Buf
     const position = shape.getAttribute('position'), glow = new Float32Array(light.count * 3);
     for (let i = 0; i < light.count; i++) glowOf(part, position.getY(i), position.getZ(i), shown).toArray(glow, i * 3);
     shape.setAttribute('glow', new THREE.BufferAttribute(glow, 3));
+    // Each wheel's axle (its height and place along the bus, once turned round, and 1), so the wheels can turn; 0s for the rest.
+    const axle = new Float32Array(light.count * 3);
+    if (part === 'tyre' || part === 'hub') for (let i = 0; i < light.count; i++) axle.set([AXLE_Y, -AXLES[position.getZ(i) > 0 ? 0 : 1], 1], i * 3);
+    shape.setAttribute('axle', new THREE.BufferAttribute(axle, 3));
     shape.setAttribute('film', new THREE.BufferAttribute(Float32Array.from({ length: light.count }, (_, i) => (part === 'film' || (part === 'rider' && position.getZ(i) < DRIVER - 0.5) ? FILM : 0)), 1));
   }
   return shape.deleteAttribute('light').deleteAttribute('dust');
