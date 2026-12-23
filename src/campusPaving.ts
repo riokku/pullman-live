@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { FlatPoints, MapRoad } from './data';
-import { groundPatch } from './groundPatch';
+import { groundPatch, type GroundPatch } from './groundPatch';
 import { insideRing } from './parkingLots';
 import { SpatialGrid } from './lines';
 import { densify } from './ribbons';
@@ -29,8 +29,9 @@ import { shovelledSnow } from './winterPaving';
  * - `asphalt`: a smooth grey walk
  * - `gravel`: pale fine gravel
  * - `soil`: the bare soil a tree stands in
+ * - `cobble`: small cool-grey pavers (Library Road Mall's south half)
  */
-export const PAVINGS = ['paver', 'hex', 'slab', 'concrete', 'band', 'brick', 'sett', 'asphalt', 'gravel', 'soil'] as const;
+export const PAVINGS = ['paver', 'hex', 'slab', 'concrete', 'band', 'brick', 'sett', 'asphalt', 'gravel', 'soil', 'cobble'] as const;
 export type Paving = (typeof PAVINGS)[number];
 
 /** A paved piece of ground: its outline (x, z pairs) and what it's laid with. */
@@ -43,12 +44,20 @@ export interface CampusWalk {
   turn?: number;
   /** For `sett`, the middle of its rings. */
   at?: [number, number];
+  /** Laid dead level at this height instead of following the ground: the landing at the top of a flight of steps. */
+  level?: number;
 }
 
 /** How far the lowest layer floats over the ground, and each one over the last (metres): over the trails, under everything standing on it. */
 const LIFT = 0.05;
 const LAYER = 0.008;
 export const LAYERS = 3;
+
+/** One level triangle at height `y`, facing up. */
+function levelPatch(corners: readonly THREE.Vector2[], y: number): GroundPatch {
+  const [a, b, c] = corners, up = (b.y - a.y) * (c.x - a.x) - (b.x - a.x) * (c.y - a.y) >= 0;
+  return { xs: corners.map((p) => p.x), ys: corners.map(() => y), zs: corners.map((p) => p.y), triangles: up ? [0, 1, 2] : [0, 2, 1] };
+}
 
 /** One layer of the paving as a mesh's shape. `paving` holds which kind each point is; `uv` its place along and across the rows, in metres. */
 export function pavingGeometry(walks: readonly CampusWalk[], layer: number, terrain: Terrain): THREE.BufferGeometry | null {
@@ -61,12 +70,13 @@ export function pavingGeometry(walks: readonly CampusWalk[], layer: number, terr
     for (let i = 0; i < walk.p.length; i += 2) outline.push(new THREE.Vector2(walk.p[i], walk.p[i + 1]));
     // Cut into triangles first: an outline with inward corners can leave stray slivers when laid whole.
     for (const corners of THREE.ShapeUtils.triangulateShape(outline, [])) {
-      const patch = groundPatch(terrain, corners.flatMap((i) => [outline[i].x, outline[i].y]));
+      const flat = walk.level;
+      const patch = flat === undefined ? groundPatch(terrain, corners.flatMap((i) => [outline[i].x, outline[i].y])) : levelPatch(corners.map((i) => outline[i]), flat - LIFT);
       const start = positions.length / 3;
       for (let i = 0; i < patch.xs.length; i++) {
         const x = patch.xs[i], z = patch.zs[i], e = 0.5;
         positions.push(x, patch.ys[i] + LIFT + layer * LAYER, z);
-        const nx = terrain.heightAt(x - e, z) - terrain.heightAt(x + e, z), nz = terrain.heightAt(x, z - e) - terrain.heightAt(x, z + e);
+        const nx = flat === undefined ? terrain.heightAt(x - e, z) - terrain.heightAt(x + e, z) : 0, nz = flat === undefined ? terrain.heightAt(x, z - e) - terrain.heightAt(x, z + e) : 0;
         const long = Math.hypot(nx, 2 * e, nz);
         normals.push(nx / long, (2 * e) / long, nz / long);
         uvs.push((x - ox) * cos + (z - oz) * sin, (z - oz) * cos - (x - ox) * sin);
@@ -88,7 +98,7 @@ export function pavingGeometry(walks: readonly CampusWalk[], layer: number, terr
 /** The pavings' own colours, in `PAVINGS` order, from photos taken on the mall. */
 const COLOURS: Record<Paving, string> = {
   paver: '#a99a93', hex: '#aeaba6', slab: '#d3cdc0', concrete: '#d6cfc1', band: '#918b86',
-  brick: '#8f5c4e', sett: '#c2b9a8', asphalt: '#96938f', gravel: '#cdbf9f', soil: '#7a5b48',
+  brick: '#8f5c4e', sett: '#c2b9a8', asphalt: '#96938f', gravel: '#cdbf9f', soil: '#7a5b48', cobble: '#8f9193',
 };
 
 /**
@@ -141,7 +151,7 @@ void main() {`)
   else if (kind == 1) { b = pavingHexes(p, 0.36, 0.022, px); block = 0.36; dark = 0.42; vary = 0.13; }
   else if (kind == 2) { b = pavingBlocks(p, vec2(1.9, 0.95), 0.37, 0.022, px); block = 0.95; dark = 0.3; vary = 0.08; }
   else if (kind == 3) { b = pavingBlocks(p, vec2(1.8, 1.8), 0.0, 0.025, px); block = 1.8; dark = 0.24; vary = 0.05; }
-  else if (kind == 4) { b = pavingBlocks(p, vec2(0.34, 0.17), 0.5, 0.018, px); block = 0.17; vary = 0.18; }
+  else if (kind == 4 || kind == 10) { b = pavingBlocks(p, vec2(0.34, 0.17), 0.5, 0.018, px); block = 0.17; vary = 0.18; }
   else if (kind == 5) { b = pavingBlocks(p, vec2(0.3, 0.15), 0.5, 0.018, px); block = 0.15; dark = 0.3; vary = 0.3; }
   else if (kind == 6) {
     float r = length(p), ring = floor(r / 0.26);
@@ -155,7 +165,7 @@ void main() {`)
   shade *= 0.93 + 0.14 * worn;
   // The speckle of small stones in the pavers' faces.
   float grain = 1.0 - smoothstep(0.006, 0.025, px);
-  if (grain > 0.0 && kind != 2) shade *= 1.0 + (storyNoise(vStoryWorld.xz * 55.0) - 0.5) * (kind == 1 || kind >= 7 ? 0.3 : 0.14) * grain;
+  if (grain > 0.0 && kind != 2) shade *= 1.0 + (storyNoise(vStoryWorld.xz * 55.0) - 0.5) * (kind == 1 || (kind >= 7 && kind < 10) ? 0.3 : 0.14) * grain;
   diffuseColor.rgb = base * shade * (1.0 - b.x * dark);
 }`);
   });
