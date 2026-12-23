@@ -260,6 +260,7 @@ as an app that opens without a connection.
   The Hampton Inn on Bishop Boulevard is modelled from the hotel's own photos and the aerial view: three storeys of golden, brown and slate siding on a tan stone foot, gabled bays with timber trusses, the square tower with the hotel's name, the drive-through canopy on stone columns, the bar's flower-lined terrace, and the garden and lawn between its wings (decision 0214).
   Sloan Hall on the WSU campus is modelled from WSU's photo of it and the aerial view: the long cream side with its ribbon windows and piers, the brick end on NE Spokane Street, the canopy that curves up toward the pavement, the red name board in its bed, and the courtyard (decision 0220).
   Dana Hall on the WSU campus is modelled from photos, WSU's floor plans and the aerial view: the long brick front on NE Spokane Street with big many-paned windows above a pale stone foot, two stone doorways with tall windows and steel panels, and the paved yard behind (decision 0220).
+  The Electrical and Mechanical Engineering building on the WSU campus is modelled from WSU's photo, floor plans and the aerial view: the tall brick tower with three columns of windows between two blank shafts, the glass doors the footbridge over NE Spokane Street leads into, the glazed corridor on the yard, and the laboratories behind (decision 0220).
 
 ## Where the data comes from
 
