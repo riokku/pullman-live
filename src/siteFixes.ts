@@ -135,7 +135,9 @@ export function plantedIslands(fixes: readonly SiteFix[] = SITE_FIXES): (x: numb
 export function bushesOffSpaces(bushes: number[], map: Pick<MapData, 'areas'>, fixes: readonly SiteFix[] = SITE_FIXES): void {
   treesOntoIslands(bushes, map, fixes);
   const islands = siteIslands(fixes);
-  const lots = filed(map.areas.filter((a) => a.k === 'parking' && islands.some((ring) => insideRing(ring[0], ring[1], a.p))).map((a) => a.p), 0);
+  // Traced concrete (walks, patios, loading ramps) is bare the same way, with or without an island.
+  const concrete = fixes.flatMap((f) => (f.paved ?? []).filter((l) => l.m === 'c').map((l) => closed(l.p)));
+  const lots = filed([...map.areas.filter((a) => a.k === 'parking' && islands.some((ring) => insideRing(ring[0], ring[1], a.p))).map((a) => a.p), ...concrete], 0);
   for (let b = bushes.length - 5; b >= 0; b -= 5) {
     const x = bushes[b], z = bushes[b + 1];
     if (lots.at(x, z).some((lot) => insideRing(x, z, lot)) && !islands.some((ring) => insideRing(x, z, ring))) bushes.splice(b, 5);

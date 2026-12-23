@@ -157,6 +157,12 @@ describe('planted strips between the rows', () => {
     expect(bushes).toEqual([30, 17.9, 1, 1, 0, 30, 60, 1, 1, 0]);
   });
 
+  it('leave no bush standing on traced concrete, such as a loading ramp', () => {
+    const bushes = [5, 5, 1, 1, 0, 25, 5, 1, 1, 0];
+    bushesOffSpaces(bushes, { areas: [] }, [{ name: 'ramp', paved: [{ p: rectangle(0, 0, 10, 10), m: 'c' }] }]);
+    expect(bushes).toEqual([25, 5, 1, 1, 0]);
+  });
+
   it('are sorted out quickly, for all the trees in a town', () => {
     // Every loading of the page does this, so it mustn't go through every island for every tree.
     const trees = Array.from({ length: 50000 }, (_, i) => [(i % 250) * 20 - 2500, Math.floor(i / 250) * 20 - 2000, 8, 3, 0]).flat();
