@@ -2,8 +2,12 @@ import * as THREE from 'three';
 import { band, type BulbOut, fill, inset, Pieces, snowy, wall } from './bulbOuts';
 import type { FlatPoints, MapArea, MapData } from './data';
 import { Sweep } from './extrude';
+import { groundPatch } from './groundPatch';
+import { distanceToSegment } from './lines';
 import { PALETTE } from './palette';
+import { insideRing } from './parkingLots';
 import { paintedFinish } from './storybook';
+import type { Terrain } from './terrain';
 
 /**
  * Hand-traced fixes round the shops, for what OpenStreetMap leaves out: the paved forecourts,
@@ -59,6 +63,48 @@ export function siteCurbLines(fixes: readonly SiteFix[] = SITE_FIXES): FlatPoint
   return fixes.flatMap((f) => [...(f.curbs ?? []), ...(f.islands ?? []).map((i) => closed(i.p))]);
 }
 
+/** The islands' outlines, closed, so the spaces beside them end at their curbs. */
+export function siteIslands(fixes: readonly SiteFix[] = SITE_FIXES): FlatPoints[] {
+  return fixes.flatMap((f) => (f.islands ?? []).map((i) => closed(i.p)));
+}
+
+/** A tree this near an island (metres) belongs on it: the survey marks a crown's top, which can lean out over the spaces. */
+export const TREE_REACH = 3.5;
+/** A tree moved onto an island stands this far inside its curb (metres), or on a narrow one its middle. */
+const TREE_INSET = 0.9;
+
+/**
+ * Moves the surveyed trees that would stand among the cars onto the planted island beside them,
+ * straight across its nearest edge. Changes the list (five numbers a tree, x and z first).
+ */
+export function treesOntoIslands(trees: number[], map: Pick<MapData, 'areas'>, fixes: readonly SiteFix[] = SITE_FIXES): number {
+  const lots = map.areas.filter((a) => a.k === 'parking');
+  const all = siteIslands(fixes);
+  const planted = fixes.flatMap((f) => (f.islands ?? []).filter((i) => i.top !== 'concrete').map((i) => closed(i.p)));
+  let moved = 0;
+  for (let t = 0; t + 4 < trees.length; t += 5) {
+    const x = trees[t], z = trees[t + 1];
+    let near = TREE_REACH, to: [number, number] | undefined;
+    for (const ring of planted) {
+      for (let i = 2; i < ring.length; i += 2) {
+        const ax = ring[i - 2], az = ring[i - 1], bx = ring[i], bz = ring[i + 1];
+        const away = distanceToSegment(x, z, ax, az, bx, bz);
+        if (away >= near || away === 0) continue;
+        const along = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
+        const ex = ax + (bx - ax) * along, ez = az + (bz - az) * along;
+        const step = [TREE_INSET, TREE_INSET / 2].find((s) => insideRing(ex + ((ex - x) / away) * s, ez + ((ez - z) / away) * s, ring));
+        if (step === undefined) continue;
+        near = away;
+        to = [ex + ((ex - x) / away) * step, ez + ((ez - z) / away) * step];
+      }
+    }
+    if (!to || all.some((ring) => insideRing(x, z, ring)) || !lots.some((lot) => insideRing(x, z, lot.p))) continue;
+    [trees[t], trees[t + 1]] = to;
+    moved++;
+  }
+  return moved;
+}
+
 /** The fixes' aisles, for the parking lots to paint spaces along. */
 export function siteAisles(fixes: readonly SiteFix[] = SITE_FIXES): SiteAisle[] {
   return fixes.flatMap((f) => (f.aisles ?? []).map((a) => ({ p: a.p, w: a.w, a: 1 as const })));
@@ -81,8 +127,18 @@ function pairs(p: FlatPoints): [number, number][] {
   return out;
 }
 
-/** Islands (a curb round a raised top) and the curbs along the lots' edges. */
-export function buildSiteFixes(groundAt: (x: number, z: number) => number, fixes: readonly SiteFix[] = SITE_FIXES): THREE.Group {
+/** An outline with a point at least every few metres, so a long island's curb follows the slope. */
+function stepped(p: FlatPoints, every = 2.5): FlatPoints {
+  const out: FlatPoints = [];
+  for (let i = 0; i + 3 < p.length; i += 2) {
+    const steps = Math.max(1, Math.ceil(Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]) / every));
+    for (let s = 0; s < steps; s++) out.push(p[i] + ((p[i + 2] - p[i]) * s) / steps, p[i + 1] + ((p[i + 3] - p[i + 1]) * s) / steps);
+  }
+  return [...out, p[p.length - 2], p[p.length - 1]];
+}
+
+/** Islands (a curb round a raised top) and the curbs along the lots' edges. With the terrain, the islands' tops follow every fold of it. */
+export function buildSiteFixes(groundAt: (x: number, z: number) => number, fixes: readonly SiteFix[] = SITE_FIXES, terrain?: Terrain): THREE.Group {
   const group = new THREE.Group();
   group.name = 'site-fixes';
   const pieces = new Pieces(groundAt);
@@ -90,12 +146,21 @@ export function buildSiteFixes(groundAt: (x: number, z: number) => number, fixes
   const lift = LOT_LIFT, top = LOT_LIFT + ISLAND_CURB_HEIGHT;
   for (const fix of fixes) {
     for (const island of fix.islands ?? []) {
-      const ring = pairs(closed(island.p));
+      const ring = pairs(stepped(closed(island.p)));
       const middle = ring.slice(0, -1).reduce<[number, number]>((m, [x, z]) => [m[0] + x / (ring.length - 1), m[1] + z / (ring.length - 1)], [0, 0]);
       const inner = inset(ring, ISLAND_CURB_WIDTH, true);
       wall(pieces, MAP_FRAME, ring, lift - 0.05, top, curb, middle);
       band(pieces, MAP_FRAME, ring, inner, top, curb);
-      fill(pieces, MAP_FRAME, inner.slice(0, -1), top - TOP_DROP, new THREE.Color(TOPS[island.top ?? 'grass']));
+      const colour = new THREE.Color(TOPS[island.top ?? 'grass']);
+      if (!terrain) {
+        fill(pieces, MAP_FRAME, inner.slice(0, -1), top - TOP_DROP, colour);
+        continue;
+      }
+      const patch = groundPatch(terrain, inner.flat());
+      const corner = (i: number) => [patch.xs[i], patch.ys[i] + top - TOP_DROP, patch.zs[i]];
+      for (let i = 0; i < patch.triangles.length; i += 3) {
+        pieces.triangle(corner(patch.triangles[i]), corner(patch.triangles[i + 1]), corner(patch.triangles[i + 2]), colour);
+      }
     }
   }
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });

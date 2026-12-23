@@ -106,7 +106,7 @@ import { WeatherEffects } from './weatherEffects';
 import { updateTreeWind } from './treeSway';
 import { ChimneySmoke, smokingShare } from './chimneySmoke';
 import { fillSurveyedTags } from './buildingSurvey';
-import { addSiteFixes, buildSiteFixes, siteAisles, siteCurbLines } from './siteFixes';
+import { addSiteFixes, buildSiteFixes, siteAisles, siteCurbLines, siteIslands, treesOntoIslands } from './siteFixes';
 import { busRouteFrom, onBusRoute } from './drive/busRun';
 import { DriveMode } from './drive/driveMode';
 import { surfaceFor } from './drive/roadSurface';
@@ -165,6 +165,8 @@ async function start(): Promise<void> {
   fillSurveyedTags(map.buildings);
   // The paved forecourts and lots round the shops that the map leaves out, traced by hand.
   addSiteFixes(map);
+  // The surveyed trees that would stand among the parked cars go onto the planted island beside them.
+  treesOntoIslands(treeData.trees, map);
 
   // Build the streets' embankments back up at each end of every bridge, before anything is placed on the ground.
   levelBridgeApproaches(map.roads, terrain);
@@ -470,12 +472,12 @@ async function start(): Promise<void> {
     },
     () => {
       // The parking lots, with white lines for the spaces along their aisles.
-      const lots = buildParkingLots(map, terrain, renderer.capabilities.getMaxAnisotropy(), siteAisles());
+      const lots = buildParkingLots(map, terrain, renderer.capabilities.getMaxAnisotropy(), siteAisles(), siteIslands());
       lots.add(buildLotCurbs(map, terrain, siteCurbLines()));
       lots.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
       lay(lots);
       // The curbed islands in the shops' lots and the curbs along their edges, traced by hand.
-      const siteFixes = buildSiteFixes(groundAt);
+      const siteFixes = buildSiteFixes(groundAt, undefined, terrain);
       siteFixes.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
       lay(siteFixes);
     },
