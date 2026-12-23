@@ -83,6 +83,18 @@ export class Terrain {
     }
   }
 
+  /** Sets every grid point in the box to `target` there (leaving it where `target` is null). Like `raiseTo`, only as the map loads. */
+  levelTo(minX: number, minZ: number, maxX: number, maxZ: number, target: (x: number, z: number) => number | null): void {
+    const c0 = Math.max(0, Math.ceil((minX - this.minX) / this.step)), c1 = Math.min(this.cols - 1, Math.floor((maxX - this.minX) / this.step));
+    const r0 = Math.max(0, Math.ceil((minZ - this.minZ) / this.step)), r1 = Math.min(this.rows - 1, Math.floor((maxZ - this.minZ) / this.step));
+    for (let r = r0; r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) {
+        const y = target(this.minX + c * this.step, this.minZ + r * this.step);
+        if (y !== null) this.grid[r * this.cols + c] = y;
+      }
+    }
+  }
+
   buildMesh(groundTexture: THREE.Texture): THREE.Mesh {
     const { cols, rows, step } = this;
     const positions = new Float32Array(cols * rows * 3);
