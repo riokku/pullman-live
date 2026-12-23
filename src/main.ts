@@ -96,6 +96,7 @@ import { clearOfCircles, HouseFlowers } from './houseFlowers';
 import { HouseTrimLayer } from './houseTrim';
 import { buildRailings } from './railings';
 import { drawInBlocks } from './buildingBlocks';
+import { GroundBlocks } from './groundBlocks';
 import { TownTiles } from './townTiles';
 import { bushSpots, plantBushes, type BushData } from './bushes';
 import { buildCurbs, streetSides } from './curbs';
@@ -234,7 +235,15 @@ async function start(): Promise<void> {
   scene.add(litterBins);
   // Everything laid over the ground, so no grass grows through it.
   const paved = new PavedGround(terrain);
-  const lay = (surface: THREE.Object3D) => { scene.add(surface); paved.lay(surface); };
+  // What covers the whole town is drawn only where it's in view.
+  const groundBlocks = new GroundBlocks(), firstLaid: THREE.Object3D[] = [];
+  let settled = false;
+  const lay = (surface: THREE.Object3D) => {
+    scene.add(surface);
+    paved.lay(surface);
+    if (settled) groundBlocks.add(surface);
+    else firstLaid.push(surface);
+  };
   // Downtown Main's brick-banded concrete sidewalks, from the curb to the shopfronts.
   const sidewalks = buildDowntownSidewalks(map.roads, map.buildings, groundAt, renderer.capabilities.getMaxAnisotropy());
   sidewalks.receiveShadow = QUALITY.sunShadows;
@@ -485,6 +494,7 @@ async function start(): Promise<void> {
       const wheat = buildWheatFields(map, terrain, (watcher) => seasons.watch(watcher));
       wheat.receiveShadow = QUALITY.sunShadows;
       scene.add(wheat);
+      groundBlocks.add(wheat);
     },
     () => {
       // The paths and trails, laid as crisp strips of asphalt, concrete, gravel or dirt.
@@ -547,6 +557,7 @@ async function start(): Promise<void> {
       houseTrim.makeRoomFor(garages);
       garageDoors.receiveShadow = QUALITY.sunShadows;
       scene.add(garageDoors);
+      groundBlocks.add(garageDoors);
     },
     () => {
       // Play towers with slides, swing sets and spring riders in the parks' and schools' playgrounds.
@@ -1070,6 +1081,9 @@ async function start(): Promise<void> {
   timer.connect(document);
   const offset = new THREE.Vector3();
   let frames = 0;
+  // Everything for the first view is in place, with all its numbers.
+  for (const piece of [terrainMesh, countryside, curbs, walls, bridgeMesh, ...firstLaid]) groundBlocks.add(piece);
+  settled = true;
   renderer.setAnimationLoop(() => {
     timer.update();
     const dt = Math.min(timer.getDelta(), 0.1);
@@ -1089,6 +1103,7 @@ async function start(): Promise<void> {
     }
     forest.detail?.update(camera);
     townTiles.update(camera.position);
+    groundBlocks.update(camera);
     parkedCars?.update(camera.position);
     bushes.foliage.update(camera.position);
     grass.update(camera.position);
@@ -1118,7 +1133,7 @@ async function start(): Promise<void> {
 
   if (import.meta.env.DEV) {
     // Lets automated screenshots move the camera while developing.
-    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive, water, smoke, grass, paved, townTiles, forest, houseTrim, flowers, buses } });
+    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive, water, smoke, grass, paved, townTiles, groundBlocks, forest, houseTrim, flowers, buses } });
   }
   // Prepare the scene's shaders before lifting the loading screen, so the
   // first moments on the map don't stutter (on most browsers this happens

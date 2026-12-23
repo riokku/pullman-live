@@ -390,6 +390,7 @@ src/            The map (runs in the browser)
   grassTufts.ts   The tufts of grass on the lawns near the camera (pavedGround.ts keeps them off streets, sidewalks and driveways)
   buildingGlow.ts The lantern light on a building you tap
   buildingBlocks.ts  Draws the buildings a block at a time, skipping blocks out of view (see docs/decisions/0180-buildings-in-blocks.md)
+  groundBlocks.ts Draws the land, streets, curbs, paths and other ground pieces only where they're in view (see docs/decisions/0227-ground-in-view.md)
   townTiles.ts    Draws the trees and bushes a block at a time, skipping blocks out of view and drawing far-off bushes as simple domes (see docs/decisions/0179-town-in-blocks.md and 0185-far-bushes.md)
   bushes.ts       Bushes and hedges from the lidar survey, coloured by the seasons
   trees.ts        Trees (treeKinds.ts picks each one's kind, treeModels.ts loads the models, treeDetail.ts draws the full shapes near the camera, treeSway.ts sways them in the wind, bareTrees.ts and bareBranches.ts strip the leafy ones in winter)
