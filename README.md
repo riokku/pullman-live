@@ -62,7 +62,7 @@ as an app that opens without a connection.
   Press **🌳 Free drive** (shown with the car buttons) to cruise with no clock and no passengers, with a tally of things smashed, your best jump and your top speed; **🚕 Take fares** goes back to the passenger game.
   Press **🏁 Time trial** for one lap of a downtown loop (Main, Pine, McKenzie, High, Paradise and Grand) against the clock: a 3-2-1 countdown on the start line, then through eight gates in order, following the arrow.
   At each gate you see your time and how far ahead or behind your best you are, and each car keeps its own best lap.
-  Press **🚌 Drive a bus** to drive the Campus Route: follow the red line, stop in the yellow light at each real stop to let people on and off, and keep to the timetable. Each stop is worth up to 10 points, for being on time and for a smooth ride (brake early, corner gently). See `docs/decisions/0203-drive-a-bus.md`.
+  Press **🚌 Drive a bus** to drive the Campus Route: follow the red line, stop in the yellow light at each real stop to let people on and off, and keep to the timetable. Each stop is worth up to 10 points, for being on time and for a smooth ride (brake early, corner gently). See `docs/decisions/0204-drive-a-bus.md`.
   When the clock runs out, press Drive again; your best round is remembered on that device.
   It has sound, made in the browser; mute it with the speaker button or M. It's the groundwork for a driving game (see `docs/decisions/0003-driving-game-groundwork.md`).
 - **Route lines:** the **Route lines** button at the start of the route buttons hides the coloured bus route lines (or press B). Buses and stops stay, and tapping a route's button still shows that one route's line. The map remembers the choice on that device.
