@@ -129,6 +129,7 @@ as an app that opens without a connection.
   The paths and trails (the Bill Chipman Palouse Trail, Koppel Farm, the Riverwalk, the campus walks and the park paths) are crisp strips laid over the ground instead of blurry pale bands: speckled grey asphalt, pale concrete slabs, gravel or brown dirt, as OpenStreetMap says, with gravel and dirt worn paler down the middle and the grass growing over their ragged edges (see `docs/decisions/0060-trails.md`).
   The sports fields show what they're for, crisp at any distance: soccer and football fields with mown stripes and their white lines, baseball diamonds with a clay infield, green tennis and blue pickleball courts with their lines, lined asphalt basketball courts, sand volleyball courts and a red running track with lanes, as OpenStreetMap says (see `docs/decisions/0061-sports-fields.md`).
   Parking lots are crisp dark asphalt (or gravel or concrete, as OpenStreetMap says) with white space lines along both sides of every aisle, wherever a whole space fits (see `docs/decisions/0062-parking-lots.md`).
+  In thirteen lots the spaces slant to the lane the way aerial photos show, and the parked cars with them (see `docs/decisions/0210-slanted-spaces.md`).
   Paved lots have the streets' painted asphalt, worn lines, and concrete curbs where they meet the grass (the curbs are a guess; see `docs/decisions/0200-lot-curbs-and-asphalt.md`).
   Round the shops on Bishop Boulevard, South Grand Avenue, North Grand Avenue and Stadium Way, round Chase, the shops near campus and those on the east side, the forecourts, yards and back lanes OpenStreetMap leaves out are traced by hand from aerial photos and paved too, with rows of spaces, curbed islands and curbs along their edges, and no space line ever runs under a building (see `docs/decisions/0171-shop-surroundings.md`).
   Most of the bigger lots, among them those on North Fairway Road and Forest Way, in the research park, by the creek, at the school and the golf course and round the big stores, have their real planted strips and beds, traced from aerial photos, with the trees standing in them and the spaces ending at their curbs (see `docs/decisions/0206-lot-strips.md`).
@@ -397,6 +398,7 @@ src/            The map (runs in the browser)
   lotCurbs.ts    The curbs round the parking lots, open for aisles, paths and buildings
   parkedCars.ts  The cars standing in the parking spaces: how full each lot is, and how they are drawn near and far
   parkingLots.ts The parking lots and the space lines along their aisles (tools/parking.mjs reads what each lot is made of)
+  parkingSlants.ts The rows of spaces painted at a slant, measured from aerial photos
   trafficLights.ts The traffic lights at the signalled junctions: where each pole stands, its pole, arm and head, and the light cycle
   sideStreetSidewalks.ts  The plain concrete sidewalks along the streets crossing downtown Main
   bulbOuts.ts     Downtown Main's bulb-outs at its corners: brick, a planting bed, and stripes beside them

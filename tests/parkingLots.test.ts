@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import type { MapArea, MapData, MapRoad } from '../src/data';
 import { buildLotCurbs, lotCurbLines, lotEdge } from '../src/lotCurbs';
 import { lotGeometry, LOT_SURFACES, lotSurface, SPACE_LENGTH, SPACE_WIDTH, segmentsNear, spaceLineGeometry, spaceLines } from '../src/parkingLots';
+import { SLANTED_ROWS } from '../src/parkingSlants';
+import { parkingSpaces } from '../src/parkedCars';
 import type { Terrain } from '../src/terrain';
 // @ts-expect-error: plain JavaScript build tool, no type declarations
 import { lotSurface as tagSurface } from '../tools/parking.mjs';
@@ -95,6 +97,57 @@ describe('parking space lines', () => {
       // y of (b − a) × (c − a): positive when the triangle faces up.
       expect(uz * vx - ux * vz).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('slanted spaces', () => {
+  const plain = map([aisle([0, 12, 60, 12])], [lot(rectangle(0, 0, 60, 24))]);
+  // The row north of the aisle leans to the right as it leaves it; the south one isn't listed.
+  const lines = spaceLines(plain, [], [], [{ lot: 'test', row: [0, 6, 60, 6], line: [1, -1.5] }]);
+  const north = lines.filter((l) => l.z0 < 12).sort((a, b) => a.x0 - b.x0), south = lines.filter((l) => l.z0 > 12);
+
+  it('run the way the photo shows, whichever end of the line is given first', () => {
+    expect(north.length).toBeGreaterThan(10);
+    for (const l of north) {
+      expect((l.x1 - l.x0) / (l.z1 - l.z0)).toBeCloseTo(-1 / 1.5);
+      expect(l.z1).toBeLessThan(l.z0);
+    }
+    expect(spaceLines(plain, [], [], [{ lot: 'test', row: [0, 6, 60, 6], line: [-1, 1.5] }])).toEqual(lines);
+  });
+
+  it('are as wide as square ones, measured across the car, and long enough for it', () => {
+    for (let i = 1; i < north.length; i++) {
+      const a = north[i - 1], length = Math.hypot(a.x1 - a.x0, a.z1 - a.z0);
+      expect(((north[i].x0 - a.x0) * -(a.z1 - a.z0)) / length).toBeCloseTo(SPACE_WIDTH);
+      expect(length).toBeGreaterThan(SPACE_LENGTH);
+    }
+  });
+
+  it('leave the other rows square', () => {
+    expect(south).toEqual(spaceLines(plain).filter((l) => l.z0 > 12));
+  });
+
+  it('have cars stand along them, one between each pair of lines', () => {
+    const spaces = parkingSpaces(north);
+    expect(spaces).toHaveLength(north.length - 1);
+    for (const s of spaces) expect(s.inX / s.inZ).toBeCloseTo(-1 / 1.5);
+  });
+
+  it('are measured rows: a real length, and a slant that is not nonsense', () => {
+    for (const { row, line } of SLANTED_ROWS) {
+      expect(Math.hypot(row[2] - row[0], row[3] - row[1])).toBeGreaterThan(10);
+      expect(Math.hypot(...line)).toBeGreaterThan(0.9);
+    }
+  });
+});
+
+describe('two aisles too close for a row each', () => {
+  it('share one, rather than painting half-width spaces', () => {
+    // 11 m apart: a row from either would lie over the other's, half a space along.
+    const lines = spaceLines(map([aisle([0, 8, 60, 8]), aisle([1.4, 19, 61.4, 19])], [lot(rectangle(-5, 0, 70, 30))]));
+    const between = lines.filter((l) => l.z0 > 8 && l.z0 < 19).map((l) => l.x0).sort((a, b) => a - b);
+    expect(between.length).toBeGreaterThan(15);
+    for (let i = 1; i < between.length; i++) expect(between[i] - between[i - 1]).toBeGreaterThan(SPACE_WIDTH * 0.8);
   });
 });
 

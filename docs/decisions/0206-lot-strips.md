@@ -18,7 +18,7 @@ The big lots were bare asphalt with trees standing in the parking spaces. A firs
 ## Consequences
 
 - The lots still untraced mostly have nothing to trace, only paint or gravel. Among them: the lot beside Beasley Coliseum is already mapped with its strips cut out, and the one with the most trees left (by x 690, z 315) is a works yard with no islands. The patches at the row ends in the lot by x 1820, z -267 look flat in the photos, so they were left out.
-- Spaces are painted square to the lanes in every lot, though they slant in the photos of several, such as both south side store lots and the south side overflow lots.
+- Spaces were painted square to the lanes in every lot, though they slant in the photos of several. Decision 0210 slants them.
 - An island can't cross a lane, so the school's pale walk stops at each lane and carries on beyond it.
 - What's planted is a guess where the photos were taken with the leaves off: grass where it looks green, bark where it looks brown.
 - The photos are a snapshot; a lot rebuilt since won't match.

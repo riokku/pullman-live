@@ -25,7 +25,7 @@ export const PARKED_WIDTH = 1.8;
 /** The lots float this far over the ground (as `parkingLots.ts` lays them). */
 const LOT_LIFT = 0.03;
 
-/** The spaces between neighbouring lines: two side by side, a space's width apart, running the same way. */
+/** The spaces between neighbouring lines: two side by side, a space's width apart, running the same way (square to the aisle or slanted). */
 export function parkingSpaces(lines: readonly SpaceLine[]): ParkingSpace[] {
   const starts = new SpatialGrid<SpaceLine>(4);
   for (const l of lines) starts.add(l.x0 - 0.3, l.z0 - 0.3, l.x0 + 0.3, l.z0 + 0.3, l);
@@ -34,7 +34,7 @@ export function parkingSpaces(lines: readonly SpaceLine[]): ParkingSpace[] {
     const length = Math.hypot(l.x1 - l.x0, l.z1 - l.z0);
     const inX = (l.x1 - l.x0) / length, inZ = (l.z1 - l.z0) / length;
     // The next line along, always to the same hand, so each space is found once.
-    const nx = l.x0 - inZ * SPACE_WIDTH, nz = l.z0 + inX * SPACE_WIDTH;
+    const nx = l.x0 + (l.next?.x ?? -inZ * SPACE_WIDTH), nz = l.z0 + (l.next?.z ?? inX * SPACE_WIDTH);
     const next = starts.at(nx, nz).find((o) => {
       const reach = Math.hypot(o.x1 - o.x0, o.z1 - o.z0);
       return Math.hypot(o.x0 - nx, o.z0 - nz) < 0.3 && ((o.x1 - o.x0) * inX + (o.z1 - o.z0) * inZ) / reach > 0.995;

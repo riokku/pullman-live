@@ -4,6 +4,7 @@ import { groundPatch } from './groundPatch';
 import { distanceToSegment, SpatialGrid, stretchGrid } from './lines';
 import { PALETTE } from './palette';
 import { MARKS, NOISE, PLACE_GRAIN } from './roads';
+import type { SlantedRow } from './parkingSlants';
 import { patchShader } from './shaderPatch';
 import { paintedFinish } from './storybook';
 import type { Terrain } from './terrain';
@@ -33,6 +34,8 @@ const LINE_LIFT = 0.045;
 /** A parking space: how wide (between line middles) and how long its lines run out from the aisle (metres). */
 export const SPACE_WIDTH = 2.75;
 export const SPACE_LENGTH = 5;
+/** The longest a slanted space's lines are painted (metres). */
+const SLANTED_LENGTH = 6.2;
 /** The painted lines' width (metres). */
 const LINE_WIDTH = 0.11;
 /** Spaces start this far past the edge of the aisle's strip (metres). */
@@ -43,8 +46,12 @@ const BEND_CLEAR = 2.5;
 const ROAD_CLEAR = 0.15;
 /** Two space lines (from different aisles, where rows meet) keep at least this far apart, or the later one is dropped (metres). */
 const LINE_GAP = 0.5;
+/** How much of a space's length a parked car needs, with a little to spare (metres). */
+const CAR_ROOM = 4.6;
 /** Where a row backs onto a traced island, its spaces are moved out as far as this to meet the curb (metres). */
 const ISLAND_REACH = 3;
+/** A space belongs to a slanted row whose middle is within this of its own (metres): not to the row backing onto it. */
+const ROW_REACH = 2.4;
 /** The lot's painted surface repeats every this many metres. */
 const TILE = 4;
 
@@ -54,6 +61,8 @@ export interface SpaceLine {
   z0: number;
   x1: number;
   z1: number;
+  /** For a slanted space: from here to where the next line along the lane starts (metres). */
+  next?: { x: number; z: number };
 }
 
 /** Whether a point is inside a ring (even–odd rule). */
@@ -84,15 +93,29 @@ export function segmentsNear(a: SpaceLine, b: SpaceLine, gap: number): boolean {
 }
 
 /**
+ * Whether a line runs between another aisle's, the same way and in among its spaces: two aisles
+ * too close for a row each share one, as the second aisle's lines would only halve its spaces.
+ */
+function halves(l: SpaceLine, o: SpaceLine): boolean {
+  const dx = l.x1 - l.x0, dz = l.z1 - l.z0, len = Math.hypot(dx, dz), ex = o.x1 - o.x0, ez = o.z1 - o.z0, other = Math.hypot(ex, ez);
+  if (Math.abs(dx * ez - dz * ex) > 0.2 * len * other) return false;
+  const mx = (o.x0 + o.x1 - l.x0 - l.x1) / 2, mz = (o.z0 + o.z1 - l.z0 - l.z1) / 2;
+  const along = Math.abs(mx * dx + mz * dz) / len, aside = Math.abs(mx * dz - mz * dx) / len;
+  return aside < SPACE_WIDTH * 0.8 && along < CAR_ROOM;
+}
+
+/**
  * The lines of the parking spaces: across both sides of every parking aisle, a space's width
  * apart, each running out a space's length from the aisle's edge. A line is kept only if it lies
  * inside a parking lot all the way and keeps clear of every street and aisle strip; where it
  * would be too long, a shorter one is tried, then none. `extraAisles` are aisles the map leaves
  * out, traced by hand (`siteFixes.ts`): spaces are painted along them, but no road is drawn. `islands` are the raised
  * islands' outlines: no line crosses one, a row beside one is moved out to end at its curb, and a
- * line or two left on their own past one's end aren't painted.
+ * line or two left on their own past one's end aren't painted. Along the `slanted` rows the lines
+ * run the way the aerial photos show instead of square to the aisle: further apart along it, so
+ * each space stays as wide, and longer, so a car still fits.
  */
-export function spaceLines(map: Pick<MapData, 'roads' | 'areas'> & Partial<Pick<MapData, 'buildings'>>, extraAisles: readonly { p: FlatPoints; w: number; a: 1 }[] = [], islands: readonly FlatPoints[] = []): SpaceLine[] {
+export function spaceLines(map: Pick<MapData, 'roads' | 'areas'> & Partial<Pick<MapData, 'buildings'>>, extraAisles: readonly { p: FlatPoints; w: number; a: 1 }[] = [], islands: readonly FlatPoints[] = [], slanted: readonly SlantedRow[] = []): SpaceLine[] {
   const lots = new SpatialGrid<FlatPoints>(50);
   for (const area of map.areas) {
     if (area.k !== 'parking') continue;
@@ -133,12 +156,21 @@ export function spaceLines(map: Pick<MapData, 'roads' | 'areas'> & Partial<Pick<
   const grid = stretchGrid(streets, 25);
   const clear = (x: number, z: number) => grid.at(x, z).every((s) => distanceToSegment(x, z, s.x0, s.z0, s.x1, s.z1) > s.half + ROAD_CLEAR);
 
+  const rows = new SpatialGrid<SlantedRow>(25);
+  for (const s of slanted) {
+    const [ax, az, bx, bz] = s.row, w = s.within ?? ROW_REACH;
+    rows.add(Math.min(ax, bx) - w, Math.min(az, bz) - w, Math.max(ax, bx) + w, Math.max(az, bz) + w, s);
+  }
+  /** The slanted row a space belongs to, if any, from the middle of the space and the way out from its aisle: not one that runs past the end of this one. */
+  const rowAt = (x: number, z: number, ox: number, oz: number) => rows.at(x, z).find((s) =>
+    distanceToSegment(x, z, ...s.row) < (s.within ?? ROW_REACH) && Math.abs(s.line[0] * ox + s.line[1] * oz) > 0.55 * Math.hypot(...s.line));
+
   const lines: SpaceLine[] = [];
   const placed = new SpatialGrid<SpaceLine>(8);
   // Each placed line is filed over its own box widened by more than a line's length, so any line
   // that could come near a new one is found from the new line's starting point alone.
-  const reach = SPACE_LENGTH + 1;
-  const crosses = (l: SpaceLine) => placed.at(l.x0, l.z0).some((o) => segmentsNear(l, o, LINE_GAP));
+  const reach = SLANTED_LENGTH + 1;
+  const crosses = (l: SpaceLine) => placed.at(l.x0, l.z0).some((o) => segmentsNear(l, o, LINE_GAP) || halves(l, o));
   for (const road of [...map.roads, ...extraAisles]) {
     if (!road.a) continue;
     const p = road.p, n = p.length / 2;
@@ -151,24 +183,36 @@ export function spaceLines(map: Pick<MapData, 'roads' | 'areas'> & Partial<Pick<
       const count = Math.floor(usable / SPACE_WIDTH) + 1;
       const first = BEND_CLEAR + (usable - (count - 1) * SPACE_WIDTH) / 2;
       const found: { line: SpaceLine; side: number; k: number }[] = [];
-      for (let k = 0; k < count; k++) {
-        const t = first + k * SPACE_WIDTH;
-        const cx = ax + ux * t, cz = az + uz * t;
-        for (const side of [-1, 1]) {
-          // Out from the aisle, square to it.
-          const ox = -uz * side, oz = ux * side;
-          const near = road.w / 2 + AISLE_GAP;
-          const curbAt = islands.length ? toIsland(cx + ox * near, cz + oz * near, ox, oz, SPACE_LENGTH + ISLAND_REACH) : undefined;
+      const last = first + (count - 1) * SPACE_WIDTH + 0.01;
+      for (const side of [-1, 1]) {
+        // Out from the aisle, square to it.
+        const ox = -uz * side, oz = ux * side;
+        const near = road.w / 2 + AISLE_GAP;
+        let before: SpaceLine | undefined;
+        for (let k = 0, t = first, step = SPACE_WIDTH; t <= last; k++, t += step) {
+          const cx = ax + ux * t, cz = az + uz * t;
+          const row = rowAt(cx + ox * (near + SPACE_LENGTH / 2), cz + oz * (near + SPACE_LENGTH / 2), ox, oz);
+          // The way the lines run out from the aisle, and how much of that is straight away from it (1 when square).
+          let dx = ox, dz = oz, away = 1;
+          if (row) {
+            const size = Math.hypot(...row.line) * (row.line[0] * ox + row.line[1] * oz < 0 ? -1 : 1);
+            dx = row.line[0] / size; dz = row.line[1] / size;
+            away = dx * ox + dz * oz;
+          }
+          step = SPACE_WIDTH / away;
+          const full = Math.min(SPACE_LENGTH / away, SLANTED_LENGTH);
+          const curbAt = islands.length ? toIsland(cx + ox * near, cz + oz * near, dx, dz, full + ISLAND_REACH) : undefined;
           // An island too close for a car to fit in front of it takes the space away.
           if (curbAt !== undefined && curbAt < SPACE_LENGTH * 0.8) continue;
-          const out = near + (curbAt === undefined ? 0 : Math.max(0, curbAt - SPACE_LENGTH));
-          const x0 = cx + ox * out, z0 = cz + oz * out;
-          for (const length of [Math.min(SPACE_LENGTH, curbAt ?? SPACE_LENGTH), SPACE_LENGTH * 0.8]) {
-            const x1 = x0 + ox * length, z1 = z0 + oz * length;
+          const out = curbAt === undefined ? 0 : Math.max(0, curbAt - full);
+          const x0 = cx + ox * near + dx * out, z0 = cz + oz * near + dz * out;
+          for (const length of [Math.min(full, curbAt ?? full), full * 0.8]) {
+            const x1 = x0 + dx * length, z1 = z0 + dz * length;
             const xm = (x0 + x1) / 2, zm = (z0 + z1) / 2;
-            const line = { x0, z0, x1, z1 };
-            if (inLot(x0, z0) && inLot(x1, z1) && inLot(xm, zm) && clear(xm, zm) && clear(x1, z1) && open(x0, z0) && open(xm, zm) && open(x1, z1) && !crosses(line)) {
+            const line: SpaceLine = { x0, z0, x1, z1, ...(row && { next: { x: ux * step, z: uz * step } }) };
+            if (inLot(x0, z0) && inLot(x1, z1) && inLot(xm, zm) && clear(xm, zm) && clear(x1, z1) && open(x0, z0) && open(xm, zm) && open(x1, z1) && !crosses(line) && !(before && segmentsNear(line, before, LINE_GAP))) {
               found.push({ line, side, k });
+              before = line;
               break;
             }
           }
