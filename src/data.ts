@@ -95,6 +95,8 @@ export interface MapArea {
   f?: 'y' | 'o';
   /** for a pitch, what kind of sports field it is */
   s?: SportKind;
+  /** 1 for a parking lot traced by hand, with its own curbs (`siteFixes.ts`) */
+  t?: 1;
   /** for a parking lot that isn't asphalt, what it's made of: g (gravel) or c (concrete) */
   m?: 'g' | 'c';
 }

@@ -49,9 +49,14 @@ function closed(p: FlatPoints): FlatPoints {
 export function addSiteFixes(map: Pick<MapData, 'areas'>, fixes: readonly SiteFix[] = SITE_FIXES): void {
   for (const fix of fixes) {
     for (const lot of fix.paved ?? []) {
-      map.areas.push({ k: 'parking', p: closed(lot.p), ...(lot.m && { m: lot.m }) } as MapArea);
+      map.areas.push({ k: 'parking', t: 1, p: closed(lot.p), ...(lot.m && { m: lot.m }) } as MapArea);
     }
   }
+}
+
+/** The curbs and islands traced by hand, as lines, so nothing else puts a curb on top of them. */
+export function siteCurbLines(fixes: readonly SiteFix[] = SITE_FIXES): FlatPoints[] {
+  return fixes.flatMap((f) => [...(f.curbs ?? []), ...(f.islands ?? []).map((i) => closed(i.p))]);
 }
 
 /** The fixes' aisles, for the parking lots to paint spaces along. */

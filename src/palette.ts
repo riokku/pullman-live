@@ -11,7 +11,8 @@ export const PALETTE = {
   grass: '#98c76f',
   wood: '#6f9e5c',
   pitch: '#7fbf6a',
-  parking: '#c9c4bb',
+  /** A parking lot's asphalt, close to the side streets', so its aisles belong to it. */
+  parking: '#7e7974',
   /** The river and creeks, from photos: murky grey-green, darker mid-stream, muddier at the edges. */
   waterDeep: '#5a8079',
   waterShallow: '#8d9c7c',

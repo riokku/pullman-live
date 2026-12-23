@@ -21,6 +21,7 @@ import { buildOutdoorStairs } from './outdoorStairs';
 import { buildRailTracks } from './railTracks';
 import { buildSportsFields } from './sportsFields';
 import { buildWheatFields, paintWheat, setWheatSeason } from './wheatFields';
+import { buildLotCurbs } from './lotCurbs';
 import { buildParkingLots } from './parkingLots';
 import { forgetStreetStrips } from './ribbons';
 import { bridgeSpans, buildBridges, withRoadBridges } from './bridges';
@@ -102,7 +103,7 @@ import { WeatherEffects } from './weatherEffects';
 import { updateTreeWind } from './treeSway';
 import { ChimneySmoke, smokingShare } from './chimneySmoke';
 import { fillSurveyedTags } from './buildingSurvey';
-import { addSiteFixes, buildSiteFixes, siteAisles } from './siteFixes';
+import { addSiteFixes, buildSiteFixes, siteAisles, siteCurbLines } from './siteFixes';
 import { DriveMode } from './drive/driveMode';
 import { surfaceFor } from './drive/roadSurface';
 import { BusAlertWatcher } from './busAlertWatcher';
@@ -461,6 +462,7 @@ async function start(): Promise<void> {
     () => {
       // The parking lots, with white lines for the spaces along their aisles.
       const lots = buildParkingLots(map, terrain, renderer.capabilities.getMaxAnisotropy(), siteAisles());
+      lots.add(buildLotCurbs(map, terrain, siteCurbLines()));
       lots.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
       lay(lots);
       // The curbed islands in the shops' lots and the curbs along their edges, traced by hand.

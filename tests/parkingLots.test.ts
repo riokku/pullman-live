@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
 import type { MapArea, MapData, MapRoad } from '../src/data';
+import { buildLotCurbs, lotCurbLines, lotEdge } from '../src/lotCurbs';
 import { lotGeometry, LOT_SURFACES, lotSurface, SPACE_LENGTH, SPACE_WIDTH, segmentsNear, spaceLineGeometry, spaceLines } from '../src/parkingLots';
 import type { Terrain } from '../src/terrain';
 // @ts-expect-error: plain JavaScript build tool, no type declarations
@@ -104,5 +106,52 @@ describe('lot surfaces', () => {
     const pos = geometry.getAttribute('position');
     for (let i = 0; i < pos.count; i++) expect(pos.getY(i)).toBeCloseTo(10.03);
     expect(geometry.getAttribute('uv').count).toBe(pos.count);
+  });
+});
+
+describe('lot curbs', () => {
+  const length = (runs: { x: number; z: number }[][]) => runs.reduce((sum, run) => sum + run.slice(1).reduce((s, q, i) => s + Math.hypot(q.x - run[i].x, q.z - run[i].z), 0), 0);
+  const square = rectangle(0, 0, 30, 30);
+
+  it('point out of the lot whichever way round it was mapped, and keep their width at corners', () => {
+    const backwards = [0, 0, 0, 30, 30, 30, 30, 0, 0, 0];
+    for (const ring of [square, backwards]) {
+      for (const q of lotEdge(ring)) {
+        const x = q.x + q.ox * 0.2, z = q.z + q.oz * 0.2;
+        expect(x < 0 || x > 30 || z < 0 || z > 30).toBe(true);
+      }
+      const corner = lotEdge(ring).find((q) => q.x === 30 && q.z === 30)!;
+      expect(corner.ox).toBeCloseTo(1);
+      expect(corner.oz).toBeCloseTo(1);
+    }
+  });
+
+  it('go all the way round a lot in the grass', () => {
+    const runs = lotCurbLines(map([], [lot(square)]));
+    expect(runs).toHaveLength(1);
+    expect(length(runs)).toBeCloseTo(120);
+  });
+
+  it('open for an aisle, a building and the lot next door', () => {
+    const open = lotCurbLines(map([aisle([15, 15, 15, 60])], [lot(square)]));
+    expect(length(open)).toBeLessThan(120 - 6);
+    for (const q of open.flat()) if (q.z > 29) expect(Math.abs(q.x - 15)).toBeGreaterThan(3);
+    const shop = { p: rectangle(30, 0, 40, 30) } as MapData['buildings'][number];
+    expect(length(lotCurbLines({ ...map([], [lot(square)]), buildings: [shop] }))).toBeLessThan(95);
+    expect(length(lotCurbLines(map([], [lot(square), lot(rectangle(30, 0, 60, 30))])))).toBeLessThan(185);
+  });
+
+  it('are left off gravel lots, lots traced by hand, and beside curbs traced by hand', () => {
+    expect(lotCurbLines(map([], [lot(square, 'g')]))).toEqual([]);
+    expect(lotCurbLines(map([], [{ ...lot(square), t: 1 } as MapArea]))).toEqual([]);
+    for (const q of lotCurbLines(map([], [lot(square)]), [[0, 0, 30, 0]]).flat()) expect(q.z).toBeGreaterThan(0.9);
+  });
+
+  it('stand above the lot', () => {
+    const curbs = buildLotCurbs(map([], [lot(square)]), flat);
+    curbs.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(curbs);
+    expect(box.max.y).toBeCloseTo(10.18);
+    expect(box.min.y).toBeLessThan(10);
   });
 });

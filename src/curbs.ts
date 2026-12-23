@@ -149,8 +149,13 @@ export function buildCurbs(map: Pick<MapData, 'roads'>, terrain: Terrain, sides:
     }
     sweep.add(sections, CURB_SINK, CLOSE_ENDS_FROM);
   }
+  return sweep.build(curbMaterial(), 'curbs');
+}
+
+/** A curb's painted concrete. */
+export function curbMaterial(): THREE.Material {
   const material = new THREE.MeshLambertMaterial({ color: PALETTE.curb, flatShading: true, side: THREE.DoubleSide });
   paintedFinish(material);
   paintedConcrete(material, { length: CURB_LENGTH, width: CURB_WIDTH });
-  return sweep.build(material, 'curbs');
+  return material;
 }
