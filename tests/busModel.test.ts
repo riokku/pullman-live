@@ -1,17 +1,18 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { ARROW_HEIGHT, BUS_LAMPS, buildBus, busLight } from '../src/transit/busModel';
+import { ARROW_HEIGHT, BUS_LAMPS, SIGN, buildBus, busLight } from '../src/transit/busModel';
+import { FACE, furLight, WRAP } from '../src/transit/busWrap';
 
 describe('storybook bus', () => {
   const bus = buildBus();
   const box = (g: THREE.BufferGeometry) => (g.computeBoundingBox(), g.boundingBox!);
 
-  it('splits into the route-coloured livery and the rest, both carrying the painted light', () => {
+  it('splits into the painted livery and the rest, both carrying the painted light', () => {
     for (const part of [bus.livery, bus.rest]) {
       expect(part.index).toBeNull();
       expect(part.getAttribute('color').count).toBe(part.getAttribute('position').count);
     }
-    // The livery's colours are only the light (a tint), so the route's colour shows through.
+    // The livery's colours are only the light (a tint), so the painting shows through.
     const livery = bus.livery.getAttribute('color');
     for (let i = 0; i < livery.count; i += 97) expect(Math.abs(livery.getX(i) - livery.getZ(i))).toBeLessThan(0.2);
   });
@@ -23,14 +24,11 @@ describe('storybook bus', () => {
     expect(all.max.z - all.min.z).toBeLessThan(11);
     // Its roof stands about 3.3 m tall.
     expect(box(bus.rest).max.y).toBeGreaterThan(3.25);
-    // The windscreen and destination sign are at the north (-z) end: the amber sign is the most orange colour.
-    const colour = bus.rest.getAttribute('color'), position = bus.rest.getAttribute('position');
-    let best = 0, signZ = 0;
-    for (let i = 0; i < colour.count; i++) {
-      const orange = colour.getX(i) - colour.getZ(i);
-      if (orange > best && position.getY(i) > 2.5) { best = orange; signZ = position.getZ(i); }
-    }
-    expect(signZ).toBeLessThan(-4.9);
+    // Its route's sign is at the north (-z) end, just clear of its board over the windscreen.
+    const ray = new THREE.Raycaster(new THREE.Vector3(0.3, SIGN.y, -8), new THREE.Vector3(0, 0, 1));
+    const board = ray.intersectObject(new THREE.Mesh(bus.rest, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })))[0].point.z;
+    expect(board - SIGN.z).toBeGreaterThan(0);
+    expect(board - SIGN.z).toBeLessThan(0.02);
   });
 
   it('paints the light warm on top and cool underneath', () => {
@@ -92,6 +90,34 @@ describe('storybook bus', () => {
     expect(lit).toBeGreaterThan(300);
     expect(lit).toBeLessThan(glow.count / 2);
     expect(bus.livery.getAttribute('glow')).toBeUndefined();
+  });
+
+  it('lays the painting over the windows along the sides, but not the doors or the windows at the ends', () => {
+    const film = bus.rest.getAttribute('film'), position = bus.rest.getAttribute('position');
+    let filmed = 0;
+    for (let i = 0; i < film.count; i++) {
+      if (film.getX(i) === 0) continue;
+      filmed++;
+      expect(film.getX(i)).toBeLessThan(0.6); // still see-through
+      expect(Math.abs(position.getX(i))).toBeGreaterThan(1.15);
+      // The driver's window, on the left at the front, is clear.
+      if (position.getX(i) < 0) expect(position.getZ(i)).toBeGreaterThan(-2.95);
+    }
+    expect(filmed).toBeGreaterThan(100);
+  });
+
+  it('is covered from end to end and top to bottom by the painting', () => {
+    const livery = box(bus.livery);
+    expect(WRAP.length).toBeCloseTo(10, 5);
+    expect(livery.min.y).toBeGreaterThan(WRAP.low);
+    expect(livery.max.y).toBeLessThan(WRAP.high);
+  });
+
+  it("paints the cougar's face the same on both sides of its nose, with a pale muzzle and dark eyes", () => {
+    const plain = () => 0.5;
+    expect(furLight(FACE - 0.42, 1.02, plain)).toBeCloseTo(furLight(FACE + 0.42, 1.02, plain), 5);
+    expect(furLight(FACE + 0.42, 1.02, plain)).toBeGreaterThan(0.78);
+    expect(furLight(FACE + 0.92, 2.83, plain)).toBeLessThan(0.27);
   });
 
   it("puts the lamps' glows on the modelled lamps, warm ones in front and red ones behind", () => {
