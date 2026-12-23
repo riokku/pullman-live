@@ -108,7 +108,7 @@ import { WeatherEffects } from './weatherEffects';
 import { updateTreeWind } from './treeSway';
 import { ChimneySmoke, smokingShare } from './chimneySmoke';
 import { fillSurveyedTags } from './buildingSurvey';
-import { addSiteFixes, buildSiteFixes, bushesOffSpaces, lawnPaint, plantedIslands, siteAisles, siteCurbLines, SITE_FIXES, siteIslands, treesOntoIslands } from './siteFixes';
+import { addSiteFixes, buildSiteFixes, bushesOffSpaces, lawnPaint, plantedIslands, siteAisles, siteCurbLines, SITE_FIXES, siteIslands, treesOffNewRoofs, treesOntoIslands } from './siteFixes';
 import { buildBedGrass, plantLotBeds } from './lotBeds';
 import { busRouteFrom, onBusRoute } from './drive/busRun';
 import { DriveMode } from './drive/driveMode';
@@ -170,6 +170,8 @@ async function start(): Promise<void> {
   addSiteFixes(map);
   // The surveyed trees that would stand among the parked cars go onto the planted island beside them.
   treesOntoIslands(treeData.trees, map);
+  treesOffNewRoofs(treeData.trees);
+  treesOffNewRoofs(bushData.bushes);
   bushesOffSpaces(bushData.bushes, map);
   // Low shrubs and clumps of grass in the lots' bark beds, where the photos show them.
   const bedGrass = plantLotBeds(SITE_FIXES, bushData, treeData.trees);

@@ -31,6 +31,8 @@ export interface SiteFix {
   islands?: { p: FlatPoints; top?: 'grass' | 'bark' | 'concrete' }[];
   /** Curbs along a lot's edge where it meets the grass, as lines. */
   curbs?: FlatPoints[];
+  /** Outlines of parts built on since the map was drawn: the tree survey took their roofs for trees, so none grow there. */
+  newRoofs?: FlatPoints[];
 }
 
 /** An aisle as the parking lots read it: a line, its width, and marked as an aisle. */
@@ -119,6 +121,14 @@ export function treesOntoIslands(trees: number[], map: Pick<MapData, 'areas'>, f
     moved++;
   }
   return moved;
+}
+
+/** Takes away the "trees" the survey found on roofs newer than the map. Changes the list (five numbers a tree, x and z first). */
+export function treesOffNewRoofs(trees: number[], fixes: readonly SiteFix[] = SITE_FIXES): void {
+  const roofs = fixes.flatMap((f) => (f.newRoofs ?? []).map(closed));
+  for (let t = trees.length - 5; t >= 0; t -= 5) {
+    if (roofs.some((ring) => insideRing(trees[t], trees[t + 1], ring))) trees.splice(t, 5);
+  }
 }
 
 /** A test for whether a point is on a planted island: its trees are kept however small, as the photos show them. */
