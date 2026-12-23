@@ -115,7 +115,7 @@ export function realPieces(pieces: readonly PlayPiece[], playgrounds: readonly F
 /** Whether a bush the survey found there still has room: it's not on a park's paving, in its beds or basins, or in a structure (which the survey takes for a bush). */
 export function clearOfParks(parks: readonly Park[] = PARKS): (x: number, z: number, r: number) => boolean {
   const boxed = parks.map((park) => {
-    const rings = [...(park.over ?? []), ...(park.under ?? []), ...(park.beds ?? []), ...(park.basins ?? [])].map((a) => a.p);
+    const rings = [...(park.over ?? []), ...(park.under ?? []), ...(park.beds ?? []), ...(park.basins ?? [])].map((a) => a.p).concat(park.ponds ?? []);
     const lines = (park.hedges ?? []).map((h) => ({ p: h.p, half: h.w / 2 })), circles = [...(park.things ?? []).map((t) => ({ x: t.x, z: t.z, r: reachOf(t) })), ...(park.shrubs ?? [])];
     const all = [...rings.flat(), ...lines.flatMap((l) => l.p), ...circles.flatMap((c) => [c.x, c.z])];
     const xs = all.filter((_, i) => i % 2 === 0), zs = all.filter((_, i) => i % 2 === 1);
@@ -127,9 +127,9 @@ export function clearOfParks(parks: readonly Park[] = PARKS): (x: number, z: num
     && !b.circles.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + r)));
 }
 
-/** Whether a tree's trunk stands clear of the parks' basins, buildings and structures (the survey took some of them for trees). */
+/** Whether a tree's trunk stands clear of the parks' ponds, buildings and structures (the survey took some of them for trees). */
 export function trunkClearOfParks(x: number, z: number, parks: readonly Park[] = PARKS): boolean {
-  return parks.every((park) => !(park.basins ?? []).some((b) => insideRing(x, z, b.p))
+  return parks.every((park) => ![...(park.basins ?? []).map((b) => b.p), ...(park.ponds ?? [])].some((p) => insideRing(x, z, p))
     && !(park.things ?? []).some((t) => (t.ring ? insideRing(x, z, t.ring) : reachOf(t) >= 1 && Math.hypot(t.x - x, t.z - z) < reachOf(t) + 0.3)));
 }
 
@@ -161,7 +161,7 @@ export interface BuiltParks {
   setSeason: (season: Season, snow: boolean) => void;
 }
 
-/** Everything the parks add. `plants` (0 to 1) is how many of the flowers are drawn, for slower devices. */
+/** Everything these parks add. `plants` (0 to 1) is how many of the flowers are drawn, for slower devices. */
 export function buildParks(map: Pick<MapData, 'roads'>, terrain: Terrain, trunks: readonly { x: number; z: number }[], plants = 1, parks: readonly Park[] = PARKS): BuiltParks {
   const groundAt = (x: number, z: number) => terrain.heightAt(x, z);
   const laid = new THREE.Group(), standing = new THREE.Group();
@@ -176,6 +176,8 @@ export function buildParks(map: Pick<MapData, 'roads'>, terrain: Terrain, trunks
   const green = new THREE.MeshLambertMaterial({ vertexColors: true });
   leafyFinish(green);
   standing.add(new THREE.Mesh(hedgeGeometry(parks.flatMap((p) => p.hedges ?? []), groundAt), green), new THREE.Mesh(shrubMounds(parks.flatMap((p) => p.shrubs ?? []), groundAt), green));
+
+  for (const part of [...laid.children, ...standing.children]) if (part instanceof THREE.Mesh && !part.geometry.getAttribute('position').count) part.removeFromParent();
 
   const seasons: BuiltParks['setSeason'][] = [];
   for (const park of parks) {

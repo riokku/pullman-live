@@ -83,12 +83,12 @@ function spotsIn(bed: Bed, apart: number): [number, number][] {
 export function plantParkBed(bed: Bed, roads: readonly MapRoad[], trunks: readonly { x: number; z: number }[], share = 1): ParkFlower[] {
   const rand = seededRandom(hashString(`park bed ${bed.p[0]} ${bed.p[1]}`)), outline = [...bed.p, bed.p[0], bed.p[1]];
   const xs = bed.p.filter((_, i) => i % 2 === 0), zs = bed.p.filter((_, i) => i % 2 === 1);
-  const near = (x: number, z: number) => x > Math.min(...xs) - 2 && x < Math.max(...xs) + 2 && z > Math.min(...zs) - 2 && z < Math.max(...zs) + 2;
-  const walks = roads.filter((r) => r.k === 'path' && r.p.some((_, i) => i % 2 === 0 && fromBox(r.p, i, xs, zs)));
-  const stems = trunks.filter((t) => near(t.x, t.z));
+  const minX = Math.min(...xs) - 3, maxX = Math.max(...xs) + 3, minZ = Math.min(...zs) - 3, maxZ = Math.max(...zs) + 3;
+  const walks = roads.filter((r) => r.k === 'path' && r.p.some((_, i) => i % 2 === 0 && i + 3 < r.p.length && Math.max(r.p[i], r.p[i + 2]) > minX && Math.min(r.p[i], r.p[i + 2]) < maxX && Math.max(r.p[i + 1], r.p[i + 3]) > minZ && Math.min(r.p[i + 1], r.p[i + 3]) < maxZ));
+  const stems = trunks.filter((t) => t.x > minX && t.x < maxX && t.z > minZ && t.z < maxZ);
   // Drifts: each patch of the bed belongs to the nearest of a few scattered middles.
   const drifts = Array.from({ length: bed.plants.length === 1 ? 1 : Math.max(bed.plants.length, Math.round(bed.p.length / 2)) + bed.plants.length * 2 }, (_, k) => ({
-    x: Math.min(...xs) + rand() * (Math.max(...xs) - Math.min(...xs)), z: Math.min(...zs) + rand() * (Math.max(...zs) - Math.min(...zs)), kind: bed.plants[k % bed.plants.length],
+    x: minX + 3 + rand() * (maxX - minX - 6), z: minZ + 3 + rand() * (maxZ - minZ - 6), kind: bed.plants[k % bed.plants.length],
   }));
   const apart = Math.min(...bed.plants.map((k) => KINDS[k].apart)), flowers: ParkFlower[] = [];
   for (const [sx, sz] of spotsIn(bed, apart)) {
@@ -100,12 +100,6 @@ export function plantParkBed(bed: Bed, roads: readonly MapRoad[], trunks: readon
     flowers.push({ x, z, kind: drift.kind, size, turn, pick });
   }
   return flowers;
-}
-
-/** Whether a stretch of a walk comes near a bed's box. */
-function fromBox(p: FlatPoints, i: number, xs: number[], zs: number[]): boolean {
-  if (i + 3 >= p.length) return false;
-  return Math.max(p[i], p[i + 2]) > Math.min(...xs) - 3 && Math.min(p[i], p[i + 2]) < Math.max(...xs) + 3 && Math.max(p[i + 1], p[i + 3]) > Math.min(...zs) - 3 && Math.min(p[i + 1], p[i + 3]) < Math.max(...zs) + 3;
 }
 
 /** Whole plants are drawn within this far of the camera, plain tufts of their colour out to the next, and nothing past it (metres). */

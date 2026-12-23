@@ -110,7 +110,7 @@ import { ChimneySmoke, smokingShare } from './chimneySmoke';
 import { fillSurveyedTags } from './buildingSurvey';
 import { addSiteFixes, buildSiteFixes, bushesOffSpaces, lawnPaint, plantedIslands, siteAisles, siteCurbLines, SITE_FIXES, siteIslands, treesOntoIslands } from './siteFixes';
 import { buildBedGrass, plantLotBeds } from './lotBeds';
-import { buildParks, clearOfParks, fixParks, levelParkPonds, parkCircles, realPieces, trunkClearOfParks } from './parks';
+import { buildParks, clearOfParks, fixParks, levelParkPonds, parkCircles, PARKS, realPieces, trunkClearOfParks } from './parks';
 import { busRouteFrom, onBusRoute } from './drive/busRun';
 import { DriveMode } from './drive/driveMode';
 import { surfaceFor } from './drive/roadSurface';
@@ -528,16 +528,16 @@ async function start(): Promise<void> {
       playgrounds.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
       scene.add(playgrounds);
     },
-    () => {
-      // The parks' own paving, beds, hedges and structures: Reaney Park's bandstand, Lawson Gardens' pool and roses, and so on.
-      const parks = buildParks(map, terrain, fromSurvey(treeData.trees), QUALITY.parkPlants);
-      for (const part of [parks.laid, parks.standing]) part.traverse((o) => (o.receiveShadow = QUALITY.sunShadows));
-      parks.standing.traverse((o) => (o.castShadow = QUALITY.sunShadows && !(o instanceof THREE.InstancedMesh) && o.name !== 'park-basin-water'));
-      drive.furniture?.add(parkCircles());
-      lay(parks.laid);
-      scene.add(parks.standing);
-      seasons.watch(parks.setSeason);
-    },
+    // The parks' own paving, beds, hedges and structures, a park at a time: Reaney Park's bandstand, Lawson Gardens' pool and roses, and so on.
+    ...PARKS.map((park) => () => {
+      const { laid, standing, setSeason } = buildParks(map, terrain, fromSurvey(treeData.trees), QUALITY.parkPlants, [park]);
+      for (const part of [laid, standing]) part.traverse((o) => (o.receiveShadow = QUALITY.sunShadows));
+      standing.traverse((o) => (o.castShadow = QUALITY.sunShadows && !(o instanceof THREE.InstancedMesh) && o.name !== 'park-basin-water'));
+      drive.furniture?.add(parkCircles([park]));
+      lay(laid);
+      scene.add(standing);
+      seasons.watch(setSeason);
+    }),
     () => {
       // The outdoor swimming pools: water in a concrete deck, covered outside summer.
       const swimmingPools = buildSwimmingPools(pools, terrain, groundAt, renderer.capabilities.getMaxAnisotropy());

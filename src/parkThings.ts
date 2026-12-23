@@ -22,9 +22,10 @@ export interface Thing {
   x: number;
   z: number;
   heading?: number;
-  /** Colours, where the same thing comes in more than one: what's most of it, and its trim. */
+  /** Colours, where the same thing comes in more than one: what's most of it, its trim, and a play set's slides. */
   c?: string;
   c2?: string;
+  c3?: string;
   /** Its length (metres), where that varies. */
   len?: number;
   /** A building's outline on the map, its walls' height and its roof's rise. */
@@ -321,7 +322,7 @@ function playTower(part: Part, x: number, z: number, deck: number, posts: string
 }
 
 /** A big play fort: four towers in an L with roofs, panels, a bridge, a net, a ladder and slides. */
-function fort({ c = '#3f8a4c', c2 = '#c9a878' }: Thing): Part {
+function fort({ c = '#3f8a4c', c2 = '#c9a878', c3 = c }: Thing): Part {
   const part = new Part(), towers: [number, number, number, boolean][] = [[-2.6, 0, 1.5, true], [0.4, 0, 1.2, true], [2.0, 0, 1.2, false], [2.0, -2.4, 1.6, true]];
   for (const [x, z, deck, roofed] of towers) playTower(part, x, z, deck, c2, roofed ? c : null);
   for (const [x, z, w, d, y] of [[-3.35, 0, 0.07, 1.4, 1.5], [-2.6, -0.75, 1.4, 0.07, 1.5], [0.4, -0.75, 1.4, 0.07, 1.2], [2.75, -2.4, 0.07, 1.4, 1.6], [2, -3.15, 1.4, 0.07, 1.6]]) part.add(box(w, 0.72, d, x, y + 0.02, z), c2);
@@ -329,8 +330,8 @@ function fort({ c = '#3f8a4c', c2 = '#c9a878' }: Thing): Part {
   for (let k = 0; k < 6; k++) part.add(box(0.2, 0.06, 1.1, -1.72 + k * 0.27, 1.38 - Math.sin(((k + 0.5) / 6) * Math.PI) * 0.12 - k * 0.03, 0), '#8d7a63');
   for (const z of [-0.6, 0.6]) bar(part, [-1.85, 2.3, z], [-0.35, 2.05, z], 0.06, c);
   part.add(new THREE.BoxGeometry(1.1, 0.08, 1.05).rotateX(0.42).translate(2, 1.35, -1.2), '#8d7a63');
-  slide(part, -2.6, 0.75, 1.5, c);
-  slide(part, 0.4, 0.75, 1.2, c);
+  slide(part, -2.6, 0.75, 1.5, c3);
+  slide(part, 0.4, 0.75, 1.2, c3);
   // A climber of rungs up the outside.
   for (const z of [-0.4, 0.4]) bar(part, [3.7, 0, z], [2.75, 1.2, z], 0.07, c);
   for (let k = 1; k < 5; k++) bar(part, [3.7 - k * 0.19, k * 0.24, -0.4], [3.7 - k * 0.19, k * 0.24, 0.4], 0.05, c);
@@ -477,6 +478,13 @@ function pipeTable({ c = '#a83a30' }: Thing): Part {
   return part;
 }
 
+/** A low grassy island in a pond, `len` across. */
+function islet({ len = 9, c = '#7f8a4a' }: Thing): Part {
+  const part = new Part();
+  part.add(new THREE.SphereGeometry(len / 2, 18, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.16, 0.85).translate(0, -0.1, 0), c);
+  return part;
+}
+
 /** A boulder, squarish and a little sunk. */
 function boulder({ x, z, len = 0.9, c = '#8d877d' }: Thing): Part {
   const part = new Part(), stone = new THREE.DodecahedronGeometry(len / 2, 1), at = stone.getAttribute('position');
@@ -497,7 +505,7 @@ const THINGS = {
   guardChair: [guardChair, 2.6, 0.6], divingBoard: [divingBoard, 1.6, 0.5], pennants: [pennants, 2.2, 0], umbrellaTable: [umbrellaTable, 2.7, 1.2],
   stake: [stake, 0.4, 0.3], fort: [fort, 4, 3.4], archClimber: [archClimber, 4, 2.4], spinner: [spinner, 2.2, 0.5], pipeSwings: [pipeSwings, 3, 1.5],
   pavilion: [pavilion, 4, 0], wallSign: [wallSign, 1.4, 1.6],
-  discBasket: [discBasket, 1.8, 0.4], kiosk: [kiosk, 2.8, 0.9], zigzagShelter: [zigzagShelter, 4.6, 0], pipeTable: [pipeTable, 0.8, 1], boulder: [boulder, 0.8, 0.4],
+  islet: [islet, 1, 0], discBasket: [discBasket, 1.8, 0.4], kiosk: [kiosk, 2.8, 0.9], zigzagShelter: [zigzagShelter, 4.6, 0], pipeTable: [pipeTable, 0.8, 1], boulder: [boulder, 0.8, 0.4],
   bench: [ready(benchShape), 0, 0.8], table: [ready(() => tableShape(false)), 0, 1], purpleRider: [ready(() => riderShape('#7d4fa5')), 0, 0.6],
 } satisfies Record<string, [(t: Thing) => Part | THREE.BufferGeometry, number, number]>;
 export type ThingKind = keyof typeof THINGS;

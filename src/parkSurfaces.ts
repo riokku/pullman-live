@@ -20,7 +20,7 @@ const SURFACES = {
   bark: ['#79594a', 3],
   earth: ['#5d4433', 3],
   sand: ['#d9c096', 3],
-  clay: ['#c89b6d', 3],
+  clay: ['#c8ae90', 3],
   stones: ['#a39d92', 4],
   wetTan: ['#c4b28c', 0],
   wetRed: ['#b8685a', 0],
@@ -81,7 +81,7 @@ export function snowOnTops(material: THREE.Material, name: string, amount: numbe
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uParkSnow;')
       .replace('#include <color_fragment>', `#include <color_fragment>
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.99), uParkSnow * ${amount.toFixed(2)} * smoothstep(0.35, 0.8, abs(normalize(cross(dFdx(vStoryWorld), dFdy(vStoryWorld))).y)));`);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.99), uParkSnow * ${amount.toFixed(2)} * smoothstep(0.35, 0.8, normalize(cross(dFdx(vStoryWorld), dFdy(vStoryWorld))).y));`);
   });
 }
 
