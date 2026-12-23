@@ -24,6 +24,7 @@ import { buildSportsFields } from './sportsFields';
 import { buildWheatFields, paintWheat, setWheatSeason } from './wheatFields';
 import { buildLotCurbs } from './lotCurbs';
 import { buildParkingLots, type SpaceLine, spaceLines } from './parkingLots';
+import { SLANTED_ROWS } from './parkingSlants';
 import { forgetStreetStrips } from './ribbons';
 import { bridgeSpans, buildBridges, withRoadBridges } from './bridges';
 import { buildBridgePieces } from './bridgeKit';
@@ -480,7 +481,7 @@ async function start(): Promise<void> {
     },
     () => {
       // The parking lots, with white lines for the spaces along their aisles.
-      paintedSpaces = spaceLines(map, siteAisles(), siteIslands());
+      paintedSpaces = spaceLines(map, siteAisles(), siteIslands(), SLANTED_ROWS);
       const lots = buildParkingLots(map, terrain, renderer.capabilities.getMaxAnisotropy(), paintedSpaces);
       lots.add(buildLotCurbs(map, terrain, siteCurbLines()));
       lots.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
