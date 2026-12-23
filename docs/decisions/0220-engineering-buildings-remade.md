@@ -18,4 +18,4 @@ Remake them one at a time to their true shape. **Shape** comes from the OpenStre
 
 - Guesses, where no photo was found: Sloan Hall's north-west corner, its windows there and its back doors; the spacing of some of Dana Hall's back windows; every window on the laboratory wings and the back of the Electrical and Mechanical Engineering tower, and the wings' doors.
 - Trees stay where the map already had them, so one conifer stands in front of Sloan Hall's name board from some angles.
-- The Engineering Teaching and Research Laboratory, the Engineering Laboratory and Albrook are not remade yet.
+- The Engineering Teaching and Research Laboratory, the Engineering Laboratory and Albrook are remade in decision 0224.
