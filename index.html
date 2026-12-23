@@ -16,6 +16,18 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="A red bus climbing a road above Pullman at night, under a wooden sign reading Pullman Live" />
     <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      // For a few seconds after an update, the site's new code may not be everywhere yet: try again, up to three times.
+      addEventListener('error', function (event) {
+        var file = event.target;
+        if (!file || !(file.tagName === 'SCRIPT' || file.rel === 'stylesheet')) return;
+        var key = 'pullman-live:retries:' + (file.src || file.href), tries = 3;
+        try { var before = Number(sessionStorage.getItem(key)); sessionStorage.setItem(key, before + 1); tries = before; } catch (e) { /* No storage: don't risk reloading for ever. */ }
+        var status = document.getElementById('loading-text');
+        if (status) status.textContent = tries < 3 ? 'Trying again…' : "Couldn't load. Please try again in a minute.";
+        if (tries < 3) setTimeout(function () { location.reload(); }, 2000 * (tries + 1));
+      }, true);
+    </script>
     <link rel="stylesheet" href="/src/style.css" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
