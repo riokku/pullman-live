@@ -458,7 +458,7 @@ for j in range(13):
         c = FRONT.a + ax * s + ay * o
         if s > 137 or c.x > 43:
             continue
-        poly([(*(c + ax * u + ay * v), RZ + 0.4) for u, v in ((-0.8, 0.8), (-0.8, -0.8), (0.8, -0.8), (0.8, 0.8))][::-1], 'sky')
+        poly([(*(c + ax * u + ay * v), RZ + 0.2) for u, v in ((-0.8, 0.8), (-0.8, -0.8), (0.8, -0.8), (0.8, 0.8))], 'sky')
 B_ = Side(P[1], P[0])                    # along the front from west to east, so -o is into the roof
 
 
