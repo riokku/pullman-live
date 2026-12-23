@@ -6,8 +6,9 @@
 # 1 unit = 1 m. A script builds in its own square frame (u along the front, v back from it) and
 # gives the kit the frame's origin and turn, so nothing has to be worked out on the slant.
 #
-# Materials: MATS maps a key to (tile, linear colour) or (tile, colour, 'turn'). 'turn' lays the
-# tile on its side: the siding tile's boards then stand upright, as ribbed metal walls do.
+# Materials: MATS maps a key to (tile, linear colour) or (tile, colour, 'turn') or (tile, colour, 0.5).
+# 'turn' lays the tile on its side: the siding tile's boards then stand upright, as ribbed metal walls
+# do. A number shrinks the tile, for small block.
 import bpy, bmesh, sys, math, json, random
 from mathutils import Vector, noise, geometry
 from mathutils.bvhtree import BVHTree
@@ -162,6 +163,16 @@ class Kit:
         """Glass set into a wall behind bars. `cols` is a number of panes or the places of the bars between (metres from s0); `rows` lists the heights of the cross bars."""
         cuts = [(s1 - s0) * k / cols for k in range(1, cols)] if isinstance(cols, int) else list(cols)
         edges = [0.0, *cuts, s1 - s0]
+        levels = [z0, *rows, z1]
+        if (len(edges) - 1) * (len(levels) - 1) + 1 < 2 * len(edges) + len(rows) + 1:   # few panes: one sheet of frame with them laid on it
+            self.on(side, s0, s1, z0, z1, frame, out=-deep)
+            for a, b in zip(edges, edges[1:]):
+                mat = glass or self.lit()
+                for c, d in zip(levels, levels[1:]):
+                    self.on(side, s0 + a + (bar if a == 0 else bar / 2), s0 + b - (bar if b == edges[-1] else bar / 2),
+                            c + (bar if c == z0 else bar / 2), d - (bar if d == z1 else bar / 2), mat, out=-deep + 0.03)
+            self.reveal(side, s0, s1, z0, z1, deep, reveal)
+            return
         for a, b in zip(edges, edges[1:]):
             self.on(side, s0 + a, s0 + b, z0, z1, glass or self.lit(), out=-deep)
         for e in edges:
@@ -223,15 +234,16 @@ class Kit:
         bm.normal_update()
         along = Vector((self.c, self.s, 0))
         for f in bm.faces:
-            tile, _, *turned = self.mats[keys[f.material_index]]
+            tile, _, *how = self.mats[keys[f.material_index]]
             if tile not in TILE:
                 for l in f.loops: l[uvl].uv = (0.5, 0.5)
                 continue
-            tw, th = TILE[tile]
+            shrink = next((h for h in how if h != 'turn'), 1)
+            tw, th = (t * shrink for t in TILE[tile])
             n = f.normal
             tx = along if abs(n.z) > 0.9 else Z.cross(n).normalized()
             ty = n.cross(tx).normalized()
-            if turned: tx, ty = ty, tx
+            if 'turn' in how: tx, ty = ty, tx
             for l in f.loops:
                 l[uvl].uv = (l.vert.co.dot(tx) / tw, l.vert.co.dot(ty) / th)
         self._light(bm, keys, high)
@@ -254,7 +266,7 @@ class Kit:
             hits = 0
             for d in dirs:
                 w = t1 * d.x + t2 * d.y + n * d.z
-                if (w.z < -0.2 and low) or tree.ray_cast(p + n * 0.05, w, 6.0)[0] is not None: hits += 1
+                if (w.z < -0.2 and low) or tree.ray_cast(p + n * 0.25, w, 6.0)[0] is not None: hits += 1
             return 1 - hits / len(dirs)
 
         cache = {}
@@ -267,8 +279,8 @@ class Kit:
                     continue
                 p = l.vert.co
                 key = (l.vert.index, tuple(round(x, 2) for x in f.normal), tuple(round(x) for x in middle))
-                if key not in cache:   # looked from a little inside the face, so a corner shared with another wall isn't all shade
-                    cache[key] = open_sky(p.lerp(middle, min(0.5, 0.3 / max((middle - p).length, 0.01))), f.normal)
+                if key not in cache:   # looked from a little inside the face and off it, so a thin trim or a corner shared with another wall isn't all shade
+                    cache[key] = open_sky(p.lerp(middle, min(0.5, 0.6 / max((middle - p).length, 0.01))), f.normal)
                 ao, above = cache[key], p.z - self.ground(p.x, p.y)
                 h = min(max(above / high, 0), 1)
                 s = h * h * (3 - 2 * h)
