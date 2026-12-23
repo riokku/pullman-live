@@ -29,6 +29,9 @@ import { DriftPops, exhaustRate, SpeedStreaks, tailpipe } from './exhaust';
 import { Riders } from './riders';
 import type { Seats } from '../carKit';
 import { carFinish } from '../trafficCars';
+import { lightAfterDark } from '../transit/busLights';
+import { SIGN } from '../transit/busModel';
+import { routeSign, wearWrap, type Painting } from '../transit/busWrap';
 import { roadTopsOf, type RoadTops } from './roadTops';
 import { settleOnWheels, STILL_WHEELS, takeWheels, turnWheels, type Contact, type Wheel, type WheelTurn } from './wheels';
 import { CarDamage, smokiness, type Hurt } from './damage';
@@ -408,6 +411,12 @@ export class DriveMode {
   private readonly modeButtons: HTMLButtonElement[];
   /** The bus route to drive (set before driving starts), or none if the timetable hasn't got it. */
   busRoute: BusRoute | null = null;
+  /** The painting the bus you drive wears, once it's painted (see `busWrap.ts`), and the material and sign made from it. */
+  busPainting: Promise<Painting> | null = null;
+  /** Called with the bus's material once it's made, so it can catch the lamplight. */
+  onNewPaint: ((paint: THREE.MeshLambertMaterial) => void) | null = null;
+  private busPaint: THREE.MeshLambertMaterial | null = null;
+  private busSign: THREE.Object3D | null = null;
   /** The bus trip under way, if that's the game, with the best score so far and the marks on the road. */
   private run: BusRun | null = null;
   private bestRun: BestRun | null = null;
@@ -1343,12 +1352,30 @@ export class DriveMode {
    */
   private showModel(kind: CarKind): void {
     if (this.modelShown) return;
-    loadCarModel(kind).then((model) => {
+    Promise.all([loadCarModel(kind), kind === 'bus' ? this.paintBus() : null]).then(([model]) => {
       if (!model) return;
       if (this.carInfo.kind !== kind || this.modelShown) { model.dispose(); return; }
       this.modelShown = true;
       this.useShape(model);
     }).catch((err: unknown) => console.error('The car model could not load; keeping the simple shape', err));
+  }
+
+  /** Makes the bus's material, in the town buses' cougar painting with its windows lit after dark, and its route's sign. */
+  private async paintBus(): Promise<void> {
+    if (this.busPaint) return;
+    if (!this.busPainting) throw new Error('No painting for the bus');
+    const painting = await this.busPainting;
+    const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+    // (The latest change is painted first: the picture, then the brush strokes over it.)
+    lightAfterDark(material);
+    carFinish(material);
+    wearWrap(material, painting, true, true);
+    this.onNewPaint?.(material);
+    this.busPaint = material;
+    // The sign is made for a bus facing north: turned round, as this one faces +z.
+    this.busSign = new THREE.Group().add(routeSign(this.busRoute?.name.replace(/ Route$/, '') ?? 'Pullman', SIGN));
+    this.busSign.rotation.y = Math.PI;
+    this.mesh.add(this.busSign);
   }
 
   /**
@@ -1363,6 +1390,9 @@ export class DriveMode {
     if (body !== shape) shape.dispose();
     this.mesh.geometry.dispose();
     this.mesh.geometry = body;
+    const painted = !!body.getAttribute('film') && this.busPaint;
+    this.mesh.material = [painted || this.paint, this.glass];
+    if (this.busSign) this.busSign.visible = !!painted;
     // The glass comes last in the model: drawn with the see-through material.
     const glassFrom = glassStart(body);
     body.clearGroups();

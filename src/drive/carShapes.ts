@@ -96,7 +96,7 @@ const TAXI: Body = { colour: '#f2b632', w: 2.05, l: 5, bodyH: 0.8, lift: 0.3, ca
 const HATCHBACK: Body = { colour: '#2a9d8f', w: 1.85, l: 3.8, bodyH: 0.72, lift: 0.28, cabin: [1.65, 0.72, 2.2, -0.45], wheel: 0.34, axle: 1.2 };
 const PICKUP: Body = { colour: '#b8402f', w: 2.15, l: 5.5, bodyH: 0.9, lift: 0.45, cabin: [1.95, 0.8, 1.9, 0.75], wheel: 0.46, axle: 1.8 };
 const TRACTOR_RED = '#c8372d';
-/** The bus you drive is the crimson of the town's buses, without their painting (decision 0204). */
+/** The stand-in for the bus you drive, and the chips that fly off it, are the crimson of its painting (`transit/busWrap.ts`). */
 export const BUS_RED = CRIMSON;
 
 const SHAPES: Record<CarKind, () => THREE.BufferGeometry[]> = {

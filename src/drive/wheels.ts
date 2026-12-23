@@ -213,12 +213,12 @@ export function settleOnWheels(groundAt: (x: number, z: number) => number, x: nu
   return { height, pitch: -Math.atan(slopeAlong), roll: Math.atan(slopeAcross), springs };
 }
 
-/** The triangles `tris` of `from`, moved so `centre` is the origin, facing the way they did, with their colours (and their `give`, for the body). */
+/** The triangles `tris` of `from`, moved so `centre` is the origin, facing the way they did, with their colours (and everything else they carry, for the body). */
 function pick(from: THREE.BufferGeometry, tris: number[], centre: THREE.Vector3, keepGive: boolean): THREE.BufferGeometry {
   const out = new THREE.BufferGeometry();
-  for (const name of ['position', 'normal', 'color', 'give', 'glass'] as const) {
+  for (const name of ['position', 'normal', 'color', 'give', 'glass', 'wrapAt', 'film', 'glow'] as const) {
     const attribute = from.getAttribute(name);
-    if (!attribute || ((name === 'give' || name === 'glass') && !keepGive)) continue;
+    if (!attribute || (!keepGive && !['position', 'normal', 'color'].includes(name))) continue;
     const size = attribute.itemSize;
     const values = new Float32Array(tris.length * 3 * size);
     tris.forEach((t, i) => {
