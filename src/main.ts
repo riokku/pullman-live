@@ -23,6 +23,7 @@ import { buildRailTracks } from './railTracks';
 import { buildSportsFields } from './sportsFields';
 import { buildWheatFields, paintWheat, setWheatSeason } from './wheatFields';
 import { buildLotCurbs } from './lotCurbs';
+import { bedBushes, buildLotBeds, planLotBeds } from './lotBeds';
 import { buildParkingLots } from './parkingLots';
 import { forgetStreetStrips } from './ribbons';
 import { bridgeSpans, buildBridges, withRoadBridges } from './bridges';
@@ -267,8 +268,10 @@ async function start(): Promise<void> {
   // The gates, bollards and barriers OpenStreetMap marks on roads and paths, across the way they're on.
   const gates = buildGatesAndBollards(map, groundAt);
   const clearOfGates = clearOfBarriers(gates.circles);
-  const bushes = plantBushes(bushSpots(bushData, (x, z) => terrain.heightAt(x, z))
-    .filter((b) => !inPlayground(b.x, b.z) && !onPoolDeck(b.x, b.z) && clearOfHydrantsAndBoxes(b.x, b.z, b.radius) && clearOfGates(b.x, b.z, b.radius) && !inDogPark(b.x, b.z, map.dogParks ?? []) && [...fountainSpots, ...picnicSpots, ...dogParkAndBenchSpots].every((f) => Math.hypot(f.x - b.x, f.z - b.z) > f.r + b.radius + 0.3) && clearOfArt(b.x, b.z, b.radius)), ground, QUALITY.bushes, QUALITY.foliage);
+  // The curbed beds round the trees in the parking lots (those drawn: some small ones are left out), their bushes planted with the rest.
+  const lotBeds = planLotBeds(map, forest.kinds.flatMap((kind) => kind.spots));
+  const bushes = plantBushes([...bushSpots(bushData, (x, z) => terrain.heightAt(x, z))
+    .filter((b) => !inPlayground(b.x, b.z) && !onPoolDeck(b.x, b.z) && clearOfHydrantsAndBoxes(b.x, b.z, b.radius) && clearOfGates(b.x, b.z, b.radius) && !inDogPark(b.x, b.z, map.dogParks ?? []) && [...fountainSpots, ...picnicSpots, ...dogParkAndBenchSpots].every((f) => Math.hypot(f.x - b.x, f.z - b.z) > f.r + b.radius + 0.3) && clearOfArt(b.x, b.z, b.radius)), ...bedBushes(lotBeds, groundAt)], ground, QUALITY.bushes, QUALITY.foliage);
   // The willow brush by the water gets its leaves near the camera along with the bushes.
   bushes.foliage.cover(water.brush.crowns, water.brushSprays.shape, water.brushSprays.material, true);
   scene.add(bushes.group, bushes.foliage.group);
@@ -471,7 +474,7 @@ async function start(): Promise<void> {
     () => {
       // The parking lots, with white lines for the spaces along their aisles.
       const lots = buildParkingLots(map, terrain, renderer.capabilities.getMaxAnisotropy(), siteAisles());
-      lots.add(buildLotCurbs(map, terrain, siteCurbLines()));
+      lots.add(buildLotCurbs(map, terrain, siteCurbLines()), buildLotBeds(lotBeds, groundAt));
       lots.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
       lay(lots);
       // The curbed islands in the shops' lots and the curbs along their edges, traced by hand.
