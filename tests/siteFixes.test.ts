@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { MapArea, MapBuilding, MapData, MapRoad } from '../src/data';
 import { insideRing, spaceLines } from '../src/parkingLots';
@@ -29,6 +30,42 @@ describe('the hand-traced fixes round the shops', () => {
     for (const fix of SITE_FIXES) {
       for (const lot of fix.paved ?? []) {
         for (const v of lot.p) expect(Math.abs(v)).toBeLessThan(3000);
+      }
+    }
+  });
+
+  it('trace islands that keep off the streets, never cross themselves and all run the same way round', () => {
+    const map = JSON.parse(readFileSync(new URL('../public/data/map.json', import.meta.url), 'utf8')) as MapData;
+    const side = (p: readonly number[], a: number, b: number, c: number) => Math.sign((p[b] - p[a]) * (p[c + 1] - p[a + 1]) - (p[b + 1] - p[a + 1]) * (p[c] - p[a]));
+    // The big lots, traced point by point: the shops' own small islands came first, by other means.
+    const lots = SITE_FIXES.filter((f) => /\blots?\b/i.test(f.name) && (f.islands?.length ?? 0) >= 8);
+    expect(lots.length).toBeGreaterThanOrEqual(6);
+    for (const { name, islands = [] } of lots) {
+      for (const { p } of islands) {
+        const at = `${name}, island at ${p[0]}, ${p[1]}`;
+        const n = p.length;
+        let area = 0;
+        for (let i = 0; i < n; i += 2) area += p[i] * p[(i + 3) % n] - p[(i + 2) % n] * p[i + 1];
+        expect(area, at).toBeGreaterThan(0);
+        for (let i = 0; i < n; i += 2) {
+          for (let j = i + 4; j < n; j += 2) {
+            const i2 = (i + 2) % n, j2 = (j + 2) % n;
+            if (j2 === i) continue;
+            expect(side(p, i, i2, j) * side(p, i, i2, j2) < 0 && side(p, j, j2, i) * side(p, j, j2, i2) < 0, at).toBe(false);
+          }
+        }
+        for (const road of map.roads) {
+          if (road.k === 'path') continue;
+          for (let r = 2; r < road.p.length; r += 2) {
+            const [ax, az, bx, bz] = road.p.slice(r - 2, r + 2);
+            if (Math.min(ax, bx) > p[0] + 90 || Math.max(ax, bx) < p[0] - 90 || Math.min(az, bz) > p[1] + 90 || Math.max(az, bz) < p[1] - 90) continue;
+            for (let i = 0; i < n; i += 2) {
+              const t = Math.max(0, Math.min(1, ((p[i] - ax) * (bx - ax) + (p[i + 1] - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2 || 1)));
+              const clear = Math.hypot(p[i] - ax - t * (bx - ax), p[i + 1] - az - t * (bz - az)) - road.w / 2;
+              if (clear < 0) expect.fail(`${at} stands ${-clear} m into a street`);
+            }
+          }
+        }
       }
     }
   });
