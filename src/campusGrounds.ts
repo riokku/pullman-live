@@ -31,6 +31,8 @@ export interface CampusGrounds {
   /** Lamp posts with an acorn globe, as x, z pairs; those in `bannered` have two crimson banners across the way `turn` runs. */
   lamps?: FlatPoints;
   bannered?: { p: FlatPoints; turn: number };
+  /** Taller, plain pale poles with a flat lamp on top, as x, z pairs. */
+  poles?: FlatPoints;
   /** Backless benches: a pale slab on two dark legs, its length running along `turn` (degrees clockwise from east). */
   benches?: { x: number; z: number; turn: number }[];
   /** Litter bins, as x, z pairs. */
@@ -182,6 +184,18 @@ export function campusLampShape(): THREE.BufferGeometry {
   return part.finish(LAMP_TALL);
 }
 
+/** The middle of a tall pole's lamp, over the paving (metres). */
+const POLE_LAMP = 7.1;
+
+/** A tall pole: a short concrete foot, a slim pale post and a flat round lamp head. */
+export function campusPoleShape(): THREE.BufferGeometry {
+  const part = new Part();
+  part.add(new THREE.CylinderGeometry(0.25, 0.27, 0.5, 12).translate(0, 0.25, 0), FOOT);
+  part.add(new THREE.CylinderGeometry(0.055, 0.1, 6.6, 8).translate(0, 3.8, 0), '#c3c7c8');
+  part.add(new THREE.CylinderGeometry(0.34, 0.26, 0.12, 14).translate(0, POLE_LAMP + 0.12, 0), '#aeb3b5');
+  return part.finish(7.4);
+}
+
 /** Two plain banners, crimson with a grey foot, one out each side of the post along x. */
 export function campusBannerShape(): THREE.BufferGeometry {
   const part = new Part();
@@ -222,7 +236,7 @@ export function boulderShape(): THREE.BufferGeometry {
 export function campusCircles(places: readonly CampusGrounds[]): Circle[] {
   const pairs = (p: FlatPoints = [], r: number) => Array.from({ length: p.length / 2 }, (_, i) => ({ x: p[i * 2], z: p[i * 2 + 1], r }));
   return places.flatMap((g) => [
-    ...pairs(g.lamps, 0.36), ...pairs(g.bannered?.p, 0.36), ...pairs(g.bins, 0.32),
+    ...pairs(g.lamps, 0.36), ...pairs(g.bannered?.p, 0.36), ...pairs(g.poles, 0.28), ...pairs(g.bins, 0.32),
     ...(g.seatWalls ?? []).flatMap((s) => pairs(densify(s.p, 0.5), (s.w ?? SEAT_WIDTH) / 2 + 0.05)),
     ...(g.benches ?? []).flatMap(({ x, z, turn }) => [-0.55, 0, 0.55].map((t) => ({ x: x + Math.cos(turn * DEGREE) * t, z: z + Math.sin(turn * DEGREE) * t, r: 0.32 }))),
     ...(g.boulders ?? []).map(({ x, z, size }) => ({ x, z, r: size * 0.38 })),
@@ -233,10 +247,8 @@ const DEGREE = Math.PI / 180;
 
 /** Every lamp's globe, for its glow and its pool of light after dark. */
 export function campusGlobes(places: readonly CampusGrounds[], groundAt: GroundAt): THREE.Vector3[] {
-  return places.flatMap((g) => [...(g.lamps ?? []), ...(g.bannered?.p ?? [])]).reduce<THREE.Vector3[]>((out, v, i, all) => {
-    if (i % 2) out.push(new THREE.Vector3(all[i - 1], groundAt(all[i - 1], v) + PAVED + ACORN_HEIGHT, v));
-    return out;
-  }, []);
+  const over = (p: FlatPoints = [], up: number) => Array.from({ length: p.length / 2 }, (_, i) => new THREE.Vector3(p[i * 2], groundAt(p[i * 2], p[i * 2 + 1]) + PAVED + up, p[i * 2 + 1]));
+  return places.flatMap((g) => [...over(g.lamps, ACORN_HEIGHT), ...over(g.bannered?.p, ACORN_HEIGHT), ...over(g.poles, POLE_LAMP)]);
 }
 
 /** The surveyed tree nearest a traced one moves to it if it's this near (metres); otherwise a young one is planted. */
@@ -314,9 +326,12 @@ export function buildCampusGrounds(places: readonly CampusGrounds[], groundAt: G
   const glass = new THREE.MeshLambertMaterial({ color: '#f6f2e6' });
   glowsAtNight(glass);
   const globes = put('campus-globes', new THREE.SphereGeometry(0.25, 12, 8).scale(1, 1.2, 1).translate(0, ACORN_HEIGHT, 0), glass, lamps);
+  const poles = places.flatMap((g) => pairs(g.poles));
+  put('campus-poles', campusPoleShape(), painted, poles);
+  const lens = put('campus-pole-lamps', new THREE.CylinderGeometry(0.24, 0.24, 0.08, 12).translate(0, POLE_LAMP, 0), glass, poles);
   put('campus-benches', slabBenchShape(), painted, places.flatMap((g) => (g.benches ?? []).map((b) => [b.x, b.z, b.turn] as const)));
   put('campus-bins', binShape(), painted, places.flatMap((g) => pairs(g.bins)));
   put('campus-boulders', boulderShape(), splitStone(), places.flatMap((g) => (g.boulders ?? []).map((b) => [b.x, b.z, b.turn, b.size] as const)));
-  group.traverse((o) => { o.castShadow = o !== globes; o.receiveShadow = true; });
+  group.traverse((o) => { o.castShadow = o !== globes && o !== lens; o.receiveShadow = true; });
   return group;
 }

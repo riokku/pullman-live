@@ -16,4 +16,5 @@ Glenn Terrell Friendship Mall is about 20 m wide and paved from wall to wall. Th
 ## Consequences
 
 - To add a place, add a file. `tests/campusGrounds.test.ts` checks that outlines don't cross themselves or a street, and that nothing stands inside a building.
-- Guesses, where the photos were in shade: the mall's edge along College Hall, and the beds in front of Wilson-Short Hall.
+- Not drawn yet: the bollards on Library Road Mall, and the steps down to the lawn south-west of Thompson Hall, whose exact place the photos didn't settle.
+- Guesses, where the photos were in shade: the mall's edge along College Hall, and the beds in front of Wilson-Short Hall. The lamps round Bryan and Thompson halls stand only roughly where the photos show them.

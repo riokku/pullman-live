@@ -111,7 +111,7 @@ describe('the traced campus places', () => {
   it('stand their lamps, benches, bins, trees and walls outside the buildings', () => {
     const inside: string[] = [];
     for (const { name, campus } of places) {
-      const g = campus!, spots = [...corners([...(g.lamps ?? []), ...(g.bannered?.p ?? []), ...(g.bins ?? []), ...(g.trees?.p ?? [])]), ...[...(g.benches ?? []), ...(g.boulders ?? [])].map(({ x, z }) => [x, z]), ...(g.seatWalls ?? []).flatMap((s) => corners(s.p))];
+      const g = campus!, spots = [...corners([...(g.lamps ?? []), ...(g.bannered?.p ?? []), ...(g.poles ?? []), ...(g.bins ?? []), ...(g.trees?.p ?? [])]), ...[...(g.benches ?? []), ...(g.boulders ?? [])].map(({ x, z }) => [x, z]), ...(g.seatWalls ?? []).flatMap((s) => corners(s.p))];
       for (const [x, z] of spots) if (map.buildings.some((b) => insideRing(x, z, b.p))) inside.push(`${name}: ${x}, ${z}`);
     }
     expect(inside).toEqual([]);
@@ -123,7 +123,7 @@ describe('the traced campus places', () => {
       const at = (o as { geometry?: { getAttribute(name: string): { array: ArrayLike<number> } } }).geometry?.getAttribute('position');
       if (at) expect(Array.from(at.array).every(Number.isFinite), o.name).toBe(true);
     });
-    const lamps = campusPlaces().reduce((n, g) => n + ((g.lamps?.length ?? 0) + (g.bannered?.p.length ?? 0)) / 2, 0);
+    const lamps = campusPlaces().reduce((n, g) => n + ((g.lamps?.length ?? 0) + (g.bannered?.p.length ?? 0) + (g.poles?.length ?? 0)) / 2, 0);
     expect(campusGlobes(campusPlaces(), () => 5)).toHaveLength(lamps);
     expect(campusCircles(campusPlaces()).length).toBeGreaterThan(lamps);
   });
