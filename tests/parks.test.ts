@@ -100,6 +100,8 @@ describe('the parks', () => {
       for (const { k, at } of park.without?.areas ?? []) expect(map.areas.some((a) => a.k === k && insideRing(at[0], at[1], a.p)), `${park.name} ${k} ${at}`).toBe(true);
       for (const [x, z] of [...(park.without?.walks ?? []), ...(park.resurfaced ?? []).map((r) => r.at)]) expect(map.roads.filter((r) => r.k === 'path' && has(r.p, x, z)), `${park.name} walk ${x},${z}`).not.toHaveLength(0);
       for (const [x, z] of park.regrassed ?? []) expect(map.areas.some((a) => a.k === 'pitch' && insideRing(x, z, a.p)), `${park.name} pitch ${x},${z}`).toBe(true);
+      for (const at of park.without?.playgrounds ?? []) expect((map.playgrounds ?? []).some((p) => insideRing(at[0], at[1], p)), `${park.name} playground ${at}`).toBe(true);
+      for (const [x, z] of park.paved ?? []) expect(map.areas.some((a) => a.k === 'parking' && insideRing(x, z, a.p)), `${park.name} lot ${x},${z}`).toBe(true);
       for (const { at } of park.playgrounds ?? []) expect((map.playgrounds ?? []).some((p) => insideRing(at[0], at[1], p)), `${park.name} playground ${at}`).toBe(true);
     }
   });

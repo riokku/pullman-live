@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { FlatPoints } from './data';
 import { Part } from './drive/streetKit';
 import { bar, darker, IRON, playTower, post, slide } from './parkPieces';
 import type { Thing } from './parkThings';
@@ -70,5 +71,175 @@ export function deckFort({ c = '#dccb9d', c2 = '#2f5a48', c3 = '#a5303a' }: Thin
   part.add(new THREE.ExtrudeGeometry(hatch, { depth: 0.09, bevelEnabled: false, curveSegments: 8 }).translate(0, 0.1, 0.72), c);
   for (const z of [-0.35, 0.35]) { bar(part, [3.1, 0, z], [2.9, 1.5, z], 0.07, c3); bar(part, [2.9, 1.5, z], [2.35, 2.2, z], 0.07, c3); }
   for (let k = 1; k < 6; k++) bar(part, [3.1 - k * 0.033, k * 0.25, -0.35], [3.1 - k * 0.033, k * 0.25, 0.35], 0.05, c3);
+  return part;
+}
+
+/** A run of railing `len` long (along x) and `h` high: posts, two rails and thin bars. */
+export function railing({ len = 2, h = 1.1, c = '#26282b' }: Thing): Part {
+  const part = new Part(), half = len / 2, bars = Math.round(len / 0.16);
+  for (const x of [-half, half]) post(part, x, 0, -0.3, h + 0.05, 0.07, c, false);
+  for (const y of [0.1, h - 0.06]) part.add(box(len, 0.05, 0.05, 0, y, 0), c);
+  for (let k = 1; k < bars; k++) bar(part, [-half + k * 0.16, 0.1, 0], [-half + k * 0.16, h - 0.03, 0], 0.02, c, false);
+  return part;
+}
+
+/** Railings along a line, in runs short enough to follow the ground. */
+export function railingsAlong(p: FlatPoints, look: Pick<Thing, 'h' | 'c'> = {}): Thing[] {
+  const out: Thing[] = [];
+  for (let i = 0; i + 3 < p.length; i += 2) {
+    const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1], length = Math.hypot(dx, dz), runs = Math.ceil(length / 3);
+    for (let k = 0; k < runs; k++) out.push({ kind: 'railing', x: p[i] + (dx * (k + 0.5)) / runs, z: p[i + 1] + (dz * (k + 0.5)) / runs, heading: Math.atan2(-dz, dx), len: length / runs, ...look });
+  }
+  return out;
+}
+
+/** A sloping walkway from (x0, z0) up or down to (x1, z1), with a rail and bars each side. */
+function ramp(part: Part, [x0, y0, z0]: number[], [x1, y1, z1]: number[], wide: number, floor: string, rail: string): void {
+  const length = Math.hypot(x1 - x0, y1 - y0, z1 - z0), flat = Math.hypot(x1 - x0, z1 - z0), nx = (-(z1 - z0) / flat) * (wide / 2), nz = ((x1 - x0) / flat) * (wide / 2);
+  part.add(new THREE.BoxGeometry(length, 0.1, wide).rotateZ(Math.asin((y1 - y0) / length)).rotateY(Math.atan2(-(z1 - z0), x1 - x0)).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), floor);
+  for (const s of [-1, 1]) {
+    const at = (t: number, up: number) => [x0 + (x1 - x0) * t + nx * s, y0 + (y1 - y0) * t + up, z0 + (z1 - z0) * t + nz * s];
+    for (const up of [0.2, 0.9]) bar(part, at(0, up), at(1, up), 0.06, rail);
+    const posts = Math.max(1, Math.round(flat / 1.6)), bars = Math.round(flat / 0.3);
+    for (let k = 0; k <= posts; k++) { const [x, y, z] = at(k / posts, 0); post(part, x, z, 0, y + 1, 0.1, '#5a3d2c'); }
+    for (let k = 1; k < bars; k++) bar(part, at(k / bars, 0.2), at(k / bars, 0.9), 0.025, rail, false);
+  }
+}
+
+/** A wall panel facing +z, `wide` across, with an arched doorway or a square window cut in it. */
+function cabinPanel(part: Part, x: number, y: number, z: number, wide: number, door: boolean, c: string, trim: string): void {
+  const h = 1.25, s = new THREE.Shape([[-wide / 2, 0], [wide / 2, 0], [wide / 2, h], [-wide / 2, h]].map(([a, b]) => new THREE.Vector2(a, b))), hole = new THREE.Path();
+  if (door) hole.moveTo(-0.32, 0.06).lineTo(0.32, 0.06).lineTo(0.32, 0.72).absarc(0, 0.72, 0.32, 0, Math.PI).lineTo(-0.32, 0.06);
+  else hole.moveTo(-0.24, 0.5).lineTo(0.24, 0.5).lineTo(0.24, 0.98).lineTo(-0.24, 0.98).lineTo(-0.24, 0.5);
+  s.holes.push(hole);
+  part.add(new THREE.ExtrudeGeometry(s, { depth: 0.08, bevelEnabled: false, curveSegments: 5 }).translate(x, y, z), c);
+  if (!door) { part.add(box(0.05, 0.48, 0.05, x, y + 0.5, z + 0.05), trim); part.add(box(0.48, 0.05, 0.05, x, y + 0.72, z + 0.05), trim); }
+  for (const dy of [0, h - 0.08]) part.add(box(wide, 0.08, 0.14, x, y + dy, z + 0.04), trim);
+}
+
+/** Mary's Park's forest play set: little log cabins on brown posts topped with green fir trees, stone steps in front (+z), a green tube slide at the left, and a long railed ramp from the right. */
+export function forestFort({ c = '#dcb983', c2 = '#5a3d2c', c3 = '#2f7d58' }: Thing): Part {
+  const part = new Part(), deck = 1.15, green = '#2f6b52';
+  const tree = (x: number, z: number, top: number) => {
+    post(part, x, z, 0, top, 0.14, c2);
+    for (const [k, r] of [[0, 0.55], [1, 0.43], [2, 0.3]]) part.add(new THREE.ConeGeometry(r, 0.72, 6).rotateY(k * 0.5 + x).translate(x, top + 0.1 + k * 0.42, z), k % 2 ? green : darker(green));
+  };
+  const cabins: [number, number][] = [[-2.6, 0], [-0.4, 0.3], [1.9, -0.4]];
+  for (const [k, [x, z]] of cabins.entries()) {
+    part.add(box(2, 0.1, 1.9, x, deck - 0.1, z), '#6d625a');
+    for (const dx of [-0.95, 0.95]) for (const dz of [-0.9, 0.9]) {
+      const tall = 3.1 + (((k * 5 + (dx > 0 ? 2 : 0) + (dz > 0 ? 1 : 0)) * 7) % 5) * 0.3;
+      if (dz < 0 || dx * (k - 1) >= 0) tree(x + dx, z + dz, tall); else post(part, x + dx, z + dz, 0, deck + 1.3, 0.14, c2);
+    }
+    cabinPanel(part, x, deck, z + 0.86, 1.75, k === 1, c, c2);
+    cabinPanel(part, x, deck, z - 0.94, 1.75, k === 2, c, c2);
+    if (k !== 1) for (const side of [-1, 1]) part.add(new THREE.BoxGeometry(2.2, 0.08, 1.15).rotateX(side * 0.5).translate(x, deck + 1.85, z + side * 0.5), side > 0 ? '#7a4e36' : '#6b432e');
+  }
+  // A cabin to play in at ground level, and the stone steps.
+  cabinPanel(part, 1.6, 0, 1.6, 1.5, false, c, c2);
+  for (let k = 0; k < 5; k++) part.add(new THREE.DodecahedronGeometry(0.42, 0).scale(1.7, 0.55, 0.8).rotateY(k * 1.3).translate(-0.4, 0.1 + k * 0.23, 2.7 - k * 0.32), k % 2 ? '#c9cac8' : '#dcdcd8');
+  // The tube slide, winding down from the left cabin.
+  const winding = new THREE.CatmullRomCurve3([[-3.6, 1.6, 0], [-4.4, 1.45, 0.2], [-4.9, 1.15, 1], [-4.4, 0.85, 1.8], [-3.6, 0.6, 2], [-3.1, 0.4, 2.7]].map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+  part.add(new THREE.TubeGeometry(winding, 18, 0.4, 8), c3);
+  // The ramp: out from the right cabin, then back towards the front.
+  part.add(box(1.7, 0.1, 1.6, 7.3, 0.62, 0.3), '#6d625a');
+  ramp(part, [2.9, deck - 0.05, -0.4], [6.5, 0.68, -0.4], 1.3, '#6d625a', c3);
+  ramp(part, [7.3, 0.66, 1.1], [7, 0.05, 5.2], 1.3, '#6d625a', c3);
+  // A tunnel to crawl through beside it.
+  part.add(new THREE.CylinderGeometry(0.5, 0.5, 1.7, 12, 1, true).rotateZ(Math.PI / 2).translate(4.9, 0.6, 1.4), '#c98d68');
+  return part;
+}
+
+/** Mary's Park's play train, engine at the right (+x), seen from its +z side: blue engine and cab, coal car, green carriage and red caboose, joined by a railed deck behind with a ramp down. */
+export function trainFort(): Part {
+  const part = new Part(), black = '#26282b', blue = '#2456b0', yellow = '#ecc23a', orange = '#dd6a2c', red = '#c0303a', green = '#2c6b52', deck = 0.95;
+  const wheel = (x: number, r: number, c: string) => {
+    part.add(new THREE.CylinderGeometry(r, r, 0.09, 14).rotateX(Math.PI / 2).translate(x, r, 0.92), c);
+    part.add(new THREE.CylinderGeometry(r * 0.3, r * 0.3, 0.13, 8).rotateX(Math.PI / 2).translate(x, r, 0.92), '#8f979d');
+  };
+  /** One car's side: a panel with arched windows in frames of `trim`, over wheels. */
+  const car = (x: number, wide: number, high: number, c: string, trim: string, windows: number) => {
+    part.add(box(wide, high, 0.1, x, 0.42, 0.8), c);
+    part.add(box(wide + 0.06, 0.2, 0.16, x, 0.52, 0.8), '#e8e6dd');
+    for (let k = 0; k < windows; k++) {
+      const wx = x - wide / 2 + ((k + 0.5) * wide) / windows, y = 0.42 + high - 0.72;
+      part.add(box(0.36, 0.42, 0.14, wx, y, 0.8), trim);
+      part.add(new THREE.CylinderGeometry(0.18, 0.18, 0.14, 10).rotateX(Math.PI / 2).translate(wx, y + 0.42, 0.8), trim);
+      part.add(box(0.22, 0.34, 0.16, wx, y + 0.06, 0.8), '#3a3f44');
+    }
+    for (const dx of [-wide * 0.3, wide * 0.3]) wheel(x + dx, 0.27, '#5d656b');
+  };
+  const roofed = (x: number, wide: number, top: number, c: string, edge: string) => {
+    for (const dx of [-wide / 2, wide / 2]) for (const z of [-0.8, 0.8]) post(part, x + dx, z, 0, top, 0.12, black);
+    part.add(box(wide + 0.5, 0.14, 2.1, x, top, 0), edge);
+    part.add(box(wide + 0.3, 0.12, 1.8, x, top + 0.14, 0), c);
+  };
+  // The engine: boiler, smoke stack, dome, lamp and cow-catcher.
+  part.add(new THREE.CylinderGeometry(0.5, 0.5, 2, 14).rotateZ(Math.PI / 2).translate(5.1, 1.05, 0.3), blue);
+  for (const x of [4.4, 5.2]) part.add(new THREE.CylinderGeometry(0.53, 0.53, 0.09, 14).rotateZ(Math.PI / 2).translate(x, 1.05, 0.3), yellow);
+  part.add(new THREE.CylinderGeometry(0.44, 0.44, 0.12, 14).rotateZ(Math.PI / 2).translate(6.14, 1.05, 0.3), black);
+  part.add(new THREE.CylinderGeometry(0.24, 0.13, 0.55, 10).translate(5.7, 1.75, 0.3), blue);
+  part.add(new THREE.SphereGeometry(0.24, 10, 6).translate(4.8, 1.55, 0.3), yellow);
+  part.add(box(2.4, 0.3, 1.2, 5.1, 0.3, 0.3), blue);
+  part.add(new THREE.CylinderGeometry(0.2, 0.62, 0.5, 4).rotateY(Math.PI / 4).translate(6.35, 0.28, 0.3), '#e8e6dd');
+  for (const x of [4.3, 5, 5.7]) wheel(x, 0.3, '#5d656b');
+  car(2.9, 1.8, 1.7, blue, yellow, 2);
+  roofed(2.9, 1.7, 2.7, yellow, orange);
+  wheel(2.9, 0.52, red);
+  car(0.9, 1.3, 1.15, '#8b9298', red, 0);
+  part.add(box(1.4, 0.16, 0.16, 0.9, 1.5, 0.8), red);
+  car(-2.2, 2.3, 1.8, green, orange, 2);
+  roofed(-2.2, 2.2, 3, '#33473f', orange);
+  car(-5.1, 2, 1.8, red, orange, 2);
+  roofed(-5.1, 1.9, 2.9, red, '#3f4fa3');
+  part.add(box(1.1, 0.42, 1.1, -5.1, 3.1, 0), '#8a3f8f');
+  part.add(box(1.5, 0.12, 1.5, -5.1, 3.52, 0), red);
+  // The deck behind them all, its railing and the ramp.
+  part.add(box(9.8, 0.1, 1.5, -1.2, deck - 0.1, 0), '#77716a');
+  for (const [x0, x1, z] of [[-6.1, -1.2, -0.75], [0.6, 3.7, -0.75], [-1, 0.2, 0.75]]) {
+    for (const y of [deck + 0.15, deck + 0.95]) bar(part, [x0, y, z], [x1, y, z], 0.06, black);
+    for (let x = x0; x <= x1 + 0.01; x += 0.25) bar(part, [x, deck, z], [x, deck + 0.95, z], 0.025, black, false);
+  }
+  ramp(part, [-0.3, deck - 0.05, -0.8], [-0.3, 0.45, -4.6], 1.4, '#77716a', black);
+  ramp(part, [-0.9, 0.42, -5.3], [-5.4, 0.05, -5.3], 1.4, '#77716a', black);
+  part.add(box(1.5, 0.1, 1.5, -0.3, 0.38, -5.3), '#77716a');
+  return part;
+}
+
+/** A double row of swings under two long yellow sails slung between red posts, `len` along x. */
+export function sailSwings({ len = 11, c = '#c8322f', c2 = '#efbf35' }: Thing): Part {
+  const part = new Part(), half = len / 2, h = 2.9, bays = 3, wide = 1.7;
+  for (const z of [-wide, wide]) {
+    for (let k = 0; k <= bays; k++) post(part, -half + (k * len) / bays, z, -0.3, h + 0.12, 0.13, c);
+    bar(part, [-half, h, z], [half, h, z], 0.1, c);
+    // The sail, sagging between its posts.
+    const sail = new THREE.PlaneGeometry(len, 0.95, 18, 2).rotateX(-Math.PI / 2), p = sail.getAttribute('position');
+    for (let i = 0; i < p.count; i++) p.setY(i, h + 0.12 - Math.abs(Math.sin(((p.getX(i) + half) / len) * bays * Math.PI)) * 0.3 - Math.abs(p.getZ(i)) * 0.35);
+    part.add(sail.translate(0, 0, z), c2);
+  }
+  for (const x of [-half, half]) bar(part, [x, h, -wide], [x, h, wide], 0.1, c);
+  for (let k = 0; k < bays; k++) for (const z of [-wide, wide]) {
+    const x = -half + ((k + 0.5) * len) / bays, high = k !== 1;
+    for (const s of [-0.28, 0.28]) bar(part, [x + s, h, z], [x + s, 0.55, z], 0.03, '#5b5f63');
+    // The wide seats with backs, for children who need holding in, and a plain one between them.
+    part.add(box(0.6, high ? 0.12 : 0.05, high ? 0.5 : 0.2, x, 0.5, z), high ? c : IRON);
+    if (high) part.add(new THREE.BoxGeometry(0.56, 0.75, 0.1).rotateX(-0.25).translate(x, 0.92, z - 0.32), c);
+  }
+  return part;
+}
+
+/** Five tall chimes of steel pipe standing in a curve, and a set of bars to play on striped legs. */
+export function chimes(): Part {
+  const part = new Part();
+  for (const [k, h] of [1.7, 2, 2.5, 2.2, 1.6].entries()) {
+    const a = -0.9 + k * 0.45, x = Math.sin(a) * 2.2 - 0.6, z = -Math.cos(a) * 1.6 + 0.6;
+    post(part, x, z, -0.2, 0.45, 0.16, IRON);
+    post(part, x, z, 0.45, h, 0.13, '#b9bfc4');
+  }
+  for (const x of [1.3, 2.3]) for (const z of [0.7, 1.3]) {
+    post(part, x, z, -0.2, 0.35, 0.13, '#c44a44', false);
+    post(part, x, z, 0.35, 0.95, 0.12, '#b9bfc4', false);
+  }
+  for (let k = 0; k < 7; k++) part.add(box(0.14, 0.05, 0.95 - k * 0.07, 1.26 + k * 0.18, 0.95, 1), '#aab1b7');
   return part;
 }

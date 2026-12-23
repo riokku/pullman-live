@@ -712,6 +712,7 @@ const THINGS = {
   spiralTower: [spiralTower, 4, 3], openShelter: [openShelter, 4, 0], shingledBlock: [shingledBlock, 3.8, 0], hoop: [hoop, 3.6, 0.5],
   ropeCone: [ropeCone, 4.4, 1.8], playTrain: [playTrain, 2, 1.5], roundabout: [roundabout, 1, 1.3],
   fanShelter: [more.fanShelter, 5, 0], deckFort: [more.deckFort, 3.4, 2.8],
+  railing: [more.railing, 1.2, 0], forestFort: [more.forestFort, 5, 4], trainFort: [more.trainFort, 3.6, 2.2], sailSwings: [more.sailSwings, 3.4, 1.5], chimes: [more.chimes, 2.6, 0.6],
   bench: [ready(benchShape), 0, 0.8], table: [ready(() => tableShape(false)), 0, 1], purpleRider: [ready(() => riderShape('#7d4fa5')), 0, 0.6],
 } satisfies Record<string, [(t: Thing) => Part | THREE.BufferGeometry, number, number]>;
 export type ThingKind = keyof typeof THINGS;

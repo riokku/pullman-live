@@ -21,12 +21,14 @@ import type { Terrain } from './terrain';
 export interface Park {
   /** The park, for people reading. */
   name: string;
-  /** What to take off the map: buildings (built here instead) by a spot inside them, areas by kind and a spot inside, walks and streams by a spot along them. */
-  without?: { buildings?: Spot[]; areas?: { k: MapArea['k']; at: Spot }[]; walks?: Spot[]; streams?: Spot[] };
+  /** What to take off the map: buildings (built here instead) by a spot inside them, areas by kind and a spot inside, playgrounds by a spot inside, walks and streams by a spot along them. */
+  without?: { buildings?: Spot[]; areas?: { k: MapArea['k']; at: Spot }[]; walks?: Spot[]; streams?: Spot[]; playgrounds?: Spot[] };
   /** Walks whose surface (or width) the map has wrong, found by a spot along them that no other walk runs through. */
   resurfaced?: { at: Spot; s: NonNullable<MapRoad['s']>; w?: number }[];
   /** Ball fields and courts, by a spot in each, whose lines are laid out here instead: the map's own shape is left as plain grass. */
   regrassed?: Spot[];
+  /** Parking lots, by a spot in each, that have been paved with asphalt since they were mapped. */
+  paved?: Spot[];
   /** Walks the map leaves out. */
   walks?: Pick<MapRoad, 'p' | 'w' | 's' | 'st'>[];
   /** Ponds the map leaves out. */
@@ -63,12 +65,14 @@ const runsThrough = (p: FlatPoints, [x, z]: Spot) => toOutline(x, z, p) < 0.5;
 /** Puts the map's data right for the parks. Run it before anything else reads the map. */
 export function fixParks(map: MapData, parks: readonly Park[] = PARKS): void {
   for (const park of parks) {
-    const { buildings = [], areas = [], walks = [], streams = [] } = park.without ?? {};
+    const { buildings = [], areas = [], walks = [], streams = [], playgrounds = [] } = park.without ?? {};
     const isPath = (r: MapRoad) => r.k === 'path';
     map.buildings = map.buildings.filter((b) => !buildings.some(([x, z]) => insideRing(x, z, b.p)));
     map.areas = map.areas.filter((a) => !areas.some(({ k, at }) => a.k === k && insideRing(at[0], at[1], a.p)));
     map.roads = map.roads.filter((r) => !isPath(r) || !walks.some((at) => runsThrough(r.p, at)));
     map.waterways = map.waterways.filter((w) => !streams.some((at) => runsThrough(w.p, at)));
+    if (playgrounds.length) map.playgrounds = map.playgrounds?.filter((p) => !playgrounds.some(([x, z]) => insideRing(x, z, p)));
+    for (const area of map.areas) if (area.k === 'parking' && park.paved?.some(([x, z]) => insideRing(x, z, area.p))) delete area.m;
     for (const { at, s, w } of park.resurfaced ?? []) {
       for (const road of map.roads) if (isPath(road) && runsThrough(road.p, at)) Object.assign(road, { s }, w && { w });
     }
