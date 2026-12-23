@@ -67,6 +67,13 @@ export const LOT_FULLNESS: readonly { name: string; x: number; z: number; r: num
   { name: 'the big store on the south side, by the shop', x: 75, z: 2003, r: 52, full: 0.5 },
   { name: 'the big store on the south side, by the shop, further along', x: 150, z: 2003, r: 45, full: 0.5 },
   { name: 'the big store on the south side, the far rows', x: 165, z: 1925, r: 150, full: 0.1 },
+  { name: 'the research park, south lot', x: 684, z: -1811, r: 78, full: 0.01 },
+  { name: 'the research park, east lot', x: 966, z: -1748, r: 72, full: 0.01 },
+  { name: 'the north side office lot', x: 875, z: -2128, r: 75, full: 0.03 },
+  { name: 'the south side store by the garden yard', x: -107, z: 2132, r: 78, full: 0.01 },
+  { name: 'the school front lot', x: -165, z: 1386, r: 80, full: 0.02 },
+  { name: 'the long lot by the creek', x: 986, z: 1972, r: 135, full: 0.01 },
+  { name: 'the golf course lot', x: 2602, z: -853, r: 82, full: 0.75 },
 ];
 export const USUALLY = 0.33;
 
