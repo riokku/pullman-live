@@ -8,7 +8,8 @@ The big lots were bare asphalt with trees standing in the parking spaces. A firs
 
 - The strips and beds are traced by hand from aerial photos, a file for each place in `src/sites/`: the lot on North Fairway Road and the stepped lots on Forest Way first, then the new lot in the research park, the campus lot by the hedge, the big store lot on the south side and the lots round the big building on the north side. The photos (Esri World Imagery, and the USGS's NAIP for the Fairway lot) were only looked at, never copied, as in decision 0171.
 - Traced points are kept half a metre clear of the drawn streets and lanes. Some lanes are drawn wider than they are, so a few beds are up to 1.8 m narrower or further over than in the photos.
-- Spaces beside an island are moved out to end at its curb, and no space line crosses one. This applies to the shops' islands too.
+- Spaces beside an island are moved out to end at its curb, and no space line crosses one. This applies to the shops' islands too. One or two lines left on their own beside an island aren't painted.
+- A curb has a point wherever it crosses a fold in the ground's mesh, as the top inside it does, so neither pokes through the other. The islands are nudged towards the camera a little more than the lots are; otherwise the asphalt covers them in a wide view.
 - A surveyed tree within 3.5 m of a planted island moves onto it: the survey marks the top of the crown, which can lean over the cars. Trees on islands are drawn however small they are.
 - Surveyed bushes move the same way. Any left out on the asphalt of a traced lot are taken away; the photos show nothing there.
 - The Fairway lot's outer lane isn't marked as a parking aisle in OpenStreetMap, so its rows are traced as aisles.

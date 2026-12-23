@@ -172,6 +172,30 @@ function stepped(p: FlatPoints, every = 2.5): FlatPoints {
   return [...out, p[p.length - 2], p[p.length - 1]];
 }
 
+/** An outline with a point wherever it crosses a fold of the ground's mesh, so its curb bends just where the top inside it does. */
+export function folded(p: FlatPoints, terrain: Pick<Terrain, 'minX' | 'minZ' | 'step'>): FlatPoints {
+  const out: FlatPoints = [];
+  const { minX, minZ, step } = terrain;
+  for (let i = 0; i + 3 < p.length; i += 2) {
+    const [ax, az, bx, bz] = p.slice(i, i + 4);
+    const long = Math.hypot(bx - ax, bz - az);
+    // The grid's lines both ways, and the slanting one across each square (see Terrain.heightAt).
+    const u0 = (ax - minX) / step, v0 = (az - minZ) / step, u1 = (bx - minX) / step, v1 = (bz - minZ) / step;
+    const at = [0];
+    for (const [from, to] of [[u0, u1], [v0, v1], [u0 + v0, u1 + v1]]) {
+      for (let line = Math.ceil(Math.min(from, to)); line <= Math.max(from, to); line++) if (from !== to) at.push((line - from) / (to - from));
+    }
+    let last = -Infinity;
+    for (const t of at.sort((a, b) => a - b)) {
+      // Points closer than this make no difference, and would leave no direction for the curb.
+      if ((t - last) * long < 0.05 || (t > 0 && (1 - t) * long < 0.05)) continue;
+      out.push(ax + (bx - ax) * t, az + (bz - az) * t);
+      last = t;
+    }
+  }
+  return [...out, p[p.length - 2], p[p.length - 1]];
+}
+
 /** Islands (a curb round a raised top) and the curbs along the lots' edges. With the terrain, the islands' tops follow every fold of it. */
 export function buildSiteFixes(groundAt: (x: number, z: number) => number, fixes: readonly SiteFix[] = SITE_FIXES, terrain?: Terrain): THREE.Group {
   const group = new THREE.Group();
@@ -181,7 +205,7 @@ export function buildSiteFixes(groundAt: (x: number, z: number) => number, fixes
   const lift = LOT_LIFT, top = LOT_LIFT + ISLAND_CURB_HEIGHT;
   for (const fix of fixes) {
     for (const island of fix.islands ?? []) {
-      const ring = pairs(stepped(closed(island.p)));
+      const ring = pairs(terrain ? folded(closed(island.p), terrain) : stepped(closed(island.p)));
       const middle = ring.slice(0, -1).reduce<[number, number]>((m, [x, z]) => [m[0] + x / (ring.length - 1), m[1] + z / (ring.length - 1)], [0, 0]);
       const inner = inset(ring, ISLAND_CURB_WIDTH, true);
       wall(pieces, MAP_FRAME, ring, lift - 0.05, top, curb, middle);
@@ -202,7 +226,9 @@ export function buildSiteFixes(groundAt: (x: number, z: number) => number, fixes
       }
     }
   }
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
+  // The lots and their lines are nudged towards the camera (see parkingLots.ts), by more the further off they are:
+  // without a bigger nudge here, they cover the islands in a wide view.
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   paintedFinish(material);
   snowy(material, 'site-island-snow', 0.92);
   const islands = new THREE.Mesh(pieces.geometry(), material);

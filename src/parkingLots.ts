@@ -89,7 +89,8 @@ export function segmentsNear(a: SpaceLine, b: SpaceLine, gap: number): boolean {
  * inside a parking lot all the way and keeps clear of every street and aisle strip; where it
  * would be too long, a shorter one is tried, then none. `extraAisles` are aisles the map leaves
  * out, traced by hand (`siteFixes.ts`): spaces are painted along them, but no road is drawn. `islands` are the raised
- * islands' outlines: no line crosses one, and a row beside one is moved out to end at its curb.
+ * islands' outlines: no line crosses one, a row beside one is moved out to end at its curb, and a
+ * line or two left on their own past one's end aren't painted.
  */
 export function spaceLines(map: Pick<MapData, 'roads' | 'areas'> & Partial<Pick<MapData, 'buildings'>>, extraAisles: readonly { p: FlatPoints; w: number; a: 1 }[] = [], islands: readonly FlatPoints[] = []): SpaceLine[] {
   const lots = new SpatialGrid<FlatPoints>(50);
@@ -125,6 +126,9 @@ export function spaceLines(map: Pick<MapData, 'roads' | 'areas'> & Partial<Pick<
     for (let d = 0; d <= limit; d += 0.1) if (onIsland(x + ox * d, z + oz * d)) return d;
     return undefined;
   };
+  /** Whether an island lies beside a line, within a space and a half of it along the aisle. */
+  const besideIsland = (l: SpaceLine, ux: number, uz: number) => [-1.5, -1, -0.5, 0.5, 1, 1.5].some((s) => [0, 0.5, 1].some((f) =>
+    onIsland(l.x0 + (l.x1 - l.x0) * f + ux * s * SPACE_WIDTH, l.z0 + (l.z1 - l.z0) * f + uz * s * SPACE_WIDTH)));
   const streets = map.roads.map((road, owner) => ({ p: road.p, half: road.w / 2, owner })).filter((_, i) => map.roads[i].k !== 'path');
   const grid = stretchGrid(streets, 25);
   const clear = (x: number, z: number) => grid.at(x, z).every((s) => distanceToSegment(x, z, s.x0, s.z0, s.x1, s.z1) > s.half + ROAD_CLEAR);
@@ -146,6 +150,7 @@ export function spaceLines(map: Pick<MapData, 'roads' | 'areas'> & Partial<Pick<
       const ux = (bx - ax) / len, uz = (bz - az) / len;
       const count = Math.floor(usable / SPACE_WIDTH) + 1;
       const first = BEND_CLEAR + (usable - (count - 1) * SPACE_WIDTH) / 2;
+      const found: { line: SpaceLine; side: number; k: number }[] = [];
       for (let k = 0; k < count; k++) {
         const t = first + k * SPACE_WIDTH;
         const cx = ax + ux * t, cz = az + uz * t;
@@ -163,12 +168,24 @@ export function spaceLines(map: Pick<MapData, 'roads' | 'areas'> & Partial<Pick<
             const xm = (x0 + x1) / 2, zm = (z0 + z1) / 2;
             const line = { x0, z0, x1, z1 };
             if (inLot(x0, z0) && inLot(x1, z1) && inLot(xm, zm) && clear(xm, zm) && clear(x1, z1) && open(x0, z0) && open(xm, zm) && open(x1, z1) && !crosses(line)) {
-              lines.push(line);
-              placed.add(Math.min(x0, x1) - reach, Math.min(z0, z1) - reach, Math.max(x0, x1) + reach, Math.max(z0, z1) + reach, line);
+              found.push({ line, side, k });
               break;
             }
           }
         }
+      }
+      const has = new Set(found.map((f) => f.side * (f.k + 1)));
+      /** How many lines in a row a line is one of. */
+      const run = (side: number, k: number) => {
+        let from = k, to = k;
+        while (has.has(side * from)) from--;
+        while (has.has(side * (to + 2))) to++;
+        return to - from + 1;
+      };
+      for (const { line, side, k } of found) {
+        if (islands.length && run(side, k) <= 2 && besideIsland(line, ux, uz)) continue;
+        lines.push(line);
+        placed.add(Math.min(line.x0, line.x1) - reach, Math.min(line.z0, line.z1) - reach, Math.max(line.x0, line.x1) + reach, Math.max(line.z0, line.z1) + reach, line);
       }
     }
   }

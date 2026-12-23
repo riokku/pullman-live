@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { MapArea, MapBuilding, MapData, MapRoad } from '../src/data';
 import { insideRing, spaceLines } from '../src/parkingLots';
 import type { Terrain } from '../src/terrain';
-import { addSiteFixes, buildSiteFixes, bushesOffSpaces, ISLAND_CURB_HEIGHT, plantedIslands, SITE_FIXES, siteAisles, siteIslands, type SiteFix, treesOntoIslands } from '../src/siteFixes';
+import { addSiteFixes, buildSiteFixes, bushesOffSpaces, folded, ISLAND_CURB_HEIGHT, plantedIslands, SITE_FIXES, siteAisles, siteIslands, type SiteFix, treesOntoIslands } from '../src/siteFixes';
 
 const rectangle = (x0: number, z0: number, x1: number, z1: number) => [x0, z0, x1, z0, x1, z1, x0, z1];
 
@@ -127,6 +127,14 @@ describe('planted strips between the rows', () => {
     }
   });
 
+  it('leave no line or two on their own past their ends, but keep a proper row there', () => {
+    const past = (from: number) => spaceLines(map, siteAisles(fixes), [rectangle(from, 11, 55, 29)]).filter((l) => l.x0 < from && l.z0 < 20);
+    // Room for a line or two: not a row of spaces, so none are painted.
+    expect(past(7).filter((l) => l.z1 > l.z0)).toEqual([]);
+    // Room for a whole row: it stays.
+    expect(past(25).filter((l) => l.z1 > l.z0).length).toBeGreaterThan(5);
+  });
+
   it('never have a space line across them', () => {
     for (const l of lines) {
       for (const t of [0, 0.25, 0.5, 0.75, 0.95]) {
@@ -157,6 +165,17 @@ describe('planted strips between the rows', () => {
     bushesOffSpaces(trees, map);
     // It takes a few hundredths of a second; before, it was over ten seconds.
     expect(performance.now() - started).toBeLessThan(2000);
+  });
+
+  it('have curbs that bend at every fold of the ground, and nowhere else', () => {
+    const ground = { minX: 0, minZ: 0, step: 10 };
+    const curb = (p: number[]) => folded(p, ground).map((v) => Math.round(v * 1000) / 1000);
+    // Along one square and into the next: over its slanting fold, its edge, then the next one's slanting fold.
+    expect(curb([2, 4, 18, 4])).toEqual([2, 4, 6, 4, 10, 4, 16, 4, 18, 4]);
+    // Running along a grid line or stopping on one adds no doubled points.
+    expect(curb([0, 0, 10, 0])).toEqual([0, 0, 10, 0]);
+    // Corners stay just where they were traced.
+    expect(curb([1, 1, 3, 1, 3, 3])).toEqual([1, 1, 3, 1, 3, 3]);
   });
 
   it('are drawn over exactly their own ground, however their outline bends', () => {

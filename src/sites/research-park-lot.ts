@@ -3,6 +3,8 @@ import type { SiteFix } from '../siteFixes';
 /** The new lot in the research park: three long planted strips with wide ends, each with a crossing halfway, and one more by the building. */
 export const site: SiteFix = {
   name: 'Research park lot',
+  // The asphalt between the rows and the lane round them, which the map leaves out.
+  paved: [{ p: [680.7, -1689.1, 687.3, -1697.6, 757.4, -1724.2, 794, -1631.9, 723.2, -1605.4, 712.2, -1606, 786.5, -1633.7, 755, -1716.8] }],
   islands: [
     // The first strip, north of the crossing.
     { p: [691.5, -1694.6, 692.1, -1695.9, 702.6, -1699.8, 703.6, -1699.6, 704.1, -1698.5, 703.4, -1697.5, 699.4, -1695.9, 714.3, -1656.9, 711.9, -1655.7, 697.2, -1694.7, 692.9, -1693.3, 691.8, -1693.6] },
