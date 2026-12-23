@@ -63,6 +63,12 @@ const FUR_ENDS = 5.1;
 
 type Ctx = CanvasRenderingContext2D;
 
+/** What a bus wears: a picture of its two sides, and one of its front if that's painted too (`half` as wide each way from its middle). */
+export interface Painting {
+  sides: THREE.Texture;
+  nose?: { map: THREE.Texture; half: number };
+}
+
 /** Paints one side, front at the left, on a canvas already scaled to metres with `y` up. */
 function paintSide(ctx: Ctx, fur: HTMLCanvasElement, noise: (x: number, y: number) => number): void {
   const { length, low, high } = WRAP;
@@ -216,34 +222,47 @@ export function routeSign(name: string, { y, z, wide, high }: SignPlace): THREE.
   return copy;
 }
 
-/** Paints both sides, the bus's left on the top half and its right on the bottom, `width` pixels across. */
-export async function paintWrap(width: number): Promise<THREE.CanvasTexture> {
+/** Paints the cougar on both sides, `width` pixels across. */
+export async function paintWrap(width: number): Promise<Painting> {
   // The lettering here, and the route signs'.
   await Promise.all(['800 40px Sansita', 'bold 13px "Alegreya Sans"'].map((font) => document.fonts.load(font))).catch(() => undefined);
+  const { length, low, high } = WRAP, noise = noiseTable();
+  const fur = furPicture(width >> 1, Math.round(((high - low) * width) / length) >> 1, noise);
+  return {
+    sides: bothSides(width, (ctx, right) => {
+      ctx.save();
+      // On the right side the front of the bus is at the right; the lettering still reads the right way.
+      if (right) { ctx.translate(length, 0); ctx.scale(-1, 1); }
+      paintSide(ctx, fur, noise);
+      ctx.restore();
+      paintLetters(ctx, right ? length - 7.98 : 7.98, 0.05);
+    }),
+  };
+}
+
+/** A picture of both sides, the bus's left on the top half and its right on the bottom, each painted in metres with `y` up from the road. */
+export function bothSides(width: number, paint: (ctx: Ctx, right: boolean) => void): THREE.CanvasTexture {
   const { length, low, high } = WRAP;
   const perMetre = width / length, tall = Math.round((high - low) * perMetre);
-  const noise = noiseTable();
-  const fur = furPicture(width >> 1, tall >> 1, noise);
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = tall * 2;
   const ctx = canvas.getContext('2d')!;
-  for (const side of ['left', 'right'] as const) {
+  for (const right of [false, true]) {
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0, side === 'left' ? 0 : tall, width, tall);
+    ctx.rect(0, right ? tall : 0, width, tall);
     ctx.clip();
-    // Metres, with y up from the road.
-    ctx.translate(0, (side === 'left' ? tall : 2 * tall) + low * perMetre);
+    ctx.translate(0, (right ? 2 * tall : tall) + low * perMetre);
     ctx.scale(perMetre, -perMetre);
-    ctx.save();
-    // On the right side the front of the bus is at the right; the lettering still reads the right way.
-    if (side === 'right') { ctx.translate(length, 0); ctx.scale(-1, 1); }
-    paintSide(ctx, fur, noise);
-    ctx.restore();
-    paintLetters(ctx, side === 'left' ? 7.98 : length - 7.98, 0.05);
+    paint(ctx, right);
     ctx.restore();
   }
+  return pictureOf(canvas);
+}
+
+/** A canvas as a picture to lay on a bus. */
+export function pictureOf(canvas: HTMLCanvasElement): THREE.CanvasTexture {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
@@ -278,25 +297,30 @@ function furPicture(width: number, tall: number, noise: (x: number, y: number) =
 
 /**
  * Lays the painting on a bus's body, by where each spot is on the bus (facing north, -z), so the
- * ends take the plain crimson at the picture's edges. With `glass`, it's laid thinly over the
+ * ends take the colours at the picture's edges, unless the front has a picture of its own. With `glass`, it's laid thinly over the
  * windows whose corners are marked `film`, as on the real bus, where you can see out through it.
  */
-export function wearWrap(material: THREE.Material, wrap: THREE.Texture, glass: boolean): void {
+export function wearWrap(material: THREE.Material, { sides, nose }: Painting, glass: boolean): void {
   const { length, low, high } = WRAP;
-  patchShader(material, glass ? 'bus-wrap-glass' : 'bus-wrap', (shader) => {
-    shader.uniforms.uWrap = { value: wrap };
+  patchShader(material, `bus-wrap${glass ? '-glass' : ''}${nose ? '-nose' : ''}`, (shader) => {
+    shader.uniforms.uWrap = { value: sides };
+    if (nose) shader.uniforms.uNose = { value: nose.map };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vWrapAt;${glass ? '\nattribute float film;\nvarying float vFilm;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvWrapAt = position;${glass ? '\nvFilm = film;' : ''}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform sampler2D uWrap;
+${nose ? 'uniform sampler2D uNose;' : ''}
 varying vec3 vWrapAt;
 ${glass ? 'varying float vFilm;\nvec3 filmed;\nfloat filmOver;\n#define BUS_FILM mix(vec3(1.0), filmed * 1.6 + 0.1, filmOver)' : ''}
 vec3 busWrap() {
   vec2 at = vec2(clamp(vWrapAt.z / ${length.toFixed(1)} + 0.5, 0.004, 0.996), clamp((vWrapAt.y - ${low.toFixed(2)}) / ${(high - low).toFixed(2)}, 0.004, 0.996) * 0.5);
   // How fast it changes, from the place itself, so the jump between the two sides doesn't blur it.
   vec2 dx = dFdx(at), dy = dFdy(at);
+${nose ? `  // The front, from halfway round its corners. It leans back a little.
+  vec2 front = vec2(0.5 - vWrapAt.x / ${(nose.half * 2).toFixed(2)}, at.y * 2.0), fx = dFdx(front), fy = dFdy(front);
+  if (-vWrapAt.z > 4.93 - 0.06 * vWrapAt.y) return textureGrad(uNose, front, fx, fy).rgb;` : ''}
   bool left = vWrapAt.x < 0.0;
   if (!left) { at.x = 1.0 - at.x; dx.x = -dx.x; dy.x = -dy.x; }
   else at.y += 0.5;

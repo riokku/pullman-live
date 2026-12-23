@@ -24,8 +24,22 @@ export interface BusShape {
  * storybook cars' curved surfaces, glass and wheels (decision 0201). It is about 10.7 m long with
  * its bumpers, 2.7 m wide and 3.3 m tall to its roof.
  */
-export async function loadBusModel(): Promise<BusShape> {
-  return buildBus();
+export async function loadBusModel(design: BusDesign): Promise<BusShape> {
+  return buildBus(design);
+}
+
+/** The buses' two paint designs: the older buses' cougar (`busWrap.ts`) and the newer ones' hills (`busHills.ts`). */
+export type BusDesign = 'cougar' | 'hills';
+
+/** What differs between them besides the painting: the wheels' colour, and which windows the painting runs over (by their place along the bus, front at +z). */
+const DESIGNS: Record<BusDesign, { hub: string; films: (z: number) => boolean }> = {
+  cougar: { hub: '#8c3a41', films: () => true },
+  hills: { hub: '#c3c8cd', films: (z) => z < -3 },
+};
+
+/** Which design a bus wears, by its fleet number: the 25- buses are the newer, white ones (Chris's photo is of 25-323). */
+export function designOf(label: string | undefined): BusDesign {
+  return label?.startsWith('25-') ? 'hills' : 'cougar';
 }
 
 /**
@@ -150,10 +164,10 @@ function wheelNuts(side: number, axle: number): THREE.BufferGeometry {
 }
 
 /** Builds the bus as a `BusShape`, facing north. */
-export function buildBus(): BusShape {
+export function buildBus(design: BusDesign = 'cougar'): BusShape {
   const parts = busParts();
-  const livery = coloured(parts.get('livery')!, null);
-  const rest = mergeGeometries([...parts].filter(([part]) => part !== 'livery').map(([part, pieces]) => coloured(pieces, part as keyof typeof COLOURS)))!;
+  const livery = coloured(parts.get('livery')!, null, design);
+  const rest = mergeGeometries([...parts].filter(([part]) => part !== 'livery').map(([part, pieces]) => coloured(pieces, part as keyof typeof COLOURS, design)))!;
   // Built facing +z: turn it round to face north like the map's buses.
   livery.rotateY(Math.PI);
   rest.rotateY(Math.PI);
@@ -443,10 +457,10 @@ function glowOf(part: keyof typeof COLOURS, y: number, z: number, into: THREE.Co
 }
 
 /** One part's pieces as a single shape, its corners coloured by the painted light and road dust (the livery, by the light alone: a tint). */
-function coloured(pieces: Piece[], part: keyof typeof COLOURS | null): THREE.BufferGeometry {
+function coloured(pieces: Piece[], part: keyof typeof COLOURS | null, design: BusDesign): THREE.BufferGeometry {
   const shape = lit(pieces, TALL, part === 'tyre' || part === 'hub');
   const light = shape.getAttribute('light'), dust = shape.getAttribute('dust');
-  const base = new THREE.Color(part ? COLOURS[part] : '#ffffff'), shown = new THREE.Color();
+  const base = new THREE.Color(part === 'hub' ? DESIGNS[design].hub : part ? COLOURS[part] : '#ffffff'), shown = new THREE.Color();
   const colours = new Float32Array(light.count * 3);
   for (let i = 0; i < light.count; i++) {
     shown.copy(base);
@@ -462,7 +476,7 @@ function coloured(pieces: Piece[], part: keyof typeof COLOURS | null): THREE.Buf
     const axle = new Float32Array(light.count * 3);
     if (part === 'tyre' || part === 'hub') for (let i = 0; i < light.count; i++) axle.set([AXLE_Y, -AXLES[position.getZ(i) > 0 ? 0 : 1], 1], i * 3);
     shape.setAttribute('axle', new THREE.BufferAttribute(axle, 3));
-    shape.setAttribute('film', new THREE.BufferAttribute(Float32Array.from({ length: light.count }, (_, i) => (part === 'film' || (part === 'rider' && position.getZ(i) < DRIVER - 0.5) ? FILM : 0)), 1));
+    shape.setAttribute('film', new THREE.BufferAttribute(Float32Array.from({ length: light.count }, (_, i) => ((part === 'film' || (part === 'rider' && position.getZ(i) < DRIVER - 0.5)) && DESIGNS[design].films(position.getZ(i)) ? FILM : 0)), 1));
   }
   return shape.deleteAttribute('light').deleteAttribute('dust');
 }
