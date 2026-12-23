@@ -130,6 +130,7 @@ as an app that opens without a connection.
   The sports fields show what they're for, crisp at any distance: soccer and football fields with mown stripes and their white lines, baseball diamonds with a clay infield, green tennis and blue pickleball courts with their lines, lined asphalt basketball courts, sand volleyball courts and a red running track with lanes, as OpenStreetMap says (see `docs/decisions/0061-sports-fields.md`).
   Parking lots are crisp dark asphalt (or gravel or concrete, as OpenStreetMap says) with white space lines along both sides of every aisle, wherever a whole space fits (see `docs/decisions/0062-parking-lots.md`).
   In thirteen lots the spaces slant to the lane the way aerial photos show, and the parked cars with them (see `docs/decisions/0210-slanted-spaces.md`).
+  Street crossings are tidy: curbs stop at the corner, bends join up, crosswalk paint lies on top of the road, and the raised concrete islands where people wait are where aerial photos show them (see `docs/decisions/0211-tidy-crossings.md`).
   Paved lots have the streets' painted asphalt, worn lines, and concrete curbs where they meet the grass (the curbs are a guess; see `docs/decisions/0200-lot-curbs-and-asphalt.md`).
   Round the shops on Bishop Boulevard, South Grand Avenue, North Grand Avenue and Stadium Way, round Chase, the shops near campus and those on the east side, the forecourts, yards and back lanes OpenStreetMap leaves out are traced by hand from aerial photos and paved too, with rows of spaces, curbed islands and curbs along their edges, and no space line ever runs under a building (see `docs/decisions/0171-shop-surroundings.md`).
   Most of the bigger lots, among them those on North Fairway Road and Forest Way, in the research park, by the creek, at the school and the golf course and round the big stores, have their real planted strips and beds, traced from aerial photos, with the trees standing in them and the spaces ending at their curbs (see `docs/decisions/0206-lot-strips.md`).
@@ -341,6 +342,7 @@ src/            The map (runs in the browser)
   overpasses.ts   Raises footbridges that cross a street, with steps down from high ends (see docs/decisions/0128-campus-footbridge-overpasses.md)
   bridgeKit.ts    The storybook bridge parts (railings, decks, end blocks, piers and steps), built in code (see docs/decisions/0029-storybook-bridges-built-in-code.md)
   bridgeApproaches.ts  Builds the ground back up at each end of a bridge, so streets run level onto it (see docs/decisions/0008-smooth-roads-and-bridge-ends.md)
+  crossingIslands.ts The small gaps between streets at crossings: which are road, and the raised islands
   curbs.ts        Curbs, and which side of each street has a sidewalk
   walls.ts        Fences, walls, retaining walls and hedges
   paintedConcrete.ts The painted finish on curbs, concrete walls and the stone walls' caps, and the shape swept along a street that carries it
@@ -372,6 +374,7 @@ src/            The map (runs in the browser)
   bushes.ts       Bushes and hedges from the lidar survey, coloured by the seasons
   trees.ts        Trees (treeKinds.ts picks each one's kind, treeModels.ts loads the models, treeDetail.ts draws the full shapes near the camera, treeSway.ts sways them in the wind, bareTrees.ts and bareBranches.ts strip the leafy ones in winter)
   leafyCrowns.ts  The painted leaves, needles and spruce boughs on the trees near the camera (see docs/decisions/0173-leafy-trees.md)
+  streetJoins.ts Turns the ends of two stretches of street to meet round a bend
   streetTrees.ts  Main Street's young street trees and their grates, placed by hand
   lampPosts.ts    Downtown's lamp posts, with their banners and hanging baskets
   streetLightPoles.ts  The street lights everywhere else: where they stand, and their poles, arms and lamp heads
