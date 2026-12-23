@@ -212,25 +212,27 @@ button { -webkit-tap-highlight-color: transparent; }
 }
 .credits a { color: inherit; }
 
-/* The start screen: the town at night, which fades to the real thing as you go in. A picture, so it's there while the town loads and easy on phones. */
+/* The start screen: game night at the stadium (decision 0209), which fades to the real town as you go in. A picture, so it's there while the town loads and easy on phones. */
 .loading {
   position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 14px 16px 24px; overflow: hidden auto;
-  background: radial-gradient(ellipse at 50% 60%, transparent, rgb(3 14 34 / 0.5) 90%), linear-gradient(rgb(5 50 78 / 0.3), transparent 55%, rgb(3 10 22 / 0.45)); transition: opacity 0.6s, visibility 0s;
+  background: linear-gradient(transparent 60%, rgb(6 8 24 / 0.35)); transition: opacity 0.6s, visibility 0s;
 }
-.loading::before { content: ''; position: fixed; inset: 0; z-index: -1; background: var(--dusk) url('./ui/night.webp') 50% 40% / cover; }
+.loading::before { content: ''; position: fixed; inset: 0; z-index: -1; background: var(--dusk) url('./ui/stadium.webp') 50% 50% / cover; }
 .loading.done { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity 0.6s, visibility 0s 0.6s; }
 /* The map's own buttons wait until you go in. */
 body:has(.loading:not(.done)) > :not(canvas, .loading, script) { visibility: hidden; }
-.loading-box { text-align: center; width: min(900px, 100%); color: var(--cream); }
+.loading-box { text-align: center; width: min(960px, 100%); color: var(--cream); }
 /* The sign hangs from somewhere above the top of the screen. */
 .loading-box h1 { position: relative; margin: 0 auto; width: min(760px, 100%); font-size: 0; }
 .loading-box h1::before { content: ''; position: absolute; left: 13%; right: 13%; bottom: 84%; height: 100vh; background: url('./ui/chain.webp') 0 100% / 20px repeat-y, url('./ui/chain.webp') 100% 100% / 20px repeat-y; }
 .loading-box h1 img { position: relative; display: block; width: 100%; height: auto; }
+/* A string of crimson and gray pennants under it. */
+.loading-box h1::after { content: ''; position: absolute; left: 7%; right: 7%; top: calc(100% - 22px); aspect-ratio: 760 / 96; background: url('./ui/bunting.webp') 0 0 / 100% 100%; pointer-events: none; }
 .loading-box p { margin: 0; }
-.loading-box .start-tagline { margin-top: 2px; font-size: 20px; font-weight: 700; color: #ffe2ac; text-shadow: 0 2px 8px #000; }
+.loading-box .start-tagline { margin-top: 58px; font-size: 20px; font-weight: 700; color: #ffe2ac; text-shadow: 0 0 6px #14103a, 0 0 12px #14103a, 0 1px 3px #000; }
 /* While the town loads: only the sign, what's loading, and a bar with a lamp's glow running along it. The ways in keep their room, so the sign stays put. */
 .loading-box { position: relative; }
-.start-wait { position: absolute; left: 0; right: 0; margin-top: 26px; }
+.start-wait { position: absolute; left: 0; right: 0; margin-top: 70px; }
 .loading.loaded .start-wait { display: none; }
 .loading:not(.loaded) :is(.start-tagline, .start-choices) { visibility: hidden; opacity: 0; }
 .start-tagline, .start-choices { transition: opacity 0.5s; }
@@ -239,21 +241,19 @@ body:has(.loading:not(.done)) > :not(canvas, .loading, script) { visibility: hid
 .loading-bar::after { content: ''; position: absolute; inset: 0 60% 0 0; border-radius: 5px; background: linear-gradient(90deg, transparent, #ffb84d 40%, #ffe2ac); animation: loading-glow 1.5s ease-in-out infinite; }
 .loading.failed .loading-bar { display: none; }
 @keyframes loading-glow { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
-.start-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 110px; margin: 128px 46px 34px; }
+.start-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 214px; margin: 106px 38px 34px; }
 .start-choice {
   position: relative; display: grid; justify-items: center; align-content: start; gap: 2px; padding: 22px 16px 34px; font: inherit; cursor: pointer; transition: translate 0.16s, filter 0.16s;
-  background-image: radial-gradient(circle at 0 30%, rgb(255 226 150 / 0.6), transparent 190px), radial-gradient(circle at 100% 30%, rgb(255 226 150 / 0.6), transparent 190px), linear-gradient(rgb(60 24 8 / 0.42), transparent 34px), linear-gradient(transparent 55%, rgb(120 66 26 / 0.26)), url('./ui/plaster.webp');
-  background-size: auto, auto, auto, auto, 256px;
+  border-image-source: url('./ui/home-frame.webp');
+  background-image: linear-gradient(rgb(60 24 8 / 0.42), transparent 34px), linear-gradient(transparent 55%, rgb(120 66 26 / 0.26)), url('./ui/plaster.webp');
+  background-size: auto, auto, 256px;
 }
-.start-choice::before { --roof: 112px; }
+.start-choice::before { --roof: 112px; border-image-source: url('./ui/home-roof.webp'); }
 .start-choice::after {
-  content: ''; position: absolute; inset: -210px -84px -20px; pointer-events: none;
-  background: url('./ui/lantern-left.webp') -13px 240px / 110px no-repeat, url('./ui/lantern-right.webp') calc(100% + 13px) 240px / 110px no-repeat,
-    url('./ui/flowers-left.webp') 30px 100% / 88px no-repeat, url('./ui/flowers-right.webp') calc(100% - 34px) 100% / 80px no-repeat, url('./ui/chimney.webp') var(--chimney, 27%) 4px / 46px no-repeat;
+  content: ''; position: absolute; inset: auto -54px -20px; height: 62px; pointer-events: none;
+  background: url('./ui/home-flowers.webp') 0 100% / 88px no-repeat, url('./ui/home-flowers.webp') 100% 100% / 80px no-repeat;
 }
-/* Chimneys to the outside, clear of the words between the houses. */
-.start-choice + .start-choice { --chimney: 73%; }
-/* The lamps turn up when you're about to go in. */
+/* The house lights up when you're about to go in. */
 .start-choice:is(:hover, :focus-visible) { translate: 0 -4px; filter: brightness(1.09); box-shadow: 0 0 60px 14px rgb(255 176 70 / 0.5), var(--shadow); }
 .start-choice:focus-visible { outline: none; }
 .start-choice:focus-visible .start-go { outline: 3px solid var(--brick); outline-offset: 2px; }
@@ -264,23 +264,27 @@ body:has(.loading:not(.done)) > :not(canvas, .loading, script) { visibility: hid
 .start-go { margin-top: 10px; padding: 7px 22px 9px; font: 800 20px/1.1 var(--title-font); white-space: nowrap; }
 .start-choice:active .start-go { translate: 0 1.5px; }
 @media (max-width: 760px) {
-  .start-choices { grid-template-columns: minmax(0, 340px); justify-content: center; gap: 92px; margin: 82px 26px 26px; }
+  .start-choices { grid-template-columns: minmax(0, 340px); justify-content: center; gap: 92px; margin: 80px 26px 18px; }
   .start-choice { grid-template-columns: 132px 1fr; justify-items: start; text-align: left; column-gap: 12px; padding: 20px 6px 28px 4px; }
   .start-choice::before { --roof: 74px; left: -24px; right: -24px; }
   .start-choice::after {
-    inset: -120px -62px -18px;
-    background: url('./ui/lantern-left.webp') -13px 116px / 80px no-repeat, url('./ui/lantern-right.webp') calc(100% + 13px) 116px / 80px no-repeat,
-      url('./ui/flowers-left.webp') 28px 100% / 62px no-repeat, url('./ui/flowers-right.webp') calc(100% - 30px) 100% / 58px no-repeat;
+    inset: auto -34px -18px; height: 44px; background-size: 62px, 58px;
   }
   .start-picture { grid-row: span 2; align-self: center; }
   .start-name { margin: 0; font-size: 25px; align-self: end; }
   .start-what { font-size: 15px; }
   .start-go { grid-column: 1 / -1; justify-self: center; margin-top: 7px; padding: 5px 16px 7px; font-size: 18px; }
-  .loading-box .start-tagline { font-size: 17px; }
+  .loading::before { background-position: 13% 50%; }
+  .loading-box h1::after { left: 4%; right: 4%; top: calc(100% - 10px); }
+  /* The pennants grow with the sign, so the words under them move down to match. */
+  .loading-box .start-tagline { margin-top: calc(11vw - 16px); font-size: 17px; }
+  .start-wait { margin-top: calc(11vw + 6px); }
 }
-@media (max-height: 700px) and (min-width: 761px) {
+@media (max-height: 820px) and (min-width: 761px) {
   .loading-box h1 { width: min(480px, 100%); }
-  .start-choices { margin: 104px 90px 26px; }
+  .loading-box h1::after { top: calc(100% - 14px); }
+  .loading-box .start-tagline { margin-top: 38px; }
+  .start-choices { margin: 84px 60px 26px; }
   .start-choice { padding: 14px 12px 28px; }
   .start-choice::before { --roof: 88px; }
   .start-picture { max-width: 150px; }
@@ -295,11 +299,13 @@ body:has(.loading:not(.done)) > :not(canvas, .loading, script) { visibility: hid
 @media (max-height: 480px) and (min-width: 561px) {
   .loading { padding-top: 0; }
   .loading-box h1 { width: 300px; }
+  .loading-box h1::after { display: none; }
+  .start-wait { margin-top: 20px; }
   .loading-box .start-tagline { margin: 0; font-size: 15px; }
   .start-choices { grid-template-columns: 1fr 1fr; gap: 90px; margin: 66px 56px 18px; }
   .start-choice { grid-template-columns: 104px 1fr; justify-items: start; text-align: left; column-gap: 10px; padding: 14px 4px 28px; }
   .start-choice::before { --roof: 60px; left: -22px; right: -22px; }
-  .start-choice::after { inset: 0 -60px -18px; background: url('./ui/lantern-left.webp') -13px 0 / 80px no-repeat, url('./ui/lantern-right.webp') calc(100% + 13px) 0 / 80px no-repeat; }
+  .start-choice::after { display: none; }
   .start-picture { grid-row: span 2; align-self: center; }
   .start-name { margin: 0; font-size: 21px; align-self: end; }
   .start-what { font-size: 14px; }

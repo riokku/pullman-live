@@ -14,7 +14,7 @@ The menus are made of the same things as the town, seen by lamplight:
 - **The speed dial** is a brass and timber instrument with a lantern glow.
 - **Signs are boards held with iron:** the title, and the driving game's board.
 - **Notes that float on their own** (bus status, clock, tooltips, banners) are night-blue planks.
-- **The start screen** is a picture of the town at night, which fades to the real town as you go in. A picture is there while the town loads, and is easier on phones than the live town.
+- **The start screen** (now game night at the stadium: decision 0209) is a picture of the town at night, which fades to the real town as you go in. A picture is there while the town loads, and is easier on phones than the live town.
 - **Icons** are our own painted set, on one small sheet (`src/ui/icons.webp`). The code still writes a plain symbol where an icon goes, and `src/icons.ts` shows the picture there.
 - **Lettering:** Sansita for titles and Alegreya Sans for everything else, both open licence and served from our own site.
 

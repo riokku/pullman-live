@@ -71,7 +71,7 @@ as an app that opens without a connection.
   visit the map also opens offline, with buses following the timetable (`public/sw.js`).
   Files from older versions are only cleared out while online, once the newest version has loaded and is stored.
 - **Look:** a storybook version of Pullman: golden light, a painted sky with a warm haze at the horizon, and soft brush strokes on the buildings, trees, traffic and people. New models follow the [storybook style guide](docs/storybook-style.md) (see `docs/decisions/0010-storybook-look.md`).
-  The menus match the town: cards are little lamplit houses, buttons are painted planks, signs are timber, and the start screen opens on the town at night (see `docs/decisions/0182-storybook-menus.md`).
+  The menus match the town: cards are little lamplit houses, buttons are painted planks, signs are timber, and the start screen opens on game night at the stadium, in crimson and gray (see `docs/decisions/0182-storybook-menus.md` and `docs/decisions/0209-game-day-start-screen.md`).
   The marks on the map match too: arrival times ride over the buses on wooden tags painted in the route's colour, saved stops wear a carved gold star, and a building you tap lights up as if by lantern.
   The little icons in the menus, the driving game and the clock (cars, passengers, weather, bells and the rest) are painted to match, one set of 48 made for this map.
   Soft painted clouds drift slowly across the sky: a few on a clear day, more as Pullman's real sky clouds over, pink at dusk and dim blue-grey at night (invented shapes, not the real clouds; see `docs/decisions/0187-painted-clouds.md`).
