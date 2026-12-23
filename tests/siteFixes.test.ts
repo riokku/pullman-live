@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { MapArea, MapBuilding, MapData, MapRoad } from '../src/data';
-import { spaceLines } from '../src/parkingLots';
-import { addSiteFixes, buildSiteFixes, ISLAND_CURB_HEIGHT, SITE_FIXES, siteAisles, type SiteFix } from '../src/siteFixes';
+import { insideRing, spaceLines } from '../src/parkingLots';
+import type { Terrain } from '../src/terrain';
+import { addSiteFixes, buildSiteFixes, bushesOffSpaces, ISLAND_CURB_HEIGHT, onPlantedIsland, SITE_FIXES, siteAisles, siteIslands, type SiteFix, treesOntoIslands } from '../src/siteFixes';
 
 const rectangle = (x0: number, z0: number, x1: number, z1: number) => [x0, z0, x1, z0, x1, z1, x0, z1];
 
@@ -65,5 +66,60 @@ describe('the hand-traced fixes round the shops', () => {
     expect(Math.max(...ys)).toBeCloseTo(5 + 0.03 + ISLAND_CURB_HEIGHT);
     expect(Math.min(...ys)).toBeLessThan(5.03);
     expect(curbs.geometry.getAttribute('position').count).toBeGreaterThan(0);
+  });
+});
+
+describe('planted strips between the rows', () => {
+  // A 60 m × 40 m lot with an aisle either side of a strip from z = 17 to z = 23, and spaces on both.
+  const fixes: SiteFix[] = [{
+    name: 'test',
+    paved: [{ p: rectangle(0, 0, 60, 40) }],
+    aisles: [{ p: [0, 8, 60, 8], w: 4.5 }, { p: [0, 32, 60, 32], w: 4.5 }],
+    islands: [{ p: rectangle(5, 17, 55, 23) }],
+  }];
+  const map = { roads: [] as MapRoad[], areas: [] as MapArea[], buildings: [] as MapBuilding[] };
+  addSiteFixes(map, fixes);
+  const lines = spaceLines(map, siteAisles(fixes), siteIslands(fixes));
+
+  it('have the spaces beside them end at the curb, a whole space long', () => {
+    const beside = lines.filter((l) => l.x1 > 6 && l.x1 < 54 && l.z1 > 10 && l.z1 < 30);
+    expect(beside.length).toBeGreaterThan(30);
+    for (const l of beside) {
+      expect(Math.min(Math.abs(l.z1 - 17), Math.abs(l.z1 - 23))).toBeLessThan(0.15);
+      expect(Math.abs(l.z1 - l.z0)).toBeCloseTo(5, 1);
+    }
+  });
+
+  it('never have a space line across them', () => {
+    for (const l of lines) {
+      for (const t of [0, 0.25, 0.5, 0.75, 0.95]) {
+        expect(insideRing(l.x0 + (l.x1 - l.x0) * t, l.z0 + (l.z1 - l.z0) * t, siteIslands(fixes)[0])).toBe(false);
+      }
+    }
+  });
+
+  it('take the trees that would stand in the spaces beside them, and leave the others be', () => {
+    const trees = [30, 15, 8, 3, 0, 30, 20, 8, 3, 0, 30, 4, 8, 3, 0, 30, 60, 8, 3, 0];
+    expect(treesOntoIslands(trees, map, fixes)).toBe(1);
+    expect(trees.slice(0, 5)).toEqual([30, 17.9, 8, 3, 0]);
+    expect(trees.slice(5)).toEqual([30, 20, 8, 3, 0, 30, 4, 8, 3, 0, 30, 60, 8, 3, 0]);
+    expect(onPlantedIsland(30, 17.9, fixes)).toBe(true);
+  });
+
+  it('take the bushes too, and those left out on the asphalt go', () => {
+    const bushes = [30, 15, 1, 1, 0, 30, 4, 1, 1, 0, 30, 60, 1, 1, 0];
+    bushesOffSpaces(bushes, map, fixes);
+    expect(bushes).toEqual([30, 17.9, 1, 1, 0, 30, 60, 1, 1, 0]);
+  });
+
+  it('are drawn over exactly their own ground, however their outline bends', () => {
+    const terrain = { step: 2, minX: -200, minZ: -200, heightAt: () => 5 } as unknown as Terrain;
+    const bent = [0, 0, 20, 0, 20, 10, 16, 10, 16, 4, 4, 4, 4, 10, 0, 10];
+    const group = buildSiteFixes(() => 5, [{ name: 'test', islands: [{ p: bent }] }], terrain);
+    const at = (group.getObjectByName('site-islands') as import('three').Mesh).geometry.getAttribute('position');
+    for (let i = 0; i < at.count; i += 3) {
+      const x = (at.getX(i) + at.getX(i + 1) + at.getX(i + 2)) / 3, z = (at.getZ(i) + at.getZ(i + 1) + at.getZ(i + 2)) / 3;
+      expect(x > 4.3 && x < 15.7 && z > 4.3).toBe(false);
+    }
   });
 });

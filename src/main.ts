@@ -106,7 +106,7 @@ import { WeatherEffects } from './weatherEffects';
 import { updateTreeWind } from './treeSway';
 import { ChimneySmoke, smokingShare } from './chimneySmoke';
 import { fillSurveyedTags } from './buildingSurvey';
-import { addSiteFixes, buildSiteFixes, siteAisles, siteCurbLines } from './siteFixes';
+import { addSiteFixes, buildSiteFixes, bushesOffSpaces, onPlantedIsland, siteAisles, siteCurbLines, siteIslands, treesOntoIslands } from './siteFixes';
 import { busRouteFrom, onBusRoute } from './drive/busRun';
 import { DriveMode } from './drive/driveMode';
 import { surfaceFor } from './drive/roadSurface';
@@ -165,6 +165,9 @@ async function start(): Promise<void> {
   fillSurveyedTags(map.buildings);
   // The paved forecourts and lots round the shops that the map leaves out, traced by hand.
   addSiteFixes(map);
+  // The surveyed trees that would stand among the parked cars go onto the planted island beside them.
+  treesOntoIslands(treeData.trees, map);
+  bushesOffSpaces(bushData.bushes, map);
 
   // Build the streets' embankments back up at each end of every bridge, before anything is placed on the ground.
   levelBridgeApproaches(map.roads, terrain);
@@ -184,7 +187,9 @@ async function start(): Promise<void> {
   // Downtown's young street trees, too new for the survey, planted with the rest: maples, in their grates.
   const streetTrees = streetTreePlaces(map.roads);
   const planted = new Set(streetTreeSpots(streetTrees, groundAt));
-  const forest = plantTrees([...treeSpots(treeData, groundAt), ...planted], (t) => (planted.has(t) ? 'maple' : treeKind(t, setting, t.shade)), ground, QUALITY.trees, planted);
+  const surveyed = treeSpots(treeData, groundAt);
+  const alwaysKept = new Set([...planted, ...surveyed.filter((t) => onPlantedIsland(t.x, t.z))]);
+  const forest = plantTrees([...surveyed, ...planted], (t) => (planted.has(t) ? 'maple' : treeKind(t, setting, t.shade)), ground, QUALITY.trees, alwaysKept);
   scene.add(forest.group, buildTreeGrates(streetTrees, groundAt));
   // Downtown's lamp posts, with their banners and hanging baskets, between the street trees.
   const lampSpots = lampPlaces(map.roads, streetTrees);
@@ -470,12 +475,12 @@ async function start(): Promise<void> {
     },
     () => {
       // The parking lots, with white lines for the spaces along their aisles.
-      const lots = buildParkingLots(map, terrain, renderer.capabilities.getMaxAnisotropy(), siteAisles());
+      const lots = buildParkingLots(map, terrain, renderer.capabilities.getMaxAnisotropy(), siteAisles(), siteIslands());
       lots.add(buildLotCurbs(map, terrain, siteCurbLines()));
       lots.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
       lay(lots);
       // The curbed islands in the shops' lots and the curbs along their edges, traced by hand.
-      const siteFixes = buildSiteFixes(groundAt);
+      const siteFixes = buildSiteFixes(groundAt, undefined, terrain);
       siteFixes.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
       lay(siteFixes);
     },

@@ -43,6 +43,8 @@ const BEND_CLEAR = 2.5;
 const ROAD_CLEAR = 0.15;
 /** Two space lines (from different aisles, where rows meet) keep at least this far apart, or the later one is dropped (metres). */
 const LINE_GAP = 0.5;
+/** Where a row backs onto a traced island, its spaces are moved out as far as this to meet the curb (metres). */
+const ISLAND_REACH = 3;
 /** The lot's painted surface repeats every this many metres. */
 const TILE = 4;
 
@@ -86,9 +88,10 @@ export function segmentsNear(a: SpaceLine, b: SpaceLine, gap: number): boolean {
  * apart, each running out a space's length from the aisle's edge. A line is kept only if it lies
  * inside a parking lot all the way and keeps clear of every street and aisle strip; where it
  * would be too long, a shorter one is tried, then none. `extraAisles` are aisles the map leaves
- * out, traced by hand (`siteFixes.ts`): spaces are painted along them, but no road is drawn.
+ * out, traced by hand (`siteFixes.ts`): spaces are painted along them, but no road is drawn. `islands` are the raised
+ * islands' outlines: no line crosses one, and a row beside one is moved out to end at its curb.
  */
-export function spaceLines(map: Pick<MapData, 'roads' | 'areas'> & Partial<Pick<MapData, 'buildings'>>, extraAisles: readonly { p: FlatPoints; w: number; a: 1 }[] = []): SpaceLine[] {
+export function spaceLines(map: Pick<MapData, 'roads' | 'areas'> & Partial<Pick<MapData, 'buildings'>>, extraAisles: readonly { p: FlatPoints; w: number; a: 1 }[] = [], islands: readonly FlatPoints[] = []): SpaceLine[] {
   const lots = new SpatialGrid<FlatPoints>(50);
   for (const area of map.areas) {
     if (area.k !== 'parking') continue;
@@ -111,6 +114,17 @@ export function spaceLines(map: Pick<MapData, 'roads' | 'areas'> & Partial<Pick<
     footprints.add(minX, minZ, maxX, maxZ, b.p);
   }
   const open = (x: number, z: number) => !footprints.at(x, z).some((ring) => insideRing(x, z, ring));
+  const raised = new SpatialGrid<FlatPoints>(50);
+  for (const ring of islands) {
+    const xs = ring.filter((_, i) => i % 2 === 0), zs = ring.filter((_, i) => i % 2 === 1);
+    raised.add(Math.min(...xs) - 1, Math.min(...zs) - 1, Math.max(...xs) + 1, Math.max(...zs) + 1, ring);
+  }
+  const onIsland = (x: number, z: number) => raised.at(x, z).some((ring) => insideRing(x, z, ring));
+  /** How far out from a point the first island is, up to `limit`, or undefined. */
+  const toIsland = (x: number, z: number, ox: number, oz: number, limit: number) => {
+    for (let d = 0; d <= limit; d += 0.1) if (onIsland(x + ox * d, z + oz * d)) return d;
+    return undefined;
+  };
   const streets = map.roads.map((road, owner) => ({ p: road.p, half: road.w / 2, owner })).filter((_, i) => map.roads[i].k !== 'path');
   const grid = stretchGrid(streets, 25);
   const clear = (x: number, z: number) => grid.at(x, z).every((s) => distanceToSegment(x, z, s.x0, s.z0, s.x1, s.z1) > s.half + ROAD_CLEAR);
@@ -138,8 +152,13 @@ export function spaceLines(map: Pick<MapData, 'roads' | 'areas'> & Partial<Pick<
         for (const side of [-1, 1]) {
           // Out from the aisle, square to it.
           const ox = -uz * side, oz = ux * side;
-          const x0 = cx + ox * (road.w / 2 + AISLE_GAP), z0 = cz + oz * (road.w / 2 + AISLE_GAP);
-          for (const length of [SPACE_LENGTH, SPACE_LENGTH * 0.8]) {
+          const near = road.w / 2 + AISLE_GAP;
+          const curbAt = islands.length ? toIsland(cx + ox * near, cz + oz * near, ox, oz, SPACE_LENGTH + ISLAND_REACH) : undefined;
+          // An island too close for a car to fit in front of it takes the space away.
+          if (curbAt !== undefined && curbAt < SPACE_LENGTH * 0.8) continue;
+          const out = near + (curbAt === undefined ? 0 : Math.max(0, curbAt - SPACE_LENGTH));
+          const x0 = cx + ox * out, z0 = cz + oz * out;
+          for (const length of [Math.min(SPACE_LENGTH, curbAt ?? SPACE_LENGTH), SPACE_LENGTH * 0.8]) {
             const x1 = x0 + ox * length, z1 = z0 + oz * length;
             const xm = (x0 + x1) / 2, zm = (z0 + z1) / 2;
             const line = { x0, z0, x1, z1 };
@@ -297,7 +316,7 @@ function lotMaterial(surface: LotSurface, maxAnisotropy: number): THREE.MeshLamb
 }
 
 /** The parking lots and their painted spaces, ready to add to the scene. */
-export function buildParkingLots(map: Pick<MapData, 'roads' | 'areas'> & Partial<Pick<MapData, 'buildings'>>, terrain: Terrain, maxAnisotropy = 1, extraAisles: readonly { p: FlatPoints; w: number; a: 1 }[] = []): THREE.Group {
+export function buildParkingLots(map: Pick<MapData, 'roads' | 'areas'> & Partial<Pick<MapData, 'buildings'>>, terrain: Terrain, maxAnisotropy = 1, extraAisles: readonly { p: FlatPoints; w: number; a: 1 }[] = [], islands: readonly FlatPoints[] = []): THREE.Group {
   const group = new THREE.Group();
   group.name = 'parking-lots';
   const lots = new THREE.Mesh(lotGeometry(map, terrain), LOT_SURFACES.map((s) => lotMaterial(s, maxAnisotropy)));
@@ -305,7 +324,7 @@ export function buildParkingLots(map: Pick<MapData, 'roads' | 'areas'> & Partial
   const paint = new THREE.MeshLambertMaterial({ color: '#efece4', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   shovelledSnow(paint, SNOW_LEFT);
   wornLines(paint);
-  const lines = new THREE.Mesh(spaceLineGeometry(spaceLines(map, extraAisles), terrain), paint);
+  const lines = new THREE.Mesh(spaceLineGeometry(spaceLines(map, extraAisles, islands), terrain), paint);
   lines.name = 'parking-space-lines';
   group.add(lots, lines);
   return group;
