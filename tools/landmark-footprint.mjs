@@ -3,6 +3,7 @@
 //        node tools/landmark-footprint.mjs --at <x>,<z> [--json] [--grid <metres>]
 //   With no name, picks the building with no name nearest that map point (most of downtown has none).
 //   --grid 5 prints only a 5 m height grid of the ground around it, for a ground guide in Blender.
+//   --margin 45 makes that grid reach 45 m past the outline (5 m normally), for a sign or steps out in front.
 //   --at x,z picks, when several buildings share the name ("Building B"), the one nearest that
 //   map point. Without it, a shared name lists each building's centre to choose from.
 //
@@ -14,7 +15,7 @@ import { readFileSync } from 'node:fs';
 
 const args = process.argv.slice(2);
 const json = args.includes('--json');
-const name = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--grid' && args[i - 1] !== '--at');
+const name = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--grid' && args[i - 1] !== '--at' && args[i - 1] !== '--margin');
 const atIndex = args.indexOf('--at');
 const at = atIndex >= 0 ? args[atIndex + 1].split(',').map(Number) : null;
 if (!name && !at) {
@@ -59,6 +60,8 @@ const size = { eastWest: round(Math.max(...xs) - Math.min(...xs)), northSouth: r
 // The ground under the building, in metres above where the model will be seated
 // (the lowest ground under the outline's corners, as src/landmarkModels.ts does).
 const gridIndex = args.indexOf('--grid');
+const marginIndex = args.indexOf('--margin');
+const margin = marginIndex >= 0 ? Number(args[marginIndex + 1]) : 0;
 const ground = await groundUnder(corners, x, z, gridIndex >= 0 ? Number(args[gridIndex + 1]) : 0);
 
 if (gridIndex >= 0) {
@@ -104,8 +107,9 @@ async function groundUnder(points, cx, cz, fineStep) {
   let fine;
   if (fineStep > 0) {
     // Rows run south to north (Blender +Y), columns west to east, starting at (x0, y0) from the centre.
-    const fx0 = Math.floor((x0 - cx) / fineStep) * fineStep - fineStep, fx1 = Math.ceil((x1 - cx) / fineStep) * fineStep + fineStep;
-    const fy0 = Math.floor((cz - z1) / fineStep) * fineStep - fineStep, fy1 = Math.ceil((cz - z0) / fineStep) * fineStep + fineStep;
+    const edge = Math.max(fineStep, Math.ceil(margin / fineStep) * fineStep);
+    const fx0 = Math.floor((x0 - cx) / fineStep) * fineStep - edge, fx1 = Math.ceil((x1 - cx) / fineStep) * fineStep + fineStep;
+    const fy0 = Math.floor((cz - z1) / fineStep) * fineStep - edge, fy1 = Math.ceil((cz - z0) / fineStep) * fineStep + fineStep;
     const rows = [];
     for (let by = fy0; by <= fy1; by += fineStep) {
       const row = [];

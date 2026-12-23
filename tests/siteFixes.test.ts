@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { MapArea, MapBuilding, MapData, MapRoad } from '../src/data';
 import { insideRing, spaceLines } from '../src/parkingLots';
 import type { Terrain } from '../src/terrain';
-import { addSiteFixes, buildSiteFixes, bushesOffSpaces, folded, ISLAND_CURB_HEIGHT, plantedIslands, SITE_FIXES, siteAisles, siteIslands, type SiteFix, treesOntoIslands } from '../src/siteFixes';
+import { addSiteFixes, buildSiteFixes, bushesOffSpaces, folded, ISLAND_CURB_HEIGHT, plantedIslands, SITE_FIXES, siteAisles, siteIslands, type SiteFix, treesOffNewRoofs, treesOntoIslands } from '../src/siteFixes';
 
 const rectangle = (x0: number, z0: number, x1: number, z1: number) => [x0, z0, x1, z0, x1, z1, x0, z1];
 
@@ -68,6 +68,12 @@ describe('the hand-traced fixes round the shops', () => {
         }
       }
     }
+  });
+
+  it('take away the trees the survey found on roofs newer than the map, and no others', () => {
+    const trees = [5, 5, 9, 3, 0, 15, 5, 9, 3, 1, 9, 9, 4, 2, 0];
+    treesOffNewRoofs(trees, [{ name: 'test', newRoofs: [rectangle(0, 0, 10, 10)] }]);
+    expect(trees).toEqual([15, 5, 9, 3, 1]);
   });
 
   it('add their paved ground to the map as closed parking lots, keeping gravel and concrete', () => {
