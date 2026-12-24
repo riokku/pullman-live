@@ -25,6 +25,10 @@ export const site: SiteFix = {
   islands: [
     // The corner bed by the front windows.
     { p: [776.4, -2226.6, 782.3, -2226.6, 780.1, -2224.5], top: 'bark' },
+    // The bed with the blue spruce at the corner.
+    { p: [774.3, -2226.4, 779.5, -2224.6, 777.6, -2221.3, 774.3, -2221.3], top: 'bark' },
+    // The bed that juts into the front lot.
+    { p: [793.2, -2212.6, 793.2, -2218, 794.6, -2219.6, 798.8, -2219.6, 798.8, -2210.4, 795.2, -2210.4], top: 'bark' },
     // The three-cornered bed in the plaza.
     { p: [789.7, -2221.9, 792.5, -2224.4, 795.4, -2221.9] },
     // The strip along the middle block.
@@ -38,4 +42,10 @@ export const site: SiteFix = {
     // The lot in front of the middle block.
     { p: [808, -2214.2, 844, -2214.2], w: 10 },
   ],
+  // The survey took the radio mast behind for a tree. It's in the building's model, as are the slim evergreens by the porch.
+  notTrees: [[726, -2281], [805, -2222]],
+  // The blue spruces at the front corner and by the way in to the drive.
+  evergreens: [[778, -2222], [833, -2198]],
+  // The junipers over the bank between the lots.
+  campus: { shrubs: [803, -2218.5, 805, -2216, 802.5, -2214.5, 804.6, -2212, 802, -2210, 804.8, -2208, 802.3, -2205.8, 805.2, -2204.6, 801.6, -2202, 804, -2200.6, 807, -2201.2, 810, -2200.2, 813, -2200.9, 816, -2199.8, 819, -2200.8, 822, -2199.6, 825, -2200.5, 828, -2199.8, 802.8, -2197.6, 806, -2197.4, 809.2, -2196.8, 812.4, -2197.3, 815.6, -2196.6, 818.8, -2197.2, 825.2, -2196.9] },
 };

@@ -4,7 +4,7 @@ import { BridgeDecks, bridgeLayout, bridgeSpans } from '../src/bridges';
 import type { MapArea, MapBuilding, MapData, MapRoad } from '../src/data';
 import { insideRing, spaceLines } from '../src/parkingLots';
 import type { Terrain } from '../src/terrain';
-import { addSiteFixes, buildSiteFixes, bushesOffSpaces, dropFalseTrees, folded, ISLAND_CURB_HEIGHT, plantedIslands, SITE_FIXES, siteAisles, siteIslands, type SiteFix, treesOffNewRoofs, treesOntoIslands } from '../src/siteFixes';
+import { addSiteFixes, buildSiteFixes, bushesOffSpaces, dropFalseTrees, folded, ISLAND_CURB_HEIGHT, markEvergreens, plantedIslands, SITE_FIXES, siteAisles, siteIslands, type SiteFix, treesOffNewRoofs, treesOntoIslands } from '../src/siteFixes';
 
 const rectangle = (x0: number, z0: number, x1: number, z1: number) => [x0, z0, x1, z0, x1, z1, x0, z1];
 
@@ -228,6 +228,12 @@ describe('planted strips between the rows', () => {
     const trees = [30, 15, 8, 3, 0, 33, 15, 8, 3, 0];
     dropFalseTrees(trees, [{ name: 'sign', notTrees: [[30.4, 14.8]] }]);
     expect(trees).toEqual([33, 15, 8, 3, 0]);
+  });
+
+  it('are evergreens where the photos show them so', () => {
+    const trees = [30, 15, 8, 3, 0, 33, 15, 8, 3, 0];
+    markEvergreens(trees, [{ name: 'firs', evergreens: [[30.4, 14.8]] }]);
+    expect(trees).toEqual([30, 15, 8, 3, 1, 33, 15, 8, 3, 0]);
   });
 
   it('are sorted out quickly, for all the trees in a town', () => {

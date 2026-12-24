@@ -30,6 +30,8 @@ export interface SiteFix {
   bare?: boolean;
   /** Where the survey's "trees" are something else, such as a sign or a lamp in a yard (x, z): the photos show no tree there. */
   notTrees?: [number, number][];
+  /** Surveyed trees (x, z) the photos show to be evergreens: the lidar flights can't always tell. */
+  evergreens?: [number, number][];
   /** The middle lines of the lots' aisles, `w` metres wide: spaces are painted along both sides wherever they fit inside a lot. */
   aisles?: { p: FlatPoints; w: number }[];
   /** Raised islands in a lot, ringed by a curb, as outlines: grass on top unless `top` says bark mulch or concrete. */
@@ -181,6 +183,14 @@ export function dropFalseTrees(trees: number[], fixes: readonly SiteFix[] = SITE
   const wrong = fixes.flatMap((f) => f.notTrees ?? []);
   for (let t = trees.length - 5; t >= 0; t -= 5) {
     if (wrong.some(([x, z]) => Math.hypot(trees[t] - x, trees[t + 1] - z) < FALSE_TREE_REACH)) trees.splice(t, 5);
+  }
+}
+
+/** Marks the surveyed trees the photos show to be evergreens. Changes the list (five numbers a tree: x and z first, evergreen last). */
+export function markEvergreens(trees: number[], fixes: readonly SiteFix[] = SITE_FIXES): void {
+  const green = fixes.flatMap((f) => f.evergreens ?? []);
+  for (let t = 0; t + 4 < trees.length; t += 5) {
+    if (green.some(([x, z]) => Math.hypot(trees[t] - x, trees[t + 1] - z) < FALSE_TREE_REACH)) trees[t + 4] = 1;
   }
 }
 
