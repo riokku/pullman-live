@@ -150,6 +150,7 @@ as an app that opens without a connection.
   The two mapped dog runs have packed-dirt ground, a low chain-link fence with a gate on the side nearest a path, and a green bag station inside; the 14 benches mapped around town face the nearest path, backless where the map says so (see `docs/decisions/0080-dog-parks-and-benches.md`).
   After dark the street lights, downtown's lamp posts and the houses' front doors cast warm pools of light on the streets, lawns, walls and snow around them, windows glow amber, and the rest of the town settles into deep blue (see `docs/decisions/0172-lamplight.md`).
   In the cold months smoke curls from the houses' brick chimneys, most in the morning and evening and when there's snow, and bends with Pullman's real wind (see `docs/decisions/0174-chimney-smoke.md`).
+  The river, creeks and ponds run clear and sandy at their edges, jade over the stones and deep teal in the pools, with a net of sunlight in the shallows, white water where they run steeply, the willows on the banks mirrored in them, moonlight at night and rings where rain falls (see `docs/decisions/0241-storybook-water.md`).
   All the water mirrors the sky: looking across the river, creeks, ponds and pools you see the sky's colour in them (pink at dusk, grey under cloud, dark at night), broken up by soft ripples that drift downstream, with sparkles where they catch the sun (see `docs/decisions/0066-water-mirrors-the-sky.md`).
   The town's 80 fire hydrants stand where OpenStreetMap maps them, yellow (as the mapped ones are), and so do its post boxes: the Postal Service's blue ones and a FedEx and a UPS drop box, each stepped clear of the street and facing it, and solid in drive mode (see `docs/decisions/0067-fire-hydrants-and-post-boxes.md`).
   A red stop sign stands at each stop line OpenStreetMap maps, on the right of the lane into the junction and facing the traffic, with green street-name blades crossed on top of its post naming the two streets (see `docs/decisions/0072-stop-signs.md`).
@@ -430,6 +431,8 @@ src/            The map (runs in the browser)
   swimmingPools.ts The outdoor swimming pools: their decks, stone edges and painted water, covered outside summer
   fountains.ts     The fountains: stone basins with a bowl on a pedestal, running water, drained in winter
   dogParksAndBenches.ts The dog runs' gates and bag stations (their fences are drawn by walls.ts), and the benches mapped around town
+  waterSurface.ts The shape of the water: strips along the streams that know their flow, depth and steepness, and level ponds
+  waterPaint.ts   The painted look of the river, creeks and ponds
   waterLight.ts   How all the water catches the light: the mirrored sky, ripples and sun sparkle
   hydrantsAndPostBoxes.ts The fire hydrants and post boxes: where each stands, clear of the street, and their shapes
   picnicTablesAndFirePits.ts The picnic tables and fire pits: where each is, and their shapes

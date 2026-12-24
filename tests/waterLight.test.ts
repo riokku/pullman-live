@@ -20,7 +20,7 @@ describe('water light', () => {
   });
 
   it('gives the shaders a uniform for each value it updates', () => {
-    for (const name of Object.keys(WATER_LIGHT)) expect(WATER_LIGHT_GLSL).toContain(`uniform vec3 ${name};`);
+    for (const name of Object.keys(WATER_LIGHT)) expect(WATER_LIGHT_GLSL).toContain(`uniform ${typeof WATER_LIGHT[name as keyof typeof WATER_LIGHT].value === 'number' ? 'float' : 'vec3'} ${name};`);
     expect(WATER_LIGHT_GLSL).toContain('vec4 waterSheen(');
     expect(WATER_LIGHT_GLSL).toContain('vec3 waterRipple(');
   });
