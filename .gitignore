@@ -5,3 +5,4 @@ tools/.cache
 
 # Blender backup copies
 *.blend1
+__pycache__/
