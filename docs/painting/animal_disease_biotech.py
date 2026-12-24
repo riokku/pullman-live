@@ -117,7 +117,7 @@ for i, s in enumerate(north):
         if 5 <= i <= 7:                 # the tall glazed bay: three floors of glass between pale sills
             wide = s.L - (0.35 if i == 6 else 1.1)
             punched(s, [s.L / 2], ROWS[:1], W, BAND0, 9.4, 'brick')
-            punched(s, [s.L / 2], ((9.65, 2.55), (12.45, 1.85), (14.55, 2.35)), wide, 9.4, WALL, 'brick', depth=0.75, cols=2 if i == 6 else 1, lintel='stone' if i != 6 else 'stone')
+            punched(s, [s.L / 2], ((9.65, 2.55), (12.45, 1.85), (14.55, 2.35)), wide, 9.4, WALL, 'brick', depth=0.75, cols=2 if i == 6 else 1)
         else:
             punched(s, [s.L / 2], ROWS, W, BAND0, WALL, 'brick')
         if i % 2:
@@ -191,7 +191,7 @@ K.flat(ring, TOP - 0.45, 'roof')
 
 def room(corners, top, vents=0):
     pts = [(x, z) for x, z in corners]
-    K.box(pts, TOP - 0.5, top, 'white')
+    K.box(pts, TOP - 0.5, top + 0.1, 'white')
     c = (sum(p[0] for p in pts) / 4, sum(p[1] for p in pts) / 4)
     for p, q in zip(pts, pts[1:] + pts[:1]):
         coping(Side(K, p, q, c), top, 'white', deep=0.3, out=0.08, thick=0.2)
