@@ -30,6 +30,8 @@ export interface SiteFix {
   bare?: boolean;
   /** Where the survey's "trees" are something else, such as a sign or a lamp in a yard (x, z): the photos show no tree there. */
   notTrees?: [number, number][];
+  /** Surveyed trees (x, z) the photos show to be evergreens: the lidar flights can't always tell. */
+  evergreens?: [number, number][];
   /** The middle lines of the lots' aisles, `w` metres wide: spaces are painted along both sides wherever they fit inside a lot. */
   aisles?: { p: FlatPoints; w: number }[];
   /** Raised islands in a lot, ringed by a curb, as outlines: grass on top unless `top` says bark mulch or concrete. */
@@ -44,6 +46,8 @@ export interface SiteFix {
   ways?: { points?: [number, number, number, number][]; via?: { between: [number, number, number, number]; p: FlatPoints }[] };
   /** Where a bridge really ends, if the map has it end further along its street or path (from x, z to x, z): what leads onto it is drawn up to there. */
   bridgeEnds?: [number, number, number, number][];
+  /** Where a footbridge goes into a building's upper floor: its end on the map (x, z) and how high the deck is above the ground there. The building's model holds it up. */
+  bridgeRises?: [number, number, number][];
 }
 
 /** An aisle as the parking lots read it: a line, its width, and marked as an aisle. */
@@ -108,6 +112,17 @@ function moveBridgeEnds(roads: MapRoad[], ends: NonNullable<SiteFix['bridgeEnds'
   }
 }
 
+/** Lifts the bridges' ends a place's fixes name. */
+function liftBridgeEnds(roads: MapRoad[], rises: NonNullable<SiteFix['bridgeRises']>): void {
+  for (const [x, z, up] of rises) {
+    for (const bridge of roads.filter((r) => r.b === 1)) {
+      const { p, rise: [start, end] = [0, 0] } = bridge;
+      if (p[0] === x && p[1] === z) bridge.rise = [up, end];
+      if (p[p.length - 2] === x && p[p.length - 1] === z) bridge.rise = [start, up];
+    }
+  }
+}
+
 /** Where the stretch of a line nearest a spot starts (its index in the line's x, z pairs). */
 function nearestStretch(line: FlatPoints, x: number, z: number): number {
   let best = 0, least = Infinity;
@@ -129,6 +144,7 @@ export function addSiteFixes(map: Pick<MapData, 'areas'> & Partial<Pick<MapData,
   for (const fix of fixes) {
     if (fix.ways) moveWays(map.roads ?? [], fix.ways);
     if (fix.bridgeEnds) moveBridgeEnds(map.roads ?? [], fix.bridgeEnds);
+    if (fix.bridgeRises) liftBridgeEnds(map.roads ?? [], fix.bridgeRises);
     for (const lot of fix.paved ?? []) {
       map.areas.push({ k: 'parking', t: 1, p: closed(lot.p), ...(lot.m && { m: lot.m }), ...(lot.yard && { yard: true }) } as MapArea);
     }
@@ -167,6 +183,14 @@ export function dropFalseTrees(trees: number[], fixes: readonly SiteFix[] = SITE
   const wrong = fixes.flatMap((f) => f.notTrees ?? []);
   for (let t = trees.length - 5; t >= 0; t -= 5) {
     if (wrong.some(([x, z]) => Math.hypot(trees[t] - x, trees[t + 1] - z) < FALSE_TREE_REACH)) trees.splice(t, 5);
+  }
+}
+
+/** Marks the surveyed trees the photos show to be evergreens. Changes the list (five numbers a tree: x and z first, evergreen last). */
+export function markEvergreens(trees: number[], fixes: readonly SiteFix[] = SITE_FIXES): void {
+  const green = fixes.flatMap((f) => f.evergreens ?? []);
+  for (let t = 0; t + 4 < trees.length; t += 5) {
+    if (green.some(([x, z]) => Math.hypot(trees[t] - x, trees[t + 1] - z) < FALSE_TREE_REACH)) trees[t + 4] = 1;
   }
 }
 

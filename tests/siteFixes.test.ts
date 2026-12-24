@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { BridgeDecks, bridgeLayout, bridgeSpans } from '../src/bridges';
 import type { MapArea, MapBuilding, MapData, MapRoad } from '../src/data';
 import { insideRing, spaceLines } from '../src/parkingLots';
 import type { Terrain } from '../src/terrain';
-import { addSiteFixes, buildSiteFixes, bushesOffSpaces, dropFalseTrees, folded, ISLAND_CURB_HEIGHT, plantedIslands, SITE_FIXES, siteAisles, siteIslands, type SiteFix, treesOffNewRoofs, treesOntoIslands } from '../src/siteFixes';
+import { addSiteFixes, buildSiteFixes, bushesOffSpaces, dropFalseTrees, folded, ISLAND_CURB_HEIGHT, markEvergreens, plantedIslands, SITE_FIXES, siteAisles, siteIslands, type SiteFix, treesOffNewRoofs, treesOntoIslands } from '../src/siteFixes';
 
 const rectangle = (x0: number, z0: number, x1: number, z1: number) => [x0, z0, x1, z0, x1, z1, x0, z1];
 
@@ -17,6 +18,27 @@ describe('a bridge that ends sooner than the map has it', () => {
   it('is really on the map', () => {
     const { roads } = JSON.parse(readFileSync('public/data/map.json', 'utf8')) as MapData;
     for (const [x, z] of SITE_FIXES.flatMap((f) => f.bridgeEnds ?? [])) {
+      expect(roads.some((r) => r.b === 1 && [0, r.p.length - 2].some((i) => r.p[i] === x && r.p[i + 1] === z))).toBe(true);
+    }
+  });
+});
+
+describe('a footbridge out of an upper floor', () => {
+  it('starts that high above the ground, meets the ground at its other end, and stands on no piers of its own', () => {
+    const roads = [{ k: 'path', w: 2, b: 1, p: [0, 0, 40, 0] }] as MapRoad[];
+    addSiteFixes({ areas: [], roads }, [{ name: 'test', bridgeRises: [[0, 0, 8]] }]);
+    const [span] = bridgeSpans({ roads, areas: [], buildings: [] } as unknown as MapData, () => 5);
+    expect([span.h0, span.h1]).toEqual([13, 5]);
+    const pieces = bridgeLayout(span, () => 5);
+    expect(pieces.filter((p) => p.piece === 'pier')).toEqual([]);
+    expect(pieces.filter((p) => p.piece === 'abutment').map((p) => p.x)).toEqual([40]);
+    // Someone setting out from the building's end is up on the deck, not on the ground under it.
+    expect(new BridgeDecks([span], 0).at(0, 0, 5)).toBeCloseTo(13 + span.lift);
+  });
+
+  it('is really on the map', () => {
+    const { roads } = JSON.parse(readFileSync('public/data/map.json', 'utf8')) as MapData;
+    for (const [x, z] of SITE_FIXES.flatMap((f) => f.bridgeRises ?? [])) {
       expect(roads.some((r) => r.b === 1 && [0, r.p.length - 2].some((i) => r.p[i] === x && r.p[i + 1] === z))).toBe(true);
     }
   });
@@ -206,6 +228,12 @@ describe('planted strips between the rows', () => {
     const trees = [30, 15, 8, 3, 0, 33, 15, 8, 3, 0];
     dropFalseTrees(trees, [{ name: 'sign', notTrees: [[30.4, 14.8]] }]);
     expect(trees).toEqual([33, 15, 8, 3, 0]);
+  });
+
+  it('are evergreens where the photos show them so', () => {
+    const trees = [30, 15, 8, 3, 0, 33, 15, 8, 3, 0];
+    markEvergreens(trees, [{ name: 'firs', evergreens: [[30.4, 14.8]] }]);
+    expect(trees).toEqual([30, 15, 8, 3, 1, 33, 15, 8, 3, 0]);
   });
 
   it('are sorted out quickly, for all the trees in a town', () => {

@@ -105,6 +105,8 @@ export interface Span {
   carried?: true;
   /** the slopes from a walk's ends down to the sidewalks leading onto it, for the people on them */
   ramps?: Ramp[];
+  /** a footbridge out of a building's upper floor: how high above the ground each end is. The building's model holds it up. */
+  rise?: [number, number];
   /** a street bridge with concrete balustrades and lantern pillars (Kamiaken Street) */
   balustrade?: true;
 }
@@ -147,19 +149,20 @@ function spanOf(road: MapRoad, heightAt: (x: number, z: number) => number): Span
   const foot = road.k === 'path';
   const ring = foot && isRing(road.p);
   const shape = ring ? ringAsSpan(road.p, PLAZA_WALK) : { p: road.p, width: foot ? Math.max(road.w, FOOT_MIN_WIDTH) : road.w };
-  const p = shape.p;
+  const p = shape.p, rise = road.rise;
   let total = 0;
   for (let i = 2; i < p.length; i += 2) total += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
   return {
     p,
     foot,
     width: shape.width,
-    h0: heightAt(p[0], p[1]),
-    h1: heightAt(p[p.length - 2], p[p.length - 1]),
+    h0: heightAt(p[0], p[1]) + (rise?.[0] ?? 0),
+    h1: heightAt(p[p.length - 2], p[p.length - 1]) + (rise?.[1] ?? 0),
     total,
     // Just under the road's strip, so the strip stays the road's surface.
     lift: foot ? FOOT_DECK_LIFT : ROAD_LIFT[road.k as keyof typeof ROAD_LIFT] - SURFACE,
-    style: foot ? (ring ? 'plaza' : 'plank') : 'road',
+    style: foot ? (ring ? 'plaza' : rise ? 'overpass' : 'plank') : 'road',
+    ...(rise && { rise }),
   };
 }
 
@@ -257,6 +260,7 @@ export function bridgeLayout(span: Span, heightAt: (x: number, z: number) => num
   }
   // A block under each end, facing out of the bridge, reaching a little below the lowest land near it.
   for (const end of [0, 1]) {
+    if (span.rise?.[end]) continue;
     const i = end ? p.length - 2 : 0;
     const j = end ? p.length - 4 : 2;
     const x = p[i], z = p[i + 1];
@@ -298,7 +302,7 @@ export function bridgeLayout(span: Span, heightAt: (x: number, z: number) => num
   };
   const crossings = span.crossings ?? [];
   const clearOfStreets = (s: number) => crossings.every((c) => Math.abs(s - c.s) > c.half);
-  const piers = Math.floor(span.total / PIER_EVERY);
+  const piers = span.rise ? 0 : Math.floor(span.total / PIER_EVERY);
   for (let k = 1; k <= piers; k++) {
     const s = (span.total * k) / (piers + 1);
     if (clearOfStreets(s)) pierAt(s);
@@ -442,6 +446,8 @@ interface DeckPiece {
   /** the deck surface's height at each end, as walkers and cars stand on it */
   ya: number; yb: number;
   half: number;
+  /** anyone here is on the deck, whatever height they were at: they set out from a building's upper floor, and no path runs under it */
+  always?: boolean;
 }
 
 const DECK_CELL = 64;
@@ -475,7 +481,7 @@ export class BridgeDecks {
           this.add({
             ax: ax + (bx - ax) * t0, az: az + (bz - az) * t0, bx: ax + (bx - ax) * t1, bz: az + (bz - az) * t1,
             ya: slopeAt(span, travelled + length * t0) + surface, yb: slopeAt(span, travelled + length * t1) + surface,
-            half,
+            half, always: !!span.rise,
           });
         }
         travelled += length;
@@ -510,8 +516,8 @@ export class BridgeDecks {
    */
   at(x: number, z: number, nearHeight?: number, reach = 1.5): number | null {
     let best: number | null = null;
-    this.each(x, z, 0, (y) => {
-      if (nearHeight !== undefined && Math.abs(y - nearHeight) > reach) return;
+    this.each(x, z, 0, (y, _beyond, always) => {
+      if (!always && nearHeight !== undefined && Math.abs(y - nearHeight) > reach) return;
       if (best === null || y > best) best = y;
     });
     return best;
@@ -530,7 +536,7 @@ export class BridgeDecks {
   }
 
   /** Calls `visit` with the deck height and the distance beyond its edge, for each deck within `extra` of here. */
-  private each(x: number, z: number, extra: number, visit: (y: number, beyond: number) => void): void {
+  private each(x: number, z: number, extra: number, visit: (y: number, beyond: number, always?: boolean) => void): void {
     const seen = new Set<DeckPiece>();
     const reach = Math.ceil(extra / DECK_CELL);
     const cx = Math.floor(x / DECK_CELL), cz = Math.floor(z / DECK_CELL);
@@ -544,7 +550,7 @@ export class BridgeDecks {
           const t = Math.max(0, Math.min(1, ((x - d.ax) * dx + (z - d.az) * dz) / lengthSq));
           const beyond = Math.max(0, Math.hypot(x - d.ax - dx * t, z - d.az - dz * t) - d.half);
           if (beyond > extra) continue;
-          visit(d.ya + (d.yb - d.ya) * t, beyond);
+          visit(d.ya + (d.yb - d.ya) * t, beyond, d.always);
         }
       }
     }
