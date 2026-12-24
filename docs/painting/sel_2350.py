@@ -2,7 +2,7 @@
 # joined blocks, to its true shape from its outline, the aerial views and the lidar ground.
 #
 # From aerial photos of it (a property listing's picture from the south-west and the company's of the campus):
-#   - one tall storey of cream panels under a deep metal band: pale teal round the north blocks, deep blue
+#   - one tall storey of cream panels under a deep metal band: pale sky blue round the north blocks, a strong blue
 #     round the south one; flat white roofs;
 #   - three small windows high on the south wall over a planted strip, and the white roll door on the south
 #     block's west side.
@@ -19,12 +19,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sel_kit import *
 
 MATS = {
-    'wall': ('trim', rgb(232, 221, 196)),
+    'wall': ('trim', rgb(238, 231, 212)),
     'joint': ('trim', rgb(202, 190, 164)),
-    'teal': ('siding', rgb(150, 184, 188)),
-    'teal2': ('siding', rgb(122, 156, 162)),
-    'blue': ('siding', rgb(62, 96, 142)),
-    'blue2': ('siding', rgb(44, 72, 112)),
+    'teal': ('siding', rgb(142, 188, 204)),
+    'teal2': ('siding', rgb(112, 158, 176)),
+    'blue': ('siding', rgb(44, 112, 154)),
+    'blue2': ('siding', rgb(32, 84, 122)),
     'cap': ('trim', rgb(226, 228, 226)),
     'cap2': ('trim', rgb(212, 212, 208)),
     'flat': ('flat_roof', rgb(246, 247, 248)),
