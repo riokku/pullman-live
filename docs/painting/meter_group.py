@@ -37,7 +37,6 @@ MATS = {
     'letters': ('iron', rgb(52, 50, 54)),
     'blue': ('trim', rgb(46, 98, 160)),
     'mast': ('iron', rgb(150, 158, 166)),
-    'juniper': ('trim', rgb(120, 146, 72)),
     'cypress': ('trim', rgb(110, 138, 74)),
     'kit': ('iron', rgb(182, 180, 168)),
     'line': ('iron', rgb(92, 96, 98)),
@@ -218,7 +217,6 @@ def evergreen(x, z, r, h, mat):
 
 for k in range(9): evergreen(777.0, -2230.5 - 3.6 * k, 0.55, 2.6 + 0.5 * (k % 3), 'cypress')      # along the west wall
 for x, z in ((805.4, -2225.4), (806.6, -2224.6), (805.2, -2223.4)): evergreen(x, z, 0.9, 6.2, 'cypress')
-for x, z, r in ((775.4, -2217.5, 2.1), (774.9, -2213.8, 2.3), (775.3, -2210.0, 2.0), (774.8, -2206.2, 2.4), (775.2, -2202.4, 2.1)): evergreen(x, z, r, 3.0, 'juniper')
 
 # The survey took this mast for a tree 42 m tall: a slim three-legged lattice, in the listing's and the Port's photos.
 MAST, HIGH, STEPS, BASE = at(726.0, -2281.0), 42.0, 14, -7.9
