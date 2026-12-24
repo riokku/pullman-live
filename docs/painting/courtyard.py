@@ -25,7 +25,11 @@ MATS = {
     'joint': ('trim', rgb(208, 205, 196)),
     'cream': ('trim', rgb(210, 200, 184)),
     'cream_joint': ('trim', rgb(178, 168, 152)),
-    'dark_red': ('trim', rgb(142, 34, 54)),
+    'dark_red': ('trim', rgb(156, 32, 54)),
+    'red_joint': ('trim', rgb(118, 24, 42)),
+    'cream2': ('trim', rgb(228, 220, 206)),
+    'taupe': ('trim', rgb(146, 138, 124)),
+    'taupe_joint': ('trim', rgb(116, 108, 96)),
     'grey': ('trim', rgb(150, 150, 143)),
     'grey_joint': ('trim', rgb(118, 118, 112)),
     'brick': ('brick', rgb(172, 82, 62)),
@@ -149,35 +153,98 @@ for s, d in ((80.0, 1), (END, -1)):
     p, q = front.at(s), front.at(s, 0.12)
     quad(*(((*p, ZB), (*q, ZB), (*q, L4 - 0.1), (*p, L4 - 0.1)) if d > 0 else ((*q, ZB), (*p, ZB), (*p, L4 - 0.1), (*q, L4 - 0.1))), 'dark_red')
 
-# ---- 2. the other sides (their windows are guessed from the front's) ----------------------------------------------------------
+# ---- 2. the back, from the pool and patio photos ------------------------------------------------------------------------------
 north = H.side(END, 0, END, -10.4)
 holed(north, ZB, TOP - 0.28, (), 'white')
 panels(north, 0, north.L, F, TOP - 0.3)
-for j, z in enumerate(UPPER):
-    room(north, 5.2, z, glass=dark(j + 1), raised=False, **WIN)
-holed(H.side(END, -10.4, 83.2, -10.4), ZB, TOP - 0.28, (), 'white')
-holed(H.side(83.2, -10.4, 83.2, -12.0), ZB, TOP - 0.28, (), 'white')
-holed(H.side(80.1, -22.0, 80.1, -24.0), ZB, TOP - 0.28, (), 'white')
-back = H.side(80.1, -24.0, 27.2, -24.0)
-BW = [2.2 + 7.05 * k + d for k in range(8) for d in (0, 3.0) if 2.2 + 7.05 * k + d < 52]
-BG = [(s - 0.9, s + 0.9, F + 0.7, F + 2.4) for s in BW[:9]] + [(BW[9] + 1.2 + 3.1 * k, BW[9] + 3.8 + 3.1 * k, F, F + 2.9) for k in range(4)]
-holed(back, ZB, TOP - 0.28, BG, 'white')
-panels(back, 0, back.L, F, TOP - 0.3, step=5.3)
-for k, w in enumerate(BG):
-    glazing(back, *w, 2, 1, frame='frame', wall_mat='white', glass=dark(k))
-back2 = H.side(27.2, -19.6, -1.2, -19.6)
-holed(H.side(27.2, -24.0, 27.2, -19.6), ZB, TOP - 0.28, (), 'white')
-P2 = [(1.0 + 3.6 * k, 3.9 + 3.6 * k, F, F + 3.0) for k in range(5)]      # the pool room's glass
-holed(back2, ZB, TOP - 0.28, P2, 'white')
-panels(back2, 0, back2.L, F, TOP - 0.3, step=5.7)
-for k, w in enumerate(P2):
-    glazing(back2, *w, 3, [0.3], frame='frame', wall_mat='white', glass=dark(k + 1))
-box(back2, 0.4, 19.4, 0, 1.6, F + 3.15, F + 3.5, 'cap', skip='K')
-for sd, spots in ((back, BW), (back2, [2.4 + 7.0 * k + d for k in range(4) for d in (0, 3.2)])):
-    for k, s in enumerate(spots):
+for j, z in enumerate([F + 0.7] + UPPER):
+    room(north, 5.8, z, w=1.6, h=1.65, frame='frame', rim=0.09, glass=dark(j + 1))
+J0, J1, BN = 8.2, 25.4, 47.2             # where the back wall steps in, out, and in again
+VE, VR, VM, VN = -20.2, -19.4, -20.2, -18.5
+XV, XT = -24.0, 4.95                     # the one-storey rooms along the back, and their top
+
+
+def steps(u, v0, v1, mat='white'):
+    """The short wall where the back steps from v0 (the lower u) to v1."""
+    holed(H.side(u, v1, u, v0), ZB, TOP - 0.28, (), mat, lifts=False)
+
+
+def columns(side, u0, us, k0, low=()):
+    """The rooms' windows, one above another. Those over the low roof show no grille."""
+    for k, u in enumerate(us):
         for j, z in enumerate(UPPER):
-            room(sd, s, z, glass=dark(k * 3 + j), raised=False, **WIN)
-south = H.side(-1.2, -19.6, -1.2, -3.5)
+            win = dict(WIN, under=None) if low and j == 0 else WIN
+            room(side, u0 - u, z, glass=dark((k + k0) * 3 + j), raised=False, **win)
+
+
+# the south end stands out a little, and beside it the dark red wall over the pool
+end = H.side(J0, VE, -1.2, VE)
+holed(end, ZB, TOP - 0.28, (), 'white')
+panels(end, 0, end.L, F, TOP - 0.3, step=3.1)
+columns(end, J0, (6.2, 1.2), 0)
+steps(J0, VE, VR)
+red = H.side(J1, VR, J0, VR)
+holed(red, ZB, L4 - 0.1, (), 'dark_red')
+holed(red, L4 - 0.1, TOP - 0.28, (), 'white')
+panels(red, 0, red.L, F, L4 - 0.2, step=1.75, mat='red_joint')
+panels(red, 0, red.L, L4, TOP - 0.3, step=3.5)
+REDS = (23.6, 18.8, 15.3, 10.5)
+columns(red, J1, REDS, 2)
+for k, u in enumerate(REDS):
+    room(red, J1 - u, F + 0.75, glass=dark(k), raised=False, **WIN)
+steps(J1, VR, VM)
+# the middle, white and then taupe, and the far part with its own dark red patch
+mid = H.side(BN, VM, J1, VM)
+TA = BN - 34.2
+holed(mid, XT - 0.5, TOP - 0.28, (), 'cream', 0, TA)
+holed(mid, XT - 0.5, TOP - 0.28, (), 'white', TA, mid.L)
+panels(mid, 0, TA, XT, TOP - 0.3, step=2.6, mat='cream_joint')
+panels(mid, TA, mid.L, XT, TOP - 0.3, step=2.9)
+columns(mid, BN, (44.9, 41.2, 36.2, 32.5, 27.7), 1, low=True)
+steps(BN, VM, VN, 'cream')
+far = H.side(80.1, VN, BN, VN)
+R0, R1 = 80.1 - 71.4, 80.1 - 53.9
+for a, b, m, j in ((0, R0, 'white', 'joint'), (R0, R1, 'dark_red', 'red_joint'), (R1, far.L, 'white', 'joint')):
+    holed(far, XT - 0.5, L4 - 0.1, (), m, a, b)
+    panels(far, a, b, XT, L4 - 0.2, step=1.75 if j == 'red_joint' else 2.9, mat=j)
+holed(far, L4 - 0.1, TOP - 0.28, (), 'white')
+panels(far, 0, far.L, L4, TOP - 0.3, step=2.9)
+columns(far, 80.1, (77.8, 74.1, 68.9, 65.0, 59.9, 56.2, 51.4), 4, low=True)
+
+# ---- the one-storey rooms: the taupe gym at the corner, then the long pale lounge wall
+BX = 33.2
+gym = H.side(J1, XV, J1, VR)
+G3 = (0.7, 3.7, F, F + 2.7)
+holed(gym, ZB, XT - 0.28, [G3], 'taupe')
+glazing(gym, *G3, 3, [0.3], frame='frame', wall_mat='taupe')
+panels(gym, 0, gym.L, F, XT - 0.3, out=0.02, step=1.5, mat='taupe_joint', levels=(F + 3.2,))
+for s in (1.0, 2.4):                     # its two louvres
+    face(gym, s, s + 1.15, F + 3.35, F + 4.25, 'frame', 0.03)
+    for k in range(5):
+        face(gym, s + 0.07, s + 1.08, F + 3.42 + 0.17 * k, F + 3.52 + 0.17 * k, 'black', 0.045)
+wall = H.side(BX, XV, J1, XV)
+G6 = (2.6, 7.0, F, F + 2.7)
+holed(wall, ZB, XT - 0.28, [G6], 'taupe')
+glazing(wall, *G6, 6, [0.22], frame='frame', wall_mat='taupe')
+panels(wall, 0, wall.L, F + 2.9, XT - 0.3, step=1.1, mat='taupe_joint', levels=())
+face(wall, 1.0, 2.0, F, F + 2.2, 'taupe_joint', 0.03)
+face(wall, 1.08, 1.92, F, F + 2.12, 'door', 0.05)
+lounge = H.side(80.1, XV, BX, XV)
+U = lambda u: 80.1 - u
+WN = [(U(u + 3.2), U(u), F, F + 2.7) for u in (40.6, 45.8, 51.0)] + [(U(u + 1.9), U(u), F + 0.8, F + 2.5) for u in (58.0, 64.5, 71.0)]
+holed(lounge, ZB, XT - 0.28, WN, 'cream2')
+for k, w in enumerate(WN):
+    glazing(lounge, *w, 3 if k < 3 else 2, [0.3] if k < 3 else 1, frame='frame', wall_mat='cream2', glass=dark(k + 1))
+panels(lounge, 0, lounge.L, F + 2.9, XT - 0.3, step=2.0, mat='joint', levels=())
+face(lounge, U(37.4), U(35.4), F, F + 2.35, 'frame', 0.03)
+for a in (0.08, 1.04):
+    face(lounge, U(37.4) + a, U(37.4) + a + 0.88, F + 0.1, F + 2.25, 'glass_dark', 0.05)
+for u in (34.6, 38.2, 44.8, 50.0):
+    box(lounge, U(u) - 0.09, U(u) + 0.09, 0, 0.12, F + 1.9, F + 2.6, 'light', skip='KTB')
+box(wall, 0.4, 0.58, 0, 0.12, F + 1.9, F + 2.6, 'light', skip='KTB')
+holed(H.side(80.1, VN, 80.1, XV), ZB, XT - 0.28, (), 'cream2')
+parapet([tuple(H(*q)) for q in ((J1, XV), (J1, VM), (BN, VM), (BN, VN), (80.1, VN), (80.1, XV))], XT, XT - 0.5, 'cap', 'cream2', w=0.25, roof_mat='flat')
+south = H.side(-1.2, VE, -1.2, -3.5)
 holed(south, ZB, TOP - 0.28, (), 'white')
 panels(south, 0, south.L, F, TOP - 0.3)
 for k, s in enumerate((2.0, 5.6)):
@@ -198,8 +265,8 @@ def block(u0, u1, v0, v1, top, mat='white', joints='joint', foot=ZB, skip=''):
 
 # the stair blocks at the two ends, each with its door
 block(-4.8, 0.2, -11.5, -3.5, 14.7)
-block(80.1, 83.6, -22.3, -12.0, 15.2)
-for sd, s in ((H.side(-4.8, -11.5, -4.8, -3.5), 4.0), (H.side(83.6, -12.0, 83.6, -22.3), 5.0)):
+block(80.1, 83.6, VN, -10.4, 16.0, 'cream2')
+for sd, s in ((H.side(-4.8, -11.5, -4.8, -3.5), 4.0),):
     face(sd, s - 1.0, s + 1.0, F, F + 2.5, 'frame', 0.03)
     for a, b in ((s - 0.93, s - 0.04), (s + 0.04, s + 0.93)):
         face(sd, a, b, F + 0.1, F + 2.42, 'glass_dark', 0.05)
@@ -207,8 +274,15 @@ for sd, s in ((H.side(-4.8, -11.5, -4.8, -3.5), 4.0), (H.side(83.6, -12.0, 83.6,
     for z in (L2 + 1.0, L3 + 1.0, L4 + 1.0):
         room(sd, s, z, w=1.2, h=1.5, frame='frame', glass='glass')
 
+# the north one is plain, with the name at its top and a door in the corner
+nt = H.side(83.6, -10.4, 83.6, VN)
+text(nt, 4.2, 0.12, 14.75, 'COURTYARD', 0.78, 'word_dark', width=6.0)
+text(nt, 4.4, 0.12, 13.8, 'Marriott', 0.56, 'word_dark', width=2.6)
+face(nt, 0.3, 1.35, F, F + 2.25, 'frame', 0.03)
+face(nt, 0.4, 1.25, F, F + 2.17, 'door', 0.05)
+
 # ---- 3. the roof ----------------------------------------------------------------------------------------------------------
-ring = [(-1.2, -19.6), (-1.2, -3.5), (0, -3.5), (0, 0), (END, 0), (END, -10.4), (83.2, -10.4), (83.2, -22.0), (80.1, -22.0), (80.1, -24.0), (27.2, -24.0), (27.2, -19.6)]
+ring = [(-1.2, VE), (-1.2, -3.5), (0, -3.5), (0, 0), (END, 0), (END, -10.4), (80.1, -10.4), (80.1, VN), (BN, VN), (BN, VM), (J1, VM), (J1, VR), (J0, VR), (J0, VE)]
 RT = TOP - 0.65
 parapet([tuple(H(*q)) for q in ring], TOP, RT, 'cap', 'white', w=0.3, over=0.05, roof_mat='flat')
 for u, v, w, h in ((8, -9, 1.5, 0.9), (13, -13, 1.3, 0.9), (20, -7, 1.5, 0.9), (43, -9, 1.6, 1.0), (47, -14, 1.4, 0.9), (54, -7, 1.6, 1.0),
@@ -267,40 +341,68 @@ for u in (28, 31.5, 39.6):
     q = H(u, 3.4 if u < 37 else 1.0)
     poly([(q.x - .13, q.y + .13, 3.43), (q.x + .13, q.y + .13, 3.43), (q.x + .13, q.y - .13, 3.43), (q.x - .13, q.y - .13, 3.43)], 'light')
 
-# ---- 6. the pool terrace's two shelters and its fence -----------------------------------------------------------------------------
+# ---- 6. the terrace behind: the open shelter, the covered seats, the fences and the hot tub ---------------------------------------
 m = lambda x, z: (x - 2041.52, -987.89 - z)
-for c in ([(2003.8, -967.6), (2001.7, -963.8), (2005.9, -961.4), (2008.1, -965.2)], [(2024.0, -1000.6), (2021.9, -996.9), (2023.9, -995.8), (2026.0, -999.5)]):
-    r = [m(*q) for q in c]
-    area = sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(r, r[1:] + r[:1]))
-    r = r if area > 0 else r[::-1]
-    g = ground(*r[0])
-    for i, (a, b) in enumerate(zip(r, r[1:] + r[:1])):
-        s = Side(a, b)
-        box(s, -0.35, s.L + 0.35, -0.2, 0.35, g + 2.7, g + 3.1, 'white', skip='TBK')
-        post(s.at(0.15, -0.15), g - 0.5, g + 2.75, 0.24, 'white', s.t)
-        if i == 1:                       # its one wall, with three strips of light
-            box(s, 0, s.L, -0.24, -0.06, g - 0.5, g + 2.72, 'white', skip='TB')
-            for z in (0.7, 1.4, 2.1):
-                face(s.flip(), s.L * 0.25, s.L * 0.75, g + z, g + z + 0.12, 'light', 0.26)
-    o = inset(r, -0.35)
-    up([(*p, g + 3.1) for p in o], 'flat')
-    poly([(*p, g + 2.7) for p in o[::-1]], 'soffit')
-gate = [m(*q) for q in ((2008.6, -962.2), (2002.4, -969.6), (2015.6, -993.4), (2021.4, -994.8))]
-fence(gate, max(ground(*p) for p in gate) - 0.05, 1.35, 'black', step=1.0)
+r = [m(*q) for q in ((2003.8, -967.6), (2001.7, -963.8), (2005.9, -961.4), (2008.1, -965.2))]
+area = sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(r, r[1:] + r[:1]))
+r = r if area > 0 else r[::-1]
+g = ground(*r[0])
+for a, b in zip(r, r[1:] + r[:1]):
+    s = Side(a, b)
+    box(s, -0.35, s.L + 0.35, -0.2, 0.35, g + 2.7, g + 3.1, 'white', skip='TBK')
+    post(s.at(0.15, -0.15), g - 0.5, g + 2.75, 0.24, 'white', s.t)
+o = inset(r, -0.35)
+up([(*p, g + 3.1) for p in o], 'flat')
+poly([(*p, g + 2.7) for p in o[::-1]], 'soffit')
+# the covered seats: a roof out from the lounge wall, its one wall at the far end with three strips of light
+S0, S1, SV = 34.3, 38.7, -32.5
+flat_canopy(S0, S1, SV, XV, F + 2.8, F + 3.65)
+sw = H.side(S1 - 0.25, SV + 0.25, S0 + 0.25, SV + 0.25)
+box(sw, 0, sw.L, -0.45, 0, ZB, F + 2.81, 'cream2', skip='TB')
+for z in (0.7, 1.4, 2.1):
+    face(sw.flip(), sw.L * 0.25, sw.L * 0.75, F + z, F + z + 0.12, 'light', 0.46)
+for v in (-30.4, -28.4, -26.4):
+    poly([(*H(u, w), F + 2.78) for u, w in ((35.2, v), (37.8, v), (37.8, v + 0.16), (35.2, v + 0.16))][::-1], 'light')
+gz = lambda pts: max(ground(*p) for p in pts) - 0.05
+pool = [m(2008.6, -962.2), m(2002.4, -969.6), m(2015.6, -993.4), H(33.6, -32.0), H(33.6, XV)]
+fence(pool, gz(pool), 1.5, 'black', step=1.0)
+bed = [H(J1, -23.6), H(9.0, -23.6), m(2008.6, -962.2)]
+fence(bed, gz(bed), 1.5, 'black', step=1.0)
+seats = [H(39.2, XV), H(39.2, -32.0)]
+fence(seats, gz(seats), 1.5, 'black', step=1.0)
 
-# the pool, in its pale edge
-g = max(ground(*H(u, v)) for u in (7, 17) for v in (-33, -27)) + 0.44       # above the terrace, which stands a curb's height over the ground
-up([(*p, g) for p in H.ring(7.0, 17.0, -32.4, -27.2)], 'concrete')
-up([(*p, g + 0.02) for p in H.ring(7.5, 16.5, -31.9, -27.7)], 'water')
-sw = H.ring(7.0, 17.0, -32.4, -27.2)
-for a, b in zip(sw, sw[1:] + sw[:1]):
-    face(Side(a, b), 0, Side(a, b).L, g - 0.6, g, 'concrete')
+
+def tub(k, z, mat):
+    """The hot tub is a square with its corners cut in, `k` smaller all round."""
+    u0, u1, v0, v1, n = 7.0 + k, 13.8 - k, -32.8 + k, -26.8 - k, 1.5
+    up([(*H(*q), ground(*H(*q)) + z) for q in ((u0 + n, v0), (u0 + n, v1), (u1 - n, v1), (u1 - n, v0))], mat)
+    for a, b in ((u0, u0 + n), (u1 - n, u1)):
+        up([(*H(*q), ground(*H(*q)) + z) for q in ((a, v0 + n), (a, v1 - n), (b, v1 - n), (b, v0 + n))], mat)
+    return [H(*q) for q in ((u0 + n, v0), (u1 - n, v0), (u1 - n, v0 + n), (u1, v0 + n), (u1, v1 - n), (u1 - n, v1 - n), (u1 - n, v1), (u0 + n, v1), (u0 + n, v1 - n), (u0, v1 - n), (u0, v0 + n), (u0 + n, v0 + n))]
+
+
+rim = tub(0, 0.3, 'taupe')
+tub(0.35, 0.32, 'water')
+for a, b in zip(rim, rim[1:] + rim[:1]):
+    for p, q in ((a, b), (b, a)):
+        quad((*p, ground(*p) - 0.4), (*q, ground(*q) - 0.4), (*q, ground(*q) + 0.3), (*p, ground(*p) + 0.3), 'taupe')
+for u, v in ((19.5, -30.0), (28.5, -28.6), (42.0, -28.0), (46.0, -30.5)):    # the white umbrellas over their tables
+    p = H(u, v)
+    z = ground(*p) + 0.15
+    tube(p, 0.04, z, z + 2.5, 'black', n=5)
+    tube(p, 0.45, z + 0.66, z + 0.72, 'black', n=8)
+    tube(p, 1.45, z + 2.05, z + 2.55, 'white', n=8, r1=0.05)
+for u in (15.6, 17.4, 21.6):             # the long chairs
+    q = H.side(u, -28.4, u + 0.7, -28.4)
+    z = ground(*q.a) + 0.15
+    box(q, 0, 0.7, -1.5, 0, z + 0.26, z + 0.34, 'taupe', skip='B')
+    box(q, 0, 0.7, -1.62, -1.5, z + 0.26, z + 0.85, 'taupe', skip='B')
 
 # ---- 7. the flag and the planting ---------------------------------------------------------------------------------------------------
 flagpole(H(54.2, 4.4), 10.4, H.u)
 i = 0
 for u, v, r, h, mt in [(16.8, 2.2, 0.62, 3.8, 'leaf'), (20.8, 2.6, 0.66, 4.0, 'leaf'), (8.6, 2.0, 0.5, 2.2, 'leaf'), (51.6, 3.8, 0.62, 3.8, 'leaf'), (53.2, 5.6, 0.62, 3.7, 'leaf'), (55.4, 5.4, 0.66, 4.0, 'leaf'),
-                       (66, 2.6, 0.4, 2.0, 'leaf'), (74, 2.6, 0.42, 2.1, 'leaf'),
+                       (66, 2.6, 0.4, 2.0, 'leaf'), (74, 2.6, 0.42, 2.1, 'leaf'), (21.0, -21.6, 0.62, 3.0, 'leaf'), (17.0, -21.6, 0.7, 3.4, 'leaf'), (12.6, -21.6, 0.75, 3.6, 'leaf'),
                        *[(12 + 1.8 * k, 1.6, 0.42, 0.55, 'leaf2') for k in range(5)], *[(58 + 3.3 * k, 1.9, 0.42, 0.55, 'leaf2') for k in range(7)],
                        (1.5, 1.6, 0.6, 1.0, 'leaf2'), (4.2, 1.6, 0.6, 0.9, 'leaf2')]:
     q = H(u, v)

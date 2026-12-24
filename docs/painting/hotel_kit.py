@@ -27,9 +27,10 @@ class Plan:
         return [tuple(self(*q)) for q in ((u0, v0), (u0, v1), (u1, v1), (u1, v0))]
 
 
-def room(side, s, z, w=1.75, h=1.5, out=0.0, frame='white', glass='glass', panes=2, rim=0.13, raised=True, under=None):
+def room(side, s, z, w=1.75, h=1.5, out=0.0, frame='white', glass='glass', panes=2, rim=0.13, raised=True, under=None, grid=0):
     """A room's window: its casing slopes up from the wall to the panes, so nothing need be cut out of the wall.
-    `raised=False` keeps only the flat casing, for the sides few people see. `under` is the grille's height below it."""
+    `raised=False` keeps only the flat casing, for the sides few people see. `under` is the grille's height below it.
+    `grid` is the number of thin bars across, with one upright bar in each pane."""
     a, b, c, d = s - w / 2, s + w / 2, z, z + h
     if under:
         face(side, a, b, c - under - 0.04, c - 0.04, 'grille', out + 0.03)
@@ -50,6 +51,11 @@ def room(side, s, z, w=1.75, h=1.5, out=0.0, frame='white', glass='glass', panes
         face(side, x0 + (m if i else 0), x1 - (m if i < panes - 1 else 0), c, d, glass, out + k)
         if i:
             face(side, x0 - m, x0 + m, c, d, frame, out + k)
+        if grid:
+            face(side, (x0 + x1) / 2 - 0.014, (x0 + x1) / 2 + 0.014, c, d, frame, out + k + 0.01)
+    for i in range(grid):
+        z_ = c + (d - c) * (i + 1) / (grid + 1)
+        face(side, a, b, z_ - 0.014, z_ + 0.014, frame, out + k + 0.01)
 
 
 def bays(side, spec, top, rows, base=None, line=None, z0=ZB, skip=None, raised=True, trim=None, win=None):
