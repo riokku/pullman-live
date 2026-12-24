@@ -2,7 +2,7 @@
 # Northside Commons and its café under the south wing. To its true shape from the lidar survey, matched
 # to photos, WSU's floor plans and the aerial view.
 #
-# From WSU Housing's winter photo and BNBuilders' photos (south-east, north-west and the terrace):
+# From WSU Housing's winter photo and BNBuilders' photos (the north side, the terrace and the courtyard):
 #   - red brick over a band of blue-grey ribbed metal, on round concrete columns with glass set back
 #     behind them; the top floor stands back in blue-grey metal;
 #   - each room's white window beside a dark panel and a pale one, in long strips, three floors of them;
@@ -10,10 +10,12 @@
 #     timber steps to sit on, the crimson banner and the Northside Commons wall;
 #   - the north side's brick, its metal stair bay and the glass lounge at its corner;
 #   - the terrace between the wings' west ends with its green umbrellas, both brick stair towers, and
-#     the courtyard's ribbed metal walls with white windows and dark red panels.
+#     the courtyard's ribbed metal walls with white windows and dark red panels under white ones;
+#   - the courtyard's timber steps with the stair beside them, its benches and its three-cornered bed.
 # From the lidar survey: the outline (the map's own is 2 to 4 m off here), every roof and the terrace.
 # From WSU's floor plans: how many rooms each side has, the ground floor's walls and its columns.
-# Estimates: the west side, most of the long south front's rhythm, and the banner's exact place.
+# Worked out from the winter photo's perspective and the aerial view: where the banner and the wall stand.
+# Estimates: the west side and most of the long south front's rhythm.
 #
 # usage: blender -b -P global_scholars_hall.py -- <ground.json> <out.blend> <out.glb>
 #   ground.json from node tools/landmark-footprint.mjs "Global Scholars Hall" --grid 5 --margin 15 --json
@@ -23,9 +25,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from shop_kit import *
 
 MATS = {
-    'wall': ('brick', rgb(166, 78, 60)),
-    'blue': ('siding', rgb(92, 106, 126)),        # the ribbed metal of the top floor and the base band
-    'panel_blue': ('trim', rgb(88, 100, 118)),
+    'wall': ('brick', rgb(176, 104, 90)),
+    'blue': ('siding', rgb(126, 140, 154)),        # the ribbed metal of the top floor and the base band
+    'panel_blue': ('trim', rgb(104, 114, 128)),
     'tan': ('siding', rgb(168, 160, 150)),        # the courtyard's ribbed metal
     'pale': ('trim', rgb(196, 200, 208)),
     'dark': ('trim', rgb(84, 88, 102)),
@@ -40,7 +42,7 @@ MATS = {
     'soffit': ('trim', rgb(150, 146, 146)),
     'roof': ('flat_roof', rgb(236, 237, 236)),
     'paver': ('flat_roof', rgb(150, 148, 146)),
-    'timber': ('wood', rgb(178, 134, 92)),
+    'timber': ('wood', rgb(146, 108, 88)),
     'rail': ('iron', rgb(96, 102, 110)),
     'kit': ('iron', rgb(176, 178, 176)),
     'line': ('iron', rgb(84, 88, 94)),
@@ -51,6 +53,9 @@ MATS = {
     'crimson': ('trim', rgb(158, 30, 50)),
     'sign': ('trim', rgb(94, 82, 74)),            # the Northside Commons panel, weathered dark
     'letters': ('trim', rgb(226, 226, 220)),
+    'soil': ('trim', rgb(112, 76, 56)),
+    'cabinet': ('trim', rgb(74, 82, 62)),
+    'yellow': ('trim', rgb(232, 190, 52)),
     'light': ('lamp', rgb(255, 236, 196)),
 }
 RNG = random.Random(2012)
@@ -101,6 +106,23 @@ def room_strip(side, s0, s1, n, floor, dark='dark', pale='pale', end=True, lean=
         window(side, a, a + 1.35, z0, z1)
         if k < n - 1 or not end:
             face(side, a + 1.4, a + 2.15, z0, z1, dark, 0.035)
+
+
+def joints(side, s0, s1):
+    """The thin pale lines between the metal panels round the lounges' glass."""
+    for floor in FLOORS:
+        for z in (floor + 0.08, floor + 2.98):
+            face(side, s0, s1, z, z + 0.05, 'pale', 0.02)
+    for s in (s0, (s0 + s1) / 2, s1 - 0.08):
+        face(side, s, s + 0.08, F2, TOP4 - 0.3, 'pale', 0.015)
+
+
+def slope(a, b, za, zb, low, high, mat):
+    """A thin sloping strip between two points, from `low` to `high` over the line, seen from both sides."""
+    t = (b - a).normalized()
+    w = Vector((t.y, -t.x)) * 0.02
+    quad((*(a + w), za + low), (*(b + w), zb + low), (*(b + w), zb + high), (*(a + w), za + high), mat)
+    quad((*(b - w), zb + low), (*(a - w), za + low), (*(a - w), za + high), (*(b - w), zb + high), mat)
 
 
 def lounge_glass(side, s0, s1, z0, z1, cols, frame='frame'):
@@ -200,11 +222,16 @@ clad(N_FACE, F2, TOP4 - 0.25, 'wall', 0, BRICK_N)
 clad(N_FACE, F2, TOP4 - 0.25, 'blue', BRICK_N, BAY_N)
 clad(N_FACE, F2, TOP4 - 0.25, 'panel_blue', BAY_N, N_FACE.L)
 for floor in FLOORS:
-    room_strip(N_FACE, 1.6, 14.0, 4, floor)
-    face(N_FACE, BRICK_N - 1.9, BRICK_N - 0.9, floor + 0.8, floor + 1.35, 'line', 0.04)
-    window(N_FACE, BRICK_N + 0.9, BAY_N - 0.8, floor + 0.7, floor + 2.75, cols=2, rows=2, frame='frame')
-    lounge_glass(N_FACE, BAY_N + 0.35, N_FACE.L - 3.6, floor + 0.55, floor + 2.7, 3)
-    lounge_glass(N_FACE, N_FACE.L - 3.3, N_FACE.L - 0.3, floor + 0.55, floor + 2.7, 2)
+    face(N_FACE, 0.8, 1.95, floor + 0.7, floor + 2.75, 'pale', 0.02)
+    face(N_FACE, 0.85, 1.4, floor + 0.7, floor + 2.75, 'dark', 0.035)
+    room_strip(N_FACE, 1.95, 14.5, 4, floor, end=False)
+    face(N_FACE, BRICK_N - 2.7, BRICK_N - 1.6, floor + 0.8, floor + 1.35, 'line', 0.04)
+    box(N_FACE, BRICK_N - 2.75, BRICK_N - 1.55, 0, 0.3, floor + 2.95, floor + 3.12, 'panel_blue', skip='BK')
+    window(N_FACE, BRICK_N + 0.8, BAY_N - 0.5, floor + 0.7, floor + 2.75, cols=2, rows=2, frame='frame')
+for floor, groups in zip(FLOORS, (((0.35, 1.2, 1), (1.7, 3.3, 2), (3.8, 6.6, 2)), ((0.35, 3.35, 3), (3.9, 6.6, 2)), ((0.55, 1.8, 2), (2.45, 4.0, 2), (4.7, 6.55, 2)))):
+    for a, b, n in groups:
+        lounge_glass(N_FACE, BAY_N + a, BAY_N + b, floor + 0.35, floor + 2.7, n)
+joints(N_FACE, BAY_N, N_FACE.L)
 
 # The west ends: a glass lounge and a brick stair tower on each wing.
 T2 = N_END.L - 6.4
@@ -218,6 +245,9 @@ for floor in FLOORS:
     for a, b, n in ((TS + 0.4, TS + 4.4, 3), (TS + 4.8, W_LOUNGE.L - 0.4, 2)):
         lounge_glass(W_LOUNGE, a, b, floor + (0.4 if floor > F2 else 0.25), floor + 2.75, n)
 clad(W_FACE, F2, TOP4 - 0.25, 'panel_blue', 0, 7.0)
+joints(N_END, 0, T2)
+joints(W_LOUNGE, TS, W_LOUNGE.L)
+joints(W_FACE, 0, 7.0)
 clad(W_FACE, F2, TOP4 - 0.25, 'wall', 7.0, W_FACE.L)
 for floor in FLOORS:
     lounge_glass(W_FACE, 0.4, 6.6, floor + 0.55, floor + 2.7, 4)
@@ -238,6 +268,7 @@ def tower(corner_side, s0, s1, depth, top, slot, high):
     face(e, a, b, 5.75, 15.0, 'panel_blue', 0.03)
     for floor in FLOORS:
         window(e, a + 0.12, b - 0.12, floor + 0.35, floor + 2.6, cols=2, rows=1, frame='frame', out=0.045)
+    window(e, a + 0.55, b - 0.12, 5.75, 7.75, cols=1, rows=1, frame='white', out=0.07, glass='glass_dark')      # the door to the terrace
     window(e, *high, 17.0, 18.5, cols=3, rows=1, frame='frame')
     return e
 
@@ -261,7 +292,8 @@ def court_rooms(side, s0, s1, n):
     for floor in FLOORS:
         for k in range(n):
             a = s0 + (k + 0.5) * pitch - 1.1
-            face(side, a, a + 0.8, floor + 0.7, floor + 2.7, 'red', 0.03)
+            face(side, a, a + 0.8, floor + 0.7, floor + 2.1, 'red', 0.03)
+            face(side, a, a + 0.8, floor + 2.1, floor + 2.7, 'white', 0.03)
             window(side, a + 0.85, a + 2.2, floor + 0.7, floor + 2.7)
 
 
@@ -298,7 +330,13 @@ def small_windows(e, n, s0=0.8, s1=None):
 for i, n in ((7, 3), (9, 1), (10, 6), (17, 4), (18, 2), (20, 2), (22, 1), (30, 5), (31, 0), (34, 3), (39, 0), (43, 6), (45, 0), (len(Q) - 1, 0)):
     if n:
         small_windows(QS[i], n)
-small_windows(Side(Q[-1], Q[0]), 6, 0.6, 17.5)
+north5 = Side(Q[-1], Q[0])
+for a, b in ((1.7, 3.3), (3.9, 5.9), (10.0, 12.2), (13.4, 15.6)):
+    window(north5, a, b, 16.75, 18.35, cols=3, rows=1)
+box(north5, 12.65, 12.95, 0, 0.35, ROOF4, TOP5 - 0.1, 'blue', skip='BK')
+face(north5, 17.5, 19.3, 16.7, 18.4, 'line', 0.03)
+for k in range(7):
+    face(north5, 17.55, 19.25, 16.76 + k * 0.235, 16.86 + k * 0.235, 'pale', 0.05)
 south5 = Side(Q[30], Q[31])
 small_windows(south5, 11, 2.0, south5.L - 1.0)
 e5 = Side(Q[39], Q[40])
@@ -361,18 +399,32 @@ for ring, glassy, doors in ((CAFE, (1, 2, 3, 4, 5), {1: (8,), 4: (1,)}), (LOBBY,
             glass_wall(e, level(e), BAND, doors=doors.get(i, ()))
         else:
             holed(e, ZB, BAND, [], 'block', step=8, lifts=False)
-north = Side(LOBBY[12], LOBBY[13])                # the apartments' and offices' doors and windows, on the north side
-z = level(north)
-for s, w, kind in ((3, 1.6, 'w'), (7, 1.6, 'w'), (12.5, 1.8, 'w'), (17.5, 1.1, 'd'), (20.6, 1.8, 'w'), (25.6, 2.0, 'g'), (29.6, 1.8, 'w'), (33.4, 1.1, 'd'), (36, 1.6, 'w')):
-    if s + w < north.L:
-        if kind == 'w':
-            window(north, s, s + w, z + 1.0, z + 2.6, cols=2, rows=1, frame='frame')
-        elif kind == 'g':
-            window(north, s, s + w, z + 0.05, z + 2.5, cols=2, rows=1, frame='frame', glass='glass')
-        else:
-            face(north, s, s + w, z, z + 2.2, 'frame', 0.03)
-            face(north, s + 0.08, s + w - 0.08, z, z + 2.12, 'door', 0.05)
-        face(north, s + w / 2 - 0.12, s + w / 2 + 0.12, z + 2.85, z + 3.05, 'light', 0.06)
+north = Side(LOBBY[12], LOBBY[13])                # the north side's doors and windows, as BNBuilders' photo shows them
+under = Side(V(-13.25, 24.4), V(-20.6, 24.4))     # and its last ones, in the wall under the terrace
+
+
+def low_opening(x, w, kind):
+    """A window, door or glass double door of the ground floor, centred `x` metres east."""
+    e = under if x < -13.3 else north
+    s, z = (V(x, 24) - e.a).dot(e.t), level(e)
+    if kind == 'w':
+        window(e, s - w / 2, s + w / 2, z + 0.65, z + 2.75, cols=1, rows=1, frame='frame', glass='curtain')
+    elif kind == 'g':
+        window(e, s - w / 2, s + w / 2, z + 0.05, z + 2.9, cols=2, rows=1, frame='white', glass='glass', bar=0.14)
+        face(e, s - w / 2, s + w / 2, z + 2.35, z + 2.47, 'white', 0.08)
+    else:
+        face(e, s - w / 2, s + w / 2, z, z + 2.5, 'door', 0.04)
+
+
+for x, w, kind in ((4.9, 0.85, 'w'), (3.6, 0.85, 'w'), (2.3, 0.85, 'w'), (-1.5, 1.0, 'd'), (-3.3, 1.1, 'w'), (-5.1, 1.1, 'w'), (-8.6, 2.2, 'g'),
+                   (-11.9, 0.9, 'w'), (-14.1, 1.2, 'w'), (-15.9, 1.3, 'd'), (-18.6, 1.3, 'w')):
+    low_opening(x, w, kind)
+for s0, s1, h in ((6.0, 9.0, 2.0), (9.4, 12.9, 2.4), (13.1, 15.9, 1.9)):              # the green power cabinets outside
+    z = min(ground(*N_FACE.at(s, 4)) for s in (s0, s1))
+    box(N_FACE, s0, s1, 3.2, 4.7, z - 0.5, z + h, 'cabinet', skip='B')
+    face(N_FACE.part(s0, s1, 4.7), (s1 - s0) / 2 - 0.03, (s1 - s0) / 2 + 0.03, z + 0.1, z + h - 0.1, 'line', 0.02)
+for p in (V(-21.4, 25.6), V(-24.0, 24.6)):        # and two yellow bollards at the drive's corner
+    tube(p, 0.12, ground(*p) - 0.4, ground(*p) + 1.15, 'yellow', n=6)
 
 
 def inside(p, ring):
@@ -385,10 +437,14 @@ def inside(p, ring):
 
 porch = [SA, C0, EA, VI]
 for px, py in ((320, 519), (404, 520), (487, 522), (571, 523), (650, 522), (729, 505), (808, 488), (886, 463), (957, 449), (765, 440), (949, 376), (932, 300), (915, 230),
-               (848, 176), (789, 138), (731, 100), (669, 60), (607, 19), (443, 17), (337, 17), (263, 19), (252, 284), (248, 350), (245, 408), (243, 516), (693, 395), (870, 412)):
+               (848, 176), (789, 138), (731, 100), (669, 60), (607, 19), (443, 17), (337, 17), (252, 284), (248, 350), (245, 408), (243, 516), (693, 395), (870, 412)):
     c = plan(px, py)
     if inside(c, P):
         tube(c, 0.34, ground(*c) - 0.8, PORCH if inside(c, porch) else BAND, 'concrete', n=10, top=False)
+
+for s in (0.4, 6.9, 14.9, 21.7):                  # the north side's columns, from the photo
+    c = N_FACE.at(s, -0.28)
+    tube(c, 0.34, ground(*c) - 0.8, BAND, 'concrete', n=10, top=False)
 
 # Timber steps to sit on, round the living room's corner.
 seat = [LOBBY[4], LOBBY[5], LOBBY[5] + (LOBBY[6] - LOBBY[5]) * 0.62]
@@ -442,48 +498,120 @@ for s, w in ((2.0, 2.2), (8.6, 2.6)):
     z = level(bike)
     face(bike, s, s + w, z, z + 2.4, 'frame', 0.03)
     face(bike, s + 0.1, s + w - 0.1, z, z + 2.3, 'door', 0.05)
-STEPS, FAR = 9, 4.6                               # broad timber steps to sit on, down to the courtyard
+FAR = 4.6                                         # broad timber steps to sit on, down to the courtyard, and a stair beside them
 foot = ground(FAR, 1.5) + 0.05
-run = Side(V(0, -4.0), V(0, 7.55))                # looking east
-for k in range(STEPS):
-    x0, x1 = -5.0 + (FAR + 5.0) * k / STEPS, -5.0 + (FAR + 5.0) * (k + 1) / STEPS
-    z1, z0 = DECK - (DECK - foot) * (k + 1) / (STEPS + 1), DECK - (DECK - foot) * (k + 2) / (STEPS + 1)
-    if k == 0:
-        face(run, 0, run.L, z1, DECK, 'concrete', x0)
-    quad((x0, -4.0, z1), (x1, -4.0, z1), (x1, 7.55, z1), (x0, 7.55, z1), 'timber')
-    face(run, 0, run.L, z0 if k < STEPS - 1 else ZB, z1, 'concrete', x1)
-    for y, flip in ((-4.0, False), (7.55, True)):
-        e = Side(V(x0, y), V(x1, y))
-        face(e.flip() if flip else e, 0, e.L, ZB, z1, 'concrete')
-for x, y in ((-19.5, 17), (-20.5, 9.5), (-15.5, 12), (-19.0, 2.5), (-12.5, 2.0)):      # umbrellas, tables and chairs
+
+
+def flight(y0, y1, count, mat):
+    """Steps down eastwards from the terrace, between two lines."""
+    run = Side(V(0, y0), V(0, y1))
+    rise = (DECK - foot) / (count + 1)
+    for k in range(count):
+        x0, x1 = -5.0 + (FAR + 5.0) * k / count, -5.0 + (FAR + 5.0) * (k + 1) / count
+        z1 = DECK - rise * (k + 1)
+        if k == 0:
+            face(run, 0, run.L, z1, DECK, 'concrete', x0)
+        quad((x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1), mat)
+        face(run, 0, run.L, z1 - rise if k < count - 1 else ZB, z1, 'concrete', x1)
+        for y, flip in ((y0, False), (y1, True)):
+            e = Side(V(x0, y), V(x1, y))
+            face(e.flip() if flip else e, 0, e.L, ZB, z1, 'concrete')
+
+
+flight(-2.3, 4.9, 12, 'timber')
+slope(V(-5.0, 4.9), V(FAR, 4.9), DECK, foot + 0.45, -0.9, 0.1, 'concrete')                 # a planted bank between them and the wall
+quad((-5.0, 4.9, DECK), (FAR, 4.9, foot + 0.45), (FAR, 7.6, foot + 1.0), (-5.0, 7.6, DECK), 'soil')
+quad((FAR, 4.9, ZB), (FAR, 7.6, ZB), (FAR, 7.6, foot + 1.0), (FAR, 4.9, foot + 0.45), 'concrete')
+for k in range(5):
+    x = -4.0 + k * 1.9
+    tube(V(x, 6.3), 0.4, DECK - (DECK - foot - 0.7) * (x + 5) / (FAR + 5) - 0.1, DECK - (DECK - foot - 0.7) * (x + 5) / (FAR + 5) + 0.45, 'leaf', n=6, r1=0.2, turn=k)
+flight(-4.0, -2.3, 24, 'concrete')
+slope(V(-5.0, -4.0), V(FAR, -4.0), DECK, foot, -0.5, 0.55, 'concrete')                  # the stair's solid side and timber rail
+slope(V(-5.0, -4.0), V(FAR, -4.0), DECK, foot, 0.95, 1.1, 'timber')
+
+# The benches that run on from the steps, along the foot of the north wing, with a planted bed behind them.
+g = foot
+bank = [V(4.6, 7.6), P[2], P[2] + (P[3] - P[2]) * 0.47]
+sweep(bank, [(3.5, g - 1.2), (3.5, g + 0.45), (2.6, g + 0.45), (2.6, g + 0.9), (1.7, g + 0.9), (1.7, g + 1.2), (0.0, g + 1.7), (0.0, g - 1.2)],
+      ['concrete', 'timber', 'concrete', 'timber', 'concrete', 'soil', 'concrete'])
+e = Side(bank[1], bank[2])
+for lo, hi, o0, o1 in ((-1.2, 0.45, 0.0, 3.5), (0.45, 0.9, 0.0, 2.6), (0.9, 1.2, 0.0, 1.7)):
+    m, n = e.at(e.L, o1), e.at(e.L, o0)
+    quad((*m, g + lo), (*n, g + lo), (*n, g + hi), (*m, g + hi), 'concrete')
+quad((*e.at(e.L, 1.7), g + 1.2), (*e.at(e.L), g + 1.2), (*e.at(e.L), g + 1.7), (*e.at(e.L, 1.7), g + 1.2), 'concrete')
+for k in range(6):
+    p = e.at(0.6 + k * (e.L - 1.4) / 5, 0.95)
+    tube(p, 0.42, g + 1.3, g + 1.75 + 0.2 * (k % 2), 'leaf', n=6, r1=0.2, turn=k)
+
+# The three-cornered bed with timber benches round it, in the middle of the court.
+ring = [V(6.8, -4.6), V(15.0, -5.1), V(15.0, -2.6), V(11.4, -0.9), V(6.8, -3.4)]
+edges = [Side(a, b) for a, b in zip(ring, ring[1:] + ring[:1])]
+ins = [Side(e.at(0, -0.8), e.at(e.L, -0.8)) for e in edges]
+ins[4] = Side(edges[4].at(0, -1.6), edges[4].at(edges[4].L, -1.6))                    # (its narrow end)
+soil = [meet(ins[i - 1], ins[i]) for i in range(5)]
+for i, e in enumerate(edges):
+    face(e, 0, e.L, g - 0.8, g + 0.48, 'concrete')
+    a, b = soil[i], soil[(i + 1) % 5]
+    quad((*e.a, g + 0.48), (*e.b, g + 0.48), (*b, g + 0.48), (*a, g + 0.48), 'timber')
+spread([tuple(p) for p in soil], g + 0.44, 'soil')
+for x, y, h in ((9.9, -3.4, 0.5), (11.6, -2.9, 0.9), (13.2, -3.8, 0.6)):
+    tube(V(x, y), 0.45, g + 0.44, g + 0.44 + h, 'leaf', n=6, r1=0.2, turn=x)
+
+# The terrace's floor of timber tiles, its umbrellas, tables, chairs, planters and strung lamps.
+spread([(-22.6, 4.0), (-10.2, 4.0), (-12.6, 14.0), (-21.0, 14.0)], DECK + 0.02, 'timber')
+
+
+def round_table(x, y, umbrella):
+    """A round table with four white chairs, some under a green umbrella."""
     c = V(x, y)
-    tube(c, 0.04, DECK, DECK + 2.3, 'white', n=4, top=False)
-    tube(c, 1.45, DECK + 2.1, DECK + 2.65, 'green', n=8, r1=0.0)
-    tube(c, 1.44, DECK + 2.1, DECK + 2.12, 'green', n=8)
-    poly([(c.x + 1.44 * math.cos(-a * math.pi / 4), c.y + 1.44 * math.sin(-a * math.pi / 4), DECK + 2.1) for a in range(8)], 'green')
-    tube(c, 0.5, DECK + 0.7, DECK + 0.75, 'timber', n=8)
-    for a in (0.4, 3.4):
-        s = Side(c + V(math.cos(a), math.sin(a)) * 0.8, c + V(math.cos(a), math.sin(a)) * 1.25)
-        box(s, 0, 0.45, -0.22, 0.22, DECK, DECK + 0.45, 'chair', skip='B')
-for x, y in ((-22.6, 14.6), (-23.4, 5.2), (-14.4, 20.8), (-7.0, 6.4), (-7.0, -2.8)):
+    tube(c, 0.55, DECK + 0.7, DECK + 0.76, 'pale', n=8)
+    tube(c, 0.05, DECK, DECK + (2.3 if umbrella else 0.7), 'kit', n=4, top=False)
+    if umbrella:
+        tube(c, 1.45, DECK + 2.1, DECK + 2.65, 'green', n=8, r1=0.0)
+        poly([(c.x + 1.44 * math.cos(-a * math.pi / 4), c.y + 1.44 * math.sin(-a * math.pi / 4), DECK + 2.1) for a in range(8)], 'green')
+    for a in (0.4, 1.97, 3.54, 5.11):
+        d = V(math.cos(a), math.sin(a))
+        s = Side(c + d * 1.2 + V(d.y, -d.x) * 0.22, c + d * 1.2 - V(d.y, -d.x) * 0.22)
+        box(s, 0, 0.44, -0.42, 0, DECK + 0.4, DECK + 0.46, 'white', skip='B')
+        slope(s.a, s.b, DECK, DECK, 0.46, 0.85, 'white')
+
+
+for x, y, u in ((-19.5, 1.4, True), (-15.2, 0.6, False), (-11.0, -0.6, True), (-9.0, 4.4, False)):
+    round_table(x, y, u)
+for x, y, turn in ((-20.4, 7.0, 0.3), (-18.4, 9.8, 2.4), (-15.0, 7.4, 1.2), (-14.8, 11.8, 4.0), (-18.8, 12.6, 5.2)):   # low green garden chairs
+    d = V(math.cos(turn), math.sin(turn))
+    s = Side(V(x, y), V(x, y) + d * 0.7)
+    box(s, 0, 0.7, 0, 0.7, DECK + 0.02, DECK + 0.36, 'chair', skip='B')
+    slope(s.a, s.b, DECK, DECK, 0.36, 0.95, 'chair')
+for x, y in ((-22.6, 14.6), (-23.4, 5.2), (-14.4, 20.8), (-12.0, 4.6), (-7.0, 6.6)):
     s = Side(V(x - 0.8, y), V(x + 0.8, y))
     box(s, 0, 1.6, -0.4, 0.4, DECK, DECK + 0.65, 'line', skip='B')
     for d in (0.4, 1.2):
         tube(s.at(d), 0.42, DECK + 0.6, DECK + 1.3, 'leaf', n=6, r1=0.2, turn=x + d)
+posts = [V(-9.2, -3.4), V(-23.6, 1.6), V(-8.6, 6.8), V(-22.4, 13.0)]
+for c in posts:
+    tube(c, 0.09, DECK, DECK + 4.6, 'kit', n=6)
+for a, b in zip(posts, posts[1:]):
+    slope(a, b, DECK + 4.5, DECK + 4.5, 0.0, 0.03, 'line')
+    for k in (0.3, 0.7):
+        c = a.lerp(b, k)
+        tube(c, 0.3, DECK + 3.95, DECK + 4.25, 'white', n=6, r1=0.1)
+        tube(c, 0.03, DECK + 4.25, DECK + 4.5, 'rail', n=3, top=False)
+        poly([(c.x + 0.26 * math.cos(-j * math.pi / 3), c.y + 0.26 * math.sin(-j * math.pi / 3), DECK + 3.96) for j in range(6)], 'light')
 
 # ---- the signs: the banner by the porch, and the Northside Commons wall --------------------------------------
-b = V(53.0, -10.5)
+b = V(59.8, -22.0)
 g = ground(*b)
 post = Side(b + V(0, -0.65), b + V(0, 0.65))      # its broad faces look east and west
-box(post, 0, 1.3, -0.1, 0.1, g + 0.5, g + 5.9, 'crimson', skip='')
+box(post, 0, 1.3, -0.1, 0.1, g + 0.3, g + 6.3, 'crimson', skip='')
 tube(post.at(1.42), 0.09, g - 0.5, g + 4.6, 'line', n=6)
 for e in (post.part(0, 1.3, 0.1), post.flip().part(0, 1.3, 0.1)):
-    text(e, 0.65, 0.02, g + 3.7, 'GLOBAL SCHOLARS HALL', 0.36, 'letters', turn=math.pi / 2, width=3.9)
-wall = Side(V(1088.6 - 1028.63, 301.6 - 296.65), V(1084.0 - 1028.63, 293.2 - 296.65))    # looks south-west, to the crossing
+    text(e, 0.65, 0.02, g + 4.2, 'GLOBAL SCHOLARS HALL', 0.36, 'letters', turn=math.pi / 2, width=3.9)
+wall = Side(V(1097.0 - 1028.63, 280.6 - 296.65), V(1105.3 - 1028.63, 286.8 - 296.65))    # looks south-east, over the street
 g = max(ground(*wall.a), ground(*wall.b))
-box(wall, 0, wall.L, -0.25, 0.2, g - 1.5, g + 0.65, 'concrete', skip='B')
-box(wall, 0, 2.6, -0.3, 0.26, g + 0.6, g + 1.75, 'concrete', skip='B')
-box(wall, 2.6, wall.L - 0.1, -0.12, 0.08, g + 0.65, g + 1.7, 'sign', skip='B')
-text(wall, 2.6 + (wall.L - 2.7) / 2, 0.1, g + 1.15, 'Northside Commons', 0.42, 'letters', width=wall.L - 3.6)
+box(wall, 0, 7.6, -0.3, 0.3, g - 1.5, g + 0.5, 'concrete', skip='B')
+box(wall, 7.6, wall.L, -0.4, 0.4, g - 1.5, g + 1.75, 'concrete', skip='B')
+box(wall, 0.05, 7.6, -0.12, 0.12, g + 0.5, g + 1.75, 'sign', skip='B')
+text(wall, 3.8, 0.14, g + 1.12, 'NORTHSIDE COMMONS', 0.5, 'letters', width=6.6)
 
 finish('global_scholars_hall', MATS, os.path.abspath(__file__), high=9.0)
