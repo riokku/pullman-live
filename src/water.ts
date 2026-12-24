@@ -27,6 +27,10 @@ import { SNOW_WHITE } from './winterPaving';
 export const WATER_SHARE = 0.75;
 /** How far the water floats above the ground it follows (m); roads sit higher. */
 const WATER_LIFT = 0.12;
+/** Across a stream, from its left bank (-1) to its right (1): just the banks where the ground between them is lower, every quarter where it stands up through the water. */
+const BANKS = [-1, 1], QUARTERS = [-1, -0.5, 0, 0.5, 1];
+/** How far apart the water is checked against the ground along a stream, and laid where the ground stands up through it (m). */
+const HUMP_EVERY = 1;
 /** How fast the ripples drift downstream (m/s). */
 const FLOW_SPEED = 0.5;
 /** Willow brush is tried this often along each bank (m)... */
@@ -215,6 +219,9 @@ export function evenlyThinned<T>(items: readonly T[], max: number): T[] {
   return items.filter((_, i) => Math.floor(((i + 1) * max) / items.length) > Math.floor((i * max) / items.length));
 }
 
+/** A line across a stream: its middle, how far (east, south) from there to its right bank, and how far downstream it is (m). */
+interface StreamRow { x: number; z: number; ax: number; az: number; along: number }
+
 /** The water's surface: a strip along each river and creek, and a flat sheet on each pond. */
 export class WaterSurface {
   private readonly positions: number[] = [];
@@ -232,7 +239,7 @@ export class WaterSurface {
     const n = line.length / 2;
     if (n < 2) return;
     const half = width / 2;
-    const start = this.positions.length / 3;
+    const rows: StreamRow[] = [];
     let along = 0;
     for (let i = 0; i < n; i++) {
       const x = line[i * 2], z = line[i * 2 + 1];
@@ -241,17 +248,51 @@ export class WaterSurface {
       let dx = line[q] - line[p], dz = line[q + 1] - line[p + 1];
       const len = Math.hypot(dx, dz) || 1;
       dx /= len; dz /= len;
-      for (const side of [-1, 1]) {
-        const vx = x - dz * half * side, vz = z + dx * half * side;
-        this.positions.push(vx, this.terrain.heightAt(vx, vz) + WATER_LIFT, vz);
-        this.flow.push(half * side, along);
-        this.half.push(half);
+      rows.push({ x, z, ax: -dz * half, az: dx * half, along });
+    }
+    let last: { across: readonly number[]; first: number } | null = null;
+    for (let i = 0; i < n - 1; i++) {
+      const pieces = this.piecesBetween(rows[i], rows[i + 1]);
+      const across = pieces.length > 2 ? QUARTERS : BANKS;
+      for (let j = 0; j < pieces.length - 1; j++) {
+        // Pieces alike share the row between them, so the water runs on smoothly.
+        const a: number = last?.across === across ? last.first : this.addRow(pieces[j], half, across);
+        const b = this.addRow(pieces[j + 1], half, across);
+        for (let k = 0; k < across.length - 1; k++) this.indices.push(a + k, a + k + 1, b + k, a + k + 1, b + k + 1, b + k);
+        last = { across, first: b };
       }
     }
-    for (let i = 0; i < n - 1; i++) {
-      const a = start + i * 2;
-      this.indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  }
+
+  /** The rows to lay from one to the next: just those two, or many close together where the ground between them stands up through the water. */
+  private piecesBetween(from: StreamRow, to: StreamRow): StreamRow[] {
+    const pieces = Math.max(3, Math.ceil((to.along - from.along) / HUMP_EVERY));
+    const between = Array.from({ length: pieces + 1 }, (_, i): StreamRow => {
+      const t = i / pieces, mix = (key: keyof StreamRow) => from[key] + (to[key] - from[key]) * t;
+      return { x: mix('x'), z: mix('z'), ax: mix('ax'), az: mix('az'), along: mix('along') };
+    });
+    const bank = (r: StreamRow, side: number) => this.terrain.heightAt(r.x + r.ax * side, r.z + r.az * side);
+    const start = [bank(from, -1), bank(from, 1)], end = [bank(to, -1), bank(to, 1)];
+    const humped = between.some((r, i) => QUARTERS.some((side) => {
+      const t = i / pieces, left = start[0] + (end[0] - start[0]) * t, right = start[1] + (end[1] - start[1]) * t;
+      return bank(r, side) > left + ((right - left) * (side + 1)) / 2 + WATER_LIFT;
+    }));
+    return humped ? between : [from, to];
+  }
+
+  /** A row of points across a stream, never under the ground. Gives the number of its first. */
+  private addRow({ x, z, ax, az, along }: StreamRow, half: number, across: readonly number[]): number {
+    const first = this.positions.length / 3;
+    const left = this.terrain.heightAt(x - ax, z - az), right = this.terrain.heightAt(x + ax, z + az);
+    for (const t of across) {
+      const vx = x + ax * t, vz = z + az * t;
+      // Over a hump it keeps twice as clear, as the ground can also peak between these points.
+      const clear = Math.abs(t) < 1 ? this.terrain.heightAt(vx, vz) + WATER_LIFT * 2 : 0;
+      this.positions.push(vx, Math.max(clear, left + ((right - left) * (t + 1)) / 2 + WATER_LIFT), vz);
+      this.flow.push(half * t, along);
+      this.half.push(half);
     }
+    return first;
   }
 
   /** A pond: a level sheet over its outline. */

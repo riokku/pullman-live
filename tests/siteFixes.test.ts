@@ -115,6 +115,18 @@ describe('the hand-traced fixes round the shops', () => {
     for (const l of built) expect(Math.max(l.x0, l.x1)).toBeLessThan(30);
   });
 
+  it('paint no spaces on a yard, however well a lane runs through it', () => {
+    const aisles = [{ p: [0, 12, 60, 12], w: 6 }];
+    const count = (yard?: true) => {
+      const fixes: SiteFix[] = [{ name: 'test', paved: [{ p: rectangle(0, 0, 60, 24), m: 'c', yard }], aisles }];
+      const map = { roads: [] as MapRoad[], areas: [] as MapArea[] };
+      addSiteFixes(map, fixes);
+      return spaceLines(map, siteAisles(fixes)).length;
+    };
+    expect(count()).toBeGreaterThan(30);
+    expect(count(true)).toBe(0);
+  });
+
   it('build islands that stand a curb high over the lot, and curbs along lines', () => {
     const fixes: SiteFix[] = [{ name: 'test', islands: [{ p: rectangle(0, 0, 4, 10), top: 'bark' }], curbs: [[0, 20, 10, 20, 10, 30]] }];
     const group = buildSiteFixes(() => 5, fixes);
