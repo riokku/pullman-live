@@ -21,7 +21,7 @@ Five buildings get proper backs, matched to photos that are looked at and never 
 ## Consequences
 
 - Triangles: 400 East Main 7,896 (from 826), Bridgeway 1,854 and 1,421, Plasma Center 1,089, the tan block 864. 400 East Main is over our usual 6,000 because it carries two murals. The models add about 0.6 MB to download.
-- No photo of the whole End Racism Now wall was found. Its place, the east side of 460, is worked out from the mural tour's map and what stands round it in the photos. The welcome line's wording comes from news reports, and its place on the wall is partly a guess.
+- No photo of the whole End Racism Now wall was found. Its place, the east side of 460, is worked out from the mural tour's map and what stands round it in the photos. Chris confirmed the wall. The welcome line's wording comes from news reports, and its place on the wall is partly a guess.
 - 460 East Main is 3,409 triangles; its front, river windows and height are estimated.
 - Estimated: all of the tan block's back; the plaza end of the Bridgeway's back; and the Plasma Center's height, which is as it was and looks tall beside the photo.
 - 400 East Main's walls are 0.7 m taller than before, measured against its door in the photo. This replaces decision 0158's guesses for the back and the plaza side.
