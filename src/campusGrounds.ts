@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { type CampusWalk, onCampusPaving } from './campusPaving';
+import { type CampusWalk, onCampusPaving, type Paving } from './campusPaving';
 import type { FlatPoints } from './data';
 import { Part } from './drive/streetKit';
 import type { Circle } from './drive/obstacles';
@@ -24,10 +24,10 @@ import { box } from './vehicleKit';
 export interface CampusGrounds {
   /** The paving, lowest first. */
   walks?: CampusWalk[];
-  /** Broad steps, each from the middle of its bottom edge to the middle of its top edge, `w` metres wide. A climb shorter than the line ends in a landing. */
-  flights?: { p: [number, number, number, number]; w: number; rails?: boolean }[];
-  /** Low walls to sit on, along their middle lines: `h` tall and `w` wide (0.45 unless given), of cast concrete or dark split stone. */
-  seatWalls?: { p: FlatPoints; h: number; w?: number; m?: 'concrete' | 'stone' }[];
+  /** Broad steps, each from the middle of its bottom edge to the middle of its top edge, `w` metres wide. A climb shorter than the line ends in a landing, laid with `top` if it's given. `rails` puts handrails down both sides, or one black one down the `middle`. */
+  flights?: { p: [number, number, number, number]; w: number; rails?: boolean | 'middle'; top?: Paving }[];
+  /** Low walls to sit on, along their middle lines: `h` tall and `w` wide (0.45 unless given), of cast concrete, dark split stone or courses of pale split blocks. */
+  seatWalls?: { p: FlatPoints; h: number; w?: number; m?: 'concrete' | 'stone' | 'block' }[];
   /** Lamp posts with an acorn globe, as x, z pairs; those in `bannered` have two crimson banners across the way `turn` runs. */
   lamps?: FlatPoints;
   bannered?: { p: FlatPoints; turn: number };
@@ -41,6 +41,8 @@ export interface CampusGrounds {
   boulders?: { x: number; z: number; size: number; turn: number }[];
   /** Trees standing in the paving, as x, z pairs, each in a square of bare soil turned to match the rows. The lidar survey's nearest tree moves here. */
   trees?: { p: FlatPoints; turn: number };
+  /** Clipped evergreen shrubs, waist high, as x, z pairs. */
+  shrubs?: FlatPoints;
 }
 
 type GroundAt = (x: number, z: number) => number;
@@ -76,12 +78,12 @@ export function broadFlight([x0, z0, x1, z1]: readonly [number, number, number, 
   return { flight, steps: Math.min(n, Math.max(2, steps)) };
 }
 
-const RAIL = '#9aa0a4', STEP = '#d9d3c6';
+const RAIL = '#9aa0a4', BLACK_RAIL = '#2f3135', STEP = '#d9d3c6';
 /** Flights wider than this have a handrail down the middle too (metres). */
 const MIDDLE_RAIL = 6;
 
 function buildFlights(places: readonly CampusGrounds[], groundAt: GroundAt): THREE.Object3D[] {
-  const concrete = new Sweep(), rails = new Sweep();
+  const concrete = new Sweep(), rails = new Sweep(), black = new Sweep();
   for (const { p, w, rails: railed } of places.flatMap((g) => g.flights ?? [])) {
     const { flight, steps } = broadFlight(p, w, groundAt);
     addFlight(concrete, flight);
@@ -89,6 +91,7 @@ function buildFlights(places: readonly CampusGrounds[], groundAt: GroundAt): THR
     // Only beside the steps, not along the landing.
     const cut = <T>(list: readonly T[]) => list.slice(0, steps + 1);
     const climb = { ...flight, xs: cut(flight.xs), zs: cut(flight.zs), tops: cut(flight.tops), ground: cut(flight.ground) };
+    if (railed === 'middle') { addHandrails(black, { ...climb, width: 0.24 }); continue; }
     addHandrails(rails, climb);
     if (w > MIDDLE_RAIL) addHandrails(rails, { ...climb, width: 0.24 });
   }
@@ -97,7 +100,9 @@ function buildFlights(places: readonly CampusGrounds[], groundAt: GroundAt): THR
   snowy(material, 'campus-step-snow', 0.35);
   paintedFinish(material);
   const out = [concrete.build(material, 'campus-steps')];
-  if (!rails.empty) out.push(rails.build(new THREE.MeshLambertMaterial({ color: RAIL, flatShading: true, side: THREE.DoubleSide }), 'campus-handrails'));
+  for (const [sweep, color, name] of [[rails, RAIL, 'campus-handrails'], [black, BLACK_RAIL, 'campus-black-handrails']] as const) {
+    if (!sweep.empty) out.push(sweep.build(new THREE.MeshLambertMaterial({ color, flatShading: true, side: THREE.DoubleSide }), name));
+  }
   return out;
 }
 
@@ -122,34 +127,38 @@ function wallSections(p: FlatPoints, h: number, w: number, groundAt: GroundAt): 
 }
 
 function buildSeatWalls(places: readonly CampusGrounds[], groundAt: GroundAt): THREE.Object3D[] {
-  const walls = places.flatMap((g) => g.seatWalls ?? []), cast = new ConcreteSweep(), stone = new Sweep();
+  const walls = places.flatMap((g) => g.seatWalls ?? []), cast = new ConcreteSweep(), stone = new Sweep(), block = new Sweep();
   for (const { p, h, w = SEAT_WIDTH, m } of walls) {
     const sections = wallSections(p, h, w, groundAt);
-    if (m === 'stone') stone.add(sections, true);
+    if (m === 'stone' || m === 'block') (m === 'stone' ? stone : block).add(sections, true);
     else cast.add(sections, { front: SEAT_SINK, back: SEAT_SINK });
   }
   const out: THREE.Object3D[] = [];
-  if (walls.some((s) => s.m !== 'stone')) {
+  if (walls.some((s) => !s.m || s.m === 'concrete')) {
     const material = new THREE.MeshLambertMaterial({ color: '#d2cabb', flatShading: true, side: THREE.DoubleSide });
     paintedFinish(material);
     paintedConcrete(material, { length: 2.4, width: SEAT_WIDTH });
     out.push(cast.build(material, 'campus-seat-walls'));
   }
   if (!stone.empty) out.push(stone.build(splitStone(), 'campus-stone-walls'));
+  if (!block.empty) out.push(block.build(splitStone('#c4beb1', COURSE), 'campus-block-walls'));
   return out;
 }
 
-/** Dark granite split rough: broken facets of lighter and darker grey, sharp close up. */
-function splitStone(): THREE.Material {
-  const material = new THREE.MeshLambertMaterial({ vertexColors: false, color: '#77797d', flatShading: true, side: THREE.DoubleSide });
+/** Each course of a block wall is this tall (metres). */
+const COURSE = 0.24;
+
+/** Stone split rough: broken facets of lighter and darker grey, sharp close up. Dark granite, or `color`, in courses `course` metres tall. */
+function splitStone(color = '#77797d', course = 0): THREE.Material {
+  const material = new THREE.MeshLambertMaterial({ vertexColors: false, color, flatShading: true, side: THREE.DoubleSide });
   snowy(material, 'campus-stone-snow', 0.3);
   paintedFinish(material);
-  roughStone(material);
+  roughStone(material, course);
   return material;
 }
 
 /** Dabs rough facets over a stone surface, a hand's breadth across, plain from far off. */
-function roughStone(material: THREE.Material): void {
+function roughStone(material: THREE.Material, course: number): void {
   const before = material.onBeforeCompile.bind(material), key = material.customProgramCacheKey.bind(material);
   material.onBeforeCompile = (shader, renderer) => {
     before(shader, renderer);
@@ -158,10 +167,14 @@ function roughStone(material: THREE.Material): void {
   vec3 q = vStoryWorld;
   float close = 1.0 - smoothstep(0.03, 0.15, length(fwidth(q)));
   float facet = storyNoise(vec2(q.x + q.z, q.y * 1.3) * 6.0) * 0.6 + storyNoise(vec2(q.x - q.z, q.y + q.x) * 17.0) * 0.4;
-  diffuseColor.rgb *= 1.0 + (smoothstep(0.3, 0.7, facet) - 0.5) * 0.55 * close;
-}`);
+  diffuseColor.rgb *= 1.0 + (smoothstep(0.3, 0.7, facet) - 0.5) * ${course ? '0.22' : '0.55'} * close;
+${course ? `  float px = fwidth(q.y), row = q.y / ${course.toFixed(2)}, joint = abs(fract(row) - 0.5) * ${course.toFixed(2)};
+  float level = 1.0 - smoothstep(0.2, 0.7, px / ${course.toFixed(2)} + smoothstep(0.6, 0.9, abs(normalize(cross(dFdx(q), dFdy(q))).y)));
+  float along = abs(fract((q.x + q.z) / 0.6 + floor(row + 0.5) * 0.5) - 0.5) * 0.6;
+  diffuseColor.rgb *= 1.0 - 0.32 * level * max(1.0 - smoothstep(0.008, 0.02 + px, joint), 1.0 - smoothstep(0.008, 0.02 + px, along));
+` : ''}}`);
   };
-  material.customProgramCacheKey = () => `${key()}+rough-stone`;
+  material.customProgramCacheKey = () => `${key()}+rough-stone${course}`;
 }
 
 const POST = '#23352f', FOOT = '#c9c2b4', CRIMSON = '#8f2137', GREY = '#4d4a4c';
@@ -254,6 +267,8 @@ export function campusGlobes(places: readonly CampusGrounds[], groundAt: GroundA
 /** The surveyed tree nearest a traced one moves to it if it's this near (metres); otherwise a young one is planted. */
 const SAME_TREE = 5.5;
 const YOUNG_TREE = [7.5, 2.6, 0] as const;
+/** A clipped shrub: its height and reach (metres), and the survey's mark for an evergreen. */
+const SHRUB = [1, 1.05, 1] as const;
 
 /**
  * Puts the surveyed trees where the photos show them on the paving, and takes away the trees and
@@ -278,6 +293,7 @@ export function plantCampus(places: readonly CampusGrounds[], trees: number[], b
   }
   for (const list of [trees, bushes]) for (let i = list.length - 5; i >= 0; i -= 5) if (bare(list[i], list[i + 1])) list.splice(i, 5);
   trees.push(...planted.flat());
+  for (const { shrubs = [] } of places) for (let i = 0; i < shrubs.length; i += 2) bushes.push(shrubs[i], shrubs[i + 1], ...SHRUB);
 }
 
 /** The traced trees' places, as `x,z`, so no device leaves them out. */
@@ -290,8 +306,19 @@ export function campusTrees(places: readonly CampusGrounds[]): Set<string> {
 /** Half the width of the square of bare soil each tree stands in (metres). */
 const SOIL = 0.75;
 
-/** Everything laid on the ground: the paving, then a square of bare soil round each tree in it. */
-export function campusWalks(places: readonly CampusGrounds[]): CampusWalk[] {
+/** The paved landings at the tops of the flights: each from its last step to its top end. */
+function landings(places: readonly CampusGrounds[], groundAt: GroundAt): CampusWalk[] {
+  return places.flatMap((g) => g.flights ?? []).flatMap(({ p, w, top }): CampusWalk[] => {
+    if (!top) return [];
+    const { flight, steps } = broadFlight(p, w, groundAt), last = flight.xs.length - 1;
+    const [x0, z0, x1, z1] = p, long = Math.hypot(x1 - x0, z1 - z0), nx = (-(z1 - z0) / long) * (w / 2), nz = ((x1 - x0) / long) * (w / 2);
+    const ax = flight.xs[steps], az = flight.zs[steps], bx = flight.xs[last], bz = flight.zs[last];
+    return [{ m: top, turn: (Math.atan2(nz, nx) * 180) / Math.PI, level: flight.tops[last] + LANDING / 3, p: [ax + nx, az + nz, bx + nx, bz + nz, bx - nx, bz - nz, ax - nx, az - nz].map((v) => +v.toFixed(2)) }];
+  });
+}
+
+/** Everything laid on the ground: the paving, then a square of bare soil round each tree in it, and with the ground's heights the landings of the flights. */
+export function campusWalks(places: readonly CampusGrounds[], groundAt?: GroundAt): CampusWalk[] {
   const squares = places.flatMap((g) => g.trees ?? []).flatMap(({ p, turn }) => {
     const c = Math.cos(turn * DEGREE) * SOIL, s = Math.sin(turn * DEGREE) * SOIL;
     return Array.from({ length: p.length / 2 }, (_, i): CampusWalk => {
@@ -299,7 +326,7 @@ export function campusWalks(places: readonly CampusGrounds[]): CampusWalk[] {
       return { m: 'soil', over: 2, p: [x - c + s, z - s - c, x + c + s, z + s - c, x + c - s, z + s + c, x - c - s, z - s + c] };
     });
   });
-  return [...places.flatMap((g) => g.walks ?? []), ...squares];
+  return [...places.flatMap((g) => g.walks ?? []), ...squares, ...(groundAt ? landings(places, groundAt) : [])];
 }
 
 /** Everything standing on the campus's malls and plazas. */

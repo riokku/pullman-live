@@ -75,7 +75,19 @@ export interface Bulbs {
 export interface LitBuilding {
   ring: [number, number][];
   eaves: number;
+  /** for a landmark model, whose roofs can be at several heights: `eaves` is only its main one */
+  model?: true;
 }
+
+/** How high a model's roof is over a spot, or null where it has none. */
+export type RoofAt = (x: number, z: number) => number | null;
+
+/** Where to look for the roof behind a stretch of lights: this far in from the wall (metres), past a parapet or a wall set back a little. */
+const ROOF_BEHIND = [0.1, 0.35, 0.8];
+/** A roof this much lower than the main one brings the lights down with it (metres). */
+const LOWER_ROOF = 0.4;
+/** Anything lower than this over the ground is a step, a walk or a planter, not a roof (metres). */
+const LOWEST_ROOF = 2;
 
 /**
  * Which buildings put lights up: about half the houses and most downtown shops, the same ones every year.
@@ -92,7 +104,8 @@ export function litBuildings(buildings: readonly MapBuilding[], terrain: Pick<Te
     const chance = (hashString(`lights:${building.p.slice(0, 4).join(',')}`) % 1000) / 1000;
     if (chance >= (shop ? SHOPS_LIT : HOUSES_LIT)) return;
     const shape = eavesOf(building, terrain as Terrain);
-    if (shape) lit.push({ ring: shape.ring, eaves: roofs.get(index) ?? shape.eaves });
+    const roof = roofs.get(index);
+    if (shape) lit.push(roof === undefined ? { ring: shape.ring, eaves: shape.eaves } : { ring: shape.ring, eaves: roof, model: true });
   });
   return lit;
 }
@@ -100,12 +113,13 @@ export function litBuildings(buildings: readonly MapBuilding[], terrain: Pick<Te
 /**
  * Bulbs along the eaves of each lit building, in sagging swags, just out
  * from the wall. Each house picks a look: many colours, all warm white, or
- * all one colour.
+ * all one colour. On a landmark model, `roofAt` brings them down to its lower
+ * roofs, and leaves them off where it has no roof at all.
  */
-export function eavesBulbs(lit: readonly LitBuilding[], random: () => number = seededRandom(12)): Bulbs {
+export function eavesBulbs(lit: readonly LitBuilding[], random: () => number = seededRandom(12), roofAt?: RoofAt): Bulbs {
   const positions: number[] = [], colours: number[] = [], phases: number[] = [];
   const colour = new THREE.Color();
-  for (const { ring, eaves } of lit) {
+  for (const { ring, eaves, model } of lit) {
     const look = random();
     const one = Math.floor(random() * BULBS.length) % BULBS.length;
     let along = 0, n = 0;
@@ -115,18 +129,35 @@ export function eavesBulbs(lit: readonly LitBuilding[], random: () => number = s
       if (length < 0.01) continue;
       // Out from the wall (the ring runs anticlockwise from above).
       const ox = -(z1 - z0) / length * 0.12, oz = (x1 - x0) / length * 0.12;
-      for (let t = BULB_GAP / 2; t < length; t += BULB_GAP, n++) {
+      let top: number | null = eaves;
+      for (let t = BULB_GAP / 2, k = 0; t < length; t += BULB_GAP, n++, k++) {
         const s = (along + t) % SWAG;
         const which = look < 0.5 ? n % BULBS.length : look < 0.8 ? WARM_WHITE : one;
+        const x = x0 + (x1 - x0) * (t / length), z = z0 + (z1 - z0) * (t / length), phase = random() * Math.PI * 2;
+        // Measuring takes a moment, so every other bulb hangs level with the one before (at most one goes a bulb's gap past the roof).
+        if (model && roofAt && k % 2 === 0) top = topBehind(roofAt, eaves, x, z, -ox / 0.12, -oz / 0.12);
+        if (top === null) continue;
         colour.set(BULBS[which]);
-        positions.push(x0 + (x1 - x0) * (t / length) + ox, eaves - 0.08 - SAG * Math.sin(Math.PI * s / SWAG), z0 + (z1 - z0) * (t / length) + oz);
+        positions.push(x + ox, top - 0.08 - SAG * Math.sin(Math.PI * s / SWAG), z + oz);
         colours.push(colour.r, colour.g, colour.b);
-        phases.push(random() * Math.PI * 2);
+        phases.push(phase);
       }
       along += length;
     }
   }
   return { positions: new Float32Array(positions), colours: new Float32Array(colours), phases: new Float32Array(phases) };
+}
+
+/** How high lights hang at a spot on a model's wall: its main roof edge, or the roof right behind if that's lower (inwards is unit nx, nz). */
+function topBehind(roofAt: RoofAt, eaves: number, x: number, z: number, nx: number, nz: number): number | null {
+  let top: number | null = null;
+  for (const back of ROOF_BEHIND) {
+    const roof = roofAt(x + nx * back, z + nz * back);
+    if (roof === null) continue;
+    if (roof >= eaves - LOWER_ROOF) return eaves;
+    if (top === null || roof > top) top = roof;
+  }
+  return top;
 }
 
 /** Where snowmen stand: out in front of one in every few lit houses, on clear ground, facing out. */
@@ -332,6 +363,8 @@ export class HolidayDecorations implements FestiveThings {
   private checkedAt = -Infinity;
   /** Landmark models' roof-edge heights, by building, once the models have loaded. */
   private roofs: ReadonlyMap<number, number> = new Map();
+  /** The town's buildings, those models included, to measure their lower roofs on. */
+  private town: THREE.Mesh | null = null;
   private eavesLights: THREE.Points | null = null;
 
   /**
@@ -387,8 +420,9 @@ export class HolidayDecorations implements FestiveThings {
    * The landmark models have loaded: string lights go on them too, along each model's roof edge.
    * The snowmen stay where they were, so they never jump about.
    */
-  lightLandmarks(roofs: ReadonlyMap<number, number>): void {
+  lightLandmarks(roofs: ReadonlyMap<number, number>, town: THREE.Mesh): void {
     this.roofs = roofs;
+    this.town = town;
     if (this.built) this.hangEavesLights();
   }
 
@@ -423,6 +457,19 @@ export class HolidayDecorations implements FestiveThings {
     tree.quaternion.setFromAxisAngle(this.leanAxis, this.lean);
   }
 
+  /** Looks straight down on the town for the roof over a spot. */
+  private roofFinder(town: THREE.Mesh): RoofAt {
+    const ray = new THREE.Raycaster();
+    ray.firstHitOnly = true;
+    ray.ray.direction.set(0, -1, 0);
+    return (x, z) => {
+      const ground = this.terrain.heightAt(x, z);
+      ray.ray.origin.set(x, ground + 200, z);
+      const top = ray.intersectObject(town, false)[0]?.point.y;
+      return top === undefined || top < ground + LOWEST_ROOF ? null : top;
+    };
+  }
+
   /** The string lights on every lit building, landmark models included once their roofs are known. */
   private hangEavesLights(): void {
     if (this.eavesLights) {
@@ -431,7 +478,7 @@ export class HolidayDecorations implements FestiveThings {
       (this.eavesLights.material as THREE.Material).dispose();
     }
     const lit = litBuildings(this.buildings, this.terrain, new Set(landmarkBuildings([...this.buildings])), this.roofs);
-    const eaves = this.eavesLights = bulbPoints(eavesBulbs(lit), this.night, this.scale, 0.22);
+    const eaves = this.eavesLights = bulbPoints(eavesBulbs(lit, undefined, this.town ? this.roofFinder(this.town) : undefined), this.night, this.scale, 0.22);
     eaves.name = 'holiday-lights';
     this.group.add(eaves);
   }
