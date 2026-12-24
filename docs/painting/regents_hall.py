@@ -24,15 +24,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from shop_kit import *
 
 MATS = {
-    'wall': ('trim', rgb(240, 222, 204)),
-    'brown': ('trim', rgb(128, 96, 80)),          # the piers and the corner's end walls
-    'under': ('trim', rgb(104, 82, 72)),          # the undersides, and what stands below them
-    'soffit': ('trim', rgb(188, 164, 142)),
+    'wall': ('flat_roof', rgb(240, 230, 218)),
+    'brown': ('flat_roof', rgb(126, 100, 86)),          # the piers and the corner's end walls
+    'under': ('flat_roof', rgb(104, 86, 78)),          # the undersides, and what stands below them
+    'soffit': ('flat_roof', rgb(204, 188, 170)),
     'edge': ('trim', rgb(78, 78, 84)),
     'roof': ('flat_roof', rgb(92, 94, 100)),
     'white_roof': ('flat_roof', rgb(238, 238, 234)),
     'rail': ('trim', rgb(236, 236, 232)),
-    'smoked': ('trim', rgb(142, 138, 136)),       # the decks' glass panels
+    'smoked': ('flat_roof', rgb(112, 106, 104)),       # the decks' glass panels
     'deck': ('trim', rgb(196, 184, 172)),
     'frame': ('trim', rgb(200, 204, 202)),
     'glass': ('glass', rgb(78, 108, 124)),
@@ -41,6 +41,8 @@ MATS = {
     'kit': ('iron', rgb(176, 178, 176)),
     'line': ('iron', rgb(84, 88, 94)),
     'door': ('trim', rgb(150, 116, 96)),
+    'bronze': ('iron', rgb(132, 118, 100)),
+    'stone': ('stone', rgb(150, 146, 140)),
     'chair': ('trim', rgb(214, 196, 160)),
     'light': ('lamp', rgb(255, 236, 196)),
 }
@@ -296,6 +298,8 @@ roof = [ob.a, ob.b, meet(Side(ob.b, ob.b - ob.n), rb), meet(rb, rm), meet(Side(o
         om.b - om.n * (EAVE + W + BACK_EAVE), *jut(M_IN, TOWER_M), M_IN.at(M_IN.L, BACK_EAVE), B_IN.at(0, BACK_EAVE), *jut(B_IN, TOWER_B),
         ob.a - ob.n * (EAVE + W + BACK_EAVE)]
 eaves([tuple(p) for p in roof], TOP)
+corner = [ob.b, meet(Side(ob.b, ob.b - ob.n), rb), meet(rb, rm), meet(Side(om.a, om.a - om.n), rm), om.a, C]
+down([tuple(p) for p in corner], TOP - 0.02, 'brown')                         # brown under the roof at the corner
 R = TOP + SLAB
 for inner, span, flip in ((B_IN, TOWER_B, False), (M_IN, TOWER_M, True)):     # the ramps' and lift's heads, over the roof
     a, b = span
@@ -306,6 +310,10 @@ for inner, span, flip in ((B_IN, TOWER_B, False), (M_IN, TOWER_M, True)):     # 
         for p, q_ in zip(q, q[1:] + q[:1]):
             e = Side(p, q_)
             face(e, 0, e.L, R + h - 0.02, R + h + 0.14, 'edge')
+        if h > 2.5:                                                          # a flue beside it, with its square cap
+            c = s1 + 0.7 if flip else s0 - 0.7
+            box(inner, c - 0.4, c + 0.4, -1.2, -0.4, R - 0.1, R + 1.7, 'wall', skip='B')
+            box(inner, c - 0.55, c + 0.55, -1.35, -0.25, R + 1.7, R + 2.4, 'wall', skip='')
         for i in range(3):                                                    # the pattern of little vent holes
             for j in range(2):
                 s = s0 + 0.55 + i * 0.6
@@ -314,6 +322,29 @@ for s, along in ((BARNARD, (8, 27, 60)), (MCGREGOR, (12, 30, 66, 72))):
     for k in along:
         c = s.at(k, -W * 0.45)
         tube(c, 0.22, R, R + 0.7, 'kit', n=6)
+
+# ---- the bronze sculpture in its dry pool, in the garden by Barnard Hall ------------------------------
+# (Wikimedia Commons' photo of 2017 shows it with a wing on its right and the ramp tower beyond, which fits
+# only Barnard Hall's courtyard side; its place along the wing is worked out from that photo.)
+pool = B_IN.at(B_IN.L - 11.0, 7.5)
+g = ground(*pool)
+rim = [(pool + Vector((math.cos(a), math.sin(a))) * (1.9 + 0.35 * math.sin(3 * a))) for a in [k * math.pi / 5 for k in range(10)]]
+for a, b in zip(rim, rim[1:] + rim[:1]):
+    ia, ib = pool + (a - pool) * 0.78, pool + (b - pool) * 0.78
+    face(Side(a, b), 0, (b - a).length, g - 0.8, g + 0.34, 'stone')
+    quad((*a, g + 0.34), (*b, g + 0.34), (*ib, g + 0.34), (*ia, g + 0.34), 'stone')
+    face(Side(ib, ia), 0, (ib - ia).length, g + 0.12, g + 0.34, 'stone')
+spread([tuple(pool + (p - pool) * 0.79) for p in rim], g + 0.14, 'deck')
+p0 = pool + B_IN.t * 0.1
+for s, rungs, h in ((Side(p0 - B_IN.n * 0.62, p0), (0.1, 1.0, 1.9, 2.5, 3.3, 4.5), 4.6), (Side(p0, p0 + B_IN.n * 0.6 + B_IN.t * 0.25), (0.1, 1.5, 2.1, 2.7, 4.3), 4.4)):
+    for c in (0.05, s.L - 0.05):
+        box(s, c - 0.05, c + 0.05, -0.05, 0.05, g + 0.14, g + 0.14 + h, 'bronze', skip='B')
+    for z in rungs:
+        box(s, 0.1, s.L - 0.1, -0.04, 0.04, g + 0.14 + z - 0.06, g + 0.14 + z + 0.06, 'bronze', skip='LR')
+leg = Side(p0, p0 - B_IN.t * 0.9 + B_IN.n * 0.3)
+for z in (0.2, 0.85):
+    box(leg, 0, leg.L, -0.04, 0.04, g + 0.14 + z - 0.05, g + 0.14 + z + 0.05, 'bronze', skip='')
+box(leg, leg.L - 0.1, leg.L, -0.04, 0.04, g + 0.14, g + 1.0, 'bronze', skip='B')
 
 # ---- the links from the ramp towers to Stearns Hall --------------------------------------------------
 S_, E_, N_, W_ = Vector((6.86, -10.54)), Vector((32.06, 8.36)), Vector((-4.3, 47.5)), Vector((-28.84, 29.46))
