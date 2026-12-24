@@ -1,10 +1,12 @@
-# The two murals on 400 East Main Street (decision 0237), as shapes for mural_kit.paint. Both are our
+# The three murals on 400 East Main Street (decisions 0237 and 0242), as shapes for mural_kit.paint. Both are our
 # own simplified paintings: the real murals' colours, subjects and layout, not the artists' drawings.
 #   riverside():  the back wall. After the Riverside Mural (2023), designed by Tori Shao and painted
 #                 with Sarah Barnett, WSU students and volunteers.
 #   plaza():      the wall on Pine Street Plaza. After Patrick Siler's mural.
+#   racism():     the east wall, over the roof of the low building next door. After End Racism Now
+#                 (2021), by Jiemei Lin.
 import math, random
-from mural_kit import paints, curve, hill, round_, leaf, line, box
+from mural_kit import paints, curve, hill, round_, leaf, line, box, words
 
 RIVER = paints({
     'm_sky': (92, 178, 222), 'm_deep': (48, 140, 200), 'm_cloud': (226, 230, 224), 'm_mist': (178, 204, 220),
@@ -174,4 +176,113 @@ def plaza(w, z0, z1):
     L += seahorse(18.6, y(.17), .7, 'p_red') + [(round_(17.2, y(.1), .45, .16, 8), 'p_yellow'), (round_(20.0, y(.1), .45, .16, 8), 'p_orange')]
     for s, c in ((16.6, 'p_red'), (17.8, 'p_green'), (19.4, 'p_plum'), (20.6, 'p_light')):       # friends at the tables
         L += [(curve([(s - .2, y(.03)), (s - .18, y(.19)), (s + .18, y(.19)), (s + .2, y(.03))], 2, True), c), (round_(s, y(.225), .14, .17, 7), 'p_tan')]
+    return L
+
+
+RACISM = paints({
+    'e_sky': (150, 212, 228), 'e_lilac': (212, 208, 234), 'e_red': (214, 38, 42), 'e_orange': (238, 104, 38), 'e_yellow': (252, 218, 44),
+    'e_blue': (36, 80, 176), 'e_navy': (34, 50, 116), 'e_violet': (158, 152, 216), 'e_black': (26, 24, 32), 'e_green': (140, 200, 92), 'e_lime': (178, 224, 58),
+    'e_brown': (100, 74, 72), 'e_pink': (246, 158, 128), 'e_peach': (250, 192, 122), 'e_white': (246, 244, 238)})
+
+
+def racism(w, z0, z1):
+    """Hills one behind another with the words riding on them. Laid out from the Pullman Arts
+    Foundation's photo of the whole wall, in that photo's own points: the wall runs from 30 to 1790
+    across it, and the picture from 515 at its foot to 308 at its top."""
+    KS, KZ = w / 1760, (z1 - z0) / 207
+    at = lambda x, y: ((x - 30) * KS, z0 + (515 - y) * KZ)
+    P = lambda *xy: [at(*p) for p in xy]
+    L = [(box(-1, w + 1, z0 - 1, z1 + 1), 'e_sky')]
+    land = lambda colour, *xy: L.append((hill(P(*xy), z0 - .5), colour))
+    flat = lambda colour, *xy: L.append((P(*xy), colour))
+    blob = lambda colour, x, y, rx, ry, n=9, turn=0.0: L.append((round_(*at(x, y), rx * KS, ry * KZ, n, turn), colour))
+    stroke = lambda colour, wide, thin, *xy: L.append((line(P(*xy), wide, thin), colour))
+    frond = lambda colour, x, y, long, wide, turn, bend=0.0: L.append((leaf(*at(x, y), long, wide, turn, bend), colour))
+    say = lambda colour, text, x, y, tall, wide, turn=0.0: L.extend((t, colour) for t in words(text, *at(x, y), tall * KZ, wide * KS, turn, .03))
+
+    def sprig(x, y, tall, colour, pairs=3):
+        stroke(colour, .05, .03, (x, y), (x + 1, y - tall))
+        for i in range(pairs):
+            for turn in (-42, 42):
+                frond(colour, x, y - tall * (.15 + .3 * i), tall * KZ * .42, .13, turn)
+
+    # the sky and the far hills
+    flat('e_lilac', (484, 300), (796, 300), (735, 366), (700, 430), (600, 420), (556, 360))
+    land('e_red', (430, 385), (470, 356), (515, 348), (560, 360), (610, 388), (670, 412), (700, 440))
+    land('e_orange', (500, 392), (580, 384), (650, 408), (715, 388), (745, 372), (800, 372), (860, 362), (940, 362), (1040, 380))
+    land('e_red', (690, 378), (735, 358), (790, 352), (850, 338), (920, 328), (990, 321), (1050, 325), (1120, 341), (1180, 353), (1250, 358), (1330, 368))
+    land('e_orange', (690, 392), (760, 374), (850, 368), (950, 372), (1040, 392), (1110, 420), (1200, 400), (1300, 362), (1380, 372), (1470, 366))
+    blob('e_red', 1100, 380, 40, 36)
+    land('e_red', (1130, 400), (1180, 372), (1240, 384), (1300, 402), (1340, 420))
+    land('e_brown', (640, 420), (720, 398), (800, 402), (870, 396), (930, 384), (1010, 400), (1080, 440))
+    land('e_green', (640, 500), (690, 432), (750, 415), (830, 412), (890, 424), (930, 470))
+    land('e_blue', (655, 515), (705, 471), (762, 448), (830, 441), (880, 462), (915, 520))
+    land('e_violet', (790, 520), (840, 476), (880, 468), (915, 482), (940, 520))
+    # the rainbow of soft bands, the lime hill beside it and the red peak in front
+    land('e_pink', (900, 420), (945, 384), (985, 379), (1030, 388), (1080, 416), (1130, 440), (1185, 470), (1200, 520))
+    land('e_peach', (880, 420), (915, 392), (955, 388), (1010, 402), (1070, 436), (1110, 470), (1130, 520))
+    land('e_yellow', (858, 432), (892, 394), (930, 398), (985, 422), (1050, 432), (1090, 470), (1112, 520))
+    land('e_lime', (838, 460), (858, 424), (880, 416), (905, 430), (925, 470), (930, 520))
+    land('e_violet', (800, 520), (846, 474), (890, 470), (925, 520))
+    land('e_red', (866, 520), (905, 484), (935, 452), (955, 442), (972, 447), (990, 443), (1012, 474), (1040, 500), (1048, 520))
+    land('e_sky', (1118, 520), (1132, 488), (1180, 482), (1196, 520))
+    # the street end: yellow, blue and red bands sweeping down, with the welcome on them
+    land('e_yellow', (20, 306), (120, 316), (190, 328), (262, 344), (340, 354), (415, 354), (478, 366), (530, 388), (574, 426), (612, 476), (640, 520))
+    land('e_blue', (20, 322), (100, 330), (165, 356), (232, 385), (305, 397), (380, 393), (440, 396), (498, 412), (540, 442), (582, 484), (606, 520))
+    land('e_red', (170, 420), (240, 426), (340, 432), (420, 434), (480, 455), (528, 490), (548, 520))
+    land('e_black', (20, 340), (70, 352), (130, 384), (185, 416), (260, 434), (330, 466), (395, 505), (412, 520))
+    flat('e_navy', (196, 300), (270, 300), (252, 325), (228, 334), (200, 322))
+    say('e_red', 'PULLMAN, WA', 355, 382, 24, 186, -1)
+    say('e_lilac', 'YOU ARE WELCOME', 290, 422, 31, 250, -3)
+    say('e_lilac', 'HERE', 484, 449, 33, 92, -14)
+    for (x, y), (x1, y1) in (((262, 344), (306, 322)), ((300, 352), (344, 330)), ((338, 358), (378, 338)), ((388, 356), (466, 330))):
+        stroke('e_red', .07, .05, (x, y), ((x + x1) / 2, (y + y1) / 2 + 3), (x1, y1))
+        blob('e_red', x1, y1, 11 if x1 < 400 else 7, 9 if x1 < 400 else 5, 7, .3)
+        frond('e_red', (x + x1) / 2, (y + y1) / 2 + 3, .3, .11, -10)
+    for x, y in ((328, 324), (362, 322), (398, 334), (436, 340), (452, 348)):
+        blob('e_red', x, y, 3, 3, 5)
+    # the blue tree, and the big flowers on black stems either side of it
+    L.append((curve(P((660, 300), (648, 330), (664, 362), (654, 398), (676, 418), (718, 408), (734, 380), (722, 352), (736, 326), (724, 300)), 2, True), 'e_blue'))
+    stroke('e_violet', .27, .12, (693, 480), (692, 400), (686, 306))
+    for y in (398, 366, 338):
+        for turn in (-44, 44):
+            frond('e_violet', 691, y, .5, .2, turn)
+    for x, y, stem, petal, big in ((632, 372, (652, 500), 'e_yellow', .56), (597, 398, (648, 480), 'e_violet', .3), (790, 366, (795, 512), 'e_violet', .54), (811, 398, (800, 480), 'e_violet', .26)):
+        stroke('e_black', .11, .07, stem, ((x + stem[0]) / 2 - 4, (y + stem[1]) / 2), (x, y))
+        for turn in (-62, -22, 22, 62):
+            frond(petal, x, y + 4, big, big * .55, turn)
+        blob('e_black', x, y + 2, 6, 5, 6)
+    for x, y, long, turn, bend in ((648, 496, .98, -44, .1), (650, 492, 1.2, 0, .06), (792, 504, 1.12, -16, .1), (796, 500, .95, 46, .22)):
+        frond('e_black', x, y, long, .32, turn, bend)
+        frond('e_blue', x, y - 5, long * .8, .07, turn, bend)
+    sprig(870, 490, 70, 'e_navy')
+    sprig(899, 488, 50, 'e_navy')
+    say('e_white', 'END', 887, 387, 50, 95, 2)
+    say('e_white', 'RACISM', 1061, 395, 50, 210, -12)
+    # the river end: a starry black cloud, the words on red, and leaves marching over the hills
+    land('e_blue', (1185, 480), (1240, 436), (1310, 402), (1400, 394), (1500, 382), (1620, 362), (1810, 346))
+    land('e_yellow', (1400, 372), (1446, 348), (1505, 318), (1580, 300), (1810, 294))
+    land('e_red', (1360, 372), (1450, 348), (1520, 333), (1600, 318), (1700, 307), (1810, 300))
+    land('e_blue', (1300, 408), (1400, 400), (1500, 389), (1620, 371), (1810, 355))
+    land('e_violet', (1430, 440), (1490, 424), (1570, 402), (1660, 390), (1810, 386))
+    land('e_brown', (1185, 512), (1270, 444), (1370, 430), (1450, 429), (1510, 440), (1545, 470))
+    land('e_lime', (1468, 480), (1530, 441), (1600, 425), (1690, 417), (1810, 426))
+    land('e_blue', (1440, 505), (1510, 472), (1580, 462), (1650, 466), (1710, 492), (1745, 520))
+    L.append((curve(P((1262, 298), (1282, 338), (1328, 362), (1392, 368), (1446, 352), (1492, 298)), 3, True), 'e_black'))
+    for x, y in ((1308, 336), (1330, 338), (1390, 311), (1408, 342), (1440, 312), (1380, 356), (1430, 336)):
+        for d in (-1, 1):
+            stroke('e_white', .035, .035, (x - 5, y - 5 * d), (x + 5, y + 5 * d))
+    say('e_white', 'NOW', 1248, 432, 56, 108, 7)
+    say('e_black', 'BLACK LIVES MATTER', 1592, 361, 34, 306, 7)
+    for i, x in enumerate(range(1328, 1770, 44)):
+        sprig(x, 434 - i * 4.6, 26, 'e_violet', 2)
+    for i, x in enumerate(range(1530, 1770, 40)):
+        sprig(x, 430 - i * 1.4, 24, 'e_navy', 2)
+    for x, y, tall in ((1119, 478, 36), (1143, 486, 62), (1166, 482, 40)):
+        sprig(x, y, tall, 'e_navy')
+    stroke('e_black', .06, .06, (1782, 515), (1782, 340))
+    for y in (340, 402):
+        for x, dy in ((-10, -10), (10, -10), (-11, 9), (11, 9)):
+            blob('e_orange', 1781 + x * .8, y + dy, 13, 14, 7)
+        blob('e_black', 1781, y, 10, 11, 8)
     return L
