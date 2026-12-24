@@ -20,18 +20,18 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hotel_kit import *
 
 MATS = {
-    'cream': ('siding', rgb(236, 212, 178)),
-    'dark': ('siding', rgb(98, 102, 108)),
-    'grey': ('siding', rgb(150, 160, 156)),
+    'cream': ('siding', rgb(252, 228, 206)),
+    'dark': ('siding', rgb(98, 104, 118)),
+    'grey': ('siding', rgb(152, 162, 168)),
     'red_wall': ('siding', rgb(146, 40, 56)),
-    'slate': ('siding', rgb(112, 122, 120)),       # the low rooms' boards
+    'slate': ('siding', rgb(116, 128, 118)),       # the low rooms' boards
     'brick': ('brick', rgb(176, 88, 66)),
     'cap': ('trim', rgb(206, 178, 146)),
     'white': ('trim', rgb(240, 238, 230)),
     'soffit': ('trim', rgb(214, 202, 180)),
-    'post': ('trim', rgb(206, 192, 164)),
-    'shingle': ('slate', rgb(122, 122, 122)),
-    'ridge': ('trim', rgb(104, 104, 106)),
+    'post': ('trim', rgb(150, 160, 148)),
+    'shingle': ('slate', rgb(102, 104, 110)),
+    'ridge': ('trim', rgb(86, 87, 92)),
     'metal': ('trim', rgb(112, 118, 118)),
     'seam': ('trim', rgb(146, 152, 152)),
     'flat': ('flat_roof', rgb(232, 230, 222)),
@@ -41,15 +41,18 @@ MATS = {
     'glass_dark': ('glass', rgb(50, 68, 80)),
     'frame': ('trim', rgb(236, 234, 226)),
     'kit': ('iron', rgb(184, 188, 188)),
+    'black': ('iron', rgb(48, 50, 54)),
+    'hoop': ('trim', rgb(214, 84, 40)),
     'line': ('iron', rgb(84, 88, 94)),
     'pole': ('iron', rgb(190, 194, 196)),
     'concrete': ('trim', rgb(196, 190, 178)),
-    'court': ('trim', rgb(158, 84, 66)),
-    'court_edge': ('trim', rgb(72, 84, 78)),
+    'court': ('trim', rgb(134, 48, 62)),
+    'court_edge': ('trim', rgb(48, 130, 106)),
     'word': ('lamp', rgb(250, 248, 240)),
     'word_dark': ('trim', rgb(52, 48, 50)),
     'word_red': ('trim', rgb(168, 36, 48)),
     'light': ('lamp', rgb(255, 236, 196)),
+    'glow': ('lamp', rgb(255, 150, 60)),
     'red': ('trim', rgb(178, 44, 50)),
     'navy': ('trim', rgb(40, 54, 98)),
     'leaf': ('trim', rgb(84, 122, 62)),
@@ -79,12 +82,15 @@ side_w = H.side(WU, BV, WU, WV)
 bays(side_w, [CR(9.5, *TWO), DK(3.5, .5), CR(8.5, *TWO), DK(3.0, .5), CR(4.6, .5), GR(4.8)], EAVE, SILL, **kw)
 end = H.side(WU, WV, UL, WV)
 DOOR = 12.6
-bays(end, [(3.9, 'grey', 'brick', 0, ()), RD(6.1, 'brick', .5), GR(5, .5), RD(4.3, 'red_wall', .5), GR(2.2)], EAVE, SILL, skip=lambda s, r: r == 0 and s > 9, **kw)
+bays(end, [(3.9, 'grey', 'red_wall', 0, ()), RD(6.1, 'brick', .5), GR(5), RD(4.3, 'red_wall', .5), GR(2.2)], EAVE, SILL, skip=lambda s, r: r == 0 and s > 9, **kw)
 bays(H.side(UL, WV, UL, 0), [GR(4.5), CR(4.6, .5), DK(2.4, .5), CR(8.1, *TWO), DK(4.7, *TWO), CR(8.1, *TWO), DK(4.7, *TWO), CR(8.1, *TWO), DK(2.4, .5), GR(4.2)],
      EAVE, SILL, raised=False, **kw)
 bays(H.side(UL, 0, 0, 0), [GR(4.2), *[CR(8.1, *TWO), DK(4.7, *TWO)] * 6, CR(8.1, *TWO), GR(3.9)], EAVE, SILL, raised=False, **kw)
 south = H.side(0, 0, 0, BV)
-bays(south, [GR(2.4), RD(4.6, 'red_wall', .5), GR(4.3, .5), RD(4.4, 'red_wall', .5), GR(2.2)], EAVE, SILL, skip=lambda s, r: r == 0 and 7 < s < 12, **kw)
+bays(south, [GR(2.4), RD(4.6, 'red_wall', .5), GR(4.3), RD(4.4, 'red_wall', .5), GR(2.2)], EAVE, SILL, **kw)
+for sd, s in ((end, 12.5), (south, 9.15)):          # the stairs' windows, half a storey below the rooms'
+    for r in (2, 3):
+        room(sd, s, SILL[r] - 1.4)
 
 # the doors at the two ends, each under its little roof
 for sd, s, w in ((end, DOOR, 3.4), (south, 9.2, 2.6)):
@@ -335,7 +341,13 @@ for u, v in ((49, 42), (53, 42), (49, 46.5), (53, 46.5)):
 
 # ---- 8. outside: the patio fence, the sports court, the flag and the shrubs by the walls ----------------------------------------
 g = max(ground(*H(33, 35)), ground(*H(40, 35)))
-fence([H(33.0, 34.8), H(40.5, 34.8)], g - 0.02, 1.4, 'white', step=0.5)
+fence([H(33.0, 34.8), H(34.6, 34.8)], g - 0.02, 1.5, 'white', step=0.35)     # the white gate, then the brick wall round the seats
+pb = H.side(34.6, 34.8, 40.6, 34.8)
+box(pb, 0, pb.L, -0.36, 0, g - 0.8, g + 1.75, 'brick', skip='B')
+fp = H(36.0, 32.2)                       # the round brick fire pit
+tube(fp, 0.95, g - 0.2, g + 0.5, 'brick', n=12)
+tube(fp, 1.0, g + 0.5, g + 0.6, 'cap', n=12)
+tube(fp, 0.55, g + 0.6, g + 0.63, 'glow', n=8)
 for u in (34.5, 37.5):                   # the shade over its tables
     for v in (24.5, 28.0):
         post(H(u, v), g - 0.5, g + 2.6, 0.16, 'post', H.u)
@@ -349,16 +361,30 @@ for v in (22.3, 28.3):
 c = [H(3.4, 34.2), H(11, 34.2), H(11, 21.8), H(3.4, 21.8), H(3.4, 34.2)]
 for a, b in zip(c, c[1:]):
     face(Side(a, b), 0, Side(a, b).L, gc - 0.8, gc, 'concrete')
-p = H(7.2, 34.6)
-tube(p, 0.09, gc - 0.6, gc + 3.4, 'line', n=6)
-hp = H.side(8.1, 34.2, 6.3, 34.2)
-box(hp, 0, 1.8, 0, 0.06, gc + 2.8, gc + 3.9, 'white')
+for z0, w in ((22.3, 5.4), (28.3, 5.4)):  # the white lines round its two dark red halves
+    for u0, u1, v0, v1 in ((3.9, 10.5, z0, z0 + 0.1), (3.9, 10.5, z0 + w - 0.1, z0 + w), (3.9, 4.0, z0, z0 + w), (10.4, 10.5, z0, z0 + w)):
+        up([(*p, gc + 0.035) for p in H.ring(u0, u1, v0, v1)], 'white')
+for v, s in ((21.3, 1), (34.7, -1)):     # a hoop at each end, facing in
+    p = H(7.2, v)
+    tube(p, 0.13, gc - 0.6, gc + 3.0, 'black', n=6)
+    hp = H.side(6.3, v + 0.7, 8.1, v + 0.7) if s > 0 else H.side(8.1, v - 0.7, 6.3, v - 0.7)
+    arm = H.side(7.2 + 0.06 * s, v, 7.2 + 0.06 * s, v + 0.7 * s)
+    box(arm, 0, arm.L, -0.12, 0, gc + 2.9, gc + 3.05, 'black', skip='')
+    box(hp, 0, hp.L, -0.05, 0, gc + 2.75, gc + 3.8, 'white', skip='')
+    box(hp, 0.65, 1.15, 0, 0.5, gc + 2.95, gc + 3.0, 'hoop', skip='')
+net = [H(3.0, 21.2), H(3.0, 34.9), H(11.4, 34.9), H(11.4, 21.2)]
+for a, b in zip(net, net[1:]):           # the black posts and rail its nets hang from
+    sd = Side(a, b)
+    n = max(1, round(sd.L / 3.4))
+    for k in range(n + 1):
+        tube(sd.at(sd.L * k / n), 0.05, gc - 0.7, gc + 3.0, 'black', n=4)
+    box(sd, 0, sd.L, -0.03, 0.03, gc + 2.95, gc + 3.01, 'black', skip='')
 flagpole(H(37.4, 38.6), 9.6, H.u * 1.0 + H.v * 0.3)
 i = 0
 for u, v, r, h, mt in ([(42 + 1.9 * k, 36.6, 0.5, 0.7, 'leaf') for k in range(3)] + [(56.6 + 2.6 * k, 38.3, 0.5, 0.65, 'leaf') for k in range(3)]
                        + [(66.2, 19.6, 0.8, 1.9, 'leaf'), (68.6, 20.2, 0.75, 1.7, 'leaf'), (69.8, 24, 0.8, 1.6, 'leaf'), (69.9, 33, 0.6, 0.9, 'leaf'),
                           (69.9, 38, 0.6, 0.9, 'leaf'), (69.8, 45, 0.6, 1.0, 'leaf'), (56.0, 38.4, 0.8, 1.9, 'leaf_red'),
-                          (1.8, 19.4, 0.9, 2.2, 'leaf'), (4.4, 19.5, 0.9, 2.3, 'leaf'), (7.4, 19.4, 0.8, 2.0, 'leaf'),
+                          *[(0.3 - 0.12 * k, 19.6 + 1.05 * k, 0.5, 2.5, 'leaf') for k in range(9)], (5.6, 19.4, 0.7, 1.4, 'leaf'), (10.0, 19.9, 1.0, 3.6, 'leaf'), (35.6, 36.0, 0.8, 1.3, 'leaf'), (38.0, 36.2, 0.8, 1.3, 'leaf'), (39.6, 36.3, 0.8, 1.2, 'leaf'), (33.6, 36.2, 0.9, 2.6, 'leaf_red'),
                           (74, 53.4, 0.6, 0.8, 'leaf'), (78, 53.5, 0.6, 0.8, 'leaf'), (89.5, 53.4, 0.7, 1.4, 'leaf')]):
     q = H(u, v)
     bush(q, r, ground(*q) - 0.1, h, mt, seed=i * 1.7)

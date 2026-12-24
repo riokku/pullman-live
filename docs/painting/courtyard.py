@@ -21,8 +21,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hotel_kit import *
 
 MATS = {
-    'white': ('trim', rgb(240, 237, 228)),
-    'joint': ('trim', rgb(208, 205, 196)),
+    'white': ('trim', rgb(244, 246, 250)),
+    'joint': ('trim', rgb(210, 211, 212)),
     'cream': ('trim', rgb(210, 200, 184)),
     'cream_joint': ('trim', rgb(178, 168, 152)),
     'dark_red': ('trim', rgb(156, 32, 54)),
