@@ -19,16 +19,16 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hotel_kit import *
 
 MATS = {
-    'brown': ('siding', rgb(116, 100, 90)),
-    'pale': ('trim', rgb(212, 202, 182)),
-    'batten': ('trim', rgb(190, 180, 160)),
-    'tan': ('siding', rgb(150, 132, 114)),
+    'brown': ('siding', rgb(144, 131, 126)),
+    'pale': ('trim', rgb(242, 235, 222)),
+    'batten': ('trim', rgb(220, 212, 197)),
+    'tan': ('siding', rgb(156, 144, 128)),
     'white': ('trim', rgb(240, 236, 226)),
     'frame': ('trim', rgb(240, 238, 230)),
     'grille': ('trim', rgb(198, 194, 184)),
     'fascia': ('trim', rgb(136, 118, 100)),
     'soffit': ('trim', rgb(206, 194, 172)),
-    'shingle': ('slate', rgb(104, 114, 116)),
+    'shingle': ('slate', rgb(122, 129, 134)),
     'ridge': ('trim', rgb(88, 96, 98)),
     'flat': ('flat_roof', rgb(236, 234, 226)),
     'post': ('trim', rgb(88, 72, 62)),
@@ -144,30 +144,30 @@ def gable(side, s, w, out, back, rise, low='brown', high='pale', win=1.9, flare=
 # ---- 1. the front ----------------------------------------------------------------------------------------------------------------
 north = H.side(W1, 0, W0, 0)
 s_ = lambda u: W1 - u
-wall(north, s1=s_(34.2))
-wall(north, s0=s_(16.8))
-holed(north, ZB, E, (), 'brown', s_(29.1), s_(22.3), lifts=False)
-gable(north, s_(45.7), 8.2, 0.7, 9.0, RISE, win=2.0, flare=0.45, hip=4.6)
-gable(north, s_(4.5), 8.2, 0.7, 9.0, RISE, win=2.0, flare=0.45, hip=4.6)
-windows(north, [s_(u) for u in (39.8, 36.9, 13.6, 10.6)])
-for u in (31.65, 19.55):                 # the dark gables either side of the entrance
-    gable(north, s_(u), 5.3, 2.5, 4.9, 2.75, high='brown', win=2.4, hip=1.6)
-for u in (34.3, 16.7):
+wall(north, s1=s_(33.4))
+wall(north, s0=s_(18.2))
+holed(north, ZB, E, (), 'brown', s_(28.4), s_(23.2), lifts=False)
+gable(north, s_(46.6), 7.2, 0.7, 9.0, RISE, win=2.0, flare=0.45, hip=4.6)
+gable(north, s_(3.6), 7.2, 0.7, 9.0, RISE, win=2.0, flare=0.45, hip=4.6)
+windows(north, [s_(u) for u in (41.8, 38.2, 35.1, 16.0, 12.7, 9.0)])
+for u in (30.9, 20.7):                 # the dark gables either side of the entrance
+    gable(north, s_(u), 5.2, 2.5, 4.9, 2.75, high='brown', win=2.4, hip=1.6)
+for u in (33.5, 18.1):
     sd = H.side(u, 0, u, -2.5) if u > 25 else H.side(u, -2.5, u, 0)
     room(sd, 1.25, SILL[0], w=0.8, h=1.4, panes=1, frame='frame')
 # the way in, under the canopy
-for u in (28.0, 23.3):
+for u in (27.6, 24.0):
     room(north, s_(u), F + 0.5, w=0.95, h=1.75, panes=1, frame='frame')
-a, b = s_(26.9), s_(24.4)
+a, b = s_(26.85), s_(24.75)
 face(north, a - 0.14, b + 0.14, F - 0.3, F + 2.95, 'white', 0.03)
 for k in range(2):
     x = a + (b - a) * k / 2
     face(north, x + 0.06, x + (b - a) / 2 - 0.06, F + 0.05, F + 2.15, 'glass', 0.05)
     face(north, x + 0.06, x + (b - a) / 2 - 0.06, F + 2.28, F + 2.82, 'glass_dark', 0.05)
-text(north, s_(25.65), 0.05, F + 3.35, 'REGENCY PULLMAN', 0.34, 'word', width=4.2)
+text(north, s_(25.8), 0.05, F + 3.35, 'REGENCY PULLMAN', 0.34, 'word', width=4.2)
 
 # ---- 2. the canopy --------------------------------------------------------------------------------------------------------------
-CU0, CU1, CM, VF = 21.3, 29.7, 25.5, -16.2
+CU0, CU1, CM, VF = 21.6, 30.0, 25.8, -16.2
 CE, CR = F + 3.55, F + 6.15
 for u, s in ((CU0, 1), (CU1, -1)):
     up([(*H(u, VF), CE), (*H(CM, VF), CR), (*H(CM, 0.6), CR), (*H(u, 0.6), CE)], 'shingle')
@@ -177,7 +177,7 @@ fr = H.side(CU1, VF, CU0, VF)
 poly([(*fr.a, CE - 0.42), (*fr.b, CE - 0.42), (*fr.b, CE), (*H(CM, VF), CR), (*fr.a, CE)], 'fascia')
 poly([(*H(CU0 + 1.2, VF - 0.03), CE + 0.05), (*H(CM, VF - 0.03), CR - 0.55), (*H(CU1 - 1.2, VF - 0.03), CE + 0.05)], 'pale')
 poly([(*H(*q), CE - 0.42) for q in ((CU1, VF), (CU1, 0), (CU0, 0), (CU0, VF))], 'soffit')
-for u in (22.6, 28.4):
+for u in (22.9, 28.7):
     for v in (-14.9, -4.2):
         p = H(u, v)
         g = ground(*p)
@@ -345,10 +345,12 @@ for u, v in ((5.6, 30), (6, 58), (1.6, 66), (43, 28), (47, 52), (20, 72), (33, 6
 def tree(p, h, r, seed):
     g = ground(*p)
     tube(p, 0.11, g - 0.2, g + 1.9, 'trunk', n=6, r1=0.08)
-    bush(p, r, g + 1.3, h - 1.3, 'leaf', seed=seed)
+    for k, (f0, f1, w) in enumerate(((0.16, 0.6, 0.95), (0.36, 0.82, 0.85), (0.62, 1.0, 0.55))):      # loose clumps, one above another
+        c = p + Vector((math.cos(seed + 2.2 * k), math.sin(seed + 2.2 * k))) * r * 0.22
+        bush(c, r * w, g + h * f0, h * (f1 - f0), 'leaf', seed=seed + 3 * k)
 
 
-for i, (u, v, h, r) in enumerate([(41.6, -2.1, 7.6, 1.15), (36.6, -2.1, 7.0, 1.1), (46.6, -3.0, 8.2, 1.3), (19.6, 35.5, 6.4, 1.2), (28.6, 35.5, 6.2, 1.2), (15.0, 44.5, 7.2, 1.15), (32.4, 44.5, 6.6, 1.15)]):
+for i, (u, v, h, r) in enumerate([(40.0, -2.1, 7.6, 1.15), (36.4, -2.1, 7.0, 1.2), (44.6, -3.0, 8.2, 1.3), (19.6, 35.5, 6.4, 1.2), (28.6, 35.5, 6.2, 1.2), (15.0, 44.5, 7.2, 1.15), (32.4, 44.5, 6.6, 1.15)]):
     tree(H(u, v), h, r, i * 2.3)
 for i, (u, v, r, h, mt) in enumerate([(18.4, 37.2, .9, 2.8, 'leaf2'), (29.9, 37.2, .9, 2.8, 'leaf2'), (13.2, 48.5, 1.1, 2.9, 'leaf2'), (13.2, 55.5, .8, 1.0, 'leaf'), (34.1, 49.6, 1.1, 2.9, 'leaf2'), (34.2, 55, .8, 1.0, 'leaf'),
                                       (19.0, 32.4, .6, .8, 'leaf'), (29.4, 32.4, .6, .8, 'leaf'), (14.5, 58.6, .8, 1.0, 'leaf'), (32.6, 58.6, .8, 1.0, 'leaf')]):
@@ -368,8 +370,23 @@ for u, v in ((19.4, 50.6), (29.2, 47.6), (29.8, 52.2)):       # tables with two 
         c = H.side(u + d - 0.33, v, u + d + 0.33, v)
         box(c, 0, 0.66, -0.33, 0.33, z - 0.1, z + 0.42, 'black', skip='B')
         box(c, 0, 0.66, -0.4, -0.33, z + 0.3, z + 0.85, 'black', skip='B')
-for i, (u, v, r, h) in enumerate([(48.4, -1.9, .7, .8), (43.4, -1.9, .6, .7), (34.9, -1.6, .8, 1.2), (15.9, -1.6, .8, 1.2), (8.9, -1.6, .6, .7), (29.6, -3.0, .5, .8)]):
+for i, (u, v, r, h) in enumerate([(49.0, -1.9, .8, .8), (46.2, -1.9, .6, .6), (33.9, -1.4, .7, 1.3), (17.6, -1.6, .8, 1.2), (8.9, -1.6, .6, .7), (28.0, -3.2, .6, 1.0), (31.6, -3.2, .4, .5)]):
     q = H(u, v)
     bush(q, r, ground(*q) - 0.12, h, 'leaf', seed=i * 1.3)
+
+for u in (36.9, 30.2):                   # the two benches by the front walk
+    b = H.side(u + 0.8, -3.4 if u < 32 else -1.1, u - 0.8, -3.4 if u < 32 else -1.1)
+    z = ground(*b.a) + 0.1
+    box(b, 0, 1.6, -0.5, 0, z + 0.4, z + 0.46, 'grille', skip='')
+    box(b, 0, 1.6, -0.56, -0.5, z + 0.5, z + 0.95, 'grille', skip='')
+    for x in (0.08, 1.52):
+        box(b, x - 0.04, x + 0.04, -0.5, 0, z - 0.2, z + 0.42, 'black', skip='TB')
+for u, mt in ((48.1, 'pale'), (47.4, 'leaf2')):      # the two utility boxes at the corner
+    b = H.side(u + 0.25, -2.3, u - 0.25, -2.3)
+    z = ground(*b.a)
+    box(b, 0, 0.5, -0.4, 0, z - 0.3, z + 1.05, mt, skip='B')
+b = H.side(4.9, 37.0, 6.5, 37.0)         # the square roof vent over the west wing
+box(b, 0, 1.6, -0.8, 0.8, E + 2.2, R + 0.45, 'kit', skip='B')
+box(b, -0.25, 1.85, -1.05, 1.05, R + 0.45, R + 0.62, 'line', skip='')
 
 finish('regency_pullman', MATS, __file__, high=6.5, floor=0.3)
