@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { DayNight } from './dayNight';
 import { seededRandom } from './random';
 import { fetchWeather, type Weather } from './weather';
+import { WATER_LIGHT } from './waterLight';
 
 /** What the map shows: the real weather, or a preview picked in the time panel. */
 export type WeatherChoice = 'live' | 'clear' | 'cloudy' | 'rain' | 'snow' | 'fog';
@@ -151,6 +152,7 @@ export class WeatherEffects {
       u.uSnow.value = look.precipitation === 'snow' ? 1 : 0;
       u.uFall.value = look.precipitation === 'snow' ? 1.4 : 9;
     }
+    WATER_LIGHT.uRain.value = u.uAmount.value * (1 - u.uSnow.value);
     this.points.visible = u.uAmount.value > 0.01 && cameraDistance < 2400;
     if (!this.points.visible) return;
     u.uTime.value += dt;

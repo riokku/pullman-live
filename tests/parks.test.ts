@@ -5,7 +5,7 @@ import { distanceToSegment } from '../src/lines';
 import { insideRing } from '../src/parkingLots';
 import { plantParkBed } from '../src/parkPlanting';
 import { ballField, racketCourt } from '../src/parkSports';
-import { clearOfParks, fixParks, levelParkPonds, type Park, parkFloodlights, PARKS, realPieces, trunkClearOfParks } from '../src/parks';
+import { clearOfParks, fixParks, levelPonds, type Park, parkFloodlights, PARKS, realPieces, trunkClearOfParks } from '../src/parks';
 import { reachOf, thingShape } from '../src/parkThings';
 import type { Terrain } from '../src/terrain';
 
@@ -66,11 +66,23 @@ describe('putting the map right for a park', () => {
         for (let x = Math.ceil(x0); x <= x1; x++) for (let z = Math.ceil(z0); z <= z1; z++) { const y = at(x, z); if (y !== null) heights.set(`${x},${z}`, y); }
       },
     } as unknown as Terrain;
-    levelParkPonds(map, terrain, [{ name: 'Test', levelled: [[105, 5]] }]);
+    levelPonds(map, terrain, [{ name: 'Test', levelled: [[105, 5]] }]);
     expect(new Set(heights.values()).size).toBe(1);
     expect(heights.has('99,5')).toBe(true);
     expect(heights.has('112,12')).toBe(true);
     expect(heights.has('113,13')).toBe(false);
+  });
+
+  it('levels the ponds outside the parks too, but not one the map drew across a slope', () => {
+    const pond = (x: number) => ({ areas: [{ k: 'water', p: square(x, 0, 20) }] }) as unknown as MapData;
+    const moved = (slope: number) => {
+      let count = 0;
+      const terrain = { step: 2, heightAt: (x: number) => x * slope, levelTo: () => { count++; } } as unknown as Terrain;
+      levelPonds(pond(500), terrain, []);
+      return count;
+    };
+    expect(moved(0.02)).toBe(1);
+    expect(moved(0.4)).toBe(0);
   });
 });
 

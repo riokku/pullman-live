@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import type { MapData, MapRoad } from '../src/data';
 import { setBare } from '../src/bareTrees';
 import type { Terrain } from '../src/terrain';
-import { bankBrush, bareBrushShape, BOULDER_SHAPES, boulderShape, brushShape, buildWaterways, evenlyThinned, pondLevel, riverwalkBoulders, WATER_SHARE, farBareBrush } from '../src/water';
+import { bankBrush, bareBrushShape, BOULDER_SHAPES, boulderShape, brushShape, buildWaterways, evenlyThinned, riverwalkBoulders, farBareBrush } from '../src/water';
+import { pondLevel, WATER_SHARE, WaterSurface } from '../src/waterSurface';
 
 const straightRiver = { w: 9, p: [0, 0, 200, 0] };
 const road = (p: number[], w = 8, n?: string): MapRoad => ({ k: 'minor', w, p, ...(n && { n }) }) as MapRoad;
@@ -187,5 +188,53 @@ describe('bare brush a long way off', () => {
     near.computeBoundingBox();
     expect(far.boundingBox!.max.y / near.boundingBox!.max.y).toBeGreaterThan(0.8);
     expect(far.boundingBox!.max.y / near.boundingBox!.max.y).toBeLessThan(1.2);
+  });
+});
+
+describe('the water of a stream', () => {
+  /** How far the water at each of its points stands over the ground, and how many there are. */
+  const over = (heightAt: (x: number, z: number) => number) => {
+    const surface = new WaterSurface({ heightAt, step: 2 } as unknown as Terrain);
+    surface.addStream([0, 0, 40, 0], 6);
+    const at = surface.build(true).geometry.getAttribute('position');
+    return Array.from({ length: at.count }, (_, i) => ({ x: at.getX(i), z: at.getZ(i), clear: at.getY(i) - heightAt(at.getX(i), at.getZ(i)) }));
+  };
+
+  it('lies in the channel between its banks, with no more points than it needs', () => {
+    const points = over((_, z) => (Math.abs(z) < 2 ? 0 : 1));
+    expect(points).toHaveLength(41 * 2);
+    expect(points.every((p) => p.clear > 0)).toBe(true);
+  });
+
+  it('goes over a hump in the channel, not under it', () => {
+    // Narrow enough to stand between two of the stream's own points along it.
+    const points = over((x, z) => Math.max(0, 0.4 - Math.abs(x - 20.5)) * (Math.abs(z) < 2 ? 2 : 0));
+    const onHump = points.filter((p) => Math.abs(p.x - 20.5) < 0.3 && Math.abs(p.z) < 2);
+    expect(onHump.length).toBeGreaterThan(3);
+    expect(points.every((p) => p.clear > 0)).toBe(true);
+    expect(points.length).toBeLessThan(41 * 2 + 60);
+  });
+
+  /** The largest value of one of the numbers its points carry. */
+  const most = (surface: WaterSurface, name: string) => Math.max(...surface.build(true).geometry.getAttribute(name).array as Float32Array);
+
+  it('knows how steeply it runs, and which way', () => {
+    const lay = (heightAt: (x: number) => number) => {
+      const surface = new WaterSurface({ heightAt, step: 2 });
+      surface.addStream([0, 0, 100, 0], 6);
+      return surface;
+    };
+    expect(most(lay((x) => 10 - x * 0.05), 'aFall')).toBeCloseTo(0.05);
+    expect(most(lay((x) => x * 0.05), 'aFall')).toBe(0); // the survey's small rises aren't rapids
+    const down = lay(() => 0).build(true).geometry.getAttribute('aDown');
+    expect([down.getX(0), down.getY(0)]).toEqual([1, expect.closeTo(0)]);
+  });
+
+  it('gets deeper towards the middle of a pond, which stays level', () => {
+    const surface = new WaterSurface({ heightAt: () => 5, step: 2 });
+    surface.addPond([0, 0, 40, 0, 40, 40, 0, 40, 0, 0]);
+    expect(most(surface, 'aFlow')).toBeGreaterThan(17);
+    const at = surface.build(true).geometry.getAttribute('position');
+    expect(new Set(Array.from({ length: at.count }, (_, i) => at.getY(i).toFixed(3))).size).toBe(1);
   });
 });

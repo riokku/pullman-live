@@ -96,16 +96,37 @@ export function fixParks(map: MapData, parks: readonly Park[] = PARKS): void {
 /** How far past a pond's shore the ground is made level: a grid square's diagonal, so no slope of the coarse ground cuts through the water. */
 const shoreMargin = (terrain: Pick<Terrain, 'step'>) => terrain.step * 1.42;
 
-/** Makes the ground level under the parks' ponds, at the height of their shores, and under their level floors. Run it before anything is placed on the ground. */
-export function levelParkPonds(map: Pick<MapData, 'areas'>, terrain: Terrain, parks: readonly Park[] = PARKS): void {
-  const ponds = parks.flatMap((p) => p.levelled ?? []).map(([x, z]) => map.areas.find((a) => a.k === 'water' && insideRing(x, z, a.p))?.p);
+/** A pond whose shore rises and falls more than this (metres, from near its lowest point to well up its shore) lies on a slope the map drew too wide: its ground is left alone. */
+const UNEVEN_SHORE = 1.5;
+
+/** Makes the ground level under the ponds, at the height of their shores, and under the parks' level floors. Run it before anything is placed on the ground. */
+export function levelPonds(map: Pick<MapData, 'areas'>, terrain: Terrain, parks: readonly Park[] = PARKS): void {
+  const water = map.areas.filter((a) => a.k === 'water').map((a) => a.p);
+  const inParks = parks.flatMap((p) => p.levelled ?? []).map(([x, z]) => water.find((p) => insideRing(x, z, p)));
+  const ponds = [...water.filter((p) => !inParks.includes(p) && isEven(p, terrain)), ...inParks];
+  const shores = new Map(ponds.map((p) => [p, p && shoreHeights(p, terrain)]));
   for (const [k, p] of [ponds, parks.flatMap((park) => park.flat ?? [])].flatMap((all, kind) => all.map((ring) => [kind, ring] as const))) {
     if (!p) continue;
     const xs = p.filter((_, i) => i % 2 === 0), zs = p.filter((_, i) => i % 2 === 1), margin = shoreMargin(terrain);
-    const shore = xs.map((sx, i) => terrain.heightAt(sx, zs[i])).sort((a, b) => a - b), level = shore[Math.floor(shore.length * (k ? 0.5 : 0.3))];
+    const shore = shores.get(p) ?? shoreHeights(p, terrain), level = shore[Math.floor(shore.length * (k ? 0.5 : 0.3))];
     terrain.levelTo(Math.min(...xs) - margin, Math.min(...zs) - margin, Math.max(...xs) + margin, Math.max(...zs) + margin,
-      (gx, gz) => (insideRing(gx, gz, p) || toOutline(gx, gz, p) < margin ? level : null));
+      (gx, gz) => {
+        if (insideRing(gx, gz, p)) return level;
+        const off = toOutline(gx, gz, p);
+        // Between two ponds, the ground goes with the nearer one.
+        return off < margin && !water.some((o) => o !== p && (insideRing(gx, gz, o) || toOutline(gx, gz, o) < off)) ? level : null;
+      });
   }
+}
+
+/** The ground's heights at an outline's corners, lowest first. */
+function shoreHeights(p: FlatPoints, terrain: Pick<Terrain, 'heightAt'>): number[] {
+  return p.filter((_, i) => i % 2 === 0).map((x, i) => terrain.heightAt(x, p[i * 2 + 1])).sort((a, b) => a - b);
+}
+
+function isEven(pond: FlatPoints, terrain: Pick<Terrain, 'heightAt'>): boolean {
+  const shore = shoreHeights(pond, terrain);
+  return shore[Math.floor(shore.length * 0.75)] - shore[Math.floor(shore.length * 0.1)] < UNEVEN_SHORE;
 }
 
 function toOutline(x: number, z: number, p: FlatPoints): number {
