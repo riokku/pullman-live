@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from shop_kit import *
 
 MATS = {
-    'wall': ('flat_roof', rgb(240, 230, 218)),
+    'wall': ('flat_roof', rgb(255, 250, 244)),
     'brown': ('flat_roof', rgb(126, 100, 86)),          # the piers and the corner's end walls
     'under': ('flat_roof', rgb(104, 86, 78)),          # the undersides, and what stands below them
     'soffit': ('flat_roof', rgb(204, 188, 170)),
@@ -36,7 +36,7 @@ MATS = {
     'deck': ('trim', rgb(196, 184, 172)),
     'frame': ('trim', rgb(200, 204, 202)),
     'glass': ('glass', rgb(78, 108, 124)),
-    'curtain': ('glass', rgb(122, 152, 158)),     # rooms with their pale curtains drawn
+    'curtain': ('glass', rgb(196, 208, 204)),     # rooms with their pale curtains drawn
     'glass_dark': ('glass', rgb(46, 62, 74)),
     'kit': ('iron', rgb(176, 178, 176)),
     'line': ('iron', rgb(84, 88, 94)),
@@ -76,7 +76,7 @@ def down(outline, z, mat):
 
 def pane():
     r = RNG.random()
-    return 'glass_dark' if r < 0.22 else 'curtain' if r < 0.62 else 'glass'
+    return 'glass_dark' if r < 0.14 else 'curtain' if r < 0.78 else 'glass'
 
 
 def strip_window(side, s0, s1, z0, z1, marks, rooms=1, out=0.0):

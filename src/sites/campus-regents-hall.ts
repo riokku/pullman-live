@@ -3,7 +3,8 @@ import type { SiteFix } from '../siteFixes';
 /**
  * Regents Hall: the broad pavement in front of its south-east wing with its bark beds, the narrow walk
  * round the corner under its decks, the walk through its courtyard, and the ones by the parking to its
- * west. Traced over the aerial photo.
+ * west, all traced over the aerial photo. The little garden round the sculpture is from a photo of 2017;
+ * its exact spot is a guess.
  */
 export const site: SiteFix = {
   name: 'Regents Hall',
@@ -19,9 +20,15 @@ export const site: SiteFix = {
       { m: 'concrete', turn: 49, p: [1055, -354.6, 1056.3, -355.3, 1073.5, -335.4, 1072.1, -334.2] },
       // By Stearns Hall's garden door, and at its loading side.
       { m: 'concrete', turn: -34, p: [1098.7, -375.5, 1106, -380.4, 1110.1, -378.8, 1103.3, -373.6] },
+      // The bare ground of the little garden round the sculpture by Barnard Hall.
+      { m: 'soil', turn: 49, p: [1030.4, -378.6, 1033.6, -382, 1038.6, -382.2, 1042.6, -378.4, 1043.4, -373.2, 1040, -369.6, 1036.6, -371.6, 1033, -374.6] },
     ],
-    // The evergreens round Stearns Hall's corner in the courtyard.
-    shrubs: [1073.6, -358.8, 1076.2, -357.4, 1079, -356.8, 1082, -357.2, 1085.4, -358.4, 1088.6, -359.8],
+    boulders: [
+      { x: 1033.4, z: -377.4, size: 1.3, turn: 20 }, { x: 1034.6, z: -379.2, size: 1, turn: 70 }, { x: 1037.8, z: -379, size: 1.4, turn: 130 },
+      { x: 1039.2, z: -376.6, size: 1.1, turn: 95 }, { x: 1037.4, z: -373.2, size: 1.2, turn: 10 }, { x: 1034.4, z: -374.2, size: 0.9, turn: 50 },
+    ],
+    // The evergreens round Stearns Hall's corner in the courtyard, and round the sculpture.
+    shrubs: [1035.6, -381.2, 1038.8, -380.8, 1041.2, -378.2, 1042, -375.2, 1040.6, -372, 1032, -379.2, 1073.6, -358.8, 1076.2, -357.4, 1079, -356.8, 1082, -357.2, 1085.4, -358.4, 1088.6, -359.8],
     poles: [1116, -312.9, 1078.5, -311, 1100.4, -319],
     benches: [{ x: 1094.5, z: -311.7, turn: -40 }, { x: 1092.4, z: -309.4, turn: -45 }],
   },
