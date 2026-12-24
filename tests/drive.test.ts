@@ -78,6 +78,10 @@ describe('RoadIndex', () => {
   it('puts cars on top of bridge decks, which run straight from bank to bank', () => {
     // A bridge from x=0 (ground 10 m) to x=100 (ground 20 m) over a river bed at 0 m.
     const ground = (x: number) => (x <= 0 ? 10 : x >= 100 ? 20 : 0);
+    // Its walks, 3 m beyond the street's edge, are on the deck too, a kerb higher.
+    const walks = new RoadIndex([{ k: 'major', w: 10, p: [0, 0, 100, 0], b: 1 }], (x) => ground(x), undefined, () => 3, 0.4);
+    expect(walks.bridgeDeckAt(50, 7.5)! - walks.bridgeDeckAt(50, 0)!).toBeCloseTo(0.4);
+    expect(walks.bridgeDeckAt(50, 8.5)).toBeNull();
     const bridged = new RoadIndex([{ k: 'major', w: 10, p: [0, 0, 100, 0], b: 1 }], (x) => ground(x));
     expect(bridged.bridgeDeckAt(50, 0)).toBeCloseTo(15);
     expect(bridged.bridgeDeckAt(50, 30)).toBeNull();

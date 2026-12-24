@@ -101,6 +101,8 @@ export interface MapArea {
   t?: 1;
   /** for a parking lot that isn't asphalt, what it's made of: g (gravel) or c (concrete) */
   m?: 'g' | 'c';
+  /** a walk or yard traced by hand (`siteFixes.ts`), where no parking spaces are painted */
+  yard?: true;
 }
 
 export interface MapPlace {

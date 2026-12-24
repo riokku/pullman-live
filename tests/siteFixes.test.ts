@@ -7,6 +7,21 @@ import { addSiteFixes, buildSiteFixes, bushesOffSpaces, dropFalseTrees, folded, 
 
 const rectangle = (x0: number, z0: number, x1: number, z1: number) => [x0, z0, x1, z0, x1, z1, x0, z1];
 
+describe('a bridge that ends sooner than the map has it', () => {
+  it('is cut back, and the street leading onto it runs on through the old end', () => {
+    const roads = [{ k: 'minor', w: 8, b: 1, p: [0, 0, 20, 0, 40, 0] }, { k: 'minor', w: 8, p: [40, 0, 60, 0] }] as MapRoad[];
+    addSiteFixes({ areas: [], roads }, [{ name: 'test', bridgeEnds: [[40, 0, 32, 0]] }]);
+    expect(roads.map((r) => r.p)).toEqual([[0, 0, 20, 0, 32, 0], [32, 0, 40, 0, 60, 0]]);
+  });
+
+  it('is really on the map', () => {
+    const { roads } = JSON.parse(readFileSync('public/data/map.json', 'utf8')) as MapData;
+    for (const [x, z] of SITE_FIXES.flatMap((f) => f.bridgeEnds ?? [])) {
+      expect(roads.some((r) => r.b === 1 && [0, r.p.length - 2].some((i) => r.p[i] === x && r.p[i + 1] === z))).toBe(true);
+    }
+  });
+});
+
 describe('the hand-traced fixes round the shops', () => {
   it('are found in src/sites, each with a name and well-formed outlines and lines', () => {
     expect(SITE_FIXES.length).toBeGreaterThanOrEqual(10);
@@ -98,6 +113,18 @@ describe('the hand-traced fixes round the shops', () => {
     const built = spaceLines({ ...map, buildings: [{ p: rectangle(30, -5, 70, 30) } as MapBuilding] } as Pick<MapData, 'roads' | 'areas' | 'buildings'>, siteAisles(fixes));
     expect(built.length).toBeLessThan(open.length * 0.6);
     for (const l of built) expect(Math.max(l.x0, l.x1)).toBeLessThan(30);
+  });
+
+  it('paint no spaces on a yard, however well a lane runs through it', () => {
+    const aisles = [{ p: [0, 12, 60, 12], w: 6 }];
+    const count = (yard?: true) => {
+      const fixes: SiteFix[] = [{ name: 'test', paved: [{ p: rectangle(0, 0, 60, 24), m: 'c', yard }], aisles }];
+      const map = { roads: [] as MapRoad[], areas: [] as MapArea[] };
+      addSiteFixes(map, fixes);
+      return spaceLines(map, siteAisles(fixes)).length;
+    };
+    expect(count()).toBeGreaterThan(30);
+    expect(count(true)).toBe(0);
   });
 
   it('build islands that stand a curb high over the lot, and curbs along lines', () => {

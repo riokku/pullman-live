@@ -26,8 +26,9 @@ import { buildLotCurbs } from './lotCurbs';
 import { buildParkingLots, type SpaceLine, spaceLines } from './parkingLots';
 import { SLANTED_ROWS } from './parkingSlants';
 import { forgetStreetStrips } from './ribbons';
-import { bridgeSpans, buildBridges, withRoadBridges } from './bridges';
-import { buildBridgePieces } from './bridgeKit';
+import { bridgeSpans, buildBridgeLanterns, buildBridges, withRoadBridges } from './bridges';
+import { buildBridgePieces, lanternGlass, LANTERN_HEIGHT } from './bridgeKit';
+import { bushesOffBridges, hasBalustrade, WALK_KERB, walksOn } from './bridgeWalks';
 import { Terrain } from './terrain';
 import { levelBridgeApproaches } from './bridgeApproaches';
 import { BusLayer } from './transit/buses';
@@ -94,6 +95,7 @@ import { clearSpaces, PARKED_LENGTH, PARKED_WIDTH, parkCars, ParkedCars, parking
 import { carFinish, loadTrafficLooks } from './trafficCars';
 import { Birds, DETAIL_TIME } from './details';
 import { buildWaterways } from './water';
+import { setMirroredBank } from './waterPaint';
 import { clearOfCircles, HouseFlowers } from './houseFlowers';
 import { HouseTrimLayer } from './houseTrim';
 import { buildRailings } from './railings';
@@ -117,7 +119,7 @@ import { buildCampusGrounds, campusCircles, campusGlobes, campusTrees, campusWal
 import { buildCampusPaving, onCampusPaving, pathsOffPaving } from './campusPaving';
 import { addSiteFixes, buildSiteFixes, bushesOffSpaces, campusPlaces, dropFalseTrees, lawnPaint, plantedIslands, siteAisles, siteCurbLines, SITE_FIXES, siteIslands, treesOffNewRoofs, treesOntoIslands } from './siteFixes';
 import { buildBedGrass, plantLotBeds } from './lotBeds';
-import { buildParks, clearOfParks, fixParks, levelParkPonds, parkCircles, parkFloodlights, PARKS, realPieces, trunkClearOfParks } from './parks';
+import { buildParks, clearOfParks, fixParks, levelPonds, parkCircles, parkFloodlights, PARKS, realPieces, trunkClearOfParks } from './parks';
 import { busRouteFrom, onBusRoute } from './drive/busRun';
 import { DriveMode } from './drive/driveMode';
 import { surfaceFor } from './drive/roadSurface';
@@ -184,6 +186,7 @@ async function start(): Promise<void> {
   treesOffNewRoofs(treeData.trees);
   treesOffNewRoofs(bushData.bushes);
   bushesOffSpaces(bushData.bushes, map);
+  bushesOffBridges(bushData.bushes, map.roads);
   // The trees on the campus's malls stand where the photos show them, and nothing grows on bare paving.
   const campus = campusPlaces();
   plantCampus(campus, treeData.trees, bushData.bushes, siteIslands());
@@ -192,7 +195,7 @@ async function start(): Promise<void> {
 
   // Build the streets' embankments back up at each end of every bridge, before anything is placed on the ground.
   levelBridgeApproaches(map.roads, terrain);
-  levelParkPonds(map, terrain);
+  levelPonds(map, terrain);
 
   say('Laying out streets and parks…');
   await nextFrame();
@@ -331,6 +334,7 @@ async function start(): Promise<void> {
   seasons.watch(setWheatSeason);
   // The outdoor pools are covered outside summer.
   seasons.watch(setPoolSeason);
+  seasons.watch(setMirroredBank);
   seasons.watch(setFountainSeason);
   // The grass painted with patches, brush strokes, clover and a few flowers (registered after the seasons, so their colours go on top).
   const setGrassFlowers = paintGrass(terrainMesh.material as THREE.MeshLambertMaterial);
@@ -380,14 +384,18 @@ async function start(): Promise<void> {
   const bridges = bridgeSpans(map, (x, z) => terrain.heightAt(x, z));
   const bridgeMesh = buildBridges(bridges, buildBridgePieces(), (x, z) => terrain.heightAt(x, z));
   bridgeMesh.castShadow = bridgeMesh.receiveShadow = QUALITY.sunShadows;
-  scene.add(bridgeMesh);
+  const lanterns = buildBridgeLanterns(bridges, lanternGlass(), LANTERN_HEIGHT);
+  scene.add(bridgeMesh, lanterns.mesh);
   const buildings = buildBuildings(map.buildings, terrain, map.roads, map.places);
   scene.add(buildings.mesh);
 
   // Real day and night: the sun follows Pullman's clock, and windows and street lights glow after dark.
   // Each street light on its pole, with an arm out over the street (the trees' trunks, the buildings and the houses' front walks kept clear).
   const ownLights = ownLamps(lamps);
-  ownLights.glows = [...ownLights.glows, ...campusGlobes(campus, groundAt)];
+  // The Kamiaken Street bridge has lanterns on its pillars instead of the usual light.
+  const onMain = ownLights.covers;
+  ownLights.covers = (road, x) => hasBalustrade(road) || onMain(road, x);
+  ownLights.glows = [...ownLights.glows, ...lanterns.glows, ...campusGlobes(campus, groundAt)];
   // (None on or right beside the campus's malls: their own lamps are traced from photos.)
   const onMall = onCampusPaving(campusWalks(campus));
   const lightSpots = streetLightPlaces(map, ownLights, [...trunksOf(treeData.trees), ...streetTrees], buildings.frontDoors)
@@ -883,7 +891,10 @@ async function start(): Promise<void> {
   showMyStopsButton();
   myStopsButton.addEventListener('click', openMyStops);
   // Drive mode, the driving game: opened from the start screen or the #drive link.
-  const driveRoads = new RoadIndex(map.roads, (x, z) => terrain.heightAt(x, z), (x, z) => !!corners.at(x, z));
+  const driveRoads = new RoadIndex(map.roads, (x, z) => terrain.heightAt(x, z), (x, z) => !!corners.at(x, z), (road) => {
+    const { left, right } = walksOn(road, map.roads);
+    return Math.max(left, right);
+  }, 0.29 + WALK_KERB);
   const driveBuildings = new BuildingIndex(map.buildings);
   // Where a flower bed can go: clear of the trees, bushes and buildings.
   const roomForFlowers = clearOfCircles([

@@ -81,6 +81,23 @@ describe('ground patches', () => {
     }
     expect(area).toBeCloseTo(15.9 * 9, 6);
   });
+
+  it('leaves no stray slivers across the inward corners of a shape', () => {
+    const terrain = ground(() => 10);
+    // A comb: a bar with thin slanted teeth, whose gaps cross the ground's triangles.
+    const ring = [0, 0, 40, 0];
+    for (let x = 40; x > 0; x -= 4) ring.push(x - 1.3, 21.7, x - 2.6, 20.9, x - 3.1, 1.2);
+    ring.push(0, 0);
+    let outline = 0;
+    for (let i = 0; i < ring.length - 2; i += 2) outline += (ring[i] * ring[i + 3] - ring[i + 2] * ring[i + 1]) / 2;
+    const patch = groundPatch(terrain, ring);
+    let area = 0;
+    for (let t = 0; t < patch.triangles.length; t += 3) {
+      const [a, b, c] = [patch.triangles[t], patch.triangles[t + 1], patch.triangles[t + 2]];
+      area += Math.abs((patch.zs[b] - patch.zs[a]) * (patch.xs[c] - patch.xs[a]) - (patch.xs[b] - patch.xs[a]) * (patch.zs[c] - patch.zs[a])) / 2;
+    }
+    expect(area).toBeCloseTo(Math.abs(outline), 1);
+  });
 });
 
 describe('sports fields', () => {

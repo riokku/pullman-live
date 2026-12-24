@@ -24,8 +24,8 @@ import type { CampusGrounds } from './campusGrounds';
 export interface SiteFix {
   /** The place, for people reading. */
   name: string;
-  /** Paved ground the map leaves out, as outlines (x, z pairs): asphalt unless `m` says gravel (g) or concrete (c). */
-  paved?: { p: FlatPoints; m?: 'g' | 'c' }[];
+  /** Paved ground the map leaves out, as outlines (x, z pairs): asphalt unless `m` says gravel (g) or concrete (c). No spaces are painted on a `yard`: a walk, or where trucks turn. */
+  paved?: { p: FlatPoints; m?: 'g' | 'c'; yard?: true }[];
   /** The aerial photos show the paved ground bare: bushes the survey put on it (parked goods, most likely) are taken away. */
   bare?: boolean;
   /** Where the survey's "trees" are something else, such as a sign or a lamp in a yard (x, z): the photos show no tree there. */
@@ -42,6 +42,8 @@ export interface SiteFix {
   campus?: CampusGrounds;
   /** Mapped paths moved to where people really walk, so nobody walks through a bed: `points` move (from x, z to x, z) and `via` adds points between two that follow each other (their x, z, x, z). */
   ways?: { points?: [number, number, number, number][]; via?: { between: [number, number, number, number]; p: FlatPoints }[] };
+  /** Where a bridge really ends, if the map has it end further along its street or path (from x, z to x, z): what leads onto it is drawn up to there. */
+  bridgeEnds?: [number, number, number, number][];
 }
 
 /** An aisle as the parking lots read it: a line, its width, and marked as an aisle. */
@@ -85,12 +87,50 @@ function moveWays(roads: MapRoad[], { points = [], via = [] }: NonNullable<SiteF
   }
 }
 
+/**
+ * Cuts the bridges a place's fixes name short, at the spot on them nearest the new end. The rest of
+ * each goes to the street (or path, for a footbridge) that led onto it, so that still meets it.
+ */
+function moveBridgeEnds(roads: MapRoad[], ends: NonNullable<SiteFix['bridgeEnds']>): void {
+  for (const [x, z, toX, toZ] of ends) {
+    const startsHere = (p: FlatPoints) => p[0] === x && p[1] === z;
+    const endsHere = (p: FlatPoints) => p[p.length - 2] === x && p[p.length - 1] === z;
+    for (const bridge of roads.filter((r) => r.b === 1 && (startsHere(r.p) || endsHere(r.p)))) {
+      const flip = startsHere(bridge.p);
+      const line = flip ? backwards(bridge.p) : [...bridge.p];
+      const cut = nearestStretch(line, toX, toZ) + 2;
+      const rest = [toX, toZ, ...line.slice(cut)];
+      const kept = [...line.slice(0, cut), toX, toZ];
+      bridge.p = flip ? backwards(kept) : kept;
+      const onward = roads.find((r) => r.b !== 1 && (r.k === 'path') === (bridge.k === 'path') && (startsHere(r.p) || endsHere(r.p)));
+      if (onward) onward.p = startsHere(onward.p) ? [...rest.slice(0, -2), ...onward.p] : [...onward.p.slice(0, -2), ...backwards(rest)];
+    }
+  }
+}
+
+/** Where the stretch of a line nearest a spot starts (its index in the line's x, z pairs). */
+function nearestStretch(line: FlatPoints, x: number, z: number): number {
+  let best = 0, least = Infinity;
+  for (let i = 0; i + 3 < line.length; i += 2) {
+    const d = distanceToSegment(x, z, line[i], line[i + 1], line[i + 2], line[i + 3]);
+    if (d < least) { least = d; best = i; }
+  }
+  return best;
+}
+
+const backwards = (p: FlatPoints): number[] => {
+  const out: number[] = [];
+  for (let i = p.length - 2; i >= 0; i -= 2) out.push(p[i], p[i + 1]);
+  return out;
+};
+
 /** Adds the fixes' paved ground to the map's parking lots, so everything that reads them sees it. */
 export function addSiteFixes(map: Pick<MapData, 'areas'> & Partial<Pick<MapData, 'roads'>>, fixes: readonly SiteFix[] = SITE_FIXES): void {
   for (const fix of fixes) {
     if (fix.ways) moveWays(map.roads ?? [], fix.ways);
+    if (fix.bridgeEnds) moveBridgeEnds(map.roads ?? [], fix.bridgeEnds);
     for (const lot of fix.paved ?? []) {
-      map.areas.push({ k: 'parking', t: 1, p: closed(lot.p), ...(lot.m && { m: lot.m }) } as MapArea);
+      map.areas.push({ k: 'parking', t: 1, p: closed(lot.p), ...(lot.m && { m: lot.m }), ...(lot.yard && { yard: true }) } as MapArea);
     }
   }
 }

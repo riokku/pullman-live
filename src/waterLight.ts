@@ -18,6 +18,8 @@ export const WATER_LIGHT = {
   uSunDir: { value: new THREE.Vector3(-0.45, 1, 0.55).normalize() },
   /** the sun's colour times how strongly it shines through the clouds (0 at night) */
   uSunGlint: { value: new THREE.Color('#ffe3b3') },
+  /** how hard it rains on the water, 0 to 1 */
+  uRain: { value: 0 },
 };
 
 /** Copies the current sky colours and sun into the water. */
@@ -39,6 +41,7 @@ uniform vec3 uSkyTop;
 uniform vec3 uSkyHorizon;
 uniform vec3 uSunDir;
 uniform vec3 uSunGlint;
+uniform float uRain;
 float rippleHash(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
