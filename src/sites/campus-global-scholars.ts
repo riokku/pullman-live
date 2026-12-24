@@ -2,8 +2,8 @@ import type { SiteFix } from '../siteFixes';
 
 /**
  * Global Scholars Hall: the broad pavement along Cougar Way with its planted beds, the walk up its east
- * side, the courtyard's paving, the drive, walk and beds along its north side, and the parking lot beyond. Traced over the aerial
- * photo; the north side and the pale lamp posts are from photos by BNBuilders and WSU Housing. The
+ * side, the courtyard's paving, the drive, walk and beds along its north side, and the parking lot beyond.
+ * Traced over the aerial photo; the north side and the pale lamp posts are from photos by BNBuilders and WSU Housing. The
  * courtyard's steps, benches and beds are part of the model.
  */
 export const site: SiteFix = {
@@ -28,6 +28,7 @@ export const site: SiteFix = {
     // The lot north of the hall: two rows of spaces along its lane, and a round end to turn in.
     { p: [994.8, -382.4, 989.4, -381.5, 986.1, -378.8, 984.9, -375, 985.7, -370.6, 988.3, -367.1, 991.8, -364.8, 995.9, -358.6, 1000.8, -347.7, 1004.1, -341.2, 1006.8, -337.6, 1011.7, -334.6, 1011.2, -330.4, 1017, -333, 1021.6, -333.2, 1024.8, -336.3, 1021, -347.7, 1012.3, -367.4, 1008.5, -373.9, 1005.2, -373.4, 1003, -376.1, 1000.8, -379.9] },
   ],
+  aisles: [{ p: [1003.6, -364.2, 1015.3, -337.7], w: 7.8 }],
   curbs: [
     // Both sides of that lot, and round its end.
     [1011.7, -334.6, 1006.8, -337.6, 1004.1, -341.2, 1000.8, -347.7, 995.9, -358.6, 991.8, -364.8, 988.3, -367.1, 985.7, -370.6, 984.9, -375, 986.1, -378.8, 989.4, -381.5, 994.8, -382.4, 1000.8, -379.9, 1003, -376.1, 1005.2, -373.4, 1008.5, -373.9, 1012.3, -367.4, 1021, -347.7, 1024.8, -336.3],
