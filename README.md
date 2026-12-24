@@ -291,6 +291,7 @@ as an app that opens without a connection.
   McCoy Hall on the WSU campus is modelled from photos and the aerial view as the group of buildings it is: the brick front with its stone doorway, the pale painted wings behind, the loading dock and the bridge across to Bustad Hall (decision 0238).
   The Veterinary and Biomedical Research Building on the WSU campus is modelled from photos and the aerial view: brick and tall glass bays on one side, silver bays on the other, a curved silver plant roof, and a glass entrance end with coloured fins under a wide, thin roof (decision 0238).
   Wegner Hall on the WSU campus is modelled from photos and the aerial view: a 1940s brick front with bronze windows between brick piers, two round-topped towers with arched stone doorways, a planted terrace between them, and the plainer brick half behind under its white plant room (decision 0239).
+  The Animal Disease Biotechnology Facility on the WSU campus is modelled from photos and the aerial view: dark red brick with rows of deep-set windows and pale stone sills, a corner that curves inward over a row of brick piers, a long bowed north wall with a tall glazed bay, and a top floor that juts out on the east side (decision 0239).
 
 ## Where the data comes from
 
