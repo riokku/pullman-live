@@ -15,6 +15,8 @@ Four of its buildings are rebuilt the way the big shops were (decision 0221): a 
 
 Each has a file in `src/sites/` for its walks, terraces, yards and planted beds. A site's paved ground can now be marked `yard`: a walk, or where trucks turn, on which no parking spaces are painted. Without it, spaces and parked cars appeared on the plazas.
 
+Paving is laid on the ground piece by piece, and a lot with inward corners could leave stray slivers of asphalt across its neighbours, 81 of the 330 lots among them. `groundPatch.ts` now checks each piece covers only its own shape, and lays it from the outline's own triangles if not.
+
 ## Consequences
 
 - The four can be recognised from the street and from the air, and their windows light at night.
