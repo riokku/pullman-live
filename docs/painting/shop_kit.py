@@ -377,8 +377,8 @@ def fence(points, z, h, mat, step=0.75):
         for k in range(n + 1):
             r = 0.04 if k % 4 == 0 else 0.015
             c = s.L * k / n
-            face(s, c - r, c + r, z, z + h, mat, 0)
-            face(s.flip(), s.L - c - r, s.L - c + r, z, z + h, mat, 0)
+            face(s, c - r, c + r, z, z + h, mat, 0.012)
+            face(s.flip(), s.L - c - r, s.L - c + r, z, z + h, mat, 0.012)
 
 
 def bush(c, r, z, h, mat, seed=0.0):
