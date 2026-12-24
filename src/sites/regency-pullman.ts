@@ -19,6 +19,8 @@ export const site: SiteFix = {
     // The strip between the rows.
     { p: [-1917.4, 1027.8, -1906, 1020.6, -1905, 1021.7, -1916.2, 1029.4, -1917.6, 1029], top: 'concrete' },
   ],
+  // Two of these stand in a wall; the photos show leafy trees along the front, which the model has.
+  notTrees: [[-1924, 1047], [-1888, 1046], [-1883, 1045]],
   aisles: [
     { p: [-1924.3, 1016.5, -1918.3, 1028.5], w: 6 },
     { p: [-1909.3, 1010, -1903.5, 1022], w: 6 },

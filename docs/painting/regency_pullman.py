@@ -100,14 +100,14 @@ def gable(side, s, w, out, back, rise, low='brown', high='pale', win=1.9, flare=
     holed(f, foot, L2, (), low)
     holed(f, L2, E, (), high)
     slope = rise / (w / 2 + over)
-    t = E + (w / 2) * slope
-    poly([(*f.a, E), (*f.b, E), (*mid, t)], high)
+    e = E + over * slope                 # the roof is already this high where it crosses the wall
+    poly([(*f.a, E), (*f.b, E), (*f.b, e), (*mid, E + rise), (*f.a, e)], high)
     if high != low:
         face(f, 0, f.L, L2 - 0.09, L2 + 0.09, 'batten', 0.03)
         n = max(2, round(w / 1.3))
         for k in range(1, n):
             x = w * k / n
-            face(f, x - 0.035, x + 0.035, L2 + 0.09, E + min(x, w - x) * slope * 0.98, 'batten', 0.02)
+            face(f, x - 0.035, x + 0.035, L2 + 0.09, e + min(x, w - x) * slope * 0.98 - 0.05, 'batten', 0.02)
     for c in (Side(side.at(a), side.at(a, out)), Side(side.at(b, out), side.at(b))):
         holed(c, foot, L2, (), low)
         holed(c, L2, E, (), high)
@@ -348,7 +348,7 @@ def tree(p, h, r, seed):
     bush(p, r, g + 1.3, h - 1.3, 'leaf', seed=seed)
 
 
-for i, (u, v, h, r) in enumerate([(19.6, 35.5, 6.4, 1.2), (28.6, 35.5, 6.2, 1.2), (15.0, 44.5, 7.2, 1.15), (32.4, 44.5, 6.6, 1.15)]):
+for i, (u, v, h, r) in enumerate([(41.6, -2.1, 7.6, 1.15), (36.6, -2.1, 7.0, 1.1), (46.6, -3.0, 8.2, 1.3), (19.6, 35.5, 6.4, 1.2), (28.6, 35.5, 6.2, 1.2), (15.0, 44.5, 7.2, 1.15), (32.4, 44.5, 6.6, 1.15)]):
     tree(H(u, v), h, r, i * 2.3)
 for i, (u, v, r, h, mt) in enumerate([(18.4, 37.2, .9, 2.8, 'leaf2'), (29.9, 37.2, .9, 2.8, 'leaf2'), (13.2, 48.5, 1.1, 2.9, 'leaf2'), (13.2, 55.5, .8, 1.0, 'leaf'), (34.1, 49.6, 1.1, 2.9, 'leaf2'), (34.2, 55, .8, 1.0, 'leaf'),
                                       (19.0, 32.4, .6, .8, 'leaf'), (29.4, 32.4, .6, .8, 'leaf'), (14.5, 58.6, .8, 1.0, 'leaf'), (32.6, 58.6, .8, 1.0, 'leaf')]):
