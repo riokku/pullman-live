@@ -47,7 +47,7 @@ MATS = {
     'rail': ('iron', rgb(240, 240, 236)),
     'pipe': ('iron', rgb(52, 52, 54)),
     'dark_rail': ('iron', rgb(44, 58, 54)),
-    'canvas': ('siding', rgb(150, 92, 52)),       # the brown umbrellas
+    'canvas': ('siding', rgb(136, 96, 70)),       # the brown umbrellas
     'timber': ('wood', rgb(176, 122, 74)),
     'line': ('trim', rgb(120, 62, 56)),          # the grooves in the links' ground floor
     'name': ('trim', rgb(44, 42, 40)),
@@ -442,13 +442,13 @@ V = lambda p: Vector(p)
 low_wall([(-29.0, DOOR.y + 1.75), (-28.7, 2.8), (-27.9, 5.4), (-26.4, 8.0)][::-1], 0.95, 1.05)
 low_wall([(-29.0, DOOR.y - 1.75), (-28.9, -5.6), (-28.3, -8.4), (-27.3, -11.0), (-25.9, -13.6)], 1.05, 0.7)
 climb = Side(V((-36.8, DOOR.y + 1.5)), V((-36.8, DOOR.y - 1.5)))                      # the foot of the steps, looking west
-foot, head, STEPS = ground(-36.8, DOOR.y) + 0.02, 0.22, 8
+foot, head, STEPS = ground(-36.8, DOOR.y) + 0.28, 0.5, 8
 
 
 def tread(k):
     """How high step `k` is: an even climb, but never under the lawn."""
     lawn = max(ground(*climb.at(s, -0.95 * (k + d))) for s in (0, 1.5, 3) for d in (0, 1))
-    return min(head, max(foot + (head - foot) * (k + 1) / STEPS, lawn + 0.08))
+    return min(head, max(foot + (head - foot) * (k + 1) / STEPS, lawn + 0.4))
 
 
 for k in range(STEPS):
@@ -456,7 +456,7 @@ for k in range(STEPS):
 for s in (-0.35, 3.0):                            # the sloping cheeks, and two white rails on each side
     a, b = climb.at(s, 0.2), climb.at(s, -7.8)
     A, B = climb.at(s + 0.35, 0.2), climb.at(s + 0.35, -7.8)
-    z0, z1 = foot + 0.12, head + 0.25
+    z0, z1 = foot + 0.3, head + 0.35
     quad((*a, z0), (*A, z0), (*B, z1), (*b, z1), 'concrete')
     quad((*b, foot - 0.6), (*a, foot - 0.6), (*a, z0), (*b, z1), 'concrete')
     quad((*A, foot - 0.6), (*B, foot - 0.6), (*B, z1), (*A, z0), 'concrete')

@@ -16,10 +16,12 @@ export const site: SiteFix = {
       { m: 'concrete', turn: -2, p: [735.5, -150.4, 739.2, -150.2, 738.8, -146.4, 737.4, -141.6, 733.4, -140.6, 734.6, -146.2] },
       // The west walk, and from it to the foot of the steps.
       { m: 'concrete', turn: 88, p: [696.4, -193, 698.6, -192.6, 698.4, -182.9, 702.3, -182.9, 702.3, -179.7, 698.3, -179.7, 698, -165, 696.8, -154.6, 695, -155.4, 695.9, -165] },
+      // Under the steps, so that no grass grows through them.
+      { m: 'concrete', turn: 88, p: [702.3, -183.3, 709.8, -183.3, 709.8, -179.2, 702.3, -179.2] },
       // The top of the steps, with a ramp curving away on each side behind its low wall.
       { m: 'concrete', turn: 88, p: [709.8, -183, 711.2, -189, 712.8, -191.9, 714.8, -191, 713.4, -187, 713.2, -184.4, 716.4, -184.4, 716.4, -178, 713.2, -178, 713.2, -174, 714.8, -170.6, 713.2, -170, 711.2, -173.4, 710, -179.5] },
-      // The court between the halls: grey slabs with pale bands across.
-      { m: 'slab', turn: -2, p: [726.8, -187, 750.2, -187.4, 750, -166.4, 727.4, -166.6] },
+      // The court between the halls: grey pavers with pale bands across.
+      { m: 'cobble', turn: -2, p: [726.8, -187, 750.2, -187.4, 750, -166.4, 727.4, -166.6] },
       ...[733, 737, 741, 745].map((x) => ({ m: 'concrete' as const, over: 1 as const, turn: -2, p: [x, -187.1, x + 0.6, -187.1, x + 0.6, -166.5, x, -166.5] })),
       // The pad by the drive at the south-east corner.
       { m: 'concrete', turn: -2, p: [752.4, -154, 758.7, -153.8, 758.4, -147.6, 752, -147.9] },
