@@ -134,6 +134,7 @@ for side, a, b, lounge in ((S_EAST, s_end, S_EAST.L, S_EAST.L - LS), (E_FACE, 0,
     q = (a, lounge) if side is S_EAST else (lounge, b)
     clad(side, LOUNGE0, LOUNGE1, 'wall', *q)
     face(side, a, b, PORCH, PORCH + 0.27, 'panel_blue', 0.04)                         # the porch's metal edge
+    quad((*side.at(a), PORCH), (*side.at(b), PORCH), (*side.at(b, 0.04), PORCH), (*side.at(a, 0.04), PORCH), 'soffit')
 for floor in FLOORS:
     face(S_WEST, 0.9, 5.6, floor + 0.7, floor + 2.75, 'pale', 0.02)
     room_strip(S_WEST, 0.9, 5.6, 2, floor)
@@ -319,6 +320,8 @@ for side, a, b in ((S_WEST, 0, S_WEST.L), (S_EAST, 0, s_end), (E_FACE, E_LEN, E_
     p, q = side.at(a, 0.06), side.at(b, 0.06)
     quad((*p, F2), (*q, F2), (*side.at(b), F2), (*side.at(a), F2), 'panel_blue')
     quad((*side.at(a), BAND), (*side.at(b), BAND), (*q, BAND), (*p, BAND), 'soffit')
+    for m, n in ((side.at(a, -0.06), side.at(a, 0.06)), (side.at(b, 0.06), side.at(b, -0.06))):        # its ends
+        quad((*m, BAND), (*n, BAND), (*n, F2), (*m, F2), 'blue')
 down([tuple(p) for p in P[:14]] + [tuple(SA), tuple(VI), tuple(EA)] + [tuple(p) for p in P[15:]], BAND, 'soffit')
 
 
@@ -390,8 +393,12 @@ for px, py in ((320, 519), (404, 520), (487, 522), (571, 523), (650, 522), (729,
 # Timber steps to sit on, round the living room's corner.
 seat = [LOBBY[4], LOBBY[5], LOBBY[5] + (LOBBY[6] - LOBBY[5]) * 0.62]
 g = level(Side(seat[0], seat[1]))
-sweep(seat, [(2.9, g - 1.5), (2.9, g + 0.32), (1.9, g + 0.32), (1.9, g + 0.64), (0.9, g + 0.64), (0.9, g + 0.96), (0.0, g + 0.96), (0.0, g - 1.5)],
-      ['concrete', 'timber', 'concrete', 'timber', 'concrete', 'timber', 'concrete'], ends='concrete')
+STEPS = [(2.9, g - 1.5), (2.9, g + 0.32), (1.9, g + 0.32), (1.9, g + 0.64), (0.9, g + 0.64), (0.9, g + 0.96), (0.0, g + 0.96), (0.0, g - 1.5)]
+sweep(seat, STEPS, ['concrete', 'timber', 'concrete', 'timber', 'concrete', 'timber', 'concrete'])
+for e, s in ((Side(seat[0], seat[1]), 0.0), (Side(seat[1], seat[2]), (seat[2] - seat[1]).length)):       # their stepped ends
+    for lo, hi, o0, o1 in ((-1.5, 0.32, 0.0, 2.9), (0.32, 0.64, 0.0, 1.9), (0.64, 0.96, 0.0, 0.9)):
+        m, n = (e.at(s, o1), e.at(s, o0)) if s else (e.at(s, o0), e.at(s, o1))
+        quad((*m, g + lo), (*n, g + lo), (*n, g + hi), (*m, g + hi), 'concrete')
 
 # ---- the low roof along the south wing's courtyard side, and the bridge over the way in -------------------
 DECK = 5.7
