@@ -285,6 +285,7 @@ as an app that opens without a connection.
   Fulmer Hall on the WSU campus is modelled from WSU's photo and the aerial view as the three buildings it is: the 1935 brick hall with big cream sash windows, a carved stone band, stone roundels and a row of silver fume pipes; the Annex's tan panels between dark brick fins; and the tall brick Synthesis block; with the concrete plaza on its north side (decision 0230).
   Eastlick Hall on the WSU campus is modelled from a photo of its north side and the aerial view: plain dark brick towers at both ends, the door deep under a concrete canopy, long low windows under concrete lintels, and the walled terrace beside it (decision 0230).
   Abelson Hall on the WSU campus is modelled from WSU's photos and the aerial view: a stone ground floor under banded brick, tall cream sash windows between brick piers, a deep pale cornice, red metal plant rooms with louvres, clusters of silver fume pipes and the long glass roof over its middle (decision 0230).
+  Johnson Tower on the WSU campus is modelled from WSU's archive photo and the aerial view: a plain brick tower with narrow upright strips of window, the low hall on stone legs beside it, and the screened plant on its roof (decision 0238).
 
 ## Where the data comes from
 
