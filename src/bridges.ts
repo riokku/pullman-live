@@ -105,6 +105,8 @@ export interface Span {
   carried?: true;
   /** the slopes from a walk's ends down to the sidewalks leading onto it, for the people on them */
   ramps?: Ramp[];
+  /** a footbridge out of a building's upper floor: how high above the ground each end is. The building's model holds it up. */
+  rise?: [number, number];
   /** a street bridge with concrete balustrades and lantern pillars (Kamiaken Street) */
   balustrade?: true;
 }
@@ -147,19 +149,20 @@ function spanOf(road: MapRoad, heightAt: (x: number, z: number) => number): Span
   const foot = road.k === 'path';
   const ring = foot && isRing(road.p);
   const shape = ring ? ringAsSpan(road.p, PLAZA_WALK) : { p: road.p, width: foot ? Math.max(road.w, FOOT_MIN_WIDTH) : road.w };
-  const p = shape.p;
+  const p = shape.p, rise = road.rise;
   let total = 0;
   for (let i = 2; i < p.length; i += 2) total += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
   return {
     p,
     foot,
     width: shape.width,
-    h0: heightAt(p[0], p[1]),
-    h1: heightAt(p[p.length - 2], p[p.length - 1]),
+    h0: heightAt(p[0], p[1]) + (rise?.[0] ?? 0),
+    h1: heightAt(p[p.length - 2], p[p.length - 1]) + (rise?.[1] ?? 0),
     total,
     // Just under the road's strip, so the strip stays the road's surface.
     lift: foot ? FOOT_DECK_LIFT : ROAD_LIFT[road.k as keyof typeof ROAD_LIFT] - SURFACE,
-    style: foot ? (ring ? 'plaza' : 'plank') : 'road',
+    style: foot ? (ring ? 'plaza' : rise ? 'overpass' : 'plank') : 'road',
+    ...(rise && { rise }),
   };
 }
 
@@ -257,6 +260,7 @@ export function bridgeLayout(span: Span, heightAt: (x: number, z: number) => num
   }
   // A block under each end, facing out of the bridge, reaching a little below the lowest land near it.
   for (const end of [0, 1]) {
+    if (span.rise?.[end]) continue;
     const i = end ? p.length - 2 : 0;
     const j = end ? p.length - 4 : 2;
     const x = p[i], z = p[i + 1];
@@ -298,7 +302,7 @@ export function bridgeLayout(span: Span, heightAt: (x: number, z: number) => num
   };
   const crossings = span.crossings ?? [];
   const clearOfStreets = (s: number) => crossings.every((c) => Math.abs(s - c.s) > c.half);
-  const piers = Math.floor(span.total / PIER_EVERY);
+  const piers = span.rise ? 0 : Math.floor(span.total / PIER_EVERY);
   for (let k = 1; k <= piers; k++) {
     const s = (span.total * k) / (piers + 1);
     if (clearOfStreets(s)) pierAt(s);

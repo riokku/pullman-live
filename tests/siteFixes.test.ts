@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { bridgeLayout, bridgeSpans } from '../src/bridges';
 import type { MapArea, MapBuilding, MapData, MapRoad } from '../src/data';
 import { insideRing, spaceLines } from '../src/parkingLots';
 import type { Terrain } from '../src/terrain';
@@ -17,6 +18,25 @@ describe('a bridge that ends sooner than the map has it', () => {
   it('is really on the map', () => {
     const { roads } = JSON.parse(readFileSync('public/data/map.json', 'utf8')) as MapData;
     for (const [x, z] of SITE_FIXES.flatMap((f) => f.bridgeEnds ?? [])) {
+      expect(roads.some((r) => r.b === 1 && [0, r.p.length - 2].some((i) => r.p[i] === x && r.p[i + 1] === z))).toBe(true);
+    }
+  });
+});
+
+describe('a footbridge out of an upper floor', () => {
+  it('starts that high above the ground, meets the ground at its other end, and stands on no piers of its own', () => {
+    const roads = [{ k: 'path', w: 2, b: 1, p: [0, 0, 40, 0] }] as MapRoad[];
+    addSiteFixes({ areas: [], roads }, [{ name: 'test', bridgeRises: [[0, 0, 8]] }]);
+    const [span] = bridgeSpans({ roads, areas: [], buildings: [] } as unknown as MapData, () => 5);
+    expect([span.h0, span.h1]).toEqual([13, 5]);
+    const pieces = bridgeLayout(span, () => 5);
+    expect(pieces.filter((p) => p.piece === 'pier')).toEqual([]);
+    expect(pieces.filter((p) => p.piece === 'abutment').map((p) => p.x)).toEqual([40]);
+  });
+
+  it('is really on the map', () => {
+    const { roads } = JSON.parse(readFileSync('public/data/map.json', 'utf8')) as MapData;
+    for (const [x, z] of SITE_FIXES.flatMap((f) => f.bridgeRises ?? [])) {
       expect(roads.some((r) => r.b === 1 && [0, r.p.length - 2].some((i) => r.p[i] === x && r.p[i + 1] === z))).toBe(true);
     }
   });

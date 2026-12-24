@@ -44,6 +44,8 @@ export interface SiteFix {
   ways?: { points?: [number, number, number, number][]; via?: { between: [number, number, number, number]; p: FlatPoints }[] };
   /** Where a bridge really ends, if the map has it end further along its street or path (from x, z to x, z): what leads onto it is drawn up to there. */
   bridgeEnds?: [number, number, number, number][];
+  /** Where a footbridge goes into a building's upper floor: its end on the map (x, z) and how high the deck is above the ground there. The building's model holds it up. */
+  bridgeRises?: [number, number, number][];
 }
 
 /** An aisle as the parking lots read it: a line, its width, and marked as an aisle. */
@@ -108,6 +110,17 @@ function moveBridgeEnds(roads: MapRoad[], ends: NonNullable<SiteFix['bridgeEnds'
   }
 }
 
+/** Lifts the bridges' ends a place's fixes name. */
+function liftBridgeEnds(roads: MapRoad[], rises: NonNullable<SiteFix['bridgeRises']>): void {
+  for (const [x, z, up] of rises) {
+    for (const bridge of roads.filter((r) => r.b === 1)) {
+      const { p, rise: [start, end] = [0, 0] } = bridge;
+      if (p[0] === x && p[1] === z) bridge.rise = [up, end];
+      if (p[p.length - 2] === x && p[p.length - 1] === z) bridge.rise = [start, up];
+    }
+  }
+}
+
 /** Where the stretch of a line nearest a spot starts (its index in the line's x, z pairs). */
 function nearestStretch(line: FlatPoints, x: number, z: number): number {
   let best = 0, least = Infinity;
@@ -129,6 +142,7 @@ export function addSiteFixes(map: Pick<MapData, 'areas'> & Partial<Pick<MapData,
   for (const fix of fixes) {
     if (fix.ways) moveWays(map.roads ?? [], fix.ways);
     if (fix.bridgeEnds) moveBridgeEnds(map.roads ?? [], fix.bridgeEnds);
+    if (fix.bridgeRises) liftBridgeEnds(map.roads ?? [], fix.bridgeRises);
     for (const lot of fix.paved ?? []) {
       map.areas.push({ k: 'parking', t: 1, p: closed(lot.p), ...(lot.m && { m: lot.m }), ...(lot.yard && { yard: true }) } as MapArea);
     }
