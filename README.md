@@ -286,6 +286,7 @@ as an app that opens without a connection.
   Eastlick Hall on the WSU campus is modelled from a photo of its north side and the aerial view: plain dark brick towers at both ends, the door deep under a concrete canopy, long low windows under concrete lintels, and the walled terrace beside it (decision 0230).
   Abelson Hall on the WSU campus is modelled from WSU's photos and the aerial view: a stone ground floor under banded brick, tall cream sash windows between brick piers, a deep pale cornice, red metal plant rooms with louvres, clusters of silver fume pipes and the long glass roof over its middle (decision 0230).
   Johnson Tower on the WSU campus is modelled from WSU's archive photo and the aerial view: a plain brick tower with narrow upright strips of window, the low hall on stone legs beside it, and the screened plant on its roof (decision 0238).
+  Bustad Hall on the WSU campus is modelled from photos and the aerial view: a long brick block with deep-set windows between brick fins, a cream block where the bridge from McCoy Hall comes in, and cooling towers and vents on its roofs (decision 0238).
 
 ## Where the data comes from
 
