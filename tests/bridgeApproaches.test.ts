@@ -37,6 +37,16 @@ class Grid implements Ground {
       }
     }
   }
+  levelTo(minX: number, minZ: number, maxX: number, maxZ: number, target: (x: number, z: number) => number | null): void {
+    for (let r = 0; r < this.cols; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        const x = -30 + c * 2, z = -100 + r * 2;
+        if (x < minX || x > maxX || z < minZ || z > maxZ) continue;
+        const y = target(x, z);
+        if (y !== null) this.heights[r * this.cols + c] = y;
+      }
+    }
+  }
 }
 
 const bridge: MapRoad = { k: 'minor', w: 8, p: [50, 0, 80, 0], b: 1, n: 'Creek Street' };
@@ -121,5 +131,21 @@ describe('stripOnGround', () => {
   it('adds rows across a strip wider than the ground squares', () => {
     expect(stripOnGround(ridge, [0, 0, 2, 0], 3).rows).toBe(2);
     expect(stripOnGround(ridge, [0, 0, 2, 0], 13.6).rows).toBe(5);
+  });
+});
+
+describe('land beside a bridge that stands higher than its deck', () => {
+  it('is cut down to the deck where the deck is, and left alone further off', () => {
+    const ground = new Grid();
+    // A mound over the bridge's east end, higher on the north side.
+    ground.levelTo(70, -20, 90, 20, (_, z) => (z < 0 ? 11.5 : 10.5));
+    levelBridgeApproaches([bridge, west, east], ground);
+    const h0 = ground.heightAt(50, 0), h1 = ground.heightAt(80, 0);
+    for (let x = 50; x <= 80; x += 0.5) {
+      const deck = h0 + ((h1 - h0) * (x - 50)) / 30;
+      // The street's surface is 0.29 m over that line.
+      for (let z = -4; z <= 4; z += 0.5) expect(ground.heightAt(x, z)).toBeLessThan(deck + 0.25);
+    }
+    expect(ground.heightAt(76, -12)).toBeCloseTo(11.5);
   });
 });

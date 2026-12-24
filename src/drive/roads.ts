@@ -11,6 +11,8 @@ interface Piece {
   ax: number; az: number; bx: number; bz: number; half: number;
   /** For bridges: the deck's height at each end of the piece. */
   deck?: [number, number];
+  /** For bridges: how far beyond the street's edge the deck carries on, for its walks. */
+  walk?: number;
 }
 
 /**
@@ -24,8 +26,11 @@ export class RoadIndex {
    * @param heightAt the ground height, needed to know how high bridge decks are
    *   (they run in a straight slope from one end to the other, as they are drawn)
    * @param onCorner whether a spot is on a street corner's rounded asphalt
+   * @param walkBeside how far a bridge's deck reaches beyond its street, for its walks
+   * @param walkUp how high those walks are above the street's slope
    */
-  constructor(roads: readonly MapRoad[], heightAt?: (x: number, z: number) => number, private readonly onCorner: (x: number, z: number) => boolean = () => false) {
+  constructor(roads: readonly MapRoad[], heightAt?: (x: number, z: number) => number, private readonly onCorner: (x: number, z: number) => boolean = () => false,
+    walkBeside: (road: MapRoad) => number = () => 0, private readonly walkUp = 0) {
     for (const road of roads) {
       if (!DRIVABLE.has(road.k)) continue;
       const half = road.w / 2;
@@ -36,6 +41,7 @@ export class RoadIndex {
       const h0 = bridge ? heightAt(p[0], p[1]) : 0;
       const h1 = bridge ? heightAt(p[p.length - 2], p[p.length - 1]) : 0;
       const deckAt = (travelled: number) => h0 + (h1 - h0) * (total ? travelled / total : 0);
+      const walk = bridge ? walkBeside(road) : 0;
       let travelled = 0;
       for (let i = 2; i < p.length; i += 2) {
         const x0 = p[i - 2], z0 = p[i - 1], x1 = p[i], z1 = p[i + 1];
@@ -44,6 +50,7 @@ export class RoadIndex {
         for (let s = 0; s < parts; s++) {
           const a = s / parts, b = (s + 1) / parts;
           const piece: Piece = { ax: x0 + (x1 - x0) * a, az: z0 + (z1 - z0) * a, bx: x0 + (x1 - x0) * b, bz: z0 + (z1 - z0) * b, half };
+          if (walk) piece.walk = walk;
           if (bridge) piece.deck = [deckAt(travelled + length * a), deckAt(travelled + length * b)];
           this.file(piece);
         }
@@ -67,9 +74,11 @@ export class RoadIndex {
   bridgeDeckAt(x: number, z: number, nearHeight = Infinity, reach = 3): number | null {
     let best: number | null = null;
     for (const piece of this.near(x, z)) {
-      if (!piece.deck || distanceToPiece(piece, x, z) > piece.half + VERGE) continue;
+      if (!piece.deck) continue;
+      const across = distanceToPiece(piece, x, z);
+      if (across > piece.half + Math.max(VERGE, piece.walk ?? 0)) continue;
       const t = along(piece, x, z);
-      const y = piece.deck[0] + (piece.deck[1] - piece.deck[0]) * t;
+      const y = piece.deck[0] + (piece.deck[1] - piece.deck[0]) * t + (piece.walk && across > piece.half ? this.walkUp : 0);
       if (nearHeight !== Infinity && Math.abs(y - nearHeight) > reach) continue;
       if (best === null || y > best) best = y;
     }
