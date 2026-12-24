@@ -13,9 +13,10 @@ export const PALETTE = {
   pitch: '#7fbf6a',
   /** A parking lot's asphalt, close to the side streets', so its aisles belong to it. */
   parking: '#7e7974',
-  /** The river and creeks, from photos: murky grey-green, darker mid-stream, muddier at the edges. */
-  waterDeep: '#5a8079',
-  waterShallow: '#8d9c7c',
+  /** The river, creeks and ponds: deep teal mid-stream, jade over the shallows, sandy at the edges. Clearer than the real, silty water (decision 0241). */
+  waterDeep: '#2b6670',
+  waterMid: '#5b9c86',
+  waterShallow: '#b3a271',
   /** Painted on the ground under the water (ponds and channels). */
   water: '#76806a',
   /** The muddy edge of each bank. */

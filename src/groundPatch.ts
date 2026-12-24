@@ -12,13 +12,16 @@ export interface GroundPatch {
 
 type Point = [number, number];
 
+/** Ground measured on a grid of squares: the terrain, or a level sheet of water. */
+export type GridGround = Pick<Terrain, 'minX' | 'minZ' | 'step' | 'heightAt'>;
+
 /**
  * An outline (a closed ring, as the map stores areas) laid on the ground, cut along the ground's
  * own triangles so every piece lies exactly on one of them: no ground pokes through it, however
  * the land folds, and it doesn't float. Used for the sports fields; anything flat on the ground
  * with crisp edges can use it.
  */
-export function groundPatch(terrain: Terrain, ring: FlatPoints): GroundPatch {
+export function groundPatch(terrain: GridGround, ring: FlatPoints): GroundPatch {
   const outline = ringPoints(ring);
   const patch: GroundPatch = { xs: [], ys: [], zs: [], triangles: [] };
   if (outline.length < 3) return patch;
@@ -28,6 +31,7 @@ export function groundPatch(terrain: Terrain, ring: FlatPoints): GroundPatch {
     minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
   }
   const step = terrain.step;
+  let parts: Point[][] | undefined;
   const c0 = Math.floor((minX - terrain.minX) / step), c1 = Math.floor((maxX - terrain.minX) / step);
   const r0 = Math.floor((minZ - terrain.minZ) / step), r1 = Math.floor((maxZ - terrain.minZ) / step);
   for (let r = r0; r <= r1; r++) {
@@ -35,7 +39,11 @@ export function groundPatch(terrain: Terrain, ring: FlatPoints): GroundPatch {
       const x0 = terrain.minX + c * step, z0 = terrain.minZ + r * step, x1 = x0 + step, z1 = z0 + step;
       // Each grid square is split along the same diagonal as the ground's mesh (see Terrain.heightAt).
       for (const triangle of [[[x0, z0], [x0, z1], [x1, z0]], [[x1, z0], [x0, z1], [x1, z1]]] as Point[][]) {
-        addPiece(patch, terrain, clipToTriangle(outline, triangle));
+        const piece = clipToTriangle(outline, triangle);
+        if (addPiece(patch, terrain, piece)) continue;
+        // An outline with inward corners can come apart here, its bits joined along the cut: lay its own triangles instead.
+        parts ??= THREE.ShapeUtils.triangulateShape(outline.map(([x, z]) => new THREE.Vector2(x, z)), []).map((corners) => corners.map((i) => outline[i]));
+        for (const part of parts) addPiece(patch, terrain, clipToTriangle(part, triangle));
       }
     }
   }
@@ -73,19 +81,35 @@ export function clipToTriangle(outline: readonly Point[], triangle: readonly Poi
   return points;
 }
 
-function addPiece(patch: GroundPatch, terrain: Terrain, piece: Point[]): void {
-  if (piece.length < 3) return;
+/** How far a piece's triangles may differ from its true size (square metres) before they count as wrong. */
+const STRAY = 0.01;
+
+/** Lays a piece on the ground. False, and nothing laid, if its triangles don't cover just its own shape. */
+function addPiece(patch: GroundPatch, terrain: GridGround, piece: Point[]): boolean {
+  if (piece.length < 3) return true;
+  const triangles = THREE.ShapeUtils.triangulateShape(piece.map(([x, z]) => new THREE.Vector2(x, z)), []);
+  const covered = triangles.reduce((sum, corners) => sum + size(corners.map((i) => piece[i])), 0);
+  if (piece.length > 3 && Math.abs(covered - size(piece)) > STRAY) return false;
   const start = patch.xs.length;
   for (const [x, z] of piece) {
     patch.xs.push(x);
     patch.ys.push(terrain.heightAt(x, z));
     patch.zs.push(z);
   }
-  for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(piece.map(([x, z]) => new THREE.Vector2(x, z)), [])) {
+  for (const [i, j, k] of triangles) {
     // Facing up (y), so it's seen from above.
     const [ax, az] = piece[i], [bx, bz] = piece[j], [cx, cz] = piece[k];
     const up = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
     if (up >= 0) patch.triangles.push(start + i, start + j, start + k);
     else patch.triangles.push(start + i, start + k, start + j);
   }
+  return true;
+}
+
+/** The area inside a ring of points. */
+function size(points: readonly Point[]): number {
+  return Math.abs(points.reduce((sum, [x, z], i) => {
+    const [nx, nz] = points[(i + 1) % points.length];
+    return sum + x * nz - nx * z;
+  }, 0)) / 2;
 }
