@@ -33,7 +33,7 @@ MATS = {
     'frame': ('iron', rgb(62, 66, 70)),
     'door': ('trim', rgb(172, 178, 176)),
     'dock': ('siding', rgb(238, 238, 234)),
-    'kit': ('iron', rgb(196, 192, 176)),
+    'kit': ('iron', rgb(176, 184, 190)),
     'line': ('iron', rgb(92, 96, 98)),
     'fence': ('iron', rgb(150, 156, 158)),
     'crate': ('wood', rgb(176, 138, 92)),

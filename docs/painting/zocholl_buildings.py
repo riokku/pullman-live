@@ -42,7 +42,7 @@ MATS = {
     'frame': ('iron', rgb(58, 62, 68)),
     'pale': ('iron', rgb(206, 210, 212)),
     'door': ('trim', rgb(196, 198, 196)),
-    'kit': ('iron', rgb(196, 182, 168)),
+    'kit': ('iron', rgb(172, 182, 194)),
     'line': ('iron', rgb(92, 96, 98)),
     'steel': ('iron', rgb(188, 194, 198)),
     'concrete': ('trim', rgb(196, 191, 180)),

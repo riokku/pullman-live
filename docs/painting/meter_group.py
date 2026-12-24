@@ -38,7 +38,7 @@ MATS = {
     'blue': ('trim', rgb(46, 98, 160)),
     'mast': ('iron', rgb(150, 158, 166)),
     'cypress': ('trim', rgb(110, 138, 74)),
-    'kit': ('iron', rgb(182, 180, 168)),
+    'kit': ('iron', rgb(172, 182, 188)),
     'line': ('iron', rgb(92, 96, 98)),
     'concrete': ('trim', rgb(196, 191, 180)),
     'light': ('lamp', rgb(255, 238, 200)),
