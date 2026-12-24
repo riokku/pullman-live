@@ -1,0 +1,35 @@
+import type { SiteFix } from '../siteFixes';
+
+/** Meter Group's building on Northeast Hopkins Court: the plaza at its front doors, the walks and beds along its south side, the patio on the north side, and the drive round its east end, traced by eye over the aerial photos. The beds in its big lot are in `north-bend-lot.ts`. */
+export const site: SiteFix = {
+  name: 'Meter Group',
+  bare: true,
+  paved: [
+    // The plaza at the front doors.
+    { p: [780.5, -2224.4, 783, -2226.7, 800.5, -2226.5, 796.8, -2224, 798.5, -2220.9, 778.2, -2221.1], m: 'c', yard: true },
+    // The way in from the street.
+    { p: [786, -2199.2, 793.3, -2199.2, 793.3, -2191.5, 786, -2191.5], yard: true },
+    // The walks to the doors on the south side.
+    { p: [822.5, -2226.3, 827.3, -2226.3, 827.3, -2224.8, 822.5, -2224.8], m: 'c', yard: true },
+    // The paving at the corner of the taller block.
+    { p: [838, -2226.2, 845.7, -2226.2, 845.6, -2216.4, 844.5, -2216.5, 844.3, -2224.6, 838, -2224.7], m: 'c', yard: true },
+    // The patio on the north side.
+    { p: [808.5, -2263.3, 816.8, -2264, 817.1, -2258.7, 817, -2254.1, 808.4, -2254.2], m: 'c', yard: true },
+    // The strip between the north wall and the spaces.
+    { p: [817.1, -2258.7, 844.5, -2257.8, 844.5, -2264.3, 847.2, -2264.2, 847.1, -2253.8, 817, -2254.1], yard: true },
+    // The drive round the east end.
+    { p: [844.5, -2216.5, 845.6, -2216.4, 874.9, -2216.1, 875.4, -2263.2, 876.2, -2263.9, 883.4, -2269.3, 884.5, -2264, 882.3, -2254.4, 880.1, -2230.5, 882.9, -2218.5, 884.4, -2212, 882.5, -2207.5, 875, -2204.5, 876.7, -2208.2, 873.7, -2210, 860, -2208.2, 851.4, -2206.8], yard: true },
+    // The way in to it from the street.
+    { p: [842.3, -2204.3, 851.4, -2206.8, 850.3, -2196.5, 842.8, -2194.8], yard: true },
+  ],
+  islands: [
+    // The corner bed by the front windows.
+    { p: [776.4, -2226.6, 782.3, -2226.6, 780.1, -2224.5], top: 'bark' },
+    // The three-cornered bed in the plaza.
+    { p: [789.7, -2221.9, 792.5, -2224.4, 795.4, -2221.9] },
+    // The strip along the middle block.
+    { p: [808.8, -2226.1, 822.3, -2226, 822.3, -2224.9, 808.8, -2225], top: 'bark' },
+    // The one past its porch.
+    { p: [827.5, -2226, 837.8, -2225.9, 837.8, -2224.8, 827.5, -2224.9], top: 'bark' },
+  ],
+};
