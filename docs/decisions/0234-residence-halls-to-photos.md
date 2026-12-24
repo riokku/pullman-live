@@ -9,8 +9,8 @@ WSU's residence halls still had their first models: plain boxes with made-up win
 Each is rebuilt the way City Hall was (decision 0228): a script in `docs/painting/` using `shop_kit.py`, with its outline, roofs and ground from the lidar survey, its window bays from WSU's own floor plans, and the rest matched by eye to photos that are never copied.
 
 - **Regents Hall** (7,300 triangles, 213 KB, from 164 KB): two long wings on brown piers, bands of windows between smooth pale walls, the stacked decks round the corner, ramp towers, courtyard and links to Stearns Hall. The walks and beds round it are in `src/sites/campus-regents-hall.ts`.
-- **Global Scholars Hall** (8,832 triangles, 254 KB, from 132 KB): brick and grey-blue metal, the glass lounge over its porch, the terrace, and the courtyard's timber steps. OpenStreetMap's outline is 2 to 4 m off, so the walls follow the lidar. Its walks, drive and beds are in `src/sites/campus-global-scholars.ts`.
-- **Community and Duncan Dunn halls** (11,896 triangles, 329 KB, from 147 KB): two halls and two links round a court, with blind arches, cream cornices, porches and rooftop lanterns. The walks, ramps' paving, beds and lamps are in `src/sites/campus-community-duncan-dunn.ts`.
+- **Global Scholars Hall** (8,942 triangles, 257 KB, from 132 KB): brick and grey-blue metal, the glass lounge over its porch, the terrace, and the courtyard's timber steps. OpenStreetMap's outline is 2 to 4 m off, so the walls follow the lidar. Its walks, drive and beds are in `src/sites/campus-global-scholars.ts`.
+- **Community and Duncan Dunn halls** (12,048 triangles, 333 KB, from 147 KB): two halls and two links round a court, with blind arches, cream cornices, porches and rooftop lanterns. The walks, ramps' paving, beds and lamps are in `src/sites/campus-community-duncan-dunn.ts`.
 
 ## Compared side by side with photos
 
