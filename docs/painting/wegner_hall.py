@@ -29,14 +29,15 @@ GROUND, OUT_BLEND, OUT_GLB = sys.argv[sys.argv.index('--') + 1:][:3]
 K = Kit('wegner_hall', GROUND, (1196.63, 319.78), {
     'brick': ('brick', (0.62, 0.235, 0.125)),
     'grid': ('brick', (0.68, 0.31, 0.2)),
-    'stone': ('stone', (0.77, 0.73, 0.63)),
-    'cap': ('trim', (0.8, 0.77, 0.69)),
+    'stone': ('stone', (0.84, 0.77, 0.62)),
+    'cap': ('trim', (0.84, 0.8, 0.69)),
     'white': ('trim', (0.88, 0.89, 0.88)),
     'roof': ('flat_roof', (0.24, 0.28, 0.32)),
     'frame': ('trim', (0.16, 0.13, 0.11)),
     'soil': ('trim', (0.3, 0.2, 0.13)),
     'leaf': ('trim', (0.2, 0.34, 0.1)),
-    'sage': ('trim', (0.38, 0.45, 0.26)),
+    'sage': ('trim', (0.3, 0.42, 0.31)),
+    'lime': ('trim', (0.36, 0.47, 0.11)),
     'recess': ('trim', (0.1, 0.09, 0.08)),
     'slat': ('trim', (0.42, 0.42, 0.4)),
     'door': ('trim', (0.32, 0.3, 0.28)),
@@ -52,7 +53,7 @@ DOOR = 2.45                             # the front doors' step
 COURSE, TOP, WING = 3.75, 15.9, 15.0    # the stone course under the windows, the parapets
 FLOORS = ((4.0, 2.35), (7.55, 2.25), (11.1, 2.15))      # each floor's sills, and its windows' heights
 BAY = 2.55
-T0, T1 = 10.4, 14.75                    # the towers, from each end
+T0, T1 = 10.85, 14.95                   # the towers, from each end
 
 
 def pane(side, s, h, w, tall, out=0.0):
@@ -126,7 +127,7 @@ for cs, a, b in ((west, 0, T0), (east, W - T0, W)):
 
 def tower(c):
     """A doorway tower centred at c: brick, a rounded stone top with its carved drop, a slit of glass and the arched door."""
-    a, b, out, spring, crown = c - 2.17, c + 2.17, 0.75, 15.75, 17.0
+    a, b, out, spring, crown = c - 2.05, c + 2.05, 0.75, 15.8, 16.7
     t = B.side((a, -out), (b, -out), 'n')
     arc = [(i / 8, spring + (crown - spring) * math.sin(math.pi * i / 8) ** 0.8) for i in range(9)]
     t.wall(None, spring, 'brick')
@@ -142,8 +143,8 @@ def tower(c):
         t.band(DOOR - 0.6, 15.5, 0.2, 'brick', s - 0.55, s + 0.55, top=True, bottom=False)
     t.band(13.35, 13.62, 0.24, 'stone', 0, t.L, bottom=False)
     mid = t.L / 2
-    t.band(14.2, 17.15, 0.24, 'stone', mid - 0.42, mid + 0.42)          # the carved drop
-    t.band(14.55, 15.7, 0.34, 'cap', mid - 0.26, mid + 0.26)
+    t.band(14.1, 16.62, 0.24, 'stone', mid - 0.38, mid + 0.38)          # the carved drop
+    t.band(14.35, 15.5, 0.34, 'cap', mid - 0.24, mid + 0.24)
     t.quad(mid - 0.55, mid + 0.55, 7.55, 13.3, 0.04, 'frame')           # the slit of glass
     for i in range(3):
         t.quad(mid - 0.46, mid + 0.46, 7.65 + i * 1.88, 9.45 + i * 1.88, 0.07, K.lit())
@@ -173,9 +174,8 @@ tower((T0 + T1) / 2)
 tower(W - (T0 + T1) / 2)
 
 # ---- the planted terrace between the doors, behind its brick wall ---------------------------------------
-WALL, BED = -5.0, DOOR - 0.3
-K.box(B.ring(32.4, 37.4, -3.6, -0.7), None, DOOR - 0.02, 'stone')               # the east door's step
-K.box(B.ring(32.8, 37.0, -4.0, -3.6), None, DOOR - 0.17, 'stone')
+WALL, BED, END = -5.0, DOOR - 0.5, 40.8        # the 2024 photo shows the wall running on past the east door
+K.box(B.ring(32.6, END, -2.6, -0.02), None, DOOR - 0.02, 'stone')               # the east door's landing, reached from the east
 K.box(B.ring(5.0, 14.9, -2.6, -0.02), None, DOOR - 0.02, 'stone')               # the west door's landing
 n_steps = 8
 low = K.ground(*B.at(7.0, WALL - 0.3)) + 0.05
@@ -186,18 +186,18 @@ for u in (5.1, 8.5):
     K.bar((*B.at(u, WALL - 0.3), low + 0.95), (*B.at(u, -2.6), DOOR + 0.93), 0.07, 0.07, 'frame')
     for v, h in ((WALL - 0.25, low), (-2.6, DOOR)):
         B.post(u, v, 0.04, h, h + 0.93, 'frame', 4)
-for a, b, f in (((8.6, WALL), (32.4, WALL), 'n'), ((8.6, WALL), (8.6, -2.6), 'w'), ((32.4, WALL), (32.4, -0.8), 'e')):
+for a, b, f in (((8.6, WALL), (END, WALL), 'n'), ((8.6, WALL), (8.6, -2.6), 'w'), ((END, WALL), (END, -2.6), 'e')):
     t = B.side(a, b, f)
-    t.wall(None, BED + 0.42, 'brick')
-    coping(t, BED + 0.44, 'brick', deep=0.36, out=0.03, thick=0.1)
-B.side((8.6, WALL + 0.36), (32.4, WALL + 0.36), 's').wall(BED - 0.1, BED + 0.42, 'brick')
-B.side((32.04, WALL + 0.36), (32.04, -0.8), 'w').wall(BED - 0.1, BED + 0.42, 'brick')
-B.roof([(8.6, WALL), (32.4, WALL), (32.4, -0.02), (14.9, -0.02), (14.9, -2.6), (8.6, -2.6)], BED, 'soil')
-for i in range(17):                     # its shrubs
-    u = 10.0 + i * 1.3
-    v = -3.9 if u < 15.4 else -4.0 + 2.7 * K.rng.random()
-    r = 0.5 + 0.35 * K.rng.random()
-    K.ball(*B.at(u, v), BED + r * 0.6, r, ('leaf', 'leaf', 'sage')[i % 3], segs=6, rings=4, squash=0.85)
+    t.wall(None, BED + 0.35, 'brick')
+    coping(t, BED + 0.37, 'brick', deep=0.36, out=0.03, thick=0.1)
+B.side((8.6, WALL + 0.36), (END, WALL + 0.36), 's').wall(BED - 0.1, BED + 0.35, 'brick')
+B.roof([(8.6, WALL), (END, WALL), (END, -2.6), (32.6, -2.6), (32.6, -0.02), (14.9, -0.02), (14.9, -2.6), (8.6, -2.6)], BED, 'soil')
+for i in range(19):                     # its shrubs: low ones between the doors, tall ones before the east door
+    u = 10.0 + i * 1.62
+    tall = u > 28
+    v = -3.8 if u < 15.4 or tall else -4.0 + 2.7 * K.rng.random()
+    r = (0.85 if tall else 0.42) + 0.3 * K.rng.random()
+    K.ball(*B.at(u, v), BED + r * (0.8 if tall else 0.6), r, ('lime', 'sage', 'leaf')[i % 3], segs=6, rings=4, squash=1.05 if tall else 0.85)
 
 # The west side's tall bays (the postcard), and the same on the east side clear of the low wing.
 w = front['w']
