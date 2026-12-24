@@ -141,8 +141,10 @@ if (uNight > 0.01 && vWindowless < 0.5) {
     this.hemisphere.color.lerp(new THREE.Color('#dfe6ee'), clouded * day * 0.6);
     this.moon.intensity = 0.5 * this.night;
     this.clouds.update({ altitude, cloudiness: this.cloudiness, haze: this.haze, sky: this.sky }, this.sunDirection);
-    // The water mirrors this sky and sparkles in this sun.
-    setWaterLight(this.haze > 0.3 ? this.fog : this.sky, this.fog, this.sunDirection, this.sun.color, this.sun.intensity / 2.8);
+    // The water mirrors this sky and sparkles in this sun, or in the moon once that is the brighter.
+    const sunshine = this.sun.intensity / 2.8, moonshine = this.moon.intensity * (1 - clouded);
+    const byMoon = moonshine > sunshine;
+    setWaterLight(this.haze > 0.3 ? this.fog : this.sky, this.fog, byMoon ? this.moon.position : this.sunDirection, byMoon ? this.moon.color : this.sun.color, Math.max(sunshine, moonshine));
   }
 
   /** The time the sky is showing. */

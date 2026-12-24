@@ -2,9 +2,7 @@ import * as THREE from 'three';
 import type { FlatPoints, MapBuilding, MapData, MapRoad, MapWaterway } from './data';
 import { bareShrub } from './bareBranches';
 import { bareBranchesFor, bareCrowns, isBare } from './bareTrees';
-import { DETAIL_TIME } from './details';
 import { leafyBush, paintedSprays, withoutSprays } from './leafyCrowns';
-import { PALETTE } from './palette';
 import { seededRandom } from './random';
 import { densify } from './ribbons';
 import { SNOW_UNIFORM, type Season } from './seasons';
@@ -12,7 +10,7 @@ import { patchShader } from './shaderPatch';
 import { paintedFinish } from './storybook';
 import type { Terrain } from './terrain';
 import { inTileOrder } from './townTiles';
-import { WATER_LIGHT, WATER_LIGHT_GLSL } from './waterLight';
+import { WATER_SHARE, WaterSurface } from './waterSurface';
 import { SNOW_WHITE } from './winterPaving';
 
 /**
@@ -23,16 +21,6 @@ import { SNOW_WHITE } from './winterPaving';
  * (`ground.ts`). 1 unit = 1 m.
  */
 
-/** The water fills this share of the channel's width; the rest is muddy bank. */
-export const WATER_SHARE = 0.75;
-/** How far the water floats above the ground it follows (m); roads sit higher. */
-const WATER_LIFT = 0.12;
-/** Across a stream, from its left bank (-1) to its right (1): just the banks where the ground between them is lower, every quarter where it stands up through the water. */
-const BANKS = [-1, 1], QUARTERS = [-1, -0.5, 0, 0.5, 1];
-/** How far apart the water is checked against the ground along a stream, and laid where the ground stands up through it (m). */
-const HUMP_EVERY = 1;
-/** How fast the ripples drift downstream (m/s). */
-const FLOW_SPEED = 0.5;
 /** Willow brush is tried this often along each bank (m)... */
 const BRUSH_EVERY = 3.5;
 /** ...and kept at this share of the tries, so it grows in clumps with gaps. */
@@ -217,228 +205,6 @@ export function riverwalkBoulders(map: Pick<MapData, 'waterways' | 'roads' | 'bu
 export function evenlyThinned<T>(items: readonly T[], max: number): T[] {
   if (items.length <= max) return [...items];
   return items.filter((_, i) => Math.floor(((i + 1) * max) / items.length) > Math.floor((i * max) / items.length));
-}
-
-/** A line across a stream: its middle, how far (east, south) from there to its right bank, and how far downstream it is (m). */
-interface StreamRow { x: number; z: number; ax: number; az: number; along: number }
-
-/** The water's surface: a strip along each river and creek, and a flat sheet on each pond. */
-export class WaterSurface {
-  private readonly positions: number[] = [];
-  /** across the channel from its middle (m, + to the right looking downstream) and along it, downstream (m) */
-  private readonly flow: number[] = [];
-  /** half the water's width (m); 0 on ponds, which are still */
-  private readonly half: number[] = [];
-  private readonly indices: number[] = [];
-
-  constructor(private readonly terrain: Terrain) {}
-
-  /** A river or creek: a strip `width` wide following the ground, its ripples drifting the way the line runs. */
-  addStream(points: FlatPoints, width: number): void {
-    const line = densify(points, this.terrain.step / 2);
-    const n = line.length / 2;
-    if (n < 2) return;
-    const half = width / 2;
-    const rows: StreamRow[] = [];
-    let along = 0;
-    for (let i = 0; i < n; i++) {
-      const x = line[i * 2], z = line[i * 2 + 1];
-      if (i > 0) along += Math.hypot(x - line[i * 2 - 2], z - line[i * 2 - 1]);
-      const p = Math.max(i - 1, 0) * 2, q = Math.min(i + 1, n - 1) * 2;
-      let dx = line[q] - line[p], dz = line[q + 1] - line[p + 1];
-      const len = Math.hypot(dx, dz) || 1;
-      dx /= len; dz /= len;
-      rows.push({ x, z, ax: -dz * half, az: dx * half, along });
-    }
-    let last: { across: readonly number[]; first: number } | null = null;
-    for (let i = 0; i < n - 1; i++) {
-      const pieces = this.piecesBetween(rows[i], rows[i + 1]);
-      const across = pieces.length > 2 ? QUARTERS : BANKS;
-      for (let j = 0; j < pieces.length - 1; j++) {
-        // Pieces alike share the row between them, so the water runs on smoothly.
-        const a: number = last?.across === across ? last.first : this.addRow(pieces[j], half, across);
-        const b = this.addRow(pieces[j + 1], half, across);
-        for (let k = 0; k < across.length - 1; k++) this.indices.push(a + k, a + k + 1, b + k, a + k + 1, b + k + 1, b + k);
-        last = { across, first: b };
-      }
-    }
-  }
-
-  /** The rows to lay from one to the next: just those two, or many close together where the ground between them stands up through the water. */
-  private piecesBetween(from: StreamRow, to: StreamRow): StreamRow[] {
-    const pieces = Math.max(3, Math.ceil((to.along - from.along) / HUMP_EVERY));
-    const between = Array.from({ length: pieces + 1 }, (_, i): StreamRow => {
-      const t = i / pieces, mix = (key: keyof StreamRow) => from[key] + (to[key] - from[key]) * t;
-      return { x: mix('x'), z: mix('z'), ax: mix('ax'), az: mix('az'), along: mix('along') };
-    });
-    const bank = (r: StreamRow, side: number) => this.terrain.heightAt(r.x + r.ax * side, r.z + r.az * side);
-    const start = [bank(from, -1), bank(from, 1)], end = [bank(to, -1), bank(to, 1)];
-    const humped = between.some((r, i) => QUARTERS.some((side) => {
-      const t = i / pieces, left = start[0] + (end[0] - start[0]) * t, right = start[1] + (end[1] - start[1]) * t;
-      return bank(r, side) > left + ((right - left) * (side + 1)) / 2 + WATER_LIFT;
-    }));
-    return humped ? between : [from, to];
-  }
-
-  /** A row of points across a stream, never under the ground. Gives the number of its first. */
-  private addRow({ x, z, ax, az, along }: StreamRow, half: number, across: readonly number[]): number {
-    const first = this.positions.length / 3;
-    const left = this.terrain.heightAt(x - ax, z - az), right = this.terrain.heightAt(x + ax, z + az);
-    for (const t of across) {
-      const vx = x + ax * t, vz = z + az * t;
-      // Over a hump it keeps twice as clear, as the ground can also peak between these points.
-      const clear = Math.abs(t) < 1 ? this.terrain.heightAt(vx, vz) + WATER_LIFT * 2 : 0;
-      this.positions.push(vx, Math.max(clear, left + ((right - left) * (t + 1)) / 2 + WATER_LIFT), vz);
-      this.flow.push(half * t, along);
-      this.half.push(half);
-    }
-    return first;
-  }
-
-  /** A pond: a level sheet over its outline. */
-  addPond(outline: FlatPoints): void {
-    const ring: THREE.Vector2[] = [];
-    for (let i = 0; i < outline.length; i += 2) ring.push(new THREE.Vector2(outline[i], outline[i + 1]));
-    if (ring.length > 2 && ring[0].equals(ring[ring.length - 1])) ring.pop();
-    if (ring.length < 3) return;
-    const level = pondLevel(ring.map((v) => this.terrain.heightAt(v.x, v.y))) + WATER_LIFT;
-    const start = this.positions.length / 3;
-    for (const v of ring) {
-      this.positions.push(v.x, level, v.y);
-      this.flow.push(0, 0);
-      this.half.push(0);
-    }
-    for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(ring, [])) this.indices.push(start + a, start + c, start + b);
-  }
-
-  build(): THREE.Mesh {
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
-    geometry.setAttribute('aFlow', new THREE.Float32BufferAttribute(this.flow, 2));
-    geometry.setAttribute('aHalf', new THREE.Float32BufferAttribute(this.half, 1));
-    geometry.setIndex(this.indices);
-    geometry.computeVertexNormals();
-    const mesh = new THREE.Mesh(geometry, waterMaterial());
-    mesh.name = 'water';
-    mesh.renderOrder = 1;
-    return mesh;
-  }
-}
-
-/**
- * How high a pond's water stands, from the ground's height round its edge:
- * a little above the lowest of them, so the water meets the low shore
- * without floating over it.
- */
-export function pondLevel(edgeHeights: readonly number[]): number {
-  const sorted = [...edgeHeights].sort((a, b) => a - b);
-  return sorted[Math.floor((sorted.length - 1) * 0.15)];
-}
-
-function waterMaterial(): THREE.MeshLambertMaterial {
-  const material = new THREE.MeshLambertMaterial({
-    side: THREE.DoubleSide,
-    transparent: true,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
-  });
-  const colour = (c: string) => ({ value: new THREE.Color(c) });
-  const uniforms = {
-    uDetailTime: DETAIL_TIME, uSnow: SNOW_UNIFORM, uFlowSpeed: { value: FLOW_SPEED },
-    uDeep: colour(PALETTE.waterDeep), uShallow: colour(PALETTE.waterShallow),
-    uIce: colour('#d3dde2'), uIceDeep: colour('#8697a0'),
-  };
-  patchShader(material, 'water', (shader) => {
-    Object.assign(shader.uniforms, uniforms, WATER_LIGHT);
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>
-attribute vec2 aFlow;
-attribute float aHalf;
-varying vec2 vFlow;
-varying float vHalf;
-varying vec3 vWaterWorld;`)
-      .replace('#include <project_vertex>', `#include <project_vertex>
-vFlow = aFlow;
-vHalf = aHalf;
-vWaterWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>
-varying vec2 vFlow;
-varying float vHalf;
-varying vec3 vWaterWorld;
-${WATER_LIGHT_GLSL}
-uniform float uDetailTime;
-uniform float uSnow;
-uniform float uFlowSpeed;
-uniform vec3 uDeep;
-uniform vec3 uShallow;
-uniform vec3 uIce;
-uniform vec3 uIceDeep;
-float waterHash(vec2 p) {
-  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-  p3 += dot(p3, p3.yzx + 33.33);
-  return fract((p3.x + p3.y) * p3.z);
-}
-float waterNoise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(waterHash(i), waterHash(i + vec2(1.0, 0.0)), f.x),
-             mix(waterHash(i + vec2(0.0, 1.0)), waterHash(i + vec2(1.0, 1.0)), f.x), f.y);
-}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-vec3 waterSheenAdd = vec3(0.0);
-{
-  vec2 vWaterXZ = vWaterWorld.xz;
-  // 0 at the bank, 1 mid-stream (ponds are all "mid-stream").
-  float middle = vHalf > 0.0 ? clamp(1.0 - abs(vFlow.x) / vHalf, 0.0, 1.0) : 1.0;
-  float t = uDetailTime;
-  vec3 c = mix(uShallow, uDeep, smoothstep(0.05, 0.8, middle));
-  // Painted strokes drifting downstream, long along the flow; still ponds just shimmer.
-  bool stream = vHalf > 0.0;
-  vec2 q = stream ? vec2(vFlow.x, vFlow.y - t * uFlowSpeed) : vWaterXZ + vec2(t * 0.16, -t * 0.1);
-  // Fine detail fades out when zoomed far out, where it would only flicker.
-  float near = 1.0 - smoothstep(0.35, 1.2, fwidth(vWaterXZ.x) + fwidth(vWaterXZ.y));
-  // Broad strokes of lighter and darker water...
-  float body = waterNoise(stream ? vec2(q.x * 0.9, q.y * 0.12) : q * 0.12);
-  c *= 0.9 + 0.2 * body;
-  // ...and light dabs of reflected sky on the ripples.
-  float dab = waterNoise(stream ? vec2(q.x * 2.4, q.y * 0.42) : q * vec2(0.55, 0.9)) * 0.7 + waterNoise(stream ? vec2(q.x * 5.0, q.y * 0.9) + 4.1 : q * 1.7 + 4.1) * 0.3;
-  vec3 sky = vec3(0.74, 0.84, 0.82);
-  c = mix(c, sky, smoothstep(0.6, 0.82, dab) * (0.3 + 0.35 * near));
-  // A light line where the water meets its bank: edges catch the light.
-  if (stream) {
-    float rim = smoothstep(0.06, 0.14, middle) * (1.0 - smoothstep(0.16, 0.3, middle));
-    c = mix(c, vec3(0.86, 0.9, 0.82), rim * 0.5);
-  }
-  // Ripples drift downstream on a river (the way 'along' grows, worked out
-  // from how it changes across the screen) and wander slowly on a pond.
-  vec2 drift = vec2(t * 0.08, -t * 0.05);
-  if (stream) {
-    vec2 dx = dFdx(vWaterXZ), dy = dFdy(vWaterXZ);
-    float ax = dFdx(vFlow.y), ay = dFdy(vFlow.y);
-    float det = dx.x * dy.y - dx.y * dy.x;
-    vec2 down = abs(det) > 1e-10 ? vec2(ax * dy.y - dx.y * ay, dx.x * ay - ax * dy.x) / det : vec2(1.0, 0.0);
-    drift = -normalize(down + 1e-6) * t * uFlowSpeed * 0.32;
-  }
-  vec3 rippled = waterRipple(vWaterXZ, drift, stream ? 0.5 : 0.3, 1.0 - near);
-  // The sky mirrored across the water, darker near the banks where the brush and bank would show.
-  float edgeShade = stream ? (1.0 - smoothstep(0.1, 0.6, middle)) * 0.4 : 0.0;
-  vec4 sheen = waterSheen(normalize(vWaterWorld - cameraPosition), rippled, 0.85, edgeShade);
-  c *= mix(sheen.a, 1.0, uSnow);
-  waterSheenAdd = sheen.rgb * (1.0 - uSnow * 0.85);
-  // Iced over at the edges in snowy weather.
-  c = mix(c, mix(uIce, uIceDeep, smoothstep(0.25, 0.95, middle)), uSnow * 0.9);
-  diffuseColor.rgb = c;
-  // Soft edges, so the water meets its muddy bank gently.
-  diffuseColor.a = smoothstep(0.0, 0.3, middle);
-}`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-totalEmissiveRadiance += waterSheenAdd;`);
-  });
-  return material;
 }
 
 /**
@@ -652,7 +418,7 @@ export function buildWaterways(map: MapData, terrain: Terrain, maxBrush: number,
   const farBare = farBareBrush();
   const group = new THREE.Group();
   group.name = 'waterways';
-  group.add(surface.build(), brush, ...boulders);
+  group.add(surface.build(foliage === 1), brush, ...boulders);
   return {
     group,
     brush: {
