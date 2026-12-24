@@ -10,6 +10,8 @@ import { box, paintedLight } from './vehicleKit';
  * - a railing stands on y = 0, about 1.1 m tall, centred across x;
  * - a deck's top is at y = 0, 1 m across (stretched to the bridge's width) and reaching down;
  * - an end block and a pier hang down from y = 0 by 1 m (stretched to reach the ground), 1 m across;
+ * - a street bridge's walk and its kerb have their tops at y = 0, the kerb's face at x = 0;
+ * - a lantern pillar stands on y = 0, centred;
  * - a step's tread is at y = 0, 1 m across and 1 m along +z, hanging down 1 m (stretched to the ground).
  *
  * Each corner carries its colour with the painted light (warm on top, cool underneath).
@@ -25,6 +27,10 @@ export function buildBridgePieces(): BridgePieces {
     walk_rail: walkRail(),
     walk_deck: walkDeck(),
     step: step(),
+    side_walk: sideWalk(),
+    kerb: kerb(),
+    balustrade: balustrade(),
+    pillar: pillar(),
   };
 }
 
@@ -38,6 +44,14 @@ const BEAM = '#4e5560';
 const SLATE_STEEL = '#5a6470';
 const WALK = '#cfc6b4';
 const WALK_JOINT = '#b3aa98';
+/** The Kamiaken Street bridge's cast concrete, weathered since 1930. */
+const OLD_CONCRETE = '#c3b8a2';
+const OLD_CAP = '#d8cdb6';
+const OLD_SHADOW = '#a0968a';
+const IRON = '#2c2f33';
+/** A street bridge's walks, the grey of the town's sidewalks. */
+const SLAB = '#cdc8be';
+const SLAB_JOINT = '#aca69b';
 
 /** Along the length of a 3 m part, where its posts stand: two, evenly, so joins never double up. */
 const POSTS = [PIECE_LENGTH / 4, (PIECE_LENGTH * 3) / 4];
@@ -111,6 +125,89 @@ function walkDeck(): THREE.BufferGeometry {
   part.add(box(1.002, 0.02, 0.05, 0, -0.02, 0.025), WALK_JOINT);
   part.add(box(0.8, 0.46, PIECE_LENGTH, 0, -0.7, mid), CONCRETE_SHADOW);
   return part.finish(-0.7, 0);
+}
+
+/** The walk on a street bridge's deck: a raised slab, scored across. */
+function sideWalk(): THREE.BufferGeometry {
+  const part = new Part();
+  part.add(box(1, 0.3, PIECE_LENGTH, 0, -0.3, PIECE_LENGTH / 2), SLAB);
+  // A joint across each part and one down the middle: big slabs, like the sidewalks leading onto it.
+  part.add(box(1, 0.006, 0.035, 0, 0, 0.02), SLAB_JOINT);
+  part.add(box(0.012, 0.006, PIECE_LENGTH, 0, 0, PIECE_LENGTH / 2), SLAB_JOINT);
+  return part.finish(-0.3, 0);
+}
+
+/** The kerb between a bridge's street and its walk. */
+function kerb(): THREE.BufferGeometry {
+  const part = new Part();
+  part.add(box(0.2, 0.32, PIECE_LENGTH, 0, -0.3, PIECE_LENGTH / 2), CONCRETE_CAP);
+  return part.finish(-0.3, 0.02);
+}
+
+/** How many arched openings a 3 m length of balustrade has: one every 60 cm or so, counted against the building in photos from 1936 and 2018. */
+const ARCHES = 5;
+
+/** The Kamiaken Street bridge's railing: a cast-concrete wall pierced by a row of small arches, under a heavy rounded coping. */
+function balustrade(): THREE.BufferGeometry {
+  const part = new Part();
+  const mid = PIECE_LENGTH / 2, bottom = 0.14, top = 0.82, thick = 0.2;
+  part.add(box(0.4, bottom, PIECE_LENGTH, 0, 0, mid), OLD_SHADOW);
+  const wall = new THREE.Shape([[0, bottom], [PIECE_LENGTH, bottom], [PIECE_LENGTH, top], [0, top]].map(([z, y]) => new THREE.Vector2(z, y)));
+  const half = 0.15, sill = 0.22, springing = 0.57;
+  for (let k = 0; k < ARCHES; k++) {
+    const z = (PIECE_LENGTH * (k + 0.5)) / ARCHES;
+    const arch = new THREE.Path();
+    arch.moveTo(z - half, sill);
+    arch.lineTo(z - half, springing);
+    for (let s = 1; s <= 4; s++) arch.lineTo(z - Math.cos((s / 4) * Math.PI) * half, springing + Math.sin((s / 4) * Math.PI) * half);
+    arch.lineTo(z + half, sill);
+    wall.holes.push(arch);
+  }
+  part.add(new THREE.ExtrudeGeometry(wall, { depth: thick, bevelEnabled: false }).translate(0, 0, -thick / 2).rotateY(-Math.PI / 2), OLD_CONCRETE);
+  // The coping's outline across: upright sides, then rounded over the top.
+  const coping = new THREE.Shape([[-0.21, top], [0.21, top], [0.21, 0.95], [0.14, 1.05], [0, 1.09], [-0.14, 1.05], [-0.21, 0.95]].map(([x, y]) => new THREE.Vector2(x, y)));
+  part.add(new THREE.ExtrudeGeometry(coping, { depth: PIECE_LENGTH, bevelEnabled: false }), OLD_CAP);
+  return part.finish(0, 1.1);
+}
+
+/** The middle of a pillar's lantern, above the walk (metres). */
+export const LANTERN_HEIGHT = 3.66;
+
+/** The pillar at each end of the Kamiaken Street bridge's balustrades: a panelled pedestal, a square tapering post, and an iron lantern. */
+function pillar(): THREE.BufferGeometry {
+  const part = new Part();
+  part.add(box(0.94, 0.16, 1.3, 0, 0, 0), OLD_SHADOW);
+  part.add(box(0.8, 0.8, 1.14, 0, 0.16, 0), OLD_CONCRETE);
+  // A sunk panel on each long face, drawn as a dark line round a raised middle.
+  part.add(box(0.83, 0.5, 0.66, 0, 0.3, 0), OLD_SHADOW);
+  part.add(box(0.86, 0.38, 0.54, 0, 0.36, 0), OLD_CONCRETE);
+  part.add(box(0.96, 0.2, 1.32, 0, 0.94, 0), OLD_CAP);
+  part.add(box(0.62, 0.1, 0.62, 0, 1.14, 0), OLD_CONCRETE);
+  part.add(square(0.24, 0.27, 0.1, 1.24), OLD_CONCRETE);
+  part.add(square(0.19, 0.235, 1.2, 1.34), OLD_CONCRETE);
+  part.add(square(0.155, 0.17, 0.52, 2.54), OLD_CONCRETE);
+  part.add(box(0.36, 0.08, 0.36, 0, 3.06, 0), OLD_CONCRETE);
+  part.add(box(0.46, 0.1, 0.46, 0, 3.14, 0), OLD_CAP);
+  // The lantern: six bars leaning out from a small foot to a wide pointed roof.
+  part.add(new THREE.CylinderGeometry(0.17, 0.12, 0.1, 6).translate(0, 3.29, 0), IRON);
+  for (let k = 0; k < 6; k++) {
+    const turn = (k / 6) * Math.PI * 2;
+    part.add(box(0.03, 0.58, 0.03, 0, 0, 0).rotateX(0.17).translate(0, 3.34, 0.17).rotateY(turn), IRON);
+  }
+  part.add(new THREE.CylinderGeometry(0.33, 0.35, 0.05, 6).translate(0, 3.94, 0), IRON);
+  part.add(new THREE.CylinderGeometry(0.09, 0.33, 0.17, 6).translate(0, 4.05, 0), IRON);
+  part.add(new THREE.ConeGeometry(0.06, 0.26, 6).translate(0, 4.25, 0), IRON);
+  return part.finish(-0.6, 3.4);
+}
+
+/** The glass inside a pillar's lantern, as its own shape so it can glow after dark. */
+export function lanternGlass(): THREE.BufferGeometry {
+  return new THREE.CylinderGeometry(0.255, 0.155, 0.58, 6).translate(0, 3.63, 0);
+}
+
+/** An upright square post, narrowing from `bottom` to `top` (half its width), `tall` metres from height `y`. */
+function square(top: number, bottom: number, tall: number, y: number): THREE.BufferGeometry {
+  return new THREE.CylinderGeometry(top * Math.SQRT2, bottom * Math.SQRT2, tall, 4).rotateY(Math.PI / 4).translate(0, y + tall / 2, 0);
 }
 
 /** One step of an overpass's stairs: a solid concrete block with a lighter tread on top. */
