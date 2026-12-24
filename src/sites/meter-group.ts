@@ -6,7 +6,7 @@ export const site: SiteFix = {
   bare: true,
   paved: [
     // The plaza at the front doors.
-    { p: [780.5, -2224.4, 783, -2226.7, 800.5, -2226.5, 796.8, -2224, 798.5, -2220.9, 778.2, -2221.1], m: 'c', yard: true },
+    { p: [780.5, -2224.4, 783, -2226.7, 784.8, -2226.7, 784.8, -2229, 790.9, -2229, 791, -2226.6, 800.5, -2226.5, 796.8, -2224, 798.5, -2220.9, 778.2, -2221.1], m: 'c', yard: true },
     // The way in from the street.
     { p: [786, -2199.2, 793.3, -2199.2, 793.3, -2191.5, 786, -2191.5], yard: true },
     // The walks to the doors on the south side.
@@ -31,5 +31,11 @@ export const site: SiteFix = {
     { p: [808.8, -2226.1, 822.3, -2226, 822.3, -2224.9, 808.8, -2225], top: 'bark' },
     // The one past its porch.
     { p: [827.5, -2226, 837.8, -2225.9, 837.8, -2224.8, 827.5, -2224.9], top: 'bark' },
+  ],
+  aisles: [
+    // The lot in front of the plaza.
+    { p: [788.1, -2199.5, 788.1, -2220.5], w: 11 },
+    // The lot in front of the middle block.
+    { p: [808, -2214.2, 844, -2214.2], w: 10 },
   ],
 };
