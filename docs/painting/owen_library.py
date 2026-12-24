@@ -35,7 +35,7 @@ K = Kit('owen_library', GROUND, (883.61, 232.97), {
     'recess': ('trim', (0.1, 0.09, 0.08)),
     'slat': ('trim', (0.5, 0.52, 0.52)),
     'grass': ('trim', (0.3, 0.42, 0.13)),
-    'glass': ('glass', (0.1, 0.14, 0.15)),
+    'glass': ('glass', (0.1, 0.155, 0.18)),
     'glass_dark': ('glass', (0.05, 0.075, 0.08)),
     'lamp': ('lamp', (1.0, 0.86, 0.58)),
 }, seed=57, seams=('ribbed',), high=14.0, low=0.7)

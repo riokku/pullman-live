@@ -19,5 +19,5 @@ They use the shared `science_kit.py`. The Veterinary Teaching Hospital was alrea
 
 - Guesses, where no photo was found: Johnson Tower's west side and the hall's doors; Bustad Hall's north door, and its east arm's and south range's windows; McCoy Hall's sides away from the front door; the research building's east end.
 - Heights are read from photos and the aerial view's lean, so they may be a metre or two out.
-- Owen Science Library, Wegner Hall, the Biotechnology / Life Sciences building and the Animal Disease Biotechnology Facility are still early models that don't match their photos: they come next.
+- Owen Science Library, Wegner Hall, the Biotechnology / Life Sciences building and the Animal Disease Biotechnology Facility are still early models that don't match their photos: decision 0239 remakes them.
 - The four models together are 36 KB smaller than the ones they replace.
