@@ -95,6 +95,7 @@ import { clearSpaces, PARKED_LENGTH, PARKED_WIDTH, parkCars, ParkedCars, parking
 import { carFinish, loadTrafficLooks } from './trafficCars';
 import { Birds, DETAIL_TIME } from './details';
 import { buildWaterways } from './water';
+import { setMirroredBank } from './waterPaint';
 import { clearOfCircles, HouseFlowers } from './houseFlowers';
 import { HouseTrimLayer } from './houseTrim';
 import { buildRailings } from './railings';
@@ -118,7 +119,7 @@ import { buildCampusGrounds, campusCircles, campusGlobes, campusTrees, campusWal
 import { buildCampusPaving, onCampusPaving, pathsOffPaving } from './campusPaving';
 import { addSiteFixes, buildSiteFixes, bushesOffSpaces, campusPlaces, dropFalseTrees, lawnPaint, plantedIslands, siteAisles, siteCurbLines, SITE_FIXES, siteIslands, treesOffNewRoofs, treesOntoIslands } from './siteFixes';
 import { buildBedGrass, plantLotBeds } from './lotBeds';
-import { buildParks, clearOfParks, fixParks, levelParkPonds, parkCircles, parkFloodlights, PARKS, realPieces, trunkClearOfParks } from './parks';
+import { buildParks, clearOfParks, fixParks, levelPonds, parkCircles, parkFloodlights, PARKS, realPieces, trunkClearOfParks } from './parks';
 import { busRouteFrom, onBusRoute } from './drive/busRun';
 import { DriveMode } from './drive/driveMode';
 import { surfaceFor } from './drive/roadSurface';
@@ -194,7 +195,7 @@ async function start(): Promise<void> {
 
   // Build the streets' embankments back up at each end of every bridge, before anything is placed on the ground.
   levelBridgeApproaches(map.roads, terrain);
-  levelParkPonds(map, terrain);
+  levelPonds(map, terrain);
 
   say('Laying out streets and parks…');
   await nextFrame();
@@ -333,6 +334,7 @@ async function start(): Promise<void> {
   seasons.watch(setWheatSeason);
   // The outdoor pools are covered outside summer.
   seasons.watch(setPoolSeason);
+  seasons.watch(setMirroredBank);
   seasons.watch(setFountainSeason);
   // The grass painted with patches, brush strokes, clover and a few flowers (registered after the seasons, so their colours go on top).
   const setGrassFlowers = paintGrass(terrainMesh.material as THREE.MeshLambertMaterial);

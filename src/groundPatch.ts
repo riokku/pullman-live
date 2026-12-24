@@ -12,13 +12,16 @@ export interface GroundPatch {
 
 type Point = [number, number];
 
+/** Ground measured on a grid of squares: the terrain, or a level sheet of water. */
+export type GridGround = Pick<Terrain, 'minX' | 'minZ' | 'step' | 'heightAt'>;
+
 /**
  * An outline (a closed ring, as the map stores areas) laid on the ground, cut along the ground's
  * own triangles so every piece lies exactly on one of them: no ground pokes through it, however
  * the land folds, and it doesn't float. Used for the sports fields; anything flat on the ground
  * with crisp edges can use it.
  */
-export function groundPatch(terrain: Terrain, ring: FlatPoints): GroundPatch {
+export function groundPatch(terrain: GridGround, ring: FlatPoints): GroundPatch {
   const outline = ringPoints(ring);
   const patch: GroundPatch = { xs: [], ys: [], zs: [], triangles: [] };
   if (outline.length < 3) return patch;
@@ -82,7 +85,7 @@ export function clipToTriangle(outline: readonly Point[], triangle: readonly Poi
 const STRAY = 0.01;
 
 /** Lays a piece on the ground. False, and nothing laid, if its triangles don't cover just its own shape. */
-function addPiece(patch: GroundPatch, terrain: Terrain, piece: Point[]): boolean {
+function addPiece(patch: GroundPatch, terrain: GridGround, piece: Point[]): boolean {
   if (piece.length < 3) return true;
   const triangles = THREE.ShapeUtils.triangulateShape(piece.map(([x, z]) => new THREE.Vector2(x, z)), []);
   const covered = triangles.reduce((sum, corners) => sum + size(corners.map((i) => piece[i])), 0);
