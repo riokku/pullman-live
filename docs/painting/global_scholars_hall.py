@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from shop_kit import *
 
 MATS = {
-    'wall': ('brick', rgb(176, 104, 90)),
+    'wall': ('brick', rgb(172, 128, 114)),
     'blue': ('siding', rgb(126, 140, 154)),        # the ribbed metal of the top floor and the base band
     'panel_blue': ('trim', rgb(104, 114, 128)),
     'tan': ('siding', rgb(168, 160, 150)),        # the courtyard's ribbed metal

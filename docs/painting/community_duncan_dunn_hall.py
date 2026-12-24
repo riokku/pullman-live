@@ -31,8 +31,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from shop_kit import *
 
 MATS = {
-    'wall': ('brick', rgb(178, 114, 102)),
-    'arch': ('trim', rgb(150, 86, 78)),           # the blind arches' brick, laid the other way
+    'wall': ('brick', rgb(168, 146, 142)),
+    'arch': ('trim', rgb(142, 92, 86)),           # the blind arches' brick, laid the other way
     'stone': ('trim', rgb(214, 204, 186)),
     'cream': ('trim', rgb(238, 230, 206)),
     'shade': ('trim', rgb(186, 174, 148)),        # the shadow lines under the cornices
@@ -42,14 +42,14 @@ MATS = {
     'glass_dark': ('glass', rgb(46, 62, 74)),
     'door': ('trim', rgb(240, 238, 230)),
     'panel': ('trim', rgb(214, 210, 198)),
-    'steps': ('brick', rgb(140, 72, 60)),
+    'steps': ('brick', rgb(138, 104, 96)),
     'concrete': ('trim', rgb(190, 186, 176)),
     'rail': ('iron', rgb(240, 240, 236)),
     'pipe': ('iron', rgb(52, 52, 54)),
     'dark_rail': ('iron', rgb(44, 58, 54)),
     'canvas': ('siding', rgb(136, 96, 70)),       # the brown umbrellas
     'timber': ('wood', rgb(176, 122, 74)),
-    'line': ('trim', rgb(120, 62, 56)),          # the grooves in the links' ground floor
+    'line': ('trim', rgb(112, 68, 64)),          # the grooves in the links' ground floor
     'name': ('trim', rgb(44, 42, 40)),
     'lawn': ('trim', rgb(126, 156, 74)),
     'soil': ('trim', rgb(96, 68, 52)),

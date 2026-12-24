@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from shop_kit import *
 
 MATS = {
-    'wall': ('flat_roof', rgb(255, 250, 244)),
+    'wall': ('flat_roof', rgb(247, 255, 250)),
     'brown': ('flat_roof', rgb(126, 100, 86)),          # the piers and the corner's end walls
     'under': ('flat_roof', rgb(104, 86, 78)),          # the undersides, and what stands below them
     'soffit': ('flat_roof', rgb(204, 188, 170)),
