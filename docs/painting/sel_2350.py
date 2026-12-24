@@ -38,6 +38,7 @@ MATS = {
     'fence': ('iron', rgb(150, 156, 158)),
     'crate': ('wood', rgb(176, 138, 92)),
     'concrete': ('trim', rgb(196, 191, 180)),
+    'sky': ('trim', rgb(200, 214, 220)),
     'light': ('lamp', rgb(255, 238, 200)),
     'glass': ('glass', rgb(78, 108, 124)),
     'glass_dark': ('glass', rgb(40, 54, 64)),
