@@ -31,8 +31,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from shop_kit import *
 
 MATS = {
-    'wall': ('brick', rgb(168, 146, 142)),
-    'arch': ('trim', rgb(142, 92, 86)),           # the blind arches' brick, laid the other way
+    'wall': ('brick', rgb(174, 138, 134)),
+    'arch': ('trim', rgb(126, 98, 94)),           # the blind arches' brick, laid the other way
     'stone': ('trim', rgb(214, 204, 186)),
     'cream': ('trim', rgb(238, 230, 206)),
     'shade': ('trim', rgb(186, 174, 148)),        # the shadow lines under the cornices
