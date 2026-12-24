@@ -3,6 +3,8 @@ import type { SiteFix } from '../siteFixes';
 /** The Residence Inn on North Fairway Road: its lots and drives, the drop-off under the canopy, the walks to its three doors, the patio, and the lawns and beds between. */
 export const site: SiteFix = {
   name: 'Residence Inn',
+  // The survey's bushes on the paving are the pool shelters, bins and parked things.
+  bare: true,
   paved: [
     // The lots and drives all round the hotel, with the double row it shares with the Courtyard.
     { p: [1989.5, -953.5, 1998, -951.8, 2038, -930, 2044, -932, 2045.5, -925, 2043.5, -916.5, 2045, -911, 2051, -906.5, 2056, -904, 2051.5, -895.5, 2048, -899.5, 2045, -901.8, 2039, -902.3, 2034.2, -898.5, 2026.5, -888.3, 2021.4, -881, 2016.2, -873.8, 2014.1, -869.7, 2009, -859.3, 2003.3, -854.2, 1996.6, -850, 1994.5, -845.5, 1999.5, -843.2, 1991.3, -827.6, 1985.8, -829.5, 1982.1, -824.4, 1977.5, -822.6, 1955.5, -816.9, 1948.6, -816.2, 1944.5, -817.3, 1928.9, -825.3, 1918.4, -830.8, 1914.7, -836.3, 1914.9, -843.7, 1917.5, -846.2, 1921.1, -853.7, 1913.8, -857.9, 1924.3, -878.5, 1942.7, -910.6, 1945, -916.5, 1954, -931.5, 1959, -929.2, 1961.5, -935, 1965, -940, 1971, -944, 1979.5, -947.5, 1985, -957] },
