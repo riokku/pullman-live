@@ -71,8 +71,8 @@ for f in 'ew':
 tower['n'].quad(11.1, 11.75, 6.2, TOP - 0.9, 0.06, 'glass')      # the slit of glass beside the shaft
 for i in range(6):
     tower['n'].quad(11.1, 11.75, 8.6 + i * FLOOR, 8.95 + i * FLOOR, 0.09, 'panel')
-for f, a, b in (('n', 0, 11.75), ('w', 0, D)):                   # the pale ground storey on the sides the mall sees
-    tower[f].band(6.0, 6.45, 0.25, 'concrete', a, b)
+for f, a, b in (('n', 0, 11.75), ('w', 0, D)):                   # a stone course under the strips
+    tower[f].band(4.65, 5.05, 0.25, 'concrete', a, b)
 tower['s'].foot(0.7, 0.12, 'concrete')
 
 # ---- the stair shaft -----------------------------------------------------------------------------
@@ -88,6 +88,7 @@ for a, b, f in (((3.4, 9.6), (3.4, 21.5), 'w'), ((11.4, 9.6), (11.4, 21.5), 'e')
     s.wall(TOP - 0.4, TOP + 1.0, 'unit')
     t = B.side(a, b, {'w': 'e', 'e': 'w', 's': 'n'}[f])
     t.wall(TOP - 0.4, TOP + 1.0, 'unit', out=0.2)
+    t.band(TOP + 0.9, TOP + 1.05, 0.3, 'cap')
     s.band(TOP + 0.9, TOP + 1.05, 0.12, 'cap')
 B.unit(7.4, 15.3, 3.0, 5.4, TOP - 0.5, TOP + 1.5, 'unit', 'recess')
 for v in (13.7, 15.3, 16.9):
