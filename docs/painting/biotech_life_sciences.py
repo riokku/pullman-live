@@ -2,17 +2,17 @@
 # shape, painted in the storybook style.
 #
 # Its shape is OpenStreetMap's outline, on the lidar survey's ground. Its look is from WSU's photos: the College of
-# Veterinary Medicine's of the whole south side and from the south-west (2024), and one of the glass hall's north end
-# (2010). The aerial view gives the roofs:
+# Veterinary Medicine's of the whole south side (about 2012) and from the south-west (2024), one of the glass hall's
+# north end (2010), and the architects' of the hall from the south-west and north-east (2021), beside Plant Sciences. The aerial view gives the roofs:
 #   - orange brick with six bays of windows on four floors, each bay two strips of glass behind pale sunshades with a
 #     grey metal panel between; the east end's lower floors stand forward in a brick box;
 #   - the west end in a pale concrete frame: open balconies on the corner, glass behind hanging grey mesh screens;
 #   - a dark ribbed screen round the plant on the roof, with crossed braces, an open well of machinery and fans;
-#   - the glass hall at the east end: glazed rooms held up over the entrances, a terrace, and a wide, thin roof
-#     on tall round columns.
+#   - the glass hall at the east end: glazed stairs beside the brick, glazed rooms held up over the entrances, a
+#     terrace, and a wide, thin roof on tall round columns.
 #
-# Estimates: the main block's north side, the hall's east side, and the heights, read from the south photo by the
-# length of the wall.
+# Estimates: the main block's north side, the hall's east side, and the heights, worked out from the photos by finding
+# where each was taken from.
 #
 # usage: blender -b --python-exit-code 1 -P biotech_life_sciences.py -- <ground.json> <out.blend> <out.glb>
 #   ground.json from node tools/landmark-footprint.mjs "Biotechnology/Life Sciences Building" --grid 5 --margin 15 --json
@@ -25,10 +25,11 @@ from science_kit import Block, Kit, coping, storey  # noqa: E402
 
 GROUND, OUT_BLEND, OUT_GLB = sys.argv[sys.argv.index('--') + 1:][:3]
 K = Kit('biotech_life_sciences', GROUND, (1466.14, -164.81), {
-    'brick': ('brick', (0.62, 0.25, 0.155)),
+    'brick': ('brick', (0.54, 0.235, 0.165)),
     'stone': ('trim', (0.66, 0.65, 0.6)),
     'panel': ('trim', (0.47, 0.5, 0.5)),
-    'mesh': ('trim', (0.56, 0.57, 0.55)),
+    'mesh': ('trim', (0.5, 0.52, 0.51)),
+    'rail': ('trim', (0.84, 0.87, 0.88)),
     'shade': ('trim', (0.78, 0.82, 0.8)),
     'sill': ('trim', (0.78, 0.77, 0.74)),
     'screen': ('siding', (0.27, 0.3, 0.33)),
@@ -42,11 +43,12 @@ K = Kit('biotech_life_sciences', GROUND, (1466.14, -164.81), {
     'recess': ('trim', (0.1, 0.1, 0.1)),
     'glass': ('glass', (0.13, 0.23, 0.24)),
     'glass_dark': ('glass', (0.06, 0.11, 0.12)),
+    'mint': ('glass', (0.2, 0.36, 0.31)),
     'lamp': ('lamp', (1.0, 0.86, 0.58)),
 }, seed=51, seams=('screen', 'screen_pale'), high=13.0, low=0.72)
 B = Block(K, (1466.14, -164.81), 0.0)   # u east, v south, from the outline's centre
 
-U0, UC, U1 = -45.94, -37.84, 15.66      # the west end, the concrete end's edge, the brick's east end
+U0, UC, U1 = -45.94, -37.02, 15.66      # the west end, the concrete end's edge, the brick's east end
 V0, V1 = -14.69, 7.81                   # the north and south walls
 BASE, TOP, FLOOR = 2.5, 22.5, 4.76
 SILLS = [3.26 + FLOOR * i for i in range(4)]
@@ -124,7 +126,7 @@ glazed = B.side((U0 + NW, V1 - NV), (U0 + NW, V1), 'w')
 glazed.wall(None, TOP - 1.7, 'steel')
 face = B.side((U0 + NW, V1), (UC, V1), 's')
 face.wall(None, BASE + 0.2, 'stone')
-face.wall(BASE + 0.2, TOP - 1.7, 'steel')
+face.wall(BASE + 0.2, TOP - 1.7, 'stone')
 head = B.side((U0, V1), (UC, V1), 's')
 head.wall(TOP - 1.75, TOP, 'stone')
 coping(head, TOP, 'steel', thick=0.12)
@@ -136,27 +138,28 @@ LEVELS = [2.0 + FLOOR * i for i in range(4)]
 for i, h in enumerate(LEVELS):
     if i:
         K.box(B.ring(U0 + 0.02, U0 + NW, V1 - NV, V1 - 0.03), h - 0.55, h, 'stone', bottom=True)
-        face.band(h + 0.05, h + 0.65, 0.05, 'stone', ends=False)
+        face.band(h - 0.1, h + 0.5, 0.05, 'stone', ends=False)
     top = h + FLOOR - 0.65 if i < 3 else TOP - 1.85
-    for a, b in ((0.1, 1.4), (1.5, 3.3), (3.55, 5.3)):
-        face.quad(a, b, max(h + 0.75, BASE + 0.3), top, 0.03, K.lit())
-        face.quad((a + b) / 2 - 0.04, (a + b) / 2 + 0.04, max(h + 0.75, BASE + 0.3), top, 0.05, 'silver')
+    for a, b in ((0.08, 1.58), (1.72, 4.22), (4.36, 6.14)):
+        face.quad(a - 0.07, b + 0.07, max(h + 0.55, BASE + 0.2), top + 0.07, 0.02, 'steel')
+        face.quad(a, b, max(h + 0.62, BASE + 0.3), top, 0.04, 'mint')
+        face.quad((a + b) / 2 - 0.04, (a + b) / 2 + 0.04, max(h + 0.62, BASE + 0.3), top, 0.06, 'silver')
     for a in (0.12, 1.86):
-        glazed.quad(a, a + 1.6, h + 0.1, top, 0.03, K.lit())
+        glazed.quad(a, a + 1.6, h + 0.1, top, 0.03, 'mint' if a < 1 else K.lit())
     # The hung rails of punched metal, one each way round the corner.
-    for s in (B.side((U0 - 0.1, V1 + 0.22), (U0 + 1.9, V1 + 0.22), 's'), B.side((U0 - 0.22, V1 - NV + 0.1), (U0 - 0.22, V1 + 0.1), 'w')):
-        s.wall(h - 0.45, h + 1.0, 'mesh')
-        s.quad(0, s.L, h - 0.45, h + 1.0, -0.06, 'mesh')
+    for s in (B.side((U0 + 0.25, V1 + 0.22), (U0 + 2.2, V1 + 0.22), 's'), B.side((U0 - 0.22, V1 - NV + 0.1), (U0 - 0.22, V1 + 0.1), 'w')):
+        s.wall(h - 0.45, h + 1.0, 'rail')
+        s.quad(0, s.L, h - 0.45, h + 1.0, -0.06, 'rail')
         a, b, c, d = s.at(0), s.at(s.L), s.at(s.L, -0.06), s.at(0, -0.06)
-        K.up([(*a, h + 1.0), (*b, h + 1.0), (*c, h + 1.0), (*d, h + 1.0)], 'mesh')
+        K.up([(*a, h + 1.0), (*b, h + 1.0), (*c, h + 1.0), (*d, h + 1.0)], 'rail')
         out = (-s.n.x, -s.n.y, 0)
-        K.poly([(*d, h - 0.45), (*c, h - 0.45), (*c, h + 1.0), (*d, h + 1.0)], 'mesh', out)
+        K.poly([(*d, h - 0.45), (*c, h - 0.45), (*c, h + 1.0), (*d, h + 1.0)], 'rail', out)
 K.down([(*p, TOP - 1.75) for p in B.ring(U0, U0 + NW, V1 - NV, V1)], 'stone')
-for a in (0.15, 3.35):                  # the grey mesh screens hanging down the front
-    face.band(2.0, TOP - 1.2, 0.55, 'mesh', a, a + 1.42)
+for a in (0.35, 3.45):                  # the grey mesh screens hanging down the front
+    face.band(2.0, TOP - 1.2, 0.55, 'mesh', a, a + 1.25)
 g = K.ground(*face.at(4.7, 1.0)) + 0.1  # the door by the asphalt walk
-face.quad(4.1, 5.3, g, max(g + 2.5, 3.2), 0.08, 'silver')
-face.quad(4.2, 5.2, g + 0.1, g + 2.4, 0.11, 'glass')
+face.quad(4.6, 5.8, g, max(g + 2.5, 3.2), 0.08, 'silver')
+face.quad(4.7, 5.7, g + 0.1, g + 2.4, 0.11, 'glass')
 
 # ---- the plant on the roof, behind its ribbed screen ------------------------------------------------------
 P0, P1, Q0, Q1, PTOP = -40.0, 13.6, -13.0, 2.4, 25.6
@@ -195,7 +198,7 @@ for u in (-28.5, -27.8):                # two dark flues
 
 # ---- the glass hall ----------------------------------------------------------------------------------------
 R0, R1, S0, S1 = 15.76, 32.6, -21.99, 25.21         # its great roof, just as the map outlines it
-SOFFIT, RTOP = 26.3, 27.5
+SOFFIT, RTOP = 23.9, 25.1
 H0, H1 = 19.8, 29.6                     # the glazed rooms' west and east walls
 
 
@@ -218,7 +221,7 @@ GF = 2.55                               # the ground under the hall is all but l
 mid = [B.side((U1, 8.6), (H0, 8.6), 's'), B.side((H1, -8.6), (H1, 8.6), 'e'), B.side((U1, -8.6), (H0, -8.6), 'n')]
 for s, n in zip(mid, (2, 8, 2)):
     s.wall(None, GF, 'stone')
-    curtain(s, GF, SOFFIT, n, (6.7, 10.0, 13.2, 16.4, 19.6, 22.8))
+    curtain(s, GF, SOFFIT, n, (7.0, 9.6, 12.2, 14.8, 17.4, 20.6))
 
 B.side((U1 + 0.1, V0), (U1 + 0.1, 8.6), 'w').wall(TOP - 0.5, SOFFIT, 'screen_pale')      # over the brick block's roof
 
@@ -226,8 +229,8 @@ B.side((U1 + 0.1, V0), (U1 + 0.1, 8.6), 'w').wall(TOP - 0.5, SOFFIT, 'screen_pal
 def rooms(v0, v1, out, end, top, terrace):
     """The rooms at one end, held up over the paving: from v0 by the hall to v1, facing `end`."""
     lo, hi = min(v0, v1), max(v0, v1)
-    under = 6.7
-    levels = [h for h in (9.8, 12.9, 15.9, 19.0, 22.4) if h < top - 1]
+    under = 7.0
+    levels = [h for h in (9.6, 12.2, 14.8, 17.4, 20.6) if h < top - 1]
     curtain(B.side((H0, v1), (H1, v1), end), under, top, 5, levels)
     curtain(B.side((H0, lo), (H0, hi), 'w'), under, top, 5, levels)
     curtain(B.side((H1, lo), (H1, hi), 'e'), under, top, 5, levels)
@@ -235,9 +238,6 @@ def rooms(v0, v1, out, end, top, terrace):
     for u in (H0, H1):
         for v, f in ((v1, end),):
             B.side((H0, v), (H1, v), f).band(under - 0.02, under + 0.45, 0.1, 'panel', ends=False)
-    w = B.side((H0, lo), (H0, hi), 'w')
-    a = w.L - 5.2 if end == 'n' else 0.4
-    w.band(GF, SOFFIT, 0.12, 'screen_pale', a, a + 3.2, bottom=False, top=False)      # the tall grey panels beside the brick
     # The entrance beneath, set well back, and the square columns that hold the rooms up.
     door = B.side((H0, v0), (H1, v0), end)
     door.wall(None, GF, 'stone')
@@ -261,13 +261,32 @@ def rooms(v0, v1, out, end, top, terrace):
                 c = min(max(r.L * i / n, 0.04), r.L - 0.04)
                 r.quad(c - 0.035, c + 0.035, top, top + 1.08, 0.0, 'silver')
                 K.poly([(*r.at(c - 0.035, -0.02), top), (*r.at(c + 0.035, -0.02), top), (*r.at(c + 0.035, -0.02), top + 1.08), (*r.at(c - 0.035, -0.02), top + 1.08)], 'silver', (-r.n.x, -r.n.y, 0))
-        curtain(B.side((H0, back), (H1, back), end), top, SOFFIT, 5, (20.2, 23.6))
-        curtain(B.side((H0, min(v0, back)), (H0, max(v0, back)), 'w'), top, SOFFIT, 4, (20.2, 23.6))
-        curtain(B.side((H1, min(v0, back)), (H1, max(v0, back)), 'e'), top, SOFFIT, 4, (20.2, 23.6))
+        curtain(B.side((H0, back), (H1, back), end), top, SOFFIT, 5, (20.6,))
+        curtain(B.side((H0, min(v0, back)), (H0, max(v0, back)), 'w'), top, SOFFIT, 4, (20.6,))
+        curtain(B.side((H1, min(v0, back)), (H1, max(v0, back)), 'e'), top, SOFFIT, 4, (20.6,))
 
 
-rooms(8.6, 21.8, 1, 's', 19.0, True)
+rooms(8.6, 21.8, 1, 's', 17.2, True)
 rooms(-8.6, -18.8, -1, 'n', SOFFIT, False)
+
+# The stair beside the brick, glass from the ground up on its west side with a grey metal end: the 2021 photos show the
+# one to the south, and the 2010 photo the grey end of the one to the north.
+STAIR, GLASSTOP = 17.2, 21.7
+for v0, v1, end in ((V1 - 0.02, 13.8, 's'), (V0 + 0.02, -18.4, 'n')):
+    lo, hi = min(v0, v1), max(v0, v1)
+    s = B.side((STAIR, lo), (STAIR, hi), 'w')
+    s.wall(None, GF, 'stone')
+    s.wall(GF, GLASSTOP, 'steel')
+    hs = [GF, 5.4, 8.5, 11.6, 14.7, 17.8, GLASSTOP]
+    n = 5 if end == 's' else 3
+    for lo_h, hi_h in zip(hs, hs[1:]):
+        for i in range(n):
+            s.quad(i * s.L / n + 0.05, (i + 1) * s.L / n - 0.05, lo_h + 0.12, hi_h - 0.12, 0.04, 'mint' if i else K.lit())
+    e = B.side((STAIR, v1), (H0, v1), end)
+    e.wall(None, GLASSTOP, 'screen_pale')
+    B.side((H0, lo), (H0, hi), 'e').wall(None, 7.1, 'steel')
+    B.rect_roof(STAIR, H0, lo, hi, GLASSTOP, 'steel')
+
 
 def slab_edges(side, q):
     """The underside and the outer edges of a thin tilted brim whose top is q."""
@@ -298,7 +317,7 @@ q = [(*s.at(0, 0), RTOP - 0.15), (*s.at(s.L, 0), RTOP - 0.15), (*s.at(s.L, 1.6),
 K.up(q, 'panel')
 slab_edges(s, q)
 # The tall round columns.
-for u, v in ((17.2, 10.6), (17.2, 17.4), (31.4, 23.6), (17.6, 23.6), (17.4, -19.8), (31.4, -20.2), (31.4, 1.0)):
-    B.post(u, v, 0.42, None, 23.6, 'stone', 10)
-    B.post(u, v, 0.24, 23.6, SOFFIT, 'steel', 6)
+for u, v in ((16.4, 9.0), (16.4, 18.9), (31.4, 23.6), (16.4, -19.8), (31.4, -20.2), (31.4, 1.0)):
+    B.post(u, v, 0.42, None, 21.8, 'stone', 10)
+    B.post(u, v, 0.24, 21.8, SOFFIT, 'steel', 6)
 K.save(os.path.abspath(__file__), OUT_BLEND, OUT_GLB)
