@@ -293,6 +293,7 @@ as an app that opens without a connection.
   Wegner Hall on the WSU campus is modelled from photos and the aerial view: a 1940s brick front with bronze windows between brick piers, two round-topped towers with arched stone doorways, a planted terrace between them, and the plainer brick half behind under its white plant room (decision 0239).
   The Animal Disease Biotechnology Facility on the WSU campus is modelled from photos and the aerial view: dark red brick with rows of deep-set windows and pale stone sills, a corner that curves inward over a row of brick piers, a long bowed north wall with a tall glazed bay, and a top floor that juts out on the east side (decision 0239).
   The Biotechnology/Life Sciences Building on the WSU campus is modelled from photos and the aerial view: orange brick with paired strips of window, open corner balconies in a concrete frame at the west end, and a glass hall at the east end under a wide, thin roof on tall round columns (decision 0239).
+  The Owen Science and Engineering Library on the WSU campus is modelled from WSU's 1976 photos and the aerial view: tall plain brick walls, two blocks of small dark windows on the south side over deep open floors, and the big white plant room on its roof (decision 0239).
 
 ## Where the data comes from
 
