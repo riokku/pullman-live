@@ -13,19 +13,19 @@
 # The sign has the name in plain letters, without the chain's emblem.
 #
 # usage: blender -b --python-exit-code 1 -P quality_inn.py -- <ground.json> <out.blend> <out.glb>
-#   ground.json from node tools/landmark-footprint.mjs "Quality Inn" --grid 4 --margin 24
+#   ground.json from node tools/landmark-footprint.mjs "Quality Inn" --grid 4 --margin 52
 # then: npx @gltf-transform/cli meshopt <out.glb> public/models/landmarks/quality_inn.glb
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hotel_kit import *
 
 MATS = {
-    'gold': ('siding', rgb(226, 170, 66)),
+    'gold': ('siding', rgb(240, 200, 128)),
     'white': ('trim', rgb(242, 238, 228)),
-    'soffit': ('siding', rgb(226, 214, 196)),
+    'soffit': ('siding', rgb(252, 246, 236)),
     'shingle': ('slate', rgb(96, 104, 110)),
     'ridge': ('trim', rgb(80, 87, 93)),
-    'brick_white': ('brick', rgb(236, 234, 228)),
+    'brick_white': ('brick', rgb(255, 254, 250)),
     'grille': ('trim', rgb(214, 208, 192)),
     'grille_dark': ('trim', rgb(150, 144, 130)),
     'yellow': ('trim', rgb(240, 196, 48)),
@@ -50,14 +50,14 @@ L, D = 94.3, 19.9
 F = 2.2                                  # the ground floor, level with the north lot
 L2 = F + 2.72
 EAVE = 7.3
-SILL = [F + 0.95, L2 + 0.85]
+SILL = [F + 0.95, L2 + 0.95]
 FOOT[0] = 1.0
 C0, C1 = 12.4, 28.1                      # the canopy
 
 
 def inn_room(sd, s, z, k, raised=True, w=1.8, units=1):
     """A window with its panes and the air unit under it."""
-    room(sd, s, z, w=w, h=1.4, frame='white', glass='glass' if k % 4 else 'glass_dark', rim=0.16, raised=raised)
+    room(sd, s, z, w=w, h=1.22, frame='white', glass='glass' if k % 4 else 'glass_dark', rim=0.16, raised=raised, grid=2 if raised else 0)
     for j in range(units):
         c = s + (0.35 if units == 1 else (-0.55, 0.55)[j])
         box(sd, c - 0.48, c + 0.48, 0, 0.14, z - 0.6, z - 0.2, 'grille', skip='KB')
@@ -79,7 +79,9 @@ for k, u in enumerate(PAIRS):
 for u in (47.8, 75.4):                   # broad flat pilasters part the long wall
     box(north, L - u - 0.45, L - u + 0.45, 0, 0.18, 0.6, EAVE - 0.1, 'gold', skip='KTB')
 south = H.side(0, D, L, D)
-holed(south, ZB, EAVE, (), 'gold')
+holed(south, ZB, 5.4, (), 'gold')
+holed(south, 5.4, EAVE, (), 'gold', 6.1)
+poly([(*south.a, 5.4), (*south.at(6.1), 5.4), (*south.at(6.1), EAVE)], 'gold')
 band(south)
 SP = [(9.0, 0), (11.6, 0)] + [(u, 0) for u in (22.8, 25.4)] + [(u, 0) for u in PAIRS]
 for k, (u, _) in enumerate(SP):
@@ -88,20 +90,28 @@ for k, (u, _) in enumerate(SP):
 east = H.side(L, D, L, 0)
 holed(east, ZB, EAVE, (), 'gold')
 band(east)
-west = H.side(0, 0, 0, D)
-holed(west, ZB, EAVE, (), 'gold')
-band(west)
-for sd in (east, west):
+for sd in (east,):
     for z in SILL:
         for s in (4.0, 16.0):
-            room(sd, s, z, w=1.7, h=1.4, frame='white', rim=0.16)
-    room(sd, 10, SILL[1], w=1.3, h=1.4, frame='white', rim=0.16, glass='glass_dark')
+            room(sd, s, z, w=1.7, h=1.22, frame='white', rim=0.16)
+    room(sd, 10, SILL[1], w=1.3, h=1.22, frame='white', rim=0.16, glass='glass_dark')
     zz = ground(*sd.at(10, 1.5))
     face(sd, 9.35, 10.65, F, F + 2.3, 'white', 0.03)
     face(sd, 9.5, 10.5, F, F + 2.15, 'door', 0.05)
     n = max(1, round((F - zz) / 0.2))
     for k in range(n):                   # the steps down to the ground
         box(sd, 8.9, 11.1, 0.32 * k, 0.32 * (k + 1) + 0.6 * (k == 0), zz - 0.6, F - 0.02 - 0.2 * k, 'concrete', skip='BK')
+# the west end is lower: the roof comes down to it past the upper floor, and deep pilasters part its wall
+P, O = 0.3, 0.8                          # the roof's slope and its eaves
+UH = 6.1                                 # where the roof starts down
+slope = lambda u: EAVE - P * max(0, UH - u)
+west = H.side(0, 0, 0, D)
+holed(west, ZB, slope(0), (), 'gold')
+for k in range(8):
+    s = 1.3 + 2.5 * k
+    box(west, s - 0.22, s + 0.22, 0, 0.6, ZB, slope(0), 'gold', skip='KTB')
+for s in (5.05, 10.05, 15.05):
+    room(west, s, F + 0.95, w=1.1, h=1.3, frame='white', rim=0.14, grid=2)
 
 
 def porch(sd, s, w, out, z, posts=True):
@@ -136,50 +146,43 @@ for u in (4.6, 17.9):                    # and the two on the south side, up the
     for k in range(5):
         box(south, u - 1.2, u + 1.2, 0.3 * k + (1.1 if k else 0), 0.3 * (k + 1) + 1.1, g - 0.5, F - 0.03 - 0.2 * k, 'concrete', skip='BK')
 
-# ---- 2. the west end's low gable, its pilaster and the sign between its fins ----------------------------------------------------------
-PEAK, PU = 8.75, 6.3
+# ---- 2. the west end's front, its pilaster and the sign between its fins --------------------------------------------------------------
 nw = H.side(C0, 0, 0, 0)
-top = lambda u: EAVE + (PEAK - EAVE) * (1 - abs(u - PU) / (PU + 0.8))
-holed(nw, ZB, EAVE - 0.02, (), 'gold')
-poly([(*nw.at(0), EAVE - 0.02), (*nw.b, EAVE - 0.02), (*nw.b, top(0)), (*nw.at(C0 - PU), PEAK), (*nw.a, top(C0))], 'gold')
+holed(nw, ZB, slope(0), (), 'gold')
+poly([(*nw.at(0), slope(0)), (*nw.b, slope(0)), (*nw.at(C0 - UH), EAVE), (*nw.a, EAVE)], 'gold')
 band(nw)
 for u in (10.9, 8.5):
     inn_room(nw, C0 - u, SILL[1], int(u))
 inn_room(nw, C0 - 9.5, SILL[0], 3, w=2.6, units=2)
-room(nw, C0 - 2.95, F + 0.7, w=2.7, h=1.65, frame='white', rim=0.16, panes=3)
-box(nw, C0 - 6.75, C0 - 5.85, 0, 0.3, ZB, PEAK - 0.2, 'gold', skip='KTB')
-box(nw, C0 - 6.8, C0 - 5.8, 0.3, 0.36, L2 - 0.22, L2 + 0.14, 'white', skip='K')
-face(nw, C0 - 5.5, C0 - 4.5, F, F + 2.15, 'white', 0.02)
-face(nw, C0 - 5.4, C0 - 4.6, F, F + 2.05, 'door', 0.05)
-box(nw, C0 - 7.4, C0 - 4.2, 0.0, 1.7, ZB, F + 0.95, 'gold', skip='BK')
-FT = 10.1
-for u0, u1 in ((1.95, 2.45), (-1.35, -0.35)):
-    box(nw, C0 - u1, C0 - u0, -0.4, 1.25, ZB, FT, 'gold', skip='B')
-    box(nw, C0 - u1 - 0.05, C0 - u0 + 0.05, -0.45, 1.3, FT, FT + 0.1, 'white', skip='')
-box(nw, C0 - 1.95, C0 + 0.35, -0.3, 0.35, ZB, FT - 0.75, 'gold', skip='BLR')
-face(nw, C0 - 1.95, C0 + 0.35, L2 - 0.22, L2 + 0.14, 'white', 0.4)
-sg = C0 - 0.8
-box(nw, sg - 1.12, sg + 1.12, 0.9, 1.5, F + 3.55, F + 6.3, 'green', skip='')
-text(nw, sg, 1.53, F + 5.0, 'Quality', 0.62, 'word_gold', width=1.95)
-text(nw, sg, 1.53, F + 4.2, 'INN', 0.36, 'word', width=0.8)
-# the same name to the boulevard
-wf = H.side(-1.35, -1.25, -1.35, 0.4)
-box(wf, -0.35, 1.9, 0.0, 0.22, F + 3.55, F + 6.3, 'green', skip='')
-text(wf, 0.78, 0.25, F + 5.0, 'Quality', 0.62, 'word_gold', width=1.9)
-text(wf, 0.78, 0.25, F + 4.2, 'INN', 0.36, 'word', width=0.8)
+room(nw, C0 - 3.95, F + 0.85, w=1.9, h=1.4, frame='white', rim=0.16, grid=2)
+box(nw, C0 - 6.75, C0 - 6.15, 0, 0.3, ZB, EAVE - 0.05, 'gold', skip='KTB')
+box(nw, C0 - 6.8, C0 - 6.1, 0.3, 0.36, L2 - 0.22, L2 + 0.14, 'white', skip='K')
+face(nw, C0 - 5.9, C0 - 5.1, F, F + 2.05, 'door', 0.05)
+box(nw, C0 - 7.4, C0 - 4.6, 0.0, 1.7, ZB, F + 1.05, 'gold', skip='BK')
+FT = 7.65
+for u0, u1, deep in ((1.95, 2.3, 1.25), (-0.55, 0.4, 0.45)):      # one narrow and deep, the other broad
+    box(nw, C0 - u1, C0 - u0, -0.4, deep, ZB, FT, 'gold', skip='B')
+    box(nw, C0 - u1 - 0.02, C0 - u0 + 0.02, deep, deep + 0.03, L2 - 0.22, L2 + 0.14, 'white', skip='K')
+box(nw, C0 - 1.95, C0 - 0.4, -0.3, 0.25, ZB, FT - 0.45, 'gold', skip='BLR')
+face(nw, C0 - 1.95, C0 - 0.4, L2 - 0.22, L2 + 0.14, 'white', 0.29)
+sg = C0 - 0.95
+box(nw, sg - 0.9, sg + 0.9, 0.75, 1.2, F + 2.5, F + 4.6, 'green', skip='')
+tube(nw.at(sg - 0.4, 0.98), 0.07, F + 4.45, F + 4.62, 'black', n=5)
+text(nw, sg, 1.23, F + 3.5, 'Quality', 0.46, 'word', width=1.4)
+text(nw, sg, 1.23, F + 3.0, 'INN', 0.26, 'word', width=0.56)
 
 # ---- 3. the roof ---------------------------------------------------------------------------------------------------------------------
-P = 0.3
-O = 0.8
 half = (D + 2 * O) / 2
 R = lambda u, v, z: (*H(u, v), z)
 z0 = EAVE + 0.12
-A, B = R(-O + half, D / 2, z0 + P * half), R(L + O - half, D / 2, z0 + P * half)
-c = [R(-O, -O, z0), R(L + O, -O, z0), R(L + O, D + O, z0), R(-O, D + O, z0)]
+zw = z0 - P * (UH + O)                   # its west eaves
+A, B = R(UH + half, D / 2, z0 + P * half), R(L + O - half, D / 2, z0 + P * half)
+c = [R(UH, -O, z0), R(L + O, -O, z0), R(L + O, D + O, z0), R(UH, D + O, z0)]
+w0, w1 = R(-O, -O, zw), R(-O, D + O, zw)
 up([c[0], c[1], B, A], 'shingle')
 up([c[1], c[2], B], 'shingle')
 up([c[2], c[3], A, B], 'shingle')
-up([c[3], c[0], A], 'shingle')
+up([w1, w0, c[0], A, c[3]], 'shingle')
 
 
 def capping(pairs):
@@ -191,19 +194,20 @@ def capping(pairs):
 
 
 capping([(A, B), (A, c[0]), (A, c[3]), (B, c[1]), (B, c[2])])
-sweep([tuple(H(*q)) for q in ((C1, -O), (L + O, -O), (L + O, D + O), (-O, D + O), (-O, -O))][::-1],
+
+
+def eaves(points):
+    """The white edge along the roof, and the soffit back to the wall, following its slope."""
+    for p, q in zip(points, points[1:]):
+        p, q = Vector(p), Vector(q)
+        n = Vector((p.y - q.y, q.x - p.x, 0)).normalized() * (O + 0.4)      # inwards
+        quad(p - UP * 0.28, q - UP * 0.28, q + UP * 0.01, p + UP * 0.01, 'white')
+        quad(p + n - UP * 0.28, q + n - UP * 0.28, q - UP * 0.28, p - UP * 0.28, 'soffit')
+
+
+eaves([c[3], w1, w0, c[0], R(C0 - 0.7, -O, z0)][::-1])
+sweep([tuple(H(*q)) for q in ((C1, -O), (L + O, -O), (L + O, D + O), (UH, D + O))][::-1],
       [(-O - 0.4, EAVE - 0.16), (0, EAVE - 0.16), (0, EAVE + 0.13)], ['soffit', 'white'])
-# the west gable
-G0, G1 = -O, 2 * PU + O
-pk, bk = R(PU, -O - 0.2, PEAK + 0.12), R(PU, (PEAK - EAVE) / P - O, PEAK + 0.12)
-up([R(G0, -O - 0.2, z0), pk, bk], 'shingle')
-up([R(G1, -O - 0.2, z0), pk, bk], 'shingle')
-for a, b in ((R(G1, -O - 0.2, z0), pk), (pk, R(G0, -O - 0.2, z0))):
-    a, b = Vector(a), Vector(b)
-    quad(a - UP * 0.3, b - UP * 0.3, b + UP * 0.02, a + UP * 0.02, 'white')
-    n = H.v * (O + 0.2)
-    back = [Vector((*(p.to_2d() + n), p.z - 0.3)) for p in (a, b)]
-    quad(back[0], back[1], b - UP * 0.3, a - UP * 0.3, 'soffit')
 q = H.side(24.6, 3.4, 23.4, 3.4)         # the chimney over the lobby
 box(q, 0, 1.2, -0.45, 0.45, 8.0, 10.7, 'white', skip='B')
 box(q, 0.1, 1.1, -0.35, 0.35, 10.7, 10.85, 'line', skip='B')
@@ -213,7 +217,7 @@ for u, v in ((40, 7), (58, 13.5), (77, 6.5), (87, 12)):
 
 # ---- 4. the lobby's front, under the canopy -------------------------------------------------------------------------------------------
 SL, SH = 5.55, 6.5                       # the canopy's ceiling: at its sides, and in the middle
-UA, UB = 17.2, 23.3                      # where it is level
+UA, UB = 16.8, 23.7                      # where it is level
 
 
 def ceiling(u):
@@ -309,8 +313,31 @@ box(bn, 0, 1.6, -0.5, -0.45, z + 0.5, z + 0.95, 'black', skip='')
 for s in (0.1, 1.5):
     box(bn, s - 0.04, s + 0.04, -0.48, 0, z - 0.2, z + 0.42, 'black', skip='TB')
 for i, (u, v, r, h) in enumerate([(29.4, -0.95, 0.7, 1.2), (31.3, -1.0, 0.95, 1.6), (34.4, -1.0, 1.0, 1.5), (38, -0.9, 0.6, 0.9), (45, -0.9, 0.7, 1.0), (54.5, -0.9, 0.7, 1.0),
-                                  (69, -0.9, 0.7, 1.0), (82, -0.9, 0.7, 1.1), (-3.2, -1.4, 1.5, 2.6), (-3.4, 2.6, 1.4, 2.2), (-2.6, 7, 1.0, 1.4)]):
+                                  (69, -0.9, 0.7, 1.0), (82, -0.9, 0.7, 1.1), (-3.0, -1.6, 1.5, 3.3), (-3.4, 2.6, 1.4, 2.2), (-2.6, 7, 1.0, 1.4)]):
     q = H(u, v)
     bush(q, r, ground(*q) - 0.15, h, 'leaf', seed=i * 1.9)
+
+# ---- 7. the pool's yellow shed, its umbrella and the black fence round it --------------------------------------------------------------
+m = lambda x, z: (x - 1039.15, 1151.41 - z)
+sh = [m(*q) for q in ((1095.2, 1124.4), (1095.4, 1126.2), (1097.9, 1126.0), (1097.7, 1124.2))]
+g = ground(*sh[1]) + 0.1
+for k, (a, b) in enumerate(zip(sh, sh[1:] + sh[:1])):
+    sd = Side(a, b)
+    face(sd, 0, sd.L, g - 0.6, g + 2.0, 'gold')
+    if k % 2:                            # its two gables; the door is in the one by the water
+        poly([(*a, g + 2.0), (*b, g + 2.0), (*sd.at(sd.L / 2), g + 2.6)], 'gold')
+        if k > 1:
+            continue
+        face(sd, 0.55, 1.35, g, g + 1.85, 'white', 0.03)
+        face(sd, 1.4, 2.2, g, g + 1.85, 'yellow', 0.03)
+f_, b_ = Side(sh[1], sh[2]), Side(sh[0], sh[3])
+r0, r1 = f_.at(f_.L / 2, 0.2), b_.at(b_.L / 2, -0.2)
+for e, o in ((-0.15, 0), (f_.L + 0.15, 0)):
+    up([(*r0, g + 2.7), (*r1, g + 2.7), (*b_.at(e, -0.2), g + 1.98), (*f_.at(e, 0.2), g + 1.98)], 'shingle')
+p = Vector(m(1099.2, 1126.6))
+tube(p, 0.04, g - 0.1, g + 2.4, 'black', n=5)
+tube(p, 1.35, g + 2.0, g + 2.5, 'soffit', n=8, r1=0.05)
+yard = [m(1091.4, 1138.4), m(1091.2, 1124.3), m(1100.1, 1123.3), m(1101.4, 1138.0)]
+fence(yard, max(ground(*q) for q in yard) - 0.02, 1.7, 'black', step=0.6)
 
 finish('quality_inn', MATS, __file__, high=7.0, floor=0.5)
