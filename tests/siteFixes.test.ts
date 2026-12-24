@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { bridgeLayout, bridgeSpans } from '../src/bridges';
+import { BridgeDecks, bridgeLayout, bridgeSpans } from '../src/bridges';
 import type { MapArea, MapBuilding, MapData, MapRoad } from '../src/data';
 import { insideRing, spaceLines } from '../src/parkingLots';
 import type { Terrain } from '../src/terrain';
@@ -32,6 +32,8 @@ describe('a footbridge out of an upper floor', () => {
     const pieces = bridgeLayout(span, () => 5);
     expect(pieces.filter((p) => p.piece === 'pier')).toEqual([]);
     expect(pieces.filter((p) => p.piece === 'abutment').map((p) => p.x)).toEqual([40]);
+    // Someone setting out from the building's end is up on the deck, not on the ground under it.
+    expect(new BridgeDecks([span], 0).at(0, 0, 5)).toBeCloseTo(13 + span.lift);
   });
 
   it('is really on the map', () => {

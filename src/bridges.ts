@@ -446,6 +446,8 @@ interface DeckPiece {
   /** the deck surface's height at each end, as walkers and cars stand on it */
   ya: number; yb: number;
   half: number;
+  /** anyone here is on the deck, whatever height they were at: they set out from a building's upper floor, and no path runs under it */
+  always?: boolean;
 }
 
 const DECK_CELL = 64;
@@ -479,7 +481,7 @@ export class BridgeDecks {
           this.add({
             ax: ax + (bx - ax) * t0, az: az + (bz - az) * t0, bx: ax + (bx - ax) * t1, bz: az + (bz - az) * t1,
             ya: slopeAt(span, travelled + length * t0) + surface, yb: slopeAt(span, travelled + length * t1) + surface,
-            half,
+            half, always: !!span.rise,
           });
         }
         travelled += length;
@@ -514,8 +516,8 @@ export class BridgeDecks {
    */
   at(x: number, z: number, nearHeight?: number, reach = 1.5): number | null {
     let best: number | null = null;
-    this.each(x, z, 0, (y) => {
-      if (nearHeight !== undefined && Math.abs(y - nearHeight) > reach) return;
+    this.each(x, z, 0, (y, _beyond, always) => {
+      if (!always && nearHeight !== undefined && Math.abs(y - nearHeight) > reach) return;
       if (best === null || y > best) best = y;
     });
     return best;
@@ -534,7 +536,7 @@ export class BridgeDecks {
   }
 
   /** Calls `visit` with the deck height and the distance beyond its edge, for each deck within `extra` of here. */
-  private each(x: number, z: number, extra: number, visit: (y: number, beyond: number) => void): void {
+  private each(x: number, z: number, extra: number, visit: (y: number, beyond: number, always?: boolean) => void): void {
     const seen = new Set<DeckPiece>();
     const reach = Math.ceil(extra / DECK_CELL);
     const cx = Math.floor(x / DECK_CELL), cz = Math.floor(z / DECK_CELL);
@@ -548,7 +550,7 @@ export class BridgeDecks {
           const t = Math.max(0, Math.min(1, ((x - d.ax) * dx + (z - d.az) * dz) / lengthSq));
           const beyond = Math.max(0, Math.hypot(x - d.ax - dx * t, z - d.az - dz * t) - d.half);
           if (beyond > extra) continue;
-          visit(d.ya + (d.yb - d.ya) * t, beyond);
+          visit(d.ya + (d.yb - d.ya) * t, beyond, d.always);
         }
       }
     }
