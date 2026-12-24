@@ -87,18 +87,42 @@ function moveWays(roads: MapRoad[], { points = [], via = [] }: NonNullable<SiteF
   }
 }
 
-/** Moves the ends of the bridges a place's fixes name; what met each one there now runs on to its new end, through the old one. */
+/**
+ * Cuts the bridges a place's fixes name short, at the spot on them nearest the new end. The rest of
+ * each goes to the street (or path, for a footbridge) that led onto it, so that still meets it.
+ */
 function moveBridgeEnds(roads: MapRoad[], ends: NonNullable<SiteFix['bridgeEnds']>): void {
-  for (const road of roads) {
-    for (const [x, z, toX, toZ] of ends) {
-      const n = road.p.length;
-      const first = road.p[0] === x && road.p[1] === z;
-      if (!first && !(road.p[n - 2] === x && road.p[n - 1] === z)) continue;
-      const rest = road.b !== 1 ? road.p : first ? road.p.slice(2) : road.p.slice(0, n - 2);
-      road.p = first ? [toX, toZ, ...rest] : [...rest, toX, toZ];
+  for (const [x, z, toX, toZ] of ends) {
+    const startsHere = (p: FlatPoints) => p[0] === x && p[1] === z;
+    const endsHere = (p: FlatPoints) => p[p.length - 2] === x && p[p.length - 1] === z;
+    for (const bridge of roads.filter((r) => r.b === 1 && (startsHere(r.p) || endsHere(r.p)))) {
+      const flip = startsHere(bridge.p);
+      const line = flip ? backwards(bridge.p) : [...bridge.p];
+      const cut = nearestStretch(line, toX, toZ) + 2;
+      const rest = [toX, toZ, ...line.slice(cut)];
+      const kept = [...line.slice(0, cut), toX, toZ];
+      bridge.p = flip ? backwards(kept) : kept;
+      const onward = roads.find((r) => r.b !== 1 && (r.k === 'path') === (bridge.k === 'path') && (startsHere(r.p) || endsHere(r.p)));
+      if (onward) onward.p = startsHere(onward.p) ? [...rest.slice(0, -2), ...onward.p] : [...onward.p.slice(0, -2), ...backwards(rest)];
     }
   }
 }
+
+/** Where the stretch of a line nearest a spot starts (its index in the line's x, z pairs). */
+function nearestStretch(line: FlatPoints, x: number, z: number): number {
+  let best = 0, least = Infinity;
+  for (let i = 0; i + 3 < line.length; i += 2) {
+    const d = distanceToSegment(x, z, line[i], line[i + 1], line[i + 2], line[i + 3]);
+    if (d < least) { least = d; best = i; }
+  }
+  return best;
+}
+
+const backwards = (p: FlatPoints): number[] => {
+  const out: number[] = [];
+  for (let i = p.length - 2; i >= 0; i -= 2) out.push(p[i], p[i + 1]);
+  return out;
+};
 
 /** Adds the fixes' paved ground to the map's parking lots, so everything that reads them sees it. */
 export function addSiteFixes(map: Pick<MapData, 'areas'> & Partial<Pick<MapData, 'roads'>>, fixes: readonly SiteFix[] = SITE_FIXES): void {

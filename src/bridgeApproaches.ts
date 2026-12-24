@@ -16,6 +16,8 @@ export interface Ground {
   heightAt(x: number, z: number): number;
   /** Raises every grid point in the box to at least `target` there (or leaves it, where that's null). */
   raiseTo(minX: number, minZ: number, maxX: number, maxZ: number, target: (x: number, z: number) => number | null): void;
+  /** Sets every grid point in the box to `target` there (or leaves it, where that's null). */
+  levelTo(minX: number, minZ: number, maxX: number, maxZ: number, target: (x: number, z: number) => number | null): void;
 }
 
 /**
@@ -44,6 +46,36 @@ export function levelBridgeApproaches(roads: readonly MapRoad[], ground: Ground)
   for (const approach of bridgeApproaches(roads, (x, z) => ground.heightAt(x, z))) {
     raiseApproach(approach, ground);
   }
+  for (const road of roads) if (road.b === 1 && road.k !== 'path' && road.p.length >= 4) clearDeck(road, roads, ground);
+}
+
+/** Just off a bridge's end, the ground may stand this much over the end itself (metres). */
+const END_RISE = 0.1;
+
+/**
+ * Lowers any land that stands higher than a street bridge's deck, where the bank rises to one side of
+ * it, so no grass comes up through the street or its walks.
+ */
+function clearDeck(bridge: MapRoad, roads: readonly MapRoad[], ground: Ground): void {
+  const { p } = bridge, { left, right } = walksOn(bridge, roads), n = p.length;
+  // A grid square further than the deck on every side, or the land between two points would still show.
+  const reach = bridge.w / 2 + Math.max(left, right) + ground.step;
+  const h0 = ground.heightAt(p[0], p[1]), h1 = ground.heightAt(p[n - 2], p[n - 1]);
+  let total = 0, minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+  for (let k = 0; k < n; k += 2) {
+    if (k) total += Math.hypot(p[k] - p[k - 2], p[k + 1] - p[k - 1]);
+    minX = Math.min(minX, p[k]); maxX = Math.max(maxX, p[k]);
+    minZ = Math.min(minZ, p[k + 1]); maxZ = Math.max(maxZ, p[k + 1]);
+  }
+  const fromFarEnd = reversed(p);
+  ground.levelTo(minX - reach, minZ - reach, maxX + reach, maxZ + reach, (x, z) => {
+    const { along, across } = nearestOnLine(p, x, z);
+    if (across > reach || along < -ground.step) return null;
+    const past = -nearestOnLine(fromFarEnd, x, z).along;
+    if (past > ground.step) return null;
+    const deck = h0 + (h1 - h0) * Math.min(1, Math.max(0, along / total)) + (along < 0 || past > 0 ? END_RISE : 0);
+    return Math.min(deck, ground.heightAt(x, z));
+  });
 }
 
 /** Both ends of every bridge, with the street that leads onto each. */

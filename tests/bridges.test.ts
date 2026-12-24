@@ -117,6 +117,23 @@ describe('a street bridge with sidewalks', () => {
     expect([deck.z - deck.sx / 2, deck.z + deck.sx / 2]).toEqual([expect.closeTo(-5.3), expect.closeTo(8.55)]);
   });
 
+  it('meets without a gap on the outside of a bend, whichever way it bends', () => {
+    for (const turn of [8, -8]) {
+      // The street turns at x = 30, away from the walk on one side of it.
+      const bent: MapRoad = { ...road, p: [0, 0, 30, 0, 60, turn] };
+      const out = turn > 0 ? -7 : 7;
+      const [span] = bridgeSpans(mapWith(bent, { ...walk, p: [2, out, 30, out, 58, turn + out] }), heightAt);
+      const walks = bridgeLayout(span, heightAt).filter((p) => p.piece === 'side_walk' && Math.abs(p.pitch) < 0.05);
+      // Each part's outer edge, from its start to its end.
+      const edges = walks.map((p) => {
+        const ux = Math.sin(p.heading), uz = Math.cos(p.heading), side = Math.sign(out), across = p.sx / 2;
+        const x = p.x - uz * across * side, z = p.z + ux * across * side;
+        return { x0: x, z0: z, x1: x + ux * p.sz * 3, z1: z + uz * p.sz * 3 };
+      });
+      edges.slice(1).forEach((e, i) => expect(Math.hypot(e.x0 - edges[i].x1, e.z0 - edges[i].z1)).toBeLessThan(0.01));
+    }
+  });
+
   it('keeps people level with the walk, and slopes them down to the sidewalk off its ends', () => {
     const decks = new BridgeDecks([carried], 0);
     const top = of('side_walk')[0].y;

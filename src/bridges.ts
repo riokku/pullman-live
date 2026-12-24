@@ -225,6 +225,7 @@ export function bridgeLayout(span: Span, heightAt: (x: number, z: number) => num
     const rx = -uz, rz = ux;
     const parts = Math.max(1, Math.round(length / PIECE_LENGTH));
     const each = length / parts;
+    const bendIn = bendAt(p, i - 2), bendOut = bendAt(p, i);
     for (let k = 0; k < parts; k++) {
       const along = travelled + each * k;
       const x = x0 + ux * each * k, z = z0 + uz * each * k;
@@ -235,13 +236,21 @@ export function bridgeLayout(span: Span, heightAt: (x: number, z: number) => num
       out.push({ piece: deck, x: x + rx * middle, y, z: z + rz * middle, heading, pitch, sx: deckWidth, sy: 1, sz: stretch });
       for (const side of [-1, 1]) {
         const walk = side < 0 ? walks.left : walks.right;
-        const at = (across: number) => ({ x: x + rx * across * side, z: z + rz * across * side, heading, pitch, sy: 1, sz: stretch });
+        // Round the outside of a bend, what stands `across` out runs on to meet the next stretch.
+        const runOn = (across: number, bend: number) => (Math.sign(bend) === -side ? across * Math.tan(Math.abs(bend) / 2) : 0);
+        const at = (across: number, y: number, edge = across) => {
+          const before = k === 0 ? runOn(edge, bendIn) : 0, after = k === parts - 1 ? runOn(edge, bendOut) : 0;
+          return {
+            x: x + rx * across * side - ux * before, y: y + Math.tan(pitch) * before, z: z + rz * across * side - uz * before,
+            heading, pitch, sy: 1, sz: stretch + (before + after) / PIECE_LENGTH,
+          };
+        };
         // The railing stands on the deck's edge: up on the walk, where there is one.
         const walkTop = y + SURFACE + WALK_KERB;
-        out.push({ piece: rail, y: walk ? walkTop : y, ...at(railOut + walk), sx: 1 });
+        out.push({ piece: rail, ...at(railOut + walk, walk ? walkTop : y), sx: 1 });
         if (!walk) continue;
-        out.push({ piece: 'side_walk', y: walkTop, ...at(width / 2 + (walk + 0.3) / 2), sx: walk + 0.3 });
-        out.push({ piece: 'kerb', y: walkTop, ...at(width / 2), sx: 1 });
+        out.push({ piece: 'side_walk', ...at(width / 2 + (walk + 0.3) / 2, walkTop, width / 2 + walk + 0.3), sx: walk + 0.3 });
+        out.push({ piece: 'kerb', ...at(width / 2, walkTop), sx: 1 });
       }
     }
     travelled += length;
@@ -300,6 +309,13 @@ export function bridgeLayout(span: Span, heightAt: (x: number, z: number) => num
   if (span.balustrade) out.push(...pillarsOf(span), ...wingOf(span));
   for (const flight of span.flights ?? []) out.push(...flightLayout(flight, deckWidth, railOut, heightAt));
   return out;
+}
+
+/** How sharply a line turns at its point `i` (radians, positive to the right), or 0 at its ends. */
+function bendAt(p: readonly number[], i: number): number {
+  if (i < 2 || i + 3 >= p.length) return 0;
+  const ax = p[i] - p[i - 2], az = p[i + 1] - p[i - 1], bx = p[i + 2] - p[i], bz = p[i + 3] - p[i + 1];
+  return Math.atan2(ax * bz - az * bx, ax * bx + az * bz);
 }
 
 /** The lantern pillars at the four corners of a bridge with balustrades, each closing off the end of one. */
