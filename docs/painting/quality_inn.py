@@ -1,5 +1,5 @@
 # Builds the Quality Inn Paradise Creek on Southeast Bishop Boulevard for Pullman Live (decision 0232): its true
-# shape from its outline and the lidar ground, matched to five photos of its north side and the aerial view.
+# shape from its outline and the lidar ground, matched to six listing photos and the aerial view.
 #
 # From the photos:
 #   - two storeys (not the three it had here) of golden lap siding with a white band between them;
@@ -7,9 +7,11 @@
 #   - the big drive-through canopy: a gable with a flat top, white edges, a boarded ceiling that rises in the
 #     middle, two broad posts, and between them a white brick planter full of yellow flowers on a yellow curb;
 #   - behind it the lobby's windows with slanting ones over them, and the doors set back in a white frame;
-#   - the low gable at the west end with its broad pilaster, and the pair of tall fins with the green sign between.
+#   - the roof sloping down to the lower west end, and the pair of tall fins with the green sign between;
+#   - the pool's black fence, yellow shed and umbrella.
 # From the aerial view: the hipped roof, the chimney, the small porches on the south side.
-# Estimates: the south side and both ends, whose windows repeat the north side's; heights, from its two storeys.
+# Estimates: the south side and east end, whose windows repeat the north side's, the west wall's windows; heights, from
+# its two storeys.
 # The sign has the name in plain letters, without the chain's emblem.
 #
 # usage: blender -b --python-exit-code 1 -P quality_inn.py -- <ground.json> <out.blend> <out.glb>
@@ -337,7 +339,7 @@ for e, o in ((-0.15, 0), (f_.L + 0.15, 0)):
 p = Vector(m(1099.2, 1126.6))
 tube(p, 0.04, g - 0.1, g + 2.4, 'black', n=5)
 tube(p, 1.35, g + 2.0, g + 2.5, 'soffit', n=8, r1=0.05)
-yard = [m(1091.4, 1138.4), m(1091.2, 1124.3), m(1100.1, 1123.3), m(1101.4, 1138.0)]
+yard = [m(1091.5, 1140.8), m(1091.2, 1124.3), m(1100.1, 1123.3), m(1101.4, 1139.0), m(1099.7, 1141.4)]
 fence(yard, max(ground(*q) for q in yard) - 0.02, 1.7, 'black', step=0.6)
 
 finish('quality_inn', MATS, __file__, high=7.0, floor=0.5)

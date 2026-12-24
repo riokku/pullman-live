@@ -1,6 +1,6 @@
 # Builds the Courtyard by Marriott on Northeast North Fairway Road for Pullman Live (decision 0232): its true
-# shape from its outline and the lidar ground, matched to the hotel's own three photos of the road side, its patio
-# photo and the aerial view.
+# shape from its outline and the lidar ground, matched to the hotel's own photos of the road side, the patio, the
+# hot tub and the north lot, and the aerial view.
 #
 # From the photos:
 #   - four storeys of white panels with a flat roof, the rooms' windows in pairs, each over its pale grille;
@@ -10,8 +10,10 @@
 #   - the grey ground storey beyond, and the dark red corner at the far end;
 #   - the flat drive-through canopy on four white posts, dark boards under it, a lower one along the tower;
 #   - the flagpole and the narrow evergreens.
-# From the aerial view: the roof and its units, the raised stair blocks at both ends, the pool terrace's two shelters.
-# Estimates: the back and both ends, whose windows repeat the front's; heights, from its four storeys.
+#   - behind: the dark red wall by the hot tub, the taupe gym and the long pale lounge, the covered seats, the fences;
+#   - the north end's single windows and its stair tower with the name.
+# From the aerial view: the roof and its units, and the terrace's south shelter.
+# Estimates: the south end, the lounge's far windows, what the low roof hides behind it; heights, from its four storeys.
 #
 # usage: blender -b --python-exit-code 1 -P courtyard.py -- <ground.json> <out.blend> <out.glb>
 #   ground.json from node tools/landmark-footprint.mjs "Courtyard" --grid 4 --margin 30
@@ -381,11 +383,11 @@ def tub(k, z, mat):
     return [H(*q) for q in ((u0 + n, v0), (u1 - n, v0), (u1 - n, v0 + n), (u1, v0 + n), (u1, v1 - n), (u1 - n, v1 - n), (u1 - n, v1), (u0 + n, v1), (u0 + n, v1 - n), (u0, v1 - n), (u0, v0 + n), (u0 + n, v0 + n))]
 
 
-rim = tub(0, 0.3, 'taupe')
-tub(0.35, 0.32, 'water')
+rim = tub(0, 0.5, 'taupe')
+tub(0.35, 0.53, 'water')
 for a, b in zip(rim, rim[1:] + rim[:1]):
-    for p, q in ((a, b), (b, a)):
-        quad((*p, ground(*p) - 0.4), (*q, ground(*q) - 0.4), (*q, ground(*q) + 0.3), (*p, ground(*p) + 0.3), 'taupe')
+    for p, q in ((a, b), (b + Vector((0.01, 0.01)), a + Vector((0.01, 0.01)))):     # both faces, a hair apart
+        quad((*p, ground(*p) - 0.4), (*q, ground(*q) - 0.4), (*q, ground(*q) + 0.5), (*p, ground(*p) + 0.5), 'taupe')
 for u, v in ((19.5, -30.0), (28.5, -28.6), (42.0, -28.0), (46.0, -30.5)):    # the white umbrellas over their tables
     p = H(u, v)
     z = ground(*p) + 0.15

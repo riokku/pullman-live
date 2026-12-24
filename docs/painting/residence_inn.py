@@ -1,16 +1,18 @@
 # Builds the Residence Inn by Marriott on Northeast North Fairway Road for Pullman Live (decision 0232): its
-# true shape from its outline and the lidar ground, matched to the hotel's own three photos and the aerial view.
+# true shape from its outline and the lidar ground, matched to the hotel's own photos and the aerial view.
 #
-# From the photos (the road side, the entrance from the north-east, and the doors close up):
+# From the photos (the road side, the entrance, the doors, the pool room, the fire pit and the sports court):
 #   - four storeys of lap siding in bays, cream with two rooms to a floor and dark grey set back between them,
 #     a dark red ground storey under a white line, and grey-green corners;
 #   - the tower in the middle, cream and dark red, with the name, a big window and a roof that rises to the front;
 #   - in front of it the low rooms: brick to the sills, grey boards, metal-roofed lean-tos with taller roofs behind;
 #   - the pool room with its five tall white windows;
 #   - the drive-through canopy on brick piers with lanterns, a second roof raised over its middle;
-#   - the two end doors under small roofs, the flagpole, the name again on the north wing's corner.
-# From the aerial view: every roof, the flat roofs between, the patio, the small sports court and its island.
-# Estimates: the back (north-west) and the north-east side, whose bays repeat the front's; heights, from its four storeys.
+#   - the north wing's end, its stair windows half a storey down, the door under a small roof, the name on its corner;
+#   - the green and dark red sports court with two hoops, its row of evergreens, and the patio's fire pit.
+# From the aerial view: every roof, the flat roofs between, the patio's shade and the island.
+# Estimates: the back (north-west) and the north-east side, whose bays repeat the front's, and the south-west end, which
+# repeats the north wing's; heights, from its four storeys.
 #
 # usage: blender -b --python-exit-code 1 -P residence_inn.py -- <ground.json> <out.blend> <out.glb>
 #   ground.json from node tools/landmark-footprint.mjs "Residence Inn" --grid 4 --margin 30

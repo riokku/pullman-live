@@ -1,5 +1,5 @@
 # Builds Regency Pullman on Southwest Center Street for Pullman Live (decision 0232): the senior living building, to
-# its true shape from its outline and the lidar ground, matched to its own two photos and the aerial view.
+# its true shape from its outline and the lidar ground, matched to photos of its front and its court and the aerial view.
 #
 # From the photos (the front from the northeast, and the garden court looking north):
 #   - two storeys: dark brown lap siding below, pale boards and battens above, white windows over their air units;
