@@ -288,6 +288,7 @@ as an app that opens without a connection.
   Johnson Tower on the WSU campus is modelled from WSU's archive photo and the aerial view: a plain brick tower with narrow upright strips of window, the low hall on stone legs beside it, and the screened plant on its roof (decision 0238).
   Bustad Hall on the WSU campus is modelled from photos and the aerial view: a long brick block with deep-set windows between brick fins, a cream block where the bridge from McCoy Hall comes in, and cooling towers and vents on its roofs (decision 0238).
   McCoy Hall on the WSU campus is modelled from photos and the aerial view as the group of buildings it is: the 1940s brick front with its tall stone doorway, the plainer wings behind, the loading dock and the bridge across to Bustad Hall (decision 0238).
+  The Veterinary and Biomedical Research Building on the WSU campus is modelled from photos and the aerial view: rows of coloured fins over its long windows, a tall glass entrance end, silver panels and a big plant room along its roof (decision 0238).
 
 ## Where the data comes from
 
