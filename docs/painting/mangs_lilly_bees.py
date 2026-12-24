@@ -105,7 +105,7 @@ MATS = {  # key: (tile, colour)
     'footing': ('stone', (0.2, 0.19, 0.17)),          # the old stone footing by the river
     'pipe': ('iron', (0.2, 0.33, 0.24)),              # the pipe along the back, painted with the mural
     'pier': ('trim', (0.16, 0.5, 0.72)),              # the light-blue piers on the plaza
-    **mangs_murals.RIVER, **mangs_murals.PLAZA,
+    **mangs_murals.RIVER, **mangs_murals.PLAZA, **mangs_murals.RACISM, **mangs_murals.RACISM,
 }
 # ---- the mesh builder (in the hall's own frame) -------------------------------------------
 class Mesh:
@@ -366,8 +366,8 @@ U0, U1 = -17.9, 17.9      # the west and east ends
 V0, V1 = -11.6, 11.6      # the shop fronts on East Main Street and the back
 FL = max(ground_l(u, V0) for u in (U0, -9, 0, 9, U1)) + 0.12   # the floor, at the street
 WS = FL + 0.45            # the foot's top
-RF = FL + 5.5             # the flat roof
-PZ = FL + 6.0             # the parapet's top (the plaza doors go into the wall 2.8 times in the photo)
+RF = FL + 5.9             # the flat roof
+PZ = FL + 6.4             # the parapet's top (the mural photo puts it about 6.8 m over the parking lot, the plaza doors a little lower)
 CZ = FL + 3.3             # the canopy
 CD = 1.8                  # how far it stands out
 def holed(side, z0, z1, holes, mat):
@@ -547,8 +547,13 @@ for s in (5.0, 14.15):
     frame_box(WEST, s - .2, s + .2, FL + 4.3, FL + 4.85, 0, .14, 'pier', 'B')
 M.quad((*WEST.at(17.5, .02), FL + 4.95), (*WEST.at(18.3, .02), FL + 4.95), (*WEST.at(18.3, .02), FL + 5.3), (*WEST.at(17.5, .02), FL + 5.3), 'vent')
 
-# the plain end, seen over the lower building next door
-holed(EAST, ZB, PZ, [], 'white')
+# the end wall: the End Racism Now mural, above the roof of the lower building next door (decision
+# 0242). Its foot is that roof's height; plain white shows along the wall's top.
+EF, ET = PZ - 2.78, PZ - 0.26
+holed(EAST, ZB, EF, [], 'white')
+mural(EAST, mangs_murals.racism(EAST.L, EF, ET), EF, ET, [])
+holed(EAST, ET, PZ, [], 'white')
+frame_box(EAST, EAST.L - 1.0, EAST.L - .1, PZ, PZ + .5, -.75, 0, 'white', 'B')     # the block on its river corner
 
 # the back: the Riverside Mural round two rows of windows, over the old stone footing. The upper
 # windows by the plaza have dark glass and the rest white slats; most of the lower ones are boarded

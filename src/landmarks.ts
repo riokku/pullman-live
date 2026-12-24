@@ -396,7 +396,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Whitman County Humane Society', model: 'models/landmarks/humane_society.glb', x: 1151.92, z: 1663.68, rotationDegrees: 0 },
   { name: 'Whitman County Humane Society dog building', model: 'models/landmarks/humane_society_dogs.glb', x: 1143.26, z: 1690.77, rotationDegrees: 0 },
   { note: 'Mang\'s Sushi and Lilly Bee\'s', model: 'models/landmarks/mangs_lilly_bees.glb', x: -118, z: 133.93, rotationDegrees: 0 },
-  { note: 'Shop beside 400 East Main, with the End Racism Now mural', model: 'models/landmarks/east_main_460.glb', x: -91.7, z: 134.24, rotationDegrees: 0 },
+  { note: 'The former Mimosa restaurant, beside the parking lot on East Main', model: 'models/landmarks/east_main_460.glb', x: -91.7, z: 134.24, rotationDegrees: 0 },
   { name: "Mary's Park picnic shielter", model: 'models/landmarks/marys_park_shelter.glb', x: 1131.08, z: 1880.44, rotationDegrees: 0 },
   { note: 'Pullman Building Supply', model: 'models/landmarks/pullman_building_supply.glb', x: -79.18, z: 2043.44, rotationDegrees: 0 },
   { note: 'Lincoln Middle School', model: 'models/landmarks/lincoln_middle_school.glb', x: -88.05, z: 1379.72, rotationDegrees: 0 },
