@@ -28,9 +28,9 @@ from sel_kit import *
 STEM = ARGS[3]
 FIRST = STEM == 'zocholl_building'
 MATS = {
-    'wall': ('trim', rgb(234, 236, 236)),
+    'wall': ('trim', rgb(228, 235, 242)),
     'joint': ('trim', rgb(205, 204, 200)),
-    'base': ('trim', rgb(150, 153, 160)),
+    'base': ('trim', rgb(146, 153, 166)),
     'joint2': ('trim', rgb(122, 125, 132)),
     'dark': ('trim', rgb(110, 113, 121)),
     'cap': ('trim', rgb(222, 226, 228)),
