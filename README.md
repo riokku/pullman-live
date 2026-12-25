@@ -82,6 +82,7 @@ as an app that opens without a connection.
   A driveway runs from the street up beside most of them, past the end of the front wall and along the side of the house, or up to the front wall where there's no room beside it; it keeps off the trees and bushes the lidar survey found (see `docs/decisions/0048-driveways.md`).
   Most driveways are pale concrete and some are dark asphalt, and off the country roads most are gravel (see `docs/decisions/0055-driveway-surfaces.md`).
   Where a driveway runs up to the front wall and the wall has room, it meets a cream garage door with a row of little windows across the top (see `docs/decisions/0056-garage-doors.md`).
+  College Hill's houses have their real roofs, heights, dormers, porches and chimneys, measured from the lidar survey, with roof colours from aerial photos and brick where the National Register says so; most wall colours are still made up (see `docs/decisions/0248-college-hill-houses-measured.md`).
   On Pioneer Hill and part of Military Hill the driveways, front walks, parking pads, bare yards, beds and hedges are the real ones, traced by hand from aerial photos (see `docs/decisions/0249-real-driveways-and-yards.md`).
   The apartment buildings all over town are built the same way, with a row of framed windows on each floor, a painted band between floors and entry doors along the street side, walkways along the upper floors there with outside stairs up to them, and little balconies on the other walls (see `docs/decisions/0013-storybook-apartments-built-in-code.md`).
   Trees have full, clumpy crowns of rounded leaf masses, lighter on top and cooler underneath, on trunks that flare into roots; drooping skirts for the spruces and tufted tops for the ponderosa pines (see `docs/decisions/0014-storybook-trees.md`).
@@ -404,6 +405,7 @@ src/            The map (runs in the browser)
   lines.ts, extrude.ts   Helpers for things laid along a line (offsets, nearby lookups, swept shapes)
   buildings.ts    Buildings, with pitched roofs on houses
   houseKit.ts     Storybook houses (and apartment buildings) built from their real outlines (Pioneer, Sunnyside, College and Military Hills, West Pullman, north of College Hill and beyond Bishop so far; see docs/decisions/0012-storybook-houses-built-in-code.md)
+  surveyedHouse.ts, houseSurvey.ts, houseRoofs.ts   College Hill's houses at their measured shapes, what is known of each, and their roofs (see docs/decisions/0248-college-hill-houses-measured.md)
   foundations.ts  The masonry bases the houses and apartment buildings stand on, and their basement windows and back doors (see docs/decisions/0197-hillside-foundations.md)
   houseTrim.ts    The solid window frames, doors, corner boards and gable timbers on the houses near the camera (see docs/decisions/0181-house-woodwork.md)
   railings.ts     The open railings on the apartment buildings' walkways, stairs and balconies (see docs/decisions/0184-apartment-railings.md)
