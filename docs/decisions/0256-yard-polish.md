@@ -20,9 +20,9 @@ Every new driveway was drawn over Esri's aerial photo and looked at, including t
 ## Consequences
 
 - Where trees or shadow hide a yard, the house keeps the rule's driveway: 66 houses in northern Military Hill, 33 on its western edge and 69 around Valley Road, a wooded hillside.
-- Not traced: the eastern foot of Military Hill, next to downtown.
+- Not traced: the eastern foot of Military Hill, next to downtown (done since, in decision 0261).
 - The Skyview cottages have no driveways of their own, only shared car parks. The planted fingers between their parking bays, and the painted lines, are left out.
 - Partly a guess: two driveways' last few metres under tree shade (College Hill, near 556, −629; Military Hill, near −545, −890).
 - An island at 2197, −1506, where three lanes of an apartment car park meet, is left out: it isn't a street's turning circle.
-- The photo shows one house beyond Bishop Boulevard (near 1232, 1934) has been pulled down. It is still on our map.
+- The photo shows one house beyond Bishop Boulevard (near 1232, 1934) has been pulled down. It is off our map since decision 0261.
 - Some circles' curbs are drawn rounder than the real ones, which flare into the street.
