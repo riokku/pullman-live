@@ -157,6 +157,9 @@ export class Fight {
   private nextId = 1;
   private swings = 0;
   private wantsAttack = 0;
+  /** A press of attack still to be answered, however long the move it was made in. */
+  private askedAttack = false;
+  private attackWas = false;
   private recharging = 0;
   private readonly dashKey = new Press();
   private readonly jumpKey = new Press();
@@ -226,6 +229,10 @@ export class Fight {
     h.safe = Math.max(0, h.safe - dt);
     // Presses are remembered for a moment, so one made a touch early still works. Holding attack keeps swinging.
     this.wantsAttack = wish.attack ? BUFFER : this.wantsAttack - dt;
+    // And a new press always gets its swing, as soon as the hero's free to.
+    if (wish.attack && !this.attackWas) this.askedAttack = true;
+    this.attackWas = wish.attack;
+    if (h.act === 'down') this.askedAttack = false;
     this.dashKey.read(wish.dash, dt);
     this.jumpKey.read(wish.jump, dt);
     this.lidKey.read(wish.special, dt);
@@ -264,7 +271,7 @@ export class Fight {
     } else if (h.act === 'swing') this.swinging(dt, mx, mz, wish);
     else if (h.act === 'special' || h.act === 'area') this.tossing(dt, mx, mz);
     if (h.act === 'free' || h.act === 'cheer') {
-      if (this.wantsAttack > 0) this.swing(0, mx, mz, wish);
+      if (this.swingWanted) this.swing(0, mx, mz, wish);
       else {
         // (Steering is looser in the air, so a running jump keeps its speed.)
         const quick = 1 - Math.exp(-dt * (h.y > 0 ? 7 : pushed > 0.05 ? 18 : 22));
@@ -297,7 +304,7 @@ export class Fight {
     h.t = 0;
     h.vy = JUMP.speed;
     this.jumpKey.used();
-    this.wantsAttack = 0;
+    this.forgetAttack();
     this.cleared = false;
     this.events.push({ kind: 'jump', x: h.x, z: h.z });
   }
@@ -316,13 +323,16 @@ export class Fight {
     if (h.kind === 'farmer') this.shove(h.x, h.z, THUMP.r, THUMP.shove);
   }
 
+  private get swingWanted(): boolean { return this.askedAttack || this.wantsAttack > 0; }
+  private forgetAttack(): void { this.askedAttack = false; this.wantsAttack = 0; }
+
   private swing(which: number, mx: number, mz: number, wish: Wish): void {
     const h = this.hero;
     h.act = 'swing';
     h.swing = which;
     h.t = 0;
     this.swings++;
-    this.wantsAttack = 0;
+    this.forgetAttack();
     // Towards where you point or push, bent gently to the nearest one that way.
     const want = this.wanted(wish, mx, mz);
     const foe = this.aimedAt(want ?? h.heading, want === null ? Math.PI : 1.15);
@@ -485,7 +495,7 @@ export class Fight {
     h.vx += (Math.sin(h.heading) * going + mx * this.runs * drift - h.vx) * ease;
     h.vz += (Math.cos(h.heading) * going + mz * this.runs * drift - h.vz) * ease;
     if (h.t >= s.lands && h.t - dt < s.until) this.strike(s);
-    if (h.t >= s.next && this.wantsAttack > 0) this.swing((h.swing + 1) % this.swingsOf.length, mx, mz, wish);
+    if (h.t >= s.next && this.swingWanted) this.swing((h.swing + 1) % this.swingsOf.length, mx, mz, wish);
     else if (h.t >= s.end || (h.t >= s.next && Math.hypot(mx, mz) > 0.05)) h.act = 'free';
   }
 

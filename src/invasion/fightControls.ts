@@ -19,6 +19,8 @@ export class FightControls {
   mouse: { x: number; y: number } | null = null;
   readonly pad: HTMLElement;
   private readonly down = new Set<string>();
+  /** Pressed since the last read, even if already let go: a quick tap can be over between two frames. */
+  private readonly tapped = new Set<string>();
   private readonly fingers: Record<Move, boolean> = { attack: false, dash: false, jump: false, special: false, area: false };
   private thumb: { id: number; x: number; y: number; dx: number; dy: number } | null = null;
   private readonly base: HTMLElement;
@@ -48,7 +50,7 @@ export class FightControls {
     document.body.append(this.pad);
     for (const button of this.pad.querySelectorAll<HTMLButtonElement>('button')) {
       const move = button.dataset.move as Move;
-      const set = (on: boolean) => (e: PointerEvent) => { e.preventDefault(); this.fingers[move] = on; button.classList.toggle('is-down', on); if (on) { button.setPointerCapture(e.pointerId); this.onPress?.(); } };
+      const set = (on: boolean) => (e: PointerEvent) => { e.preventDefault(); this.fingers[move] = on; if (on) this.tapped.add(move); button.classList.toggle('is-down', on); if (on) { button.setPointerCapture(e.pointerId); this.onPress?.(); } };
       button.addEventListener('pointerdown', set(true));
       for (const up of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) button.addEventListener(up, set(false));
       button.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -64,7 +66,7 @@ export class FightControls {
     }, { capture: true });
     mine('pointerdown', (e) => {
       this.onPress?.();
-      if (e.pointerType === 'mouse') { this.aim(e); if (e.button === 0) this.down.add('mouse-attack'); else { this.drag = { x: e.clientX, y: e.clientY }; this.canvas.setPointerCapture(e.pointerId); } }
+      if (e.pointerType === 'mouse') { this.aim(e); this.canvas.setPointerCapture(e.pointerId); if (e.button === 0) this.press('mouse-attack'); else this.drag = { x: e.clientX, y: e.clientY }; }
       // The left side of the screen runs, the rest looks round.
       else if (this.thumb || e.clientX > innerWidth * 0.45) { this.lookers.set(e.pointerId, { x: e.clientX, y: e.clientY }); this.canvas.setPointerCapture(e.pointerId); }
       else { this.thumb = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; this.canvas.setPointerCapture(e.pointerId); this.showThumb(); }
@@ -73,7 +75,7 @@ export class FightControls {
       if (e.pointerType === 'mouse') {
         this.aim(e);
         // (Pressing one mouse button while another's held comes as a move.)
-        if (e.button === 0) this.down[e.buttons & 1 ? 'add' : 'delete']('mouse-attack');
+        if (e.button === 0) { if (e.buttons & 1) this.press('mouse-attack'); else this.down.delete('mouse-attack'); }
         if (e.button > 0) this.drag = e.buttons & 6 ? { x: e.clientX, y: e.clientY } : null;
         if (this.drag) { this.onTurn?.((this.drag.x - e.clientX) * DRAG, (e.clientY - this.drag.y) * DRAG); this.drag = { x: e.clientX, y: e.clientY }; }
       } else if (this.thumb?.id === e.pointerId) this.slide(e);
@@ -89,6 +91,8 @@ export class FightControls {
     canvas.addEventListener('wheel', (e) => { if (!this.active()) return; e.preventDefault(); this.onZoom?.(Math.exp(clampWheel(e) * 0.0012)); }, { passive: false });
     canvas.addEventListener('contextmenu', (e) => { if (this.active()) e.preventDefault(); });
   }
+
+  private press(what: string): void { this.down.add(what); this.tapped.add(what); }
 
   private aim(e: PointerEvent): void { this.mouse = { x: e.clientX, y: e.clientY }; }
 
@@ -140,7 +144,7 @@ export class FightControls {
     e.preventDefault();
     e.stopPropagation();
     if (on) {
-      this.down.add(move);
+      this.press(move);
       this.onPress?.();
       // Attacking from the keys aims by where you're going, not a mouse left lying about.
       if (move === 'attack') this.mouse = null;
@@ -149,11 +153,12 @@ export class FightControls {
 
   /** Reads everything that's held. Call it once a frame, `dt` seconds after the last. */
   read(dt: number): Held {
-    const has = (k: string) => this.down.has(k);
+    const has = (k: string) => this.down.has(k) || this.tapped.has(k);
     let x = (has('right') ? 1 : 0) - (has('left') ? 1 : 0), y = (has('down') ? 1 : 0) - (has('up') ? 1 : 0);
     let attack = has('attack') || has('mouse-attack') || this.fingers.attack, dash = has('dash') || this.fingers.dash, jump = has('jump') || this.fingers.jump, special = has('special') || this.fingers.special, area = has('area') || this.fingers.area;
     if (this.thumb && Math.hypot(this.thumb.dx, this.thumb.dy) > STICK_REST) { x += this.thumb.dx; y += this.thumb.dy; }
     let round = (has('spin-left') ? 1 : 0) - (has('spin-right') ? 1 : 0), nod = 0;
+    this.tapped.clear();
     const pad = connectedPads()?.find((p) => p?.connected && p.mapping === 'standard');
     if (pad) {
       const held = (i: number) => !!pad.buttons[i]?.pressed, px = stick(pad.axes[0] ?? 0) + (held(15) ? 1 : 0) - (held(14) ? 1 : 0), py = stick(pad.axes[1] ?? 0) + (held(13) ? 1 : 0) - (held(12) ? 1 : 0);
@@ -176,6 +181,7 @@ export class FightControls {
 
   release(): void {
     this.down.clear();
+    this.tapped.clear();
     for (const move of Object.keys(this.fingers) as Move[]) this.fingers[move] = false;
     this.thumb = this.drag = null;
     this.lookers.clear();

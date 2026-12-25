@@ -22,6 +22,42 @@ function put(fight: Fight, dx: number, dz: number, more: Partial<Foe> = {}): Foe
 }
 const kinds = (events: FightEvent[]) => events.map((e) => e.kind);
 
+describe('asking for a swing', () => {
+  const swings = (events: FightEvent[]) => events.filter((e) => e.kind === 'swing').length;
+  const busy: [string, HeroKind, Partial<Wish>, number][] = [['the soup', 'cook', { area: true }, 1], ['the lid', 'cook', { special: true }, 1], ['the slam', 'farmer', { special: true }, 1.3], ['the whirlwind', 'farmer', { area: true }, 1.2]];
+
+  it('swings with nobody there', () => {
+    for (const hero of ['cook', 'farmer'] as const) expect(swings(run(newFight(undefined, hero), 0.5, (f) => ({ attack: f.hero.act === 'free' && f.hero.t < DT * 2 })))).toBeGreaterThan(0);
+  });
+
+  it.each(busy)('remembers a click made early in %s', (_, hero, move, seconds) => {
+    const fight = newFight(undefined, hero);
+    run(fight, DT * 2, move);
+    expect(fight.hero.act).not.toBe('free');
+    expect(swings(run(fight, DT, { attack: true }))).toBe(0);
+    expect(swings(run(fight, seconds))).toBe(1);
+  });
+
+  it('remembers one made early in the last, longest swing, once', () => {
+    const fight = newFight(undefined, 'farmer');
+    run(fight, 3, (f) => ({ attack: !(f.hero.act === 'swing' && f.hero.swing === 2) }));
+    while (!(fight.hero.act === 'swing' && fight.hero.swing === 2 && fight.hero.t < 0.05)) run(fight, DT, { attack: true });
+    run(fight, DT);
+    run(fight, DT, { attack: true });
+    expect(swings(run(fight, 2))).toBe(1);
+  });
+
+  it('swings straight after a dash out of the move, but not after a jump', () => {
+    for (const [out, then] of [[{ dash: true, moveX: 1 }, 1], [{ jump: true }, 0]] as const) {
+      const fight = newFight();
+      run(fight, DT * 2, { attack: true });
+      run(fight, DT);
+      run(fight, DT, { attack: true });
+      expect(swings(run(fight, 1, (f) => (f.hero.act === 'swing' && f.hero.swing === 0 && f.hero.t > DT * 3 && f.hero.t < DT * 5 ? out : {})))).toBe(then);
+    }
+  });
+});
+
 describe('the dash', () => {
   it('goes the way you push, and comes back quickly', () => {
     const fight = newFight(), from = fight.hero.x;
