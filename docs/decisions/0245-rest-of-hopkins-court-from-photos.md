@@ -25,7 +25,7 @@ Each has a file in `src/sites/` for its walks, beds, drives and trees. The day c
 - 2255's south wall behind its tree;
 - the doors under the canopies of 2535 and 2545, their porches' posts and glass, and the low windows hidden by shrubs;
 - what each play piece is, small plants, exact colours, and the number of red rails;
-- two of the young trees by the Family Center's east lot, and the size of every young tree planted there.
+- three of the trees at 2535's west end and two by the Family Center's east lot, and the size of every young tree planted.
 
 ## Consequences
 
