@@ -131,7 +131,8 @@ describe('a surveyed house with a traced garage', () => {
     const info = JSON.parse(read('terrain.json').toString()), png = read('terrain.png');
     // The real ground, made here from the files as Terrain.load makes it in the browser.
     const heights = decodeHeights(await readGreyscalePng(new Uint8Array(png).buffer), info.cols), terrain = new (Terrain as unknown as new (...given: unknown[]) => Terrain)(info, heights, 1);
-    const ways = realDriveways(REAL_YARDS, map.buildings, map.roads).filter((way) => way.garageHouse), near = (b: MapBuilding) => ways.some((w) => Math.hypot(w.x0 - b.p[0], w.z0 - b.p[1]) < 40);
+    // No round street ends given: they only change where a driveway meets the street, not its garage.
+    const ways = realDriveways(REAL_YARDS, map.buildings, map.roads, []).filter((way) => way.garageHouse), near = (b: MapBuilding) => ways.some((w) => Math.hypot(w.x0 - b.p[0], w.z0 - b.p[1]) < 40);
     const doors = buildBuildings(map.buildings.filter(near), terrain, map.roads, [], ways).frontDoors, groundAt = (x: number, z: number) => terrain.heightAt(x, z);
     const anyWall = doors.map((door) => ({ ...door, wallTop: undefined })), count = (own: typeof doors) => ways.filter((way) => garageDoorPlaces([way], own, groundAt).length).length;
     expect(count(anyWall)).toBeGreaterThan(60);
