@@ -72,8 +72,18 @@ function garageSpans(length: number, at: number, hasDoor: boolean, width = 0): [
     const left = garageSpan(length, middle - DOUBLE_APART / 2, hasDoor), right = garageSpan(length, middle + DOUBLE_APART / 2, hasDoor);
     if (left && right && right[0] - left[1] > 0.15) return [left, right];
   }
+  const furthest = Math.max(0, (width - GARAGE_DOOR_WIDTH) / 2) + ASIDE;
+  if (width) {
+    // Square over a window it would touch, so no shutter is left poking out beside it.
+    const { slots, door } = houseSlots(length);
+    for (let k = 0; k < slots; k++) {
+      const t = ((k + 0.5) * length) / slots;
+      const over = (hasDoor && k === door) || Math.abs(t - at) > furthest ? null : garageSpan(length, t, hasDoor);
+      if (over) return [over];
+    }
+  }
   // One, on the driveway's middle, or as near it as there's room while still on a wide driveway.
-  for (let off = 0; off <= Math.max(0, (width - GARAGE_DOOR_WIDTH) / 2) + ASIDE; off += 0.1) {
+  for (let off = 0; off <= furthest; off += 0.1) {
     const one = garageSpan(length, at + off, hasDoor) ?? garageSpan(length, at - off, hasDoor);
     if (one) return [one];
     if (!width) break;

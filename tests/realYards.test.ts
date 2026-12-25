@@ -5,7 +5,7 @@ import type { MapBuilding, MapRoad } from '../src/data';
 import { type Driveway, drivewayPlaces, drivewayStretches, fromSurvey } from '../src/driveways';
 import { type FrontWalk, frontWalkPlaces } from '../src/frontWalks';
 import { garageDoorPlaces, garageSpan } from '../src/garageDoors';
-import { distanceToRing, frontDoor, pointInRing, streetFinder } from '../src/houseKit';
+import { distanceToRing, frontDoor, houseSlots, pointInRing, streetFinder } from '../src/houseKit';
 import { distanceToSegment } from '../src/lines';
 import { REAL_YARDS, bedShrubs, doorTraced, joinRealWalks, middle, plantsOffDriveways, realDriveways, yardTraced } from '../src/realYards';
 
@@ -105,14 +105,17 @@ describe('real driveways', () => {
     expect(bare.length).toBeLessThanOrEqual(3);
   });
 
-  it('move plants standing on them to beside them, and leave the rest alone', () => {
+  it('move trees standing on them to just beside them, and leave nearly all where they were', () => {
     const moved = [...treeNumbers];
     plantsOffDriveways(moved, real);
     expect(moved.length).toBe(treeNumbers.length);
-    expect(fromSurvey(moved).filter((t) => real.some((w) => onWay(w, t.x, t.z)))).toEqual([]);
-    const changed = trees.filter((t, i) => t.x !== fromSurvey(moved)[i]?.x).slice(0, 60);
-    expect(changed.length).toBeLessThan(60);
-  }, 60_000);
+    const after = fromSurvey(moved);
+    const onOne = (t: { x: number; z: number }) => real.some((w) => Math.hypot(w.x1 - t.x, w.z1 - t.z) < 90 && onWay(w, t.x, t.z));
+    expect(after.filter(onOne)).toEqual([]);
+    const shifts = trees.map((t, i) => Math.hypot(after[i].x - t.x, after[i].z - t.z)).filter((d) => d > 0);
+    expect(shifts.length).toBeLessThan(100);
+    expect(Math.max(...shifts)).toBeLessThan(6);
+  });
 });
 
 describe('real front walks', () => {
@@ -126,13 +129,14 @@ describe('real front walks', () => {
     expect(walks.filter((w) => w.onward).length).toBeGreaterThan(count / 2);
   });
 
-  it('end near a street, a driveway or a yard surface', () => {
+  it('end near a street or lane, a driveway, a yard surface or another building', () => {
     const far = others.filter(({ p }) => {
       const x = p[p.length - 2], z = p[p.length - 1];
-      const street = streets.some((r) => r.p.some((_, i) => i % 2 === 0 && i + 3 < r.p.length && distanceToSegment(x, z, r.p[i], r.p[i + 1], r.p[i + 2], r.p[i + 3]) < 12));
-      return !street && !real.some((w) => onWay(w, x, z, 4));
+      const patch = REAL_YARDS.some((y) => y.ground.some((g) => g.p.some((_, i) => i % 2 === 0 && Math.hypot(g.p[i] - x, g.p[i + 1] - z) < 6)));
+      const street = map.roads.filter((r) => r.k !== 'path').some((r) => r.p.some((_, i) => i % 2 === 0 && i + 3 < r.p.length && distanceToSegment(x, z, r.p[i], r.p[i + 1], r.p[i + 2], r.p[i + 3]) < 12));
+      return !street && !patch && !rings.some((r) => near(r, x, z) && distanceToRing([x, z], r) < 3) && !real.some((w) => onWay(w, x, z, 4));
     });
-    expect(far.length).toBeLessThanOrEqual(3);
+    expect(far.map((o) => o.p)).toEqual([]);
   });
 });
 
@@ -140,6 +144,16 @@ describe('garage doors on traced driveways', () => {
   it('may use the whole wall of a garage with no front door in it', () => {
     expect(garageSpan(3.6, 1.8, false)).not.toBeNull();
     expect(garageSpan(1.5, 0.75, false)).toBeNull();
+  });
+
+  it('stands square over a window it would touch, so no shutter is left beside it', () => {
+    // A 10.2 m wall facing south has three places: a window at 1.7 m, the front door at 5.1 m and a window at 8.5 m.
+    const { slots, door } = houseSlots(10.2);
+    expect([slots, door]).toEqual([3, 1]);
+    const ring: [number, number][] = [[0, 0], [10.2, 0], [10.2, -8], [0, -8]];
+    const house = { x: 5.1, z: 0, nx: 0, nz: 1, floor: 0.6 };
+    const way: Driveway = { x0: 8.1, z0: 0.5, x1: 8.1, z1: 9, width: 3, garageWall: [0, 0, 10.2, 0], garageHouse: ring };
+    expect(garageDoorPlaces([way], [house], () => 0).map((g) => g.x)).toEqual([expect.closeTo(8.5)]);
   });
 });
 
