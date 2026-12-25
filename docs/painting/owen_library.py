@@ -67,41 +67,43 @@ def plain(a, b, face, low=None):
     return side
 
 
-def study_block(u0, u1, v, face, n, back):
-    """A block of small deep windows, `n` to a floor, standing over an open ground floor that runs back to `back`."""
+def study_block(u0, u1, v, face, n, back, high=0):
+    """A block of small deep windows, `n` to a floor, standing over an open ground floor that runs back to `back`; the
+    opening is `high` floors higher than usual."""
+    soffit = SOFFIT + high * FLOOR
     side = B.side((u0, v), (u1, v), face)
     pitch = (side.L - 0.5) / n
     centres = [0.25 + pitch * (i + 0.5) for i in range(n)]
-    punched(side, centres, ROWS, pitch - 0.32, SOFFIT, TOP - 2.4, 'brick', depth=0.38, lintel=None, sill='concrete')
+    punched(side, centres, ROWS[high:], pitch - 0.32, soffit, TOP - 2.4, 'brick', depth=0.38, lintel=None, sill='concrete')
     side.wall(TOP - 2.4, TOP, 'ribbed')
     edge(side)
     for i in range(2, n, 2):            # the joints between the panels
         c = 0.25 + pitch * i
-        for f in range(4):
-            lo = SOFFIT if f == 0 else ROWS[f - 1][0] + 1.3
+        for f in range(high, 4):
+            lo = soffit if f == high else ROWS[f - 1][0] + 1.3
             side.quad(c - 0.04, c + 0.04, lo, ROWS[f][0] - 0.25, 0.02, 'joint')
     lo, hi = min(v, back), max(v, back)
-    K.down([(*p, SOFFIT) for p in B.ring(u0, u1, lo, hi)], 'concrete')
-    side.band(SOFFIT, SOFFIT + 0.35, 0.03, 'concrete', ends=False)
+    K.down([(*p, soffit) for p in B.ring(u0, u1, lo, hi)], 'concrete')
+    side.band(soffit, soffit + 0.35, 0.03, 'concrete', ends=False)
     deep = B.side((u0, back), (u1, back), face)
     g = min(K.ground(*deep.at(s)) for s in (0.5, deep.L / 2, deep.L - 0.5))
-    deep.wall(None, SOFFIT, 'recess')
+    deep.wall(None, soffit, 'recess')
     bays = max(2, round(deep.L / 4.2))
-    for lo, h in ((g + 0.25, min(g + 3.1, SOFFIT - 0.3)), (g + 3.75, SOFFIT - 0.3)):
+    for lo, h in ((g + 0.25, min(g + 3.1, soffit - 0.3)), (g + 3.75, soffit - 0.3)):
         if h - lo < 1:
             continue
         for i in range(bays):
             a, b = i * deep.L / bays + 0.35, (i + 1) * deep.L / bays - 0.35
             deep.quad(a, b, lo, h, 0.06, K.lit())
             deep.quad((a + b) / 2 - 0.05, (a + b) / 2 + 0.05, lo, h, 0.09, 'frame')
-        if h < SOFFIT - 0.4:
+        if h < soffit - 0.4:
             deep.band(h, h + 0.6, 0.35, 'concrete', ends=False)
     for i in range(bays + 1):
         c = min(max(i * deep.L / bays, 0.3), deep.L - 0.3)
-        deep.band(g - 0.5, SOFFIT, 0.25, 'concrete', c - 0.28, c + 0.28, top=False, bottom=False)
+        deep.band(g - 0.5, soffit, 0.25, 'concrete', c - 0.28, c + 0.28, top=False, bottom=False)
     for i in range(3):                  # lamps in its ceiling
         c = side.at(side.L * (i + 0.5) / 3, -1.8)
-        K.down([(c[0] - 0.25, c[1] - 0.25, SOFFIT - 0.03), (c[0] + 0.25, c[1] - 0.25, SOFFIT - 0.03), (c[0] + 0.25, c[1] + 0.25, SOFFIT - 0.03), (c[0] - 0.25, c[1] + 0.25, SOFFIT - 0.03)], 'lamp')
+        K.down([(c[0] - 0.25, c[1] - 0.25, soffit - 0.03), (c[0] + 0.25, c[1] - 0.25, soffit - 0.03), (c[0] + 0.25, c[1] + 0.25, soffit - 0.03), (c[0] - 0.25, c[1] + 0.25, soffit - 0.03)], 'lamp')
     return side
 
 
@@ -148,20 +150,27 @@ for a in (21.9, 23.05):
 east.band(g + 2.9, g + 3.2, 1.5, 'concrete', 21.2, 24.8)
 
 # ---- the north side, with the main doors under it ------------------------------------------------------------
-study_block(2.2, 11.6, -9.9, 'n', 8, -9.9 + UNDER)
+study_block(2.2, 11.6, -9.9, 'n', 8, -9.9 + UNDER, 1)
 plain((-14.05, 1.6), (-10.1, 1.6), 'n')
 plain((-10.1, -5.9), (-10.1, 1.6), 'w')
 study_block(-10.1, 2.2, -5.9, 'n', 10, -5.9 + 3.0)
-plain((2.2, -9.9), (2.2, -5.9), 'w', SOFFIT)
+plain((2.2, -9.9), (2.2, -5.9), 'w', SOFFIT + FLOOR)
 plain((11.6, -9.9), (11.6, -0.6), 'e')
-for u, d, f, v0, v1 in ((11.6, -0.5, 'w', -9.9, -4.9), (-10.1, 0.5, 'e', -5.9, -2.9)):   # the undercrofts' own sides
-    B.side((u + d, v0), (u + d, v1), f).wall(None, SOFFIT, 'brick')
-    B.side((min(u, u + d), v0), (max(u, u + d), v0), 'n').wall(None, SOFFIT, 'brick')
+for u, d, f, v0, v1, h in ((11.6, -0.5, 'w', -9.9, -4.9, SOFFIT + FLOOR), (-10.1, 0.5, 'e', -5.9, -2.9, SOFFIT)):   # the undercrofts' own sides
+    B.side((u + d, v0), (u + d, v1), f).wall(None, h, 'brick')
+    B.side((min(u, u + d), v0), (max(u, u + d), v0), 'n').wall(None, h, 'brick')
 B.side((2.2, -4.9), (2.2, -2.9), 'w').wall(None, SOFFIT, 'recess')
+B.side((2.2, -5.9), (2.2, -4.9), 'w').wall(SOFFIT, SOFFIT + FLOOR, 'brick')
+corner = B.side((11.6, -9.9), (11.6, -0.6), 'e')                     # the low dark opening round the corner
+c = 3.0 if abs(corner.at(0)[1] - B.at(11.6, -9.9)[1]) < 1 else corner.L - 3.0
+g = K.ground(*corner.at(c, 0.8))
+corner.quad(c - 1.85, c + 1.85, g, g + 2.5, 0.04, 'recess')
+for i in range(3):
+    corner.quad(c - 1.75 + i * 1.2, c - 0.65 + i * 1.2, g + 0.15, g + 2.4, 0.07, 'glass_dark')
 stack = plain((11.6, -0.6), (19.15, -0.6), 'n')                      # the stack of large windows
 for i in range(5):
     h = 6.6 + i * FLOOR
-    stack.window(0.8, 2.9, h, h + 2.3, cols=2, rows=2, frame='concrete')
+    stack.window(0.25, 2.5, h, h + 2.3, cols=2, rows=1 if i else 2, frame='concrete')
 
 # ---- the roof and its plant room ------------------------------------------------------------------------------
 B.roof([(-14.05, 1.6), (-10.1, 1.6), (-10.1, -5.9), (2.2, -5.9), (2.2, -9.9), (11.6, -9.9), (11.6, -0.6), (19.15, -0.6), (19.15, 39.3),
@@ -187,20 +196,26 @@ for u, v in ((-3.5, 38.0), (6.0, 40.0), (15.5, 30.0), (15.6, 8.0)):
     B.unit(u, v, 1.0, 1.0, TOP - 0.1, TOP + 0.7, 'slat')
 
 # ---- the bridge over College Mall ------------------------------------------------------------------------------
-L0, L1, LS, LN, LOW, HIGH = -8.4, 2.25, -5.9, -36.0, 9.3, 13.9
-span = [B.side((L0, LN), (L0, LS), 'w'), B.side((L1, LN), (L1, LS), 'e')]
-for side in span:
-    n = 5
-    pitch = (side.L - 1.2) / n
-    centres = [0.6 + pitch * (i + 0.5) for i in range(n)]
-    punched(side, centres, ((LOW + 0.95, 2.1),), pitch - 1.3, LOW, HIGH, 'concrete', depth=0.45, cols=4, lintel=None, sill=None)
-    coping(side, HIGH, 'concrete', deep=0.35, out=0.03, thick=0.1)
+# In the photos it hangs lower still and is taller (5.2 to 10.3 m), but the survey's ground under it today is 2 m higher.
+L0, L1, LS, LN, LOW, HIGH = -8.4, 2.25, -5.9, -36.0, 7.3, 10.95
+for u, f in ((L0, 'w'), (L1, 'e')):
+    ends = [LS, -12.6, -15.85, -21.7, -24.9, LN]
+    for (v0, v1), gap in zip(zip(ends, ends[1:]), (None, (-12.9, -15.2), (-16.5, -21.1), (-22.3, -24.6), None)):
+        part = B.side((u, min(v0, v1)), (u, max(v0, v1)), f)
+        if gap:                         # an opening between plain piers
+            at = B.at(u, sum(gap) / 2)
+            c = min(range(0, 200), key=lambda i: (part.at(part.L * i / 200)[0] - at[0]) ** 2 + (part.at(part.L * i / 200)[1] - at[1]) ** 2) * part.L / 200
+            w = abs(gap[1] - gap[0])
+            punched(part, [c], ((LOW + 0.95, 1.95),), w, LOW, HIGH, 'concrete', depth=0.45, cols=max(2, round(w / 1.15)), lintel=None, sill=None)
+        else:
+            part.wall(LOW, HIGH, 'concrete')
+        coping(part, HIGH, 'concrete', deep=0.35, out=0.03, thick=0.1)
 end = B.side((L0, LN), (L1, LN), 'n')
 end.wall(LOW, HIGH, 'concrete')
 coping(end, HIGH, 'concrete', deep=0.35, out=0.03, thick=0.1)
 K.down([(*p, LOW) for p in B.ring(L0, L1, LN, LS)], 'concrete')
 B.rect_roof(L0, L1, LN, LS, HIGH - 0.02, 'roof')
-B.side((L0, LS + 0.02), (L1, LS + 0.02), 'n').wall(SOFFIT, HIGH, 'concrete')
+B.side((L0, LS + 0.02), (L1, LS + 0.02), 'n').wall(LOW, HIGH, 'concrete')
 for v in (-10.9, -26.9):                # its legs, either side of the road
     for u in (L0 + 1.4, L1 - 1.4):
         K.box(B.ring(u - 0.45, u + 0.45, v - 0.6, v + 0.6), None, LOW, 'concrete', top=False)
