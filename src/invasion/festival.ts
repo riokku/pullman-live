@@ -15,18 +15,31 @@ const FLAGS = ['#e2433a', '#ffc23a', '#2f9aa0', '#fff3dc', '#7fb23f'];
 const CHALK = ['#fff6e0', '#ffd257', '#ff9a5c', '#8fd6d2', '#f2a0b5', '#b9dc7a'];
 
 /** `heroAway` is how far the hero is from the camera: what hangs between the two is seen through. */
-export interface Festival { heroAway: { value: number }; group: THREE.Group; poles: { x: number; z: number; r: number }[] }
+export interface Festival { heroAway: { value: number }; group: THREE.Group; poles: { x: number; z: number; r: number }[]; /** Sets the pole here quivering, if there is one. */ strike: (x: number, z: number) => void; update: (dt: number) => void }
 
 export function buildFestival(arena: Arena, ground: Ground, phone: boolean): Festival {
   const group = new THREE.Group(), random = seededRandom(822);
   group.name = 'festival';
   const spot = (l: number, w: number) => ({ x: arena.x + l * arena.alongX - w * arena.alongZ, z: arena.z + l * arena.alongZ + w * arena.alongX });
   const poles = [-1, 1].flatMap((side) => [-1.5, -0.5, 0.5, 1.5].map((i) => ({ ...spot(i * POLE_EVERY, side * POLE_OUT), r: 0.12, l: i * POLE_EVERY, side })));
-  const heroAway = { value: 9 }, upright = [standing(poles, ground), ...hung(poles, ground)];
+  const heroAway = { value: 9 }, posts = standing(poles, ground), upright = [posts, ...hung(poles, ground)];
   for (const o of upright) seeThrough((o as THREE.Mesh).material as THREE.Material, heroAway);
   group.add(road(arena, ground, spot, phone, random), ...upright);
   group.traverse((o) => { o.raycast = () => {}; });
-  return { group, poles, heroAway };
+  const struck = new Map<number, number>(), tilt = new THREE.Matrix4(), foot = new THREE.Matrix4(), back = new THREE.Matrix4();
+  return {
+    group, poles, heroAway,
+    strike: (x, z) => { const i = poles.findIndex((p) => Math.hypot(p.x - x, p.z - z) < 1.1); if (i >= 0) struck.set(i, 0); },
+    update: (dt) => {
+      for (const [i, t] of struck) {
+        const now = t + dt, done = now > 1.2, p = poles[i], y = ground(p.x, p.z), lean = done ? 0 : 0.13 * Math.exp(-now * 4) * Math.sin(now * 38);
+        // It rocks about its foot.
+        posts.setMatrixAt(i, tilt.makeRotationFromEuler(new THREE.Euler(lean, 0, lean * 0.7)).premultiply(foot.makeTranslation(p.x, y, p.z)).multiply(back.makeTranslation(0, POLE_HEIGHT / 2, 0)));
+        posts.instanceMatrix.needsUpdate = true;
+        if (done) struck.delete(i); else struck.set(i, now);
+      }
+    },
+  };
 }
 
 /** Bunting between the camera and the hero thins out to almost nothing, in a circle round them. */

@@ -67,6 +67,7 @@ export type FightEvent =
   | { kind: 'touchdown'; x: number; z: number }
   | { kind: 'hit'; foe: Foe; heavy: boolean; returned: boolean }
   | { kind: 'crash'; foe: Foe; into: 'foe' | 'wall' }
+  | { kind: 'street'; on: Thing; x: number; z: number; caught: number }
   | { kind: 'burst'; of: FoeKind; x: number; y: number; z: number; vx: number; vz: number; chain: number }
   | { kind: 'land'; x: number; z: number }
   | { kind: 'throw' }
@@ -103,7 +104,13 @@ export const NO_WISH: Wish = { moveX: 0, moveZ: 0, aim: null, attack: false, das
 /** The stretch of street: its middle, which way it runs (a unit vector), and how far it goes each way. */
 export interface Arena { x: number; z: number; alongX: number; alongZ: number; halfLength: number; halfWidth: number }
 /** Keeps a circle out of walls, lamp posts and trees: null where it's clear. */
-export type Walls = (x: number, z: number, r: number) => Push | null;
+export type Walls = (x: number, z: number, r: number) => (Push & { on?: Thing }) | null;
+/** What someone sent flying can run into on the street. */
+export type Thing = 'shop' | 'post' | 'hay';
+/** Shop fronts boing them back at the nearest enemy up to `reach` metres off; posts ring, dazing everyone within `r`; bales burst, throwing everyone within `r`, and are put back `again` seconds later. */
+export const BOING = { speed: 11.5, up: 5.5, reach: 11 } as const;
+export const RINGS = { r: 4, dizzy: 1.4 } as const;
+export const HAY = { r: 3.2, damage: 1, knock: 11, again: 2.5 } as const;
 
 /** A puddle of soup on the street, and how long it's been there. */
 export interface Puddle { x: number; z: number; t: number }
@@ -121,6 +128,8 @@ export class Fight {
   readonly hero: Hero;
   foes: Foe[] = [];
   peas: Pea[] = [];
+  /** Bales that have burst, and how long until each is stacked again. */
+  burstHay: { x: number; z: number; left: number }[] = [];
   readonly lid = new Lid();
   puddle: Puddle | null = null;
   /** The Farmer's ripple running out along the street, and how far it's got; and his whirlwind, and how long it's turned. */
@@ -202,6 +211,8 @@ export class Fight {
     if (this.hero.kind === 'farmer' && this.hero.act === 'dash') this.barge();
     for (const foe of this.foes) this.stepFoe(foe, dt);
     this.stepPeas(dt);
+    for (const b of this.burstHay) b.left -= dt;
+    this.burstHay = this.burstHay.filter((b) => b.left > 0);
     this.foes = this.foes.filter((f) => f.hearts > -100);
     this.keepApart(dt);
     this.direct(dt);
@@ -548,7 +559,7 @@ export class Fight {
   private getUp(): void {
     const h = this.hero;
     h.act = 'free'; h.t = 0; h.hearts = HEARTS; h.safe = 1.5; h.dashes = this.charges;
-    this.foes = this.peas = [];
+    this.foes = this.peas = this.burstHay = [];
     this.puddle = this.ripple = this.whirl = null;
     this.lid.putBack();
     this.toCome = [];
@@ -665,16 +676,44 @@ export class Fight {
     f.x += f.vx * dt; f.z += f.vz * dt;
     const wall = this.contain(f, FOES[f.kind].r);
     if (!wall) return;
-    if (f.act === 'roll') { this.events.push({ kind: 'crash', foe: f, into: 'wall' }); f.vx = wall.nx * 3; f.vz = wall.nz * 3; this.dazed(f, ROLY.bonked); }
+    if (f.act === 'roll') { this.events.push({ kind: 'crash', foe: f, into: 'wall' }); this.setOff(f, wall); f.vx = wall.nx * 3; f.vz = wall.nz * 3; this.dazed(f, ROLY.bonked); }
     else if (f.act === 'flung' || f.act === 'skid') {
       const into = -(f.vx * wall.nx + f.vz * wall.nz);
       if (into < CRASH) return;
       this.events.push({ kind: 'crash', foe: f, into: 'wall' });
+      this.setOff(f, wall);
+      if (f.act === 'flung' && wall.on === 'shop' && this.boing(f, wall)) return;
       f.hearts--;
       if (f.hearts <= 0) this.pop(f);
       else if (f.act === 'skid') { f.vx = wall.nx * 3; f.vz = wall.nz * 3; this.dazed(f, ROLY.bonked); }
       else { f.vx += wall.nx * into * 1.6; f.vz += wall.nz * into * 1.6; f.vy = Math.max(f.vy, 3); }
     }
+  }
+
+  /** The street joins in: posts ring, bales burst, and shop fronts give like a mattress. */
+  private setOff(f: Foe, { on }: { on: Thing }): void {
+    if (on === 'hay' && this.burstHay.some((b) => Math.hypot(b.x - f.x, b.z - f.z) < 2)) return;
+    const near = on === 'shop' ? [] : this.foes.filter((o) => o !== f && o.hearts > 0 && !loose(o) && o.y < 1.2 && Math.hypot(o.x - f.x, o.z - f.z) < (on === 'hay' ? HAY.r : RINGS.r));
+    if (on === 'hay') this.burstHay.push({ x: f.x, z: f.z, left: HAY.again });
+    for (const o of near) {
+      const dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz) || 0.001;
+      if (on === 'hay') this.blow(o, dx / d, dz / d, HAY.damage, HAY.knock, true); else { o.vx = o.vz = 0; this.dazed(o, RINGS.dizzy); }
+    }
+    // (Last, so its word isn't lost under theirs.)
+    this.events.push({ kind: 'street', on, x: f.x, z: f.z, caught: near.length });
+  }
+
+  /** Off a shop front and back across the street, at whoever's nearest. (With nobody left to bowl over, a beaten one just pops there.) */
+  private boing(f: Foe, wall: { nx: number; nz: number }): boolean {
+    let nx = wall.nx, nz = wall.nz, best: number = BOING.reach;
+    for (const o of this.foes) {
+      const dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz) || 0.001;
+      if (o === f || o.hearts <= 0 || loose(o) || d > best || (dx * wall.nx + dz * wall.nz) / d < 0.15) continue;
+      best = d; nx = dx / d; nz = dz / d;
+    }
+    if (best === BOING.reach && f.hearts <= 0) return false;
+    f.vx = nx * BOING.speed; f.vz = nz * BOING.speed; f.vy = BOING.up; f.t = 0;
+    return true;
   }
 
   private attack(f: Foe): void {
@@ -745,18 +784,19 @@ export class Fight {
   private slide(b: { vx: number; vz: number }, dt: number, drag: number): void { const k = Math.exp(-dt * drag); b.vx *= k; b.vz *= k; }
 
   /** Keeps someone on the street and out of the walls. Returns the way off whatever stopped them. */
-  private contain(b: { x: number; z: number }, r: number): { nx: number; nz: number } | null {
+  private contain(b: { x: number; z: number }, r: number): { nx: number; nz: number; on: Thing } | null {
     const a = this.arena;
-    let hit: { nx: number; nz: number } | null = null;
+    let hit: { nx: number; nz: number; on: Thing } | null = null;
     const push = this.walls(b.x, b.z, r);
-    if (push) { b.x += push.dx; b.z += push.dz; hit = push; }
+    if (push) { b.x += push.dx; b.z += push.dz; hit = { nx: push.nx, nz: push.nz, on: push.on ?? 'shop' }; }
     const dx = b.x - a.x, dz = b.z - a.z, along = dx * a.alongX + dz * a.alongZ, across = -dx * a.alongZ + dz * a.alongX;
     const l = Math.max(-a.halfLength + r, Math.min(a.halfLength - r, along)), w = Math.max(-a.halfWidth + r, Math.min(a.halfWidth - r, across));
     if (l === along && w === across) return hit;
     b.x = a.x + l * a.alongX - w * a.alongZ;
     b.z = a.z + l * a.alongZ + w * a.alongX;
     const sl = Math.sign(l - along), sw = sl ? 0 : Math.sign(w - across);
-    return { nx: sl * a.alongX - sw * a.alongZ, nz: sl * a.alongZ + sw * a.alongX };
+    // (Bales across both ends, awnings down both sides.)
+    return { nx: sl * a.alongX - sw * a.alongZ, nz: sl * a.alongZ + sw * a.alongX, on: sl ? 'hay' : 'shop' };
   }
 
   private keepApart(dt: number): void {

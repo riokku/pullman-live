@@ -70,6 +70,10 @@ export class FightSound {
   whirl(): void { this.noise(2.2, 380, 1150, 0.3, 2.4); this.noise(2.2, 900, 2400, 0.12, 3); }
   whirlBurst(): void { this.tone('sine', 220, 60, 0.35, 0.6); this.noise(0.4, 1800, 400, 0.6, 0.7); }
   barge(): void { this.tone('triangle', 200, 80, 0.16, 0.55); this.noise(0.06, 900, 400, 0.35, 0.8); }
+  /** The street joining in: a spring, a bell and a bale. */
+  boing(): void { this.tone('sine', 140, 520, 0.12, 0.45); this.tone('sine', 480, 210, 0.3, 0.3, 0.11); this.tone('triangle', 260, 420, 0.14, 0.12, 0.32); }
+  ring(): void { for (const [hz, loud] of [[660, 0.34], [1320 * 1.19, 0.14], [660 * 4.1, 0.07]] as const) this.tone('sine', hz, null, 1.3, loud); this.noise(0.03, 4000, 2200, 0.3, 1); }
+  hay(): void { this.noise(0.35, 700, 220, 0.8, 0.6); this.noise(0.5, 3400, 1700, 0.2, 1.2, 0.04); this.tone('sine', 160, 60, 0.2, 0.5); }
   thud(): void { this.tone('sine', 130, 55, 0.16, 0.35); }
   hurt(): void { this.tone('square', 420, 130, 0.28, 0.12); this.tone('triangle', 210, 80, 0.3, 0.5); }
   down(): void { [494, 440, 392, 294].forEach((hz, i) => this.tone('triangle', hz, i === 3 ? 230 : null, i === 3 ? 0.7 : 0.17, 0.24, i * 0.17)); }

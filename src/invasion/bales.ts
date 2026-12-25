@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Ground } from './effects';
 import type { Arena } from './fight';
+import { clamp } from './poses';
 
 const LONG = 1.5, HIGH = 0.72;
 
@@ -71,8 +72,29 @@ function strawPicture(random: () => number): THREE.CanvasTexture {
   return picture;
 }
 
+/** The stacks, which burst when someone's sent into them and pop back up again. */
+export class Bales {
+  private readonly m = new THREE.Matrix4();
+  private moved = false;
+  constructor(readonly mesh: THREE.InstancedMesh, private readonly places: readonly THREE.Matrix4[]) {}
+
+  /** `burst` is where bales have gone, and how long until they're back (seconds). */
+  update(burst: readonly { x: number; z: number; left: number }[]): void {
+    if (!burst.length && !this.moved) return;
+    this.moved = burst.length > 0;
+    this.places.forEach((place, i) => {
+      const e = place.elements, gone = burst.find((b) => Math.hypot(b.x - e[12], b.z - e[14]) < 1.75);
+      // Back in the last third of a second, a bit too big at first.
+      const u = gone ? clamp(1 - gone.left / 0.35) : 1, size = u <= 0 ? 0.001 : 1 + 2.2 * (u - 1) ** 3 + 1.2 * (u - 1) ** 2;
+      this.mesh.setMatrixAt(i, this.m.copy(place).scale(BACK.setScalar(Math.max(0.001, size))));
+    });
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+const BACK = new THREE.Vector3();
+
 /** Straw bales across both ends of the street, stacked a little carelessly. */
-export function buildBales(arena: Arena, ground: Ground, random: () => number): THREE.Object3D {
+export function buildBales(arena: Arena, ground: Ground, random: () => number): Bales {
   const shape = baleShape(random), c = new THREE.Color();
   const places: THREE.Matrix4[] = [], up = new THREE.Vector3(0, 1, 0), along = Math.atan2(arena.alongX, arena.alongZ);
   for (const end of [-1, 1]) for (const [row, from] of [[0, 0], [1, 0.8]]) for (let w = -arena.halfWidth + 1 + from; w <= arena.halfWidth - 1 - from; w += 1.58) {
@@ -85,5 +107,5 @@ export function buildBales(arena: Arena, ground: Ground, random: () => number): 
   bales.castShadow = bales.receiveShadow = true;
   bales.raycast = () => {};
   bales.name = 'fight-bales';
-  return bales;
+  return new Bales(bales, places);
 }
