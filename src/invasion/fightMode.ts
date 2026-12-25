@@ -496,9 +496,11 @@ export class FightMode {
   private word(text: string, x: number, up: number, z: number, size = ''): void {
     this.a.set(x, this.place.ground(x, z) + up, z).project(this.place.camera);
     if (this.a.z > 1) return;
-    const left = clamp((this.a.x * 0.5 + 0.5) * 100, 8, 92), top = clamp((0.5 - this.a.y * 0.5) * 100, 12, 88);
+    const tall = this.place.camera.aspect < 1, edge = tall ? 24 : 8;
+    // Inside the screen, and on a phone clear of the buttons.
+    const left = clamp((this.a.x * 0.5 + 0.5) * 100, edge, 100 - edge), top = clamp((0.5 - this.a.y * 0.5) * 100, 12, tall ? 66 : 88);
     // Never a pile of words: any this one would land on make way, and the oldest too.
-    for (const old of [...this.words.children] as HTMLElement[]) if (Math.abs(parseFloat(old.style.left) - left) < (this.place.camera.aspect < 1 ? 40 : 16) && Math.abs(parseFloat(old.style.top) - top) < 8) old.remove();
+    for (const old of [...this.words.children] as HTMLElement[]) if (Math.abs(parseFloat(old.style.left) - left) < (tall ? 40 : 16) && Math.abs(parseFloat(old.style.top) - top) < 8) old.remove();
     if (this.words.childElementCount >= 6) this.words.firstElementChild!.remove();
     const word = document.createElement('b');
     word.className = size;
