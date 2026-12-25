@@ -84,6 +84,7 @@ as an app that opens without a connection.
   Where a driveway runs up to the front wall and the wall has room, it meets a cream garage door with a row of little windows across the top (see `docs/decisions/0056-garage-doors.md`).
   College Hill's houses have their real roofs, heights, dormers, porches and chimneys, measured from the lidar survey, with roof colours from aerial photos and brick where the National Register says so; most wall colours are still made up (see `docs/decisions/0248-college-hill-houses-measured.md`).
   Pioneer Hill's and Military Hill's houses have their real roofs, heights, dormers and chimneys too, measured the same way; nearly all their wall colours are still made up (see `docs/decisions/0251-pioneer-and-military-hill-houses-measured.md`).
+  Sunnyside Hill's and West Pullman's houses have theirs as well, and the mobile homes there and on the other hills have low, shallow sheet roofs (see `docs/decisions/0257-west-side-roofs-measured.md`).
   Those measured roof colours are warmed very slightly, so grey roofs sit well in the golden light (see `docs/decisions/0259-warmer-measured-roofs.md`).
   On Pioneer Hill and part of Military Hill the driveways, front walks, parking pads, bare yards, beds and hedges are the real ones, traced by hand from aerial photos (see `docs/decisions/0249-real-driveways-and-yards.md`).
   College Hill and most of the rest of Military Hill have their real driveways, front walks, lots and bare yards too (see `docs/decisions/0252-college-hill-and-military-hill-yards.md`).
