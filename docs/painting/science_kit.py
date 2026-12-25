@@ -51,4 +51,53 @@ def storey(block, u0, u1, v0, v1, h0, h1, mat, roof, faces='nesw', cap=None, par
     return sides
 
 
-__all__ = ['Kit', 'Block', 'Side', 'coping', 'sash', 'louvre', 'pipe', 'storey']
+
+def punched(side, centres, rows, w, h0, h1, mat, depth=0.5, s0=0.0, s1=None, lintel='stone', sill='stone', frame='frame', cols=1, glass=None):
+    """A wall with its windows really cut into it: `rows` are (sill height, window height), `depth` how far back the
+    glass stands. h0 = None stands the wall in the ground. Pale courses over and under each window if named."""
+    k, s1 = side.k, side.L if s1 is None else s1
+    low = h0
+    for h, tall in rows:
+        side.wall(low, h, mat, s0, s1)
+        edges = [s0, *[c + d for c in centres for d in (-w / 2, w / 2)], s1]
+        for a, b in zip(edges[::2], edges[1::2]):
+            side.quad(a, b, h, h + tall, 0.0, mat)
+        for c in centres:
+            a, b, top = c - w / 2, c + w / 2, h + tall
+            for s, d in ((a, 1), (b, -1)):
+                k.poly([(*side.at(s), h), (*side.at(s, -depth), h), (*side.at(s, -depth), top), (*side.at(s), top)], mat, (side.t.x * d, side.t.y * d, 0))
+            k.up([(*side.at(a), h), (*side.at(b), h), (*side.at(b, -depth), h), (*side.at(a, -depth), h)], sill or mat)
+            k.down([(*side.at(a), top), (*side.at(b), top), (*side.at(b, -depth), top), (*side.at(a, -depth), top)], lintel or mat)
+            side.quad(a, b, h, top, -depth, frame)
+            pw = (w - 0.07) / cols
+            for i in range(cols):
+                side.quad(a + 0.07 + i * pw, a + (i + 1) * pw, h + 0.07, top - 0.07, 0.03 - depth, glass or k.lit())
+            if sill:
+                side.band(h - 0.22, h, 0.07, sill, a - 0.12, b + 0.12, ends=False, bottom=False)
+            if lintel:
+                side.band(top, top + 0.22, 0.07, lintel, a - 0.12, b + 0.12, ends=False, top=False)
+        low = h + tall
+    side.wall(low, h1, mat, s0, s1)
+
+
+def facets(points, cuts):
+    """A smooth curve through `points` (x, z), cut into straight pieces at the lengths `cuts` along it."""
+    fine = []
+    ends = [points[0], *points, points[-1]]
+    for a, b, c, d in zip(ends, ends[1:], ends[2:], ends[3:]):
+        for i in range(12):
+            t = i / 12
+            fine.append(tuple(0.5 * (2 * q + (r - p) * t + (2 * p - 5 * q + 4 * r - e) * t * t + (3 * q - p - 3 * r + e) * t ** 3) for p, q, r, e in zip(a, b, c, d)))
+    fine.append(tuple(points[-1]))
+    along = [0.0]
+    for p, q in zip(fine, fine[1:]):
+        along.append(along[-1] + math.dist(p, q))
+    out = []
+    for cut in [0.0, *cuts, along[-1]]:
+        i = max(1, next((j for j, d in enumerate(along) if d >= cut), len(along) - 1))
+        t = (cut - along[i - 1]) / max(along[i] - along[i - 1], 1e-9)
+        out.append(tuple(p + (q - p) * t for p, q in zip(fine[i - 1], fine[i])))
+    return out
+
+
+__all__ = ['Kit', 'Block', 'Side', 'coping', 'sash', 'louvre', 'pipe', 'storey', 'punched', 'facets']

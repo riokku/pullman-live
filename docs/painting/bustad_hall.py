@@ -3,15 +3,18 @@
 #
 # Its shape is OpenStreetMap's outline, on the lidar survey's ground; the blocks and roofs are from the aerial
 # view. Its look is from Andrew Gillreath-Brown's 2018 photo of its west side from Stadium Way (WSU Buildings and
-# Landscapes) and the aerial view, which looks down its south side:
+# Landscapes), the College of Veterinary Medicine's 2013 photo of its north and west sides from high up, and the
+# aerial view, which looks down its south side:
 #   - a tall, almost blank slab of dark red brick under a deep concrete coping, with one row of narrow windows at
 #     the top, each in its own strip of pale concrete: eight on the west end, two groups of four on the south;
+#   - along the north side, seventeen strips of windows and pale panels on three floors, over a set-back ground floor
+#     on concrete columns, and a plain concrete stair tower that rises past the roof;
 #   - a low podium to the west, a band of brick between a concrete coping and a concrete base with a deep opening;
 #   - on it, the cream block the McCoy Hall bridge comes into and the lower brick block with its cooling towers;
 #   - the range with concrete fins, the east arm and the covered way south, round a garden court;
 #   - the grey metal plant room, louvres and fans on the slab's roof.
 #
-# Estimates: the north side (its windows, its concrete foot and its door), the east arm's and the south range's
+# Estimates: the north door, the east arm's and the south range's
 # windows, and the heights, which are read from the photo and from how far the roofs lean in the aerial view.
 #
 # usage: blender -b --python-exit-code 1 -P bustad_hall.py -- <ground.json> <out.blend> <out.glb>
@@ -51,10 +54,10 @@ def deep_coping(side, top, deep=1.1, s0=0.0, s1=None):
     side.band(top - deep, top - 0.1, 0.14, 'concrete', s0, s1, top=False)
 
 
-def slot(side, s, top, foot=4.9, wide=1.1):
+def slot(side, s, top, foot=5.6, wide=1.1):
     """A narrow window in its own strip of pale concrete, hung from the coping."""
     side.quad(s - wide / 2 - 0.1, s + wide / 2 + 0.1, top - foot, top - 1.0, 0.07, 'cap')
-    h0, h1 = top - foot + 1.05, top - foot + 2.7
+    h0, h1 = top - foot + 0.95, top - foot + 2.7
     side.quad(s - wide / 2 + 0.02, s + wide / 2 - 0.02, h0, h1, 0.1, 'frame')
     side.quad(s - wide / 2 + 0.12, s + wide / 2 - 0.12, h0 + 0.1, h1 - 0.1, 0.13, K.lit())
     side.band(h0 - 0.18, h0 - 0.02, 0.2, 'cap', s - wide / 2 - 0.12, s + wide / 2 + 0.12, bottom=False)
@@ -65,7 +68,13 @@ def plain_window(side, s, w, h0, h1, cols=2):
 
 
 # ---- the slab ------------------------------------------------------------------------------------------------
-slab = storey(B, 0, W, 0, D, None, TOP, 'brick', 'roof', cap='cap')
+OPEN, BASE, BACK = 5.5, 6.45, 2.4       # the ground floor's opening, the concrete band over it, and how far it sets back
+slab = storey(B, 0, W, 0, D, None, TOP, 'brick', 'roof', 'es', cap='cap')
+slab['n'].wall(BASE, TOP, 'brick')
+slab['w'].wall(BASE, TOP, 'brick', 0, 7.0)
+slab['w'].wall(None, TOP, 'brick', 7.0)
+for f in 'nw':
+    coping(slab[f], TOP, 'cap')
 for side in slab.values():
     deep_coping(side, TOP)
 for i in range(8):
@@ -73,33 +82,40 @@ for i in range(8):
 for a in (12.0, 48.7):
     for i in range(4):
         slot(slab['s'], a + i * 2.3, TOP)
-for a in (5.0, 30.5, 43.0, 56.0):
-    for i in range(4):
-        slot(slab['n'], a + i * 2.3, TOP)
 north = slab['n']
-north.band(5.2, 6.2, 0.14, 'concrete')                          # its concrete foot, following the slope
-north.wall(None, 4.4, 'concrete', out=0.1)
-for a in range(4, 68, 4):
-    if not (16 < a < 34):
-        plain_window(north, a, 1.7, 3.5, 4.3, 2) if a > 20 else None
-stair = storey(B, 18.6, 25.2, -2.1, 0.4, None, TOP, 'brick', 'roof', 'new', cap='cap')
-for side in (stair['n'], stair['e'], stair['w']):
-    deep_coping(side, TOP)
-stair['n'].quad(2.7, 3.9, 6.4, TOP - 1.2, 0.06, 'cap')
-for i in range(4):
-    stair['n'].quad(2.85, 3.75, 7.0 + i * 3.4, 9.6 + i * 3.4, 0.1, K.lit())
+for u in (11.7, 14.85, 17.6, *[30.5 + i * 2.98 for i in range(14)]):
+    north.quad(u - 0.48, u + 0.48, BASE + 0.25, TOP - 1.1, 0.05, 'cap')     # a strip of pale panels, with a window a floor
+    for h in (7.55, 12.2, 16.8):
+        north.quad(u - 0.44, u + 0.44, h, h + 1.7, 0.08, 'frame')
+        north.quad(u - 0.36, u + 0.36, h + 0.08, h + 1.62, 0.11, K.lit())
+        north.band(h - 0.14, h, 0.16, 'cap', u - 0.55, u + 0.55, bottom=False)
+for side, s1 in ((north, W), (slab['w'], 6.95)):
+    side.wall(OPEN, BASE, 'concrete', 0, s1, out=0.06)
+K.down([(*p, OPEN) for p in B.ring(0, W, 0, BACK)], 'concrete')
+K.down([(*p, OPEN) for p in B.ring(0, BACK, BACK, 6.95)], 'concrete')
+under = B.side((BACK, BACK), (W, BACK), 'n')
+under.wall(None, OPEN, 'brick')
+B.side((BACK, BACK), (BACK, 6.95), 'w').wall(None, OPEN, 'brick')
+for u in (0.5, 6.4, 12.3, 30.8, 37.6, 43.4, 49.3, 55.1, 61.0, 66.9):
+    K.box(B.ring(u - 0.4, u + 0.4, 0.05, 0.85), None, OPEN, 'concrete', top=False)
+stair = storey(B, 18.35, 24.8, -2.1, 4.2, None, TOP + 4.9, 'concrete', 'roof', 'new', cap='cap')
+for h in (OPEN, 10.1, 14.7, 19.3, 23.9):                        # the thin joint at each floor
+    stair['n'].quad(0, stair['n'].L, h, h + 0.08, 0.02, 'unit')
+stair['w'].quad(4.6, 5.7, TOP + 0.45, TOP + 1.6, 0.05, 'glass_dark')
 
 # ---- the plant room and the rest of the slab's roof ------------------------------------------------------
-P0, P1, PN, PS, PTOP = 9.6, 43.0, 2.6, 21.4, TOP + 2.7
+P0, P1, PN, PS, PTOP = 9.6, 43.0, 4.1, 20.4, TOP + 5.0
 plant = storey(B, P0, P1, PN, PS, TOP - 0.6, PTOP, 'metal', 'roof', cap='unit')
-louvre(plant['w'], 4.0, 13.0, TOP + 0.7, TOP + 2.1)
+for a in (2.0, 12.6):                   # its two tall vents
+    louvre(plant['w'], a, a + 1.5, TOP + 0.5, TOP + 2.8)
 louvre(plant['s'], 5.0, 11.0, TOP + 0.7, TOP + 2.1)
 louvre(plant['s'], 19.0, 25.0, TOP + 0.7, TOP + 2.1)
 B.unit(28.6, 11.0, 2.2, 11.0, PTOP - 0.4, PTOP + 0.6, 'unit', 'recess')
-for i in range(3):                      # the three round fans on its east side
-    pipe(B, 44.6, 6.5 + i * 2.9, 1.0, TOP - 0.4, TOP + 2.3, 'white', 8)
+storey(B, P1, 46.4, 5.4, 15.4, TOP - 0.6, TOP + 7.0, 'unit', 'roof', cap='unit')
+for i in range(3):                      # the three round fans on the tall box at its east end
+    pipe(B, 44.7, 7.2 + i * 3.1, 1.25, TOP + 6.8, TOP + 7.8, 'white', 8)
 B.unit(49.5, 10.0, 4.2, 6.0, TOP - 0.5, TOP + 2.4, 'white')
-B.unit(63.5, 11.5, 5.0, 7.0, TOP - 0.5, TOP + 1.8, 'unit', 'recess')
+B.unit(63.5, 11.5, 5.0, 7.0, TOP - 0.5, TOP + 6.8, 'unit', 'recess')
 for u, v in ((66.5, 22.0), (62.5, 24.0)):
     B.unit(u, v, 2.0, 2.0, TOP - 0.5, TOP + 0.7, 'unit')
 B.unit(28.0, 23.6, 1.3, 1.3, TOP - 0.5, TOP + 1.2, 'white')
@@ -225,15 +241,10 @@ for f in 'ew':
         way[f].window(a, a + 2.4, 5.4, 6.9, 3, 1, frame='frame', bar=0.07)
 
 # ---- the north door ----------------------------------------------------------------------------------------------------------------
-s = north
-g = K.ground(*s.at(29.0, 1.2)) + 0.12
-s.quad(26.6, 31.4, g - 0.5, g + 3.1, 0.13, 'concrete')
-s.quad(27.0, 31.0, g, g + 2.75, 0.17, 'recess')
-for i in range(4):
-    s.quad(27.07 + i, 27.93 + i, g + 0.08, g + 2.65, 0.2, 'glass')
-s.band(g + 3.1, g + 3.6, 2.2, 'concrete', 26.0, 32.0)
-K.box([s.at(26.2), s.at(31.8), s.at(31.8, 2.0), s.at(26.2, 2.0)], None, g, 'concrete')
-for a in (27.6, 30.4):
-    s.quad(a - 0.2, a + 0.2, g + 2.78, g + 3.0, 0.24, 'lamp')
+g = K.ground(*under.at(26.0, 1.0)) + 0.12
+under.quad(25.0, 27.6, g - 0.4, g + 2.4, 0.05, 'concrete')
+for a in (25.2, 26.35):
+    under.quad(a, a + 1.05, g, g + 2.2, 0.09, 'glass')
+under.quad(26.1, 26.5, g + 2.22, g + 2.36, 0.1, 'lamp')
 
 K.save(os.path.abspath(__file__), OUT_BLEND, OUT_GLB)

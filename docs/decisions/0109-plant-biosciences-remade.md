@@ -8,18 +8,17 @@ WSU's photos of its older neighbour by Stadium Way, the Vogel Plant BioSciences 
 
 ## Decision
 
-- **True shape, built from a script.** `docs/painting/plant_biosciences.py` builds the building in Blender, square to the map, on the OpenStreetMap outline. The survey shows three parts, and it builds all of them:
-  - a long bar along the south side, about 97 m long, with its roof at about 20.4 m: brown-red brick on a pale concrete foot, shallow piers every three bays, and tall windows in pairs on every floor;
-  - at its west end, a brick box with big windows in threes, held up a floor above the ground over a glass lobby, with a pale soffit under it, slim columns at its corners, and dark blue fins standing out from the glass across its west face, each turned a little, as the photo shows;
-  - a glass stair tower on the south front, beside the box, standing a little above the roof;
-  - a lower wing on the north-east side, with its roof at about 15.6 m, in the same brick and windows;
-  - a plant room and white exhaust stacks on the wing's roof, two taller stacks and three units on the bar's roof, and four lamps along the south front.
+Built a second time in December 2026, when the architects' photos (about 2021) and the aerial view showed that parts of the first version were guesses: its windows in pairs, its stair tower and its north side were wrong.
 
-  It's about 2,500 triangles.
-- **Some windows stay dark at night.** About a quarter of the glass, chosen with a fixed seed so it's the same every time.
-- **No picture of its own.** Everything is built shapes, so the shared painted sheet keeps its room.
+- **True shape, built from a script.** `docs/painting/plant_biosciences.py` builds it on the OpenStreetMap outline with the lidar survey's heights, about 2,100 triangles:
+  - a long bar along the south side in rosy brown brick, its roof at 20.4 m, with wide windows at the west, slim ones past the glass bay and narrow slits along the east half, and a notch where the grey metal plant room is set back;
+  - its west end held out over a glass lobby: dark navy panels, two rows of glass with braces behind them, eight silver fins, and a dark ceiling with slim lamps;
+  - a glass bay on the south side that stops above the ground, with a terrace on top;
+  - a lower north wing (15.9 m) with seventeen bays of windows, a pale plant room and three silver flues in a rack.
+- **The ground outside** (`src/sites/plant-biosciences.ts`): the paved terrace with its benches and planters, the walk and lamps along the south side, and the street and yard past the grass.
+- **Checked against photos.** Pictures from the same spots as the architects' photos of the west end, the south-west corner and the north side were set beside them until they matched.
 
 ## Consequences
 
-- The building now looks like the real one: the long brown brick lab with its finned box over a glass lobby and its glass stair.
-- The photos show the south and west fronts. The north walls, the wing's windows, the roof plant and the link to the Biotechnology/Life Sciences Building are estimates.
+- The windows of the east end, the small roof units and the yard's exact edges are still estimates. The town's trees come from the lidar survey, so the young street trees in the photos are missing.
+- Some windows stay dark at night, chosen with a fixed seed.
