@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Arena, CHARGE, DASH, DRIFT, ESPRESSO, Fight, type Foe, type FightEvent, type GiftKind, GIFTS, HEARTS, type HeroKind, HEROES, inWave, lineUp, JUMP, MOST_ON_PHONES, NO_WISH, PEAS, POWER, RIPPLE, ROLY, SNAP, SOUP, SWINGS, type Walls, WAVES, WHIRL, type Wish } from '../src/invasion/fight';
+import { type Arena, CHARGE, DASH, DRIFT, ESPRESSO, Fight, type Foe, type FightEvent, type GiftKind, GIFTS, HEARTS, type HeroKind, HEROES, inWave, lineUp, JUMP, KITCHEN, MOST_ON_PHONES, NO_WISH, PEAS, POWER, RIPPLE, ROLY, SNAP, SOUP, SWINGS, type Walls, WAVES, WHEAT, WHIRL, type Wish } from '../src/invasion/fight';
 import { LID } from '../src/invasion/lid';
 import { seededRandom } from '../src/random';
 
@@ -514,5 +514,87 @@ describe('the fight', () => {
     expect(kinds(events)).toEqual(expect.arrayContaining(['up', 'wave']));
     expect(fight.wave).toBe(wave);
     expect(fight.hero.hearts).toBeGreaterThan(0);
+  });
+});
+
+describe('the spells', () => {
+  const cast = (fight: Fight, seconds: number, more: Partial<Wish> = {}) => run(fight, seconds, (f) => ({ ...more, magic: mashing(f) }));
+  /** Nobody else comes. */
+  const alone = (hero: HeroKind, walls?: Walls) => { const fight = new Fight(STREET, walls ?? (() => null), seededRandom(7), undefined, hero); fight.waiting = true; return fight; };
+
+  it('send six utensils to six different enemies, one after another, wherever they stand', () => {
+    const fight = alone('cook'), foes = Array.from({ length: 8 }, (_, i) => put(fight, Math.cos(i * 0.8) * (4 + i * 0.5), Math.sin(i * 0.8) * (4 + i * 0.5)));
+    const events = run(fight, DT * 2, { magic: true });
+    expect(kinds(events)).toContain('kitchen');
+    const all = run(fight, KITCHEN.leaves + KITCHEN.apart * 6 + KITCHEN.flies);
+    expect(all.filter((e) => e.kind === 'serve').map((e) => (e.kind === 'serve' ? e.which : -1))).toEqual([0, 1, 2, 3, 4, 5]);
+    // The nearest six, each once: the two furthest are left alone, by the utensils at least.
+    expect(foes.slice(0, 6).every((f) => f.hearts <= 0)).toBe(true);
+    run(fight, 2);
+    expect(fight.kitchen).toBeNull();
+  });
+
+  it('keep the utensils left over for whoever turns up, then put them away', () => {
+    const fight = alone('cook');
+    put(fight, 4, 0);
+    run(fight, DT * 2, { magic: true });
+    expect(kinds(run(fight, 2)).filter((k) => k === 'serve')).toHaveLength(1);
+    const late = put(fight, 0, 6);
+    expect(kinds(run(fight, 0.6)).filter((k) => k === 'serve')).toHaveLength(1);
+    expect(late.hearts).toBeLessThanOrEqual(0);
+    run(fight, KITCHEN.lasts);
+    expect(fight.kitchen).toBeNull();
+  });
+
+  it('grow wheat that throws everyone in front once, nearest first, and nobody behind', () => {
+    const fight = alone('farmer'), near = put(fight, 4, 0.5, { hearts: 9 }), far = put(fight, 11, -1.5, { hearts: 9 }), above = put(fight, 7, 0, { kind: 'drift', y: DRIFT.floats, hearts: 9 }), behind = put(fight, -4, 0);
+    const events = run(fight, WHEAT.lands + 2, (f) => ({ magic: f.time < DT * 2, aim: { x: STREET.x + 5, z: STREET.z } })), hits = events.flatMap((e) => (e.kind === 'hit' ? [e.foe] : []));
+    expect(hits.filter((f) => f === near)).toHaveLength(1);
+    expect(hits.indexOf(near)).toBeLessThan(hits.indexOf(above));
+    expect(hits.indexOf(above)).toBeLessThan(hits.indexOf(far));
+    expect(far.hearts).toBeLessThan(9);
+    expect(behind.hearts).toBe(ROLY.hearts);
+    run(fight, WHEAT.lasts);
+    expect(fight.wheat).toBeNull();
+  });
+
+  it('stop growing at their reach', () => {
+    const fight = alone('farmer'), beyond = put(fight, WHEAT.reach + 1.5, 0);
+    run(fight, WHEAT.lands + 2, { magic: true });
+    expect(beyond.hearts).toBe(ROLY.hearts);
+  });
+
+  it('turn the wheat to where it catches the most, near where you point', () => {
+    const fight = alone('farmer'), crowd = [-0.5, 0, 0.5].map((z) => put(fight, 8, 3 + z * 2, { hearts: 9 })), one = put(fight, 3, -2.5, { hearts: 9 });
+    run(fight, WHEAT.lands + 1.5, (f) => ({ magic: f.time < DT * 2, aim: { x: STREET.x + 5, z: STREET.z } }));
+    expect(crowd.every((f) => f.hearts < 9)).toBe(true);
+    expect(one.hearts).toBe(9);
+  });
+
+  it('are ready again after 20 seconds, and not before', () => {
+    expect([KITCHEN.recharge, WHEAT.recharge]).toEqual([20, 20]);
+    for (const kind of ['cook', 'farmer'] as const) {
+      const fight = alone(kind), casts = (events: FightEvent[]) => kinds(events).filter((k) => k === 'kitchen' || k === 'wheat').length;
+      expect(casts(cast(fight, 1))).toBe(1);
+      expect(fight.ready.magic).toBeLessThan(0.06);
+      expect(casts(cast(fight, 18.3))).toBe(0);
+      expect(casts(cast(fight, 1.7))).toBe(1);
+    }
+  });
+
+  it('cannot be knocked out of the hero, and go on by themselves after a dash', () => {
+    for (const kind of ['cook', 'farmer'] as const) {
+      const fight = alone(kind);
+      run(fight, DT * 2, { magic: true });
+      expect(fight.hero.act).toBe('magic');
+      put(fight, 1.2, 0, { act: 'roll', lasts: 1, vx: -11, heading: -Math.PI / 2 });
+      expect(kinds(run(fight, 0.3))).not.toContain('hurt');
+    }
+    const fight = alone('cook'), foe = put(fight, 6, 0);
+    run(fight, DT * 2, { magic: true });
+    run(fight, DT, { dash: true, moveZ: 1 });
+    expect(fight.hero.act).toBe('dash');
+    run(fight, 1.3);
+    expect(foe.hearts).toBeLessThanOrEqual(0);
   });
 });

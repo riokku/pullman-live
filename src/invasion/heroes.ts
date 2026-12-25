@@ -30,6 +30,15 @@ export const FARMER_SWINGS: readonly Swing[] = [
 export const RIPPLE = { lands: 0.42, end: 1, speed: 12, reach: 6.5, damage: 1, knock: 4.5, up: 9, recharge: 5 } as const;
 /** The hay whirlwind: how far ahead it's let go, how far it pulls from, how long it turns before it bursts, and how hard. */
 export const WHIRL = { releases: 0.4, end: 0.85, ahead: 3, pulls: 5.5, lasts: 2.2, damage: 2, knock: 13, recharge: 10 } as const;
+/**
+ * Each hero's one spell, ready again `recharge` seconds after it's cast. Nothing touches them while they cast it.
+ *
+ * The Cook's flying kitchen: `count` utensils rise and circle, then from `leaves` on they go one at a time, `apart` seconds
+ * between them, each to an enemy of its own within `reach`, `flies` seconds away. With nobody left to go to, the rest wait until `lasts`.
+ */
+export const KITCHEN = { count: 6, leaves: 0.64, apart: 0.13, flies: 0.38, end: 1.5, lasts: 4, bows: 0.6, reach: 14, damage: 3, knock: 12, recharge: 20 } as const;
+/** The Farmer's amber waves: wheat bursting up in a widening strip, how fast it runs and how far, how wide it starts and how much wider for each metre, how high it throws whoever it passes under, and how long it stands. */
+export const WHEAT = { lands: 0.42, end: 1, from: 1.2, speed: 11, reach: 12.5, wide: 1.1, widens: 0.18, damage: 3, knock: 9, up: 10, lasts: 2.5, recharge: 20 } as const;
 /** What his shoulder does to whoever he dashes into, and how wide the thump of his landing is. */
 export const BARGE = { damage: 1, knock: 10, r: 0.75 } as const;
 export const THUMP = { r: 1.9, shove: 6 } as const;

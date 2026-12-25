@@ -3,8 +3,8 @@ import type { HeroKind } from './fight';
 
 /** What each hero's card says. */
 const CARDS: Record<HeroKind, { name: string; is: string; moves: string }> = {
-  cook: { name: 'The Cook', is: 'Quick on their feet', moves: 'Pot lid · Soup spill' },
-  farmer: { name: 'The Farmer', is: 'Slow, strong and wide', moves: 'Street slam · Hay whirlwind' },
+  cook: { name: 'The Cook', is: 'Quick on their feet', moves: 'Pot lid · Soup spill · Flying kitchen' },
+  farmer: { name: 'The Farmer', is: 'Slow, strong and wide', moves: 'Street slam · Hay whirlwind · Amber waves' },
 };
 const KINDS = Object.keys(CARDS) as HeroKind[];
 const LAST = 'pullman.fight.hero';

@@ -10,6 +10,8 @@ const ABOVE = 48, BELOW = 24;
  */
 export class Backdrop {
   readonly group = new THREE.Group();
+  /** What the walls are painted with. */
+  readonly paints: THREE.MeshBasicMaterial[] = [];
   private readonly walls: { target: THREE.WebGLRenderTarget; yaw: number }[] = [];
   private readonly eye: THREE.PerspectiveCamera;
 
@@ -21,7 +23,8 @@ export class Backdrop {
     const shape = new THREE.PlaneGeometry(reach * 2, ABOVE + BELOW).translate(0, (ABOVE - BELOW) / 2, -reach);
     for (let i = 0; i < 4; i++) {
       const target = new THREE.WebGLRenderTarget(dots, Math.round((dots * (ABOVE + BELOW)) / (reach * 2)), { samples: 4, colorSpace: THREE.SRGBColorSpace });
-      const wall = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ map: target.texture, fog: false, toneMapped: false }));
+      const paint = new THREE.MeshBasicMaterial({ map: target.texture, fog: false, toneMapped: false }), wall = new THREE.Mesh(shape, paint);
+      this.paints.push(paint);
       wall.rotation.y = i * Math.PI / 2;
       wall.raycast = () => {};
       this.group.add(wall);

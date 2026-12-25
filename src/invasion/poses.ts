@@ -1,4 +1,4 @@
-import { CHARGE, DASH, type Foe, type Hero, JUMP, POWER, ROLY, SOUP, SWINGS } from './fight';
+import { CHARGE, DASH, type Foe, type Hero, JUMP, KITCHEN, POWER, ROLY, SOUP, SWINGS } from './fight';
 import { LID } from './lid';
 
 /**
@@ -91,6 +91,11 @@ const lidOut: Pose = { ...lungeLegs, hips: [0.14, 0.45, 0], spine: [0.24, 0.3, 0
 const scoop: Pose = { hips: [-0.16, -0.25, 0], 'hips.at': [0, 0.05, 0], spine: [-0.22, -0.1, 0], chest: [-0.2, -0.25, 0], head: [0.2, 0.3, 0], thighL: [-0.5, 0.2, 0.1], shinL: [0.55, 0, 0], thighR: [0.3, -0.25, -0.1], shinR: [0.35, 0, 0], footR: [0.5, 0, 0], armR: [-2.7, 0, 0.25], foreR: [-1.25, 0, 0], handR: [-0.3, 0, 0], armL: [-1.2, 0, -0.75], foreL: [-0.5, 0, 0], 'eyes.size': [1.12, 1.12, 1], 'jaw.size': [1, 1.3, 1], 'brows.at': [0, 0.01, 0] };
 const slosh: Pose = { ...lungeLegs, hips: [0.3, 0.1, 0], spine: [0.38, 0.1, 0], chest: [0.2, 0.2, 0], head: [-0.6, -0.15, 0], armR: [-0.95, 0.1, 0.1], foreR: [-0.1, 0, 0], handR: [0.95, 0, 0], armL: [0.5, 0, -0.9], foreL: [-0.4, 0, 0], 'eyes.size': [1.1, 0.8, 1], 'jaw.size': [1.1, 1.6, 1] };
 
+/** Everything called up out of the street with both arms, then sent off by ladle, one way and the other, like an orchestra. */
+const lift: Pose = { hips: [-0.08, 0, 0], 'hips.at': [0, 0.03, 0], spine: [-0.1, 0, 0], chest: [-0.1, 0, 0], head: [-0.15, 0, 0], thighL: [-0.12, 0.2, 0.1], shinL: [0.2, 0, 0], thighR: [0, -0.2, -0.1], shinR: [0.15, 0, 0], armR: [-2.6, 0, 0.45], foreR: [-0.25, 0, 0], armL: [-1.7, 0, -1.0], foreL: [-0.4, 0, 0], 'eyes.size': [1.15, 1.15, 1], 'jaw.size': [1.1, 1.5, 1], 'brows.at': [0, 0.012, 0] };
+const conduct = (k: number): Pose => ({ ...lift, hips: [0.12, 0.3 * k, 0], spine: [0.15, 0.2 * k, 0], chest: [0.05, 0.35 * k, 0], head: [-0.2, -0.5 * k, 0], thighL: [-0.8, 0.3, 0.1], shinL: [0.7, 0, 0], thighR: [0.4, -0.3, -0.12], shinR: [0.3, 0, 0], armR: [-1.5, 0.5 * k, 0.15], foreR: [-0.2, 0, 0], handR: [0.8, 0, 0], armL: [0.4, 0, -0.9] });
+const orchestra = (t: number, home: Pose): Pose => { const { leaves: at, end } = KITCHEN; return keys(t, home, [[0, {}], [0.22, lift, 'out'], [at - 0.12, plus(lift, { armR: [0, 0, 0.12 * sin(t * 9)] })], [at, conduct(1), 'snap'], [at + 0.2, conduct(-1)], [at + 0.4, conduct(1)], [at + 0.6, conduct(-1)], [end - 0.1, conduct(0.6)], [end + 0.12, {}]]); };
+
 /** Surfing sideways on a tea towel, delighted. */
 const surf: Pose = { hips: [0.05, 1.05, 0.1], 'hips.at': [0, -0.05, 0], spine: [0.15, -0.2, -0.12], chest: [0.05, -0.25, -0.1], head: [-0.1, -0.7, 0.05], thighL: [-1.05, 0.2, 0.3], shinL: [1.5, 0, 0], footL: [-0.4, 0, 0], thighR: [-0.75, -0.2, -0.45], shinR: [1.35, 0, 0], footR: [-0.5, 0, 0], armL: [-0.5, 0, -1.2], foreL: [-0.4, 0, 0], armR: [0.35, 0, 1.15], foreR: [-0.35, 0, 0], handR: [0.4, 0, 0], 'eyes.size': [1.12, 1.12, 1], 'jaw.size': [1.1, 1.5, 1], 'brows.at': [0, 0.01, 0] };
 /** Up off one foot with a knee and the free hand high, tucked at the top, then legs reaching for the street. */
@@ -122,6 +127,7 @@ export function cookPose(h: Hero, time: number, strides: number, speed: number):
     }
     case 'special': return { pose: keys(h.t, ready(time), [[0, {}], [LID.releases * 0.65, lidBack, 'out'], [LID.releases * 0.8, lidBack], [LID.releases + 0.05, lidOut, 'snap'], [LID.end - 0.08, lidOut], [LID.end + 0.1, {}]]), quick: 60, spin: 0 };
     case 'area': return { pose: keys(h.t, ready(time), [[0, {}], [SOUP.releases * 0.7, scoop, 'out'], [SOUP.releases * 0.85, scoop], [SOUP.releases + 0.09, slosh, 'snap'], [SOUP.end - 0.14, slosh], [SOUP.end + 0.1, {}]]), quick: 55, spin: 0 };
+    case 'magic': return { pose: orchestra(h.t, ready(time)), quick: 45, spin: 0 };
     case 'dash': return { pose: plus(surf, { armL: [0, 0, 0.12 * sin(time * 40)], armR: [0, 0, 0.12 * cos(time * 40)] }), quick: 55, spin: 0 };
     case 'hurt': return { pose: flinch, quick: 45, spin: 0 };
     case 'down': return { pose: h.t < 0.25 ? flinch : sat(h.t), quick: 14, spin: 0 };

@@ -1,6 +1,6 @@
 import type { Push } from '../drive/obstacles';
 import { DRIFT, type Foe, FOES, type FoeKind, lineUp, type Pea, PEA, ROLY, SNAP, WAVES } from './foes';
-import { BARGE, CHARGE, HEROES, type HeroKind, LADDER, POWER, RIPPLE, type Swing, THUMP, WHIRL } from './heroes';
+import { BARGE, CHARGE, HEROES, type HeroKind, KITCHEN, LADDER, POWER, RIPPLE, type Swing, THUMP, WHEAT, WHIRL } from './heroes';
 import { LID, Lid } from './lid';
 
 export * from './foes';
@@ -48,7 +48,14 @@ const CHAIN = 1.3;
 const BREATHER = 2.6;
 const DOWN_FOR = 2.9;
 
-export type HeroAct = 'free' | 'dash' | 'swing' | 'charge' | 'special' | 'area' | 'hurt' | 'down' | 'cheer';
+/** The two big moves and the spell. */
+export type Toss = 'special' | 'area' | 'magic';
+/** When each lets go of what it throws, and when it's over. */
+const TOSSES: Record<HeroKind, Record<Toss, readonly [at: number, end: number]>> = {
+  cook: { special: [LID.releases, LID.end], area: [SOUP.releases, SOUP.end], magic: [0, KITCHEN.end] },
+  farmer: { special: [RIPPLE.lands, RIPPLE.end], area: [WHIRL.releases, WHIRL.end], magic: [WHEAT.lands, WHEAT.end] },
+};
+export type HeroAct = 'free' | 'dash' | 'swing' | 'charge' | Toss | 'hurt' | 'down' | 'cheer';
 export interface Hero {
   kind: HeroKind;
   x: number; z: number; vx: number; vz: number; heading: number;
@@ -81,6 +88,9 @@ export type FightEvent =
   | { kind: 'slam'; x: number; z: number }
   | { kind: 'whirl'; x: number; z: number }
   | { kind: 'whirl-burst'; x: number; z: number; caught: number }
+  | { kind: 'kitchen' }
+  | { kind: 'serve'; which: number }
+  | { kind: 'wheat'; x: number; z: number }
   | { kind: 'barge'; foe: Foe }
   | { kind: 'windup'; foe: Foe }
   | { kind: 'roll'; foe: Foe }
@@ -100,8 +110,8 @@ export type FightEvent =
   | { kind: 'won' };
 
 /** What the player's asking for this moment. `aim` is where they point, if they do. */
-export interface Wish { moveX: number; moveZ: number; aim: { x: number; z: number } | null; attack: boolean; dash: boolean; jump: boolean; /** The pot lid and the soup, or the slam and the whirlwind. */ special: boolean; area: boolean }
-export const NO_WISH: Wish = { moveX: 0, moveZ: 0, aim: null, attack: false, dash: false, jump: false, special: false, area: false };
+export interface Wish { moveX: number; moveZ: number; aim: { x: number; z: number } | null; attack: boolean; dash: boolean; jump: boolean; /** The pot lid and the soup, or the slam and the whirlwind. */ special: boolean; area: boolean; /** The flying kitchen, or the amber waves. */ magic: boolean }
+export const NO_WISH: Wish = { moveX: 0, moveZ: 0, aim: null, attack: false, dash: false, jump: false, special: false, area: false, magic: false };
 
 /** The stretch of street: its middle, which way it runs (a unit vector), and how far it goes each way. */
 export interface Arena { x: number; z: number; alongX: number; alongZ: number; halfLength: number; halfWidth: number }
@@ -116,6 +126,18 @@ export const HAY = { r: 3.2, damage: 1, knock: 11, again: 2.5 } as const;
 
 /** A puddle of soup on the street, and how long it's been there. */
 export interface Puddle { x: number; z: number; t: number }
+
+/** The Cook's utensils in the air, and how long since they were called: those that have left, whom each is for, where that one was last seen, and how long it's been on its way. */
+export interface Kitchen { t: number; served: { foe: Foe; x: number; y: number; z: number; t: number }[] }
+/** The Farmer's wheat: where it starts and which way it runs, how far the front has got, and how long since. */
+export interface Wheat { x: number; z: number; heading: number; front: number; t: number }
+/** How wide the wheat is to each side, so far along. */
+export const wheatHalf = (along: number) => WHEAT.wide + along * WHEAT.widens;
+/** Whether the wheat has come up under someone, and if so how far to its side they are: from -1 to 1 or a little over. */
+function inWheat(w: Omit<Wheat, 't'>, f: Foe): { side: number } | null {
+  const ax = Math.sin(w.heading), az = Math.cos(w.heading), dx = f.x - w.x, dz = f.z - w.z, along = dx * ax + dz * az, aside = dx * az - dz * ax;
+  return along < 0 || along > w.front || Math.abs(aside) > wheatHalf(along) + FOES[f.kind].r ? null : { side: aside / wheatHalf(along) };
+}
 
 /** A button pressed a touch early still counts, and holding it down counts once. */
 class Press {
@@ -137,6 +159,9 @@ export class Fight {
   /** The Farmer's ripple running out along the street, and how far it's got; and his whirlwind, and how long it's turned. */
   ripple: { x: number; z: number; r: number } | null = null;
   whirl: Puddle | null = null;
+  /** Whichever spell is under way. */
+  kitchen: Kitchen | null = null;
+  wheat: Wheat | null = null;
   /** What's being held out to you now, and what you've had. */
   gifts: readonly Gift[] = [];
   readonly had = new Set<GiftKind>();
@@ -166,13 +191,17 @@ export class Fight {
   private readonly jumpKey = new Press();
   private readonly lidKey = new Press();
   private readonly soupKey = new Press();
+  private readonly magicKey = new Press();
   private slamIn = 0;
   private areaIn = 0;
+  private magicIn = 0;
+  private nextServe = 0;
   private soupFlies = 0;
   private thrownAt: Foe | null = null;
   /** Where the soup in the air is going to land. */
   private soupTo = { x: 0, z: 0 };
-  /** Who this ripple, and this dash, have already met. */
+  /** Who this ripple, this wheat and this dash have already met. */
+  private readonly reaped = new Set<number>();
   private readonly rippled = new Set<number>();
   private readonly barged = new Set<number>();
   /** Whether this jump has already cleared a Roly. */
@@ -192,10 +221,10 @@ export class Fight {
   /** Whether a wave is on (not the moment before one, or after the last). */
   get fighting(): boolean { return this.rest <= 0 && !this.won && !this.gifts.length; }
 
-  /** How ready each hero's two big moves are, from 0 to 1. */
-  get ready(): { special: number; area: number } {
+  /** How ready each hero's two big moves and spell are, from 0 to 1. */
+  get ready(): Record<Toss, number> {
     const cook = this.hero.kind === 'cook';
-    return { special: cook ? this.lid.ready : 1 - this.slamIn / RIPPLE.recharge, area: 1 - this.areaIn / (cook ? SOUP : WHIRL).recharge };
+    return { special: cook ? this.lid.ready : 1 - this.slamIn / RIPPLE.recharge, area: 1 - this.areaIn / (cook ? SOUP : WHIRL).recharge, magic: 1 - this.magicIn / (cook ? KITCHEN : WHEAT).recharge };
   }
   private get swingsOf(): readonly Swing[] { return HEROES[this.hero.kind].swings; }
 
@@ -209,9 +238,12 @@ export class Fight {
     this.events.push(...this.lid.step(dt, this.hero, this.foes, this.walls, (f, nx, nz) => this.blow(f, nx, nz, LID.damage, LID.knock)));
     this.slamIn = Math.max(0, this.slamIn - dt);
     this.areaIn = Math.max(0, this.areaIn - dt);
+    this.magicIn = Math.max(0, this.magicIn - dt);
     this.stepSoup(dt);
     this.stepRipple(dt);
     this.stepWhirl(dt);
+    this.stepKitchen(dt);
+    this.stepWheat(dt);
     if (this.hero.kind === 'farmer' && this.hero.act === 'dash') this.barge();
     for (const foe of this.foes) this.stepFoe(foe, dt);
     this.stepPeas(dt);
@@ -237,6 +269,7 @@ export class Fight {
     this.jumpKey.read(wish.jump, dt);
     this.lidKey.read(wish.special, dt);
     this.soupKey.read(wish.area, dt);
+    this.magicKey.read(wish.magic, dt);
     this.fall(dt);
     if (h.dashes < this.charges) {
       this.recharging -= dt;
@@ -251,9 +284,10 @@ export class Fight {
     if (this.dashKey.wanted && h.dashes > 0 && !(h.act === 'dash' && h.t < DASH.time + DASH.gap) && h.act !== 'hurt') this.dash(mx, mz, pushed);
     // Like the dash, a jump cuts a swing short. One asked for in a dash comes straight after it.
     if (this.jumpKey.wanted && h.y === 0 && h.act !== 'hurt' && h.act !== 'dash') this.jump();
-    // So do the two big moves, once each is ready.
+    // So do the two big moves and the spell, once each is ready.
     if (h.act === 'free' || h.act === 'cheer' || h.act === 'charge' || (h.act === 'swing' && h.t >= this.swingsOf[h.swing].until)) {
-      if (this.lidKey.wanted && this.ready.special >= 1 && (h.kind === 'cook' || h.y === 0)) this.begin('special', wish, mx, mz);
+      if (this.magicKey.wanted && this.magicIn <= 0 && h.y === 0) this.begin('magic', wish, mx, mz);
+      else if (this.lidKey.wanted && this.ready.special >= 1 && (h.kind === 'cook' || h.y === 0)) this.begin('special', wish, mx, mz);
       else if (this.soupKey.wanted && this.areaIn <= 0 && h.y === 0) this.begin('area', wish, mx, mz);
     }
     if (h.act === 'dash') {
@@ -270,7 +304,7 @@ export class Fight {
       if (h.t > 0.34) h.act = 'free';
     } else if (h.act === 'swing') this.swinging(dt, mx, mz, wish);
     else if (h.act === 'charge') this.charging(dt, mx, mz, wish);
-    else if (h.act === 'special' || h.act === 'area') this.tossing(dt, mx, mz);
+    else if (h.act === 'special' || h.act === 'area' || h.act === 'magic') this.tossing(dt, mx, mz);
     if (h.act === 'free' || h.act === 'cheer') {
       if (this.askedAttack) this.swing(0, mx, mz, wish);
       else if (wish.attack && h.y === 0) this.windUp();
@@ -366,23 +400,25 @@ export class Fight {
     return Math.hypot(mx, mz) > 0.05 ? Math.atan2(mx, mz) : null;
   }
 
-  /** Winds up to throw the lid or the soup, facing whoever it's for. */
-  private begin(act: 'special' | 'area', wish: Wish, mx: number, mz: number): void {
-    const h = this.hero, want = this.wanted(wish, mx, mz), foe = this.aimedAt(want ?? h.heading, want === null ? Math.PI : 0.8, act === 'special' ? LID.reach : 6);
+  /** Winds up to throw the lid or the soup, or cast a spell, facing whoever it's for. */
+  private begin(act: Toss, wish: Wish, mx: number, mz: number): void {
+    const h = this.hero, want = this.wanted(wish, mx, mz), foe = this.aimedAt(want ?? h.heading, want === null ? Math.PI : 0.8, act === 'special' ? LID.reach : act === 'magic' ? WHEAT.reach : 6);
     h.act = act;
     h.t = 0;
     h.heading = foe ? Math.atan2(foe.x - h.x, foe.z - h.z) : want ?? h.heading;
+    if (act === 'magic' && h.kind === 'farmer') h.heading = this.fullest(want ?? h.heading, want === null ? Math.PI : 0.6);
     this.thrownAt = foe;
-    (act === 'special' ? this.lidKey : this.soupKey).used();
+    ({ special: this.lidKey, area: this.soupKey, magic: this.magicKey })[act].used();
   }
 
   private tossing(dt: number, mx: number, mz: number): void {
-    const h = this.hero, ease = 1 - Math.exp(-dt * 20), farmer = h.kind === 'farmer', drift = this.runs * (farmer ? 0.15 : 0.35);
-    const [at, end] = h.act === 'special' ? (farmer ? [RIPPLE.lands, RIPPLE.end] : [LID.releases, LID.end]) : farmer ? [WHIRL.releases, WHIRL.end] : [SOUP.releases, SOUP.end], now = h.t >= at && h.t - dt < at;
+    const h = this.hero, act = h.act as Toss, ease = 1 - Math.exp(-dt * 20), farmer = h.kind === 'farmer', drift = this.runs * (farmer ? 0.15 : 0.35);
+    const [at, end] = TOSSES[h.kind][act], now = h.t >= at && h.t - dt < at;
     h.vx += (mx * drift - h.vx) * ease;
     h.vz += (mz * drift - h.vz) * ease;
-    if (now && farmer) this.release(h.act === 'special');
-    else if (now && h.act === 'special') { this.lid.throw(h.x, h.z, h.heading, this.thrownAt); this.events.push({ kind: 'throw' }); }
+    if (now && act === 'magic') this.cast();
+    else if (now && farmer) this.release(act === 'special');
+    else if (now && act === 'special') { this.lid.throw(h.x, h.z, h.heading, this.thrownAt); this.events.push({ kind: 'throw' }); }
     else if (now) {
       // Onto whoever it's for if they're close, or a couple of strides ahead.
       const f = this.thrownAt, far = f ? Math.max(1.4, Math.min(SOUP.ahead * 1.5, Math.hypot(f.x - h.x, f.z - h.z))) : SOUP.ahead;
@@ -399,6 +435,88 @@ export class Fight {
     const h = this.hero, ahead = slam ? 1.3 : WHIRL.ahead, x = h.x + Math.sin(h.heading) * ahead, z = h.z + Math.cos(h.heading) * ahead;
     if (slam) { this.slamIn = RIPPLE.recharge; this.rippled.clear(); this.ripple = { x, z, r: 0.4 }; } else { this.areaIn = WHIRL.recharge; this.whirl = { x, z, t: 0 }; }
     this.events.push({ kind: slam ? 'slam' : 'whirl', x, z });
+  }
+
+  /** The spell begins. From here it goes on by itself, whatever the hero does next. */
+  private cast(): void {
+    const h = this.hero;
+    if (h.kind === 'cook') {
+      this.magicIn = KITCHEN.recharge;
+      this.kitchen = { t: 0, served: [] };
+      this.nextServe = KITCHEN.leaves;
+      this.events.push({ kind: 'kitchen' });
+      return;
+    }
+    this.magicIn = WHEAT.recharge;
+    this.reaped.clear();
+    this.wheat = { x: h.x, z: h.z, heading: h.heading, front: WHEAT.from, t: 0 };
+    this.events.push({ kind: 'wheat', x: h.x + Math.sin(h.heading) * WHEAT.from, z: h.z + Math.cos(h.heading) * WHEAT.from });
+  }
+
+  /** One utensil after another picks the nearest enemy nobody's gone to yet, and goes. */
+  private stepKitchen(dt: number): void {
+    const k = this.kitchen, h = this.hero;
+    if (!k) return;
+    k.t += dt;
+    for (const s of k.served) {
+      const landing = s.t < KITCHEN.flies && s.t + dt >= KITCHEN.flies, here = s.foe.hearts > 0;
+      s.t += dt;
+      if (here && s.t < KITCHEN.flies + dt) { s.x = s.foe.x; s.y = s.foe.y; s.z = s.foe.z; }
+      if (!landing || !here) continue;
+      const dx = s.x - h.x, dz = s.z - h.z, far = Math.hypot(dx, dz) || 0.001;
+      this.blow(s.foe, dx / far, dz / far, KITCHEN.damage, KITCHEN.knock, true);
+    }
+    if (k.t >= this.nextServe && k.t < KITCHEN.lasts && k.served.length < KITCHEN.count) {
+      const foe = this.unserved(k);
+      if (foe) { k.served.push({ foe, x: foe.x, y: foe.y, z: foe.z, t: 0 }); this.nextServe = k.t + KITCHEN.apart; this.events.push({ kind: 'serve', which: k.served.length - 1 }); }
+    }
+    const busy = k.served.length < KITCHEN.count ? k.t < KITCHEN.lasts + KITCHEN.bows : false;
+    if (!busy && k.served.every((s) => s.t > KITCHEN.flies + KITCHEN.bows)) this.kitchen = null;
+  }
+
+  /** The way, no more than `within` off `heading`, that the wheat would come up under the most of them. */
+  private fullest(heading: number, within: number): number {
+    const h = this.hero, up = this.foes.filter((f) => f.hearts > 0 && f.act !== 'arrive');
+    let best = heading, most = 0;
+    for (const f of up) {
+      const way = Math.atan2(f.x - h.x, f.z - h.z), off = Math.abs(between(heading, way));
+      if (off > within) continue;
+      // (Of two as good, the nearer to where you're pointing.)
+      const caught = up.filter((o) => inWheat({ x: h.x, z: h.z, heading: way, front: WHEAT.reach }, o)).length - off * 0.1;
+      if (caught > most) { most = caught; best = way; }
+    }
+    return best;
+  }
+
+  private unserved(k: Kitchen): Foe | null {
+    const h = this.hero;
+    let best: Foe | null = null, least: number = KITCHEN.reach;
+    for (const f of this.foes) {
+      const far = Math.hypot(f.x - h.x, f.z - h.z);
+      if (far >= least || f.hearts <= 0 || f.act === 'arrive' || k.served.some((s) => s.foe === f)) continue;
+      least = far; best = f;
+    }
+    return best;
+  }
+
+  /** The wheat bursts up further and further out, throwing each it comes up under. */
+  private stepWheat(dt: number): void {
+    const w = this.wheat;
+    if (!w) return;
+    w.t += dt;
+    if (w.front < WHEAT.reach) {
+      w.front = Math.min(WHEAT.reach, w.front + WHEAT.speed * dt);
+      for (const f of this.foes) {
+        if (this.reaped.has(f.id) || f.hearts <= 0 || f.act === 'arrive') continue;
+        const met = inWheat(w, f);
+        if (!met) continue;
+        this.reaped.add(f.id);
+        const out = w.heading + 0.5 * met.side;
+        this.blow(f, Math.sin(out), Math.cos(out), WHEAT.damage, WHEAT.knock, true);
+        f.vy = WHEAT.up;
+      }
+    }
+    if (w.t >= WHEAT.lasts) this.wheat = null;
   }
 
   /** The street lifts under everyone as the ripple goes by. */
@@ -565,7 +683,7 @@ export class Fight {
 
   private hurt(fromX: number, fromZ: number): void {
     const h = this.hero;
-    if (h.act === 'down' || this.won || this.gifts.length) return;
+    if (h.act === 'down' || h.act === 'magic' || this.won || this.gifts.length) return;
     if (h.y > JUMP.clears) {
       if (!this.cleared) { this.cleared = true; this.events.push({ kind: 'dodged', over: true }); }
       return;
@@ -588,7 +706,7 @@ export class Fight {
     const h = this.hero;
     h.act = 'free'; h.t = 0; h.hearts = HEARTS; h.safe = 1.5; h.dashes = this.charges;
     this.foes = this.peas = this.burstHay = [];
-    this.puddle = this.ripple = this.whirl = null;
+    this.puddle = this.ripple = this.whirl = this.kitchen = this.wheat = null;
     this.lid.putBack();
     this.toCome = [];
     this.rest = BREATHER * 0.7;

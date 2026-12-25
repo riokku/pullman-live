@@ -781,6 +781,9 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
 .fight-moves .is-ready { animation: fight-ready 0.35s cubic-bezier(0.2, 1.7, 0.4, 1); }
 @keyframes fight-ready { from { scale: 1.22; filter: brightness(1.7); } }
 .fight-moves kbd { position: absolute; right: -7px; bottom: -7px; z-index: 1; min-width: 27px; padding: 3px 0; border-radius: 8px; background: #fff3d6; color: #4a1f0b; border: 2px solid #5a250c; font: 800 16px/1 var(--title-font); text-align: center; }
+/* The spell: ringed in violet, with the seconds left written over it. */
+.fight-moves [data-move='magic'] { border-color: #3a2c86; box-shadow: 0 0 0 2px #a9b8ff, 0 6px 0 #1d1550, 0 9px 13px rgb(4 10 18 / 0.45); }
+.fight-moves [data-left]::before, .fight-pad [data-left]::before { content: attr(data-left); position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; font: 800 29px/1 var(--title-font); color: #fff3d6; -webkit-text-stroke: 5px #2a1a0c; paint-order: stroke fill; }
 .fight-treats { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 .fight-treats div {
   position: absolute; translate: -50% -100%; width: 168px; padding: 9px 11px 11px; display: grid; justify-items: center; gap: 1px; text-align: center; border-radius: 14px; border: 3px solid #5a250c;
@@ -824,8 +827,12 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
   .fight-pad [data-move='special'], .fight-pad [data-move='area'] { width: 66px; height: 66px; font-size: 17px; border-width: 3px; background: radial-gradient(circle at 38% 28%, #a9683a, #6b3516 66%, #4a2009); box-shadow: 0 4px 0 #35150a, 0 8px 12px rgb(4 10 18 / 0.45); }
   .fight-pad [data-move='special'] { right: 122px; bottom: calc(214px + env(safe-area-inset-bottom)); }
   .fight-pad [data-move='area'] { right: 138px; bottom: calc(42px + env(safe-area-inset-bottom)); }
+  .fight-pad [data-move='magic'] { right: 32px; bottom: calc(282px + env(safe-area-inset-bottom)); width: 76px; height: 76px; font-size: 16px; border-width: 3px; background: radial-gradient(circle at 38% 28%, #8f83f0, #4b3fa8 64%, #2a2068); border-color: #1d1550; box-shadow: 0 0 0 2px #a9b8ff, 0 5px 0 #150e3c, 0 9px 14px rgb(4 10 18 / 0.45); }
+  .fight-pad [data-left] { color: transparent; text-shadow: none; }
   .fight-pad button.is-down { translate: 0 4px; filter: brightness(1.2); }
 }
+/* On a phone held sideways there's no room up there. */
+@media (pointer: coarse) and (max-height: 480px) { .fight-pad [data-move='magic'] { right: 216px; bottom: calc(116px + env(safe-area-inset-bottom)); } }
 @media (max-width: 640px), (max-height: 480px) {
   .fight-board { left: max(8px, env(safe-area-inset-left)); padding: 6px 22px 9px; gap: 9px; border-image-width: 20px 23px; }
   .fight-hearts { gap: 1px; }
