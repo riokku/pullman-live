@@ -47,7 +47,7 @@ export interface HouseSurvey extends HouseFacts {
   chimneys: { u: number; w: number; up: number }[];
 }
 
-const RED_BRICK = '#b8735a', DARK_BRICK = '#a8634e', PLASTER = '#efe6d2';
+const RED_BRICK = '#b8735a', DARK_BRICK = '#8a5244', PLASTER = '#efe6d2';
 
 /** Facts about houses by the middle of their corners (x east, z south, metres). */
 const FACTS: { at: [number, number][]; facts: HouseFacts }[] = [
@@ -60,7 +60,7 @@ const FACTS: { at: [number, number][]; facts: HouseFacts }[] = [
     // Its wing's gable and tall chimney are from the photo.
     shape: 'gw -7.2 0.2 -1.5 4.4 4.2 3.5,gu 0.2 5.5 -1.5 4.4 2.9 2.6,flat -7.2 -0.8 -2.9 -1.5 2.5 0,su- -0.8 1.6 -2.9 -1.5 2.8 2.3|gu@0.3 -1 0.5 0 2 4.8 0.9|4.8 1.4 2.3,-3 -1 1.2' } },
   // Hollingbery House: red brick, cream trim, a red door and red-brown shingles (photo, 2016).
-  { at: [[470.3, -743.1]], facts: { finish: 'brick', wall: '#b0614c', trim: '#f4ecd8', door: '#a83a2c', roof: '#86604f', closedPorch: true,
+  { at: [[470.3, -743.1]], facts: { finish: 'brick', wall: '#95503f', trim: '#f4ecd8', door: '#a83a2c', roof: '#86604f', closedPorch: true,
     // Shaped from the photo: the steep, swooping entry gable, the long dormer beside it and the chimney in the middle.
     shape: 'su- -1.7 3 -5.2 7.5 2.4 4.8,su+ -6.6 -1.7 -1 7.5 5.5 1.7,su+ -3.9 -1.7 -5.2 -1 5 2.2,gu@-0.25 0 4.5 -2.7 1.4 1.9 4.9|su- -0.4 1.7 1.9 7 5.1 0.7|-2.1 4.4 0.8' } },
   // McCulloch House: cream walls, a dark green roof and door, and a white-painted chimney (photo, 2016).
@@ -74,7 +74,7 @@ const FACTS: { at: [number, number][]; facts: HouseFacts }[] = [
   // Front porches the National Register says are glassed in or built in.
   { at: [[347, -471], [567.6, -736.6], [580.3, -698.2], [613.7, -701.7], [423.2, -625], [389.5, -511.5], [437.3, -521.8], [410, -591.6], [567.5, -571.3]], facts: { closedPorch: true } },
   // Roof colours the measuring got wrong, in shade or on two-coloured roofs, read from the aerial photo by eye.
-  { at: [[437.3, -521.8], [375.2, -533], [486.5, -757.9]], facts: { roof: '#b8584c' } },
+  { at: [[437.3, -521.8], [375.2, -533], [486.5, -757.9]], facts: { roof: '#b07a6c' } },
   // A white roof, half in shade.
   { at: [[1021.8, -565.5], [146.9, -352.8], [339.5, -534]], facts: { roof: '#e6e1d6' } },
   // A blue metal roof.

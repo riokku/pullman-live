@@ -22,6 +22,10 @@ Houses stood on their true outlines, but the house kit made up the rest: roof sh
 | Wall, trim and door colours of all the rest; every window and door position; which low front roofs are open porches | Guesses, by the kit's rules |
 | 70 roof parts under trees, and 117 small bits of outline with no roof seen | Guesses, from the parts beside them |
 
+## Checked against photos
+
+All 460 were compared from above with the aerial photo, and the four photographed houses side by side at street level. Still different there: 1120 has clipped roof ends, a curved gable, arched windows and a wide front window; 1110 has a bay window, a second door and no garage door; 1060 has a two-storey bay and a covered corner entrance; and Casa Latina's big chimney runs down the outside of a gable with no door in it.
+
 ## Consequences
 
 - To correct a house, add its middle to `FACTS`; `shape` replaces its measured roof.
