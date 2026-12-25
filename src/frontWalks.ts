@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { footprint, type HouseDoor } from './buildings';
 import { CURB_WIDTH } from './curbs';
-import type { MapBuilding, MapRoad } from './data';
-import { DRIVEWAY_WIDTH, type Driveway } from './driveways';
+import type { FlatPoints, MapBuilding, MapRoad } from './data';
+import { distancesAlong, drivewayStretches, type Driveway } from './driveways';
 import { pointInRing, type V3 } from './houseKit';
-import { SpatialGrid, stretchGrid, type Stretch } from './lines';
+import { lineStretches, SpatialGrid, stretchGrid, type Stretch } from './lines';
 import { buildRailings, RAIL_HEIGHT, type Railing } from './railings';
 import { densify, stripOnGround } from './ribbons';
 import { shovelledSnow } from './winterPaving';
@@ -23,7 +23,16 @@ import type { Terrain } from './terrain';
  */
 
 /** A house's front door and its sill (see buildBuildings), its step, and its walk to the curb (`out` metres from the wall; 0 for none). */
-export interface FrontWalk extends HouseDoor { out: number }
+export interface FrontWalk extends HouseDoor {
+  out: number;
+  /** Where the photos show the walk going on from there, if it's a traced one (see `realYards.ts`), and its width. */
+  onward?: { p: FlatPoints; w: number };
+}
+
+/** A front walk's straight stretches, from the wall to its far end, with their width. */
+export function walkStretches(w: FrontWalk): ReturnType<typeof lineStretches> {
+  return w.out <= 0 ? [] : lineStretches([w.x, w.z, w.x + w.nx * w.out, w.z + w.nz * w.out, ...(w.onward?.p ?? [])], w.onward?.w ?? WALK_WIDTH);
+}
 
 /** The step is this wide (along the wall)... */
 export const STEP_WIDTH = 1.5;
@@ -54,6 +63,7 @@ const CELL = 10;
  * @param trees trunks (from the lidar survey and the street trees)
  * @param bushes the survey's bushes, each with its radius
  * @param driveways the houses' driveways (see drivewayPlaces)
+ * @param traced whether the house with its front door here has its yard traced: its walk isn't placed by rule
  */
 export function frontWalkPlaces(
   doors: readonly HouseDoor[],
@@ -62,6 +72,7 @@ export function frontWalkPlaces(
   trees: readonly { x: number; z: number }[],
   bushes: readonly { x: number; z: number; radius: number }[],
   driveways: readonly Driveway[] = [],
+  traced: (x: number, z: number) => boolean = () => false,
 ): FrontWalk[] {
   const half = WALK_WIDTH / 2;
   const curbs = stretchGrid(roads.flatMap((r, owner) => (r.k === 'minor' || r.k === 'major' ? [{ p: r.p, half: r.w / 2 + CURB_WIDTH, owner }] : [])));
@@ -71,6 +82,7 @@ export function frontWalkPlaces(
   // How far out of the wall each door's walk reaches the curb (0 if it doesn't).
   const walks: FrontWalk[] = doors.map((door) => {
     const { x, z, nx, nz } = door;
+    if (traced(x, z)) return { ...door, out: 0 };
     const ex = x + nx * LONGEST, ez = z + nz * LONGEST;
     let out = Infinity;
     seen.clear();
@@ -164,16 +176,16 @@ export function frontWalkPlaces(
  */
 function meetDriveways(walks: FrontWalk[], driveways: readonly Driveway[]): void {
   if (driveways.length === 0) return;
-  const wide = DRIVEWAY_WIDTH / 2;
-  const grid = new SpatialGrid<{ x0: number; z0: number; ux: number; uz: number; length: number }>(CELL);
-  for (const d of driveways) {
+  const grid = new SpatialGrid<{ x0: number; z0: number; ux: number; uz: number; length: number; wide: number }>(CELL);
+  for (const d of driveways.flatMap(drivewayStretches)) {
+    const wide = d.width / 2;
     const length = Math.hypot(d.x1 - d.x0, d.z1 - d.z0);
     if (length < 1e-6) continue;
     grid.add(Math.min(d.x0, d.x1) - wide, Math.min(d.z0, d.z1) - wide, Math.max(d.x0, d.x1) + wide, Math.max(d.z0, d.z1) + wide,
-      { x0: d.x0, z0: d.z0, ux: (d.x1 - d.x0) / length, uz: (d.z1 - d.z0) / length, length });
+      { x0: d.x0, z0: d.z0, ux: (d.x1 - d.x0) / length, uz: (d.z1 - d.z0) / length, length, wide });
   }
   const half = WALK_WIDTH / 2;
-  const near = new Set<{ x0: number; z0: number; ux: number; uz: number; length: number }>();
+  const near = new Set<{ x0: number; z0: number; ux: number; uz: number; length: number; wide: number }>();
   for (const w of walks) {
     if (w.out === 0) continue;
     // The driveways filed in the grid squares the walk's box touches.
@@ -190,7 +202,7 @@ function meetDriveways(walks: FrontWalk[], driveways: readonly Driveway[]): void
         const px = w.x + w.nx * d - w.nz * side, pz = w.z + w.nz * d + w.nx * side;
         for (const s of near) {
           const ox = px - s.x0, oz = pz - s.z0, along = ox * s.ux + oz * s.uz;
-          if (along < 0 || along > s.length || Math.abs(ox * -s.uz + oz * s.ux) > wide) continue;
+          if (along < 0 || along > s.length || Math.abs(ox * -s.uz + oz * s.ux) > s.wide) continue;
           w.out = d <= STEP_DEPTH + STEP ? 0 : Math.min(w.out, d + ONTO_DRIVEWAY);
           break meet;
         }
@@ -241,21 +253,22 @@ const LIFT = 0.04;
 /** The walk's concrete is scored into squares this long (metres). */
 const SLAB = 1.2;
 
-/** All the walks as one surface, following the ground (fold-safe, as the streets are). */
-export function walkGeometry(walks: readonly FrontWalk[], terrain: Terrain): THREE.BufferGeometry {
+/** All the walks as one surface, following the ground (fold-safe, as the streets are), and any `others` that aren't from a front door. */
+export function walkGeometry(walks: readonly FrontWalk[], terrain: Terrain, others: readonly { p: FlatPoints; w: number }[] = []): THREE.BufferGeometry {
   const positions: number[] = [], uvs: number[] = [], indices: number[] = [];
-  for (const w of walks) {
-    if (w.out <= 0) continue;
-    // From just under the step's front edge to the curb.
-    const from = STEP_DEPTH - 0.1;
-    const line = densify([w.x + w.nx * from, w.z + w.nz * from, w.x + w.nx * w.out, w.z + w.nz * w.out], Math.min(2, terrain.step / 2));
-    const strip = stripOnGround(terrain, line, WALK_WIDTH);
+  // From just under the step's front edge to the curb.
+  const from = STEP_DEPTH - 0.1;
+  const lines = walks.flatMap((w) => (w.out <= 0 ? [] : [{
+    p: [w.x + w.nx * from, w.z + w.nz * from, w.x + w.nx * w.out, w.z + w.nz * w.out, ...(w.onward?.p ?? [])], w: w.onward?.w ?? WALK_WIDTH,
+  }]));
+  for (const walk of [...lines, ...others]) {
+    const line = densify(walk.p, Math.min(2, terrain.step / 2)), alongs = distancesAlong(line);
+    const strip = stripOnGround(terrain, line, walk.w);
     const start = positions.length / 3;
     for (let v = 0; v < strip.xs.length; v++) {
       const i = Math.floor(v / strip.rows), r = v % strip.rows;
-      const along = Math.hypot(line[i * 2] - line[0], line[i * 2 + 1] - line[1]);
       positions.push(strip.xs[v], strip.ys[v] + LIFT, strip.zs[v]);
-      uvs.push(along / SLAB, r / (strip.rows - 1));
+      uvs.push(alongs[i] / SLAB, r / (strip.rows - 1));
     }
     for (const t of strip.triangles) indices.push(start + t);
   }
@@ -414,7 +427,7 @@ function inBlocks(walks: readonly FrontWalk[]): FrontWalk[][] {
 
 /** The front steps and walks, ready to add to the scene. */
 export function buildFrontWalks(
-  walks: readonly FrontWalk[], terrain: Terrain, maxAnisotropy = 1,
+  walks: readonly FrontWalk[], terrain: Terrain, maxAnisotropy = 1, others: readonly { p: FlatPoints; w: number }[] = [],
 ): THREE.Group {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 64;
@@ -426,7 +439,7 @@ export function buildFrontWalks(
   const walkMaterial = new THREE.MeshLambertMaterial({ map: texture });
   paintedFinish(walkMaterial);
   shovelledSnow(walkMaterial, 0.5);
-  const walkMesh = new THREE.Mesh(walkGeometry(walks, terrain), walkMaterial);
+  const walkMesh = new THREE.Mesh(walkGeometry(walks, terrain, others), walkMaterial);
   walkMesh.name = 'front-walks';
   walkMesh.receiveShadow = true;
 
