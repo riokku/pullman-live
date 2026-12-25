@@ -1,5 +1,5 @@
 /** How much a plain grey roof is warmed: each of red, green and blue is multiplied by this much. */
-const WARMTH = [1.1, 1.0, 0.82] as const;
+const WARMTH = [1.05, 1, 0.91] as const;
 /** A roof with this much colour of its own (0 is grey, 1 pure colour) is left as it is; the greyer it is, the more it's warmed. */
 const OWN_COLOUR = 0.35;
 
