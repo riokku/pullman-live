@@ -3,6 +3,7 @@ import type { MapControls } from 'three/addons/controls/MapControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { seededRandom } from '../random';
 import { FightEffects, type Ground } from './effects';
+import { buildFestival, type Festival } from './festival';
 import { type Arena, Fight, type FightEvent, type Foe, HEARTS, MOST_ON_PHONES, ROLL_LENGTH, ROLY, RUN_SPEED, SWINGS, type Walls, WAVES, type Wish } from './fight';
 import { FightControls } from './fightControls';
 import { FightSound } from './fightSound';
@@ -13,7 +14,7 @@ import { type Figure, loadCast, Rig } from './rig';
 export const MAIN_STREET: Arena = { x: -183, z: 154.4, alongX: 0.9975, alongZ: 0.0706, halfLength: 21, halfWidth: 9.4 };
 
 /** The camera looks down from behind, along the street so no building's ever in the way: how far round from the street's line, how far down, and how far off. */
-const VIEW = { round: 0.3, down: 0.82, off: 16.5, offOnPhones: 19.5, angle: 38 } as const;
+const VIEW = { round: 0.35, down: 0.66, off: 14, offOnPhones: 17, angle: 40 };
 /** The moment of stillness as a blow lands (seconds): only what's heavy gets one you notice. */
 const STILL = { light: 0.022, heavy: 0.07, hurt: 0.08, last: 0.12 } as const;
 /** The rules run in steps this long at most, so a slow computer plays the same fight. */
@@ -32,6 +33,8 @@ export class FightMode {
   onStop: (() => void) | null = null;
   fight!: Fight;
   readonly controls: FightControls;
+  /** Kept here so it can be tuned while playing. */
+  readonly view = { ...VIEW };
   private readonly group = new THREE.Group();
   private readonly effects: FightEffects;
   private readonly sound = new FightSound();
@@ -42,6 +45,7 @@ export class FightMode {
   private readonly spare: Body[] = [];
   private readonly towel: THREE.Mesh;
   private readonly daze: THREE.InstancedMesh;
+  private readonly festival: Festival;
   private readonly shadeShape = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   private readonly shadePaint: THREE.MeshBasicMaterial;
   private readonly board: HTMLElement;
@@ -68,7 +72,8 @@ export class FightMode {
     this.towel = buildTowel();
     this.daze = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.075), new THREE.MeshBasicMaterial({ color: '#ffd34d' }), 48);
     this.daze.frustumCulled = false;
-    this.group.add(this.towel, this.daze, this.effects.group, buildBales(arena, place.ground, seededRandom(5)));
+    this.festival = buildFestival(arena, place.ground, place.phone);
+    this.group.add(this.festival.group, this.towel, this.daze, this.effects.group, buildBales(arena, place.ground, seededRandom(5)));
     this.controls = new FightControls(place.canvas, () => this.active);
     this.controls.onLeave = () => this.stop();
     this.controls.onPress = () => this.sound.wake();
@@ -108,7 +113,7 @@ export class FightMode {
 
   /** A fresh fight from the first wave. */
   again(): void {
-    this.fight = new Fight(this.arena, this.place.walls, this.random, this.place.phone ? MOST_ON_PHONES : Infinity);
+    this.fight = new Fight(this.arena, (x, z, r) => this.place.walls(x, z, r) ?? this.poles(x, z, r), this.random, this.place.phone ? MOST_ON_PHONES : Infinity);
     for (const id of [...this.bodies.keys()]) this.putAway(id);
     this.effects.clear();
     this.controls.release();
@@ -119,6 +124,18 @@ export class FightMode {
     this.showBoard();
     this.draw(0);
     this.aimCamera(1);
+  }
+
+  /** Out of the bunting's poles. */
+  private poles(x: number, z: number, r: number): ReturnType<Walls> {
+    for (const p of this.festival.poles) {
+      const dx = x - p.x, dz = z - p.z, far = Math.hypot(dx, dz), deep = r + p.r - far;
+      if (deep > 0) {
+        const nx = far > 1e-6 ? dx / far : 1, nz = far > 1e-6 ? dz / far : 0;
+        return { dx: nx * deep, dz: nz * deep, nx, nz };
+      }
+    }
+    return null;
   }
 
   stop(): void {
@@ -169,7 +186,7 @@ export class FightMode {
   }
 
   /** Which way the camera looks along the ground. */
-  private get yaw(): number { return Math.atan2(this.arena.alongX, this.arena.alongZ) + VIEW.round; }
+  private get yaw(): number { return Math.atan2(this.arena.alongX, this.arena.alongZ) + this.view.round; }
 
   private pointedAt(x: number, y: number): { x: number; z: number } | null {
     const { camera } = this.place, h = this.fight.hero, level = this.place.ground(h.x, h.z) + 0.6;
@@ -188,8 +205,8 @@ export class FightMode {
       case 'dash': sound.dash(); effects.dust(e.x, e.z, 0.7, 7); break;
       case 'dodged': this.word('Whoosh!', h.x, 2.2, h.z, 'small'); h.safe = Math.max(h.safe, 0.12); break;
       case 'hit': {
-        const f = e.foe, y = ground(f.x, f.z) + f.y + 0.75, x = mix(h.x, f.x, 0.72), z = mix(h.z, f.z, 0.72);
-        effects.star(x, y, z, e.returned ? 2.6 : e.heavy ? 2 : 1.35);
+        const f = e.foe, y = ground(f.x, f.z) + f.y + 0.75, x = mix(h.x, f.x, 0.95), z = mix(h.z, f.z, 0.95);
+        effects.star(x, y + 0.35, z, e.returned ? 1.9 : e.heavy ? 1.3 : 0.85);
         effects.spray('husk', f.x, y, f.z, e.heavy ? 14 : 7, e.heavy ? 5 : 3.6);
         this.bodyOf(f).rig.flash.value = 0.9;
         sound.bonk(e.heavy);
@@ -215,7 +232,7 @@ export class FightMode {
         effects.spray('leaf', e.x, y + 0.4, e.z, 4, 4.5);
         effects.dust(e.x, e.z, 1.15, 10, '#ead2a0');
         effects.ring(e.x, e.z, 2.1);
-        effects.star(e.x, y, e.z, 1.9);
+        effects.star(e.x, y, e.z, 1.6);
         sound.burst(e.chain);
         this.shake = Math.max(this.shake, Math.min(0.9, 0.3 + e.chain * 0.12));
         if (e.chain > 1) this.word(`${e.chain} in a row!`, e.x, 2.3 + Math.min(1, e.chain * 0.12), e.z, e.chain > 3 ? 'big' : '');
@@ -229,7 +246,7 @@ export class FightMode {
         this.cook.rig.flash.value = 0.8;
         this.still = STILL.hurt;
         this.shake = 0.9;
-        effects.star(h.x, ground(h.x, h.z) + 1, h.z, 1.8);
+        effects.star(h.x, ground(h.x, h.z) + 1.7, h.z, 1.1);
         sound.hurt();
         this.word('Oof!', h.x, 2.3, h.z);
         this.board.classList.remove('is-hurt');
@@ -330,7 +347,7 @@ export class FightMode {
     const flash = this.cook.rig.flash;
     flash.value = Math.max(0, flash.value - dt * 9);
     // Blinking while nothing can touch you after a knock.
-    this.cook.rig.group.visible = !(h.safe > 0.15 && h.act !== 'dash' && h.act !== 'down' && Math.sin(time * 34) > 0.35);
+    this.cook.rig.group.visible = !(h.safe > 0.15 && h.act !== 'dash' && h.act !== 'down' && h.act !== 'hurt' && Math.sin(time * 34) > 0.35);
     this.shadow(this.cook.shade, h.x, h.z, 0.95, 0);
     const towel = towelShown(h);
     this.towel.visible = towel > 0.01;
@@ -386,10 +403,10 @@ export class FightMode {
     this.a.set(h.x + this.lead.x, ground(h.x, h.z) + 0.9, h.z + this.lead.z);
     if (ease >= 1) this.look.copy(this.a);
     else this.look.lerp(this.a, ease);
-    const tall = camera.aspect < 1, off = tall ? VIEW.offOnPhones : VIEW.off, yaw = this.yaw, flat = Math.cos(VIEW.down) * off;
-    camera.fov = tall ? 46 : VIEW.angle;
+    const tall = camera.aspect < 1, off = tall ? this.view.offOnPhones : this.view.off, yaw = this.yaw, flat = Math.cos(this.view.down) * off;
+    camera.fov = tall ? 46 : this.view.angle;
     camera.updateProjectionMatrix();
-    camera.position.set(this.look.x - Math.sin(yaw) * flat, this.look.y + Math.sin(VIEW.down) * off, this.look.z - Math.cos(yaw) * flat);
+    camera.position.set(this.look.x - Math.sin(yaw) * flat, this.look.y + Math.sin(this.view.down) * off, this.look.z - Math.cos(yaw) * flat);
     camera.lookAt(this.look);
     if (this.shake > 0.01) { const k = this.shake * 0.11, t = performance.now() * 0.05; camera.position.x += Math.sin(t * 1.3) * k; camera.position.y += Math.cos(t * 1.7) * k; camera.position.z += Math.sin(t * 1.1 + 2) * k; }
     camera.updateMatrixWorld();

@@ -984,13 +984,15 @@ async function start(): Promise<void> {
     for (const layer of hiddenForFight()) if (layer) layer.visible = !on;
     showMapMarks(!on);
     litterBins.visible = true;
-    // A golden evening at harvest time, whatever it's like outside.
-    timeControl.stage(on ? { time: new Date('2026-08-22T00:50:00Z'), season: 'summer', weather: 'clear' } : null);
+    // A golden afternoon at harvest time, whatever it's like outside.
+    timeControl.stage(on ? { time: new Date('2026-08-21T23:25:00Z'), season: 'summer', weather: 'clear' } : null);
     sunShadows?.closeUp(on ? 60 : null);
   };
   const startFighting = async () => {
     follower.stop();
     hud.close();
+    // Closing a card tidies the address too.
+    history.replaceState(null, '', '#invasion');
     try {
       const { FightMode } = await import('./invasion/fightMode');
       const trunks = new FurnitureIndex([...streetTrees.map(({ x, z }) => ({ x, z, r: 0.3 })), ...binSpots.map(({ x, z }) => ({ x, z, r: 0.35 }))]);
@@ -1203,9 +1205,12 @@ async function start(): Promise<void> {
     const viewDistance = camera.position.distanceTo(controls.target);
     const hour = pullmanNow(dayNight.time).seconds / 3600;
     smoke.update(dt, viewDistance, smokingShare(seasons.season, seasons.snow, hour), weather.look);
-    ambient?.update(dt, hour, controls.target, viewDistance, dayNight.night);
-    birds?.update(dt, controls.target, viewDistance, 1 - dayNight.night);
-    holidays?.update(dayNight.time, dayNight.night, dt);
+    // The street's cleared for a fight: no traffic, passers-by or birds.
+    if (!fight?.active) {
+      ambient?.update(dt, hour, controls.target, viewDistance, dayNight.night);
+      birds?.update(dt, controls.target, viewDistance, 1 - dayNight.night);
+      holidays?.update(dayNight.time, dayNight.night, dt);
+    }
     renderer.render(scene, camera);
     if (++frames > 2 && afterFirstView.length) {
       afterFirstView.shift()!();

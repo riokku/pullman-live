@@ -60,7 +60,7 @@ export class FightEffects {
       const shape = new THREE.BufferGeometry();
       shape.setAttribute('position', new THREE.BufferAttribute(new Float32Array((RING_SIDES + 1) * 6), 3));
       shape.setIndex(strip(RING_SIDES + 1));
-      const mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color: '#fff0c4', transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+      const mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color: '#ffc774', transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
       mesh.frustumCulled = mesh.visible = false;
       this.rings.push({ mesh, age: 9, x: 0, z: 0, size: 1 });
     }
@@ -78,7 +78,7 @@ export class FightEffects {
     ribbon.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL * 6), 3));
     ribbon.setAttribute('color', new THREE.BufferAttribute(new Float32Array(TRAIL * 8), 4));
     ribbon.setIndex(strip(TRAIL));
-    this.trail = new THREE.Mesh(ribbon, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    this.trail = new THREE.Mesh(ribbon, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
     this.trail.frustumCulled = false;
     this.trail.renderOrder = 4;
     this.group.add(this.bits, this.puffs.mesh, this.trail, ...this.stars.map((s) => s.sprite), ...this.rings.map((r) => r.mesh), ...this.lanes.map((l) => l.mesh));
@@ -96,11 +96,11 @@ export class FightEffects {
   }
 
   /** A ring of dust rolling out. */
-  dust(x: number, z: number, size: number, count = 10, colour: THREE.ColorRepresentation = '#e8d6b8'): void {
+  dust(x: number, z: number, size: number, count = 10, colour: THREE.ColorRepresentation = '#fbefd6'): void {
     const y = this.ground(x, z);
     for (let i = 0; i < Math.min(count, MOST_PUFFS / 4); i++) {
       const a = (i / count) * Math.PI * 2 + this.random(), v = size * (2.2 + 1.6 * this.random());
-      this.puffs.add({ x: x + Math.cos(a) * size * 0.2, y: y + 0.12, z: z + Math.sin(a) * size * 0.2, vx: Math.cos(a) * v, vy: 0.5 + this.random() * 0.7, vz: Math.sin(a) * v, size: size * (0.35 + 0.35 * this.random()), life: 0.35 + 0.3 * this.random(), colour });
+      this.puffs.add({ x: x + Math.cos(a) * size * 0.2, y: y + 0.12, z: z + Math.sin(a) * size * 0.2, vx: Math.cos(a) * v, vy: 0.5 + this.random() * 0.7, vz: Math.sin(a) * v, size: size * (0.2 + 0.24 * this.random()), life: 0.35 + 0.3 * this.random(), colour });
     }
   }
 
@@ -199,7 +199,7 @@ export class FightEffects {
       const left = 1 - (this.time - (path[j].time + (path[j + 1].time - path[j].time) * k)) / LINGERS, v = clamp(left) * clamp((TRAIL - 1 - i) / 8);
       mid.lerp(tip, 0.7 * (1 - v));
       p.setXYZ(i * 2, tip.x, tip.y, tip.z); p.setXYZ(i * 2 + 1, mid.x, mid.y, mid.z);
-      c.setXYZW(i * 2, 1, 0.96, 0.8, v ** 0.8 * 0.95); c.setXYZW(i * 2 + 1, 1, 0.62, 0.2, v * 0.12);
+      c.setXYZW(i * 2, 1, 0.66, 0.24, v ** 0.6); c.setXYZW(i * 2 + 1, 0.9, 0.2, 0.03, v * 0.35);
     }
     p.needsUpdate = c.needsUpdate = true;
   }

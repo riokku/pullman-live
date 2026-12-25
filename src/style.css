@@ -730,7 +730,7 @@ body.driving > :not(canvas, .drive-panel, .drive-pad, .drive-dial, .speech-bubbl
 /* The fight being tried out (docs/combat-plan.md): a board of hearts, a banner, comic words, and a thumbstick with big buttons on touch screens. */
 body.fighting > :not(canvas, .fight-board, .fight-pad, .fight-words, .fight-banner, .loading, .credits, script) { display: none !important; }
 .fight-board {
-  position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 20px);
+  position: fixed; top: max(12px, env(safe-area-inset-top)); left: 12px; display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 20px);
   padding: 9px 34px 12px; color: var(--cream); filter: drop-shadow(0 6px 9px rgb(4 10 18 / 0.5));
   border: 0 solid transparent; border-image: url('./ui/board.webp') 64 80 fill / 32px 40px stretch round;
 }
