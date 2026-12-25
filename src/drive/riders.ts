@@ -185,8 +185,9 @@ export function leanOutOf(steer: number, speed: number): number {
 /** The driver, the wheel and a passenger, as one group to hang on the car's body. */
 export class Riders {
   readonly group = new THREE.Group();
-  /** (Sat down when you first get in, once the people have downloaded.) */
+  /** (Sat down when you first get in; a plain figure's swapped for them once the people have downloaded.) */
   private driver: Rider | null = null;
+  private driving: Person | null = null;
   private passenger: Rider | null = null;
   private passengerLook = -1;
   private readonly wheel = new THREE.Group();
@@ -213,9 +214,7 @@ export class Riders {
     this.seats = seats;
     this.group.visible = !!seats;
     if (!seats) return;
-    if (!this.driver) this.group.add((this.driver = new Rider(driverOfYours(), this.people, REACH, HANDS_IN)).group);
-    this.driver.group.position.set(...seats.driver);
-    this.driver.group.scale.setScalar(seats.size);
+    this.placeDriver(seats);
     this.wheel.position.set(...seats.wheel);
     this.placePassenger();
   }
@@ -239,6 +238,7 @@ export class Riders {
 
   /** Turns the wheel and the driver's arms with the steering, and leans everyone out of the corner. */
   update(steer: number, speed: number, dt: number): void {
+    if (this.seats && this.driving !== driverOfYours()) this.placeDriver(this.seats);
     this.spinner.rotation.z = steer * WHEEL_TURN;
     this.driver?.steer(steer * ARM_SWING);
     this.lean += (leanOutOf(steer, speed) - this.lean) * (1 - Math.exp(-LEAN_EASE * dt));
@@ -250,6 +250,17 @@ export class Riders {
   settle(): void {
     this.lean = 0;
     this.update(0, 0, 0);
+  }
+
+  private placeDriver(seats: Seats): void {
+    const who = driverOfYours();
+    if (!this.driver || this.driving !== who) {
+      if (this.driver) { this.group.remove(this.driver.group); this.driver.dispose(); }
+      this.driving = who;
+      this.group.add((this.driver = new Rider(who, this.people, REACH, HANDS_IN)).group);
+    }
+    this.driver.group.position.set(...seats.driver);
+    this.driver.group.scale.setScalar(seats.size);
   }
 
   private placePassenger(): void {

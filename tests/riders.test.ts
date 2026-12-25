@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { buildCar, DRIVE_CARS, seatsOf, TRACTOR_SEATS, TRAFFIC_CARS } from '../src/carKit';
 import { CAR_MODELS, flattenCar } from '../src/drive/carModels';
-import { leanOutOf, seatedPerson, SITTING_HEIGHT } from '../src/drive/riders';
+import { leanOutOf, Riders, seatedPerson, SITTING_HEIGHT } from '../src/drive/riders';
 import { CHILD, driverOfYours, townspeople, usePeople } from '../src/peopleKit';
 import { readTownsfolk } from './townsfolk';
 
@@ -13,7 +13,20 @@ const partNames = (root: THREE.Object3D) => {
 };
 
 describe('the people in the car you drive', async () => {
-  usePeople(await readTownsfolk());
+  const town = await readTownsfolk();
+  usePeople(town);
+
+  it('swaps a plain driver for you once the people have downloaded', () => {
+    usePeople([]);
+    const riders = new Riders(new THREE.MeshLambertMaterial());
+    riders.seat(seatsOf(DRIVE_CARS.taxi));
+    const triangles = () => { let n = 0; riders.group.traverse((o) => { if (o instanceof THREE.Mesh) n += o.geometry.getIndex()?.count ?? 0; }); return n; };
+    const plain = triangles(), parts = riders.group.children.length;
+    usePeople(town);
+    riders.update(0, 0, 0.016);
+    expect(triangles()).toBeGreaterThan(plain + 5000);
+    expect(riders.group.children).toHaveLength(parts);
+  });
 
   it('sits a person down: hips at the origin, knees forward, and the arms apart', () => {
     const seated = seatedPerson(driverOfYours());

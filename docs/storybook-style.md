@@ -30,7 +30,8 @@ How every new or remade model for Pullman Live should look, from December 2026 o
   - big hands and feet;
   - broad shoulders;
   - clear, simple silhouettes;
-  - clothing that is one bold colour shape each (top, trousers, hat).
+  - clothing that is one bold colour shape each (top, trousers, hat);
+  - ages, builds, genders and backgrounds that reflect Pullman, but no athletes (see `docs/decisions/0246-sculpted-townspeople.md`).
 - **Cars and buses** are a little rounder and shorter, with big wheels and chunky bumpers, like toys. The bus keeps its route colour and stays clearly a city bus.
 
 ## Polish: clean line work

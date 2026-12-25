@@ -490,10 +490,8 @@ async function start(): Promise<void> {
   lightScale.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y / 2;
   weather.pixelScale = smoke.pixelScale = lightScale.value;
 
-
   // Things that can wait until the map is showing are added one per frame
   // afterwards, so the first view comes sooner (most of all on phones).
-  const people = loadPeople().catch((err: unknown) => console.error('The townspeople could not load; drawing plain figures', err));
   const afterFirstView: (() => void)[] = [];
   let streetNames: THREE.Mesh | null = null;
   let ambient: AmbientLife | null = null;
@@ -618,7 +616,7 @@ async function start(): Promise<void> {
     },
     async () => {
       // Cars and people out and about (just for life; not real data, not clickable).
-      await people;
+      await loadPeople().catch((err: unknown) => console.error('The townspeople could not load; drawing plain figures', err));
       ambient = new AmbientLife(map, terrain, isTouchDevice);
       ambient.lightScale = lightScale.value;
       scene.add(ambient.group);

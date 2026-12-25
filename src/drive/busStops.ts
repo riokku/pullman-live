@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { dressed, peopleFinish, townspeople } from '../peopleKit';
+import { dressed, peopleFinish, townspeople, type Person } from '../peopleKit';
 import { RibbonBuilder } from '../ribbons';
 import type { Terrain } from '../terrain';
 import type { BusRoute, RunStop } from './busRun';
@@ -15,6 +15,7 @@ export class BusStopMarks {
   readonly group = new THREE.Group();
   private readonly beam: THREE.Mesh;
   private readonly people: THREE.Mesh[];
+  private brought: Person | null = null;
 
   constructor(route: BusRoute, private readonly terrain: Terrain) {
     this.group.name = 'bus-run';
@@ -33,13 +34,16 @@ export class BusStopMarks {
     this.beam.renderOrder = 2;
     const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
     peopleFinish(paint);
-    this.people = townspeople().slice(0, MOST_WAITING).map((person) => new THREE.Mesh(dressed(person), paint));
+    this.people = Array.from({ length: MOST_WAITING }, () => new THREE.Mesh(undefined, paint));
     this.group.add(line, this.beam, ...this.people);
   }
 
   /** Marks `stop` as the next one, with `waiting` people at it (nothing at all without a stop). */
   show(stop: RunStop | null, waiting: number): void {
     this.beam.visible = !!stop;
+    // (Plain figures, until the townspeople have downloaded.)
+    const looks = townspeople();
+    if (this.brought !== looks[0]) { this.brought = looks[0]; this.people.forEach((someone, i) => { someone.geometry = dressed(looks[i % looks.length]); }); }
     this.people.forEach((person, i) => { person.visible = !!stop && i < waiting; });
     if (!stop) return;
     this.beam.position.set(stop.x, this.terrain.heightAt(stop.x, stop.z), stop.z);
