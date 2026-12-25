@@ -7,7 +7,7 @@ import { buildBuildings } from './buildings';
 import { loadJson, type MapData, type TransitData } from './data';
 import { GroundPainter } from './ground';
 import { buildDriveways, type Driveway, drivewayPlaces, drivewayStretches, fromSurvey } from './driveways';
-import { buildYardGround, buildYardPlants, bushesOffPaving, doorTraced, joinRealWalks, plantsOffDriveways, REAL_YARDS, realDriveways, withRealPools, yardTraced } from './realYards';
+import { buildYardGround, buildYardPlants, bushesOffPaving, doorTraced, joinRealWalks, plantsOffDriveways, REAL_YARDS, realDriveways, wallOrDoorAt, withRealPools, yardTraced } from './realYards';
 import { buildPlaygrounds, playgroundPieces, playgroundTest } from './playgrounds';
 import { buildSwimmingPools, poolTest, poolsOf, setPoolSeason } from './swimmingPools';
 import { buildFountains, fountainCircles, fountainsOf, setFountainSeason } from './fountains';
@@ -195,8 +195,9 @@ async function start(): Promise<void> {
   const bulbs = bulbPlaces(map, sides);
   // The driveways traced from photos: the survey's trees and bushes stand beside them.
   const tracedDriveways = realDriveways(REAL_YARDS, map.buildings, map.roads, bulbs);
-  plantsOffDriveways(treeData.trees, tracedDriveways);
-  plantsOffDriveways(bushData.bushes, tracedDriveways, true);
+  const wallOrDoor = wallOrDoorAt(map.buildings, REAL_YARDS, map.roads);
+  plantsOffDriveways(treeData.trees, tracedDriveways, wallOrDoor);
+  plantsOffDriveways(bushData.bushes, tracedDriveways, wallOrDoor, true);
   bushesOffPaving(bushData.bushes, REAL_YARDS);
   bushesOffSpaces(bushData.bushes, map);
   bushesOffBridges(bushData.bushes, map.roads);

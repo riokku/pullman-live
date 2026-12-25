@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { BridgeDecks, bridgeLayout, bridgeSpans } from '../src/bridges';
 import type { MapArea, MapBuilding, MapData, MapRoad } from '../src/data';
 import { insideRing, spaceLines } from '../src/parkingLots';
+import { streetSides } from '../src/curbs';
+import { bulbPlaces } from '../src/turningCircles';
 import type { Terrain } from '../src/terrain';
 import { addSiteFixes, buildSiteFixes, bushesOffSpaces, dropFalseTrees, folded, ISLAND_CURB_HEIGHT, markEvergreens, offConcrete, plantedIslands, SITE_FIXES, siteAisles, siteIslands, type SiteFix, treesOffNewRoofs, treesOntoIslands } from '../src/siteFixes';
 
@@ -19,6 +21,17 @@ describe('a bridge that ends sooner than the map has it', () => {
     const { roads } = JSON.parse(readFileSync('public/data/map.json', 'utf8')) as MapData;
     for (const [x, z] of SITE_FIXES.flatMap((f) => f.bridgeEnds ?? [])) {
       expect(roads.some((r) => r.b === 1 && [0, r.p.length - 2].some((i) => r.p[i] === x && r.p[i + 1] === z))).toBe(true);
+    }
+  });
+});
+
+describe('a round street end the map leaves out', () => {
+  it('is drawn like the others, at the end of its street', () => {
+    const map = JSON.parse(readFileSync('public/data/map.json', 'utf8')) as MapData;
+    addSiteFixes(map);
+    const bulbs = bulbPlaces(map, streetSides(map));
+    for (const [x, z] of SITE_FIXES.flatMap((f) => f.turns ?? [])) {
+      expect(bulbs.some((b) => b.x === x && b.z === z && b.r > 9), `${x}, ${z}`).toBe(true);
     }
   });
 });
