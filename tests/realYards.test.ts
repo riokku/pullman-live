@@ -93,8 +93,11 @@ describe('the swimming pools seen in the photos', () => {
 
 describe('real driveways', () => {
   it('give 1110 Indiana its curved drive and no garage door', () => {
-    const at1110 = [...real, ...rule].filter((w) => Math.hypot(w.x0 - 465, w.z0 + 720) < 9);
-    expect(at1110).toHaveLength(2);
+    const at1110 = [...real, ...rule].filter((w) => drivewayStretches(w).some((s) => Math.hypot(s.x0 - 465, s.z0 + 720) < 9));
+    expect(at1110).toHaveLength(1);
+    // One line from curb to curb, no bend sharper than 40 degrees: two halves meeting in a point leave a notch.
+    const turns = drivewayStretches(at1110[0]).map((s) => Math.atan2(s.z1 - s.z0, s.x1 - s.x0));
+    for (let i = 1; i < turns.length; i++) expect(Math.abs(Math.sin((turns[i] - turns[i - 1]) / 2))).toBeLessThan(Math.sin(Math.PI / 9));
     expect(garageDoorPlaces(at1110, doors, () => 0)).toEqual([]);
   });
 
