@@ -80,6 +80,7 @@ import { buildStreetLightPoles, streetLightPlaces, trunksOf } from './streetLigh
 import { signalPoles, TrafficLights } from './trafficLights';
 import { buildGatesAndBollards, clearOfBarriers } from './gatesAndBollards';
 import { buildStopSigns, STOP_SIGN_RADIUS, stopSignSpots } from './stopSigns';
+import { lanesOnLots, walkOffLanes } from './lanesOnLots';
 import { lanePaving, lotLanes, lotMouths } from './lotLanes';
 import { plantCircleIslands } from './circleIslands';
 import { treesOffStreets } from './streetTrunks';
@@ -373,7 +374,9 @@ async function start(): Promise<void> {
   const onLots = lotLanes(REAL_YARDS, map.roads, tracedDriveways);
   const joined = joinStreets(map.roads);
   const drawn = joined.map((road, i): MapRoad => (onLots.roads.has(map.roads[i]) ? { ...road, k: 'path' } : road));
-  const roads = buildRoads({ ...map, roads: drawn }, terrain, bulbs, corners, SITE_FIXES.flatMap((f) => f.concreteDrives ?? []));
+  // The lanes across the shops' and campus's lots are laid as part of the lots, too.
+  const lotAisles = lanesOnLots(drawn, map.areas);
+  const roads = buildRoads({ ...map, roads: drawn }, terrain, bulbs, corners, SITE_FIXES.flatMap((f) => f.concreteDrives ?? []), lotAisles);
   roads.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
   lay(roads);
   // The mini roundabouts' little raised islands.
@@ -396,7 +399,7 @@ async function start(): Promise<void> {
   walls.traverse((o) => { o.castShadow = o.receiveShadow = QUALITY.sunShadows && o.name !== 'fence-mesh'; });
   scene.add(curbs, walls);
   // The sidewalks around town, as concrete slabs behind the curbs and along the mapped sidewalk paths.
-  const townSidewalks = buildNeighbourhoodSidewalks(sidewalkLines(drawn, sides, bulbs, corners), terrain, renderer.capabilities.getMaxAnisotropy());
+  const townSidewalks = buildNeighbourhoodSidewalks(sidewalkLines(drawn, sides, bulbs, corners).flatMap(({ p, w }) => walkOffLanes(p, lotAisles.covers).map((piece) => ({ p: piece, w }))), terrain, renderer.capabilities.getMaxAnisotropy());
   townSidewalks.receiveShadow = QUALITY.sunShadows;
   lay(townSidewalks);
   // The storybook bridge parts (see `bridgeKit.ts`) laid along every bridge.
@@ -542,7 +545,8 @@ async function start(): Promise<void> {
       // The paths and trails, laid as crisp strips of asphalt, concrete, gravel or dirt.
       // (Not over the campus's own paving, which is laid in its true shapes below.)
       const paths = { ...map, roads: pathsOffPaving(map.roads, onCampusPaving(campusWalks(campus))) };
-      const trails = buildTrails(paths, terrain, renderer.capabilities.getMaxAnisotropy());
+      const beside = paths.roads.flatMap((road) => (road.k === 'path' && !road.b && !road.st ? walkOffLanes(road.p, lotAisles.covers, road.w / 2).map((p) => ({ ...road, p })) : [road]));
+      const trails = buildTrails({ roads: beside }, terrain, renderer.capabilities.getMaxAnisotropy());
       trails.receiveShadow = QUALITY.sunShadows;
       lay(trails);
       // The outdoor steps, built as concrete stairs stepping up the ground, with handrails where mapped.
@@ -574,7 +578,7 @@ async function start(): Promise<void> {
     () => {
       // The parking lots, with white lines for the spaces along their aisles.
       paintedSpaces = spaceLines(map, siteAisles(), siteIslands(), SLANTED_ROWS);
-      const lots = buildParkingLots(map, terrain, renderer.capabilities.getMaxAnisotropy(), paintedSpaces);
+      const lots = buildParkingLots(map, terrain, renderer.capabilities.getMaxAnisotropy(), paintedSpaces, lotAisles.paving);
       lots.add(buildLotCurbs(map, terrain, siteCurbLines()));
       lots.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
       lay(lots);
