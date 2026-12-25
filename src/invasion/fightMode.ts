@@ -3,11 +3,11 @@ import type { MapControls } from 'three/addons/controls/MapControls.js';
 import { loadPeople } from '../peopleKit';
 import { seededRandom } from '../random';
 import { Backdrop } from './backdrop';
-import { buildBales } from './bales';
+import { type Bales, buildBales } from './bales';
 import { buildLid, SoupPicture } from './cookGear';
 import { type BitKind, FightEffects, type Ground } from './effects';
 import { buildFestival, type Festival } from './festival';
-import { type Arena, DRIFT, Fight, type FightEvent, type Foe, type FoeKind, FOES, HEARTS, type Hero, type HeroKind, HEROES, MOST_ON_PHONES, PEA, RIPPLE, ROLL_LENGTH, ROLY, SNAP, THUMP, type Walls, WAVES, WHIRL, type Wish } from './fight';
+import { type Arena, DRIFT, Fight, type FightEvent, type Foe, type FoeKind, FOES, HEARTS, type Hero, type HeroKind, HAY, HEROES, MOST_ON_PHONES, PEA, RINGS, RIPPLE, ROLL_LENGTH, ROLY, SNAP, type Thing, THUMP, type Walls, WAVES, WHIRL, type Wish } from './fight';
 import { FightCamera, type Sight } from './fightCamera';
 import { FightControls } from './fightControls';
 import { FightSound } from './fightSound';
@@ -81,6 +81,7 @@ export class FightMode {
   private readonly neighbours: Neighbours;
   private readonly daze: THREE.InstancedMesh;
   private readonly festival: Festival;
+  private readonly bales: Bales;
   private readonly shadeShape = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   private readonly shadePaint: THREE.MeshBasicMaterial;
   private readonly board: HTMLElement;
@@ -127,7 +128,8 @@ export class FightMode {
     this.daze = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.075), new THREE.MeshBasicMaterial({ color: '#ffd34d' }), 48);
     this.daze.frustumCulled = false;
     this.festival = buildFestival(arena, place.ground, place.phone);
-    this.group.add(this.backdrop.group, this.festival.group, this.towel, this.lid, this.lidShade, this.soup.group, this.peas.group, this.marks.group, this.ripple.mesh, this.twister.group, this.neighbours.group, this.daze, this.effects.group, buildBales(arena, place.ground, seededRandom(5)));
+    this.bales = buildBales(arena, place.ground, seededRandom(5));
+    this.group.add(this.backdrop.group, this.festival.group, this.towel, this.lid, this.lidShade, this.soup.group, this.peas.group, this.marks.group, this.ripple.mesh, this.twister.group, this.neighbours.group, this.daze, this.effects.group, this.bales.mesh);
     this.controls = new FightControls(place.canvas, () => this.active && !this.choosing);
     this.picker.onPick = (kind) => { this.sound.wake(); this.kind = kind; this.choosing = false; this.startView(); this.again(); };
     this.picker.onLeave = () => this.stop();
@@ -272,6 +274,7 @@ export class FightMode {
     this.ripple.update(null);
     this.twister.update(null);
     this.peas.update([]);
+    this.bales.update([]);
     this.daze.visible = false;
   }
 
@@ -281,7 +284,7 @@ export class FightMode {
       const dx = x - p.x, dz = z - p.z, far = Math.hypot(dx, dz), deep = r + p.r - far;
       if (deep > 0) {
         const nx = far > 1e-6 ? dx / far : 1, nz = far > 1e-6 ? dz / far : 0;
-        return { dx: nx * deep, dz: nz * deep, nx, nz };
+        return { dx: nx * deep, dz: nz * deep, nx, nz, on: 'post' };
       }
     }
     return null;
@@ -437,9 +440,9 @@ export class FightMode {
         effects.spray(CHAFF[f.kind], f.x, y, f.z, 8, 4);
         sound.bonk(false);
         this.shake = Math.max(this.shake, 0.35);
-        if (e.into === 'wall') this.word('Boing!', f.x, 2.1, f.z);
         break;
       }
+      case 'street': this.streetJoinsIn(e.on, e.x, e.z, e.caught); break;
       case 'burst': {
         const y = ground(e.x, e.z) + e.y;
         effects.spray(e.of === 'roly' ? 'lentil' : CHAFF[e.of], e.x, y, e.z, this.place.phone ? 22 : 40, 6, e.vx * 0.5, e.vz * 0.5);
@@ -514,6 +517,25 @@ export class FightMode {
       case 'won': sound.won(); this.sayWon(); break;
     }
     this.showBoard();
+  }
+
+  /** A shop front, a post or a bale that someone's been sent into. */
+  private streetJoinsIn(on: Thing, x: number, z: number, caught: number): void {
+    const { effects, sound } = this, y = this.place.ground(x, z), phone = this.place.phone;
+    if (on === 'shop') { sound.boing(); effects.dust(x, z, 0.8, 7); this.word('Boing!', x, 2.3, z); return; }
+    if (on === 'post') {
+      sound.ring();
+      this.festival.strike(x, z);
+      effects.ring(x, z, RINGS.r); effects.ring(x, z, RINGS.r * 0.6);
+      effects.star(x, y + 1.6, z, 1.2);
+      this.word(caught ? 'Ding-dong!' : 'Ding!', x, 2.6, z, caught > 1 ? 'big' : '');
+      return;
+    }
+    sound.hay();
+    effects.spray('straw', x, y + 0.7, z, phone ? 55 : 110, 8.5); effects.spray('husk', x, y + 0.7, z, 20, 6);
+    effects.dust(x, z, 1.8, 16, '#f0d79a'); effects.ring(x, z, HAY.r);
+    this.shake = Math.max(this.shake, 0.8);
+    this.word('Fwoomp!', x, 2.2, z, 'big');
   }
 
   private sayWon(): void {
@@ -625,6 +647,8 @@ export class FightMode {
     const { fight, effects, time } = this, h = fight.hero, ground = this.place.ground;
     if (dt === 0) { this.moveHero(0); this.flyLid(0); }
     this.soup.update(dt, fight.puddle?.t ?? null);
+    this.bales.update(fight.burstHay);
+    this.festival.update(dt);
     this.peas.update(fight.peas);
     this.ripple.update(fight.ripple);
     this.twister.update(fight.whirl);

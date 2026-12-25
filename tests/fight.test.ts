@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Arena, DASH, DRIFT, ESPRESSO, Fight, type Foe, type FightEvent, type GiftKind, GIFTS, HEARTS, type HeroKind, inWave, lineUp, JUMP, MOST_ON_PHONES, NO_WISH, PEAS, RIPPLE, ROLY, SNAP, SOUP, SWINGS, WAVES, WHIRL, type Wish } from '../src/invasion/fight';
+import { type Arena, DASH, DRIFT, ESPRESSO, Fight, type Foe, type FightEvent, type GiftKind, GIFTS, HEARTS, type HeroKind, inWave, lineUp, JUMP, MOST_ON_PHONES, NO_WISH, PEAS, RIPPLE, ROLY, SNAP, SOUP, SWINGS, type Walls, WAVES, WHIRL, type Wish } from '../src/invasion/fight';
 import { LID } from '../src/invasion/lid';
 import { seededRandom } from '../src/random';
 
@@ -284,6 +284,38 @@ describe('the Farmer', () => {
     const events = run(fight, DASH.time, { moveX: 1, dash: true });
     expect(kinds(events).filter((k) => k === 'barge')).toHaveLength(2);
     for (const foe of foes) expect(foe.act).toBe('flung');
+  });
+});
+
+describe('the street joining in', () => {
+  const flying = (vx: number, vz: number, more: Partial<Foe> = {}): Partial<Foe> => ({ act: 'flung', y: 0.6, vy: 4, vx, vz, ...more });
+
+  it('bursts the hay, throwing whoever is beside it, and stacks it again', () => {
+    const fight = newFight();
+    put(fight, 17.5, 0, flying(14, 0));
+    const beside = put(fight, 18, 2.2), events = run(fight, 0.5);
+    expect(events).toContainEqual(expect.objectContaining({ kind: 'street', on: 'hay', caught: 1 }));
+    expect(beside.hearts).toBeLessThan(ROLY.hearts);
+    expect(fight.burstHay).toHaveLength(1);
+    run(fight, 3);
+    expect(fight.burstHay).toHaveLength(0);
+  });
+
+  it('boings off a shop front at the nearest enemy', () => {
+    const fight = newFight();
+    put(fight, 2, 6.5, flying(0, 14));
+    const other = put(fight, 6, 3), events = run(fight, 0.9);
+    expect(events).toContainEqual(expect.objectContaining({ kind: 'street', on: 'shop' }));
+    expect(events).toContainEqual(expect.objectContaining({ kind: 'crash', foe: other, into: 'foe' }));
+  });
+
+  it('rings a post, dazing everyone near', () => {
+    const walls: Walls = (x, z, r) => { const dx = x - 105, d = Math.abs(dx); return z < 53 && z > 47 && d < r + 0.1 ? { dx: Math.sign(dx) * (r + 0.1 - d), dz: 0, nx: Math.sign(dx) || -1, nz: 0, on: 'post' } : null; };
+    const fight = new Fight(STREET, walls, seededRandom(7));
+    put(fight, 3, 0, flying(14, 0));
+    const near = put(fight, 6.8, 1.5, { act: 'windup', t: 0.1 }), far = put(fight, 13, 0, { act: 'windup', t: 0.1 }), events = run(fight, 0.25);
+    expect(events).toContainEqual(expect.objectContaining({ kind: 'street', on: 'post', caught: 1 }));
+    expect([near.act, far.act]).toEqual(['dizzy', 'windup']);
   });
 });
 

@@ -1040,7 +1040,10 @@ async function start(): Promise<void> {
         readyFor: (from) => groundBlocks.update(from),
         settled: () => !afterFirstView.length && treesHere && !!streetNames,
         sharpness: (share) => renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY.pixelRatio) * share),
-        walls: (x, z, r) => driveBuildings.push(x, z, r) ?? drive.furniture?.push(x, z, r) ?? trunks.push(x, z, r),
+        walls: (x, z, r) => {
+          const front = driveBuildings.push(x, z, r), post = front ? null : drive.furniture?.push(x, z, r) ?? trunks.push(x, z, r);
+          return front ?? (post && { ...post, on: 'post' as const });
+        },
       });
     } catch (err) {
       console.error('The fight could not load', err);
