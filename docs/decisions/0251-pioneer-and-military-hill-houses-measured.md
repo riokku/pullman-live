@@ -24,7 +24,7 @@ College Hill's houses have their real roofs (decision 0248). The scripts that me
 
 ## Checked against photos
 
-Every roof was looked at from above beside the aerial photo. The only free street-level photo found that was clear enough to use is the Lawson Gardens one. There, ours still lacks the big red deck, the arched windows, the bay windows and the skylights, and shows stone where the lower floors have siding.
+Every roof was looked at from above beside the aerial photo. The only free street-level photo found that was clear enough to use is the Lawson Gardens one. There, ours still lacks the big red deck, the white fence, the arched windows, the bay windows and the skylights, and shows stone where the lower floors have siding.
 
 ## Consequences
 
