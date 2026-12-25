@@ -12,11 +12,14 @@ const LOWEST = 2.2;
 /** A small part standing this far over the main roof is a tree over a low one (metres, and square metres). */
 const TREE = { over: 2.2, largest: 30 };
 
+/** Lighter than this in the photo a roof really is white: a sheet of white felt or metal. Pale shingles in full sun come close (0–255). */
+const WHITE = 242;
+
 /** A photo's roof colour, warmed and evened a little for the storybook look. */
 export function paint([r, g, b]) {
   const light = 0.3 * r + 0.59 * g + 0.11 * b;
-  if (light > 205) return '#e6e1d6';
-  const tone = 100 + Math.min(1, Math.max(0, (light - 75) / 110)) * 82, strength = (0.8 * tone) / Math.max(light, 80);
+  if (light > WHITE) return '#e6e1d6';
+  const tone = 100 + Math.min(1, Math.max(0, (light - 75) / 110)) * 82 + Math.max(0, light - 185) * 0.35, strength = (0.8 * tone) / Math.max(light, 80);
   const warm = Math.max(-26, Math.min(20, (r - b + 2) * strength * 0.62 - 7)), green = g - (r + b) / 2 - 8;
   const tint = green > 4 ? (green - 4) * strength * 1.3 : green < -4 ? (green + 4) * strength : 0;
   const hex = (v) => Math.max(0, Math.min(255, Math.round(v / 8) * 8)).toString(16).padStart(2, '0');
