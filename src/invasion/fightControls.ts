@@ -1,6 +1,6 @@
 import { connectedPads, stick } from '../drive/gamepad';
 
-/** What's being held this moment: which way to go across the screen (right and down are more than 0), and the moves: `special` is the pot lid, `area` the soup. */
+/** What's being held this moment: which way to go across the screen (right and down are more than 0), and the moves: `special` is the pot lid or the slam, `area` the soup or the whirlwind. */
 export interface Held { x: number; y: number; attack: boolean; dash: boolean; jump: boolean; special: boolean; area: boolean }
 type Move = 'attack' | 'dash' | 'jump' | 'special' | 'area';
 
@@ -110,7 +110,13 @@ export class FightControls {
     this.showThumb();
   }
 
-  /** Fills the lid's and the soup's buttons as each gets ready again (0 to 1). */
+  /** Writes what this hero's two big moves are called on their buttons. */
+  nameMoves(special: string, area: string): void {
+    this.pad.querySelector('[data-move=special]')!.textContent = special;
+    this.pad.querySelector('[data-move=area]')!.textContent = area;
+  }
+
+  /** Fills the two big moves' buttons as each gets ready again (0 to 1). */
   showReady(ready: { special: number; area: number }): void {
     for (const move of ['special', 'area'] as const) this.pad.querySelector<HTMLElement>(`[data-move='${move}']`)!.style.setProperty('--ready', ready[move].toFixed(2));
   }

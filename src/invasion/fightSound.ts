@@ -59,6 +59,17 @@ export class FightSound {
   skid(): void { this.tone('sine', 1150, 520, 0.42, 0.13); }
   windup(): void { this.tone('sawtooth', 90, 330, 0.8, 0.055); this.tone('sine', 170, 520, 0.8, 0.09); }
   roll(): void { this.noise(0.6, 260, 420, 0.3, 1.2); }
+  /** Snap: a pop, a splat on a wall, a bat's crack; Drift: a whistle down and a thump. */
+  spit(): void { this.tone('sine', 300, 900, 0.07, 0.3); this.noise(0.04, 1400, 2600, 0.16, 1.5); }
+  peaSplat(): void { this.noise(0.08, 1300, 400, 0.25, 1); this.tone('sine', 420, 180, 0.07, 0.12); }
+  batted(): void { this.tone('triangle', 880, 700, 0.12, 0.42); this.tone('sine', 1760, null, 0.3, 0.14); this.noise(0.04, 3200, 1500, 0.4, 1); }
+  dive(): void { this.tone('sine', 1500, 420, 0.34, 0.16); }
+  bump(): void { this.tone('sine', 170, 60, 0.18, 0.5); this.tone('triangle', 300, 520, 0.3, 0.12, 0.05); }
+  /** The Farmer: a slam that rumbles, the whirlwind's howl and its burst, and a shoulder. */
+  slam(): void { this.tone('sine', 120, 34, 0.6, 0.9); this.noise(0.6, 320, 90, 0.8, 0.7); this.noise(0.05, 2200, 700, 0.4, 0.8); }
+  whirl(): void { this.noise(2.2, 380, 1150, 0.3, 2.4); this.noise(2.2, 900, 2400, 0.12, 3); }
+  whirlBurst(): void { this.tone('sine', 220, 60, 0.35, 0.6); this.noise(0.4, 1800, 400, 0.6, 0.7); }
+  barge(): void { this.tone('triangle', 200, 80, 0.16, 0.55); this.noise(0.06, 900, 400, 0.35, 0.8); }
   thud(): void { this.tone('sine', 130, 55, 0.16, 0.35); }
   hurt(): void { this.tone('square', 420, 130, 0.28, 0.12); this.tone('triangle', 210, 80, 0.3, 0.5); }
   down(): void { [494, 440, 392, 294].forEach((hz, i) => this.tone('triangle', hz, i === 3 ? 230 : null, i === 3 ? 0.7 : 0.17, 0.24, i * 0.17)); }

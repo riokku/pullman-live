@@ -729,7 +729,7 @@ body:has(.card:not([hidden])) .time-control { display: none; }
 /* While driving, the map's own buttons and cards step aside (the data credits stay). */
 body.driving > :not(canvas, .drive-panel, .drive-pad, .drive-dial, .speech-bubble, .loading, .credits, script) { display: none !important; }
 /* The fight being tried out (docs/combat-plan.md): a board of hearts, a banner, comic words, and a thumbstick with big buttons on touch screens. */
-body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-treats, .fight-pad, .fight-words, .fight-warnings, .fight-banner, .loading, .credits, script) { display: none !important; }
+body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-treats, .fight-pad, .fight-words, .fight-warnings, .fight-banner, .fight-heroes, .loading, .credits, script) { display: none !important; }
 .fight-board {
   position: fixed; top: max(12px, env(safe-area-inset-top)); left: 12px; display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 20px);
   padding: 9px 34px 12px; color: var(--cream); filter: drop-shadow(0 6px 9px rgb(4 10 18 / 0.5));
@@ -793,6 +793,20 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
 .fight-treats span { font-size: 14px; line-height: 1.2; font-weight: 600; }
 .fight-had { position: fixed; left: 22px; top: 76px; display: flex; gap: 8px; pointer-events: none; }
 .fight-had div { width: 46px; height: 46px; padding: 5px; border-radius: 50%; border: 3px solid #5a250c; background: radial-gradient(circle at 38% 28%, #a9683a, #6b3516 68%, #4a2009); box-shadow: 0 3px 7px rgb(4 10 18 / 0.45); animation: fight-treat 0.45s cubic-bezier(0.2, 1.7, 0.4, 1); }
+/* Choosing a hero: a card under each of them, over the whole screen. */
+.fight-heroes { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 5vh 12px calc(46px + env(safe-area-inset-bottom)); }
+.fight-heroes[hidden] { display: none; }
+.fight-heroes strong { font: 800 clamp(34px, 6vw, 58px)/1 var(--title-font); -webkit-text-stroke: 9px #6b2c10; paint-order: stroke fill; color: #ffd35e; text-shadow: 0 3px 14px rgb(30 10 2 / 0.75); }
+.fight-heroes div { display: flex; justify-content: center; gap: 18px; width: 100%; }
+.fight-heroes button {
+  width: min(300px, 46vw); padding: 12px 12px 14px; display: grid; justify-items: center; align-content: start; gap: 2px; text-align: center; cursor: pointer; border-radius: 16px; border: 4px solid #5a250c; color: #4a1f0b;
+  background: linear-gradient(#ffeec6, #f6d596); box-shadow: 0 5px 0 #35150a, 0 9px 16px rgb(4 10 18 / 0.45); transition: translate 0.15s, border-color 0.15s;
+}
+.fight-heroes button.is-over { translate: 0 -8px; border-color: #ffb02e; outline: 3px solid #6b2c10; }
+.fight-heroes b { font: 800 clamp(20px, 3vw, 27px)/1.1 var(--title-font); }
+.fight-heroes span { font-size: 16px; font-weight: 700; }
+.fight-heroes small { font-size: 14px; font-weight: 600; }
+.fight-banner div { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 .fight-pad, .fight-pad[hidden] { display: none; }
 @media (pointer: coarse) {
   .fight-moves { display: none; }
@@ -829,7 +843,7 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
   .fight-words b { font-size: 24px; }
   .fight-words .big { font-size: 34px; }
 }
-@media (prefers-reduced-motion: reduce) { .fight-moves .is-ready, .fight-treats div, .fight-had div { animation: none; } .fight-words b { animation-name: fight-word-still; } .fight-banner.is-new strong, .fight-board.is-hurt .fight-hearts { animation: none; } @keyframes fight-word-still { 90% { opacity: 1; } 100% { opacity: 0; } } }
+@media (prefers-reduced-motion: reduce) { .fight-heroes button { transition: none; } .fight-moves .is-ready, .fight-treats div, .fight-had div { animation: none; } .fight-words b { animation-name: fight-word-still; } .fight-banner.is-new strong, .fight-board.is-hurt .fight-hearts { animation: none; } @keyframes fight-word-still { 90% { opacity: 1; } 100% { opacity: 0; } } }
 /* What passengers and people out walking say, in a bubble over them (see `speechBubble.ts`). */
 .speech-bubble {
   position: fixed; left: 0; top: 0; translate: -50% calc(-100% - 12px); z-index: 5; pointer-events: none;
