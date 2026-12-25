@@ -47,4 +47,4 @@ export function writePacked() {
   console.log(`${lines.length} houses packed, ${Math.round(text.length / 1024)} KB`);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) writePacked();
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) writePacked();
