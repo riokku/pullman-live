@@ -14,11 +14,16 @@ import type { Terrain } from './terrain';
 import type { Bulb } from './turningCircles';
 import { COLLEGE_HILL } from './yards/collegeHill';
 import { MILITARY_HILL } from './yards/militaryHill';
+import { MILITARY_HILL_EDGE } from './yards/militaryHillEdge';
+import { MILITARY_HILL_NORTH } from './yards/militaryHillNorth';
 import { MILITARY_HILL_WEST } from './yards/militaryHillWest';
 import { PIONEER_HILL } from './yards/pioneerHill';
 import { SUNNYSIDE_HILL_YARDS } from './yards/sunnysideHill';
 import { SUNNYSIDE_SOUTH } from './yards/sunnysideSouth';
 import { WEST_PULLMAN_YARDS } from './yards/westPullman';
+import { VALLEY_ROAD_YARDS } from './yards/valleyRoad';
+import { SKYVIEW_DRIVE_YARDS } from './yards/skyviewDrive';
+import { BEYOND_BISHOP_YARDS } from './yards/beyondBishop';
 
 /**
  * The real yards: driveways, parking pads, front walks, patios and bare or gravelled ground, traced
@@ -56,7 +61,7 @@ export interface RealYards {
   pools?: readonly FlatPoints[];
 }
 
-export const REAL_YARDS: readonly RealYards[] = [PIONEER_HILL, MILITARY_HILL, MILITARY_HILL_WEST, COLLEGE_HILL, SUNNYSIDE_HILL_YARDS, WEST_PULLMAN_YARDS, SUNNYSIDE_SOUTH];
+export const REAL_YARDS: readonly RealYards[] = [PIONEER_HILL, MILITARY_HILL, MILITARY_HILL_WEST, MILITARY_HILL_NORTH, MILITARY_HILL_EDGE, COLLEGE_HILL, SUNNYSIDE_HILL_YARDS, WEST_PULLMAN_YARDS, SUNNYSIDE_SOUTH, VALLEY_ROAD_YARDS, SKYVIEW_DRIVE_YARDS, BEYOND_BISHOP_YARDS];
 
 /** The map's swimming pools, and those traced from the photos. */
 export function withRealPools(mapped: readonly MapPool[] = [], yards = REAL_YARDS): MapPool[] {
@@ -310,9 +315,10 @@ export function bushesOffPaving(bushes: number[], yards: readonly RealYards[]): 
   }
 }
 
-/** The pads, patios, gravel, bark and bare earth, as one surface under the driveways and walks. */
-export function buildYardGround(terrain: Terrain, yards: readonly RealYards[] = REAL_YARDS): THREE.Mesh {
-  const mesh = buildPaving(yards.flatMap((y) => y.ground), terrain, false);
+/** The pads, patios, gravel, bark and bare earth, as one surface under the driveways and walks, over the `lanes` that are part of the lots (`lotLanes.ts`). */
+export function buildYardGround(terrain: Terrain, yards: readonly RealYards[] = REAL_YARDS, lanes: readonly Paving[] = []): THREE.Mesh {
+  const ground = yards.flatMap((y) => y.ground).map((g): Paving => (g.s === 'asphalt' ? { ...g, s: 'driveAsphalt' } : g));
+  const mesh = buildPaving([...lanes, ...ground], terrain, false);
   mesh.name = 'yard-ground';
   return mesh;
 }

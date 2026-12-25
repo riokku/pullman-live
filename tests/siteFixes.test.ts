@@ -302,6 +302,8 @@ describe('planted strips between the rows', () => {
     const lanes = roads.filter((r) => r.k !== 'path').map((r) => points(r.p)).map((line) => ({ line, box: reach(line) }));
     const across: string[] = [];
     for (const fix of SITE_FIXES) for (const island of fix.islands ?? []) {
+      // (One in a turning circle stands right where its street ends.)
+      if (island.street) continue;
       const edge = points(island.p), [x0, x1, z0, z1] = reach(edge);
       for (const { line, box } of lanes) {
         if (box[0] > x1 || box[1] < x0 || box[2] > z1 || box[3] < z0) continue;

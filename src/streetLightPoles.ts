@@ -10,6 +10,7 @@ import { distanceToSegment, SpatialGrid, stretchGrid } from './lines';
 import { patchShader } from './shaderPatch';
 import { paintedFinish } from './storybook';
 import { inTileOrder } from './townTiles';
+import type { Bulb } from './turningCircles';
 import { box } from './vehicleKit';
 
 /**
@@ -53,10 +54,12 @@ const NUDGES = [0, 3, -3, 6, -6, 9, -9];
  * @param trunks tree trunks (the lidar survey's and the street trees)
  * @param doors the houses' front doors, each with its walk running straight out to the street
  * @param driveways the stretches of the driveways traced from photos: no pole stands in one
+ * @param bulbs the round ends of the dead-end streets: a pole stands clear of the asphalt, the curb and the sidewalk round it
  */
 export function streetLightPlaces(
   map: Pick<MapData, 'roads' | 'buildings'>, own?: OwnLamps, trunks: readonly { x: number; z: number }[] = [], doors: readonly FrontDoor[] = [],
   driveways: readonly { x0: number; z0: number; x1: number; z1: number; width: number }[] = [],
+  bulbs: readonly Pick<Bulb, 'x' | 'z' | 'r' | 'sidewalk'>[] = [],
 ): StreetLight[] {
   const others = stretchGrid(map.roads.map((r, owner) => ({
     p: r.p, half: r.w / 2 + (r.k === 'path' ? CLEARANCE.path : CURB_WIDTH + CLEARANCE.street), owner,
@@ -93,9 +96,10 @@ export function streetLightPlaces(
     return (s.x0 - cx) * (x - cx) + (s.z0 - cz) * (z - cz) > 0;
   });
   const ways = stretchGrid(driveways.map((d, owner) => ({ p: [d.x0, d.z0, d.x1, d.z1], half: d.width / 2 + CLEAR_OF_WALKS, owner })));
+  const inBulb = (x: number, z: number): boolean => bulbs.some((b) => Math.hypot(x - b.x, z - b.z) < b.r + CURB_WIDTH + (b.sidewalk ? POLE_BEHIND_CURB : CLEARANCE.street));
   const clear = (x: number, z: number, own: number, cx: number, cz: number): boolean => {
     if (others.at(x, z).some((s) => s.owner !== own && distanceToSegment(x, z, s.x0, s.z0, s.x1, s.z1) < s.half)) return false;
-    if (nearTrunk(x, z) || onWalk(x, z, cx, cz)) return false;
+    if (inBulb(x, z) || nearTrunk(x, z) || onWalk(x, z, cx, cz)) return false;
     if (ways.at(x, z).some((s) => distanceToSegment(x, z, s.x0, s.z0, s.x1, s.z1) < s.half)) return false;
     for (const o of outlines.at(x, z)) {
       if (x < o.minX || x > o.maxX || z < o.minZ || z > o.maxZ) continue;
