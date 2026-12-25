@@ -21,4 +21,14 @@ export const site: SiteFix = {
     // The corner bed by the street.
     { p: [865.9, -2291.6, 866.9, -2292.7, 869.9, -2292.9, 872.1, -2291.6, 871.6, -2290.3, 869.5, -2288.4, 867.7, -2288.6], top: 'bark' },
   ],
+  aisles: [
+    // Between the west row and the ends of the beds.
+    { p: [815.8, -2304, 815.8, -2264.5], w: 7 },
+    // Between the two planted strips.
+    { p: [823.5, -2286.2, 857.5, -2286.2], w: 8 },
+    // Along the building.
+    { p: [823.5, -2266.4, 845, -2266.4], w: 7.6 },
+    // North of the strips.
+    { p: [823.5, -2305.6, 847, -2305.6], w: 7 },
+  ],
 };

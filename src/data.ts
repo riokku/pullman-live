@@ -10,6 +10,8 @@ export interface MapRoad {
   p: FlatPoints;
   n?: string;
   b?: 1;
+  /** for a bridge that ends in a building's upper floor: how high its deck is above the ground at its start and end (metres) */
+  rise?: [number, number];
   /**
    * Which sides of a street have a sidewalk, as OpenStreetMap tags it, left then right looking
    * along the way: y (beside the curb), s (its own path, with grass between), n (none), ? (not tagged).
