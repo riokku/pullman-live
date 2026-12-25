@@ -65,6 +65,7 @@ as an app that opens without a connection.
   Press **🚌 Drive a bus** to drive the Campus Route: follow the red line, stop in the yellow light at each real stop to let people on and off, and keep to the timetable. Each stop is worth up to 10 points, for being on time and for a smooth ride (brake early, corner gently). See `docs/decisions/0204-drive-a-bus.md`.
   When the clock runs out, press Drive again; your best round is remembered on that device.
   It has sound, made in the browser; mute it with the speaker button or M. It's the groundwork for a driving game (see `docs/decisions/0003-driving-game-groundwork.md`).
+- **Fight (being tried out):** add `#invasion` to the address to defend Main Street from runaway lentils with a soup ladle. W A S D or arrows run, click or J bonks (hold for the spin), Space dashes; on phones, a thumbstick and two buttons; game controllers work too. See `docs/combat-plan.md` and `docs/decisions/0247-a-fight-on-main-street.md`.
 - **Route lines:** the **Route lines** button at the start of the route buttons hides the coloured bus route lines (or press B). Buses and stops stay, and tapping a route's button still shows that one route's line. The map remembers the choice on that device.
 - **Screen readers:** the first control on the page skips to a list of every stop and its next buses.
 - **Install:** "Install app" in Chrome or Edge, or "Add to Home Screen" on a phone. After one
@@ -490,6 +491,7 @@ src/            The map (runs in the browser)
   peopleKit.ts    The townspeople, sculpted by tools/people/, and their walk (see docs/decisions/0246-sculpted-townspeople.md; peopleDetail.ts: close-up and far-off people)
   keyboardMap.ts  Keyboard controls
   startScreen.ts  The start screen: Live map or Driving game
+  invasion/       The fight on Main Street (#invasion): rules, characters, moves, effects, sound
   style.css       How the menus, cards and popups look (ui/ holds their pictures, drawn by tools/menu-art/; see docs/decisions/0182-storybook-menus.md)
   icons.ts        The small painted icons: which symbol in the words each one stands in for
   myStops.ts      "My stops": saved stops, kept in this browser only

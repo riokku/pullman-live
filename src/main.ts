@@ -985,7 +985,7 @@ async function start(): Promise<void> {
     showMapMarks(!on);
     litterBins.visible = true;
     // A golden afternoon at harvest time, whatever it's like outside.
-    timeControl.stage(on ? { time: new Date('2026-08-21T23:25:00Z'), season: 'summer', weather: 'clear' } : null);
+    timeControl.stage(on ? { time: new Date('2026-08-21T22:15:00Z'), season: 'summer', weather: 'clear' } : null);
     sunShadows?.closeUp(on ? 40 : null);
   };
   const startFighting = async () => {
