@@ -236,6 +236,8 @@ describe('planted strips between the rows', () => {
     expect(trees).toEqual([30, 15, 8, 3, 1, 33, 15, 8, 3, 0]);
     markEvergreens(trees, [{ name: 'spruces', spruces: [[33, 15]] }]);
     expect(trees).toEqual([30, 15, 8, 3, 1, 33, 15, 8, 3, 2]);
+    markEvergreens(trees, [{ name: 'birches', leafy: [[30, 15]] }]);
+    expect(trees).toEqual([30, 15, 8, 3, 0, 33, 15, 8, 3, 2]);
   });
 
   it('leave a drive bare of asphalt where its lot is all concrete, and nowhere else', () => {

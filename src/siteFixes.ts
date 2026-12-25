@@ -34,6 +34,8 @@ export interface SiteFix {
   evergreens?: [number, number][];
   /** Surveyed trees (x, z) the photos show to be spruces. They're drawn as spruces wherever they stand, on every device. */
   spruces?: [number, number][];
+  /** Surveyed trees (x, z) marked as evergreens that the photos show to be leafy. */
+  leafy?: [number, number][];
   /** The middle lines of the lots' aisles, `w` metres wide: spaces are painted along both sides wherever they fit inside a lot. */
   aisles?: { p: FlatPoints; w: number }[];
   /** Outlines of lots whose drives are the same concrete as their spaces: the streets' asphalt isn't laid on the service roads there. */
@@ -208,9 +210,9 @@ export function dropFalseTrees(trees: number[], fixes: readonly SiteFix[] = SITE
   }
 }
 
-/** Marks the surveyed trees the photos show to be evergreens (1) or spruces (2). Changes the list (five numbers a tree: x and z first, evergreen last). */
+/** Marks the surveyed trees the photos show to be leafy after all (0), evergreens (1) or spruces (2). Changes the list (five numbers a tree: x and z first, evergreen last). */
 export function markEvergreens(trees: number[], fixes: readonly SiteFix[] = SITE_FIXES): void {
-  for (const [mark, spots] of [[1, fixes.flatMap((f) => f.evergreens ?? [])], [2, fixes.flatMap((f) => f.spruces ?? [])]] as const) {
+  for (const [mark, spots] of [[0, fixes.flatMap((f) => f.leafy ?? [])], [1, fixes.flatMap((f) => f.evergreens ?? [])], [2, fixes.flatMap((f) => f.spruces ?? [])]] as const) {
     for (let t = 0; t + 4 < trees.length; t += 5) {
       if (spots.some(([x, z]) => Math.hypot(trees[t] - x, trees[t + 1] - z) < FALSE_TREE_REACH)) trees[t + 4] = mark;
     }

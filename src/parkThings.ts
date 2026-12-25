@@ -460,6 +460,13 @@ function islet({ len = 9, c = '#7f8a4a' }: Thing): Part {
 }
 
 /** A boulder, squarish and a little sunk. */
+/** A big old tyre lying on the ground, to climb on. */
+function tyre({ len = 1.7, c = '#3f4146' }: Thing): Part {
+  const part = new Part();
+  part.add(new THREE.TorusGeometry(len * 0.36, len * 0.14, 7, 16).rotateX(Math.PI / 2).translate(0, len * 0.13, 0), c);
+  return part;
+}
+
 function boulder({ x, z, len = 0.9, c = '#8d877d' }: Thing): Part {
   const part = new Part(), stone = new THREE.DodecahedronGeometry(len / 2, 1), at = stone.getAttribute('position');
   for (let i = 0; i < at.count; i++) {
@@ -706,7 +713,7 @@ const THINGS = {
   guardChair: [guardChair, 2.6, 0.6], divingBoard: [divingBoard, 1.6, 0.5], pennants: [pennants, 2.2, 0], umbrellaTable: [umbrellaTable, 2.7, 1.2],
   stake: [stake, 0.4, 0.3], fort: [fort, 4, 3.4], archClimber: [archClimber, 4, 2.4], spinner: [spinner, 2.2, 0.5], pipeSwings: [pipeSwings, 3, 1.5],
   pavilion: [pavilion, 4, 0], wallSign: [wallSign, 1.4, 1.6],
-  islet: [islet, 1, 0], discBasket: [discBasket, 1.8, 0.4], kiosk: [kiosk, 2.8, 0.9], zigzagShelter: [zigzagShelter, 4.6, 0], pipeTable: [pipeTable, 0.8, 1], boulder: [boulder, 0.8, 0.4],
+  islet: [islet, 1, 0], discBasket: [discBasket, 1.8, 0.4], kiosk: [kiosk, 2.8, 0.9], zigzagShelter: [zigzagShelter, 4.6, 0], pipeTable: [pipeTable, 0.8, 1], boulder: [boulder, 0.8, 0.4], tyre: [tyre, 0.6, 0.8],
   dugout: [dugout, 2.6, 2.4], bleachers: [bleachers, 2, 2.2], fieldLight: [fieldLight, 0, 0.4], backstopHood: [backstopHood, 5, 0], fieldSign: [fieldSign, 0, 0],
   gableShed: [gableShed, 4, 2.6], canopy: [canopy, 4.4, 0], courtNet: [courtNet, 1, 0],
   spiralTower: [spiralTower, 4, 3], openShelter: [openShelter, 4, 0], shingledBlock: [shingledBlock, 3.8, 0], hoop: [hoop, 3.6, 0.5],
