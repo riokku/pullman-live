@@ -12,8 +12,8 @@ export * from './heroes';
  * happens is told through `events`, which the picture, the sounds and the score all listen to.
  */
 
-/** The hero's dash: always there at once, and nothing touches you in it. */
-export const DASH = { time: 0.2, speed: 23, safe: 0.07, charges: 2, recharge: 0.55, gap: 0.05 } as const;
+/** The hero's dash: always there at once, about 2.3 m, and nothing touches you in it or for a moment after. */
+export const DASH = { time: 0.14, speed: 16.5, safe: 0.13, charges: 2, recharge: 0.55, gap: 0.05 } as const;
 /** The hero's jump: how fast up, how hard down, and how high (metres) is high enough for a rolling Roly to pass under. */
 export const JUMP = { speed: 9.8, gravity: 30, clears: 0.55 } as const;
 export const HEARTS = 5;
