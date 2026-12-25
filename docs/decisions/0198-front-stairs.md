@@ -8,7 +8,7 @@ On a slope a front door can be two metres or more above its front walk. The fron
 
 - Where the door is more than 0.65 m up and its walk is long enough, steps of 18 by 28 cm go from a landing down to the walk. They follow the ground, so they're longer where it falls away.
 - Flights of 0.9 m or more have the apartments' open railings (decision 0184) on both sides, with a handrail.
-- Doors with no walk, or too short a one, keep the block. The map can't say whether there's room for steps there.
+- Doors with no walk get steps down to the grass, where nothing the map knows of (a street, driveway, tree, bush or building) is in the way. This was added in December 2026; until then they kept the block, which still stands where there isn't room.
 - The steps are drawn in 500 m squares, so those out of view are skipped.
 
 ## Consequences

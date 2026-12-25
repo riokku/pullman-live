@@ -27,7 +27,7 @@ export interface FrontWalk extends HouseDoor {
   out: number;
   /** Where the photos show the walk going on from there, if it's a traced one (see `realYards.ts`), and its width. */
   onward?: { p: FlatPoints; w: number };
-  /** The clear run in front of a traced house's door, for a flight of steps (metres): its walk may be shorter, or missing. */
+  /** The clear run in front of the door, for a flight of steps (metres), if it's more than the walk (which may be missing). */
   room?: number;
 }
 
@@ -54,6 +54,8 @@ const STEP = 0.5;
 const ONTO_DRIVEWAY = 0.3;
 /** How often to check along a walk for a driveway (metres). */
 const DRIVEWAY_CHECK = 0.25;
+/** A flight of steps needs no more clear ground than this in front of its door (metres). */
+const MOST_ROOM = 7;
 /** Grid squares (metres) for finding the walks near a tree, a bush or a building. */
 const CELL = 10;
 
@@ -82,7 +84,7 @@ export function frontWalkPlaces(
   const seen = new Set<object>();
 
   // How far out of the wall each door's walk reaches the curb (0 if it doesn't).
-  const walks: FrontWalk[] = doors.map((door) => {
+  const walks: (FrontWalk & { room: number })[] = doors.map((door) => {
     const { x, z, nx, nz } = door;
     const ex = x + nx * LONGEST, ez = z + nz * LONGEST;
     let out = Infinity;
@@ -97,14 +99,14 @@ export function frontWalkPlaces(
       }
     }
     // No street ahead, or the step is right on it; else tucked just under the curb's back.
-    return { ...door, out: out > LONGEST || out <= STEP_DEPTH + STEP ? 0 : out + 0.05 };
+    return { ...door, out: out > LONGEST || out <= STEP_DEPTH + STEP ? 0 : out + 0.05, room: Math.min(out, MOST_ROOM) };
   });
   meetDriveways(walks, driveways);
 
   // File each step-and-walk in the grid squares its box touches, then check what's near them.
   const filed = new SpatialGrid<number>(CELL);
   const boxes = walks.map((w) => {
-    const reach = Math.max(STEP_DEPTH, w.out) + 0.1, wide = STEP_WIDTH / 2 + 0.1;
+    const reach = Math.max(STEP_DEPTH, w.out, w.room) + 0.1, wide = STEP_WIDTH / 2 + 0.1;
     const xs = [w.x - w.nz * wide, w.x + w.nz * wide, w.x + w.nx * reach - w.nz * wide, w.x + w.nx * reach + w.nz * wide];
     const zs = [w.z + w.nx * wide, w.z - w.nx * wide, w.z + w.nz * reach + w.nx * wide, w.z + w.nz * reach - w.nx * wide];
     return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
@@ -126,13 +128,19 @@ export function frontWalkPlaces(
     nearEach(t.x, t.z, CLEAR_OF_TRUNKS, (i) => {
       const w = walks[i], a = along(w, t.x, t.z), c = across(w, t.x, t.z);
       if (a > -0.1 && a < STEP_DEPTH + CLEAR_OF_TRUNKS && c < STEP_WIDTH / 2 + CLEAR_OF_TRUNKS) noStep.add(i);
-      else if (a > 0 && a < w.out + CLEAR_OF_TRUNKS && c < half + CLEAR_OF_TRUNKS) noWalk.add(i);
+      else if (a > 0 && c < half + CLEAR_OF_TRUNKS) {
+        w.room = Math.min(w.room, a - CLEAR_OF_TRUNKS);
+        if (a < w.out + CLEAR_OF_TRUNKS) noWalk.add(i);
+      }
     });
   }
   for (const b of bushes) {
     nearEach(b.x, b.z, b.radius, (i) => {
       const w = walks[i], a = along(w, b.x, b.z);
-      if (a > STEP_DEPTH - b.radius && a < w.out + b.radius && across(w, b.x, b.z) < half + b.radius * BUSH_OVERLAP) noWalk.add(i);
+      if (a > STEP_DEPTH - b.radius && across(w, b.x, b.z) < half + b.radius * BUSH_OVERLAP) {
+        w.room = Math.min(w.room, a - b.radius * BUSH_OVERLAP);
+        if (a < w.out + b.radius) noWalk.add(i);
+      }
     });
   }
   // No building (a neighbour's, a garage, or a wing of its own) across a walk: check its middle and both edges.
@@ -151,16 +159,21 @@ export function frontWalkPlaces(
       for (let gz = Math.floor(minZ / CELL); gz <= Math.floor(maxZ / CELL); gz++) {
         for (const i of filed.at((gx + 0.5) * CELL, (gz + 0.5) * CELL)) {
           const w = walks[i];
-          if (checkedFor[i] === index || w.out === 0 || noWalk.has(i)) continue;
+          const walk = noWalk.has(i) ? 0 : w.out, reach = Math.max(walk, w.room);
+          if (checkedFor[i] === index || reach <= STEP_DEPTH) continue;
           checkedFor[i] = index;
           const [bx0, bz0, bx1, bz1] = boxes[i];
           if (bx1 < minX || bx0 > maxX || bz1 < minZ || bz0 > maxZ) continue;
           ring ??= footprint(p);
-          walk: for (let d = STEP_DEPTH; d <= w.out; d += STEP) {
+          walk: for (let d = STEP_DEPTH; d <= reach; d += STEP) {
             for (const side of [-half, 0, half]) {
               const px = w.x + w.nx * d - w.nz * side, pz = w.z + w.nz * d + w.nx * side;
               if (px < minX || px > maxX || pz < minZ || pz > maxZ) continue;
-              if (pointInRing([px, pz], ring)) { noWalk.add(i); break walk; }
+              if (pointInRing([px, pz], ring)) {
+                w.room = Math.min(w.room, d - STEP);
+                if (d <= walk) noWalk.add(i);
+                break walk;
+              }
             }
           }
         }
@@ -170,7 +183,7 @@ export function frontWalkPlaces(
   return walks.flatMap((w, i) => {
     if (noStep.has(i)) return [];
     const out = noWalk.has(i) ? 0 : w.out;
-    return [traced(w.x, w.z) ? { ...w, out: 0, room: out } : { ...w, out }];
+    return [{ ...w, out: traced(w.x, w.z) ? 0 : out, room: Math.max(out, w.room) }];
   });
 }
 
@@ -179,7 +192,7 @@ export function frontWalkPlaces(
  * running just onto the driveway, which carries on to the street. A walk that would meet one
  * right at its step has none.
  */
-function meetDriveways(walks: FrontWalk[], driveways: readonly Driveway[]): void {
+function meetDriveways(walks: (FrontWalk & { room: number })[], driveways: readonly Driveway[]): void {
   if (driveways.length === 0) return;
   const grid = new SpatialGrid<{ x0: number; z0: number; ux: number; uz: number; length: number; wide: number }>(CELL);
   for (const d of driveways.flatMap(drivewayStretches)) {
@@ -192,22 +205,22 @@ function meetDriveways(walks: FrontWalk[], driveways: readonly Driveway[]): void
   const half = WALK_WIDTH / 2;
   const near = new Set<{ x0: number; z0: number; ux: number; uz: number; length: number; wide: number }>();
   for (const w of walks) {
-    if (w.out === 0) continue;
     // The driveways filed in the grid squares the walk's box touches.
     near.clear();
-    const ex = w.x + w.nx * w.out, ez = w.z + w.nz * w.out;
+    const reach = Math.max(w.out, w.room), ex = w.x + w.nx * reach, ez = w.z + w.nz * reach;
     for (let gx = Math.floor((Math.min(w.x, ex) - half) / CELL); gx <= Math.floor((Math.max(w.x, ex) + half) / CELL); gx++) {
       for (let gz = Math.floor((Math.min(w.z, ez) - half) / CELL); gz <= Math.floor((Math.max(w.z, ez) + half) / CELL); gz++) {
         for (const s of grid.at((gx + 0.5) * CELL, (gz + 0.5) * CELL)) near.add(s);
       }
     }
     if (near.size === 0) continue;
-    meet: for (let d = STEP_DEPTH; d <= w.out; d += DRIVEWAY_CHECK) {
+    meet: for (let d = STEP_DEPTH; d <= reach; d += DRIVEWAY_CHECK) {
       for (const side of [-half, 0, half]) {
         const px = w.x + w.nx * d - w.nz * side, pz = w.z + w.nz * d + w.nx * side;
         for (const s of near) {
           const ox = px - s.x0, oz = pz - s.z0, along = ox * s.ux + oz * s.uz;
           if (along < 0 || along > s.length || Math.abs(ox * -s.uz + oz * s.ux) > s.wide) continue;
+          w.room = Math.min(w.room, d);
           w.out = d <= STEP_DEPTH + STEP ? 0 : Math.min(w.out, d + ONTO_DRIVEWAY);
           break meet;
         }
@@ -304,7 +317,7 @@ export type GroundAt = (x: number, z: number) => number;
 
 /**
  * How many steps go down from the landing at a front door to the walk (decision 0198), or 0 where the
- * door is low, or there's no walk (or clear run, at a traced house), or it's too short: those keep the plain block. The ground may fall or rise on the way.
+ * door is low, or there's too little clear ground in front of it: those keep the plain block. The ground may fall or rise on the way.
  */
 export function flightSteps(w: FrontWalk, groundAt: GroundAt): number {
   const room = w.room ?? w.out;
@@ -342,7 +355,7 @@ const RAIL: [number, number, number] = [0.8, 0.75, 0.66];
 /**
  * The front steps: a concrete block from the ground up to the door's sill, and a second, lower
  * block in front where the door stands high over sloping ground. Where it stands higher still, and has
- * a walk, a landing and a flight of steps down to it, with handrails.
+ * clear ground in front, a landing and a flight of steps down to it, with handrails.
  */
 export function stepGeometry(walks: readonly FrontWalk[], groundAt: GroundAt): THREE.BufferGeometry {
   const positions: number[] = [], colours: number[] = [];
