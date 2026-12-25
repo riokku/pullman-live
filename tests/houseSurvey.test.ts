@@ -1,13 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { footprint } from '../src/buildings';
-import type { MapBuilding } from '../src/data';
+import { buildBuildings, footprint } from '../src/buildings';
+import type { MapBuilding, MapRoad } from '../src/data';
+import { garageCovers, garageDoorPlaces } from '../src/garageDoors';
 import { planRoof, type HouseSite, type Point } from '../src/houseKit';
-import { MEASURED_ROOFS } from '../src/houseRoofs';
-import { factSpots, houseSurvey, ROOF_KINDS, type HouseSurvey, type RoofPart } from '../src/houseSurvey';
+import { factSpots, houseSurvey, MEASURED_ROOFS, ROOF_KINDS, type HouseSurvey, type RoofPart } from '../src/houseSurvey';
+import { REAL_YARDS, realDriveways } from '../src/realYards';
 import { buildSurveyedHouse, roofShare, surveyedEaves } from '../src/surveyedHouse';
+import { Terrain } from '../src/terrain';
+import { decodeHeights, readGreyscalePng } from '../src/terrainCodec';
 
-const map = JSON.parse(readFileSync(new URL('../public/data/map.json', import.meta.url), 'utf8')) as { buildings: MapBuilding[] };
+const map = JSON.parse(readFileSync(new URL('../public/data/map.json', import.meta.url), 'utf8')) as { buildings: MapBuilding[]; roads: MapRoad[] };
 const rings = map.buildings.map((b) => footprint(b.p)).filter((ring) => ring.length > 2);
 const middle = (ring: Point[]): Point => [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length];
 const measured = rings.map((ring) => ({ ring, survey: houseSurvey(ring) })).filter((h): h is { ring: Point[]; survey: HouseSurvey } => h.survey !== null);
@@ -20,11 +23,13 @@ const site = (ring: Point[], over: Partial<HouseSite> = {}): HouseSite =>
   ({ ring, plan: planRoof(ring), base: -0.6, floor: 0.25, eaves: 3.4, seed: 7, wall: [0.8, 0.7, 0.5], roof: [0.3, 0.2, 0.2], street: null, ...over });
 const heights = (positions: ArrayLike<number>): number[] => Array.from(positions).filter((_, i) => i % 3 === 1);
 
-describe('the College Hill house survey', () => {
+describe('the house survey', () => {
   it('finds one house on the map for each line of the survey', () => {
-    const lines = MEASURED_ROOFS.trim().split('\n').length;
-    expect(lines).toBeGreaterThan(440);
-    expect(measured).toHaveLength(lines);
+    const lines = Object.values(MEASURED_ROOFS).map((text) => text.trim().split('\n').length);
+    expect(lines[0]).toBeGreaterThan(440);
+    expect(lines[1]).toBeGreaterThan(950);
+    expect(lines[2]).toBeGreaterThan(1800);
+    expect(measured).toHaveLength(lines[0] + lines[1] + lines[2]);
   });
 
   it('finds one house for every fact written down', () => {
@@ -102,10 +107,41 @@ describe('a surveyed house', () => {
       expect(eaves.every((y) => Number.isFinite(y) && y > 0.5)).toBe(true);
     }
     expect(triangles / measured.length).toBeLessThan(1600);
-  });
+  }, 60_000);
 
   it('comes out the same every time', () => {
     const { ring, survey: s } = measured.find((h) => h.survey.roofs.length > 2)!;
-    expect(buildSurveyedHouse(site(ring), s, 0)).toEqual(buildSurveyedHouse(site(ring), s, 0));
+    const [one, two] = [0, 1].map(() => ({ ...buildSurveyedHouse(site(ring), s, 0), wallTop: null }));
+    expect(one).toEqual(two);
+  });
+});
+
+describe('a surveyed house with a traced garage', () => {
+  /** The same house, with a porch along whichever side is the front. */
+  const porches = (garages?: HouseSite['garages']) => [[part('gu', -6, 6, -4, 2, 3, 2), part('sw-', -6, 6, 2, 4, 2.6, 0.8)], [part('gu', -6, 6, -2, 4, 3, 2), part('sw+', -6, 6, -4, -2, 2.6, 0.8)]]
+    .map((roofs) => buildSurveyedHouse(site(BOX, { street: [6, 20], garages }), survey({ roofs }), 0).wallTop!(9, 8));
+
+  it('keeps the wall the garage door goes in, where there would be an open porch', () => {
+    expect(porches().filter((top) => top === null)).toHaveLength(1);
+    expect(porches([{ x: 9, z: 8.2, width: 5 }]).filter((top) => top === null)).toHaveLength(0);
+  });
+
+  it('gets every garage door it would have had as a plain house, in a real wall and under the eaves', async () => {
+    const read = (name: string) => readFileSync(new URL(`../public/data/${name}`, import.meta.url));
+    const info = JSON.parse(read('terrain.json').toString()), png = read('terrain.png');
+    // The real ground, made here from the files as Terrain.load makes it in the browser.
+    const heights = decodeHeights(await readGreyscalePng(new Uint8Array(png).buffer), info.cols), terrain = new (Terrain as unknown as new (...given: unknown[]) => Terrain)(info, heights, 1);
+    // No round street ends given: they only change where a driveway meets the street, not its garage.
+    const ways = realDriveways(REAL_YARDS, map.buildings, map.roads, []).filter((way) => way.garageHouse), near = (b: MapBuilding) => ways.some((w) => Math.hypot(w.x0 - b.p[0], w.z0 - b.p[1]) < 40);
+    const doors = buildBuildings(map.buildings.filter(near), terrain, map.roads, [], ways).frontDoors, groundAt = (x: number, z: number) => terrain.heightAt(x, z);
+    const anyWall = doors.map((door) => ({ ...door, wallTop: undefined })), count = (own: typeof doors) => ways.filter((way) => garageDoorPlaces([way], own, groundAt).length).length;
+    expect(count(anyWall)).toBeGreaterThan(60);
+    expect(count(doors)).toBeGreaterThanOrEqual(count(anyWall) - 2);
+    for (const g of garageDoorPlaces(ways, doors, groundAt)) {
+      const at = { x: g.x, z: g.z, nx: Math.sin(g.heading), nz: Math.cos(g.heading) };
+      expect(garageCovers(g, at)).toBe(true);
+      const tops = doors.flatMap((d) => d.wallTop?.(g.x, g.z) ?? []);
+      for (const top of tops) expect(g.top).toBeLessThanOrEqual(top + 1e-6);
+    }
   });
 });

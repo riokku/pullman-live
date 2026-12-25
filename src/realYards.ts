@@ -11,12 +11,14 @@ import { buildPaving, type Paving } from './parkSurfaces';
 import { hashString, seededRandom } from './random';
 import { densify } from './ribbons';
 import type { Terrain } from './terrain';
+import type { Bulb } from './turningCircles';
 import { COLLEGE_HILL } from './yards/collegeHill';
 import { MILITARY_HILL } from './yards/militaryHill';
 import { MILITARY_HILL_WEST } from './yards/militaryHillWest';
 import { PIONEER_HILL } from './yards/pioneerHill';
 import { SUNNYSIDE_HILL_YARDS } from './yards/sunnysideHill';
 import { SUNNYSIDE_SOUTH } from './yards/sunnysideSouth';
+import { WEST_PULLMAN_YARDS } from './yards/westPullman';
 
 /**
  * The real yards: driveways, parking pads, front walks, patios and bare or gravelled ground, traced
@@ -54,7 +56,7 @@ export interface RealYards {
   pools?: readonly FlatPoints[];
 }
 
-export const REAL_YARDS: readonly RealYards[] = [PIONEER_HILL, MILITARY_HILL, MILITARY_HILL_WEST, COLLEGE_HILL, SUNNYSIDE_HILL_YARDS, SUNNYSIDE_SOUTH];
+export const REAL_YARDS: readonly RealYards[] = [PIONEER_HILL, MILITARY_HILL, MILITARY_HILL_WEST, COLLEGE_HILL, SUNNYSIDE_HILL_YARDS, WEST_PULLMAN_YARDS, SUNNYSIDE_SOUTH];
 
 /** The map's swimming pools, and those traced from the photos. */
 export function withRealPools(mapped: readonly MapPool[] = [], yards = REAL_YARDS): MapPool[] {
@@ -80,13 +82,18 @@ const reversed = (p: FlatPoints): FlatPoints => pairs(p).reverse().flat();
 export const middle = (ring: Ring): Point =>
   [ring.reduce((sum, [x]) => sum + x / ring.length, 0), ring.reduce((sum, [, z]) => sum + z / ring.length, 0)];
 
-/** Cuts a line's last stretch, or carries it on, so it ends at the curb of the street it runs to, or the edge of an alley or a traced lane. */
-export function toCurb(roads: readonly MapRoad[], lanes: readonly { p: FlatPoints; w: number }[] = []): (p: FlatPoints, width: number) => FlatPoints {
+/** Cuts a line's last stretch, or carries it on, so it ends at the curb of the street (or the round bulb at its end) it runs to, or the edge of an alley or a traced lane. */
+export function toCurb(roads: readonly MapRoad[], bulbs: readonly Bulb[], lanes: readonly { p: FlatPoints; w: number }[] = []): (p: FlatPoints, width: number) => FlatPoints {
   const grid = stretchGrid([
     ...roads.flatMap((r, owner) => (r.k === 'path' ? [] : [{ p: r.p, half: r.w / 2 + (r.k === 'service' ? 0 : CURB_WIDTH), owner }])),
+    ...bulbs.map((b) => ({ p: [b.x, b.z, b.x, b.z], half: b.r + (b.curb ? CURB_WIDTH : 0), owner: -1 })),
     ...lanes.map((l) => ({ p: l.p, half: l.w / 2, owner: -1 })),
   ]);
-  return (p, width) => {
+  const inBulb = (x: number, z: number) => bulbs.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + CURB_WIDTH);
+  return (whole, width) => {
+    // A bend that's already in the bulb is where the line ends.
+    let p = whole;
+    while (p.length > 4 && inBulb(p[p.length - 4], p[p.length - 3])) p = p.slice(0, -2);
     const n = p.length, [ax, az, bx, bz] = p.slice(n - 4);
     const length = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / length, dz = (bz - az) / length;
     const reach = length + TO_CURB;
@@ -136,10 +143,10 @@ function wallAhead([bx, bz, ax, az]: FlatPoints, rings: readonly Point[][]): { t
 }
 
 /** The traced driveways as the others are given: each ending at our curb, and joined to its garage's wall if it has one. */
-export function realDriveways(yards: readonly RealYards[], buildings: readonly MapBuilding[], roads: readonly MapRoad[]): Driveway[] {
-  const ways = yards.flatMap((y) => y.ways), near = outlinesNear(buildings, yards), toStreet = toCurb(roads);
+export function realDriveways(yards: readonly RealYards[], buildings: readonly MapBuilding[], roads: readonly MapRoad[], bulbs: readonly Bulb[]): Driveway[] {
+  const ways = yards.flatMap((y) => y.ways), near = outlinesNear(buildings, yards), toStreet = toCurb(roads, bulbs);
   const lanes = ways.filter((w) => w.through).map((way) => ({ ...way, p: reversed(toStreet(reversed(toStreet(way.p, way.w)), way.w)) }));
-  const cut = toCurb(roads, lanes);
+  const cut = toCurb(roads, bulbs, lanes);
   return [...lanes, ...ways.filter((w) => !w.through).map((way) => ({ ...way, p: cut(way.p, way.w) }))].map(({ p, w, s, garage }) => {
     const met = garage ? wallAhead(p, near(p[0], p[1])) : null;
     let line = p;
@@ -206,10 +213,10 @@ function joined(door: HouseDoor, p: FlatPoints, foot: number): number[] | null {
  * returns the walks with them, and the traced ones that aren't in front of any door, to be drawn as they are.
  */
 export function joinRealWalks(
-  walks: readonly FrontWalk[], yards: readonly RealYards[], roads: readonly MapRoad[], traced: (x: number, z: number) => boolean,
+  walks: readonly FrontWalk[], yards: readonly RealYards[], roads: readonly MapRoad[], bulbs: readonly Bulb[], traced: (x: number, z: number) => boolean,
   groundAt: GroundAt,
 ): { walks: FrontWalk[]; others: { p: FlatPoints; w: number }[] } {
-  const cut = toCurb(roads), out = [...walks], others: { p: FlatPoints; w: number }[] = [];
+  const cut = toCurb(roads, bulbs), out = [...walks], others: { p: FlatPoints; w: number }[] = [];
   for (const { p, w = WALK_WIDTH } of yards.flatMap((y) => y.walks)) {
     const line = cut(p, w), away = (d: HouseDoor) => Math.hypot(d.x - p[0], d.z - p[1]);
     let best: { i: number; walk: FrontWalk } | null = null;
@@ -232,6 +239,7 @@ export function joinRealWalks(
 
 /** A trunk stands at least this far from a traced driveway's edge. */
 const TRUNK_OFF = 0.7;
+const AT_EDGE = 0.1;
 
 /** A trunk stands at least this far from a wall. */
 const TRUNK_OFF_WALL = 0.3;
@@ -261,7 +269,8 @@ export function plantsOffDriveways(plants: number[], ways: readonly Driveway[], 
   for (let i = 0; i + 4 < plants.length; i += 5) {
     const off = bushes ? plants[i + 3] / 2 : TRUNK_OFF;
     const from: Point = [plants[i], plants[i + 1]];
-    const spots = [1, -1].map((side) => movedOff(from, side, off, (x, z) => grid.at(x, z).map((s) => lines[s.owner])));
+    // Boxed in on both sides, it stands right at the driveway's edge.
+    const spots = [off, AT_EDGE].flatMap((gap) => [1, -1].map((side) => movedOff(from, side, gap, (x, z) => grid.at(x, z).map((s) => lines[s.owner]))));
     [plants[i], plants[i + 1]] = spots.find((p) => p === from || !blocked(...p)) ?? spots[0];
   }
 }
@@ -282,6 +291,23 @@ function movedOff(from: Point, side: number, off: number, waysAt: (x: number, z:
     at = [x + on.nx * on.by, z + on.nz * on.by];
   }
   return at;
+}
+
+/** Nothing grows through these; shrubs do stand in gravel, bark and bare earth. */
+const PAVED: ReadonlySet<Paving['s']> = new Set(['concrete', 'asphalt', 'brick']);
+
+/** Takes away the survey's bushes standing on traced paving: there, what it took for a bush was most likely a parked car. Five numbers each. */
+export function bushesOffPaving(bushes: number[], yards: readonly RealYards[]): void {
+  const grid = new SpatialGrid<Point[]>(25);
+  for (const { p, s } of yards.flatMap((y) => y.ground)) {
+    if (!PAVED.has(s)) continue;
+    const ring = pairs(p), xs = ring.map((c) => c[0]), zs = ring.map((c) => c[1]);
+    grid.add(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs), ring);
+  }
+  for (let i = bushes.length - 5; i >= 0; i -= 5) {
+    const at: Point = [bushes[i], bushes[i + 1]];
+    if (grid.at(...at).some((ring) => pointInRing(at, ring))) bushes.splice(i, 5);
+  }
 }
 
 /** The pads, patios, gravel, bark and bare earth, as one surface under the driveways and walks. */

@@ -7,7 +7,7 @@ import { buildBuildings } from './buildings';
 import { loadJson, type MapData, type TransitData } from './data';
 import { GroundPainter } from './ground';
 import { buildDriveways, type Driveway, drivewayPlaces, drivewayStretches, fromSurvey } from './driveways';
-import { buildYardGround, buildYardPlants, doorTraced, joinRealWalks, plantsOffDriveways, REAL_YARDS, realDriveways, wallOrDoorAt, withRealPools, yardTraced } from './realYards';
+import { buildYardGround, buildYardPlants, bushesOffPaving, doorTraced, joinRealWalks, plantsOffDriveways, REAL_YARDS, realDriveways, wallOrDoorAt, withRealPools, yardTraced } from './realYards';
 import { buildPlaygrounds, playgroundPieces, playgroundTest } from './playgrounds';
 import { buildSwimmingPools, poolTest, poolsOf, setPoolSeason } from './swimmingPools';
 import { buildFountains, fountainCircles, fountainsOf, setFountainSeason } from './fountains';
@@ -190,11 +190,15 @@ async function start(): Promise<void> {
   treesOntoIslands(treeData.trees, map);
   treesOffNewRoofs(treeData.trees);
   treesOffNewRoofs(bushData.bushes);
+  const sides = streetSides(map);
+  // The round bulbs at the ends of the dead-end streets OpenStreetMap marks with a turning circle.
+  const bulbs = bulbPlaces(map, sides);
   // The driveways traced from photos: the survey's trees and bushes stand beside them.
-  const tracedDriveways = realDriveways(REAL_YARDS, map.buildings, map.roads);
+  const tracedDriveways = realDriveways(REAL_YARDS, map.buildings, map.roads, bulbs);
   const wallOrDoor = wallOrDoorAt(map.buildings, REAL_YARDS, map.roads);
   plantsOffDriveways(treeData.trees, tracedDriveways, wallOrDoor);
   plantsOffDriveways(bushData.bushes, tracedDriveways, wallOrDoor, true);
+  bushesOffPaving(bushData.bushes, REAL_YARDS);
   bushesOffSpaces(bushData.bushes, map);
   bushesOffBridges(bushData.bushes, map.roads);
   // The trees on the campus's malls stand where the photos show them, and nothing grows on bare paving.
@@ -210,9 +214,6 @@ async function start(): Promise<void> {
   say('Laying out streets and parks…');
   await nextFrame();
   const ground = new GroundPainter(terrain, Math.min(QUALITY.texture, renderer.capabilities.maxTextureSize), QUALITY.sunShadows);
-  const sides = streetSides(map);
-  // The round bulbs at the ends of the dead-end streets OpenStreetMap marks with a turning circle.
-  const bulbs = bulbPlaces(map, sides);
   ground.paint(map, sides);
 
   say('Planting trees…');
@@ -326,7 +327,7 @@ async function start(): Promise<void> {
   const clearOfGates = clearOfBarriers(gates.circles);
   const clearOfParkThings = clearOfParks();
   const bushes = plantBushes(bushSpots(bushData, (x, z) => terrain.heightAt(x, z))
-    .filter((b) => !corners.at(b.x, b.z, b.radius * 0.7) && !inPlayground(b.x, b.z) && !onPoolDeck(b.x, b.z) && clearOfHydrantsAndBoxes(b.x, b.z, b.radius) && clearOfGates(b.x, b.z, b.radius) && clearOfParkThings(b.x, b.z, b.radius) && !inDogPark(b.x, b.z, map.dogParks ?? []) && [...fountainSpots, ...picnicSpots, ...dogParkAndBenchSpots].every((f) => Math.hypot(f.x - b.x, f.z - b.z) > f.r + b.radius + 0.3) && clearOfArt(b.x, b.z, b.radius)), ground, QUALITY.bushes, QUALITY.foliage);
+    .filter((b) => !corners.at(b.x, b.z, b.radius * 0.7) && !inPlayground(b.x, b.z) && !onPoolDeck(b.x, b.z, b.radius) && clearOfHydrantsAndBoxes(b.x, b.z, b.radius) && clearOfGates(b.x, b.z, b.radius) && clearOfParkThings(b.x, b.z, b.radius) && !inDogPark(b.x, b.z, map.dogParks ?? []) && [...fountainSpots, ...picnicSpots, ...dogParkAndBenchSpots].every((f) => Math.hypot(f.x - b.x, f.z - b.z) > f.r + b.radius + 0.3) && clearOfArt(b.x, b.z, b.radius)), ground, QUALITY.bushes, QUALITY.foliage);
   // The willow brush by the water gets its leaves near the camera along with the bushes.
   bushes.foliage.cover(water.brush.crowns, water.brushSprays.shape, water.brushSprays.material, true);
   scene.add(bushes.group, bushes.foliage.group);
@@ -396,7 +397,7 @@ async function start(): Promise<void> {
   bridgeMesh.castShadow = bridgeMesh.receiveShadow = QUALITY.sunShadows;
   const lanterns = buildBridgeLanterns(bridges, lanternGlass(), LANTERN_HEIGHT);
   scene.add(bridgeMesh, lanterns.mesh);
-  const buildings = buildBuildings(map.buildings, terrain, map.roads, map.places);
+  const buildings = buildBuildings(map.buildings, terrain, map.roads, map.places, tracedDriveways);
   scene.add(buildings.mesh);
 
   // Real day and night: the sun follows Pullman's clock, and windows and street lights glow after dark.
@@ -674,7 +675,7 @@ async function start(): Promise<void> {
       const traced = doorTraced(REAL_YARDS, map.buildings);
       const doors = buildings.frontDoors.filter((d) => !garages.some((g) => garageCovers(g, d)));
       const ruled = frontWalkPlaces(doors, map.buildings, map.roads, [...surveyTrees, ...streetTrees], surveyBushes, drivewaySpots, traced);
-      const { walks, others } = joinRealWalks(ruled, REAL_YARDS, map.roads, traced, groundAt);
+      const { walks, others } = joinRealWalks(ruled, REAL_YARDS, map.roads, bulbs, traced, groundAt);
       afterFirstView.unshift(() => lay(buildFrontWalks(walks, terrain, renderer.capabilities.getMaxAnisotropy(), others)));
       // Low stone retaining walls behind the sidewalks where the ground rises steeply, broken for the driveways and front walks.
       const clear = clearOfWays([
@@ -916,11 +917,11 @@ async function start(): Promise<void> {
     return Math.max(left, right);
   }, 0.29 + WALK_KERB);
   const driveBuildings = new BuildingIndex(map.buildings);
-  // Where a flower bed can go: clear of the trees, bushes and buildings.
+  // Where a flower bed can go: clear of the trees, bushes, buildings and swimming pools' decks.
   const roomForFlowers = clearOfCircles([
     ...[...fromSurvey(treeData.trees), ...streetTrees].map(({ x, z }) => ({ x, z, r: 0.6 })),
     ...fromSurvey(bushData.bushes).map((b) => ({ x: b.x, z: b.z, r: b.radius * 0.8 })),
-  ], (x, z) => driveBuildings.tallestAt(x, z) === 0);
+  ], (x, z) => driveBuildings.tallestAt(x, z) === 0 && !onPoolDeck(x, z));
   const drive = new DriveMode(scene, camera, controls, terrain, driveRoads, driveBuildings);
   drive.drawnRoads = roads;
   drive.lightScale = lightScale.value;

@@ -102,13 +102,13 @@ export function deckRing(pool: Pool): FlatPoints {
   return out;
 }
 
-/** Whether a point is inside any pool's deck: the bushes the survey found there are left out. */
-export function poolTest(pools: readonly Pool[]): (x: number, z: number) => boolean {
-  return (x, z) =>
+/** Whether a point is inside any pool's deck, or within `reach` metres of it: the bushes the survey found there are left out. */
+export function poolTest(pools: readonly Pool[]): (x: number, z: number, reach?: number) => boolean {
+  return (x, z, reach = 0) =>
     pools.some((p) => {
       const ox = x - p.x, oz = z - p.z;
       const u = ox * p.dx + oz * p.dz, v = -ox * p.dz + oz * p.dx;
-      return Math.abs(u) <= p.length / 2 + DECK && Math.abs(v) <= p.width / 2 + DECK;
+      return Math.abs(u) <= p.length / 2 + DECK + reach && Math.abs(v) <= p.width / 2 + DECK + reach;
     });
 }
 
