@@ -314,7 +314,6 @@ class Wanderers {
         shape.setAttribute('indicate', new THREE.InstancedBufferAttribute(new Float32Array(counts[k]), 1));
       }
       if (this.walking) {
-        if (!shape.getAttribute('limb')) shape.setAttribute('limb', new THREE.BufferAttribute(new Float32Array(shape.getAttribute('position').count * 4), 4));
         shape.setAttribute('stride', new THREE.InstancedBufferAttribute(new Float32Array(counts[k] * 2), 2));
       }
       const mesh = new THREE.InstancedMesh(shape, this.material, counts[k]);
@@ -358,13 +357,13 @@ class Wanderers {
     this.dress(this.meshes.map((mesh) => mesh.geometry));
   }
 
-  /** Swings their legs and arms as they go (for the people: see `walkCycle`), each look drawn with its simple shape from `far` when it's far off. */
-  walk(far: THREE.BufferGeometry[]): void {
+  /** Swings their legs and arms as they go (for the people: see `walkCycle`), each look drawn with its simpler shapes from `near` and `far` as it's further off. */
+  walk(near: THREE.BufferGeometry[], far: THREE.BufferGeometry[]): void {
     if (this.walking) return;
     this.walking = true;
     walkCycle(this.material);
     this.dress(this.meshes.map((mesh) => mesh.geometry));
-    this.detail = new NearAndFar(this.meshes, far);
+    this.detail = new NearAndFar(this.meshes, near, far);
     this.group.remove(...this.meshes);
     this.group.add(this.detail.group);
   }
@@ -1136,7 +1135,7 @@ const PERSON_LIFT = 0.05;
 /** At this walking speed and up (m/s), people take full strides; slower, shorter ones. */
 const WALK_FULL_STRIDE = 0.8;
 
-/** Clothes for walkers drawn with a plain shape (the storybook people wear their own colours). */
+/** The colours of the tops and jackets that change from one walker to the next. */
 const CLOTHES = ['#3c6e9f', '#b84a4a', '#4f8a5b', '#d1a43a', '#6b5b95', '#2f3338', '#9fb3c8', '#c46f3c', '#981e32'];
 
 /**
@@ -1171,9 +1170,9 @@ export class AmbientLife implements ReactiveTraffic {
     this.cars.lightBrakes();
     this.cars.blinkSignals();
     this.cars.hurry(HURRIED_SHARE, HURRIED_SPEED);
-    // The storybook people (see `peopleKit.ts`), each look in its own clothes, walking.
+    // The storybook people (see `peopleKit.ts`), walking.
     this.people = new Wanderers(pathNet, buildPeople(), CLOTHES, light ? WALKERS_LIGHT : WALKERS, [1.0, 1.6], 0.6, PERSON_LIFT, terrain, peopleFinish);
-    this.people.walk(buildPeople(undefined, 'far'));
+    this.people.walk(buildPeople('near'), buildPeople('far'));
     this.people.dodgeCars = true;
     this.groups = new GroupLife(map, busyness, terrain, CLOTHES, PERSON_LIFT, light);
     this.everyone = new Float32Array(this.people.spots.length + this.groups.spots.length);

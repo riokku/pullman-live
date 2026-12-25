@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Seats } from '../carKit';
-import { buildPerson, LIMB, peopleFinish, peopleSpecs, type PersonSpec } from '../peopleKit';
+import { CHILD, dressed, driverOfYours, LIMB, peopleFinish, townspeople, type Person } from '../peopleKit';
 import { painted } from './scenery';
 
 /**
@@ -9,13 +9,6 @@ import { painted } from './scenery';
  * storybook people (`peopleKit.ts`) sat down, and they lean as the car corners. Everything is in
  * the car's own space, so they bounce, tip and squash with it.
  */
-
-/** The driver: a crimson tee and a dark cap, the same in every car. */
-export const DRIVER: PersonSpec = {
-  height: 1, build: 1.05, skin: '#e6b48a', hair: '#4a2f1e', hairStyle: 'short',
-  top: 'tee', topColour: '#981e32', trim: '#f2efe8', bottom: 'jeans', bottomColour: '#3d5a80',
-  shoes: '#f4f1ea', hat: 'cap', hatColour: '#2b2b30', extras: [], carry: '#2b2b30',
-};
 
 /** How far the steering wheel turns (radians) with the steering full over. */
 export const WHEEL_TURN = 1.7;
@@ -27,8 +20,10 @@ const HANDS_IN = 0.3;
 const ARM_SWING = 0.3;
 /** A passenger's arms rest forward on their lap. */
 const LAP = 0.7;
+/** Nobody sits taller than this above their hips (metres), so hats stay under the roof. */
+export const SITTING_HEIGHT = 0.98;
 /** How thick a skirt or a coat's tails lie round a sitter's thighs, as a share of how deep they hang when standing. */
-const LAP_DRAPE = 0.55;
+const LAP_DRAPE = 0.8;
 /** The riders lean out of a corner this far (radians) with the steering full over at speed... */
 const MOST_LEAN = 0.22;
 /** ...at this speed and above (m/s)... */
@@ -50,78 +45,90 @@ export interface Seated {
   shoulders: [THREE.Vector3, THREE.Vector3];
 }
 
+/** Turns `v` by `angle` about an axis along x through (`y`, `z`), as `walkCycle` does. */
+function swing(v: THREE.Vector3, angle: number, y = 0, z = 0): void {
+  const c = Math.cos(angle), s = Math.sin(angle), dy = v.y - y, dz = v.z - z;
+  v.y = y + dy * c - dz * s;
+  v.z = z + dy * s + dz * c;
+}
+
 /**
- * A storybook person (`spec`) sat down: thighs forward from the hips, shins hanging from the
- * knees, the hips at the origin. The arms come apart, hanging straight, to be posed.
+ * Someone from the town sat down: thighs forward from the hips, shins hanging from the knees, the
+ * hips at the origin. Their arms reach forward `reach` (radians from hanging down) and in by
+ * `inward`, and come apart from the body to move with the wheel.
  */
-export function seatedPerson(spec: PersonSpec): Seated {
-  const look = buildPerson(spec);
+export function seatedPerson(person: Person, reach = 0, inward = 0): Seated {
+  const look = dressed(person, 'close');
   const position = look.getAttribute('position'), normal = look.getAttribute('normal');
-  const colour = look.getAttribute('color'), limb = look.getAttribute('limb'), index = look.getIndex()!;
+  const colour = look.getAttribute('color'), limb = look.getAttribute('limb'), give = look.getAttribute('give'), index = look.getIndex()!;
   // The hips' height: any thigh's joint.
   let hipY = 0;
-  for (let i = 0; i < limb.count; i++) {
-    if (Math.floor(limb.getW(i)) === LIMB.leftThigh) { hipY = limb.getY(i); break; }
-  }
-  const body = new Piece(), arms: [Piece, Piece] = [new Piece(), new Piece()];
-  /** Which piece each corner went to, and its number there. */
-  const went: { piece: Piece; at: number }[] = [];
+  for (let i = 0; i < limb.count && !hipY; i++) if (Math.floor(limb.getW(i)) === LIMB.leftThigh) hipY = limb.getY(i);
+  const size = Math.min(1 / person.height, SITTING_HEIGHT / (look.boundingBox!.max.y - hipY));
   const shoulders: [THREE.Vector3, THREE.Vector3] = [new THREE.Vector3(), new THREE.Vector3()];
+  const corners: { p: THREE.Vector3; n: THREE.Vector3; arm: number }[] = [];
   for (let i = 0; i < position.count; i++) {
-    let x = position.getX(i), y = position.getY(i), z = position.getZ(i);
-    const w = limb.getW(i), kind = Math.floor(w);
-    const px = limb.getX(i), py = limb.getY(i), pz = limb.getZ(i);
-    const nx = normal.getX(i);
-    let ny = normal.getY(i), nz = normal.getZ(i);
-    const c = [colour.getX(i), colour.getY(i), colour.getZ(i)];
+    const p = new THREE.Vector3().fromBufferAttribute(position, i), n = new THREE.Vector3().fromBufferAttribute(normal, i);
+    const w = limb.getW(i), kind = Math.floor(w + 0.001), goes = give.getX(i), bends = give.getY(i);
+    let arm = 0;
     if (kind === LIMB.leftArm || kind === LIMB.rightArm) {
-      const side = kind === LIMB.leftArm ? 0 : 1;
-      shoulders[side].set(px, py - hipY, pz);
-      went.push({ piece: arms[side], at: arms[side].add([x - px, y - py, z - pz], [nx, ny, nz], c) });
-      continue;
-    }
-    if (kind === LIMB.leftThigh || kind === LIMB.rightThigh) {
-      // Swung forward about the hip: down becomes forward.
-      const dy = y - py, dz = z - pz;
-      y = py + dz;
-      z = pz - dy;
-      [ny, nz] = [nz, -ny];
-    } else if (kind === LIMB.leftShin || kind === LIMB.rightShin) {
-      // The knee moves up to the hips' height and forward by the thigh's length; the shin hangs from it.
+      const side = kind === LIMB.leftArm ? 0 : 1, joint = shoulders[side].fromBufferAttribute(limb, i);
+      const across = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (side ? inward : -inward) * goes);
+      p.sub(joint).applyQuaternion(across);
+      n.applyQuaternion(across);
+      swing(p, -reach * goes);
+      swing(n, -reach * goes);
+      p.add(joint);
+      arm = goes > 0.5 ? (side ? 2 : 1) : 0;
+    } else if (kind !== LIMB.body) {
+      // The knee bends one way and the hip the other: the shin hangs straight down again.
       const thigh = w - kind;
-      y += thigh;
-      z += thigh;
-    } else if (y < hipY - 0.01) {
+      if (thigh > 0) swing(p, (Math.PI / 2) * bends, limb.getY(i), limb.getZ(i));
+      swing(p, (-Math.PI / 2) * goes, hipY);
+      swing(n, (Math.PI / 2) * (bends - goes));
+    } else if (give.getZ(i) > 0 && p.y < hipY - 0.01) {
       // A skirt or a coat's tails lie forward over the lap, flattened round the thighs.
-      const dy = y - hipY;
-      y = hipY + z * LAP_DRAPE;
-      z = -dy;
-      [ny, nz] = [nz, -ny];
+      const down = hipY - p.y;
+      p.y = hipY + p.z * LAP_DRAPE;
+      p.z = down;
+      swing(n, -Math.PI / 2);
     }
-    went.push({ piece: body, at: body.add([x, y - hipY, z], [nx, ny, nz], c) });
+    corners.push({ p, n, arm });
   }
-  // (A triangle's three corners always move together.)
-  for (let i = 0; i < index.count; i++) {
-    const { piece, at } = went[index.getX(i)];
-    piece.index.push(at);
+  const pieces = [new Piece(), new Piece(), new Piece()];
+  for (let i = 0; i < index.count; i += 3) {
+    const three = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    // (A triangle across the shoulder goes with the arm only if most of it does.)
+    const arms = three.map((v) => corners[v].arm).filter(Boolean), which = arms.length > 1 ? arms[0] : 0;
+    for (const v of three) {
+      const { p, n } = corners[v], from = which ? shoulders[which - 1] : new THREE.Vector3(0, hipY, 0);
+      pieces[which].add(v, p.clone().sub(from).multiplyScalar(size), n, [colour.getX(v), colour.getY(v), colour.getZ(v)]);
+    }
   }
-  look.dispose();
-  return { body: body.finish(), arms: [arms[0].finish(), arms[1].finish()], shoulders };
+  for (const s of shoulders) s.setY(s.y - hipY).multiplyScalar(size);
+  return { body: pieces[0].finish(), arms: [pieces[1].finish(), pieces[2].finish()], shoulders };
 }
 
 /** Part of a person, gathered corner by corner. */
 class Piece {
-  readonly index: number[] = [];
+  private readonly index: number[] = [];
   private readonly corners: number[] = [];
   private readonly normals: number[] = [];
   private readonly colours: number[] = [];
+  /** Each corner's number here, by its number in the whole person. */
+  private readonly numbers = new Map<number, number>();
 
-  /** Adds a corner and gives its number. */
-  add(corner: number[], normal: number[], colour: number[]): number {
-    this.corners.push(...corner);
-    this.normals.push(...normal);
-    this.colours.push(...colour);
-    return this.corners.length / 3 - 1;
+  /** Adds the next corner of a triangle, the whole person's number `id`. */
+  add(id: number, corner: THREE.Vector3, normal: THREE.Vector3, colour: number[]): void {
+    let at = this.numbers.get(id);
+    if (at === undefined) {
+      at = this.corners.length / 3;
+      this.numbers.set(id, at);
+      this.corners.push(corner.x, corner.y, corner.z);
+      this.normals.push(normal.x, normal.y, normal.z);
+      this.colours.push(...colour);
+    }
+    this.index.push(at);
   }
 
   finish(): THREE.BufferGeometry {
@@ -139,8 +146,8 @@ class Rider {
   readonly group = new THREE.Group();
   readonly arms: [THREE.Mesh, THREE.Mesh];
 
-  constructor(spec: PersonSpec, material: THREE.Material) {
-    const seated = seatedPerson(spec);
+  constructor(person: Person, material: THREE.Material, reach: number, inward: number) {
+    const seated = seatedPerson(person, reach, inward);
     this.group.add(new THREE.Mesh(seated.body, material));
     this.arms = seated.arms.map((arm, i) => {
       const mesh = new THREE.Mesh(arm, material);
@@ -150,10 +157,10 @@ class Rider {
     }) as [THREE.Mesh, THREE.Mesh];
   }
 
-  /** Arms forward `reach` (radians from hanging down), in by `inward`, the left raised by `swing` and the right lowered. */
-  pose(reach: number, inward: number, swing: number): void {
-    this.arms[0].rotation.set(-reach - swing, 0, -inward);
-    this.arms[1].rotation.set(-reach + swing, 0, inward);
+  /** Raises the left arm by `swing` (radians) and lowers the right. */
+  steer(swing: number): void {
+    this.arms[0].rotation.x = -swing;
+    this.arms[1].rotation.x = swing;
   }
 
   dispose(): void {
@@ -178,15 +185,15 @@ export function leanOutOf(steer: number, speed: number): number {
 /** The driver, the wheel and a passenger, as one group to hang on the car's body. */
 export class Riders {
   readonly group = new THREE.Group();
-  private readonly driver: Rider;
+  /** (Sat down when you first get in; a plain figure's swapped for them once the people have downloaded.) */
+  private driver: Rider | null = null;
+  private driving: Person | null = null;
   private passenger: Rider | null = null;
   private passengerLook = -1;
   private readonly wheel = new THREE.Group();
   private readonly spinner = new THREE.Group();
   private seats: Seats | null = null;
   private lean = 0;
-  /** The walkers' looks, for passengers (grown-ups only: every sixth is a child). */
-  private readonly looks = peopleSpecs().filter((_, i) => i % 6 !== 5);
 
   /** The people's own soft finish (the wheel keeps the car's). */
   private readonly people = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -194,8 +201,7 @@ export class Riders {
   constructor(material: THREE.Material) {
     this.group.name = 'drive-riders';
     peopleFinish(this.people);
-    this.driver = new Rider({ ...DRIVER }, this.people);
-    this.group.add(this.driver.group, this.wheel);
+    this.group.add(this.wheel);
     for (const part of steeringWheel()) this.spinner.add(new THREE.Mesh(part, material));
     const column = painted(new THREE.CylinderGeometry(0.03, 0.03, 0.3, 6).rotateX(Math.PI / 2).translate(0, 0, 0.16), WHEEL_COLOUR);
     this.wheel.add(this.spinner, new THREE.Mesh(column, material));
@@ -208,24 +214,23 @@ export class Riders {
     this.seats = seats;
     this.group.visible = !!seats;
     if (!seats) return;
-    this.driver.group.position.set(...seats.driver);
-    this.driver.group.scale.setScalar(seats.size);
+    this.placeDriver(seats);
     this.wheel.position.set(...seats.wheel);
     this.placePassenger();
   }
 
   /**
-   * Who's riding with you: one of the walkers' looks (any whole number picks one), or nobody.
+   * Who's riding with you: one of the grown-ups about town (any whole number picks one), or nobody.
    * A new number is a new passenger.
    */
   carry(look: number | null): void {
-    const which = look === null ? -1 : ((look % this.looks.length) + this.looks.length) % this.looks.length;
+    const people = townspeople().filter((p) => p.height > CHILD);
+    const which = look === null ? -1 : ((look % people.length) + people.length) % people.length;
     if (which === this.passengerLook) return;
     this.passengerLook = which;
     if (this.passenger) { this.group.remove(this.passenger.group); this.passenger.dispose(); this.passenger = null; }
     if (which >= 0) {
-      this.passenger = new Rider({ ...this.looks[which], height: 1 }, this.people);
-      this.passenger.pose(LAP, 0.1, 0);
+      this.passenger = new Rider(people[which], this.people, LAP, 0.1);
       this.group.add(this.passenger.group);
       this.placePassenger();
     }
@@ -233,10 +238,11 @@ export class Riders {
 
   /** Turns the wheel and the driver's arms with the steering, and leans everyone out of the corner. */
   update(steer: number, speed: number, dt: number): void {
+    if (this.seats && this.driving !== driverOfYours()) this.placeDriver(this.seats);
     this.spinner.rotation.z = steer * WHEEL_TURN;
-    this.driver.pose(REACH, HANDS_IN, steer * ARM_SWING);
+    this.driver?.steer(steer * ARM_SWING);
     this.lean += (leanOutOf(steer, speed) - this.lean) * (1 - Math.exp(-LEAN_EASE * dt));
-    this.driver.group.rotation.z = this.lean;
+    if (this.driver) this.driver.group.rotation.z = this.lean;
     if (this.passenger) this.passenger.group.rotation.z = this.lean * 1.3;
   }
 
@@ -244,6 +250,17 @@ export class Riders {
   settle(): void {
     this.lean = 0;
     this.update(0, 0, 0);
+  }
+
+  private placeDriver(seats: Seats): void {
+    const who = driverOfYours();
+    if (!this.driver || this.driving !== who) {
+      if (this.driver) { this.group.remove(this.driver.group); this.driver.dispose(); }
+      this.driving = who;
+      this.group.add((this.driver = new Rider(who, this.people, REACH, HANDS_IN)).group);
+    }
+    this.driver.group.position.set(...seats.driver);
+    this.driver.group.scale.setScalar(seats.size);
   }
 
   private placePassenger(): void {

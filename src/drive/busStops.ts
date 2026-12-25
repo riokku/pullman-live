@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildPeople, peopleFinish } from '../peopleKit';
+import { dressed, peopleFinish, townspeople, type Person } from '../peopleKit';
 import { RibbonBuilder } from '../ribbons';
 import type { Terrain } from '../terrain';
 import type { BusRoute, RunStop } from './busRun';
@@ -15,8 +15,9 @@ export class BusStopMarks {
   readonly group = new THREE.Group();
   private readonly beam: THREE.Mesh;
   private readonly people: THREE.Mesh[];
+  private brought: Person | null = null;
 
-  constructor(route: BusRoute, private readonly terrain: Terrain) {
+  constructor(route: BusRoute, private readonly terrain: Terrain, private readonly footing: (x: number, z: number) => number) {
     this.group.name = 'bus-run';
     const ribbon = new RibbonBuilder(terrain);
     // As high over the ground as the live map's route lines, so the road never shows through.
@@ -33,13 +34,16 @@ export class BusStopMarks {
     this.beam.renderOrder = 2;
     const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
     peopleFinish(paint);
-    this.people = buildPeople(MOST_WAITING).map((shape) => new THREE.Mesh(shape, paint));
+    this.people = Array.from({ length: MOST_WAITING }, () => new THREE.Mesh(undefined, paint));
     this.group.add(line, this.beam, ...this.people);
   }
 
   /** Marks `stop` as the next one, with `waiting` people at it (nothing at all without a stop). */
   show(stop: RunStop | null, waiting: number): void {
     this.beam.visible = !!stop;
+    // (Plain figures, until the townspeople have downloaded.)
+    const looks = townspeople();
+    if (this.brought !== looks[0]) { this.brought = looks[0]; this.people.forEach((someone, i) => { someone.geometry = dressed(looks[i % looks.length]); }); }
     this.people.forEach((person, i) => { person.visible = !!stop && i < waiting; });
     if (!stop) return;
     this.beam.position.set(stop.x, this.terrain.heightAt(stop.x, stop.z), stop.z);
@@ -48,7 +52,7 @@ export class BusStopMarks {
     this.people.forEach((person, i) => {
       const along = (i - (waiting - 1) / 2) * APART;
       const x = stop.waitX + alongX * along, z = stop.waitZ + alongZ * along;
-      person.position.set(x, this.terrain.heightAt(x, z), z);
+      person.position.set(x, this.footing(x, z), z);
       person.rotation.y = stop.heading + Math.PI / 2;
     });
   }
