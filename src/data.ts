@@ -1,4 +1,5 @@
 // Shapes of the data files built by the scripts in tools/.
+import type { MeasuredPart } from './measuredParts';
 
 /** Flat list of points: x0, z0, x1, z1, … in map meters. */
 export type FlatPoints = number[];
@@ -87,6 +88,24 @@ export interface MapBuilding {
   n?: string;
   c?: string;
   r?: string;
+  /** How it really looks, for the buildings that were measured. Never in the map data: `fixBuildings` adds it as the map loads. */
+  look?: BuildingLook;
+}
+
+/** How a measured building looks (decision 0260). Heights are metres above its floor: the average height of the ground at its corners. */
+export interface BuildingLook {
+  /** Its flat roof's colour, or its house's shingles. */
+  roof?: string;
+  /** Its walls' colour. */
+  wall?: string;
+  /** The height of its flat roof, where it's built by the shop kit. */
+  roofAt?: number;
+  /** The part of its outline the shop kit builds, if not all of it (as x, z, x, z…). */
+  core?: FlatPoints;
+  /** A sloping skirt of roof all round its flat one: its colour, its foot and top, and how far in it reaches. */
+  skirt?: { colour: string; foot: number; top: number; deep: number };
+  /** The parts drawn plainly to their measured shape: all of it if no `core` or `roofAt` is given. */
+  parts?: readonly MeasuredPart[];
 }
 
 /** What kind of sports field a pitch is (see tools/sportsFields.mjs). */

@@ -39,8 +39,8 @@ export interface OutbuildingSite {
 export const STORAGE_YARDS: readonly { outline: readonly Point[]; roofs: readonly string[] }[] = [
   // All white and pale grey roofs, as in photos of it.
   { outline: [[1405, -1565], [1470, -1565], [1470, -1460], [1405, -1460]], roofs: ['#eeede6', '#e2e4e2', '#f1eee4'] },
-  // White roofs and a few teal ones.
-  { outline: [[-1680, 2135], [-1530, 2135], [-1515, 2250], [-1530, 2300], [-1600, 2345], [-1680, 2345]], roofs: ['#eeede6', '#e2e4e2', '#f1eee4', '#4f7f78'] },
+  // White roofs, for the few that weren't measured (see buildingFixes.ts).
+  { outline: [[-1680, 2135], [-1530, 2135], [-1515, 2250], [-1530, 2300], [-1600, 2345], [-1680, 2345]], roofs: ['#eeede6', '#e2e4e2', '#f1eee4'] },
 ];
 
 /**
