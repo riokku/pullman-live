@@ -26,6 +26,7 @@ const SURFACES = {
   chalk: ['#f3f0e8', 0],
   courtBlue: ['#5577a8', 0],
   courtSlate: ['#5f86a0', 0],
+  turf: ['#6d8f45', 0],
   courtGreen: ['#8ba06c', 0],
   courtGrey: ['#c3beb2', 0],
   rubberTan: ['#c39b6c', 3],
