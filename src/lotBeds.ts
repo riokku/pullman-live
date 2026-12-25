@@ -71,7 +71,7 @@ export function plantBed(ring: FlatPoints, standing: readonly { x: number; z: nu
 }
 
 /** The bark beds' outlines in a place. */
-const barkBeds = (fix: SiteFix) => (fix.islands ?? []).filter((i) => i.top === 'bark').map((i) => i.p);
+const barkBeds = (fix: SiteFix) => (fix.islands ?? []).filter((i) => i.top === 'bark' && !i.street).map((i) => i.p);
 
 /** Every so many shrubs in the beds is an evergreen, by the survey's own mark for one. */
 const EVERGREEN_SHARE = 0.4;
