@@ -52,9 +52,11 @@ const NUDGES = [0, 3, -3, 6, -6, 9, -9];
  *
  * @param trunks tree trunks (the lidar survey's and the street trees)
  * @param doors the houses' front doors, each with its walk running straight out to the street
+ * @param driveways the stretches of the driveways traced from photos: no pole stands in one
  */
 export function streetLightPlaces(
   map: Pick<MapData, 'roads' | 'buildings'>, own?: OwnLamps, trunks: readonly { x: number; z: number }[] = [], doors: readonly FrontDoor[] = [],
+  driveways: readonly { x0: number; z0: number; x1: number; z1: number; width: number }[] = [],
 ): StreetLight[] {
   const others = stretchGrid(map.roads.map((r, owner) => ({
     p: r.p, half: r.w / 2 + (r.k === 'path' ? CLEARANCE.path : CURB_WIDTH + CLEARANCE.street), owner,
@@ -90,9 +92,11 @@ export function streetLightPlaces(
     if (distanceToSegment(x, z, s.x0, s.z0, s.x1, s.z1) >= s.half) return false;
     return (s.x0 - cx) * (x - cx) + (s.z0 - cz) * (z - cz) > 0;
   });
+  const ways = stretchGrid(driveways.map((d, owner) => ({ p: [d.x0, d.z0, d.x1, d.z1], half: d.width / 2 + CLEAR_OF_WALKS, owner })));
   const clear = (x: number, z: number, own: number, cx: number, cz: number): boolean => {
     if (others.at(x, z).some((s) => s.owner !== own && distanceToSegment(x, z, s.x0, s.z0, s.x1, s.z1) < s.half)) return false;
     if (nearTrunk(x, z) || onWalk(x, z, cx, cz)) return false;
+    if (ways.at(x, z).some((s) => distanceToSegment(x, z, s.x0, s.z0, s.x1, s.z1) < s.half)) return false;
     for (const o of outlines.at(x, z)) {
       if (x < o.minX || x > o.maxX || z < o.minZ || z > o.maxZ) continue;
       o.ring ??= footprint([...o.p]);
