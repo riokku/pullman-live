@@ -10,6 +10,8 @@
 - **The camera** looks along the street from behind, high and tilted, so no shop is ever in the way.
 - **Smoothness** comes first. Only things within 75 m are drawn (`nearby.ts`): from 2.2 million triangles to 0.5 million. Traffic, passers-by, birds and grass blades rest. Slow devices draw fewer dots until they keep up, and phones get at most 9 Rolys at once.
 
+- **The jump** (added after Chris played it: Space jumps, Shift dashes) clears a rolling Roly, and swings and dashes work in mid-air. K and the right mouse button also dash, because Windows offers its Sticky Keys setting after five quick taps of Shift, which a web page can't prevent.
+
 **Consequences.**
 
 - None of it is downloaded unless the link is opened, and leaving puts the map back as it was.

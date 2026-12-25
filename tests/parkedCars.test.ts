@@ -95,6 +95,8 @@ describe('parked cars', () => {
     expect(counts()).toEqual([1, 1, 0, 0, 0, 0, 1, 2]);
     parked.update(new THREE.Vector3(500, 5, 0));
     expect(counts()).toEqual([1, 0, 0, 0, 0, 0, 2, 1]);
+    // Marked as changing, so a fight leaves them whole: thinned, the next pick would run past their end.
+    for (const mesh of parked.group.children as THREE.InstancedMesh[]) expect(mesh.instanceMatrix.usage).toBe(THREE.DynamicDrawUsage);
   });
 
   it('have a far-off shape as long as the real one, in a few faces', () => {

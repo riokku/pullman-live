@@ -70,6 +70,20 @@ const LOTS: Record<string, readonly Row[]> = {
   'the lot between the river and Main Street': [
     [-84, 131.5, -46, 134.5, 0.9, -1], [-84, 143.5, -47, 146, 0.75, 1],
   ],
+  // South Grand Avenue, from downtown to Bishop Boulevard.
+  'shops lot north of Crestview Street': [
+    [-614.4, 911.8, -608.2, 944.8, 1, 0.4],
+    [-581.6, 948.8, -546.5, 949.3, -0.7, 1],
+    [-590.7, 962.5, -553.8, 962.5, 0.9, 1, 1.9],
+    [-590.7, 966.5, -553.8, 966.5, -0.9, 1, 1.9],
+    [-590, 982.5, -568.9, 982.5, 0.9, 1, 1.9],
+    [-590, 986.5, -568.9, 986.5, -0.9, 1, 1.9],
+    [-603.6, 964.5, -599.1, 987, 1, 0],
+  ],
+  'lots at South Grand and Bishop': [
+    [-374.1, 1754.5, -380.9, 1817.3, 1, -0.24, 4],
+    [-369.1, 1826.6, -352.3, 1828.8, 0.45, 1, 4],
+  ],
 };
 
 export const SLANTED_ROWS: readonly SlantedRow[] = Object.entries(LOTS).flatMap(([lot, rows]) =>

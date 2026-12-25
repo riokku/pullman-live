@@ -100,7 +100,7 @@ export class FightMode {
     this.board.hidden = true;
     this.board.innerHTML = '<div class="fight-hearts" role="img"></div><div class="fight-wave"></div><button type="button" class="drive-mute fight-mute"></button><button type="button" class="drive-stop fight-leave">Leave</button>';
     this.board.querySelector('.fight-leave')!.addEventListener('click', () => this.stop());
-    this.board.querySelector('.fight-mute')!.addEventListener('click', () => { this.sound.wake(); this.sound.toggle(); this.showBoard(); });
+    this.board.querySelector('.fight-mute')!.addEventListener('click', (e) => { this.sound.wake(); this.sound.toggle(); this.showBoard(); if ((e as MouseEvent).detail) (e.currentTarget as HTMLElement).blur(); });
     this.words = document.createElement('div');
     this.words.className = 'fight-words';
     this.words.setAttribute('aria-hidden', 'true');
@@ -143,7 +143,7 @@ export class FightMode {
     this.zoom = 1;
     this.lead.set(0, 0, 0);
     this.sway.at.set(0, 0, 0);
-    this.say('Main Street', this.place.phone ? 'Left thumb to run · Bonk · Dash' : 'W A S D to run · click or J to bonk · Space to dash', 3.4);
+    this.say('Main Street', this.place.phone ? 'Left thumb to run · Bonk · Jump · Dash' : 'W A S D to run · click or J to bonk · Space to jump · Shift to dash', 3.4);
     this.showBoard();
     this.draw(0);
     this.aimCamera(1);
@@ -223,7 +223,7 @@ export class FightMode {
     const held = this.controls.read(), yaw = this.yaw, mouse = this.controls.mouse;
     // Up the screen is the way the camera looks.
     const moveX = -Math.sin(yaw) * held.y - Math.cos(yaw) * held.x, moveZ = -Math.cos(yaw) * held.y + Math.sin(yaw) * held.x;
-    return { moveX, moveZ, aim: mouse && !this.place.phone ? this.pointedAt(mouse.x, mouse.y) : null, attack: held.attack, dash: held.dash };
+    return { moveX, moveZ, aim: mouse && !this.place.phone ? this.pointedAt(mouse.x, mouse.y) : null, attack: held.attack, dash: held.dash, jump: held.jump };
   }
 
   /** Which way the camera looks along the ground. */
@@ -243,8 +243,10 @@ export class FightMode {
     const { effects, sound, fight } = this, h = fight.hero, ground = this.place.ground;
     switch (e.kind) {
       case 'swing': sound.swish(e.swing === 2); if (e.swing === 2) { effects.ring(h.x, h.z, SWINGS[2].reach + 0.4); effects.dust(h.x, h.z, 1, 8); } break;
-      case 'dash': sound.dash(); effects.dust(e.x, e.z, 0.7, 7); break;
-      case 'dodged': this.word('Whoosh!', h.x, 2.2, h.z, 'small'); h.safe = Math.max(h.safe, 0.12); break;
+      case 'dash': sound.dash(); if (h.y === 0) effects.dust(e.x, e.z, 0.7, 7); break;
+      case 'jump': sound.jump(); effects.dust(e.x, e.z, 0.55, 5); break;
+      case 'touchdown': sound.touchdown(); effects.dust(e.x, e.z, 0.6, 7); break;
+      case 'dodged': if (e.over) { this.word('Hup!', h.x, 2.4 + h.y, h.z, 'small'); break; } this.word('Whoosh!', h.x, 2.2 + h.y, h.z, 'small'); h.safe = Math.max(h.safe, 0.12); break;
       case 'hit': {
         const f = e.foe, y = ground(f.x, f.z) + f.y + 0.75, x = mix(h.x, f.x, 0.95), z = mix(h.z, f.z, 0.95);
         effects.star(x, y + 0.35, z, e.returned ? 1.9 : e.heavy ? 1.3 : 0.85);
@@ -287,7 +289,7 @@ export class FightMode {
         this.cook.rig.flash.value = 0.8;
         this.still = STILL.hurt;
         this.shake = 0.9;
-        effects.star(h.x, ground(h.x, h.z) + 1.7, h.z, 1.1);
+        effects.star(h.x, ground(h.x, h.z) + 1.7 + h.y, h.z, 1.1);
         sound.hurt();
         this.word('Oof!', h.x, 2.3, h.z);
         this.board.classList.remove('is-hurt');
@@ -359,7 +361,7 @@ export class FightMode {
     let low = Infinity;
     for (const foot of [rig.bone.footL, rig.bone.footR]) for (const z of [-0.06, 0.17]) low = Math.min(low, this.a.set(0, -0.1, z).applyMatrix4(foot.matrixWorld).y);
     if (h.act === 'down' && h.t > 0.2) low = Math.min(low, this.a.set(0, -0.12, -0.05).applyMatrix4(rig.bone.hips.matrixWorld).y);
-    const hop = h.act === 'cheer' ? 0.14 * Math.abs(Math.sin(this.time * 6)) : h.act === 'dash' ? 0.03 : 0;
+    const hop = h.y > 0 ? h.y : h.act === 'cheer' ? 0.14 * Math.abs(Math.sin(this.time * 6)) : h.act === 'dash' ? 0.03 : 0;
     rig.group.position.y += y - low + hop;
     rig.group.updateMatrixWorld(true);
     if (h.act === 'swing' && h.t > SWINGS[h.swing].lands * 0.6 && h.t < SWINGS[h.swing].until + 0.05) {
@@ -381,7 +383,9 @@ export class FightMode {
       }
     }
     s.at.copy(chest);
-    return { hair: [s.x, 0, s.z], skirt: [-s.x * 0.9, 0, s.z * 0.5], pack: [s.x * 0.25, 0, s.z * 0.25] };
+    // Falling lifts them, too.
+    const lift = clamp(-h.vy * 0.05, -0.15, 0.5);
+    return { hair: [s.x + lift * 0.6, 0, s.z], skirt: [-s.x * 0.9 - lift, 0, s.z * 0.5], pack: [s.x * 0.25, 0, s.z * 0.25] };
   }
 
   private draw(dt: number): void {
@@ -391,13 +395,13 @@ export class FightMode {
     flash.value = Math.max(0, flash.value - dt * 9);
     // Blinking while nothing can touch you after a knock.
     this.cook.rig.group.visible = !(h.safe > 0.15 && h.act !== 'dash' && h.act !== 'down' && h.act !== 'hurt' && Math.sin(time * 34) > 0.35);
-    this.shadow(this.cook.shade, h.x, h.z, 0.95, 0);
+    this.shadow(this.cook.shade, h.x, h.z, 0.95, h.y);
     const towel = towelShown(h);
     this.towel.visible = towel > 0.01;
-    this.towel.position.set(h.x, ground(h.x, h.z) + 0.06, h.z);
+    this.towel.position.set(h.x, ground(h.x, h.z) + 0.06 + h.y, h.z);
     this.towel.rotation.y = h.heading;
     this.towel.scale.set(towel, 1, towel);
-    if (h.act === 'dash' && dt > 0) effects.dust(h.x - Math.sin(h.heading) * 0.4, h.z - Math.cos(h.heading) * 0.4, 0.4, 2);
+    if (h.act === 'dash' && h.y === 0 && dt > 0) effects.dust(h.x - Math.sin(h.heading) * 0.4, h.z - Math.cos(h.heading) * 0.4, 0.4, 2);
 
     const here = new Set<number>();
     let stars = 0;
