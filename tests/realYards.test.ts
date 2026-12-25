@@ -9,6 +9,7 @@ import { garageDoorPlaces, garageSpan } from '../src/garageDoors';
 import { distanceToRing, frontDoor, houseSlots, pointInRing, streetFinder } from '../src/houseKit';
 import { distanceToSegment } from '../src/lines';
 import { REAL_YARDS, bedShrubs, bushesOffPaving, doorTraced, joinRealWalks, middle, plantsOffDriveways, realDriveways, wallOrDoorAt, withRealPools, yardTraced } from '../src/realYards';
+import { SITE_FIXES } from '../src/siteFixes';
 import { bulbPlaces } from '../src/turningCircles';
 
 const read = (file: string) => JSON.parse(readFileSync(new URL(`../public/data/${file}`, import.meta.url), 'utf8'));
@@ -22,6 +23,7 @@ const houses = map.buildings.flatMap((b) => {
 });
 const rings = map.buildings.map((b) => footprint(b.p)).filter((r) => r.length > 2);
 const traced = yardTraced(REAL_YARDS);
+map.turns = [...map.turns, ...SITE_FIXES.flatMap((f) => f.turns ?? []).flat()];
 const bulbs = bulbPlaces(map, streetSides(map));
 const real = realDriveways(REAL_YARDS, map.buildings, map.roads, bulbs);
 const wallOrDoor = wallOrDoorAt(map.buildings, REAL_YARDS, map.roads);

@@ -6,9 +6,9 @@ Decision 0253 traced Sunnyside Hill's yards as far south as 1,100 m below the mi
 
 ## Decision
 
-- **Traced the same way.** `src/yards/sunnysideSouth.ts` adds 460 driveways and parking strips, 37 front walks, 61 lots, pads and bare yards, 11 hedges and two swimming pools, from that line to the hill's southern edge, including the farms along South Grand Avenue, Cole Valley Road and Harms Road. The photos were only looked at; none is in the project.
+- **Traced the same way.** `src/yards/sunnysideSouth.ts` adds 460 driveways and parking strips, 37 front walks, 60 lots, pads and bare yards, 11 hedges and two swimming pools, from that line to the hill's southern edge, including the farms along South Grand Avenue, Cole Valley Road and Harms Road. The photos were only looked at; none is in the project.
 - **Driveways reach our streets.** Our streets are often narrower than the real ones, so driveways that stopped short were carried on to them.
-- **Corral Court has its turning circle.** Our street stops before it, so the circle is drawn as paving.
+- **Corral Court has its turning circle.** OpenStreetMap doesn't mark it, so `src/sites/corral-court.ts` does, through a new `turns` list in the hand-made site fixes. It's drawn like every other round street end.
 - **No tree moves into a wall or a doorway.** A tree or bush on a traced driveway moves to the nearer side unless a wall or front door is there; then it takes the other side, or stands right at the driveway's edge. A test checks every one that moves.
 - **Two doors have their steps back.** Decision 0253 cost two high doors their steps: one to a moved tree, one to a walk traced too close to the wall.
 
@@ -23,5 +23,4 @@ Our map was put beside Esri's aerial photo, block by block at full size. The ste
 - In the mobile home park only the parking strips clearly seen in the photo (about 25) are drawn; the other homes have none.
 - Shops and offices on South Grand Avenue aren't traced.
 - Ten high doors here still stand on a block without steps, as before.
-- On Corral Court our street's curbs run a little way into the circle.
 - Buildings missing from OpenStreetMap, such as new houses and a few garages, have no yards.
