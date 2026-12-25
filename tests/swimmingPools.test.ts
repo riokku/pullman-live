@@ -17,6 +17,7 @@ import {
   setPoolSeason,
   waterGeometry,
 } from '../src/swimmingPools';
+import { withRealPools } from '../src/realYards';
 
 const map = JSON.parse(readFileSync(new URL('../public/data/map.json', import.meta.url), 'utf8')) as MapData;
 
@@ -67,6 +68,20 @@ describe('the deck', () => {
     expect(onDeck(100, 50)).toBe(true);
     expect(onDeck(110 + DECK - 0.1, 55 + DECK - 0.1)).toBe(true);
     expect(onDeck(110 + DECK + 0.5, 50)).toBe(false);
+    // A bush rooted on the grass whose leaves would reach over the deck counts too.
+    expect(onDeck(110 + DECK + 0.5, 50, 1)).toBe(true);
+    expect(onDeck(110 + DECK + 1.5, 50, 1)).toBe(false);
+  });
+});
+
+describe('the pools traced from photos', () => {
+  it('have the surveyed bushes beside them taken out, not left growing over the deck', () => {
+    const traced = poolsOf({ pools: withRealPools() }, () => 0);
+    const { bushes } = JSON.parse(readFileSync(new URL('../public/data/bushes.json', import.meta.url), 'utf8')) as { bushes: number[] };
+    const reaching: string[] = [];
+    for (let i = 0; i < bushes.length; i += 5) if (poolTest(traced)(bushes[i], bushes[i + 1], bushes[i + 3])) reaching.push(`${bushes[i]},${bushes[i + 1]}`);
+    expect(reaching).toContain('-250.5,995.5');
+    expect(reaching).toContain('-254.5,995.5');
   });
 });
 
