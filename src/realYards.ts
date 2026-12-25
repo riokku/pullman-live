@@ -13,6 +13,7 @@ import { densify } from './ribbons';
 import type { Terrain } from './terrain';
 import { COLLEGE_HILL } from './yards/collegeHill';
 import { MILITARY_HILL } from './yards/militaryHill';
+import { MILITARY_HILL_WEST } from './yards/militaryHillWest';
 import { PIONEER_HILL } from './yards/pioneerHill';
 
 /**
@@ -51,7 +52,7 @@ export interface RealYards {
   pools?: readonly FlatPoints[];
 }
 
-export const REAL_YARDS: readonly RealYards[] = [PIONEER_HILL, MILITARY_HILL, COLLEGE_HILL];
+export const REAL_YARDS: readonly RealYards[] = [PIONEER_HILL, MILITARY_HILL, MILITARY_HILL_WEST, COLLEGE_HILL];
 
 /** The map's swimming pools, and those traced from the photos. */
 export function withRealPools(mapped: readonly MapPool[] = [], yards = REAL_YARDS): MapPool[] {
