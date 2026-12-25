@@ -17,13 +17,13 @@ from slope_kit import *
 
 place(-1368.34, -1997.77, 65.33)
 MATS = {
-    'brick': ('brick', rgb(186, 106, 82)),
-    'basket': ('brick', rgb(146, 78, 64)),
-    'block': ('brick', rgb(150, 112, 84)),
+    'brick': ('brick', rgb(178, 122, 106)),
+    'basket': ('brick', rgb(140, 92, 82)),
+    'block': ('brick', rgb(156, 128, 108)),
     'tile': ('slate', rgb(34, 138, 222)),
     'band': ('trim', rgb(40, 140, 224)),
-    'metal': ('siding', rgb(44, 92, 132)),
-    'metal2': ('siding', rgb(34, 74, 110)),
+    'metal': ('siding', rgb(78, 128, 164)),
+    'metal2': ('siding', rgb(62, 104, 138)),
     'roof': ('siding', rgb(150, 164, 170)),
     'seam': ('siding', rgb(120, 134, 142)),
     'fascia': ('trim', rgb(104, 128, 140)),
@@ -229,7 +229,7 @@ def gym_wall(p, q, strips, squares=(1.95, 5.65), doors=(), step=None):
 L = G1 - G0
 gym_wall(at(G0, GS), at(G1, GS), [L - 16.55, L - 11.0, L - 5.45], doors=[(L - 3.1, L - 1.1)], step=L - 17.45)
 gs = gym_wall(at(G1, GS), at(G1, GN), [4.55 + 4.9 * k for k in range(5)])
-for k, c in enumerate('KAMIAK'): text(gs, 1.75, 0.09, 6.75 - 0.92 * k, c, 0.62, 'letters', weight=0.004)
+for k, c in enumerate('KAMIAK'): text(gs, 1.75, 0.09, 7.25 - 0.92 * k, c, 0.62, 'letters', weight=0.004)
 gym_wall(at(G1, GN), at(G0, GN), [4.6, 11.1, 17.6], doors=[(7.0, 9.0)])
 sd = side(at(G0, GN), at(G0, GS))
 slope_wall(sd, [(BLOCK + 1.0, 'block'), (99, 'pale')], gym_high, over=0.4)
@@ -424,5 +424,14 @@ for ring, posts in (([(-1370, -2017.3), (-1364.0, -2017.3), (-1364.0, -2014.4), 
                     ([(-1393.2, -2018.9), (-1385.7, -2018.9), (-1385.7, -2014.4), (-1393.2, -2014.4)], ((-1392.6, -2014.9),))):
     roof([at(*p) for p in ring], lambda x, y: up(69.45), 0.4, mat='flat')
     for p in posts: tube(at(*p), 0.12, ground(*at(*p)) - 0.2, up(69.05), 'fascia', n=8, top=False)
+
+# ---- The bike racks by the gym, and the bench ----
+for x, z in ((-1364.4, -2017.9), (-1360, -2017.7), (-1355.2, -2017.5)):
+    p = at(x, z + 1.6)
+    g = ground(*p)
+    sd = Side(p, p + Vector((3.0, 0)))
+    for k in range(6):
+        box(sd, k * 0.52, k * 0.52 + 0.06, -0.03, 0.03, g - 0.1, g + 0.9, 'silver', skip='TB')
+        if k < 5: box(sd, k * 0.52, k * 0.52 + 0.58, -0.03, 0.03, g + 0.84 if k % 2 else g + 0.12, g + 0.9 if k % 2 else g + 0.18, 'silver', skip='BLR')
 
 finish('kamiak_elementary', MATS, __file__, high=9.0, floor=0.0)
