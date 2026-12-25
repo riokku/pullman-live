@@ -4,7 +4,7 @@ import { BridgeDecks, bridgeLayout, bridgeSpans } from '../src/bridges';
 import type { MapArea, MapBuilding, MapData, MapRoad } from '../src/data';
 import { insideRing, spaceLines } from '../src/parkingLots';
 import type { Terrain } from '../src/terrain';
-import { addSiteFixes, buildSiteFixes, bushesOffSpaces, dropFalseTrees, folded, ISLAND_CURB_HEIGHT, markEvergreens, plantedIslands, SITE_FIXES, siteAisles, siteIslands, type SiteFix, treesOffNewRoofs, treesOntoIslands } from '../src/siteFixes';
+import { addSiteFixes, buildSiteFixes, bushesOffSpaces, dropFalseTrees, folded, ISLAND_CURB_HEIGHT, markEvergreens, offConcrete, plantedIslands, SITE_FIXES, siteAisles, siteIslands, type SiteFix, treesOffNewRoofs, treesOntoIslands } from '../src/siteFixes';
 
 const rectangle = (x0: number, z0: number, x1: number, z1: number) => [x0, z0, x1, z0, x1, z1, x0, z1];
 
@@ -234,6 +234,16 @@ describe('planted strips between the rows', () => {
     const trees = [30, 15, 8, 3, 0, 33, 15, 8, 3, 0];
     markEvergreens(trees, [{ name: 'firs', evergreens: [[30.4, 14.8]] }]);
     expect(trees).toEqual([30, 15, 8, 3, 1, 33, 15, 8, 3, 0]);
+    markEvergreens(trees, [{ name: 'spruces', spruces: [[33, 15]] }]);
+    expect(trees).toEqual([30, 15, 8, 3, 1, 33, 15, 8, 3, 2]);
+  });
+
+  it('leave a drive bare of asphalt where its lot is all concrete, and nowhere else', () => {
+    const lot = rectangle(9.5, -5, 20.5, 5);
+    expect(offConcrete([0, 0, 30, 0], [])).toEqual([[0, 0, 30, 0]]);
+    expect(offConcrete([0, 20, 30, 20], [lot])).toEqual([[0, 20, 30, 20]]);
+    const [before, after, ...more] = offConcrete([0, 0, 15, 0, 30, 0], [lot]);
+    expect([before[0], before.at(-2), after[0], after.at(-2), more.length]).toEqual([0, 9, 21, 30, 0]);
   });
 
   it('are sorted out quickly, for all the trees in a town', () => {
