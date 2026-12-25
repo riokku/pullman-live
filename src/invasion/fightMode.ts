@@ -204,7 +204,7 @@ export class FightMode {
     this.board.hidden = this.controls.pad.hidden = this.moves.hidden = this.banner.hidden = true;
     for (const body of Object.values(this.heroes)) { body.pose = {}; body.rig.group.visible = body.shade.visible = true; body.rig.flash.value = 0; }
     const tall = this.place.camera.aspect < 1;
-    this.view.reset(this.along + Math.PI, 0.1, tall ? 5.4 : 4.6);
+    this.view.reset(this.along + Math.PI, 0.1, tall ? 6.4 : 4.6);
     this.showLineUp(0);
     this.aimCamera(Infinity);
     this.picker.open();
@@ -212,9 +212,9 @@ export class FightMode {
 
   /** The heroes breathing, and whoever's being looked at doing a little dance. */
   private showLineUp(dt: number): void {
-    const h = this.fight.hero, facing = this.along, ways = { cook: 1, farmer: -1 };
+    const h = this.fight.hero, facing = this.along, ways = { cook: -1, farmer: 1 }, apart = this.place.camera.aspect < 1 ? 0.68 : 0.85;
     for (const kind of Object.keys(this.heroes) as HeroKind[]) {
-      const body = this.heroes[kind], over = this.picker.over === kind, as: Hero = { ...h, kind, act: over ? 'cheer' : 'free', vx: 0, vz: 0, y: 0, vy: 0, landed: 9 }, x = h.x + Math.cos(facing) * 0.85 * ways[kind], z = h.z - Math.sin(facing) * 0.85 * ways[kind];
+      const body = this.heroes[kind], over = this.picker.over === kind, as: Hero = { ...h, kind, act: over ? 'cheer' : 'free', vx: 0, vz: 0, y: 0, vy: 0, landed: 9 }, x = h.x + Math.cos(facing) * apart * ways[kind], z = h.z - Math.sin(facing) * apart * ways[kind];
       const { pose, quick } = this.poseOf(as, 0);
       body.pose = dt ? blend(body.pose, pose, 1 - Math.exp(-dt * quick)) : pose;
       body.rig.pose(body.pose);
@@ -413,7 +413,7 @@ export class FightMode {
       case 'dash': sound.dash(); if (h.y === 0) { effects.dust(e.x, e.z, h.kind === 'farmer' ? 1.1 : 0.7, 7); if (h.kind === 'farmer') effects.spray('straw', e.x, ground(e.x, e.z) + 0.7, e.z, 8, 2.5); } break;
       case 'jump': sound.jump(); effects.dust(e.x, e.z, 0.55, 5); break;
       case 'touchdown': if (h.kind === 'farmer') { sound.thud(); effects.dust(e.x, e.z, 1, 10); effects.ring(e.x, e.z, THUMP.r); this.shake = Math.max(this.shake, 0.3); } else { sound.touchdown(); effects.dust(e.x, e.z, 0.6, 7); } break;
-      case 'slam': sound.slam(); this.shake = 1; this.still = Math.max(this.still, STILL.heavy); effects.star(e.x, ground(e.x, e.z) + 0.3, e.z, 1.8); effects.dust(e.x, e.z, 1.5, 16, '#e9d3ab'); effects.spray('stone', e.x, ground(e.x, e.z) + 0.1, e.z, this.place.phone ? 14 : 26, 6.5); effects.spray('straw', e.x, ground(e.x, e.z) + 0.3, e.z, 22, 6); this.word('Whomp!', e.x, 2, e.z, 'big'); break;
+      case 'slam': sound.slam(); this.shake = 1; this.still = Math.max(this.still, STILL.heavy); effects.dust(e.x, e.z, 1.5, 16, '#e9d3ab'); effects.spray('stone', e.x, ground(e.x, e.z) + 0.1, e.z, this.place.phone ? 14 : 26, 6.5); effects.spray('straw', e.x, ground(e.x, e.z) + 0.3, e.z, 22, 6); this.word('Whomp!', e.x, 2, e.z, 'big'); break;
       case 'whirl': sound.whirl(); effects.dust(e.x, e.z, 1.2, 12, '#ead2a0'); this.word('Yeehaw!', h.x, 2.5, h.z); break;
       case 'whirl-burst': { const y = ground(e.x, e.z) + 1.6; sound.whirlBurst(); effects.ring(e.x, e.z, 4); effects.spray('straw', e.x, y, e.z, this.place.phone ? 50 : 90, 9); effects.dust(e.x, e.z, 2, 16, '#ead2a0'); this.shake = Math.max(this.shake, 0.7); if (e.caught > 2) this.word(`${e.caught} up in the air!`, e.x, 3, e.z, 'big'); break; }
       case 'barge': sound.barge(); this.shake = Math.max(this.shake, 0.35); break;
@@ -581,8 +581,9 @@ export class FightMode {
     }
     // (The bale leaves a trail while it's whirled round or brought down, too.)
     if (farmer && ((h.act === 'swing' && h.t > HEROES.farmer.swings[h.swing].lands * 0.5 && h.t < HEROES.farmer.swings[h.swing].until + 0.05) || (h.act === 'special' && h.t > 0.3 && h.t < RIPPLE.lands + 0.03) || (h.act === 'area' && h.t < WHIRL.releases + 0.05))) {
-      const bale = rig.bone.bale.matrixWorld;
-      this.effects.swoosh.add(this.a.set(0, 0.09, 0.3).applyMatrix4(bale), this.b.set(0, -0.08, -0.26).applyMatrix4(bale), this.time);
+      // (As wide as the bale: along the pole in a sweep, across it coming down.)
+      const bale = rig.bone.bale.matrixWorld, down = h.act === 'special' || h.swing === 2 && h.act === 'swing';
+      this.effects.swoosh.add(this.a.set(down ? 0.17 : 0, 0.09, down ? 0.1 : 0.3).applyMatrix4(bale), this.b.set(down ? -0.17 : 0, -0.08, down ? 0.1 : -0.26).applyMatrix4(bale), this.time);
     } else if (!farmer && h.act === 'swing' && h.t > HEROES[h.kind].swings[h.swing].lands * 0.6 && h.t < HEROES[h.kind].swings[h.swing].until + 0.05) {
       const tool = rig.bone.tool.matrixWorld;
       this.effects.swoosh.add(this.a.set(0, 0.27, 0.95).applyMatrix4(tool), this.b.set(0, 0.16, 0.45).applyMatrix4(tool), this.time);

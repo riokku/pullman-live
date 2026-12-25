@@ -6,7 +6,7 @@ export const ROLY = { hearts: 3, r: 0.55, walk: 2.5, windup: 0.85, locks: 0.55, 
 /** How far a roll goes: as long as its mark on the street. */
 export const ROLL_LENGTH = ROLY.roll * ROLY.rollFor;
 /** Snap, a pea pod. It keeps its distance and spits `peas` at you, `apart` seconds between them, each a little to one side of the last. */
-export const SNAP = { hearts: 2, r: 0.5, walk: 2.3, windup: 0.9, locks: 0.62, from: 3.2, near: 11.5, peas: 3, apart: 0.12, fan: 0.13, spit: 0.45 } as const;
+export const SNAP = { hearts: 2, r: 0.5, walk: 2.3, windup: 0.9, locks: 0.62, from: 3.2, near: 11.5, peas: 3, apart: 0.15, fan: 0.13, spit: 0.45 } as const;
 /** A pea in the air: `home` is how fast it goes once you've batted it back. */
 export const PEA = { speed: 10, home: 19, reach: 13, r: 0.24, damage: 2 } as const;
 /** Drift, a thistle. It hangs `floats` metres up, out of the ladle's reach, then dives where you stood at `locks`, lands with a bump `bump` metres wide, and is stuck by the nose. */

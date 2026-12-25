@@ -158,7 +158,7 @@ export class WhirlPicture {
   }
 
   /** How wide it is, `u` of the way up. */
-  static wide(u: number): number { return 0.38 + 1.75 * u ** 1.35; }
+  static wide(u: number): number { return 0.42 + 0.35 * sin(u * 2.6) + 1.05 * u ** 2.2; }
 
   update(w: { x: number; z: number; t: number } | null): void {
     for (const f of this.funnels) f.visible = !!w;
@@ -186,9 +186,15 @@ function funnelMaterial(which: number): THREE.ShaderMaterial {
     transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uTime: { value: 0 }, uFade: { value: 0 }, uWhich: { value: which } },
     vertexShader: `varying vec2 vUv;
 varying float vFace;
+uniform float uTime;
 void main() {
   vUv = uv;
-  vec4 at = modelViewMatrix * vec4(position, 1.0);
+  // It leans and wriggles as it turns, more towards the top, and bulges in rings.
+  float up = uv.y;
+  vec3 spot = position;
+  spot.xz *= 1.0 + 0.09 * sin(up * 16.0 - uTime * 9.0);
+  spot.xz += up * vec2(0.42 * sin(uTime * 3.4 + up * 4.5), 0.42 * cos(uTime * 2.9 + up * 4.0));
+  vec4 at = modelViewMatrix * vec4(spot, 1.0);
   vFace = abs(dot(normalize(normalMatrix * normal), normalize(at.xyz)));
   gl_Position = projectionMatrix * at;
 }`,
@@ -201,10 +207,12 @@ void main() {
   // Brushed streaks, winding up and round.
   float turn = vUv.x + vUv.y * 0.9 + uTime * (1.6 - 0.5 * uWhich);
   float broad = noise(vec2(turn * 5.0, vUv.y * 9.0 - uTime * 2.0 + uWhich * 7.0), 5.0), fine = noise(vec2(turn * 9.0, vUv.y * 34.0 - uTime * 3.0), 9.0);
-  float streak = smoothstep(0.42, 0.72, broad * 0.65 + fine * 0.45);
-  vec3 colour = mix(vec3(0.72, 0.42, 0.08), vec3(1.0, 0.86, 0.46), streak);
+  float mixed = broad * 0.65 + fine * 0.45, streak = smoothstep(0.42, 0.66, mixed);
+  // Painted in three flat-ish golds, darkest where it curves away.
+  vec3 colour = mix(vec3(0.42, 0.19, 0.02), vec3(0.86, 0.47, 0.06), smoothstep(0.25, 0.5, mixed));
+  colour = mix(colour, vec3(1.0, 0.78, 0.3), smoothstep(0.55, 0.72, mixed)) * (0.7 + 0.4 * smoothstep(0.1, 0.8, vFace));
   float edge = smoothstep(0.0, 0.05, vUv.y) * smoothstep(1.0, 0.72, vUv.y);
-  gl_FragColor = vec4(colour, uFade * edge * (0.16 + 0.62 * streak) * smoothstep(0.02, 0.4, vFace));
+  gl_FragColor = vec4(colour, uFade * edge * (0.2 + 0.68 * streak) * smoothstep(0.0, 0.25, vFace));
   #include <colorspace_fragment>
 }`,
   });
