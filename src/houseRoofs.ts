@@ -1,5 +1,5 @@
 /**
- * College Hill's roofs, measured from the USGS lidar survey of 2024 by `tools/fit-roofs.mjs` (decision 0248); not
+ * College Hill's roofs, fitted to the USGS lidar survey of 2024 (how is in decision 0248); not
  * edited by hand. A line for each house: the middle of its corners (x z), its roof's colour from an aerial photo, its
  * roofs, its dormers, and its chimneys. A roof is its kind, u0 u1 w0 w1, the height of its eaves and its rise; a
  * chimney is u w and how far it stands out of the roof. See houseSurvey.ts, which reads them.
