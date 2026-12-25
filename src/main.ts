@@ -83,7 +83,7 @@ import { buildStopSigns, STOP_SIGN_RADIUS, stopSignSpots } from './stopSigns';
 import { lanesOnLots, walkOffLanes } from './lanesOnLots';
 import { lanePaving, lotLanes, lotMouths } from './lotLanes';
 import { plantCircleIslands } from './circleIslands';
-import { treesOffStreets } from './streetTrunks';
+import { bushesOffStreets, treesOffStreets } from './streetTrunks';
 import { bulbPlaces, buildMiniIslands, miniRoundabouts } from './turningCircles';
 import { artCircles, artSpots, buildPublicArt } from './publicArt';
 import { buildPicnicTablesAndFirePits, firePitsOf, picnicCircles, tableSpots } from './picnicTablesAndFirePits';
@@ -202,6 +202,7 @@ async function start(): Promise<void> {
   const wallOrDoor = wallOrDoorAt(map.buildings, REAL_YARDS, map.roads);
   plantCircleIslands(treeData.trees, bushData.bushes);
   treesOffStreets(treeData.trees, map, sides, bulbs, plantedIslands());
+  bushesOffStreets(bushData.bushes, map, sides, bulbs, plantedIslands());
   plantsOffDriveways(treeData.trees, tracedDriveways, wallOrDoor);
   plantsOffDriveways(bushData.bushes, tracedDriveways, wallOrDoor, true);
   bushesOffPaving(bushData.bushes, REAL_YARDS);

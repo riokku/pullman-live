@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CURB_WIDTH, streetSides, type StreetSides } from '../src/curbs';
 import type { MapData, MapRoad } from '../src/data';
-import { BEHIND_CURB_WIDTH } from '../src/neighbourhoodSidewalks';
+import { BEHIND_CURB_WIDTH, PATH_WIDTH } from '../src/neighbourhoodSidewalks';
 import { addSiteFixes, plantedIslands } from '../src/siteFixes';
-import { treesOffStreets, TRUNK_BEHIND } from '../src/streetTrunks';
+import { bushesOffStreets, treesOffStreets, TRUNK_BEHIND } from '../src/streetTrunks';
 import { bulbPlaces } from '../src/turningCircles';
 
 /** A street running east along z = 0, 8 m wide: a sidewalk behind its north (left) curb, a bare curb on the south. */
@@ -40,5 +40,37 @@ describe('trees standing in the street', () => {
     expect(moved).toBeLessThan((before.length / 5) * 0.03);
     // Once is enough: none that moved has to move again.
     expect(treesOffStreets(trees, map, sides, bulbs, kept)).toBe(0);
+  });
+});
+
+describe('bushes on the sidewalks and curbs', () => {
+  const bush = (x: number, z: number) => [x, z, 1.2, 0.8, 0];
+
+  it('step back clear of the sidewalk by their own spread, off a mapped sidewalk too', () => {
+    const walk = { k: 'path', f: 1, w: 2, p: [500, 40, 700, 40] } as MapRoad;
+    const bushes = [...bush(550, -5), ...bush(560, 4.2), ...bush(570, 40.5), ...bush(580, 20)];
+    expect(bushesOffStreets(bushes, { roads: [STREET, walk], buildings: [] }, [SIDES, null])).toEqual({ moved: 3, gone: 0 });
+    expect(bushes[1]).toBeCloseTo(-(4 + CURB_WIDTH + BEHIND_CURB_WIDTH + 0.8));
+    expect(bushes[6]).toBeCloseTo(4 + CURB_WIDTH + 0.8);
+    expect(bushes[11]).toBeCloseTo(40 + PATH_WIDTH / 2 + 0.8);
+    expect(bushes.slice(15)).toEqual(bush(580, 20));
+  });
+
+  it('are taken away out on the asphalt, where the survey saw a parked car', () => {
+    const bushes = [...bush(550, 2.5), ...bush(560, 12)];
+    expect(bushesOffStreets(bushes, { roads: [STREET], buildings: [] }, [SIDES])).toEqual({ moved: 0, gone: 1 });
+    expect(bushes).toEqual(bush(560, 12));
+  });
+
+  it('are cleared all over town, and few are lost', () => {
+    const map = JSON.parse(readFileSync('public/data/map.json', 'utf8')) as MapData;
+    addSiteFixes(map);
+    const sides = streetSides(map), bulbs = bulbPlaces(map, sides), kept = plantedIslands();
+    const { bushes } = JSON.parse(readFileSync('public/data/bushes.json', 'utf8')) as { bushes: number[] }, count = bushes.length / 5;
+    const { moved, gone } = bushesOffStreets(bushes, map, sides, bulbs, kept);
+    expect(moved).toBeGreaterThan(1000);
+    expect(moved).toBeLessThan(count * 0.02);
+    expect(gone).toBeLessThan(60);
+    expect(bushesOffStreets(bushes, map, sides, bulbs, kept)).toEqual({ moved: 0, gone: 0 });
   });
 });
