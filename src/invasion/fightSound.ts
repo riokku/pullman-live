@@ -76,6 +76,19 @@ export class FightSound {
   slam(): void { this.tone('sine', 120, 34, 0.6, 0.9); this.noise(0.6, 320, 90, 0.8, 0.7); this.noise(0.05, 2200, 700, 0.4, 0.8); }
   whirl(): void { this.noise(2.2, 380, 1150, 0.3, 2.4); this.noise(2.2, 900, 2400, 0.12, 3); }
   whirlBurst(): void { this.tone('sine', 220, 60, 0.35, 0.6); this.noise(0.4, 1800, 400, 0.6, 0.7); }
+  /** The spells: things rattling up out of a drawer over a rising chord, each leaving with a ring; and a rumble with a whole field rustling after it. Then a chime when it's ready again. */
+  kitchen(): void {
+    [523, 659, 784, 988].forEach((hz, i) => { this.tone('sine', hz, null, 0.9, 0.13, i * 0.09); this.tone('triangle', hz * 2, null, 0.5, 0.05, i * 0.09 + 0.04); });
+    for (let i = 0; i < 7; i++) { const at = 0.05 + i * 0.07; this.tone('sine', 2100 + 420 * (i % 3), null, 0.16, 0.06, at); this.noise(0.025, 5200, 3400, 0.12, 2, at); }
+    this.noise(0.6, 500, 2600, 0.12, 1.6);
+  }
+  serve(which: number): void { this.noise(0.3, 1100, 3600, 0.24, 2); const hz = SCALE[Math.min(which + 2, SCALE.length - 1)]; this.tone('sine', hz * 2, null, 0.4, 0.13); this.tone('sine', hz * 5.4, null, 0.18, 0.04); }
+  wheat(): void {
+    this.tone('sine', 130, 38, 0.6, 0.8); this.noise(0.5, 320, 90, 0.6, 0.7);
+    this.noise(1.3, 1400, 4200, 0.34, 0.9, 0.04); this.noise(1.6, 5200, 2600, 0.12, 1.4, 0.7);
+    [392, 494, 587, 784, 988].forEach((hz, i) => this.tone('triangle', hz, null, 0.7, 0.13, 0.08 + i * 0.1));
+  }
+  magicReady(): void { [988, 1319, 1976].forEach((hz, i) => this.tone('sine', hz, null, 0.5, 0.1, i * 0.07)); }
   barge(): void { this.tone('triangle', 200, 80, 0.16, 0.55); this.noise(0.06, 900, 400, 0.35, 0.8); }
   /** The street joining in: a spring, a bell and a bale. */
   boing(): void { this.tone('sine', 140, 520, 0.12, 0.45); this.tone('sine', 480, 210, 0.3, 0.3, 0.11); this.tone('triangle', 260, 420, 0.14, 0.12, 0.32); }

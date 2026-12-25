@@ -1,12 +1,14 @@
+import type { Toss } from './fight';
 import { connectedPads, stick } from '../drive/gamepad';
 
-/** What's being held this moment: which way to go across the screen (right and down are more than 0), and the moves: `special` is the pot lid or the slam, `area` the soup or the whirlwind. */
-export interface Held { x: number; y: number; attack: boolean; dash: boolean; jump: boolean; special: boolean; area: boolean }
-type Move = 'attack' | 'dash' | 'jump' | 'special' | 'area';
+/** What's being held this moment: which way to go across the screen (right and down are more than 0), and the moves: `special` is the pot lid or the slam, `area` the soup or the whirlwind, `magic` the spell. */
+export interface Held { x: number; y: number; attack: boolean; dash: boolean; jump: boolean; special: boolean; area: boolean; magic: boolean }
+type Move = 'attack' | 'dash' | 'jump' | Toss;
+const TOSSES: readonly Toss[] = ['special', 'area', 'magic'];
 
 const KEYS: Record<string, 'up' | 'down' | 'left' | 'right' | Move | 'spin-left' | 'spin-right'> = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  KeyJ: 'attack', Enter: 'attack', Space: 'jump', ShiftLeft: 'dash', ShiftRight: 'dash', KeyK: 'dash', KeyR: 'special', KeyF: 'area', KeyQ: 'spin-left', KeyE: 'spin-right',
+  KeyJ: 'attack', Enter: 'attack', Space: 'jump', ShiftLeft: 'dash', ShiftRight: 'dash', KeyK: 'dash', KeyR: 'special', KeyF: 'area', KeyT: 'magic', KeyQ: 'spin-left', KeyE: 'spin-right',
 };
 /** Turning the view: radians for each pixel dragged with the mouse or a finger, and a second for a held key or a controller's stick. */
 const DRAG = 0.0055, SWIPE = 0.0075, SPIN = 2.6, NOD = 1.6;
@@ -21,7 +23,7 @@ export class FightControls {
   private readonly down = new Set<string>();
   /** Pressed since the last read, even if already let go: a quick tap can be over between two frames. */
   private readonly tapped = new Set<string>();
-  private readonly fingers: Record<Move, boolean> = { attack: false, dash: false, jump: false, special: false, area: false };
+  private readonly fingers: Record<Move, boolean> = { attack: false, dash: false, jump: false, special: false, area: false, magic: false };
   private thumb: { id: number; x: number; y: number; dx: number; dy: number } | null = null;
   private readonly base: HTMLElement;
   private readonly knob: HTMLElement;
@@ -44,7 +46,7 @@ export class FightControls {
     this.pad = document.createElement('div');
     this.pad.className = 'fight-pad';
     this.pad.hidden = true;
-    this.pad.innerHTML = '<div class="fight-stick" aria-hidden="true"><i></i></div><button type="button" data-move="dash">Dash</button><button type="button" data-move="jump">Jump</button><button type="button" data-move="special">Lid</button><button type="button" data-move="area">Soup</button><button type="button" data-move="attack">Bonk</button>';
+    this.pad.innerHTML = '<div class="fight-stick" aria-hidden="true"><i></i></div><button type="button" data-move="dash">Dash</button><button type="button" data-move="jump">Jump</button><button type="button" data-move="special">Lid</button><button type="button" data-move="area">Soup</button><button type="button" data-move="magic">Kitchen</button><button type="button" data-move="attack">Bonk</button>';
     this.base = this.pad.querySelector('.fight-stick')!;
     this.knob = this.base.querySelector('i')!;
     document.body.append(this.pad);
@@ -114,15 +116,15 @@ export class FightControls {
     this.showThumb();
   }
 
-  /** Writes what this hero's two big moves are called on their buttons. */
-  nameMoves(special: string, area: string): void {
-    this.pad.querySelector('[data-move=special]')!.textContent = special;
-    this.pad.querySelector('[data-move=area]')!.textContent = area;
+  /** Writes what this hero's two big moves and spell are called on their buttons. */
+  nameMoves(names: Record<Toss, string>): void {
+    for (const move of TOSSES) this.pad.querySelector(`[data-move=${move}]`)!.textContent = names[move];
   }
 
-  /** Fills the two big moves' buttons as each gets ready again (0 to 1). */
-  showReady(ready: { special: number; area: number }): void {
-    for (const move of ['special', 'area'] as const) this.pad.querySelector<HTMLElement>(`[data-move='${move}']`)!.style.setProperty('--ready', ready[move].toFixed(2));
+  /** Fills those buttons as each gets ready again (0 to 1), and counts down the `seconds` left for the spell. */
+  showReady(ready: Record<Toss, number>, seconds: number): void {
+    for (const move of TOSSES) this.pad.querySelector<HTMLElement>(`[data-move='${move}']`)!.style.setProperty('--ready', ready[move].toFixed(2));
+    countDown(this.pad.querySelector<HTMLElement>('[data-move=magic]')!, seconds);
   }
 
   private showThumb(): void {
@@ -155,7 +157,7 @@ export class FightControls {
   read(dt: number): Held {
     const has = (k: string) => this.down.has(k) || this.tapped.has(k);
     let x = (has('right') ? 1 : 0) - (has('left') ? 1 : 0), y = (has('down') ? 1 : 0) - (has('up') ? 1 : 0);
-    let attack = has('attack') || has('mouse-attack') || this.fingers.attack, dash = has('dash') || this.fingers.dash, jump = has('jump') || this.fingers.jump, special = has('special') || this.fingers.special, area = has('area') || this.fingers.area;
+    let attack = has('attack') || has('mouse-attack') || this.fingers.attack, dash = has('dash') || this.fingers.dash, jump = has('jump') || this.fingers.jump, special = has('special') || this.fingers.special, area = has('area') || this.fingers.area, magic = has('magic') || this.fingers.magic;
     if (this.thumb && Math.hypot(this.thumb.dx, this.thumb.dy) > STICK_REST) { x += this.thumb.dx; y += this.thumb.dy; }
     let round = (has('spin-left') ? 1 : 0) - (has('spin-right') ? 1 : 0), nod = 0;
     this.tapped.clear();
@@ -163,20 +165,20 @@ export class FightControls {
     if (pad) {
       const held = (i: number) => !!pad.buttons[i]?.pressed, px = stick(pad.axes[0] ?? 0) + (held(15) ? 1 : 0) - (held(14) ? 1 : 0), py = stick(pad.axes[1] ?? 0) + (held(13) ? 1 : 0) - (held(12) ? 1 : 0);
       x += px; y += py;
-      const hit = held(2) || held(7), slip = held(1) || held(5), hop = held(0), fling = held(3), pour = held(6);
-      if (px || py || hit || slip || hop || fling || pour) this.mouse = null;
-      attack ||= hit; dash ||= slip; jump ||= hop; special ||= fling; area ||= pour;
+      const hit = held(2) || held(7), slip = held(1) || held(5), hop = held(0), fling = held(3), pour = held(6), cast = held(4);
+      if (px || py || hit || slip || hop || fling || pour || cast) this.mouse = null;
+      attack ||= hit; dash ||= slip; jump ||= hop; special ||= fling; area ||= pour; magic ||= cast;
       round -= stick(pad.axes[2] ?? 0);
       nod += stick(pad.axes[3] ?? 0);
       const once = (key: 'stop' | 'step' | 'behind', i: number, act: (() => void) | null) => { if (held(i) && !this.padWas[key]) act?.(); this.padWas[key] = held(i); };
-      once('step', 4, this.onStep);
+      once('step', 10, this.onStep);
       once('behind', 11, this.onBehind);
       once('stop', 8, this.onLeave);
     }
     if (round || nod) this.onTurn?.(round * SPIN * dt, nod * NOD * dt);
     const far = Math.hypot(x, y);
     const over = Math.max(1, far);
-    return { x: x / over, y: y / over, attack, dash, jump, special, area };
+    return { x: x / over, y: y / over, attack, dash, jump, special, area, magic };
   }
 
   release(): void {
@@ -187,6 +189,13 @@ export class FightControls {
     this.lookers.clear();
     this.showThumb();
   }
+}
+
+/** Writes the whole seconds left on a spell's badge or button, or nothing once it's ready. */
+export function countDown(badge: HTMLElement, seconds: number): void {
+  const left = seconds > 0 ? `${Math.ceil(seconds)}` : '';
+  if ((badge.dataset.left ?? '') === left) return;
+  if (left) badge.dataset.left = left; else delete badge.dataset.left;
 }
 
 /** A wheel's turn in pixels: some mice count in lines, and none should zoom right in at one go. */

@@ -161,7 +161,8 @@ const sat = (t: number): Pose => { const s = sin(t * 2.7), late = sin(t * 2.7 - 
 export function farmerPose(h: Hero, time: number, strides: number, speed: number): { pose: Pose; quick: number; spin: number; hop: number } {
   const as = (pose: Pose, quick: number) => ({ pose: holding(pose), quick, spin: 0, hop: 0 });
   switch (h.act) {
-    case 'special': return { ...as(rippling(h, time), h.t < 0.05 ? 70 : 400), hop: hopping(h.t) };
+    // (The wheat comes up from under the same great blow.)
+    case 'magic': case 'special': return { ...as(rippling(h, time), h.t < 0.05 ? 70 : 400), hop: hopping(h.t) };
     case 'area': return { ...as(whirlwind(h, time), h.t < 0.05 ? 70 : 400), spin: whirled(h.t) };
     case 'charge': return as(windingUp(h, time, strides, speed), 24);
     case 'swing': return as(swinging(h, time), h.t < 0.05 ? 70 : 400);

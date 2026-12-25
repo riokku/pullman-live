@@ -23,6 +23,7 @@
 | Attack | Ladle flurry ending in a full spin | Wide hay bale sweep |
 | Special | Pot lid bounces between enemies | Overhead slam ripples the ground |
 | Area move | Soup puddle sends everyone skidding | Hay whirlwind pulls them in, then bursts |
+| Spell (every 20 seconds) | Six giant utensils rise from a glowing circle and fly off, one to each enemy | Wheat bursts up through the street in a widening wave |
 | Jump | Leaps over anything rolling, and can swing or dash in mid-air | The same, with a heavier landing |
 | Dash | Slides on a tea towel | Shoulder-barges through the crowd |
 | Big finish | Giant stockpot drops from the sky | A tractor ploughs through |

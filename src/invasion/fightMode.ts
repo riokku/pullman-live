@@ -6,19 +6,22 @@ import { Backdrop } from './backdrop';
 import { type Bales, buildBales } from './bales';
 import { buildLid, SoupPicture } from './cookGear';
 import { type BitKind, FightEffects, type Ground } from './effects';
+import { Dusk } from './dusk';
 import { buildFestival, type Festival } from './festival';
-import { type Arena, DRIFT, Fight, type FightEvent, type Foe, type FoeKind, FOES, CHARGE, HEARTS, type Hero, type HeroKind, HAY, HEROES, MOST_ON_PHONES, PEA, POWER, RINGS, RIPPLE, ROLL_LENGTH, ROLY, SNAP, type Thing, THUMP, type Walls, WAVES, WHIRL, type Wish } from './fight';
+import { type Arena, DRIFT, Fight, type FightEvent, type Foe, type FoeKind, FOES, CHARGE, HEARTS, type Hero, type HeroKind, HAY, HEROES, KITCHEN, MOST_ON_PHONES, PEA, POWER, RINGS, RIPPLE, ROLL_LENGTH, ROLY, SNAP, type Thing, THUMP, type Toss, type Walls, WAVES, WHEAT, wheatHalf, WHIRL, type Wish } from './fight';
 import { FightCamera, type Sight } from './fightCamera';
-import { FightControls } from './fightControls';
+import { countDown, FightControls } from './fightControls';
 import { FightSound } from './fightSound';
 import { farmerPose } from './farmerPoses';
 import { foeLook } from './foeLooks';
 import { LandingMarks, PeaPicture, RipplePicture, WhirlPicture } from './harvestEffects';
 import { HeroPicker } from './heroPicker';
+import { KitchenPicture } from './kitchenPicture';
 import { blend, clamp, cookPose, mix, type Pose, smooth, towelShown } from './poses';
 import { NearbyOnly } from './nearby';
 import { Neighbours, TREATS } from './neighbours';
 import { type Figure, loadCast, Rig } from './rig';
+import { WheatPicture } from './wheatPicture';
 
 /** Where the fight is: Main Street between Kamiaken and Pine, with a strip of pavement either side. */
 export const MAIN_STREET: Arena = { x: -183, z: 154.4, alongX: 0.9975, alongZ: 0.0706, halfLength: 21, halfWidth: 7.7 };
@@ -31,6 +34,9 @@ const STILL = { light: 0.022, heavy: 0.07, hurt: 0.08, last: 0.12 } as const;
 const STEP = 1 / 60;
 /** How long the last burst of a wave is slowed down for. */
 const SLOW_FOR = 0.55;
+
+/** How dark it gets for each spell (0 to 1), and how long after it's cast (seconds). */
+const DARK = { cook: 0.75, cookFor: 1.7, farmer: 0.45, farmerFor: 1.5 } as const;
 
 /** Frames slower than this (seconds) aren't smooth enough, and how far sharpness may drop to help. */
 const SLOW_FRAME = 1 / 45, LEAST_SHARP = 0.6;
@@ -73,6 +79,11 @@ export class FightMode {
   private readonly marks: LandingMarks;
   private readonly ripple: RipplePicture;
   private readonly twister: WhirlPicture;
+  private readonly kitchen: KitchenPicture;
+  private readonly wheat: WheatPicture;
+  private readonly dusk: Dusk;
+  /** Whether the spell was ready a moment ago. */
+  private hadMagic = true;
   private readonly towel: THREE.Mesh;
   private readonly lid: THREE.Mesh;
   private readonly lidShade: THREE.Mesh;
@@ -124,12 +135,15 @@ export class FightMode {
     this.marks = new LandingMarks(place.ground, 3);
     this.ripple = new RipplePicture(place.ground);
     this.twister = new WhirlPicture(place.ground, place.phone, this.random);
+    this.kitchen = new KitchenPicture(place.ground, place.phone, this.random);
+    this.wheat = new WheatPicture(place.ground, place.phone, this.random);
+    this.dusk = new Dusk(place.scene, this.backdrop.paints);
     this.neighbours = new Neighbours(place.ground, this.effects);
     this.daze = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.075), new THREE.MeshBasicMaterial({ color: '#ffd34d' }), 48);
     this.daze.frustumCulled = false;
     this.festival = buildFestival(arena, place.ground, place.phone);
     this.bales = buildBales(arena, place.ground, seededRandom(5));
-    this.group.add(this.backdrop.group, this.festival.group, this.towel, this.lid, this.lidShade, this.soup.group, this.peas.group, this.marks.group, this.ripple.mesh, this.twister.group, this.neighbours.group, this.daze, this.effects.group, this.bales.mesh);
+    this.group.add(this.backdrop.group, this.festival.group, this.towel, this.lid, this.lidShade, this.soup.group, this.peas.group, this.marks.group, this.ripple.mesh, this.twister.group, this.kitchen.group, this.wheat.group, this.neighbours.group, this.daze, this.effects.group, this.bales.mesh);
     this.controls = new FightControls(place.canvas, () => this.active && !this.choosing);
     this.picker.onPick = (kind) => { this.sound.wake(); this.kind = kind; this.choosing = false; this.startView(); this.again(); };
     this.picker.onLeave = () => this.stop();
@@ -191,6 +205,9 @@ export class FightMode {
     this.thinTimer = window.setInterval(() => this.nearby.thin(), 4000);
     controls.enabled = controls.autoRotate = false;
     scene.add(this.group);
+    // The spells are got ready now, so the first of each doesn't hold a frame up.
+    this.place.renderer.compile(this.kitchen.group, camera, scene);
+    this.place.renderer.compile(this.wheat.group, camera, scene);
     document.body.classList.add('fighting');
     this.choose();
   }
@@ -248,10 +265,10 @@ export class FightMode {
     this.board.hidden = this.controls.pad.hidden = this.moves.hidden = false;
     for (const [kind, body] of Object.entries(this.heroes)) body.rig.group.visible = body.shade.visible = kind === this.kind;
     const { names, keys, pictures } = MOVES[this.kind];
-    this.moves.innerHTML = `<div data-move="special">${pictures[0]}<kbd>R</kbd></div><div data-move="area">${pictures[1]}<kbd>F</kbd></div>`;
-    this.controls.nameMoves(...names);
+    this.moves.innerHTML = (['special', 'area', 'magic'] as const).map((move, i) => `<div data-move="${move}">${pictures[move]}<kbd>${'RFT'[i]}</kbd></div>`).join('');
+    this.controls.nameMoves(names);
     this.view.behind(this.fight.hero.heading);
-    this.say('Main Street', this.place.phone ? `Left thumb to run, right thumb to look round\nBonk (hold for a big one)\nJump · Dash · ${names.join(' · ')}` : `W A S D to run · click to bonk, hold for a big one · Space to jump · Shift to dash\n${keys}\nHold the right mouse button to look round · scroll to zoom`, Infinity);
+    this.say('Main Street', this.place.phone ? `Left thumb to run, right thumb to look round\nBonk (hold for a big one)\nJump · Dash · ${Object.values(names).join(' · ')}` : `W A S D to run · click to bonk, hold for a big one · Space to jump · Shift to dash\n${keys}\nHold the right mouse button to look round · scroll to zoom`, Infinity);
     this.showBoard();
     this.draw(0);
     this.aimCamera(Infinity);
@@ -273,6 +290,10 @@ export class FightMode {
     this.lid.visible = this.lidShade.visible = this.towel.visible = false;
     this.ripple.update(null);
     this.twister.update(null);
+    this.kitchen.clear();
+    this.wheat.clear();
+    this.dusk.lift();
+    this.hadMagic = true;
     this.peas.update([]);
     this.bales.update([]);
     this.daze.visible = false;
@@ -303,6 +324,7 @@ export class FightMode {
     this.neighbours.clear(true);
     for (const mark of this.warnings.children) mark.className = '';
     this.controls.release();
+    this.dusk.lift();
     this.sound.rest();
     camera.fov = this.usual.fov;
     camera.near = this.usual.near;
@@ -341,15 +363,25 @@ export class FightMode {
     if (!this.active) return;
     this.draw(dt);
     this.effects.update(dt, this.time);
+    this.dusk.update(real, this.darkness);
     this.shake *= Math.exp(-real * 9);
     this.aimCamera(real);
     this.warn();
+  }
+
+  /** How dark a spell wants it now. */
+  private get darkness(): number {
+    const { hero, kitchen, wheat } = this.fight;
+    if (kitchen) return kitchen.t < DARK.cookFor ? DARK.cook : 0;
+    if (wheat) return wheat.t < DARK.farmerFor ? DARK.farmer : 0;
+    return hero.act === 'magic' && hero.kind === 'farmer' && hero.t < WHEAT.lands ? DARK.farmer : 0;
   }
 
   /** Paints the town beyond this street, with everything there for a moment. */
   private paintBackdrop(): void {
     const { renderer, scene, readyFor, settled } = this.place;
     this.painted = settled();
+    this.dusk.lift();
     this.nearby.restore();
     this.group.visible = false;
     this.backdrop.paint(renderer, scene, this.usual.far, readyFor);
@@ -395,7 +427,7 @@ export class FightMode {
     const held = this.controls.read(real), yaw = this.view.facing, mouse = this.controls.mouse;
     // Up the screen is the way the camera looks.
     const moveX = -Math.sin(yaw) * held.y - Math.cos(yaw) * held.x, moveZ = -Math.cos(yaw) * held.y + Math.sin(yaw) * held.x;
-    return { moveX, moveZ, aim: mouse && !this.place.phone ? this.pointedAt(mouse.x, mouse.y) : null, attack: held.attack, dash: held.dash, jump: held.jump, special: held.special, area: held.area };
+    return { moveX, moveZ, aim: mouse && !this.place.phone ? this.pointedAt(mouse.x, mouse.y) : null, attack: held.attack, dash: held.dash, jump: held.jump, special: held.special, area: held.area, magic: held.magic };
   }
 
   private pointedAt(x: number, y: number): { x: number; z: number } | null {
@@ -436,20 +468,25 @@ export class FightMode {
       case 'slam': sound.slam(); this.shake = 1; this.still = Math.max(this.still, STILL.heavy); effects.dust(e.x, e.z, 1.5, 16, '#e9d3ab'); effects.spray('stone', e.x, ground(e.x, e.z) + 0.1, e.z, this.place.phone ? 14 : 26, 6.5); effects.spray('straw', e.x, ground(e.x, e.z) + 0.3, e.z, 22, 6); this.word('Whomp!', e.x, 2, e.z, 'big'); break;
       case 'whirl': sound.whirl(); effects.dust(e.x, e.z, 1.2, 12, '#ead2a0'); this.word('Yeehaw!', h.x, 2.5, h.z); break;
       case 'whirl-burst': { const y = ground(e.x, e.z) + 1.6; sound.whirlBurst(); effects.ring(e.x, e.z, 4); effects.spray('straw', e.x, y, e.z, this.place.phone ? 50 : 90, 9); effects.dust(e.x, e.z, 2, 16, '#ead2a0'); this.shake = Math.max(this.shake, 0.7); if (e.caught > 2) this.word(`${e.caught} up in the air!`, e.x, 3, e.z, 'big'); break; }
+      case 'kitchen': sound.kitchen(); effects.dust(h.x, h.z, 0.9, 8, '#cfd6ff'); break;
+      case 'serve': sound.serve(e.which); if (e.which === 0) this.word('Order up!', h.x, 3.1, h.z, 'big'); break;
+      case 'wheat': sound.wheat(); this.shake = 1; this.still = Math.max(this.still, STILL.light); effects.dust(e.x, e.z, 1.5, 14, '#f0d79a'); effects.ring(e.x, e.z, 3); effects.spray('straw', e.x, ground(e.x, e.z) + 0.4, e.z, this.place.phone ? 22 : 40, 7); this.word('Amber waves!', h.x, 2.9, h.z, 'big'); break;
       case 'barge': sound.barge(); this.shake = Math.max(this.shake, 0.35); break;
       case 'dodged': if (e.over) { this.word('Hup!', h.x, 2.4 + h.y, h.z, 'small'); break; } this.word('Whoosh!', h.x, 2.2 + h.y, h.z, 'small'); h.safe = Math.max(h.safe, 0.12); break;
       case 'hit': {
+        // (A spell hits many, one after another, so it only stops for each a moment and does without the words.)
+        const spell = !!fight.wheat || h.act === 'magic';
         const f = e.foe, y = ground(f.x, f.z) + f.y + 0.75, x = mix(h.x, f.x, 0.95), z = mix(h.z, f.z, 0.95);
         effects.star(x, y + 0.35, z, e.returned ? 1.9 : e.heavy ? 1.3 : 0.85);
         effects.spray(CHAFF[f.kind], f.x, y, f.z, e.heavy ? 14 : 7, e.heavy ? 5 : 3.6);
         this.bodyOf(f).rig.flash.value = 0.9;
         if (f.tangled && f.act === 'stagger') { sound.tangle(); effects.spray('petal', f.x, y, f.z, 7, 3); }
         sound.bonk(e.heavy);
-        this.still = Math.max(this.still, e.heavy ? STILL.heavy : STILL.light);
+        this.still = Math.max(this.still, e.heavy && !spell ? STILL.heavy : STILL.light);
         this.shake = Math.max(this.shake, e.returned ? 1 : e.heavy ? 0.6 : 0.16);
         if (e.returned) this.word('Home run!', f.x, 2.4, f.z, 'big');
         // (A powered swing has a word of its own.)
-        else if (e.heavy && !(h.act === 'swing' && h.swing === POWER)) this.word(['Bonk!', 'Clonk!', 'Bop!'][f.id % 3], f.x, 2, f.z);
+        else if (e.heavy && !spell && !(h.act === 'swing' && h.swing === POWER)) this.word(['Bonk!', 'Clonk!', 'Bop!'][f.id % 3], f.x, 2, f.z);
         break;
       }
       case 'crash': {
@@ -626,9 +663,9 @@ export class FightMode {
       this.sound.thud(); this.effects.ring(x, z, 2.4); this.effects.dust(x, z, 1.1, 10); this.effects.spray('straw', x, this.place.ground(x, z) + 0.3, z, 12, 4.5); this.shake = Math.max(this.shake, 0.55);
     }
     // (The bale leaves a trail while it's whirled round or brought down, too.)
-    if (farmer && ((h.act === 'swing' && h.t > HEROES.farmer.swings[h.swing].lands * 0.5 && h.t < HEROES.farmer.swings[h.swing].until + 0.05) || (h.act === 'special' && h.t > 0.3 && h.t < RIPPLE.lands + 0.03) || (h.act === 'area' && h.t < WHIRL.releases + 0.05))) {
+    if (farmer && ((h.act === 'swing' && h.t > HEROES.farmer.swings[h.swing].lands * 0.5 && h.t < HEROES.farmer.swings[h.swing].until + 0.05) || ((h.act === 'special' || h.act === 'magic') && h.t > 0.3 && h.t < RIPPLE.lands + 0.03) || (h.act === 'area' && h.t < WHIRL.releases + 0.05))) {
       // (As wide as the bale: along the pole in a sweep, across it coming down.)
-      const bale = rig.bone.bale.matrixWorld, down = h.act === 'special' || h.swing === 2 && h.act === 'swing';
+      const bale = rig.bone.bale.matrixWorld, down = h.act === 'special' || h.act === 'magic' || h.swing === 2 && h.act === 'swing';
       this.effects.swoosh.add(this.a.set(down ? 0.17 : 0, 0.09, down ? 0.1 : 0.3).applyMatrix4(bale), this.b.set(down ? -0.17 : 0, -0.08, down ? 0.1 : -0.26).applyMatrix4(bale), this.time);
     } else if (!farmer && h.act === 'swing' && h.t > HEROES[h.kind].swings[h.swing].lands * 0.6 && h.t < HEROES[h.kind].swings[h.swing].until + 0.05) {
       const tool = rig.bone.tool.matrixWorld;
@@ -677,6 +714,9 @@ export class FightMode {
     this.ripple.update(fight.ripple);
     this.twister.update(fight.whirl);
     if (fight.ripple && dt > 0) { const a = this.random() * Math.PI * 2, r = fight.ripple.r, x = fight.ripple.x + Math.cos(a) * r, z = fight.ripple.z + Math.sin(a) * r; effects.dust(x, z, 0.6, 3, '#e9d3ab'); effects.spray('stone', x, ground(x, z) + 0.3, z, 1, 3); }
+    this.kitchen.update(dt, fight.kitchen, h);
+    this.wheat.update(dt, fight.wheat);
+    if (fight.wheat && fight.wheat.front < WHEAT.reach && dt > 0) { const w = fight.wheat, aside = (this.random() * 2 - 1) * wheatHalf(w.front), x = w.x + Math.sin(w.heading) * w.front + Math.cos(w.heading) * aside, z = w.z + Math.cos(w.heading) * w.front - Math.sin(w.heading) * aside; effects.dust(x, z, 0.9, 4, '#f0d79a'); effects.spray('straw', x, ground(x, z) + 0.4, z, 2, 4); }
     this.neighbours.update(dt, time, this.place.camera, fight.foes);
     this.showReady();
     const flash = this.me.rig.flash;
@@ -768,12 +808,15 @@ export class FightMode {
     if (mute.title !== says) { mute.title = says; mute.setAttribute('aria-label', says); mute.innerHTML = `<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.500h3l4-3.500v12l-4-3.500H3z" fill="currentColor"/>${this.sound.muted ? '<path d="m13 7.500 4.500 5m0-5-4.500 5"/>' : '<path d="M13 7.200q2 2.800 0 5.600M15.500 5q3.600 5 0 10"/>'}</svg>`; }
   }
 
-  /** How ready the lid and the soup are, on their badges and on a phone's buttons. */
+  /** How ready the big moves and the spell are, on their badges and on a phone's buttons. */
   private showReady(): void {
-    const { ready } = this.fight;
-    this.controls.showReady(ready);
+    const { ready } = this.fight, seconds = (1 - ready.magic) * (this.kind === 'cook' ? KITCHEN : WHEAT).recharge;
+    this.controls.showReady(ready, seconds);
+    if (ready.magic >= 1 && !this.hadMagic) this.sound.magicReady();
+    this.hadMagic = ready.magic >= 1;
     for (const badge of this.moves.children as HTMLCollectionOf<HTMLElement>) {
-      const share = ready[badge.dataset.move as keyof typeof ready];
+      const move = badge.dataset.move as Toss, share = ready[move];
+      if (move === 'magic') countDown(badge, seconds);
       badge.style.setProperty('--ready', share.toFixed(2));
       badge.classList.toggle('is-ready', share >= 1);
     }
@@ -822,10 +865,13 @@ const WHIRL_PICTURE = '<svg viewBox="0 0 48 48"><g fill="none" stroke-linecap="r
 const LID_PICTURE = '<svg viewBox="0 0 48 48"><ellipse cx="24" cy="30" rx="19" ry="6.500" fill="#8593a3"/><path d="M5 29c0-9 8.500-15 19-15s19 6 19 15c-6 4-32 4-38 0z" fill="#d3dbe2"/><path d="M9.500 25.500c3-6 8.500-9 14.500-9s11.500 3 14.500 9" fill="none" stroke="#c5202f" stroke-width="3.500"/><circle cx="24" cy="11.500" r="4" fill="#33211c"/></svg>';
 const SOUP_PICTURE = '<svg viewBox="0 0 48 48"><path d="M4 31c0-5 6-4 8-8s6-3 10-5 8 2 12 2 4 5 7 6 4 6 0 8-6 5-12 4-9 3-14 1-11-3-11-8z" fill="#c94a12"/><path d="M8 30c1-4 6-3 8-6s8-4 11-2 6 1 8 4 5 3 3 6-8 4-13 3-8 2-11 0-7-2-6-5z" fill="#f28a2e"/><circle cx="20" cy="28" r="2.600" fill="#ffd35e"/><circle cx="30" cy="30" r="2.200" fill="#6fae3a"/><path d="M19 13c-3-3 2-4 0-8m9 8c-3-3 2-4 0-8" fill="none" stroke="#fff3d6" stroke-width="2.600" stroke-linecap="round"/></svg>';
 
-/** What each hero's two big moves are called, on a phone's buttons and in the first hint, and their pictures. */
-const MOVES: Record<HeroKind, { names: [string, string]; keys: string; pictures: [string, string] }> = {
-  cook: { names: ['Lid', 'Soup'], keys: 'R to throw your lid · F to spill the soup', pictures: [LID_PICTURE, SOUP_PICTURE] },
-  farmer: { names: ['Slam', 'Whirl'], keys: 'R to slam the street · F to whip up a whirlwind', pictures: [SLAM_PICTURE, WHIRL_PICTURE] },
+const KITCHEN_PICTURE = '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="19" fill="#4b3fa8" stroke="#a9b8ff" stroke-width="2.500"/><g transform="rotate(38 24 24)"><path d="M24 22v19" stroke="#e8eefa" stroke-width="3.600" stroke-linecap="round"/><ellipse cx="24" cy="14" rx="5.400" ry="8" fill="#e8eefa"/><path d="M21.500 11c.5-2 1.500-3 2.800-3.400" fill="none" stroke="#fff" stroke-width="1.600" stroke-linecap="round"/></g><g transform="rotate(-38 24 24)" stroke="#ffd35e" stroke-linecap="round" fill="none"><path d="M24 20v21" stroke-width="3.600"/><path d="M18.500 6.500v8c0 4 2.500 5.500 5.500 5.500s5.500-1.500 5.500-5.500v-8M24 6.500V19" stroke-width="2.700"/></g><path d="m39 6 1.400 3.600L44 11l-3.600 1.400L39 16l-1.400-3.600L34 11l3.600-1.400z" fill="#fff6d0"/></svg>';
+const WHEAT_PICTURE = '<svg viewBox="0 0 48 48"><path d="M5 41c8-7 13 2 20-2s11-2 18 1" fill="none" stroke="#c98a22" stroke-width="4" stroke-linecap="round"/>' + [[-24, 15, 0.82], [24, 33, 0.82], [0, 24, 1]].map(([turn, x, size]) => `<g transform="translate(${x} 38) rotate(${turn}) scale(${size})"><path d="M0 2v-16" stroke="#e0a236" stroke-width="2.600" stroke-linecap="round"/><g fill="#ffd35e" stroke="#a8660f" stroke-width="1"><ellipse cx="-4" cy="-13" rx="3" ry="4.800" transform="rotate(-24 -4 -13)"/><ellipse cx="4" cy="-13" rx="3" ry="4.800" transform="rotate(24 4 -13)"/><ellipse cx="-4" cy="-20" rx="3" ry="4.800" transform="rotate(-24 -4 -20)"/><ellipse cx="4" cy="-20" rx="3" ry="4.800" transform="rotate(24 4 -20)"/><ellipse cx="0" cy="-27.500" rx="3" ry="5.200"/></g></g>`).join('') + '</svg>';
+
+/** What each hero's two big moves and spell are called, on a phone's buttons and in the first hint, and their pictures. */
+const MOVES: Record<HeroKind, { names: Record<Toss, string>; keys: string; pictures: Record<Toss, string> }> = {
+  cook: { names: { special: 'Lid', area: 'Soup', magic: 'Kitchen' }, keys: 'R to throw your lid · F to spill the soup · T for the flying kitchen', pictures: { special: LID_PICTURE, area: SOUP_PICTURE, magic: KITCHEN_PICTURE } },
+  farmer: { names: { special: 'Slam', area: 'Whirl', magic: 'Wheat' }, keys: 'R to slam the street · F to whip up a whirlwind · T for amber waves', pictures: { special: SLAM_PICTURE, area: WHIRL_PICTURE, magic: WHEAT_PICTURE } },
 };
 
 /** A round, soft-edged dot. */
