@@ -1,427 +1,229 @@
-# Builds the three Stephenson towers for Pullman Live, remade from photos (decision 0107): their
-# true shape, painted in the storybook style. Stephenson North, South and East are the same
-# design, so one script builds whichever is asked for.
+# Builds the three Stephenson towers for Pullman Live, remade a second time (decision 0243, after
+# 0107): their true shape from the lidar survey and WSU's floor plan, matched to photos. Stephenson
+# North, South and East are one design turned three ways, so one script builds whichever is asked for.
 #
-# Their outlines are OpenStreetMap's, their heights come from the 2024 lidar survey, and their
-# look from WSU's photo of them. Each is a square brick residence tower:
-#   - orange-red brick, with deep brick piers running up every wall and standing above the
-#     roof like a crown;
-#   - between the piers, a column of windows, each with a grey concrete panel under it;
-#   - a grey concrete band over the ground floor, which has its doors and dark windows;
-#   - a flat roof with a long plant room in the middle.
+# From the floor plan (the same for floors 3 to 13): every side is five bays, each with one window,
+# with a brick groove between bays and a stepped corner; the core in the middle.
+# From photos (WSU Housing, and WSU Libraries 1966 to 1971):
+#   - red-orange brick; up the middle of each bay a column of dark windows, with a pale concrete
+#     panel between floors that leans out like a little hood over the window below;
+#   - a pale concrete band over the ground floor, with dark windows under it;
+#   - pale caps along the top of the brick, broken over each column of windows;
+#   - a brick plant room on the roof, with pale upright strips, a dark louvre and a cooler on top.
+# From the lidar survey: each tower's place, size and turn, the roof, the plant room and the cooler.
+# From the aerial view (April 2025): white roofs on North and East, a dark one on South.
+# Estimates: the ground floor's doors, and which panes have their blinds down.
 #
-# 1 unit = 1 m, origin at the OpenStreetMap outline's centre, +X east, +Y north, Z = 0 at the lowest
-# ground under the outline's corners (where the map seats it). The towers are square to the map.
-#
-# Materials: tiles of the shared painted sheet ('..._paint_<tile>') with the painted light in the
-# vertex colours, and lamps that glow at night. No picture of its own.
-#
-# usage: python -I stephenson_towers.py <ground.json> <out.blend> <out.glb> <north|south|east>
-#   ground.json from node tools/landmark-footprint.mjs "Stephenson North" --grid 5 (or South, East)
+# usage: blender -b -P stephenson_towers.py -- <ground.json> <out.blend> <out.glb> <north|south|east>
+#   ground.json from node tools/landmark-footprint.mjs "Stephenson North" --grid 2 --margin 24 --json (or South, East)
 # then: npx @gltf-transform/cli meshopt <out.glb> public/models/landmarks/stephenson_<tower>.glb
-import bpy, bmesh, sys, math, json, random
-from mathutils import Vector, noise, geometry
-from mathutils.bvhtree import BVHTree
+import math, os, random, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from shop_kit import *
 
-ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
-GROUND, OUT_BLEND, OUT_GLB, TOWER = ARGS[:4]
-STEM = 'stephenson_' + TOWER
-
-bpy.ops.wm.read_factory_settings(use_empty=True)
-Z = Vector((0, 0, 1))
-
-
-def world(u, v):   # built in the map's own frame
-    return u, v
-
-
-# ---- the ground round the building (the lidar survey, metres above Z = 0) -----------------
-G = json.load(open(GROUND))
-
-
-def ground(x, y):
-    s, rows = G['step'], G['rows']
-    fx = min(max((x - G['x0']) / s, 0), len(rows[0]) - 1.001)
-    fy = min(max((y - G['y0']) / s, 0), len(rows) - 1.001)
-    c, r = int(fx), int(fy)
-    tx, ty = fx - c, fy - r
-    return (rows[r][c] * (1 - tx) + rows[r][c + 1] * tx) * (1 - ty) + (rows[r + 1][c] * (1 - tx) + rows[r + 1][c + 1] * tx) * ty
-
-
-def ground_l(u, v):
-    return ground(u, v)
-
-# ---- colours (linear) and materials -------------------------------------------------------
-GLASS = (0.06, 0.16, 0.2)
-MATS = {  # key: (tile, colour); tile 'lamp' is a lamp
-    'brick': ('brick', (0.44, 0.105, 0.05)),          # the orange-red brick
-    'brick_lo': ('brick', (0.36, 0.085, 0.04)),       # the piers' sides, a shade darker
-    'panel': ('trim', (0.42, 0.42, 0.4)),             # the grey concrete panels and band
-    'panel_top': ('trim', (0.55, 0.55, 0.52)),        # their tops, catching the light
-    'frame': ('trim', (0.08, 0.08, 0.08)),            # window frames
-    'roof': ('flat_roof', (0.55, 0.55, 0.52)),        # the flat roof
-    'box': ('trim', (0.46, 0.45, 0.42)),              # the plant room
-    'louvre': ('iron', (0.22, 0.22, 0.22)),           # its louvres
-    'post': ('iron', (0.12, 0.12, 0.12)),             # lamp posts
-    'glass': ('glass', GLASS),
-    'glass_dark': ('glass', (0.035, 0.09, 0.11)),     # rooms left dark at night
-    'door': ('glass', (0.03, 0.07, 0.09)),
-    'lamp': ('lamp', (1.0, 0.88, 0.6)),
+TOWER = ARGS[3]
+# Its middle, its turn (the side with the walkway faces the middle building), and its roof.
+C, TURN, ROOF_COLOUR = {
+    'north': ((2.82, 2.4), 0, rgb(218, 218, 212)),
+    'south': ((-0.65, -4.2), 180, rgb(108, 112, 116)),
+    'east': ((5.65, -0.85), -90, rgb(218, 218, 212)),
+}[TOWER]
+MATS = {
+    'brick': ('brick', rgb(178, 98, 82)),
+    'groove': ('brick', rgb(150, 80, 68)),
+    'plant': ('brick', rgb(186, 106, 86)),
+    'panel': ('trim', rgb(196, 194, 186)),
+    'hood': ('trim', rgb(214, 212, 204)),
+    'under': ('trim', rgb(140, 138, 134)),
+    'frame': ('iron', rgb(66, 64, 62)),
+    'glass': ('glass', rgb(70, 92, 104)),
+    'glass_dark': ('glass', rgb(44, 56, 64)),
+    'blind': ('glass', rgb(150, 160, 158)),
+    'roof': ('flat_roof', ROOF_COLOUR),
+    'back': ('trim', rgb(170, 160, 150)),
+    'line': ('iron', rgb(58, 56, 56)),
+    'kit': ('iron', rgb(150, 150, 146)),
+    'light': ('lamp', rgb(255, 226, 170)),
 }
-# ---- the mesh builder (in the hall's own frame) -------------------------------------------
-class Mesh:
-    def __init__(self):
-        self.faces = []   # (points, material)
-
-    def poly(self, pts, mat):
-        self.faces.append(([Vector(p) for p in pts], mat))
-
-    def quad(self, a, b, c, d, mat):
-        self.poly([a, b, c, d], mat)
-
-    def box(self, u0, u1, v0, v1, z0, z1, mat, skip=()):
-        """A box; `skip` leaves out sides: T(op), B(ottom), S, E, N, W."""
-        b = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
-        if 'T' not in skip: self.poly([(*p, z1) for p in b], mat)
-        if 'B' not in skip: self.poly([(*p, z0) for p in reversed(b)], mat)
-        for k, s in enumerate('SENW'):   # the sides facing -v, +u, +v, -u
-            if s in skip:
-                continue
-            a, c = b[k], b[(k + 1) % 4]
-            self.quad((*a, z0), (*c, z0), (*c, z1), (*a, z1), mat)
-
-    def sphere(self, c, r, mat, rings=4, segs=6):
-        pts = lambda i, j: Vector(c) + Vector((r * math.sin(math.pi * i / rings) * math.cos(2 * math.pi * j / segs),
-                                               r * math.sin(math.pi * i / rings) * math.sin(2 * math.pi * j / segs),
-                                               -r * math.cos(math.pi * i / rings)))
-        for i in range(rings):
-            for j in range(segs):
-                a, b, cc, d = pts(i, j), pts(i, j + 1), pts(i + 1, j + 1), pts(i + 1, j)
-                if i == 0:
-                    self.poly([a, cc, d], mat)
-                elif i == rings - 1:
-                    self.poly([a, b, cc], mat)
-                else:
-                    self.quad(a, b, cc, d, mat)
+RNG = random.Random({'north': 7, 'south': 11, 'east': 13}[TOWER])
+C, A = Vector(C), math.radians(TURN)
+U, V = Vector((math.cos(A), math.sin(A))), Vector((-math.sin(A), math.cos(A)))
+H = 11.8                                          # half its width
+PITCH, HALF_BAY, WIN = 4.07, 1.62, 0.56           # the bays' spacing, half a bay, half a window
+F2, STOREY = 3.66, 2.62                           # the second floor, and one storey
+BAND0, BAND1, CAPS, ROOF = 2.85, 4.1, 36.0, 35.1
+FOOT[0] = min(ground(*(C + U * a * H + V * b * H)) for a in (-1, 0, 1) for b in (-1, 0, 1))
+LOW = FOOT[0] - 2.5
+LEVELS = [LOW, FOOT[0], BAND0, BAND1, 18.0, 34.4, CAPS]
 
 
-M = Mesh()
-RNG = random.Random(37)   # which windows stay dark at night
-ZB = -3.0          # the walls' foot, under the lowest ground round the building
+def P(u, v):
+    return C + U * u + V * v
 
 
-def wall(a, b, z0, z1, mat):
-    """A wall from a to b (the outside on the right, as for an anticlockwise outline)."""
-    M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), mat)
+def S(u0, v0, u1, v1):
+    return Side(P(u0, v0), P(u1, v1))
 
 
-def band(a, b, z0, z1, out, mat, ends=True):
-    """A course standing `out` metres proud of the wall from a to b: its face, top and underside."""
-    t = (b - a).normalized()
-    n = Vector((t.y, -t.x))
-    a2, b2 = a + n * out - t * out, b + n * out + t * out
-    wall(a2, b2, z0, z1, mat)
-    M.quad((*a2, z1), (*b2, z1), (*b, z1), (*a, z1), mat)
-    M.quad((*a, z0), (*b, z0), (*b2, z0), (*a2, z0), mat)
-    if ends:
-        M.quad((*a, z0), (*a2, z0), (*a2, z1), (*a, z1), mat)
-        M.quad((*b2, z0), (*b, z0), (*b, z1), (*b2, z1), mat)
+SIDES = [S(-H, -H, H, -H), S(H, -H, H, H), S(H, H, -H, H), S(-H, H, -H, -H)]
 
 
-def lit():
-    return 'glass_dark' if RNG.random() < 0.25 else 'glass'
+def lifts(a, b, brick, z0=LOW, z1=CAPS):
+    """A strip of wall between two points, brick with the concrete band across it, in lifts so the light can change."""
+    e = Side(a, b)
+    marks = [z for z in LEVELS if z0 < z < z1]
+    for lo, hi in zip([z0, *marks], [*marks, z1]):
+        face(e, 0, e.L, lo, hi, 'panel' if lo == BAND0 else brick)
 
 
-class Side:
-    """One side, from a to b (anticlockwise, so the outside is on the right)."""
-    def __init__(self, a, b):
-        self.a, self.b = Vector(a), Vector(b)
-        self.L = (self.b - self.a).length
-        self.t = (self.b - self.a).normalized()
-        self.n = Vector((self.t.y, -self.t.x))
-
-    def at(self, s, out=0.0):
-        return self.a + self.t * s + self.n * out
+def pane():
+    r = RNG.random()
+    return 'blind' if r < 0.3 else 'glass_dark' if r < 0.62 else 'glass'
 
 
-def pier(side, s, w, out, z0, z1, mat):
-    """An upright pier standing `out` metres proud of the wall at s: its front, ends and top."""
-    a, b = side.at(s - w / 2), side.at(s + w / 2)
-    A, B = side.at(s - w / 2, out), side.at(s + w / 2, out)
-    wall(A, B, z0, z1, mat)
-    wall(a, A, z0, z1, mat)
-    wall(B, b, z0, z1, mat)
-    M.quad((*A, z1), (*B, z1), (*b, z1), (*a, z1), mat)
+def column(side, s):
+    """One column of windows: on each floor a dark window, and the pale panel leaning out under it."""
+    a, b, d = s - WIN, s + WIN, -0.14
+    for k in range(12):
+        z = F2 + STOREY * k
+        w0, w1 = z + 0.76, z + 2.12
+        face(side, a, b, w0, w1, 'frame', d)
+        for x0, x1 in ((a + 0.06, s - 0.03), (s + 0.03, b - 0.06)):
+            face(side, x0, x1, w0 + 0.06, w1 - 0.05, pane(), d + 0.03)
+        # The panel over this window: flat, then flaring out to a hood at its foot.
+        p1 = z + STOREY + 0.76 if k < 11 else CAPS - 0.55
+        g, o0, o1 = 0.14, 0.02, 0.36
+        lo0, lo1 = side.at(a - g, o1), side.at(b + g, o1)
+        hi0, hi1 = side.at(a, o0), side.at(b, o0)
+        m = w1 + 0.5
+        quad((*lo0, w1), (*lo1, w1), (*hi1, m), (*hi0, m), 'hood')
+        quad((*hi0, m), (*hi1, m), (*hi1, p1), (*hi0, p1), 'panel')
+        in0, in1 = side.at(a - g, d), side.at(b + g, d)
+        quad((*in0, w1), (*in1, w1), (*lo1, w1), (*lo0, w1), 'under')
+        for q, hi, edge in ((in0, hi0, lo0), (in1, hi1, lo1)):
+            pts = [(*q, w1), (*edge, w1), (*hi, m)]
+            poly(pts if q is in0 else pts[::-1], 'panel')
+        t0, t1 = side.at(a, d), side.at(b, d)
+        quad((*hi0, p1), (*hi1, p1), (*t1, p1), (*t0, p1), 'hood')
+    face(side, a, b, CAPS - 0.55, ROOF + 0.2, 'under', d)
+    for x, flip in ((a, False), (b, True)):       # the brick's returns either side
+        p, q = side.at(x), side.at(x, d)
+        for lo, hi in ((BAND1, 18.0), (18.0, CAPS)):
+            pts = [(*p, lo), (*q, lo), (*q, hi), (*p, hi)]
+            poly(pts[::-1] if flip else pts, 'groove')
+    face(side, a, b, BAND1, F2 + 0.76, 'panel', d)
+    quad((*side.at(a), BAND1), (*side.at(b), BAND1), (*side.at(b, d), BAND1), (*side.at(a, d), BAND1), 'hood')
 
 
-def ground_along(side, s0, s1):
-    return max(ground_l(*side.at(s)) for s in (s0, (s0 + s1) / 2, s1))
-
-
-
-
-
-def arched(side, s0, s1, z0, z1, out, mat, steps=4):
-    """A round-headed window from s0 to s1, its arch's crown at z1."""
-    r = (s1 - s0) / 2
-    zc = z1 - r
-    pts = [(*side.at(s0, out), z0), (*side.at(s1, out), z0), (*side.at(s1, out), zc)]
-    for k in range(1, steps):
-        a = math.pi * k / steps
-        pts.append((*side.at(s0 + r + r * math.cos(a), out), zc + r * math.sin(a)))
-    pts.append((*side.at(s0, out), zc))
-    M.poly(pts, mat)
-
-
-def hip(u0, u1, v0, v1, eave, top, out, pitch, lift=0.0):
-    """A hipped roof over the box u0..u1, v0..v1 with eaves `out` metres beyond it: its slopes,
-    ridge (or flat top), cream edge and the underside of the eaves."""
-    U0, U1, V0, V1 = u0 - out, u1 + out, v0 - out, v1 + out
-    d = min((top - eave) / pitch, (U1 - U0) / 2 - 0.01, (V1 - V0) / 2 - 0.01)
-    zt = eave + d * pitch + lift
-    ze = eave + lift
-    a, b, c, e = (U0, V0), (U1, V0), (U1, V1), (U0, V1)
-    A, B, C, E = (U0 + d, V0 + d), (U1 - d, V0 + d), (U1 - d, V1 - d), (U0 + d, V1 - d)
-    for p, q, Q, P in ((a, b, B, A), (b, c, C, B), (c, e, E, C), (e, a, A, E)):
-        pts = [(*p, ze), (*q, ze), (*Q, zt), (*P, zt)]
-        if (Vector(Q) - Vector(P)).length < 0.05:
-            pts = pts[:3]
-        M.poly(pts, 'slate')
-    if (Vector(B) - Vector(A)).length > 0.05 and (Vector(E) - Vector(A)).length > 0.05:
-        M.poly([(*A, zt), (*B, zt), (*C, zt), (*E, zt)], 'slate')
-    zf = ze - 0.3   # the cream edge and the underside of the eaves
-    for p, q in ((a, b), (b, c), (c, e), (e, a)):
-        M.quad((*p, zf), (*q, zf), (*q, ze), (*p, ze), 'cream')
-    M.poly([(*e, zf), (*c, zf), (*b, zf), (*a, zf)], 'cream')
-    return zt
-# ---- 1. the tower asked for: its square from OpenStreetMap's outline, its plant room from the survey
-TOWERS = {   # x0, x1, y0, y1 of the tower; x0, x1, y0, y1 of the plant room on its roof
-    'north': ((-10.1, 13.4, -8.7, 14.1), (-1.5, 5.5, -1.5, 9.5)),
-    'south': ((-12.7, 9.7, -14.5, 8.4), (-3.5, 2.0, -10.0, 1.5)),
-    'east': ((-6.5, 16.3, -11.4, 11.8), (-1.5, 9.5, -4.5, 2.5)),
-}
-(X0, X1, Y0, Y1), (PX0, PX1, PY0, PY1) = TOWERS[TOWER]
-PV = [Vector(p) for p in ((X0, Y0), (X1, Y0), (X1, Y1), (X0, Y1))]
-SIDES = [Side(PV[i], PV[(i + 1) % 4]) for i in range(4)]
-ROOF = 35.6
-SLOT_TOP = 36.1                   # the window columns' tops, between the piers
-PIER_TOP = 37.0                   # the piers rise above them (the survey's 37 m)
-G_TOP = 4.4                       # the grey band over the ground floor
-STOREY = 2.62
-FLOORS = [G_TOP + 0.35 + STOREY * k for k in range(12)]
-COLS = 7                          # window columns on each wall
-PIER_W, PIER_D = 1.3, 0.55
-PLANT_TOP = 43.0
-
-
-def foot(p):
-    return ground(p.x, p.y) - 0.6
-
-
-def window(side, s0, s1, z0, z1, out):
-    fa, fb = side.at(s0 - 0.07, out), side.at(s1 + 0.07, out)
-    M.quad((*fa, z0 - 0.07), (*fb, z0 - 0.07), (*fb, z1 + 0.07), (*fa, z1 + 0.07), 'frame')
-    ga, gb = side.at(s0, out + 0.02), side.at(s1, out + 0.02)
-    M.quad((*ga, z0), (*gb, z0), (*gb, z1), (*ga, z1), lit())
-
-
-# ---- 2. the walls ------------------------------------------------------------------------------------
-for sd in SIDES:
-    pitch = sd.L / COLS
-    piers = [pitch * k for k in range(COLS + 1)]
-    # the wall itself, set back between the piers: brick, the grey band, the ground floor
-    n = max(1, int(math.ceil(sd.L / 4.0)))
-    for i in range(n):
-        p, q = sd.at(sd.L * i / n), sd.at(sd.L * (i + 1) / n)
-        M.quad((*p, foot(p)), (*q, foot(q)), (*q, G_TOP - 0.5), (*p, G_TOP - 0.5), 'brick')
-    band(sd.a, sd.b, G_TOP - 0.5, G_TOP + 0.4, PIER_D + 0.12, 'panel', ends=True)
-    M.quad((*sd.a, G_TOP + 0.4), (*sd.b, G_TOP + 0.4), (*sd.b, SLOT_TOP), (*sd.a, SLOT_TOP), 'brick')
-    # the slots' tops: a grey cap between the piers
-    band(sd.a, sd.b, SLOT_TOP - 0.25, SLOT_TOP, 0.12, 'panel', ends=False)
-    # the window columns: a window on every floor with its grey panel below
-    for k in range(COLS):
-        m = pitch * (k + 0.5)
-        for z in FLOORS:
-            window(sd, m - 0.55, m + 0.55, z + 0.8, z + 2.25, 0.02)
-            a, b = sd.at(m - 0.62, 0.0), sd.at(m + 0.62, 0.0)
-            A, B = sd.at(m - 0.62, 0.22), sd.at(m + 0.62, 0.22)
-            M.quad((*A, z), (*B, z), (*B, z + 0.72), (*A, z + 0.72), 'panel')
-            M.quad((*A, z + 0.72), (*B, z + 0.72), (*b, z + 0.72), (*a, z + 0.72), 'panel_top')
-        # the ground floor: a dark window or a door under every other column
-        g = ground(*sd.at(m))
-        if g < G_TOP - 2.2:
-            if k == COLS // 2:
-                a, b = sd.at(m - 0.9, 0.03), sd.at(m + 0.9, 0.03)
-                M.quad((*a, g), (*b, g), (*b, g + 2.4), (*a, g + 2.4), 'door')
-            elif k % 2 == 1:
-                window(sd, m - 0.8, m + 0.8, max(g + 0.8, 0.9), G_TOP - 0.9, 0.02)
-    # the piers, from the band up to above the roof, their tops stepped back
-    for k, s in enumerate(piers):
-        w = PIER_W * (1.4 if k in (0, COLS) else 1.0)
-        pier(sd, s, w, PIER_D, G_TOP + 0.4, PIER_TOP - 0.45, 'brick')
-        pier(sd, s, w, PIER_D - 0.25, PIER_TOP - 0.45, PIER_TOP, 'brick')
-        a, b = sd.at(s - w / 2, -0.34), sd.at(s + w / 2, -0.34)      # its back, above the roof
-        M.quad((*b, ROOF), (*a, ROOF), (*a, PIER_TOP), (*b, PIER_TOP), 'brick')
-        M.quad((*sd.at(s - w / 2), PIER_TOP), (*sd.at(s + w / 2), PIER_TOP), (*b, PIER_TOP), (*a, PIER_TOP), 'panel_top')
-    d0, d1 = PIER_D - 0.24, 0.35                          # one cap over the corner, where two piers overlap
-    M.poly([(*sd.at(-d0, d0), PIER_TOP + 0.01), (*sd.at(d1, d0), PIER_TOP + 0.01),
-            (*sd.at(d1, -d1), PIER_TOP + 0.01), (*sd.at(-d0, -d1), PIER_TOP + 0.01)], 'panel_top')
-    ai, bi = sd.at(0, -0.3), sd.at(sd.L, -0.3)          # the parapet's inner face
-    M.quad((*bi, ROOF), (*ai, ROOF), (*ai, SLOT_TOP), (*bi, SLOT_TOP), 'brick')
-    M.quad((*sd.a, SLOT_TOP), (*sd.b, SLOT_TOP), (*bi, SLOT_TOP), (*ai, SLOT_TOP), 'panel_top')
-
-# ---- 3. the roof and its plant room -----------------------------------------------------------------
-M.poly([(X0 + 0.3, Y0 + 0.3, ROOF), (X1 - 0.3, Y0 + 0.3, ROOF), (X1 - 0.3, Y1 - 0.3, ROOF), (X0 + 0.3, Y1 - 0.3, ROOF)], 'roof')
-M.box(PX0, PX1, PY0, PY1, ROOF, PLANT_TOP, 'brick', skip=('B',))
-M.box(PX0 - 0.1, PX1 + 0.1, PY0 - 0.1, PY1 + 0.1, PLANT_TOP, PLANT_TOP + 0.3, 'panel', skip=('B',))
-long_x = (PX1 - PX0) > (PY1 - PY0)
-for k in range(4):
-    z = 38.0 + k * 1.1
-    if long_x:
-        for y in (PY0 - 0.02, PY1 + 0.02):
-            a, b = (PX0 + 1.0, y), (PX1 - 1.0, y)
-            if y > PY0:
-                a, b = b, a
-            M.quad((*a, z), (*b, z), (*b, z + 0.5), (*a, z + 0.5), 'louvre')
+def foot(side, s, door):
+    """The ground floor of a bay: a dark window, or a pair of glass doors, where the ground lets it show."""
+    c = side.at(s, 0.5)
+    g = ground(c.x, c.y)
+    if g > BAND0 - 0.9:
+        holed(side, LOW, BAND0, [], 'brick', s - WIN, s + WIN)
+        return
+    if door:
+        z0, z1 = g + 0.05, min(g + 2.25, BAND0 - 0.08)
     else:
-        for x in (PX0 - 0.02, PX1 + 0.02):
-            a, b = (x, PY1 - 1.0), (x, PY0 + 1.0)
-            if x > PX0:
-                a, b = b, a
-            M.quad((*a, z), (*b, z), (*b, z + 0.5), (*a, z + 0.5), 'louvre')
+        z0, z1 = max(0.75, g + 0.3), BAND0 - 0.1
+    holed(side, LOW, BAND0, [(s - WIN, s + WIN, z0, z1)], 'brick', s - WIN, s + WIN, lifts=False)
+    glazing(side, s - WIN, s + WIN, z0, z1, 2, 1, 'frame', 'glass_dark', 0.14, 'groove')
 
-# ---- 4. lamps by the doors -----------------------------------------------------------------------------
-for sd in SIDES:
-    m = sd.L * (COLS // 2 + 0.5) / COLS
-    c = sd.at(m)
-    if ground(c.x, c.y) > G_TOP - 2.2:
-        continue
-    for ds in (-3.0, 3.0):
-        p = sd.at(m + ds, 3.5)
-        g = ground(p.x, p.y)
-        M.box(p.x - 0.07, p.x + 0.07, p.y - 0.07, p.y + 0.07, g, g + 3.6, 'post')
-        M.sphere((p.x, p.y, g + 3.85), 0.22, 'lamp')
-# ---- 5. into a Blender mesh, turned to the map: texture positions and painted light --------
-bm = bmesh.new()
-uvl = bm.loops.layers.uv.new('UVMap')
-keys = list(MATS)
-for pts, mat in M.faces:
-    vs = [bm.verts.new((*world(p.x, p.y), p.z)) for p in pts]
-    try:
-        f = bm.faces.new(vs)
-    except ValueError:
-        continue
-    f.material_index = keys.index(mat)
-bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.002)
-bm.normal_update()
-TILE = {'brick': (2.7, 2.88), 'stone': (3.0, 1.5), 'trim': (3.0, 3.0), 'slate': (2.4, 2.4),
-        'flat_roof': (6.0, 6.0), 'glass': (2.0, 2.0), 'iron': (2.0, 2.0), 'wood': (1.6, 1.6), 'siding': (2.4, 2.4)}
-for f in bm.faces:
-    tile = MATS[keys[f.material_index]][0]
-    if tile not in TILE:
-        for l in f.loops:
-            l[uvl].uv = (0.5, 0.5)
-        continue
-    tw, th = TILE[tile]
-    n = f.normal
-    if abs(n.z) > 0.97:
-        tx, ty = Vector((1, 0, 0)), Vector((0, 1, 0))
+
+ring = []                                         # the brick's outline, for the caps and the roof
+for i, side in enumerate(SIDES):
+    mid = side.L / 2
+    for k in range(-2, 3):
+        s = mid + k * PITCH
+        lifts(side.at(s - HALF_BAY), side.at(s - WIN), 'brick')
+        lifts(side.at(s + WIN), side.at(s + HALF_BAY), 'brick')
+        face(side, s - WIN, s + WIN, BAND0, BAND1, 'panel')
+        foot(side, s, i == 0 and k == -1)
+        column(side, s)
+        ring += [side.at(s - HALF_BAY), side.at(s + HALF_BAY)]
+        if k < 2:                                 # the groove to the next bay
+            g = s + PITCH / 2
+            pts = [side.at(s + HALF_BAY), side.at(g - 0.17, -0.55), side.at(g + 0.17, -0.55), side.at(s + PITCH - HALF_BAY)]
+            for a, b in zip(pts, pts[1:]):
+                lifts(a, b, 'groove')
+            ring += pts[1:3]
+    # The stepped corner on to the next side.
+    n, e = SIDES[(i + 1) % 4], mid + 2 * PITCH + HALF_BAY
+    r = n.L / 2 - 2 * PITCH - HALF_BAY
+    pts = [side.at(e), side.at(e + 0.2, -0.62), side.at(side.L - 0.72, -0.72), n.at(r - 0.2, -0.62), n.at(r)]
+    for j, (a, b) in enumerate(zip(pts, pts[1:])):
+        lifts(a, b, 'groove' if j in (0, 3) else 'brick')
+    ring += pts[1:4]
+
+# The pale caps along the brick, broken at every column of windows, and the roof behind them.
+CAP0, CAP1 = CAPS, CAPS + 0.22
+inner = inset([(p.x, p.y) for p in ring], 0.0)
+runs, pos = [], {(round(p.x, 3), round(p.y, 3)): i for i, p in enumerate(ring)}
+for i, side in enumerate(SIDES):
+    mid = side.L / 2
+    n = SIDES[(i + 1) % 4]
+    for k in range(-2, 3):
+        s = mid + k * PITCH + WIN
+        first = side.at(s)
+        line = [first, side.at(mid + k * PITCH + HALF_BAY)]
+        if k < 2:
+            g = mid + (k + 0.5) * PITCH
+            line += [side.at(g - 0.17, -0.55), side.at(g + 0.17, -0.55), side.at(mid + (k + 1) * PITCH - HALF_BAY), side.at(mid + (k + 1) * PITCH - WIN)]
+        else:
+            r = n.L / 2 - 2 * PITCH - HALF_BAY
+            line += [side.at(mid + 2 * PITCH + HALF_BAY + 0.2, -0.62), side.at(side.L - 0.72, -0.72), n.at(r - 0.2, -0.62), n.at(r), n.at(r + HALF_BAY - WIN)]
+        runs.append((side, n, line, k == 2))
+IN = 1.0                                          # the caps' inner edge, square round the roof
+for side, n, line, corner in runs:
+    for a, b in zip(line, line[1:]):              # its lip, over the brick below
+        e = Side(a, b)
+        face(e, 0, e.L, CAP0 - 0.12, CAP1, 'hood', 0.05)
+    s0 = (line[0] - side.a).dot(side.t)
+    if corner:
+        inside = [side.at(s0, -IN), side.at(side.L - IN, -IN), n.at((line[-1] - n.a).dot(n.t), -IN)]
     else:
-        tx = Z.cross(n).normalized()
-        ty = n.cross(tx).normalized()
-    for l in f.loops:
-        p = l.vert.co
-        l[uvl].uv = (p.dot(tx) / tw, p.dot(ty) / th)
+        inside = [side.at(s0, -IN), side.at((line[-1] - side.a).dot(side.t), -IN)]
+    spread([tuple(p) for p in line] + [tuple(p) for p in inside[::-1]], CAP1, 'hood')
+    for a, b in zip(inside, inside[1:]):
+        e = Side(b, a)
+        face(e, 0, e.L, ROOF, CAP1, 'back')
+    for a, b in ((inside[0], line[0]), (line[-1], inside[-1])):
+        e = Side(a, b)
+        face(e, 0, e.L, ROOF, CAP1, 'back')
+for side in SIDES:                                # the low sills in the breaks between them
+    for k in range(-2, 3):
+        s = side.L / 2 + k * PITCH
+        z = ROOF + 0.2
+        quad((*side.at(s - WIN, -0.14), z), (*side.at(s + WIN, -0.14), z), (*side.at(s + WIN, -IN), z), (*side.at(s - WIN, -IN), z), 'hood')
+        e = Side(side.at(s + WIN, -IN), side.at(s - WIN, -IN))
+        face(e, 0, e.L, ROOF, z, 'back')
+poly([(*P(a * (H - IN), b * (H - IN)), ROOF) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], 'roof')
 
-tree = BVHTree.FromBMesh(bm)
-col = bm.loops.layers.float_color.new('Col')
-DIRS = []
-for i in range(24):
-    zc = 1 - (i + 0.5) / 24
-    r = math.sqrt(1 - zc * zc)
-    ang = i * 2.39996
-    DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 15.0
+# The plant room, its pale strips, louvres and cap, and the cooler on its roof.
+PU, PV, PT = 3.25, 5.75, 42.05
+for u0, v0, u1, v1, strips in ((-PU, -PV, PU, -PV, (0.32,)), (PU, -PV, PU, PV, (0.24, 0.5, 0.76)), (PU, PV, -PU, PV, (0.68,)), (-PU, PV, -PU, -PV, (0.24, 0.5, 0.76))):
+    e = S(u0, v0, u1, v1)
+    for lo, hi in ((ROOF, ROOF + 2.2), (ROOF + 2.2, PT)):
+        face(e, 0, e.L, lo, hi, 'plant')
+    for f in strips:
+        face(e, e.L * f - 0.13, e.L * f + 0.13, ROOF, PT, 'panel', 0.03)
+    f = 0.62 if len(strips) == 1 else 0.38
+    face(e, e.L * f - 0.75, e.L * f + 0.75, ROOF + 0.3, ROOF + 1.7, 'line', 0.03)
+    for h in range(4):
+        face(e, e.L * f - 0.7, e.L * f + 0.7, ROOF + 0.42 + h * 0.32, ROOF + 0.52 + h * 0.32, 'kit', 0.05)
+    if len(strips) == 3:
+        face(e, e.L * 0.62 - 0.3, e.L * 0.62 + 0.3, ROOF + 4.5, ROOF + 5.3, 'line', 0.03)
+box_ring = [(p.x, p.y) for p in (P(-PU, -PV), P(PU, -PV), P(PU, PV), P(-PU, PV))]
+parapet(box_ring, PT + 0.12, ROOF + 6.3, 'hood', 'back', w=0.3, over=0.04, lip=0.2, roof_mat='roof')
+cool = S(-0.95, 2.2, 1.55, 2.2)
+box(cool, 0, cool.L, -2.5, 0, ROOF + 6.3, 43.55, 'kit', skip='B')
+face(cool, 0.2, cool.L - 0.2, ROOF + 6.9, 43.1, 'line', 0.03)
+face(cool.flip(), 0.2, cool.L - 0.2, ROOF + 6.9, 43.1, 'line', 2.53)
+fan = P(0.3, 3.45)
+poly([(fan.x + 0.9 * math.cos(k * math.pi / 4), fan.y + 0.9 * math.sin(k * math.pi / 4), 43.57) for k in range(8)], 'line')
+for u, v, h in ((-2.4, 4.6, 3.4), (2.3, -4.4, 2.2), (-1.8, -2.6, 1.6)):   # aerials and vents
+    tube(P(u, v), 0.05, ROOF + 6.3, PT + h, 'line', n=4)
+for u, v in ((-7, -6), (7.5, 5), (-6.5, 7), (6, -8)):
+    tube(P(u, v), 0.2, ROOF, ROOF + 0.7, 'kit', n=6)
 
-
-def occlusion(p, n):
-    t1 = (Z if abs(n.z) < 0.9 else Vector((1, 0, 0))).cross(n).normalized()
-    t2 = n.cross(t1)
-    hits = 0
-    for d in DIRS:
-        w = t1 * d.x + t2 * d.y + n * d.z
-        if w.z < -0.2 and p.z < ground(p.x, p.y) + 0.5:
-            hits += 1
-            continue
-        loc, *_ = tree.ray_cast(p + n * 0.05, w, 6.0)
-        if loc is not None:
-            hits += 1
-    return 1 - hits / len(DIRS)
-
-
-cache = {}
-for f in bm.faces:
-    kind = keys[f.material_index]
-    tile = MATS[kind][0]
-    for l in f.loops:
-        p = l.vert.co
-        if tile == 'lamp':
-            l[col] = (1, 1, 1, 1)
-            continue
-        key = (l.vert.index, tuple(round(x, 2) for x in f.normal))
-        if key not in cache:
-            cache[key] = occlusion(p, f.normal)
-        ao = cache[key]
-        h = min(max((p.z - ground(p.x, p.y)) / HI, 0), 1)   # height over the ground there
-        s = h * h * (3 - 2 * h)
-        if f.normal.z > 0.6:      # open to the sky: the roofs
-            s = max(s, 0.8)
-        light = Vector((0.66, 0.66, 0.84)).lerp(Vector((1.0, 0.95, 0.84)), s)
-        shade = Vector((0.42, 0.44, 0.66)).lerp(Vector((1, 1, 1)), ao ** 0.9)
-        c = Vector((light.x * shade.x, light.y * shade.y, light.z * shade.z))
-        wash = noise.noise(p / 9.0 + Vector((3.1, 0, 0)))
-        tone = 1 + 0.06 * noise.noise(p / 5.0 + Vector((0, 9.7, 0)))
-        c = Vector((c.x * (1 + 0.1 * wash), c.y, c.z * (1 - 0.1 * wash))) * tone
-        if tile in ('brick', 'stone') and p.z < ground(p.x, p.y) + 1.2 and f.normal.z < 0.5:   # damp at the foot of the walls
-            dd = min(max(1 - (p.z - ground(p.x, p.y)) / 1.2, 0), 1)
-            c = Vector((c.x * (1 - 0.2 * dd), c.y * (1 - 0.12 * dd), c.z * (1 - 0.2 * dd)))
-        if tile == 'glass':
-            c = Vector((1, 1, 1)) * (0.75 + 0.25 * ao)
-        l[col] = (min(c.x, 1), min(c.y, 1), min(c.z, 1), 1)
-
-me = bpy.data.meshes.new(STEM)
-bm.to_mesh(me)
-bm.free()
-for i, k in enumerate(keys):
-    tile, colour = MATS[k]
-    if tile == 'lamp':
-        m = bpy.data.materials.new(f'{STEM}_{i}_lamp')
-    else:
-        m = bpy.data.materials.new(f'{STEM}_{i}_paint_{tile}')
-    m.use_nodes = True
-    bsdf = m.node_tree.nodes['Principled BSDF']
-    bsdf.inputs['Base Color'].default_value = (*colour, 1)
-    bsdf.inputs['Roughness'].default_value = 0.9
-    me.materials.append(m)
-obj = bpy.data.objects.new(STEM, me)
-bpy.context.scene.collection.objects.link(obj)
-me.color_attributes.active_color = me.color_attributes['Col']
-me.calc_loop_triangles()
-by = {}
-for tri in me.loop_triangles:
-    k = keys[tri.material_index]
-    by[k] = by.get(k, 0) + 1
-print('BY MATERIAL', by)
-print('TRIS', len(me.loop_triangles), 'SIZE', tuple(round(v, 1) for v in obj.dimensions))
-
-# Keep the build script inside the .blend, as the other landmarks do.
-txt = bpy.data.texts.new(f'{STEM}_build.py')
-txt.write(open(__file__).read())
-bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND, compress=True)
-bpy.ops.object.select_all(action='DESELECT')
-obj.select_set(True)
-bpy.context.view_layer.objects.active = obj
-bpy.ops.export_scene.gltf(filepath=OUT_GLB, export_format='GLB', use_selection=True, export_yup=True,
-                          export_apply=True, export_normals=False, export_texcoords=True,
-                          export_vertex_color='NAME', export_vertex_color_name='Col', export_all_vertex_colors=False,
-                          export_image_format='JPEG', export_image_quality=86, export_materials='EXPORT')
+finish('stephenson_' + TOWER, MATS, __file__, high=20.0, floor=FOOT[0])
