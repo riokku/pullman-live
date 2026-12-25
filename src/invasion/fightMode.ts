@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import type { MapControls } from 'three/addons/controls/MapControls.js';
 import { seededRandom } from '../random';
+import { Backdrop } from './backdrop';
 import { buildBales } from './bales';
 import { FightEffects, type Ground } from './effects';
 import { buildFestival, type Festival } from './festival';
 import { type Arena, Fight, type FightEvent, type Foe, HEARTS, MOST_ON_PHONES, ROLL_LENGTH, ROLY, RUN_SPEED, SWINGS, type Walls, WAVES, type Wish } from './fight';
+import { FightCamera, type Sight } from './fightCamera';
 import { FightControls } from './fightControls';
 import { FightSound } from './fightSound';
 import { blend, clamp, cookPose, gloat, mix, type Pose, rolyPose, smooth, towelShown } from './poses';
@@ -14,8 +16,8 @@ import { type Figure, loadCast, Rig } from './rig';
 /** Where the fight is: Main Street between Kamiaken and Pine, with a strip of pavement either side. */
 export const MAIN_STREET: Arena = { x: -183, z: 154.4, alongX: 0.9975, alongZ: 0.0706, halfLength: 21, halfWidth: 7.7 };
 
-/** The camera looks down from behind, along the street so no building's ever in the way: how far round from the street's line, how far down, and how far off. */
-const VIEW = { round: 0.35, roundOnPhones: 0.16, down: 0.66, off: 14, offOnPhones: 17, angle: 40 };
+/** How the camera starts: behind the hero, so far down and so far off. From there it's the player's (see fightCamera.ts). */
+const VIEW = { down: 0.4, off: 9, downOnPhones: 0.5, offOnPhones: 12, angle: 50, angleOnPhones: 56 };
 /** The moment of stillness as a blow lands (seconds): only what's heavy gets one you notice. */
 const STILL = { light: 0.022, heavy: 0.07, hurt: 0.08, last: 0.12 } as const;
 /** The rules run in steps this long at most, so a slow computer plays the same fight. */
@@ -25,11 +27,13 @@ const SLOW_FOR = 0.55;
 
 /** Frames slower than this (seconds) aren't smooth enough, and how far sharpness may drop to help. */
 const SLOW_FRAME = 1 / 45, LEAST_SHARP = 0.6;
-/** Nothing further than this from the middle of the street is drawn (metres). */
-const NEARBY = 75;
+/** The first wave waits this long at most for the town to arrive (seconds). */
+const LONGEST_WAIT = 12;
+/** Nothing further than this from the middle of the street is drawn (metres): it's painted on a backdrop there, seen from this high up, with so many dots along each side. */
+const NEARBY = 75, EYE = 4, DOTS = 2048, DOTS_ON_PHONES = 1024;
 
 /** What a fight needs from the map. */
-export interface FightPlace { scene: THREE.Scene; camera: THREE.PerspectiveCamera; controls: MapControls; canvas: HTMLCanvasElement; ground: Ground; walls: Walls; phone: boolean; /** Draws with this share of the usual dots across. */ sharpness: (share: number) => void }
+export interface FightPlace { scene: THREE.Scene; camera: THREE.PerspectiveCamera; controls: MapControls; canvas: HTMLCanvasElement; ground: Ground; walls: Walls; phone: boolean; renderer: THREE.WebGLRenderer; /** How much of a line of sight is clear of buildings. */ sight: Sight; /** Gets the town ready to be drawn from somewhere else. */ readyFor: (camera: THREE.Camera) => void; /** Whether the town has finished arriving. */ settled: () => boolean; /** Draws with this share of the usual dots across. */ sharpness: (share: number) => void }
 
 /** A character out on the street, easing from pose to pose. */
 interface Body { rig: Rig; pose: Pose; shade: THREE.Mesh; act: string }
@@ -39,8 +43,13 @@ export class FightMode {
   onStop: (() => void) | null = null;
   fight!: Fight;
   readonly controls: FightControls;
-  /** Kept here so it can be tuned while playing. */
-  readonly view = { ...VIEW };
+  readonly view = new FightCamera();
+  private readonly backdrop: Backdrop;
+  /** Frames since the start, and whether the backdrop has been painted with all of the town there. */
+  private frames = 0;
+  private painted = false;
+  private waited = 0;
+  private readonly warnings: HTMLElement;
   private readonly group = new THREE.Group();
   private readonly effects: FightEffects;
   private readonly sound = new FightSound();
@@ -82,6 +91,7 @@ export class FightMode {
   constructor(private readonly place: FightPlace, private readonly cast: Map<string, Figure>, private readonly arena: Arena = MAIN_STREET) {
     this.group.name = 'fight';
     this.nearby = new NearbyOnly(place.scene, arena.x, arena.z, NEARBY);
+    this.backdrop = new Backdrop(arena.x, place.ground(arena.x, arena.z) + EYE, arena.z, NEARBY, place.phone ? DOTS_ON_PHONES : DOTS);
     this.shadePaint = new THREE.MeshBasicMaterial({ map: softDot(), color: '#1c1430', transparent: true, opacity: 0.5, depthWrite: false });
     this.effects = new FightEffects(place.ground, this.random);
     this.cook = this.body('cook');
@@ -89,8 +99,12 @@ export class FightMode {
     this.daze = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.075), new THREE.MeshBasicMaterial({ color: '#ffd34d' }), 48);
     this.daze.frustumCulled = false;
     this.festival = buildFestival(arena, place.ground, place.phone);
-    this.group.add(this.festival.group, this.towel, this.daze, this.effects.group, buildBales(arena, place.ground, seededRandom(5)));
+    this.group.add(this.backdrop.group, this.festival.group, this.towel, this.daze, this.effects.group, buildBales(arena, place.ground, seededRandom(5)));
     this.controls = new FightControls(place.canvas, () => this.active);
+    this.controls.onTurn = (round, down) => this.view.turn(round, down);
+    this.controls.onZoom = (times) => this.view.zoom(times);
+    this.controls.onStep = () => this.view.step();
+    this.controls.onBehind = () => this.view.behind(this.fight.hero.heading);
     this.controls.onLeave = () => this.stop();
     this.controls.onPress = () => this.sound.wake();
     this.controls.onMute = () => { this.sound.toggle(); this.showBoard(); };
@@ -108,7 +122,11 @@ export class FightMode {
     this.banner.className = 'fight-banner';
     this.banner.setAttribute('role', 'status');
     this.banner.hidden = true;
-    document.body.append(this.board, this.words, this.banner);
+    this.warnings = document.createElement('div');
+    this.warnings.className = 'fight-warnings';
+    this.warnings.setAttribute('aria-hidden', 'true');
+    this.warnings.innerHTML = '<i></i>'.repeat(Math.max(...WAVES.map((w) => w.attackers)));
+    document.body.append(this.board, this.words, this.warnings, this.banner);
   }
 
   /** Downloads the characters and gets a fight ready. */
@@ -122,7 +140,10 @@ export class FightMode {
     this.typical = 1 / 60;
     this.usual = { fov: camera.fov, near: camera.near, far: camera.far };
     camera.near = 0.5;
-    camera.far = NEARBY + 20;
+    camera.far = NEARBY * 2.2;
+    this.frames = this.waited = 0;
+    this.painted = false;
+    this.view.reset(Math.atan2(this.arena.alongX, this.arena.alongZ), ...(this.place.phone ? [VIEW.downOnPhones, VIEW.offOnPhones] as const : [VIEW.down, VIEW.off] as const));
     this.nearby.thin();
     // Trees and trimmings are still arriving for a while after the first view.
     this.thinTimer = window.setInterval(() => this.nearby.thin(), 4000);
@@ -142,11 +163,12 @@ export class FightMode {
     this.still = this.slow = this.shake = this.bow = 0;
     this.zoom = 1;
     this.lead.set(0, 0, 0);
+    this.view.behind(this.fight.hero.heading);
     this.sway.at.set(0, 0, 0);
-    this.say('Main Street', this.place.phone ? 'Left thumb to run · Bonk · Jump · Dash' : 'W A S D to run · click or J to bonk · Space to jump · Shift to dash', 3.4);
+    this.say('Main Street', this.place.phone ? 'Left thumb to run, right thumb to look round\nBonk · Jump · Dash' : 'W A S D to run · click to bonk · Space to jump · Shift to dash\nHold the right mouse button to look round · scroll to zoom', 5);
     this.showBoard();
     this.draw(0);
-    this.aimCamera(1);
+    this.aimCamera(Infinity);
   }
 
   /** Out of the bunting's poles. */
@@ -169,6 +191,7 @@ export class FightMode {
     document.body.classList.remove('fighting');
     this.board.hidden = this.controls.pad.hidden = this.banner.hidden = true;
     this.words.replaceChildren();
+    for (const mark of this.warnings.children) mark.className = '';
     this.controls.release();
     this.sound.rest();
     camera.fov = this.usual.fov;
@@ -188,10 +211,14 @@ export class FightMode {
   update(real: number): void {
     if (!this.active) return;
     this.keepSmooth(real);
+    // Painted straight away, and again once the last of the town has arrived.
+    if (++this.frames === 2 || (this.frames > 2 && !this.painted && this.place.settled())) this.paintBackdrop();
+    // The first wave waits for that, but not for ever on a poor connection.
+    this.fight.waiting = !this.painted && (this.waited += real) < LONGEST_WAIT;
     // A blow holds everything still for a moment; the last one of a wave plays out slowly.
     let dt = real;
     if (this.still > 0) { this.still -= real; dt = real * 0.04; } else if (this.slow > 0) { this.slow -= real; dt = real * mix(1, 0.28, smooth(0, 0.2, this.slow)); }
-    const wish = this.wish();
+    const wish = this.wish(real);
     for (let left = dt; left > 1e-6 && this.active; left -= STEP) {
       const step = Math.min(left, STEP);
       this.time += step;
@@ -203,7 +230,39 @@ export class FightMode {
     this.draw(dt);
     this.effects.update(dt, this.time);
     this.shake *= Math.exp(-real * 9);
-    this.aimCamera(1 - Math.exp(-real * 6.5));
+    this.aimCamera(real);
+    this.warn();
+  }
+
+  /** Paints the town beyond this street, with everything there for a moment. */
+  private paintBackdrop(): void {
+    const { renderer, scene, readyFor, settled } = this.place;
+    this.painted = settled();
+    this.nearby.restore();
+    this.group.visible = false;
+    this.backdrop.paint(renderer, scene, this.usual.far, readyFor);
+    this.group.visible = true;
+    this.nearby.thin();
+    this.typical = 1 / 60;
+    this.sinceSharp = -1;
+  }
+
+  /** An arrow at the edge of the screen for each one about to roll at you from out of view. */
+  private warn(): void {
+    const { camera } = this.place, marks = [...this.warnings.children] as HTMLElement[];
+    let used = 0;
+    for (const f of this.fight.foes) {
+      if ((f.act !== 'windup' && f.act !== 'roll') || used >= marks.length) continue;
+      const p = this.a.set(f.x, this.place.ground(f.x, f.z) + 0.7, f.z).applyMatrix4(camera.matrixWorldInverse), tall = Math.tan((camera.fov * Math.PI) / 360) * Math.max(0.01, -p.z);
+      if (p.z < 0 && Math.abs(p.y) < tall && Math.abs(p.x) < tall * camera.aspect) continue;
+      // (Someone right behind you is below, not above.)
+      const way = Math.atan2(p.z < 0 ? -p.y : Math.abs(p.z) * 0.6 + Math.abs(p.y), p.x), mark = marks[used++];
+      mark.className = f.act === 'roll' ? 'is-on is-rolling' : 'is-on';
+      mark.style.left = `${50 + 43 * Math.cos(way)}%`;
+      mark.style.top = `${50 + 38 * Math.sin(way)}%`;
+      mark.style.rotate = `${way}rad`;
+    }
+    for (const mark of marks.slice(used)) if (mark.className) mark.className = '';
   }
 
   /** Smooth matters more than sharp in a fight: on a slow device, draws fewer dots until it keeps up. */
@@ -219,15 +278,12 @@ export class FightMode {
   }
 
   /** What's being asked for, turned from the screen to the street. */
-  private wish(): Wish {
-    const held = this.controls.read(), yaw = this.yaw, mouse = this.controls.mouse;
+  private wish(real: number): Wish {
+    const held = this.controls.read(real), yaw = this.view.facing, mouse = this.controls.mouse;
     // Up the screen is the way the camera looks.
     const moveX = -Math.sin(yaw) * held.y - Math.cos(yaw) * held.x, moveZ = -Math.cos(yaw) * held.y + Math.sin(yaw) * held.x;
     return { moveX, moveZ, aim: mouse && !this.place.phone ? this.pointedAt(mouse.x, mouse.y) : null, attack: held.attack, dash: held.dash, jump: held.jump };
   }
-
-  /** Which way the camera looks along the ground. */
-  private get yaw(): number { return Math.atan2(this.arena.alongX, this.arena.alongZ) + (this.place.camera.aspect < 1 ? this.view.roundOnPhones : this.view.round); }
 
   private pointedAt(x: number, y: number): { x: number; z: number } | null {
     const { camera } = this.place, h = this.fight.hero, level = this.place.ground(h.x, h.z) + 0.6;
@@ -353,7 +409,7 @@ export class FightMode {
     const y = this.place.ground(h.x, h.z);
     rig.group.position.set(h.x, y, h.z);
     this.bow = this.fight.won ? Math.min(1, this.bow + dt * 2.2) : 0;
-    const round = Math.atan2(Math.sin(this.yaw + Math.PI - h.heading), Math.cos(this.yaw + Math.PI - h.heading));
+    const round = Math.atan2(Math.sin(this.view.facing + Math.PI - h.heading), Math.cos(this.view.facing + Math.PI - h.heading));
     rig.group.rotation.y = h.heading + spin + round * smooth(0, 1, this.bow);
     rig.pose({ ...this.cook.pose, ...this.swaying(dt) });
     rig.group.updateMatrixWorld(true);
@@ -440,27 +496,24 @@ export class FightMode {
     shade.quaternion.setFromUnitVectors(this.b.set(0, 1, 0), this.a);
   }
 
-  /** Eases the camera after the hero, leaning towards the trouble. */
-  private aimCamera(ease: number): void {
-    const { camera, controls, ground } = this.place, h = this.fight.hero;
+  /** Keeps the camera on the hero, leaning a little towards the trouble. `dt` of Infinity goes straight there. */
+  private aimCamera(dt: number): void {
+    const { camera, controls, ground, sight } = this.place, h = this.fight.hero;
     let x = 0, z = 0, n = 0;
     for (const f of this.fight.foes) { const far = Math.hypot(f.x - h.x, f.z - h.z); if (far < 14) { x += f.x - h.x; z += f.z - h.z; n++; } }
-    const lean = n ? 0.22 / n : 0;
-    this.lead.lerp(this.a.set(clamp(x * lean, -2, 2), 0, clamp(z * lean, -2, 2)), ease >= 1 ? 1 : ease * 0.35);
-    this.a.set(h.x + this.lead.x, ground(h.x, h.z) + 0.9, h.z + this.lead.z);
-    // Not so far to either side that a shop's roof comes between.
-    const { arena } = this, aside = (this.a.z - arena.z) * arena.alongX - (this.a.x - arena.x) * arena.alongZ, most = camera.aspect < 1 ? 4.6 : 2.6, over = aside - clamp(aside, -4.6, most);
-    this.a.x += over * arena.alongZ; this.a.z -= over * arena.alongX;
-    if (ease >= 1) this.look.copy(this.a);
-    else this.look.lerp(this.a, ease);
-    const tall = camera.aspect < 1, crowd = this.fight.won ? 0.6 : 1 + 0.22 * smooth(4, 11, n);
-    this.zoom = ease >= 1 ? crowd : mix(this.zoom, crowd, ease * 0.3);
-    const off = (tall ? this.view.offOnPhones : this.view.off) * this.zoom, yaw = this.yaw, flat = Math.cos(this.view.down) * off;
-    camera.fov = tall ? 46 : this.view.angle;
+    const lean = n ? 0.15 / n : 0, ease = 1 - Math.exp(-dt * 9);
+    this.lead.lerp(this.a.set(clamp(x * lean, -1.2, 1.2), 0, clamp(z * lean, -1.2, 1.2)), 1 - Math.exp(-dt * 2.2));
+    // (It rises only a little with a jump, so you see how high you are.)
+    this.look.lerp(this.a.set(h.x + this.lead.x, ground(h.x, h.z) + 1.25 + h.y * 0.25, h.z + this.lead.z), ease);
+    const tall = camera.aspect < 1, crowd = this.fight.won ? 0.6 : 1 + 0.15 * smooth(4, 11, n);
+    this.zoom = mix(this.zoom, crowd, 1 - Math.exp(-dt * 2));
+    camera.fov = tall ? VIEW.angleOnPhones : VIEW.angle;
     camera.updateProjectionMatrix();
-    camera.position.set(this.look.x - Math.sin(yaw) * flat, this.look.y + Math.sin(this.view.down) * off, this.look.z - Math.cos(yaw) * flat);
+    const at = this.view.place(this.look, this.zoom, sight, dt);
+    camera.position.set(at.x, Math.max(at.y, ground(at.x, at.z) + 0.35), at.z);
     camera.lookAt(this.look);
-    if (this.shake > 0.01) { const k = this.shake * 0.11, t = performance.now() * 0.05; camera.position.x += Math.sin(t * 1.3) * k; camera.position.y += Math.cos(t * 1.7) * k; camera.position.z += Math.sin(t * 1.1 + 2) * k; }
+    this.festival.heroAway.value = camera.position.distanceTo(this.look);
+    if (this.shake > 0.01) { const k = this.shake * 0.11 * clamp(this.view.off / 14, 0.4), t = performance.now() * 0.05; camera.position.x += Math.sin(t * 1.3) * k; camera.position.y += Math.cos(t * 1.7) * k; camera.position.z += Math.sin(t * 1.1 + 2) * k; }
     camera.updateMatrixWorld();
     // The sun's shadows and everything drawn near the view go by this.
     controls.target.copy(this.look);

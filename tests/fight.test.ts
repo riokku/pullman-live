@@ -166,6 +166,14 @@ describe('a Roly', () => {
 });
 
 describe('the fight', () => {
+  it('waits for the town to arrive before anyone comes', () => {
+    const fight = newFight();
+    fight.waiting = true;
+    expect(kinds(run(fight, 5))).not.toContain('wave');
+    fight.waiting = false;
+    expect(kinds(run(fight, 2))).toContain('wave');
+  });
+
   it('is three waves, with nobody ever off the street and never too many out', () => {
     const fight = newFight(MOST_ON_PHONES);
     let most = 0;

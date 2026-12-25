@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { seededRandom } from '../random';
+import { patchShader } from '../shaderPatch';
 import type { Ground } from './effects';
 import type { Arena } from './fight';
 
@@ -13,16 +14,31 @@ const POLE_HEIGHT = 3.5, POLE_OUT = 6.75, POLE_EVERY = 13;
 const FLAGS = ['#e2433a', '#ffc23a', '#2f9aa0', '#fff3dc', '#7fb23f'];
 const CHALK = ['#fff6e0', '#ffd257', '#ff9a5c', '#8fd6d2', '#f2a0b5', '#b9dc7a'];
 
-export interface Festival { group: THREE.Group; poles: { x: number; z: number; r: number }[] }
+/** `heroAway` is how far the hero is from the camera: what hangs between the two is seen through. */
+export interface Festival { heroAway: { value: number }; group: THREE.Group; poles: { x: number; z: number; r: number }[] }
 
 export function buildFestival(arena: Arena, ground: Ground, phone: boolean): Festival {
   const group = new THREE.Group(), random = seededRandom(822);
   group.name = 'festival';
   const spot = (l: number, w: number) => ({ x: arena.x + l * arena.alongX - w * arena.alongZ, z: arena.z + l * arena.alongZ + w * arena.alongX });
   const poles = [-1, 1].flatMap((side) => [-1.5, -0.5, 0.5, 1.5].map((i) => ({ ...spot(i * POLE_EVERY, side * POLE_OUT), r: 0.12, l: i * POLE_EVERY, side })));
-  group.add(road(arena, ground, spot, phone, random), standing(poles, ground), ...hung(poles, ground));
+  const heroAway = { value: 9 }, upright = [standing(poles, ground), ...hung(poles, ground)];
+  for (const o of upright) seeThrough((o as THREE.Mesh).material as THREE.Material, heroAway);
+  group.add(road(arena, ground, spot, phone, random), ...upright);
   group.traverse((o) => { o.raycast = () => {}; });
-  return { group, poles };
+  return { group, poles, heroAway };
+}
+
+/** Bunting between the camera and the hero thins out to almost nothing, in a circle round them. */
+function seeThrough(material: THREE.Material, heroAway: { value: number }): void {
+  patchShader(material, 'see-through', (shader) => {
+    shader.uniforms.uHeroAway = heroAway;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFromEye;').replace('#include <project_vertex>', '#include <project_vertex>\nvFromEye = mvPosition.xyz;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFromEye;\nuniform float uHeroAway;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      float inFront = 1.0 - smoothstep(uHeroAway - 2.0, uHeroAway - 0.8, -vFromEye.z);
+      float aside = length(vFromEye.xy) / max(0.1, -vFromEye.z);
+      if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < 0.94 * inFront * (1.0 - smoothstep(0.2, 0.42, aside))) discard;`);
+  });
 }
 
 /** The chalk and straw, laid over the road's own slopes. */

@@ -1005,7 +1005,8 @@ async function start(): Promise<void> {
   };
   // The fight being tried out (docs/combat-plan.md): only by its own link, and only downloaded then.
   let fight: FightMode | null = null;
-  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, grass.mesh];
+  let treesHere = false;
+  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, grass.mesh, streetNames];
   const setFightScene = (on: boolean) => {
     for (const layer of hiddenForFight()) if (layer) layer.visible = !on;
     showMapMarks(!on);
@@ -1023,7 +1024,10 @@ async function start(): Promise<void> {
       const { FightMode } = await import('./invasion/fightMode');
       const trunks = new FurnitureIndex([...streetTrees.map(({ x, z }) => ({ x, z, r: 0.3 })), ...binSpots.map(({ x, z }) => ({ x, z, r: 0.35 }))]);
       fight ??= await FightMode.load({
-        scene, camera, controls, canvas: renderer.domElement, ground: streetTop, phone: isTouchDevice,
+        scene, camera, controls, canvas: renderer.domElement, ground: streetTop, phone: isTouchDevice, renderer,
+        sight: (from, to) => driveBuildings.clearSight(from, to, (x, z) => terrain.heightAt(x, z)),
+        readyFor: (from) => groundBlocks.update(from),
+        settled: () => !afterFirstView.length && treesHere && !!streetNames,
         sharpness: (share) => renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY.pixelRatio) * share),
         walls: (x, z, r) => driveBuildings.push(x, z, r) ?? drive.furniture?.push(x, z, r) ?? trunks.push(x, z, r),
       });
@@ -1257,7 +1261,7 @@ async function start(): Promise<void> {
   // Buses come and go: each one that joins the map catches the lamplight too.
   buses.onNewBus = (bus) => lampLight.shineOn(bus);
   // On a slow connection the trees' models can arrive after all this: their near crowns need the lamplight too.
-  void treesShaped.then(() => lampLight.shineOn(forest.group));
+  void treesShaped.then(() => { lampLight.shineOn(forest.group); treesHere = true; });
   await renderer.compileAsync(scene, camera).catch(() => undefined);
   // A shared link (or #drive) goes straight where it points; otherwise the start screen offers the way in.
   if (modeForLink(location.hash)) {

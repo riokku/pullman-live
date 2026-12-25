@@ -3,10 +3,12 @@ import { connectedPads, stick } from '../drive/gamepad';
 /** What's being held this moment: which way to go across the screen (right and down are more than 0), and the three moves. */
 export interface Held { x: number; y: number; attack: boolean; dash: boolean; jump: boolean }
 
-const KEYS: Record<string, 'up' | 'down' | 'left' | 'right' | 'attack' | 'dash' | 'jump'> = {
+const KEYS: Record<string, 'up' | 'down' | 'left' | 'right' | 'attack' | 'dash' | 'jump' | 'spin-left' | 'spin-right'> = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  KeyJ: 'attack', Enter: 'attack', Space: 'jump', ShiftLeft: 'dash', ShiftRight: 'dash', KeyK: 'dash',
+  KeyJ: 'attack', Enter: 'attack', Space: 'jump', ShiftLeft: 'dash', ShiftRight: 'dash', KeyK: 'dash', KeyQ: 'spin-left', KeyE: 'spin-right',
 };
+/** Turning the view: radians for each pixel dragged with the mouse or a finger, and a second for a held key or a controller's stick. */
+const DRAG = 0.0055, SWIPE = 0.0075, SPIN = 2.6, NOD = 1.6;
 /** How far the thumbstick's knob goes (pixels), and how far before it counts. */
 const STICK = 52, STICK_REST = 0.18;
 
@@ -20,9 +22,17 @@ export class FightControls {
   private thumb: { id: number; x: number; y: number; dx: number; dy: number } | null = null;
   private readonly base: HTMLElement;
   private readonly knob: HTMLElement;
-  private padStopWas = false;
+  private readonly padWas = { stop: false, step: false, behind: false };
+  /** Where the mouse was as it drags the view round, and each finger doing so. */
+  private drag: { x: number; y: number } | null = null;
+  private readonly lookers = new Map<number, { x: number; y: number }>();
   /** Escape, or View on a controller. */
   onLeave: (() => void) | null = null;
+  /** Turning the view (radians round and down), bringing it closer (less than 1) or further off, and swinging it back behind the hero. */
+  onTurn: ((round: number, down: number) => void) | null = null;
+  onZoom: ((times: number) => void) | null = null;
+  onStep: (() => void) | null = null;
+  onBehind: (() => void) | null = null;
   /** Any first press: browsers only allow sound after one. */
   onPress: (() => void) | null = null;
   onMute: (() => void) | null = null;
@@ -53,23 +63,43 @@ export class FightControls {
     }, { capture: true });
     mine('pointerdown', (e) => {
       this.onPress?.();
-      if (e.pointerType === 'mouse') { this.aim(e); this.down.add(e.button === 2 ? 'mouse-dash' : 'mouse-attack'); }
-      else if (!this.thumb) { this.thumb = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; this.canvas.setPointerCapture(e.pointerId); this.showThumb(); }
+      if (e.pointerType === 'mouse') { this.aim(e); if (e.button === 0) this.down.add('mouse-attack'); else { this.drag = { x: e.clientX, y: e.clientY }; this.canvas.setPointerCapture(e.pointerId); } }
+      // The left side of the screen runs, the rest looks round.
+      else if (this.thumb || e.clientX > innerWidth * 0.45) { this.lookers.set(e.pointerId, { x: e.clientX, y: e.clientY }); this.canvas.setPointerCapture(e.pointerId); }
+      else { this.thumb = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; this.canvas.setPointerCapture(e.pointerId); this.showThumb(); }
     });
     mine('pointermove', (e) => {
-      if (e.pointerType === 'mouse') this.aim(e);
-      else if (this.thumb?.id === e.pointerId) this.slide(e);
+      if (e.pointerType === 'mouse') {
+        this.aim(e);
+        // (Pressing one mouse button while another's held comes as a move.)
+        if (e.button === 0) this.down[e.buttons & 1 ? 'add' : 'delete']('mouse-attack');
+        if (e.button > 0) this.drag = e.buttons & 6 ? { x: e.clientX, y: e.clientY } : null;
+        if (this.drag) { this.onTurn?.((this.drag.x - e.clientX) * DRAG, (e.clientY - this.drag.y) * DRAG); this.drag = { x: e.clientX, y: e.clientY }; }
+      } else if (this.thumb?.id === e.pointerId) this.slide(e);
+      else this.lookRound(e);
     });
     const lift = (e: PointerEvent) => {
-      if (e.pointerType === 'mouse') this.down.delete(e.button === 2 ? 'mouse-dash' : 'mouse-attack');
+      this.lookers.delete(e.pointerId);
+      if (e.pointerType === 'mouse') { this.down.delete('mouse-attack'); this.drag = null; }
       else if (this.thumb?.id === e.pointerId) { this.thumb = null; this.showThumb(); }
     };
     mine('pointerup', lift);
     mine('pointercancel', lift);
+    canvas.addEventListener('wheel', (e) => { if (!this.active()) return; e.preventDefault(); this.onZoom?.(Math.exp(clampWheel(e) * 0.0012)); }, { passive: false });
     canvas.addEventListener('contextmenu', (e) => { if (this.active()) e.preventDefault(); });
   }
 
   private aim(e: PointerEvent): void { this.mouse = { x: e.clientX, y: e.clientY }; }
+
+  /** One finger turns the view; two pinch it closer or further off. */
+  private lookRound(e: PointerEvent): void {
+    const was = this.lookers.get(e.pointerId);
+    if (!was) return;
+    const other = [...this.lookers].find(([id]) => id !== e.pointerId)?.[1];
+    if (other) this.onZoom?.(Math.hypot(was.x - other.x, was.y - other.y) / Math.max(20, Math.hypot(e.clientX - other.x, e.clientY - other.y)));
+    else this.onTurn?.((was.x - e.clientX) * SWIPE, (e.clientY - was.y) * SWIPE);
+    this.lookers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  }
 
   /** The stick's middle follows a thumb that wanders past its edge. */
   private slide(e: PointerEvent): void {
@@ -90,6 +120,7 @@ export class FightControls {
     if (!this.active() || e.ctrlKey || e.metaKey || e.altKey) return;
     if (on && e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); this.onLeave?.(); return; }
     if (on && e.code === 'KeyM' && !e.repeat) { e.stopPropagation(); this.onMute?.(); return; }
+    if (on && e.code === 'KeyC' && !e.repeat) { e.stopPropagation(); this.onBehind?.(); return; }
     // Buttons on the board still work from the keyboard.
     if (e.target instanceof HTMLButtonElement && (e.code === 'Enter' || e.code === 'Space')) return;
     const move = KEYS[e.code];
@@ -104,11 +135,13 @@ export class FightControls {
     } else this.down.delete(move);
   }
 
-  read(): Held {
+  /** Reads everything that's held. Call it once a frame, `dt` seconds after the last. */
+  read(dt: number): Held {
     const has = (k: string) => this.down.has(k);
     let x = (has('right') ? 1 : 0) - (has('left') ? 1 : 0), y = (has('down') ? 1 : 0) - (has('up') ? 1 : 0);
-    let attack = has('attack') || has('mouse-attack') || this.fingers.attack, dash = has('dash') || has('mouse-dash') || this.fingers.dash, jump = has('jump') || this.fingers.jump;
+    let attack = has('attack') || has('mouse-attack') || this.fingers.attack, dash = has('dash') || this.fingers.dash, jump = has('jump') || this.fingers.jump;
     if (this.thumb && Math.hypot(this.thumb.dx, this.thumb.dy) > STICK_REST) { x += this.thumb.dx; y += this.thumb.dy; }
+    let round = (has('spin-left') ? 1 : 0) - (has('spin-right') ? 1 : 0), nod = 0;
     const pad = connectedPads()?.find((p) => p?.connected && p.mapping === 'standard');
     if (pad) {
       const held = (i: number) => !!pad.buttons[i]?.pressed, px = stick(pad.axes[0] ?? 0) + (held(15) ? 1 : 0) - (held(14) ? 1 : 0), py = stick(pad.axes[1] ?? 0) + (held(13) ? 1 : 0) - (held(12) ? 1 : 0);
@@ -116,9 +149,14 @@ export class FightControls {
       const hit = held(2) || held(7), slip = held(1) || held(5), hop = held(0);
       if (px || py || hit || slip || hop) this.mouse = null;
       attack ||= hit; dash ||= slip; jump ||= hop;
-      if (held(8) && !this.padStopWas) this.onLeave?.();
-      this.padStopWas = held(8);
+      round -= stick(pad.axes[2] ?? 0);
+      nod += stick(pad.axes[3] ?? 0);
+      const once = (key: 'stop' | 'step' | 'behind', i: number, act: (() => void) | null) => { if (held(i) && !this.padWas[key]) act?.(); this.padWas[key] = held(i); };
+      once('step', 4, this.onStep);
+      once('behind', 11, this.onBehind);
+      once('stop', 8, this.onLeave);
     }
+    if (round || nod) this.onTurn?.(round * SPIN * dt, nod * NOD * dt);
     const far = Math.hypot(x, y);
     return far > 1 ? { x: x / far, y: y / far, attack, dash, jump } : { x, y, attack, dash, jump };
   }
@@ -126,7 +164,11 @@ export class FightControls {
   release(): void {
     this.down.clear();
     this.fingers.attack = this.fingers.dash = this.fingers.jump = false;
-    this.thumb = null;
+    this.thumb = this.drag = null;
+    this.lookers.clear();
     this.showThumb();
   }
 }
+
+/** A wheel's turn in pixels: some mice count in lines, and none should zoom right in at one go. */
+function clampWheel(e: WheelEvent): number { return Math.max(-160, Math.min(160, e.deltaY * (e.deltaMode ? 33 : 1))); }
