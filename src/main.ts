@@ -408,7 +408,7 @@ async function start(): Promise<void> {
   ownLights.glows = [...ownLights.glows, ...lanterns.glows, ...campusGlobes(campus, groundAt)];
   // (None on or right beside the campus's malls: their own lamps are traced from photos.)
   const onMall = onCampusPaving(campusWalks(campus));
-  const lightSpots = streetLightPlaces(map, ownLights, [...trunksOf(treeData.trees), ...streetTrees], buildings.frontDoors, tracedDriveways.flatMap(drivewayStretches))
+  const lightSpots = streetLightPlaces(map, ownLights, [...trunksOf(treeData.trees), ...streetTrees], buildings.frontDoors, tracedDriveways.flatMap(drivewayStretches), bulbs)
     .map((light) => lightBehindCorner(light, corners))
     .filter(({ x, z }) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx, dz]) => onMall(x + dx, z + dz)));
   // Slim metal poles in the neighbourhoods built since 1975; wooden utility poles in the older ones.

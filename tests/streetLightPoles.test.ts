@@ -63,6 +63,16 @@ describe('street light poles', () => {
     expect(still.pole!.x).toBeCloseTo(30);
   });
 
+  it('keep off the round end of a dead-end street, its curb and its sidewalk', () => {
+    // The last light would stand at x = 270, inside a circle round the street's end drawn 32 m wide.
+    const bulb = { x: 275, z: 0, r: 16, sidewalk: true };
+    const lights = streetLightPlaces({ roads: [STREET], buildings: [] }, undefined, [], [], [], [bulb]);
+    for (const l of lights) expect(Math.hypot(l.pole!.x - bulb.x, l.pole!.z - bulb.z)).toBeGreaterThan(bulb.r + CURB_WIDTH + POLE_BEHIND_CURB - 0.01);
+    // A small one only moves the light along the street, back from it.
+    const [, , , , last] = streetLightPlaces({ roads: [STREET], buildings: [] }, undefined, [], [], [], [{ x: 275, z: 0, r: 8, sidewalk: true }]);
+    expect(last.pole!.x).toBeLessThan(270);
+  });
+
   it('are left out where nothing near is clear', () => {
     // A long building right behind the curb on the south side (z > 0), where the first light goes.
     const wall: MapBuilding = { p: [10, 5, 60, 5, 60, 20, 10, 20, 10, 5], h: 6, k: 'retail' };
