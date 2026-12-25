@@ -3,7 +3,7 @@ import { footprint, type HouseDoor } from './buildings';
 import { CURB_WIDTH } from './curbs';
 import type { FlatPoints, MapBuilding, MapRoad } from './data';
 import { drivewayStretches, type Driveway, type DrivewaySurface } from './driveways';
-import { rayIntoStretch, STEP_DEPTH, WALK_WIDTH, type FrontWalk } from './frontWalks';
+import { rayIntoStretch, stepsFoot, WALK_WIDTH, type FrontWalk, type GroundAt } from './frontWalks';
 import { distanceToRing, pointInRing } from './houseKit';
 import { SpatialGrid, stretchGrid, type Stretch } from './lines';
 import { type Hedge, hedgeGeometry, leafyFinish, type ShrubMound, shrubMounds } from './parkPlanting';
@@ -167,20 +167,20 @@ export function doorTraced(yards: readonly RealYards[], buildings: readonly MapB
 
 /** A traced walk starts within this far of the front door it's from (our doors aren't always just where the real ones are). */
 const TO_DOOR = 9;
-/** From the step it goes straight out this far, before turning to the traced line. */
-const STRAIGHT = STEP_DEPTH + 0.5;
+/** From the foot of the steps it goes straight out this far, before turning to the traced line. */
+const STRAIGHT = 0.5;
 
-/** Where a walk from this door joins the traced line, and its way on from there; null if the line isn't in front of the door. */
-function joined(door: HouseDoor, p: FlatPoints): number[] | null {
+/** Where a walk from this door, its steps reaching `foot` metres out, joins the traced line, and its way on from there; null if the line isn't in front of the door. */
+function joined(door: HouseDoor, p: FlatPoints, foot: number): number[] | null {
   const line = densify(p, 0.25), n = line.length / 2;
   const out = (i: number) => (line[i * 2] - door.x) * door.nx + (line[i * 2 + 1] - door.z) * door.nz;
   const off = (i: number) => Math.abs((line[i * 2] - door.x) * door.nz - (line[i * 2 + 1] - door.z) * door.nx);
-  if (out(n - 1) < STRAIGHT + 0.5) return null;
+  if (out(n - 1) < foot + STRAIGHT + 0.5) return null;
   // Where it has room to turn onto the line at about 45 degrees.
   let i = 0;
-  while (i < n - 1 && out(i) < STRAIGHT + Math.max(0.3, off(i))) i++;
+  while (i < n - 1 && out(i) < foot + STRAIGHT + Math.max(0.3, off(i))) i++;
   const rest = pairs(line.slice(i * 2));
-  if (rest.some(([x, z]) => (x - door.x) * door.nx + (z - door.z) * door.nz < STEP_DEPTH)) return null;
+  if (rest.some(([x, z]) => (x - door.x) * door.nx + (z - door.z) * door.nz < foot)) return null;
   // Only the ends and the bends are needed.
   return rest.filter(([x, z], k) => {
     if (k === 0 || k === rest.length - 1) return true;
@@ -195,17 +195,24 @@ function joined(door: HouseDoor, p: FlatPoints): number[] | null {
  */
 export function joinRealWalks(
   walks: readonly FrontWalk[], yards: readonly RealYards[], roads: readonly MapRoad[], traced: (x: number, z: number) => boolean,
+  groundAt: GroundAt,
 ): { walks: FrontWalk[]; others: { p: FlatPoints; w: number }[] } {
   const cut = toCurb(roads), out = [...walks], others: { p: FlatPoints; w: number }[] = [];
   for (const { p, w = WALK_WIDTH } of yards.flatMap((y) => y.walks)) {
     const line = cut(p, w), away = (d: HouseDoor) => Math.hypot(d.x - p[0], d.z - p[1]);
-    let best = -1, onward: number[] | null = null;
+    let best: { i: number; walk: FrontWalk } | null = null;
     out.forEach((d, i) => {
-      if (away(d) > TO_DOOR || d.onward || !traced(d.x, d.z) || (best >= 0 && away(d) > away(out[best]))) return;
-      const way = joined(d, line);
-      if (way) [best, onward] = [i, way];
+      if (away(d) > TO_DOOR || d.onward || !traced(d.x, d.z) || (best && away(d) > away(best.walk))) return;
+      // With its flight of steps if the line leaves room for it, or else the plain block.
+      for (const door of [d, { ...d, room: 0 }]) {
+        const foot = stepsFoot(door, groundAt), way = joined(door, line, foot);
+        if (!way) continue;
+        best = { i, walk: { ...door, out: foot + STRAIGHT, onward: { p: way, w } } };
+        return;
+      }
     });
-    if (onward) out[best] = { ...out[best], out: STRAIGHT, onward: { p: onward, w } };
+    const found = best as { i: number; walk: FrontWalk } | null;
+    if (found) out[found.i] = found.walk;
     else others.push({ p: line, w });
   }
   return { walks: out, others };

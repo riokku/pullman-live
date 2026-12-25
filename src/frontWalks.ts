@@ -27,6 +27,8 @@ export interface FrontWalk extends HouseDoor {
   out: number;
   /** Where the photos show the walk going on from there, if it's a traced one (see `realYards.ts`), and its width. */
   onward?: { p: FlatPoints; w: number };
+  /** The clear run in front of a traced house's door, for a flight of steps (metres): its walk may be shorter, or missing. */
+  room?: number;
 }
 
 /** A front walk's straight stretches, from the wall to its far end, with their width. */
@@ -63,7 +65,7 @@ const CELL = 10;
  * @param trees trunks (from the lidar survey and the street trees)
  * @param bushes the survey's bushes, each with its radius
  * @param driveways the houses' driveways (see drivewayPlaces)
- * @param traced whether the house with its front door here has its yard traced: its walk isn't placed by rule
+ * @param traced whether the house with its front door here has its yard traced: its walk isn't placed by rule, only the room for its steps found
  */
 export function frontWalkPlaces(
   doors: readonly HouseDoor[],
@@ -82,7 +84,6 @@ export function frontWalkPlaces(
   // How far out of the wall each door's walk reaches the curb (0 if it doesn't).
   const walks: FrontWalk[] = doors.map((door) => {
     const { x, z, nx, nz } = door;
-    if (traced(x, z)) return { ...door, out: 0 };
     const ex = x + nx * LONGEST, ez = z + nz * LONGEST;
     let out = Infinity;
     seen.clear();
@@ -166,7 +167,11 @@ export function frontWalkPlaces(
       }
     }
   }
-  return walks.flatMap((w, i) => (noStep.has(i) ? [] : [noWalk.has(i) ? { ...w, out: 0 } : w]));
+  return walks.flatMap((w, i) => {
+    if (noStep.has(i)) return [];
+    const out = noWalk.has(i) ? 0 : w.out;
+    return [traced(w.x, w.z) ? { ...w, out: 0, room: out } : { ...w, out }];
+  });
 }
 
 /**
@@ -299,16 +304,22 @@ export type GroundAt = (x: number, z: number) => number;
 
 /**
  * How many steps go down from the landing at a front door to the walk (decision 0198), or 0 where the
- * door is low, there's no walk, or it's too short: those keep the plain block. The ground may fall or rise on the way.
+ * door is low, or there's no walk (or clear run, at a traced house), or it's too short: those keep the plain block. The ground may fall or rise on the way.
  */
 export function flightSteps(w: FrontWalk, groundAt: GroundAt): number {
+  const room = w.room ?? w.out;
   const drop = (d: number) => w.floor - 0.01 - groundAt(w.x + w.nx * d, w.z + w.nz * d);
-  if (w.out <= 0 || drop(STEP_DEPTH) <= FLIGHT_FROM) return 0;
-  for (let steps = 1; STEP_DEPTH + steps * TREAD_RUN + WALK_LEFT <= w.out; steps++) {
+  if (room <= 0 || drop(STEP_DEPTH) <= FLIGHT_FROM) return 0;
+  for (let steps = 1; STEP_DEPTH + steps * TREAD_RUN + WALK_LEFT <= room; steps++) {
     // The last step down, onto the ground, is no higher than the others.
     if (drop(STEP_DEPTH + steps * TREAD_RUN) - steps * TREAD_RISE <= TREAD_RISE) return steps;
   }
   return 0;
+}
+
+/** How far out from the wall the front steps reach (metres). */
+export function stepsFoot(w: FrontWalk, groundAt: GroundAt): number {
+  return STEP_DEPTH + flightSteps(w, groundAt) * TREAD_RUN;
 }
 
 /** The open railings beside the landing and down both sides of each tall flight. */

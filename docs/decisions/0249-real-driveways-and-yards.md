@@ -8,7 +8,7 @@ Driveways were placed by rule beside each house (decisions 0048, 0051, 0055 and 
 
 - **Traced by hand.** `src/yards/pioneerHill.ts` and `src/yards/militaryHill.ts` hold what aerial photos show: 278 driveways (line, width, concrete, asphalt or gravel, shared lanes), 111 front walks, 78 patches of paving, bare earth or bark, and 7 hedges. The photos were only looked at; none is in the project.
 - **A traced area replaces the rule.** Inside it, a house with no traced driveway has none: that's 263 of the 459 houses and outbuildings traced. Another 104 hidden by trees or shadow are listed as unsure and keep the rule, as does the rest of town.
-- **Everything follows.** `src/realYards.ts` stops each driveway at our curb. Garage doors stand where a traced driveway reaches a garage, two on a wide one, and move over to cover a window whole. Front walks bend from our front door onto the real walk. Retaining walls, flower beds and rule driveways keep off them.
+- **Everything follows.** `src/realYards.ts` stops each driveway at our curb. Garage doors stand where a traced driveway reaches a garage, two on a wide one, and move over to cover a window whole. Front walks bend from the foot of our front steps onto the real walk, and a raised door keeps its flight of steps even where the photo shows no walk. Retaining walls, flower beds and rule driveways keep off them.
 - **Trees move, driveways don't.** A surveyed tree standing on a traced driveway moves just beside it (68 trees move, about 4 m at most).
 
 ## Checked against photos

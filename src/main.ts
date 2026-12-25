@@ -673,7 +673,7 @@ async function start(): Promise<void> {
       const traced = doorTraced(REAL_YARDS, map.buildings);
       const doors = buildings.frontDoors.filter((d) => !garages.some((g) => garageCovers(g, d)));
       const ruled = frontWalkPlaces(doors, map.buildings, map.roads, [...surveyTrees, ...streetTrees], surveyBushes, drivewaySpots, traced);
-      const { walks, others } = joinRealWalks(ruled, REAL_YARDS, map.roads, traced);
+      const { walks, others } = joinRealWalks(ruled, REAL_YARDS, map.roads, traced, groundAt);
       afterFirstView.unshift(() => lay(buildFrontWalks(walks, terrain, renderer.capabilities.getMaxAnisotropy(), others)));
       // Low stone retaining walls behind the sidewalks where the ground rises steeply, broken for the driveways and front walks.
       const clear = clearOfWays([

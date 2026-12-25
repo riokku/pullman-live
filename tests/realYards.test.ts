@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { footprint, isStorybookHouse } from '../src/buildings';
 import type { MapBuilding, MapRoad } from '../src/data';
 import { type Driveway, drivewayPlaces, drivewayStretches, fromSurvey } from '../src/driveways';
-import { type FrontWalk, frontWalkPlaces } from '../src/frontWalks';
+import { flightSteps, type FrontWalk, frontWalkPlaces, stepsFoot } from '../src/frontWalks';
 import { garageDoorPlaces, garageSpan } from '../src/garageDoors';
 import { distanceToRing, frontDoor, houseSlots, pointInRing, streetFinder } from '../src/houseKit';
 import { distanceToSegment } from '../src/lines';
@@ -121,7 +121,15 @@ describe('real driveways', () => {
 describe('real front walks', () => {
   const isTraced = doorTraced(REAL_YARDS, map.buildings);
   const ruled: FrontWalk[] = frontWalkPlaces(doors, map.buildings, map.roads, trees, bushes, [...real, ...rule], isTraced);
-  const { walks, others } = joinRealWalks(ruled, REAL_YARDS, map.roads, isTraced);
+  const { walks, others } = joinRealWalks(ruled, REAL_YARDS, map.roads, isTraced, () => 0);
+
+  it('leave room for a flight of steps down from a high door, and start from its foot', () => {
+    const high = ruled.map((w) => ({ ...w, floor: 1.8 }));
+    const joinedUp = joinRealWalks(high, REAL_YARDS, map.roads, isTraced, () => 0).walks.filter((w) => isTraced(w.x, w.z));
+    const flights = joinedUp.filter((w) => flightSteps(w, () => 0) > 0);
+    expect(flights.length).toBeGreaterThan(joinedUp.length / 2);
+    for (const w of joinedUp) if (w.onward) expect(w.out).toBeGreaterThan(stepsFoot(w, () => 0));
+  });
 
   it('are each laid once: joined to a front door, or drawn by themselves', () => {
     const count = REAL_YARDS.flatMap((y) => y.walks).length;
