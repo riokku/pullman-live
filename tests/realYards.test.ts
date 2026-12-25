@@ -7,7 +7,7 @@ import { flightSteps, type FrontWalk, frontWalkPlaces, stepsFoot } from '../src/
 import { garageDoorPlaces, garageSpan } from '../src/garageDoors';
 import { distanceToRing, frontDoor, houseSlots, pointInRing, streetFinder } from '../src/houseKit';
 import { distanceToSegment } from '../src/lines';
-import { REAL_YARDS, bedShrubs, doorTraced, joinRealWalks, middle, plantsOffDriveways, realDriveways, withRealPools, yardTraced } from '../src/realYards';
+import { REAL_YARDS, bedShrubs, doorTraced, joinRealWalks, middle, plantsOffDriveways, realDriveways, wallOrDoorAt, withRealPools, yardTraced } from '../src/realYards';
 
 const read = (file: string) => JSON.parse(readFileSync(new URL(`../public/data/${file}`, import.meta.url), 'utf8'));
 const map = read('map.json') as { roads: MapRoad[]; buildings: MapBuilding[] };
@@ -21,6 +21,7 @@ const houses = map.buildings.flatMap((b) => {
 const rings = map.buildings.map((b) => footprint(b.p)).filter((r) => r.length > 2);
 const traced = yardTraced(REAL_YARDS);
 const real = realDriveways(REAL_YARDS, map.buildings, map.roads);
+const wallOrDoor = wallOrDoorAt(map.buildings, REAL_YARDS, map.roads);
 const rule = drivewayPlaces(map.buildings, map.roads, trees, bushes, [], { ways: real, traced });
 const streets = map.roads.filter((r) => r.k === 'minor' || r.k === 'major');
 const doors = (() => {
@@ -76,11 +77,13 @@ describe('the traced yards', () => {
 describe('Sunnyside Hill', () => {
   const hill = REAL_YARDS.filter((y) => y.name.startsWith('Sunnyside Hill'));
 
-  it('has its northern half traced, and the houses south of there left to the rule', () => {
-    expect(hill).toHaveLength(1);
-    const isHill = yardTraced(hill), at = houses.filter(isHill).map(middle);
-    expect(at.length).toBeGreaterThan(700);
-    expect(Math.max(...at.map(([, z]) => z))).toBeLessThanOrEqual(1100);
+  it('has both halves traced, split along z = 1100', () => {
+    expect(hill).toHaveLength(2);
+    const [north, south] = hill.map((y) => houses.filter(yardTraced([y])).map(middle));
+    expect(north.length).toBeGreaterThan(700);
+    expect(Math.max(...north.map(([, z]) => z))).toBeLessThanOrEqual(1100);
+    expect(south.length).toBeGreaterThan(400);
+    expect(Math.min(...south.map(([, z]) => z))).toBeGreaterThanOrEqual(1100);
   });
 });
 
@@ -88,7 +91,7 @@ describe('the swimming pools seen in the photos', () => {
   const pools = withRealPools([{ p: [0, 0, 1, 0, 1, 1] }]);
 
   it('are added after the map\'s own', () => {
-    expect(pools).toHaveLength(4);
+    expect(pools).toHaveLength(6);
     expect(pools[0].p).toEqual([0, 0, 1, 0, 1, 1]);
   });
 
@@ -143,14 +146,29 @@ describe('real driveways', () => {
 
   it('move trees standing on them to just beside them, and leave nearly all where they were', () => {
     const moved = [...treeNumbers];
-    plantsOffDriveways(moved, real);
+    plantsOffDriveways(moved, real, wallOrDoor);
     expect(moved.length).toBe(treeNumbers.length);
     const after = fromSurvey(moved);
     const onOne = (t: { x: number; z: number }) => real.some((w) => Math.hypot(w.x1 - t.x, w.z1 - t.z) < 90 && onWay(w, t.x, t.z));
     expect(after.filter(onOne)).toEqual([]);
     const shifts = trees.map((t, i) => Math.hypot(after[i].x - t.x, after[i].z - t.z)).filter((d) => d > 0);
-    expect(shifts.length).toBeLessThan(250);
+    expect(shifts.length).toBeLessThan(330);
     expect(Math.max(...shifts)).toBeLessThan(6);
+  });
+
+  it('never move a tree or bush into a wall or onto a doorstep', () => {
+    const inWall: string[] = [];
+    for (const [plants, areBushes] of [[treeNumbers, false], [read('bushes.json').bushes as number[], true]] as const) {
+      const moved = [...plants];
+      plantsOffDriveways(moved, real, wallOrDoor, areBushes);
+      const after = fromSurvey(moved);
+      fromSurvey([...plants]).forEach((was, i) => {
+        const { x, z } = after[i];
+        if (x === was.x && z === was.z) return;
+        if (rings.some((r) => near(r, x, z) && pointInRing([x, z], r)) || wallOrDoor(x, z)) inWall.push(`${x.toFixed(1)},${z.toFixed(1)}`);
+      });
+    }
+    expect(inWall).toEqual([]);
   });
 });
 
