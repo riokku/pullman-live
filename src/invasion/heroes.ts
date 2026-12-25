@@ -12,7 +12,8 @@ export const SWINGS: readonly Swing[] = [
 ];
 /** The Farmer's hay bale: slower, wider and harder. */
 export const FARMER_SWINGS: readonly Swing[] = [
-  { lands: 0.16, until: 0.27, next: 0.38, end: 0.55, reach: 2.75, arc: 3.3, damage: 2, knock: 9, heavy: false },
+  // The first comes round sooner, so pressing the button is answered at once.
+  { lands: 0.1, until: 0.21, next: 0.32, end: 0.49, reach: 2.75, arc: 3.3, damage: 2, knock: 9, heavy: false },
   { lands: 0.16, until: 0.27, next: 0.38, end: 0.55, reach: 2.75, arc: 3.3, damage: 2, knock: 9, heavy: false },
   // Overhead and down: flat out in front, and a bump for those behind.
   { lands: 0.34, until: 0.4, next: 0.66, end: 0.9, reach: 3, arc: 7, damage: 3, knock: 13, heavy: true },

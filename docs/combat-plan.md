@@ -48,7 +48,7 @@ It opens from its own private link, not the start screen, until Chris is happy w
 
 ## What "polished" means here
 
-1. The dash answers at once and can interrupt your own attacks.
+1. The dash answers at once and can interrupt your own attacks. It is a short step aside, about 2.5 m (Chris's choice).
 2. Every move has a wind-up, a snap and a settle, with its own shape and sound.
 3. Every enemy attack is announced by a big, funny wind-up as well as a mark on the ground.
 4. Freezes and screen shake are small, and kept for heavy hits.

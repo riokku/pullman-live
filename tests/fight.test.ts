@@ -27,6 +27,8 @@ describe('the dash', () => {
     const fight = newFight(), from = fight.hero.x;
     run(fight, DASH.time, { moveX: 1, dash: true });
     expect(fight.hero.x - from).toBeGreaterThan(DASH.speed * DASH.time * 0.85);
+    // A quick step aside, not a trip down the street.
+    expect(fight.hero.x - from).toBeLessThan(2.6);
     expect(fight.hero.dashes).toBe(DASH.charges - 1);
     run(fight, DASH.recharge);
     expect(fight.hero.dashes).toBe(DASH.charges);
