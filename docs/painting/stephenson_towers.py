@@ -29,9 +29,9 @@ C, TURN, ROOF_COLOUR = {
     'east': ((5.65, -0.85), -90, rgb(218, 218, 212)),
 }[TOWER]
 MATS = {
-    'brick': ('brick', rgb(178, 98, 82)),
-    'groove': ('brick', rgb(150, 80, 68)),
-    'plant': ('brick', rgb(186, 106, 86)),
+    'brick': ('brick', rgb(190, 112, 92)),
+    'groove': ('brick', rgb(162, 92, 76)),
+    'plant': ('brick', rgb(196, 118, 96)),
     'panel': ('trim', rgb(196, 194, 186)),
     'hood': ('trim', rgb(214, 212, 204)),
     'under': ('trim', rgb(140, 138, 134)),

@@ -14,7 +14,7 @@
 # From the lidar survey: both roofs with their plant rooms and vents, the balcony, Scott's terrace
 # wall on the west and south, the canopy, the link's roof and the sloping wall's line and height.
 # Estimates: the ground floor on Scott's west and north and on Coman's north and east, the north
-# ends' windows (from the plan only), the doors' places, and where Coman's south steps start.
+# ends' windows (from the plan only), the doors' places.
 #
 # usage: blender -b -P scott_coman_hall.py -- <ground.json> <out.blend> <out.glb> scott|coman
 #   ground.json from node tools/landmark-footprint.mjs "Scott-Coman Hall" --at 980,-416 --grid 2 --margin 24 --json
@@ -27,9 +27,9 @@ from shop_kit import *
 WHICH = ARGS[3]
 SCOTT = WHICH == 'scott'
 MATS = {
-    'wall': ('trim', rgb(222, 212, 194)),
-    'joint': ('trim', rgb(200, 188, 166)),
-    'under': ('trim', rgb(206, 196, 176)),
+    'wall': ('trim', rgb(244, 237, 224)),
+    'joint': ('trim', rgb(218, 208, 190)),
+    'under': ('trim', rgb(222, 214, 198)),
     'frame': ('trim', rgb(224, 224, 216)),
     'glass': ('glass', rgb(84, 112, 126)),
     'curtain': ('glass', rgb(168, 184, 184)),
@@ -38,7 +38,7 @@ MATS = {
     'rail': ('iron', rgb(60, 62, 62)),
     'edge': ('trim', rgb(74, 66, 58)),
     'roof': ('flat_roof', rgb(72, 76, 78)),
-    'plant': ('trim', rgb(204, 194, 174)),
+    'plant': ('trim', rgb(222, 214, 198)),
     'kit': ('iron', rgb(196, 196, 190)),
     'door': ('trim', rgb(96, 88, 78)),
     'name': ('trim', rgb(56, 50, 44)),
@@ -282,20 +282,5 @@ else:
         face(e, 0, e.L, 0.15, 0.5, 'edge', 0.12)
     quad((lx0, 4.28, 0.5), (wall_x(4.4), 4.28, 0.5), (wall_x(9.4), 9.52, 0.5), (lx0, 9.52, 0.5), 'roof')
     quad((lx0, 9.52, 0.15), (wall_x(9.4), 9.52, 0.15), (wall_x(4.4), 4.28, 0.15), (lx0, 4.28, 0.15), 'edge')
-
-    # The steps up from the turning circle to the south terrace, between their dark handrails.
-    st = Side(Vector((-8.6, -28.4)), Vector((-5.6, -29.0)))
-    lo, hi, n = ground(*st.at(1.5, 0.2)), 0.62, 8
-    for k in range(n):
-        z = lo + (hi - lo) * (k + 1) / n
-        o = -k * 0.62
-        box(st, 0, st.L, o - 0.62, o, z - 0.9, z, 'deck', skip='BK')
-    for s in (0.05, st.L - 0.05):
-        for f in (Side(st.at(s, 0.2), st.at(s, -n * 0.62)), Side(st.at(s, -n * 0.62), st.at(s, 0.2))):
-            up = f.a == st.at(s, 0.2)
-            a, b = (lo, hi) if up else (hi, lo)
-            quad((*f.a, a + 0.86), (*f.b, b + 0.86), (*f.b, b + 0.94), (*f.a, a + 0.94), 'rail')
-            for g, z in ((0.03, a), (f.L / 2, (a + b) / 2), (f.L - 0.03, b)):
-                face(f, g - 0.03, g + 0.03, z - 0.2, z + 0.9, 'rail', 0.005)
 
 finish(WHICH + '_hall', MATS, __file__, high=12.0, floor=GF)

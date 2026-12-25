@@ -13,7 +13,8 @@ export const site: SiteFix = {
     { p: [856.8, 488.5, 862.2, 488.5, 862.2, 517, 856.8, 517] },
   ],
   aisles: [{ p: [865, 488.5, 865, 517], w: 6.4 }],
-  notTrees: [[816.4, 511], [812, 510.4], [808, 513]],
+  // The first is the east tower's own wall, which the survey took for a very tall tree.
+  notTrees: [[869, 590], [816.4, 511], [812, 510.4], [808, 513]],
   campus: {
     walks: [
       { m: 'concrete', turn: 90, p: [833.4, 502, 838, 502, 838, 510.8, 836.4, 512.4, 833.4, 512.8] },

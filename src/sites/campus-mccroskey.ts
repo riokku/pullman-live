@@ -7,6 +7,8 @@ import type { SiteFix } from '../siteFixes';
  */
 export const site: SiteFix = {
   name: 'McCroskey Hall',
+  // Seen on photos: nothing grows in front of the north door.
+  notTrees: [[787, -125]],
   campus: {
     walks: [
       { m: 'concrete', turn: -3, p: [767.4, -92.6, 769.8, -91, 778.2, -90.6, 778.2, -87.6, 784.6, -87.2, 784.4, -82, 775.4, -82, 769, -88.4] },

@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from shop_kit import *
 
 MATS = {
-    'brick': ('brick', rgb(172, 100, 84)),
+    'brick': ('brick', rgb(184, 110, 92)),
     'stone': ('trim', rgb(208, 202, 190)),
     'shade': ('trim', rgb(168, 162, 152)),
     'frame': ('iron', rgb(70, 66, 62)),
@@ -66,7 +66,7 @@ def block(outline, foot, top, roof, band=1.3, holes=None, bare=(), roof_mat='whi
             continue
         slant = abs(e.t.x) > 0.05 and abs(e.t.y) > 0.05
         holed(e, foot, top - band, holes.get(i, []), 'stone' if slant else wall)
-        face(e, 0, e.L, top - band, top - 0.05, 'stone', 0.06)
+        face(e, -0.03, e.L + 0.03, top - band, top - 0.05, 'stone', 0.06)      # a little long, to close the slanted corners
         quad((*e.at(0), top - band), (*e.at(e.L), top - band), (*e.at(e.L, 0.06), top - band), (*e.at(0, 0.06), top - band), 'shade')
     parapet([tuple(p) for p in outline], top, roof, 'stone', 'shade', w=0.3, over=0.1, lip=0.12, roof_mat=roof_mat)
     return sides
