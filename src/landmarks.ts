@@ -203,6 +203,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'SDAC', model: 'models/landmarks/sdac.glb', x: 1243.25, z: -1968.27, rotationDegrees: 0 },
   { name: 'Solution Delivery Center', model: 'models/landmarks/solution_delivery_center.glb', x: 1004.72, z: -2195.3, rotationDegrees: 0 },
   { name: 'Munir Daud + Association', model: 'models/landmarks/hopkins_2255.glb', x: 612.97, z: -2114.18, rotationDegrees: 0 },
+  { name: 'Washington State Crop Improvement Association', model: 'models/landmarks/crop_improvement.glb', x: 1459.43, z: -2404.95, rotationDegrees: 0 },
   { name: 'SEL 2390', model: 'models/landmarks/sel_2390.glb', x: 912.53, z: -2164.05, rotationDegrees: 0 },
   { name: 'SEL 2350', model: 'models/landmarks/sel_2350.glb', x: 770.56, z: -2117.84, rotationDegrees: 0 },
   { name: 'SEL University', model: 'models/landmarks/sel_university.glb', x: 712.78, z: -2145.42, rotationDegrees: 0 },
