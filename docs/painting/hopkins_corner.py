@@ -293,7 +293,7 @@ def hopkins_2345():
     # the white wall along the foot of the bank to the east
     line = [at(769.1, -2249.5 + 4.35 * k) for k in range(13)]
     for a, b in zip(line[::-1], line[-2::-1]):
-        top = [max(ground(p.x + 0.9, p.y), ground(p.x - 0.4, p.y) + 0.45) + 0.12 for p in (a, b)]     # it slopes with the bank
+        top = [max(ground(p.x + 0.9, p.y) + 0.4, ground(p.x - 0.4, p.y) + 0.9) for p in (a, b)]     # it slopes with the bank
         A, B, C, D = ((p.x + o, p.y) for p, o in ((a, -0.16), (b, -0.16), (b, 0.16), (a, 0.16)))
         lo = min(ground(p.x - 0.4, p.y) for p in (a, b)) - 0.6
         quad((*B, lo), (*A, lo), (*A, top[0]), (*B, top[1]), 'white')
