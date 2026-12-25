@@ -24,6 +24,8 @@ export class TimeControl {
   private readonly weatherNote = document.createElement('small');
   /** Whether snow was falling last time the weather changed, to notice when it starts or stops. */
   private wasSnowing = false;
+  /** What was showing before a scene of its own (see `stage`). */
+  private before: { override: Date | null; season: Season | 'auto'; weather: WeatherChoice; snow: boolean } | null = null;
 
   constructor(private readonly dayNight: DayNight, private readonly seasons: Seasons, private readonly weather: WeatherEffects) {
     this.root.className = 'time-control';
@@ -108,6 +110,27 @@ export class TimeControl {
     this.applySeason();
     this.weatherChanged();
     setInterval(() => this.refresh(), 30_000);
+  }
+
+  /**
+   * Sets the light, season and weather for a scene of its own, whatever they really are; `null` puts back
+   * what they were.
+   */
+  stage(set: { time: Date; season: Season; weather: WeatherChoice } | null): void {
+    if (set) {
+      this.before ??= { override: this.dayNight.override, season: this.seasonChoice, weather: this.weather.choice, snow: this.seasons.snow };
+      this.dayNight.override = set.time;
+      this.seasonChoice = set.season;
+      this.weather.choice = set.weather;
+    } else if (this.before) {
+      this.dayNight.override = this.before.override;
+      this.seasonChoice = this.before.season;
+      this.weather.choice = this.before.weather;
+    }
+    this.weatherChanged();
+    this.seasons.snow = set ? false : this.before?.snow ?? this.seasons.snow;
+    if (!set) this.before = null;
+    this.applySeason();
   }
 
   private applySeason(): void {

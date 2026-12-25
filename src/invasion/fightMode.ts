@@ -1,0 +1,494 @@
+import * as THREE from 'three';
+import type { MapControls } from 'three/addons/controls/MapControls.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { seededRandom } from '../random';
+import { FightEffects, type Ground } from './effects';
+import { type Arena, Fight, type FightEvent, type Foe, HEARTS, MOST_ON_PHONES, ROLL_LENGTH, ROLY, RUN_SPEED, SWINGS, type Walls, WAVES, type Wish } from './fight';
+import { FightControls } from './fightControls';
+import { FightSound } from './fightSound';
+import { blend, clamp, cookPose, gloat, mix, type Pose, rolyPose, smooth, towelShown } from './poses';
+import { type Figure, loadCast, Rig } from './rig';
+
+/** Where the fight is: Main Street between Kamiaken and Pine, shopfront to shopfront. */
+export const MAIN_STREET: Arena = { x: -183, z: 154.4, alongX: 0.9975, alongZ: 0.0706, halfLength: 21, halfWidth: 9.4 };
+
+/** The camera looks down from behind, along the street so no building's ever in the way: how far round from the street's line, how far down, and how far off. */
+const VIEW = { round: 0.3, down: 0.82, off: 16.5, offOnPhones: 19.5, angle: 38 } as const;
+/** The moment of stillness as a blow lands (seconds): only what's heavy gets one you notice. */
+const STILL = { light: 0.022, heavy: 0.07, hurt: 0.08, last: 0.12 } as const;
+/** The rules run in steps this long at most, so a slow computer plays the same fight. */
+const STEP = 1 / 60;
+/** How long the last burst of a wave is slowed down for. */
+const SLOW_FOR = 0.55;
+
+/** What a fight needs from the map. */
+export interface FightPlace { scene: THREE.Scene; camera: THREE.PerspectiveCamera; controls: MapControls; canvas: HTMLCanvasElement; ground: Ground; walls: Walls; phone: boolean }
+
+/** A character out on the street, easing from pose to pose. */
+interface Body { rig: Rig; pose: Pose; shade: THREE.Mesh; act: string }
+
+export class FightMode {
+  active = false;
+  onStop: (() => void) | null = null;
+  fight!: Fight;
+  readonly controls: FightControls;
+  private readonly group = new THREE.Group();
+  private readonly effects: FightEffects;
+  private readonly sound = new FightSound();
+  private readonly random = seededRandom(20261224);
+  private readonly cook: Body;
+  private readonly bodies = new Map<number, Body>();
+  /** Rolys waiting to be used again. */
+  private readonly spare: Body[] = [];
+  private readonly towel: THREE.Mesh;
+  private readonly daze: THREE.InstancedMesh;
+  private readonly shadeShape = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  private readonly shadePaint: THREE.MeshBasicMaterial;
+  private readonly board: HTMLElement;
+  private readonly words: HTMLElement;
+  private readonly banner: HTMLElement;
+  private time = 0;
+  private strides = 0;
+  private still = 0;
+  private slow = 0;
+  private shake = 0;
+  private usual = { fov: 45, near: 2 };
+  private readonly look = new THREE.Vector3();
+  private readonly lead = new THREE.Vector3();
+  private readonly sway = { x: 0, z: 0, vx: 0, vz: 0, at: new THREE.Vector3() };
+  private readonly a = new THREE.Vector3();
+  private readonly b = new THREE.Vector3();
+  private readonly matrix = new THREE.Matrix4();
+
+  constructor(private readonly place: FightPlace, private readonly cast: Map<string, Figure>, private readonly arena: Arena = MAIN_STREET) {
+    this.group.name = 'fight';
+    this.shadePaint = new THREE.MeshBasicMaterial({ map: softDot(), color: '#1c1430', transparent: true, opacity: 0.5, depthWrite: false });
+    this.effects = new FightEffects(place.ground, this.random);
+    this.cook = this.body('cook');
+    this.towel = buildTowel();
+    this.daze = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.075), new THREE.MeshBasicMaterial({ color: '#ffd34d' }), 48);
+    this.daze.frustumCulled = false;
+    this.group.add(this.towel, this.daze, this.effects.group, buildBales(arena, place.ground, seededRandom(5)));
+    this.controls = new FightControls(place.canvas, () => this.active);
+    this.controls.onLeave = () => this.stop();
+    this.controls.onPress = () => this.sound.wake();
+    this.controls.onMute = () => { this.sound.toggle(); this.showBoard(); };
+
+    this.board = document.createElement('div');
+    this.board.className = 'fight-board';
+    this.board.hidden = true;
+    this.board.innerHTML = '<div class="fight-hearts" role="img"></div><div class="fight-wave"></div><button type="button" class="drive-mute fight-mute"></button><button type="button" class="drive-stop fight-leave">Leave</button>';
+    this.board.querySelector('.fight-leave')!.addEventListener('click', () => this.stop());
+    this.board.querySelector('.fight-mute')!.addEventListener('click', () => { this.sound.wake(); this.sound.toggle(); this.showBoard(); });
+    this.words = document.createElement('div');
+    this.words.className = 'fight-words';
+    this.words.setAttribute('aria-hidden', 'true');
+    this.banner = document.createElement('div');
+    this.banner.className = 'fight-banner';
+    this.banner.setAttribute('role', 'status');
+    this.banner.hidden = true;
+    document.body.append(this.board, this.words, this.banner);
+  }
+
+  /** Downloads the characters and gets a fight ready. */
+  static async load(place: FightPlace): Promise<FightMode> { return new FightMode(place, await loadCast()); }
+
+  start(): void {
+    if (this.active) return;
+    this.active = true;
+    const { camera, controls, scene } = this.place;
+    this.usual = { fov: camera.fov, near: camera.near };
+    camera.near = 0.5;
+    controls.enabled = controls.autoRotate = false;
+    scene.add(this.group);
+    document.body.classList.add('fighting');
+    this.board.hidden = this.controls.pad.hidden = false;
+    this.again();
+  }
+
+  /** A fresh fight from the first wave. */
+  again(): void {
+    this.fight = new Fight(this.arena, this.place.walls, this.random, this.place.phone ? MOST_ON_PHONES : Infinity);
+    for (const id of [...this.bodies.keys()]) this.putAway(id);
+    this.effects.clear();
+    this.controls.release();
+    this.still = this.slow = this.shake = 0;
+    this.lead.set(0, 0, 0);
+    this.sway.at.set(0, 0, 0);
+    this.say('Main Street', this.place.phone ? 'Left thumb to run · Bonk · Dash' : 'W A S D to run · click or J to bonk · Space to dash', 3.4);
+    this.showBoard();
+    this.draw(0);
+    this.aimCamera(1);
+  }
+
+  stop(): void {
+    if (!this.active) return;
+    this.active = false;
+    const { camera, controls, scene } = this.place;
+    scene.remove(this.group);
+    document.body.classList.remove('fighting');
+    this.board.hidden = this.controls.pad.hidden = this.banner.hidden = true;
+    this.words.replaceChildren();
+    this.controls.release();
+    this.sound.rest();
+    camera.fov = this.usual.fov;
+    camera.near = this.usual.near;
+    camera.updateProjectionMatrix();
+    controls.enabled = true;
+    controls.update();
+    this.onStop?.();
+  }
+
+  /** Called every frame while fighting, in place of the map's controls. */
+  update(real: number): void {
+    if (!this.active) return;
+    // A blow holds everything still for a moment; the last one of a wave plays out slowly.
+    let dt = real;
+    if (this.still > 0) { this.still -= real; dt = real * 0.04; } else if (this.slow > 0) { this.slow -= real; dt = real * mix(1, 0.28, smooth(0, 0.2, this.slow)); }
+    const wish = this.wish();
+    for (let left = dt; left > 1e-6 && this.active; left -= STEP) {
+      const step = Math.min(left, STEP);
+      this.time += step;
+      this.fight.step(step, wish);
+      for (const event of this.fight.events) this.happen(event);
+      this.moveCook(step);
+    }
+    if (!this.active) return;
+    this.draw(dt);
+    this.effects.update(dt, this.time);
+    this.shake *= Math.exp(-real * 9);
+    this.aimCamera(1 - Math.exp(-real * 6.5));
+  }
+
+  /** What's being asked for, turned from the screen to the street. */
+  private wish(): Wish {
+    const held = this.controls.read(), yaw = this.yaw, mouse = this.controls.mouse;
+    // Up the screen is the way the camera looks.
+    const moveX = -Math.sin(yaw) * held.y - Math.cos(yaw) * held.x, moveZ = -Math.cos(yaw) * held.y + Math.sin(yaw) * held.x;
+    return { moveX, moveZ, aim: mouse && !this.place.phone ? this.pointedAt(mouse.x, mouse.y) : null, attack: held.attack, dash: held.dash };
+  }
+
+  /** Which way the camera looks along the ground. */
+  private get yaw(): number { return Math.atan2(this.arena.alongX, this.arena.alongZ) + VIEW.round; }
+
+  private pointedAt(x: number, y: number): { x: number; z: number } | null {
+    const { camera } = this.place, h = this.fight.hero, level = this.place.ground(h.x, h.z) + 0.6;
+    this.a.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2, 0.5).unproject(camera).sub(camera.position);
+    if (this.a.y > -1e-3) return null;
+    const far = (level - camera.position.y) / this.a.y;
+    return { x: camera.position.x + this.a.x * far, z: camera.position.z + this.a.z * far };
+  }
+
+  /* what happens */
+
+  private happen(e: FightEvent): void {
+    const { effects, sound, fight } = this, h = fight.hero, ground = this.place.ground;
+    switch (e.kind) {
+      case 'swing': sound.swish(e.swing === 2); if (e.swing === 2) { effects.ring(h.x, h.z, SWINGS[2].reach + 0.4); effects.dust(h.x, h.z, 1, 8); } break;
+      case 'dash': sound.dash(); effects.dust(e.x, e.z, 0.7, 7); break;
+      case 'dodged': this.word('Whoosh!', h.x, 2.2, h.z, 'small'); h.safe = Math.max(h.safe, 0.12); break;
+      case 'hit': {
+        const f = e.foe, y = ground(f.x, f.z) + f.y + 0.75, x = mix(h.x, f.x, 0.72), z = mix(h.z, f.z, 0.72);
+        effects.star(x, y, z, e.returned ? 2.6 : e.heavy ? 2 : 1.35);
+        effects.spray('husk', f.x, y, f.z, e.heavy ? 14 : 7, e.heavy ? 5 : 3.6);
+        this.bodyOf(f).rig.flash.value = 0.9;
+        sound.bonk(e.heavy);
+        this.still = Math.max(this.still, e.heavy ? STILL.heavy : STILL.light);
+        this.shake = Math.max(this.shake, e.returned ? 1 : e.heavy ? 0.6 : 0.16);
+        if (e.returned) this.word('Home run!', f.x, 2.4, f.z, 'big');
+        else if (e.heavy) this.word(['Bonk!', 'Clonk!', 'Bop!'][f.id % 3], f.x, 2, f.z);
+        break;
+      }
+      case 'crash': {
+        const f = e.foe, y = ground(f.x, f.z) + f.y + 0.7;
+        effects.star(f.x, y, f.z, 1.5);
+        effects.spray('husk', f.x, y, f.z, 8, 4);
+        sound.bonk(false);
+        this.shake = Math.max(this.shake, 0.35);
+        if (e.into === 'wall') this.word('Boing!', f.x, 2.1, f.z);
+        break;
+      }
+      case 'burst': {
+        const y = ground(e.x, e.z) + e.y;
+        effects.spray('lentil', e.x, y, e.z, this.place.phone ? 22 : 40, 6, e.vx * 0.5, e.vz * 0.5);
+        effects.spray('straw', e.x, y, e.z, 14, 5.5);
+        effects.spray('leaf', e.x, y + 0.4, e.z, 4, 4.5);
+        effects.dust(e.x, e.z, 1.15, 10, '#ead2a0');
+        effects.ring(e.x, e.z, 2.1);
+        effects.star(e.x, y, e.z, 1.9);
+        sound.burst(e.chain);
+        this.shake = Math.max(this.shake, Math.min(0.9, 0.3 + e.chain * 0.12));
+        if (e.chain > 1) this.word(`${e.chain} in a row!`, e.x, 2.3 + Math.min(1, e.chain * 0.12), e.z, e.chain > 3 ? 'big' : '');
+        else this.word('Pop!', e.x, 1.8, e.z, 'small');
+        break;
+      }
+      case 'land': effects.dust(e.x, e.z, 0.7, 6); sound.thud(); break;
+      case 'windup': sound.windup(); break;
+      case 'roll': sound.roll(); effects.dust(e.foe.x, e.foe.z, 0.9, 9); break;
+      case 'hurt':
+        this.cook.rig.flash.value = 0.8;
+        this.still = STILL.hurt;
+        this.shake = 0.9;
+        effects.star(h.x, ground(h.x, h.z) + 1, h.z, 1.8);
+        sound.hurt();
+        this.word('Oof!', h.x, 2.3, h.z);
+        this.board.classList.remove('is-hurt');
+        void this.board.offsetWidth;
+        this.board.classList.add('is-hurt');
+        break;
+      case 'down': sound.down(); this.say('Sat down!', 'A neighbour’s on the way to help you up', 2.6); break;
+      case 'up': for (const id of [...this.bodies.keys()]) this.putAway(id); this.effects.clear(); this.say('Up you get!', 'Same again, and this time bonk them first', 2); break;
+      case 'wave': sound.wave(); this.say(`Wave ${e.number} of ${WAVES.length}`, ['Here they come, over the bales!', 'They’ve brought friends', 'That’s a lot of lentils'][e.number - 1] ?? '', 2); break;
+      case 'cleared': this.slow = SLOW_FOR; this.still = STILL.last; if (e.number < WAVES.length) { sound.cleared(); this.say('Street cleared!', 'Catch your breath', 2); } break;
+      case 'won': sound.won(); this.sayWon(); break;
+    }
+    this.showBoard();
+  }
+
+  private sayWon(): void {
+    const { time, burst, bestChain } = this.fight, seconds = Math.round(time);
+    this.say('Main Street’s safe!', `${burst} lentils bonked in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} · longest chain ${bestChain}`, Infinity);
+    const again = document.createElement('button');
+    again.type = 'button';
+    again.className = 'drive-again';
+    again.textContent = 'Fight again';
+    again.addEventListener('click', () => this.again());
+    this.banner.append(again);
+  }
+
+  /* the figures */
+
+  private body(name: string): Body {
+    const rig = new Rig(this.cast.get(name)!), shade = new THREE.Mesh(this.shadeShape, this.shadePaint);
+    this.group.add(rig.group, shade);
+    return { rig, pose: {}, shade, act: '' };
+  }
+
+  private bodyOf(f: Foe): Body {
+    let body = this.bodies.get(f.id);
+    if (!body) {
+      body = this.spare.pop() ?? this.body('roly');
+      body.pose = {};
+      body.rig.flash.value = 0;
+      body.rig.group.visible = body.shade.visible = true;
+      this.bodies.set(f.id, body);
+    }
+    return body;
+  }
+
+  private putAway(id: number): void {
+    const body = this.bodies.get(id);
+    if (!body) return;
+    body.rig.group.visible = body.shade.visible = false;
+    this.effects.lane(id, null);
+    this.bodies.delete(id);
+    this.spare.push(body);
+  }
+
+  private moveCook(dt: number): void {
+    const { rig } = this.cook, h = this.fight.hero, speed = Math.hypot(h.vx, h.vz) / RUN_SPEED;
+    this.strides += dt * Math.min(1.2, speed) * 13;
+    const { pose, quick, spin } = cookPose(h, this.time, this.strides, speed);
+    this.cook.pose = blend(this.cook.pose, pose, 1 - Math.exp(-dt * quick));
+    const y = this.place.ground(h.x, h.z);
+    rig.group.position.set(h.x, y, h.z);
+    rig.group.rotation.y = h.heading + spin;
+    rig.pose({ ...this.cook.pose, ...this.swaying(dt) });
+    rig.group.updateMatrixWorld(true);
+    // Whatever the knees do, the lower foot (or the seat of the trousers) is on the ground.
+    let low = Infinity;
+    for (const foot of [rig.bone.footL, rig.bone.footR]) for (const z of [-0.06, 0.17]) low = Math.min(low, this.a.set(0, -0.1, z).applyMatrix4(foot.matrixWorld).y);
+    if (h.act === 'down' && h.t > 0.2) low = Math.min(low, this.a.set(0, -0.12, -0.05).applyMatrix4(rig.bone.hips.matrixWorld).y);
+    const hop = h.act === 'cheer' ? 0.14 * Math.abs(Math.sin(this.time * 6)) : h.act === 'dash' ? 0.03 : 0;
+    rig.group.position.y += y - low + hop;
+    rig.group.updateMatrixWorld(true);
+    if (h.act === 'swing' && h.t > SWINGS[h.swing].lands * 0.6 && h.t < SWINGS[h.swing].until + 0.05) {
+      const tool = rig.bone.tool.matrixWorld;
+      this.effects.swoosh(this.a.set(0, 0.27, 0.95).applyMatrix4(tool), this.b.set(0, 0.16, 0.45).applyMatrix4(tool), this.time);
+    }
+  }
+
+  /** Hair, apron and backpack trail behind the body on little springs. */
+  private swaying(dt: number): Pose {
+    const s = this.sway, h = this.fight.hero, yaw = h.heading, chest = this.a.set(h.x, 0, h.z);
+    if (dt > 0) {
+      const dx = (chest.x - s.at.x) / dt, dz = (chest.z - s.at.z) / dt, slow = Math.min(dt, 0.03);
+      if (Math.hypot(dx, dz) < 60) {
+        const ahead = dx * Math.sin(yaw) + dz * Math.cos(yaw), aside = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+        s.vx += ((clamp(-ahead * 0.06, -0.55, 0.55) - s.x) * 190 - s.vx * 13) * slow;
+        s.vz += ((clamp(aside * 0.06, -0.45, 0.45) - s.z) * 190 - s.vz * 13) * slow;
+        s.x += s.vx * slow; s.z += s.vz * slow;
+      }
+    }
+    s.at.copy(chest);
+    return { hair: [s.x, 0, s.z], skirt: [-s.x * 0.9, 0, s.z * 0.5], pack: [s.x * 0.25, 0, s.z * 0.25] };
+  }
+
+  private draw(dt: number): void {
+    const { fight, effects, time } = this, h = fight.hero, ground = this.place.ground;
+    if (dt === 0) this.moveCook(0);
+    const flash = this.cook.rig.flash;
+    flash.value = Math.max(0, flash.value - dt * 9);
+    // Blinking while nothing can touch you after a knock.
+    this.cook.rig.group.visible = !(h.safe > 0.15 && h.act !== 'dash' && h.act !== 'down' && Math.sin(time * 34) > 0.35);
+    this.shadow(this.cook.shade, h.x, h.z, 0.95, 0);
+    const towel = towelShown(h);
+    this.towel.visible = towel > 0.01;
+    this.towel.position.set(h.x, ground(h.x, h.z) + 0.06, h.z);
+    this.towel.rotation.y = h.heading;
+    this.towel.scale.set(towel, 1, towel);
+    if (h.act === 'dash' && dt > 0) effects.dust(h.x - Math.sin(h.heading) * 0.4, h.z - Math.cos(h.heading) * 0.4, 0.4, 2);
+
+    const here = new Set<number>();
+    let stars = 0;
+    const circle = (x: number, y: number, z: number, r: number) => {
+      for (let i = 0; i < 3 && stars < this.daze.instanceMatrix.count; i++) { const a = time * 5 + i * 2.09; this.daze.setMatrixAt(stars++, this.matrix.makeRotationY(time * 7).setPosition(x + Math.cos(a) * r, y + 0.05 * Math.sin(a * 2), z + Math.sin(a) * r)); }
+    };
+    if (h.act === 'down' && h.t > 0.3) circle(h.x, ground(h.x, h.z) + 1.35, h.z, 0.36);
+    for (const f of fight.foes) {
+      here.add(f.id);
+      const body = this.bodyOf(f), { pose, quick, turn } = rolyPose(f, time), y = ground(f.x, f.z);
+      const now = h.act === 'down' && f.act === 'walk' ? gloat(time + f.id) : pose;
+      body.pose = quick >= 200 || body.act === '' ? now : blend(body.pose, now, 1 - Math.exp(-dt * quick));
+      body.act = f.act;
+      body.rig.pose(body.pose);
+      body.rig.group.position.set(f.x, y + f.y, f.z);
+      body.rig.group.rotation.y = f.heading + turn;
+      body.rig.flash.value = f.act === 'windup' ? Math.max(0, 0.3 * Math.sin(f.t * 30) * smooth(ROLY.locks, ROLY.windup, f.t)) : Math.max(0, body.rig.flash.value - dt * 9);
+      this.shadow(body.shade, f.x, f.z, 1.15, f.y);
+      if (f.act === 'dizzy' && f.t > 0.1) circle(f.x, y + 1.35, f.z, 0.4);
+      if (f.act === 'windup' || f.act === 'roll') effects.lane(f.id, { x: f.act === 'roll' ? f.x : f.x, z: f.z, heading: f.heading, length: f.act === 'roll' ? Math.max(0.1, ROLL_LENGTH - f.t * ROLY.roll) : ROLL_LENGTH, fill: f.act === 'roll' ? 1.1 : f.t / ROLY.windup });
+      else effects.lane(f.id, null);
+      if (f.act === 'roll' && dt > 0) effects.dust(f.x - Math.sin(f.heading) * 0.5, f.z - Math.cos(f.heading) * 0.5, 0.45, 2);
+    }
+    this.daze.count = stars;
+    this.daze.visible = stars > 0;
+    this.daze.instanceMatrix.needsUpdate = true;
+    for (const id of [...this.bodies.keys()]) if (!here.has(id)) this.putAway(id);
+  }
+
+  /** A soft patch of shade under someone, smaller the higher they are, lying with the slope. */
+  private shadow(shade: THREE.Mesh, x: number, z: number, size: number, up: number): void {
+    const ground = this.place.ground, y = ground(x, z), k = size / (1 + up * 0.5), d = 0.4;
+    shade.position.set(x, y + 0.045, z);
+    shade.scale.set(k, 1, k);
+    this.a.set(ground(x - d, z) - ground(x + d, z), 2 * d, ground(x, z - d) - ground(x, z + d)).normalize();
+    shade.quaternion.setFromUnitVectors(this.b.set(0, 1, 0), this.a);
+  }
+
+  /** Eases the camera after the hero, leaning towards the trouble. */
+  private aimCamera(ease: number): void {
+    const { camera, controls, ground } = this.place, h = this.fight.hero;
+    let x = 0, z = 0, n = 0;
+    for (const f of this.fight.foes) { const far = Math.hypot(f.x - h.x, f.z - h.z); if (far < 14) { x += f.x - h.x; z += f.z - h.z; n++; } }
+    const lean = n ? 0.22 / n : 0;
+    this.lead.lerp(this.a.set(clamp(x * lean, -2, 2), 0, clamp(z * lean, -2, 2)), ease >= 1 ? 1 : ease * 0.35);
+    this.a.set(h.x + this.lead.x, ground(h.x, h.z) + 0.9, h.z + this.lead.z);
+    if (ease >= 1) this.look.copy(this.a);
+    else this.look.lerp(this.a, ease);
+    const tall = camera.aspect < 1, off = tall ? VIEW.offOnPhones : VIEW.off, yaw = this.yaw, flat = Math.cos(VIEW.down) * off;
+    camera.fov = tall ? 46 : VIEW.angle;
+    camera.updateProjectionMatrix();
+    camera.position.set(this.look.x - Math.sin(yaw) * flat, this.look.y + Math.sin(VIEW.down) * off, this.look.z - Math.cos(yaw) * flat);
+    camera.lookAt(this.look);
+    if (this.shake > 0.01) { const k = this.shake * 0.11, t = performance.now() * 0.05; camera.position.x += Math.sin(t * 1.3) * k; camera.position.y += Math.cos(t * 1.7) * k; camera.position.z += Math.sin(t * 1.1 + 2) * k; }
+    camera.updateMatrixWorld();
+    // The sun's shadows and everything drawn near the view go by this.
+    controls.target.copy(this.look);
+  }
+
+  /* what's written on the screen */
+
+  private showBoard(): void {
+    const { hero, wave, left, won } = this.fight, hearts = this.board.querySelector<HTMLElement>('.fight-hearts')!, count = this.board.querySelector<HTMLElement>('.fight-wave')!;
+    const picture = `${hero.hearts}`;
+    if (hearts.dataset.shown !== picture) {
+      hearts.dataset.shown = picture;
+      hearts.setAttribute('aria-label', `${hero.hearts} of ${HEARTS} hearts`);
+      hearts.innerHTML = Array.from({ length: HEARTS }, (_, i) => `<svg viewBox="0 0 24 22" class="${i < hero.hearts ? '' : 'is-gone'}"><path d="M12 20.500C5 15.500 1.800 11.800 1.900 7.300 2 3.600 4.600 1.500 7.300 1.600c2.100.1 3.800 1.300 4.700 3.200 1-1.900 2.700-3.200 4.800-3.200 2.800 0 5.300 2.200 5.300 5.800 0 4.500-3.300 8.200-10.100 13.100z"/><path class="shine" d="M5.200 7.500c0-1.700.9-2.900 2.200-3.100"/></svg>`).join('');
+    }
+    const line = won ? 'All clear!' : `Wave ${wave + 1} of ${WAVES.length}${this.fight.fighting && left ? ` · ${left} to go` : ''}`;
+    if (count.textContent !== line) count.textContent = line;
+    const mute = this.board.querySelector<HTMLButtonElement>('.fight-mute')!, says = this.sound.muted ? 'Turn sound on' : 'Turn sound off';
+    if (mute.title !== says) { mute.title = says; mute.setAttribute('aria-label', says); mute.innerHTML = `<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.500h3l4-3.500v12l-4-3.500H3z" fill="currentColor"/>${this.sound.muted ? '<path d="m13 7.500 4.500 5m0-5-4.500 5"/>' : '<path d="M13 7.200q2 2.800 0 5.600M15.500 5q3.600 5 0 10"/>'}</svg>`; }
+  }
+
+  private bannerTimer = 0;
+  private say(title: string, line: string, seconds: number): void {
+    clearTimeout(this.bannerTimer);
+    const big = document.createElement('strong'), small = document.createElement('span');
+    big.textContent = title;
+    small.textContent = line;
+    this.banner.replaceChildren(big, small);
+    this.banner.hidden = false;
+    this.banner.classList.remove('is-new');
+    void this.banner.offsetWidth;
+    this.banner.classList.add('is-new');
+    if (Number.isFinite(seconds)) this.bannerTimer = window.setTimeout(() => { this.banner.hidden = true; }, seconds * 1000);
+  }
+
+  /** A comic-strip word over the street, gone in a moment. */
+  private word(text: string, x: number, up: number, z: number, size = ''): void {
+    this.a.set(x, this.place.ground(x, z) + up, z).project(this.place.camera);
+    if (this.a.z > 1) return;
+    // Never a wall of words: the oldest makes way.
+    if (this.words.childElementCount >= 6) this.words.firstElementChild!.remove();
+    const word = document.createElement('b');
+    word.className = size;
+    word.textContent = text;
+    word.style.left = `${clamp((this.a.x * 0.5 + 0.5) * 100, 8, 92)}%`;
+    word.style.top = `${clamp((0.5 - this.a.y * 0.5) * 100, 12, 88)}%`;
+    word.style.setProperty('--tilt', `${(this.random() * 16 - 8).toFixed(1)}deg`);
+    word.addEventListener('animationend', () => word.remove());
+    this.words.append(word);
+  }
+}
+
+/** A round, soft-edged dot. */
+function softDot(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const pen = canvas.getContext('2d')!, fade = pen.createRadialGradient(32, 32, 0, 32, 32, 32);
+  fade.addColorStop(0, 'rgba(255,255,255,1)'); fade.addColorStop(0.5, 'rgba(255,255,255,.6)'); fade.addColorStop(1, 'rgba(255,255,255,0)');
+  pen.fillStyle = fade;
+  pen.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(canvas);
+}
+
+/** The red-checked tea towel the Cook dashes about on, rippling at the edges. */
+function buildTowel(): THREE.Mesh {
+  const shape = new THREE.PlaneGeometry(0.75, 1.15, 12, 18).rotateX(-Math.PI / 2), p = shape.getAttribute('position'), colour = new Float32Array(p.count * 3), c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i);
+    p.setY(i, 0.03 * Math.sin(z * 14) * (0.4 + Math.abs(x)) + 0.05 * smooth(0.4, 0.6, Math.abs(z)));
+    const across = Math.floor((x + 0.375) / 0.125) % 2, along = Math.floor((z + 0.575) / 0.128) % 2;
+    c.set(across && along ? '#b3202f' : across || along ? '#e58c86' : '#fff3dc').toArray(colour, i * 3);
+  }
+  shape.setAttribute('color', new THREE.BufferAttribute(colour, 3));
+  shape.computeVertexNormals();
+  const towel = new THREE.Mesh(shape, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  towel.raycast = () => {};
+  return towel;
+}
+
+/** Straw bales across both ends of the street, stacked a little carelessly. */
+function buildBales(arena: Arena, ground: Ground, random: () => number): THREE.Object3D {
+  const shape = new RoundedBoxGeometry(1.5, 0.72, 0.72, 3, 0.09), p = shape.getAttribute('position'), colour = new Float32Array(p.count * 3), c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), twine = Math.abs(Math.abs(x) - 0.4) < 0.05;
+    c.set(twine ? '#9c5a2c' : '#e9bf62').multiplyScalar(0.78 + 0.3 * smooth(-0.36, 0.36, y)).toArray(colour, i * 3);
+  }
+  shape.setAttribute('color', new THREE.BufferAttribute(colour, 3));
+  const places: THREE.Matrix4[] = [], up = new THREE.Vector3(0, 1, 0), along = Math.atan2(arena.alongX, arena.alongZ);
+  for (const end of [-1, 1]) for (const [row, from] of [[0, 0], [1, 0.8]]) for (let w = -arena.halfWidth + 1 + from; w <= arena.halfWidth - 1 - from; w += 1.58) {
+    if (row && random() < 0.35) continue;
+    const l = end * (arena.halfLength + 0.55 + random() * 0.2), x = arena.x + l * arena.alongX - w * arena.alongZ, z = arena.z + l * arena.alongZ + w * arena.alongX;
+    places.push(new THREE.Matrix4().compose(new THREE.Vector3(x, ground(x, z) + 0.34 + row * 0.7, z), new THREE.Quaternion().setFromAxisAngle(up, along + (random() - 0.5) * 0.24), new THREE.Vector3(1, 1, 1)));
+  }
+  const bales = new THREE.InstancedMesh(shape, new THREE.MeshLambertMaterial({ vertexColors: true }), places.length);
+  places.forEach((m, i) => { bales.setMatrixAt(i, m); bales.setColorAt(i, c.setScalar(0.9 + random() * 0.18)); });
+  bales.castShadow = bales.receiveShadow = true;
+  bales.raycast = () => {};
+  bales.name = 'fight-bales';
+  return bales;
+}
