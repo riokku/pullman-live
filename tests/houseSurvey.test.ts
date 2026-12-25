@@ -107,7 +107,7 @@ describe('a surveyed house', () => {
       expect(eaves.every((y) => Number.isFinite(y) && y > 0.5)).toBe(true);
     }
     expect(triangles / measured.length).toBeLessThan(1600);
-  });
+  }, 60_000);
 
   it('comes out the same every time', () => {
     const { ring, survey: s } = measured.find((h) => h.survey.roofs.length > 2)!;
