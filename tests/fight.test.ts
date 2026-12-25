@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Arena, DASH, Fight, type Foe, type FightEvent, HEARTS, MOST_ON_PHONES, NO_WISH, ROLY, SWINGS, WAVES, type Wish } from '../src/invasion/fight';
+import { type Arena, DASH, Fight, type Foe, type FightEvent, HEARTS, JUMP, MOST_ON_PHONES, NO_WISH, ROLY, SWINGS, WAVES, type Wish } from '../src/invasion/fight';
 import { seededRandom } from '../src/random';
 
 const STREET: Arena = { x: 100, z: 50, alongX: 1, alongZ: 0, halfLength: 20, halfWidth: 9 };
@@ -47,6 +47,52 @@ describe('the dash', () => {
       expect(fight.hero.hearts).toBe(dash ? HEARTS : HEARTS - 1);
       expect(kinds(events)).toContain(dash ? 'dodged' : 'hurt');
     }
+  });
+});
+
+describe('the jump', () => {
+  it('goes up once for each press, and lands again', () => {
+    const fight = newFight();
+    let top = 0;
+    const events = run(fight, 1.5, (f) => { top = Math.max(top, f.hero.y); return { jump: true }; });
+    expect(top).toBeGreaterThan(1.3);
+    expect(top).toBeLessThan(1.8);
+    expect(kinds(events).filter((k) => k === 'jump')).toHaveLength(1);
+    expect(kinds(events).filter((k) => k === 'touchdown')).toHaveLength(1);
+    expect(fight.hero.y).toBe(0);
+  });
+
+  it('clears a Roly rolling at you, if you jump in time', () => {
+    for (const early of [true, false]) {
+      const fight = newFight();
+      put(fight, 3.4, 0, { act: 'roll' });
+      const events = run(fight, 0.6, (f) => ({ jump: early || f.time > 0.2 }));
+      expect(fight.hero.hearts).toBe(early ? HEARTS : HEARTS - 1);
+      expect(events.filter((e) => e.kind === 'dodged')).toEqual(early ? [{ kind: 'dodged', over: true }] : []);
+    }
+  });
+
+  it('can swing and dash in mid-air, and cuts a swing short', () => {
+    const fight = newFight();
+    run(fight, DT * 2, { attack: true });
+    run(fight, DT * 6, { jump: true });
+    expect(fight.hero.act).toBe('free');
+    const up = fight.hero.y;
+    expect(up).toBeGreaterThan(JUMP.clears);
+    run(fight, DT * 4, { moveX: 1, dash: true });
+    expect(fight.hero.act).toBe('dash');
+    expect(fight.hero.y).toBeCloseTo(up, 0);
+    run(fight, DASH.time);
+    run(fight, DT, { attack: true });
+    expect(fight.hero.act).toBe('swing');
+    run(fight, 1);
+    expect(fight.hero.y).toBe(0);
+  });
+
+  it('pressed in a dash comes straight after it', () => {
+    const fight = newFight();
+    run(fight, DT * 3, { dash: true });
+    expect(kinds(run(fight, 0.25, { jump: true }))).toContain('jump');
   });
 });
 
