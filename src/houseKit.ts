@@ -218,15 +218,15 @@ export function linear(hex: string): RGB {
   const c = new THREE.Color(hex);
   return [c.r, c.g, c.b];
 }
-const TRIMS = ['#f4ecd8', '#f4ecd8', '#f4ecd8', '#fbf7ee', '#fbf7ee', '#6b4b36'].map(linear);
-const DOORS = ['#8f3a2c', '#2f5a4c', '#34506e', '#c49a35', '#5b3c2a', '#6f2f45', '#3d6b6b'].map(linear);
+export const TRIMS = ['#f4ecd8', '#f4ecd8', '#f4ecd8', '#fbf7ee', '#fbf7ee', '#6b4b36'].map(linear);
+export const DOORS = ['#8f3a2c', '#2f5a4c', '#34506e', '#c49a35', '#5b3c2a', '#6f2f45', '#3d6b6b'].map(linear);
 const CHIMNEYS = ['#a0523f', '#8c4a3c', '#9b958c'].map(linear);
 const FLUE: RGB = [0.03, 0.03, 0.03];
 /** Lit rooms in the usual teal glass, blue enough to glow at night (LIT_GLASS_BLUE); dark rooms a deeper teal. */
 export const LIT_GLASS: RGB = [0.06, 0.16, 0.2];
 const DARK_GLASS: RGB = [0.04, 0.09, 0.1];
 /** How many rooms have their lights on after dark. */
-const LIT_SHARE = 0.6;
+export const LIT_SHARE = 0.6;
 /** Painted wooden decks for apartment walkways, stairs and balconies. */
 const DECK = linear('#9a7652');
 /** How far an apartment walkway reaches out from its wall, and how wide its stairs are (metres). */
@@ -773,7 +773,7 @@ export function frontWall(ring: Point[], street: Point | null, shortest = 2.2): 
   return best;
 }
 
-function longestWall(ring: Point[]): number {
+export function longestWall(ring: Point[]): number {
   let best = 0, longest = -1;
   ring.forEach(([x0, z0], i) => {
     const [x1, z1] = ring[(i + 1) % ring.length];
@@ -819,7 +819,7 @@ function nearestSlot(slots: number, length: number, at: number): number {
 }
 
 /** Unit direction of the house's longest wall. */
-function mainDirection(ring: Point[]): Point {
+export function mainDirection(ring: Point[]): Point {
   let best: Point = [1, 0], longest = -1;
   ring.forEach(([x0, z0], i) => {
     const [x1, z1] = ring[(i + 1) % ring.length];
@@ -884,7 +884,7 @@ export function signedArea(ring: Point[]): number {
 }
 
 /** Whether two walls meet pointing outwards at corner `i` (the ring runs anticlockwise from above). */
-function outsideCorner(ring: Point[], i: number): boolean {
+export function outsideCorner(ring: Point[], i: number): boolean {
   const [x0, z0] = ring[(i + ring.length - 1) % ring.length], [x1, z1] = ring[i], [x2, z2] = ring[(i + 1) % ring.length];
   return (x1 - x0) * (z2 - z1) - (z1 - z0) * (x2 - x1) < -0.2 * Math.hypot(x1 - x0, z1 - z0) * Math.hypot(x2 - x1, z2 - z1);
 }

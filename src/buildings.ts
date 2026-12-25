@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import type { MapBuilding, MapPlace, MapRoad } from './data';
 import type { ChimneyTop } from './chimneySmoke';
-import { buildHouse, type HouseMesh, distanceToRing, EAVES_OVERHANG, SIDING_COLOURS, FASCIA, frontDoor, type FrontDoor, inStorybookStreets, planRoof, pointInRing, streetFinder, type RoofPlan } from './houseKit';
+import { buildHouse, type HouseMesh, type HouseSite, distanceToRing, EAVES_OVERHANG, SIDING_COLOURS, FASCIA, frontDoor, type FrontDoor, inStorybookStreets, planRoof, pointInRing, streetFinder, type RoofPlan } from './houseKit';
 import { buildOutbuilding, inStorageYard, outbuildingKind } from './outbuildingKit';
 import { blockLights, blockStyle, buildBlock } from './shopKit';
 import { shortStreetName } from './streetNames';
 import { surveyedFront, surveyedRoof } from './buildingSurvey';
+import { houseSurvey } from './houseSurvey';
+import { buildSurveyedHouse, surveyedEaves } from './surveyedHouse';
 import { landmarkBuildings } from './landmarks';
 import { BUILDING_COLOURS, ROOF_COLOURS, buildingFamily } from './palette';
 import { hashString } from './random';
@@ -147,12 +149,16 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
       if (inComplex || isStorybookApartments(building, shops.has(index))) roof.setStyle(ROOF_COLOURS.house[(seed >>> 8) % ROOF_COLOURS.house.length]);
       const centre = ring.reduce<[number, number]>((sum, [x, z]) => [sum[0] + x / ring.length, sum[1] + z / ring.length], [0, 0]);
       const street = nearestStreet(centre);
-      const house = buildHouse({
+      const site: HouseSite = {
         ring, plan, base, floor: maxGround + HOUSE_FLOOR, eaves, seed,
         wall: [wall.r, wall.g, wall.b], roof: [roof.r, roof.g, roof.b],
         street, storeys, groundAt: (x, z) => terrain.heightAt(x, z),
-      });
-      const door = storeys === 1 && isStorybookHouse(building, ring) ? frontDoor(ring, street) : null;
+      };
+      const isHouse = storeys === 1 && isStorybookHouse(building, ring);
+      // A house whose real shape is known is built to it (decision 0248).
+      const survey = isHouse ? houseSurvey(ring) : null;
+      const house = survey ? buildSurveyedHouse(site, survey, maxGround) : buildHouse(site);
+      const door = isHouse ? frontDoor(ring, street) : null;
       if (door) frontDoors.push({ ...door, floor: maxGround + HOUSE_FLOOR });
       if (house.chimney) chimneys.push({ x: house.chimney[0], y: house.chimney[1], z: house.chimney[2] });
       if (house.trim) trims.push(house.trim);
@@ -460,10 +466,11 @@ function firstOf<T, R>(list: readonly T[], find: (item: T) => R | null): R | nul
 /**
  * A building's outline (anticlockwise from above), what kind it is, and how
  * high its eaves are: where holiday lights hang (see `holidays.ts`). Null for
- * one too small to draw. (It takes every house as unpinned; the holiday lights
+ * one too small to draw. `along` gives them wall by wall, where a house has roofs of different heights.
+ * (It takes every house as unpinned; the holiday lights
  * go only on buildings tagged as houses, which almost never have a shop pin.)
  */
-export function eavesOf(building: MapBuilding, terrain: Terrain): { ring: [number, number][]; family: ReturnType<typeof buildingFamily>; eaves: number } | null {
+export function eavesOf(building: MapBuilding, terrain: Terrain): { ring: [number, number][]; family: ReturnType<typeof buildingFamily>; eaves: number; along?: number[] } | null {
   const ring = footprint(building.p);
   if (ring.length < 3) return null;
   const family = familyOf(building, ring);
@@ -472,6 +479,11 @@ export function eavesOf(building: MapBuilding, terrain: Terrain): { ring: [numbe
   const style = plan || outbuildingKind(building.k, ring, false, building.n) ? null : blockStyle(building.k, family === 'commercial');
   if (style) return { ring, family, eaves: maxGround + blockLights(style, building.h) };
   // A storybook house's lights hang under its deep eaves, below the board along the roof's edge.
+  const survey = plan && isStorybookHouse(building, ring) ? houseSurvey(ring) : null;
+  if (survey) {
+    const along = surveyedEaves(ring, survey, maxGround);
+    return { ring, family, eaves: Math.max(...along), along };
+  }
   const block = plan?.blocks[0];
   return { ring, family, eaves: block ? eaves - (block.rise * EAVES_OVERHANG) / block.halfWidth - FASCIA : eaves };
 }

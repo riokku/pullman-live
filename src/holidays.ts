@@ -75,6 +75,8 @@ export interface Bulbs {
 export interface LitBuilding {
   ring: [number, number][];
   eaves: number;
+  /** the eaves over each wall, where they differ */
+  along?: number[];
   /** for a landmark model, whose roofs can be at several heights: `eaves` is only its main one */
   model?: true;
 }
@@ -105,7 +107,7 @@ export function litBuildings(buildings: readonly MapBuilding[], terrain: Pick<Te
     if (chance >= (shop ? SHOPS_LIT : HOUSES_LIT)) return;
     const shape = eavesOf(building, terrain as Terrain);
     const roof = roofs.get(index);
-    if (shape) lit.push(roof === undefined ? { ring: shape.ring, eaves: shape.eaves } : { ring: shape.ring, eaves: roof, model: true });
+    if (shape) lit.push(roof === undefined ? { ring: shape.ring, eaves: shape.eaves, ...(shape.along && { along: shape.along }) } : { ring: shape.ring, eaves: roof, model: true });
   });
   return lit;
 }
@@ -119,7 +121,7 @@ export function litBuildings(buildings: readonly MapBuilding[], terrain: Pick<Te
 export function eavesBulbs(lit: readonly LitBuilding[], random: () => number = seededRandom(12), roofAt?: RoofAt): Bulbs {
   const positions: number[] = [], colours: number[] = [], phases: number[] = [];
   const colour = new THREE.Color();
-  for (const { ring, eaves, model } of lit) {
+  for (const { ring, eaves, along: byWall, model } of lit) {
     const look = random();
     const one = Math.floor(random() * BULBS.length) % BULBS.length;
     let along = 0, n = 0;
@@ -129,7 +131,7 @@ export function eavesBulbs(lit: readonly LitBuilding[], random: () => number = s
       if (length < 0.01) continue;
       // Out from the wall (the ring runs anticlockwise from above).
       const ox = -(z1 - z0) / length * 0.12, oz = (x1 - x0) / length * 0.12;
-      let top: number | null = eaves;
+      let top: number | null = byWall?.[i] ?? eaves;
       for (let t = BULB_GAP / 2, k = 0; t < length; t += BULB_GAP, n++, k++) {
         const s = (along + t) % SWAG;
         const which = look < 0.5 ? n % BULBS.length : look < 0.8 ? WARM_WHITE : one;
