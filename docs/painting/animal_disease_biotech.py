@@ -28,7 +28,7 @@ from science_kit import Kit, Side, coping, facets, louvre, punched  # noqa: E402
 GROUND, OUT_BLEND, OUT_GLB = sys.argv[sys.argv.index('--') + 1:][:3]
 CX, CZ = 1419.94, 247.02
 K = Kit('animal_disease_biotech', GROUND, (CX, CZ), {
-    'brick': ('brick', (0.47, 0.17, 0.12)),
+    'brick': ('brick', (0.42, 0.185, 0.145)),
     'stone': ('trim', (0.76, 0.73, 0.65)),
     'white': ('trim', (0.86, 0.87, 0.86)),
     'roof': ('flat_roof', (0.8, 0.81, 0.8)),
