@@ -40,12 +40,14 @@ export interface SiteFix {
   aisles?: { p: FlatPoints; w: number }[];
   /** Outlines of lots whose drives are the same concrete as their spaces: the streets' asphalt isn't laid on the service roads there. */
   concreteDrives?: FlatPoints[];
-  /** Raised islands in a lot, ringed by a curb, as outlines: grass on top unless `top` says bark mulch or concrete. */
-  islands?: { p: FlatPoints; top?: 'grass' | 'bark' | 'concrete' }[];
+  /** Raised islands in a lot, ringed by a curb, as outlines: grass on top unless `top` says bark mulch or concrete. A `street` one stands in a street's turning circle instead, its bark bare. */
+  islands?: { p: FlatPoints; top?: 'grass' | 'bark' | 'concrete'; street?: true }[];
   /** Curbs along a lot's edge where it meets the grass, as lines. */
   curbs?: FlatPoints[];
   /** Outlines of parts built on since the map was drawn: the tree survey took their roofs for trees, so none grow there. */
   newRoofs?: FlatPoints[];
+  /** Ends of streets (x, z, as mapped) that open into a round turning circle the map doesn't mark (see `turningCircles.ts`). */
+  turns?: [number, number][];
   /** On campus: the paving of a mall, plaza or walk and what stands on it (see `campusGrounds.ts`). Its planted beds are `islands`. */
   campus?: CampusGrounds;
   /** Mapped paths moved to where people really walk, so nobody walks through a bed: `points` move (from x, z to x, z) and `via` adds points between two that follow each other (their x, z, x, z). */
@@ -146,11 +148,12 @@ const backwards = (p: FlatPoints): number[] => {
 };
 
 /** Adds the fixes' paved ground to the map's parking lots, so everything that reads them sees it. */
-export function addSiteFixes(map: Pick<MapData, 'areas'> & Partial<Pick<MapData, 'roads'>>, fixes: readonly SiteFix[] = SITE_FIXES): void {
+export function addSiteFixes(map: Pick<MapData, 'areas'> & Partial<Pick<MapData, 'roads' | 'turns'>>, fixes: readonly SiteFix[] = SITE_FIXES): void {
   for (const fix of fixes) {
     if (fix.ways) moveWays(map.roads ?? [], fix.ways);
     if (fix.bridgeEnds) moveBridgeEnds(map.roads ?? [], fix.bridgeEnds);
     if (fix.bridgeRises) liftBridgeEnds(map.roads ?? [], fix.bridgeRises);
+    if (fix.turns) map.turns = [...(map.turns ?? []), ...fix.turns.flat()];
     for (const lot of fix.paved ?? []) {
       map.areas.push({ k: 'parking', t: 1, p: closed(lot.p), ...(lot.m && { m: lot.m }), ...(lot.yard && { yard: true }) } as MapArea);
     }
@@ -297,6 +300,8 @@ export const ISLAND_CURB_HEIGHT = 0.15;
 export const ISLAND_CURB_WIDTH = 0.2;
 /** The lots float this far over the ground (as `parkingLots.ts` lays them), so the curbs start there. */
 const LOT_LIFT = 0.03;
+/** A street's turning circle floats this far over it (as `roads.ts` lays it). */
+const STREET_LIFT = 0.3;
 /** An island's top sits a little under its curb. */
 const TOP_DROP = 0.03;
 const TOPS = { grass: PALETTE.grass, bark: '#6d5445', concrete: '#d9d3c8' } as const;
@@ -388,9 +393,10 @@ export function buildSiteFixes(groundAt: (x: number, z: number) => number, fixes
   group.name = 'site-fixes';
   const pieces = new Pieces(groundAt), lawns = new Pieces(groundAt), beds = new Pieces(groundAt);
   const curb = new THREE.Color(PALETTE.curb);
-  const lift = LOT_LIFT, top = LOT_LIFT + ISLAND_CURB_HEIGHT;
+  const lotTop = LOT_LIFT + ISLAND_CURB_HEIGHT;
   for (const fix of fixes) {
     for (const island of fix.islands ?? []) {
+      const lift = island.street ? STREET_LIFT : LOT_LIFT, top = lift + ISLAND_CURB_HEIGHT;
       const ring = pairs(terrain ? folded(closed(island.p), terrain) : stepped(closed(island.p)));
       const middle = ring.slice(0, -1).reduce<[number, number]>((m, [x, z]) => [m[0] + x / (ring.length - 1), m[1] + z / (ring.length - 1)], [0, 0]);
       const inner = inset(ring, ISLAND_CURB_WIDTH, true);
@@ -442,10 +448,10 @@ export function buildSiteFixes(groundAt: (x: number, z: number) => number, fixes
         const nx = -(bz - az) / len, nz = (bx - ax) / len;
         const lx = x + nx * half, lz = z + nz * half, rx = x - nx * half, rz = z - nz * half;
         sections.push([
-          [lx, groundAt(lx, lz) + lift - 0.05, lz],
-          [lx, groundAt(lx, lz) + top, lz],
-          [rx, groundAt(rx, rz) + top, rz],
-          [rx, groundAt(rx, rz) + lift - 0.05, rz],
+          [lx, groundAt(lx, lz) + LOT_LIFT - 0.05, lz],
+          [lx, groundAt(lx, lz) + lotTop, lz],
+          [rx, groundAt(rx, rz) + lotTop, rz],
+          [rx, groundAt(rx, rz) + LOT_LIFT - 0.05, rz],
         ]);
       }
       sweep.add(sections, true);

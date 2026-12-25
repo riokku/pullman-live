@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { circleIslandAt } from './circleIslands';
 import type { FlatPoints, MapData, MapRoad } from './data';
 import type { StreetSides } from './curbs';
 import { distanceToSegment } from './lines';
@@ -74,7 +75,10 @@ export function bulbPlaces(map: Pick<MapData, 'roads' | 'buildings' | 'turns'>, 
     if (r < Math.max(SMALLEST_BULB, street.w / 2 + 1)) continue;
     const s = sides[road];
     const curb = !!s && (s.left !== 'n' || s.right !== 'n');
-    bulbs.push({ x, z, r, road, kind: street.k, half: street.w / 2, dx, dz, curb, sidewalk: !!s && (s.left === 'y' || s.right === 'y') });
+    // Where a photo shows a wider circle round an island, that one.
+    const wide = circleIslandAt(x, z)?.paved;
+    const p = street.p, back = Math.hypot(p[0] - x, p[1] - z) < AT_END ? 2 : p.length - 4;
+    bulbs.push({ x, z, r, dx, dz, ...(wide && { ...wide, ...awayFrom(wide.x, wide.z, p[back], p[back + 1]) }), road, kind: street.k, half: street.w / 2, curb, sidewalk: !!s && (s.left === 'y' || s.right === 'y') });
   }
   return bulbs;
 }

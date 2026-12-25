@@ -4,10 +4,10 @@ import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import { acceleratedRaycast, computeBoundsTree } from 'three-mesh-bvh';
 import { toLocal } from './area';
 import { buildBuildings } from './buildings';
-import { loadJson, type MapData, type TransitData } from './data';
+import { loadJson, type MapData, type MapRoad, type TransitData } from './data';
 import { GroundPainter } from './ground';
 import { buildDriveways, type Driveway, drivewayPlaces, drivewayStretches, fromSurvey } from './driveways';
-import { buildYardGround, buildYardPlants, bushesOffPaving, doorTraced, joinRealWalks, plantsOffDriveways, REAL_YARDS, realDriveways, withRealPools, yardTraced } from './realYards';
+import { buildYardGround, buildYardPlants, bushesOffPaving, doorTraced, joinRealWalks, plantsOffDriveways, REAL_YARDS, realDriveways, wallOrDoorAt, withRealPools, yardTraced } from './realYards';
 import { buildPlaygrounds, playgroundPieces, playgroundTest } from './playgrounds';
 import { buildSwimmingPools, poolTest, poolsOf, setPoolSeason } from './swimmingPools';
 import { buildFountains, fountainCircles, fountainsOf, setFountainSeason } from './fountains';
@@ -81,6 +81,9 @@ import { buildStreetLightPoles, streetLightPlaces, trunksOf } from './streetLigh
 import { signalPoles, TrafficLights } from './trafficLights';
 import { buildGatesAndBollards, clearOfBarriers } from './gatesAndBollards';
 import { buildStopSigns, STOP_SIGN_RADIUS, stopSignSpots } from './stopSigns';
+import { lanePaving, lotLanes, lotMouths } from './lotLanes';
+import { plantCircleIslands } from './circleIslands';
+import { treesOffStreets } from './streetTrunks';
 import { bulbPlaces, buildMiniIslands, miniRoundabouts } from './turningCircles';
 import { artCircles, artSpots, buildPublicArt } from './publicArt';
 import { buildPicnicTablesAndFirePits, firePitsOf, picnicCircles, tableSpots } from './picnicTablesAndFirePits';
@@ -198,8 +201,11 @@ async function start(): Promise<void> {
   const bulbs = bulbPlaces(map, sides);
   // The driveways traced from photos: the survey's trees and bushes stand beside them.
   const tracedDriveways = realDriveways(REAL_YARDS, map.buildings, map.roads, bulbs);
-  plantsOffDriveways(treeData.trees, tracedDriveways);
-  plantsOffDriveways(bushData.bushes, tracedDriveways, true);
+  const wallOrDoor = wallOrDoorAt(map.buildings, REAL_YARDS, map.roads);
+  plantCircleIslands(treeData.trees, bushData.bushes);
+  treesOffStreets(treeData.trees, map, sides, bulbs, plantedIslands());
+  plantsOffDriveways(treeData.trees, tracedDriveways, wallOrDoor);
+  plantsOffDriveways(bushData.bushes, tracedDriveways, wallOrDoor, true);
   bushesOffPaving(bushData.bushes, REAL_YARDS);
   bushesOffSpaces(bushData.bushes, map);
   bushesOffBridges(bushData.bushes, map.roads);
@@ -366,7 +372,10 @@ async function start(): Promise<void> {
   say('Raising buildings…');
   await nextFrame();
   // The streets as they're drawn: joined up where one stretch meets the next at an angle.
-  const drawn = joinStreets(map.roads);
+  // (The lanes and driveways on the lots traced between houses are laid as part of them, further down.)
+  const onLots = lotLanes(REAL_YARDS, map.roads, tracedDriveways);
+  const joined = joinStreets(map.roads);
+  const drawn = joined.map((road, i): MapRoad => (onLots.roads.has(map.roads[i]) ? { ...road, k: 'path' } : road));
   const roads = buildRoads({ ...map, roads: drawn }, terrain, bulbs, corners, SITE_FIXES.flatMap((f) => f.concreteDrives ?? []));
   roads.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
   lay(roads);
@@ -411,7 +420,7 @@ async function start(): Promise<void> {
   ownLights.glows = [...ownLights.glows, ...lanterns.glows, ...campusGlobes(campus, groundAt)];
   // (None on or right beside the campus's malls: their own lamps are traced from photos.)
   const onMall = onCampusPaving(campusWalks(campus));
-  const lightSpots = streetLightPlaces(map, ownLights, [...trunksOf(treeData.trees), ...streetTrees], buildings.frontDoors, tracedDriveways.flatMap(drivewayStretches))
+  const lightSpots = streetLightPlaces(map, ownLights, [...trunksOf(treeData.trees), ...streetTrees], buildings.frontDoors, tracedDriveways.flatMap(drivewayStretches), bulbs)
     .map((light) => lightBehindCorner(light, corners))
     .filter(({ x, z }) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx, dz]) => onMall(x + dx, z + dz)));
   // Slim metal poles in the neighbourhoods built since 1975; wooden utility poles in the older ones.
@@ -584,13 +593,13 @@ async function start(): Promise<void> {
       // The driveways and yards traced from photos, and beside each other storybook house a driveway kept off the trees and bushes the survey found.
       const places = [...tracedDriveways, ...drivewayPlaces(map.buildings, map.roads, [...fromSurvey(treeData.trees), ...streetTrees], fromSurvey(bushData.bushes), sides, { ways: tracedDriveways, traced: yardTraced(REAL_YARDS) })];
       drivewaySpots = places;
-      const yardGround = buildYardGround(terrain);
+      const yardGround = buildYardGround(terrain, REAL_YARDS, [...lanePaving(onLots), ...lotMouths(REAL_YARDS, map.roads, bulbs)]);
       yardGround.receiveShadow = QUALITY.sunShadows;
       lay(yardGround);
       const yardPlants = buildYardPlants(groundAt);
       yardPlants.traverse((o) => { o.castShadow = o.receiveShadow = QUALITY.sunShadows; });
       scene.add(yardPlants);
-      const driveways = buildDriveways(places, terrain, renderer.capabilities.getMaxAnisotropy());
+      const driveways = buildDriveways(places.filter((d) => !onLots.driveways.has(d)), terrain, renderer.capabilities.getMaxAnisotropy());
       driveways.receiveShadow = QUALITY.sunShadows;
       lay(driveways);
       // A garage door where a driveway runs straight up to a wide front wall.

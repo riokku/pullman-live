@@ -1,4 +1,5 @@
 import type { Point } from './houseKit';
+import { warmRoof } from './warmRoof';
 
 /**
  * What individual houses really look like (decisions 0248, 0251 and 0257). Their roofs were measured from
@@ -152,7 +153,7 @@ export function useMeasuredRoofs(roofs: MeasuredRoofs): void {
     x += step;
     z += roofs.z[i];
     const house: MeasuredHouse = {
-      roof: colours[i] ? `#${colours[i]}` : undefined,
+      roof: colours[i] ? warmRoof(`#${colours[i]}`) : undefined,
       roofs: several(roofs.roofs[i], nextPart),
       dormers: several(roofs.dormers[i], nextPart),
       chimneys: several(roofs.chimneys[i], () => ({ u: nextLength(), w: nextLength(), up: nextLength() })),
