@@ -9,7 +9,7 @@
 - Silly slapstick, never gory or scary. Enemies burst into lentils, peas, fluff and chaff. Nobody is hurt.
 - Two heroes first: the Cook and the Farmer. Mostly fighting on foot.
 - Sweeping area attacks and quick, flowing movement, in the spirit of Hades, with our own characters, moves and look.
-- High, tilted camera. About 12 to 15 small enemies at once, fewer on phones that slow down.
+- A camera the player turns, tilts and zooms, as in Fable or World of Warcraft, starting behind the hero (Chris's change after playing step one; it was high and fixed). About 12 to 15 small enemies at once, fewer on phones that slow down.
 - Easy to enjoy, with an optional harder mode later.
 - Neighbours hand you silly power-ups between fights.
 - Physical comedy and short speech bubbles. No recorded voices yet.

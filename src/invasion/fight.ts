@@ -110,6 +110,8 @@ export class Fight {
   /** 0 to 2, or 3 once it's won. */
   wave = 0;
   won = false;
+  /** While it's on, nobody comes: the town's still arriving. */
+  waiting = false;
   /** Seconds fought, how many have burst, and the longest chain. */
   time = 0;
   burst = 0;
@@ -496,7 +498,7 @@ export class Fight {
   /** Sends them in, over the bales at either end, and starts each wave. */
   private direct(dt: number): void {
     this.windupGap -= dt;
-    if (this.won || this.hero.act === 'down') return;
+    if (this.won || this.waiting || this.hero.act === 'down') return;
     if (this.rest > 0) {
       this.rest -= dt;
       if (this.rest <= 0) { this.toCome = WAVES[this.wave].rolys; this.nextComes = 0; this.events.push({ kind: 'wave', number: this.wave + 1 }); }
