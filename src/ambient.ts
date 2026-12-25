@@ -12,6 +12,8 @@ import { NearAndFarCars } from './carDetail';
 import { blinker, pullingAway, roundCorner, SIGNAL_FROM, slowingFor, turnAngle, turnReach, turnSpeed, type OnTurn } from './corners';
 import { buildPeople, peopleFinish, STRIDE, walkCycle } from './peopleKit';
 import { NearAndFar } from './peopleDetail';
+import { roundIslands } from './circleIslands';
+import { BULB_RADIUS } from './turningCircles';
 import { ALONGSIDE, BACK_IN_AHEAD, GIVE_UP_WITHIN, HURRIED_SHARE, HURRIED_SPEED, meetHeadOn, passOffset, passSpeed, ROOM_AHEAD, STILL_MOVING, sidewaysTurn, startPass, stepPass, wantsToPass, type Pass } from './drive/overtake';
 import type { Terrain } from './terrain';
 import { driverFrom, freshShove, giveWay, knockOn, press, reactTo, settle, settled, shaken, type Crash, type Driver, type Honk, type PlayerCar, type ReactiveTraffic, type Shove } from './drive/traffic';
@@ -28,8 +30,8 @@ class Network {
   /** how busy the town is at each point, 0 to 1 (see `busyness.ts`) */
   busy = new Float32Array(0);
 
-  /** `lines`, each preferred `preference[i]` times as much as a line with 1 (all 1 if not given). */
-  constructor(lines: number[][], preference?: number[]) {
+  /** `lines`, each preferred `preference[i]` times as much as a line with 1 (all 1 if not given). `loops` are driven one way only, each from a point of a line round and back to it. */
+  constructor(lines: readonly number[][], preference?: number[], loops: readonly number[][] = []) {
     const index = new Map<string, number>();
     const node = (x: number, z: number) => {
       const key = `${x},${z}`;
@@ -57,6 +59,27 @@ class Network {
         prev = n;
       }
     });
+    for (const p of loops) {
+      const home = node(p[0], p[1]);
+      let prev = home;
+      for (let i = 2; i < p.length; i += 2) {
+        // Points of its own, so nobody turns off it onto the way in.
+        const n = i + 2 < p.length ? this.next.length : home;
+        if (n !== home) {
+          this.xz.push(p[i], p[i + 1]);
+          this.next.push([]);
+          this.preferred.push([]);
+        }
+        this.next[prev].push(n);
+        this.preferred[prev].push(1);
+        prev = n;
+      }
+    }
+  }
+
+  /** Whether two points are at the same spot (a loop's way in and way out are). */
+  together(a: number, b: number): boolean {
+    return this.xz[a * 2] === this.xz[b * 2] && this.xz[a * 2 + 1] === this.xz[b * 2 + 1];
   }
 
   /** Notes how busy the town is at each point. */
@@ -147,6 +170,8 @@ const WALKERS = 127;
 const WALKERS_LIGHT = 54;
 /** Over the number wanted, one beyond this share of the way to the edge leaves at its next corner, if the corner is quiet. */
 const LEAVE_BEYOND = 0.5;
+/** Cars keep this far to the right of their street's middle (metres). */
+const CAR_RIGHT = 2.2;
 /** On each stretch of street, a car has this chance of not looking (and may bump into another car). */
 const DOZY_CHANCE = 0.1;
 /** A car only arrives with this much room round it (metres), so it doesn't appear inside another. */
@@ -491,7 +516,7 @@ class Wanderers {
   /** At a corner, which way on: any way but back (unless it's a dead end), busier ways and main roads more likely. */
   private wayOn(w: Walker): number {
     const ways = this.net.next[w.to], preferred = this.net.preferred[w.to];
-    const weights = ways.map((n, k) => (n === w.from && ways.length > 1 ? 0 : this.liking(n) * preferred[k]));
+    const weights = ways.map((n, k) => (this.net.together(n, w.from) && ways.length > 1 ? 0 : this.liking(n) * preferred[k]));
     return ways[pickWeighted(weights, this.rand())] ?? w.from;
   }
 
@@ -1158,11 +1183,12 @@ export class AmbientLife implements ReactiveTraffic {
     const paths = map.roads.filter((r) => r.k === 'path').map((r) => r.p);
     // Cars and people gather where the town is busy (see `busyness.ts`), and cars keep to the main roads more.
     const busyness = new Busyness(drawsOf(map));
-    const streetNet = new Network(streets.map((r) => r.p), streets.map((r) => (r.k === 'major' ? MAIN_ROAD_PREFERRED : 1)));
+    const driven = roundIslands(streets.map((r) => r.p), CAR_RIGHT, BULB_RADIUS);
+    const streetNet = new Network(driven.streets, streets.map((r) => (r.k === 'major' ? MAIN_ROAD_PREFERRED : 1)), driven.loops);
     const pathNet = new Network(paths);
     streetNet.measure(busyness);
     pathNet.measure(busyness);
-    this.cars = new Wanderers(streetNet, [carGeometry()], CAR_COLOURS, carCount, [7, 13], 2.2, CAR_LIFT, terrain, carFinish);
+    this.cars = new Wanderers(streetNet, [carGeometry()], CAR_COLOURS, carCount, [7, 13], CAR_RIGHT, CAR_LIFT, terrain, carFinish);
     this.cars.giveWay = true;
     this.cars.tilt = true;
     this.cars.slowForCorners = true;

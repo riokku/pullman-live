@@ -80,6 +80,7 @@ import { buildStreetLightPoles, streetLightPlaces, trunksOf } from './streetLigh
 import { signalPoles, TrafficLights } from './trafficLights';
 import { buildGatesAndBollards, clearOfBarriers } from './gatesAndBollards';
 import { buildStopSigns, STOP_SIGN_RADIUS, stopSignSpots } from './stopSigns';
+import { plantCircleIslands } from './circleIslands';
 import { treesOffStreets } from './streetTrunks';
 import { bulbPlaces, buildMiniIslands, miniRoundabouts } from './turningCircles';
 import { artCircles, artSpots, buildPublicArt } from './publicArt';
@@ -196,6 +197,7 @@ async function start(): Promise<void> {
   const bulbs = bulbPlaces(map, sides);
   // The driveways traced from photos: the survey's trees and bushes stand beside them.
   const tracedDriveways = realDriveways(REAL_YARDS, map.buildings, map.roads, bulbs);
+  plantCircleIslands(treeData.trees, bushData.bushes);
   treesOffStreets(treeData.trees, map, sides, bulbs, plantedIslands());
   plantsOffDriveways(treeData.trees, tracedDriveways);
   plantsOffDriveways(bushData.bushes, tracedDriveways, true);
