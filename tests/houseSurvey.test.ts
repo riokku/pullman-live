@@ -16,7 +16,7 @@ const roofs = JSON.parse(readFileSync(new URL('../public/data/house-roofs.json',
 useMeasuredRoofs(roofs);
 const byHill: Record<string, string[]> = linesByHill();
 /** About how many houses each hill has. */
-const AT_LEAST: Record<string, number> = { 'college-hill': 440, 'pioneer-hill': 950, 'military-hill': 1800 };
+const AT_LEAST: Record<string, number> = { 'college-hill': 440, 'pioneer-hill': 950, 'military-hill': 1800, 'sunnyside-hill': 1400 };
 const rings = map.buildings.map((b) => footprint(b.p)).filter((ring) => ring.length > 2);
 const middle = (ring: Point[]): Point => [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length];
 const measured = rings.map((ring) => ({ ring, survey: houseSurvey(ring) })).filter((h): h is { ring: Point[]; survey: HouseSurvey } => h.survey !== null);

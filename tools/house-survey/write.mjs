@@ -69,6 +69,17 @@ function sensible(parts) {
   });
 }
 
+/** A mobile home by itself: narrow, long and low (metres, square metres). Its roof is all but flat in the lidar, 0.1 m higher along the middle; this much more shows. */
+const MOBILE = { narrowest: 3, widest: 5.6, shortest: 9, longer: 1.9, eaves: 4, largest: 130, rise: 0.3 };
+
+/** Gives a mobile home that was measured as flat its shallow curve, as a very low gable. */
+export function bowed(parts) {
+  const main = [...parts].sort((a, b) => size(b.rect).area - size(a.rect).area)[0], { du, dw, least } = size(main.rect), long = Math.max(du, dw);
+  const mobile = main.kind === 'flat' && least >= MOBILE.narrowest && least < MOBILE.widest && long >= MOBILE.shortest && long > least * MOBILE.longer && main.eaves < MOBILE.eaves &&
+    parts.reduce((sum, p) => sum + size(p.rect).area, 0) < MOBILE.largest;
+  return mobile ? parts.map((p) => (p === main ? { ...p, kind: du > dw ? 'gu' : 'gw', eaves: p.eaves - 0.1, rise: MOBILE.rise } : p)) : parts;
+}
+
 /** Low flat roofs for bits of the outline that no part covers: bays and little entries. Their height is a guess. */
 function uncovered(ring, parts) {
   const cell = 0.2, us = ring.map((p) => p[0]), ws = ring.map((p) => p[1]), open = new Set(), found = [];
@@ -105,7 +116,7 @@ function line(house, fit, colour) {
   const reach = fit.parts.reduce((sum, p) => sum + size(p.rect).area, 0);
   if (!house.blocks.length && reach > house.area * STICKS_OUT) return { ...start, roofs: [], dormers: [], chimneys: [], how: [] };
   const { dir, at } = fit, main = mainDirection(ring);
-  const parts = sensible(fit.parts);
+  const parts = bowed(sensible(fit.parts));
   parts.push(...uncovered(ring.map(([x, z]) => [(x - at[0]) * dir[0] + (z - at[1]) * dir[1], -(x - at[0]) * dir[1] + (z - at[1]) * dir[0]]), parts));
 
   const crest = Math.max(...parts.map((p) => p.eaves + p.rise));
