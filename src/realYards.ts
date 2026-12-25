@@ -11,6 +11,7 @@ import { buildPaving, type Paving } from './parkSurfaces';
 import { hashString, seededRandom } from './random';
 import { densify } from './ribbons';
 import type { Terrain } from './terrain';
+import { MILITARY_HILL } from './yards/militaryHill';
 import { PIONEER_HILL } from './yards/pioneerHill';
 
 /**
@@ -47,7 +48,7 @@ export interface RealYards {
   unsure: readonly (readonly [number, number])[];
 }
 
-export const REAL_YARDS: readonly RealYards[] = [PIONEER_HILL];
+export const REAL_YARDS: readonly RealYards[] = [PIONEER_HILL, MILITARY_HILL];
 
 /** A traced line stops at our street's curb, carried on by up to this far to get there (our streets are narrower than some real ones). */
 const TO_CURB = 7;
