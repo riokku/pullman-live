@@ -1,7 +1,7 @@
 // Step 6: tidies the fitted roofs and writes the hill's file in src/houseRoofs, a line for each house.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { corrections } from './corrections.mjs';
-import { HILLS, ROOT, load, mainDirection, middle, pointInRing, save } from './shared.mjs';
+import { HILLS, ROOT, load, mainDirection, middle, pointInRing, save, median } from './shared.mjs';
 
 /** A roof part that fewer points than this fell on (to the square metre) is a guess from the parts beside it. */
 const THIN = 1.2;
@@ -19,6 +19,19 @@ export function paint([r, g, b]) {
   const tint = green > 4 ? (green - 4) * strength * 1.3 : green < -4 ? (green + 4) * strength : 0;
   const hex = (v) => Math.max(0, Math.min(255, Math.round(v / 8) * 8)).toString(16).padStart(2, '0');
   return `#${hex(tone + warm + 4)}${hex(tone + tint + 2 + warm * 0.05)}${hex(tone - warm - 4)}`;
+}
+
+/** Most dark roofs are plain grey, but some photos turn them blue. Red less blue, for the usual dark roof in a photo that doesn't. */
+const PLAIN = -3;
+
+/** Takes out any blue that a photo gives the usual roof of the same brightness (the 101 nearest to it). */
+export function withoutBlueCast(colours) {
+  const light = ([r, g, b]) => 0.3 * r + 0.59 * g + 0.11 * b, order = Object.entries(colours).sort((a, b) => light(a[1]) - light(b[1]));
+  return Object.fromEntries(order.map(([i, [r, g, b]], k) => {
+    const from = Math.max(0, Math.min(k - 50, order.length - 101)), usual = median(order.slice(from, from + 101).map(([, c]) => c[0] - c[2]));
+    const off = Math.max(0, PLAIN - usual) / 2;
+    return [i, [r + off, g, b - off]];
+  }));
 }
 
 /** A bent or curved outline's roofs are fitted to a square round it. Where they'd stick out by more than this share, the kit's shape is better. */
@@ -108,7 +121,7 @@ function line(house, fit, colour) {
 }
 
 export function writeRoofs(hill) {
-  const { title, file } = HILLS[hill], fits = new Map(load(hill, 'fit.json').map((f) => [f.i, f])), colours = load(hill, 'colours.json');
+  const { title, file } = HILLS[hill], fits = new Map(load(hill, 'fit.json').map((f) => [f.i, f])), colours = withoutBlueCast(load(hill, 'colours.json'));
   const lines = corrections(hill, load(hill, 'houses.json').map((house) => line(house, fits.get(house.i), colours[house.i])));
   save(hill, 'lines.json', lines);
   const text = [...lines].sort((a, b) => a.at[0] - b.at[0] || a.at[1] - b.at[1])
