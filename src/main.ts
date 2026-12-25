@@ -121,6 +121,7 @@ import { KeyboardMap, MAP_KEYS } from './keyboardMap';
 import { WeatherEffects } from './weatherEffects';
 import { updateTreeWind } from './treeSway';
 import { ChimneySmoke, smokingShare } from './chimneySmoke';
+import { fixBuildings } from './buildingFixes';
 import { fillSurveyedTags } from './buildingSurvey';
 import { buildCampusGrounds, campusCircles, campusGlobes, campusTrees, campusWalks, plantCampus } from './campusGrounds';
 import { buildCampusPaving, onCampusPaving, pathsOffPaving } from './campusPaving';
@@ -184,6 +185,8 @@ async function start(): Promise<void> {
     loadJson<MeasuredRoofs>('data/house-roofs.json'),
   ]);
   useMeasuredRoofs(houseRoofs);
+  // Put the buildings that were measured right, before anything reads their outlines.
+  fixBuildings(map.buildings);
   // Fill in what the unlabelled buildings really are, before anything reads their tags.
   fillSurveyedTags(map.buildings);
   // The parks' walks, ponds and playgrounds put right after current photos.

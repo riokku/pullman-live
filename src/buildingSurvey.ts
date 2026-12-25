@@ -94,6 +94,8 @@ const SURVEYED_FRONTS: { at: [number, number]; faces: [number, number] }[] = [
   { at: [-202, 1902], faces: [-160, 1902] },
   // The long shop east of WSECU faces the parking rows along its south side, not the corner.
   { at: [54, 1759], faces: [54, 1800] },
+  // The red-roofed shops north of that one face the same lot to the west.
+  { at: [-521, 1416], faces: [-575, 1415] },
   // The building north of Papa Murphy's faces its parking lot to the west, not the grass bank by the highway.
   { at: [-510, 1441], faces: [-560, 1440] },
   // The shop by Imported Car Service faces its paved yard to the south, not the creek bank.
