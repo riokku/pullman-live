@@ -39,8 +39,8 @@ export interface CampusGrounds {
   bins?: FlatPoints;
   /** Rough granite boulders: how long each is (metres) and which way it lies. */
   boulders?: { x: number; z: number; size: number; turn: number }[];
-  /** Trees standing in the paving, as x, z pairs, each in a square of bare soil turned to match the rows. The lidar survey's nearest tree moves here. */
-  trees?: { p: FlatPoints; turn: number };
+  /** Trees standing in the paving, as x, z pairs, each in a square of bare soil turned to match the rows. The lidar survey's nearest tree moves here. The last `spruces` of them are spruces. */
+  trees?: { p: FlatPoints; turn: number; spruces?: number };
   /** Clipped evergreen shrubs, waist high, as x, z pairs. */
   shrubs?: FlatPoints;
 }
@@ -279,7 +279,7 @@ export function plantCampus(places: readonly CampusGrounds[], trees: number[], b
   const paved = onCampusPaving(places.flatMap((g) => g.walks ?? []));
   const bare = (x: number, z: number) => paved(x, z) && !beds.some((ring) => insideRing(x, z, ring));
   const planted: number[][] = [];
-  for (const { p } of places.flatMap((g) => g.trees ?? [])) {
+  for (const { p, spruces = 0 } of places.flatMap((g) => g.trees ?? [])) {
     for (let i = 0; i < p.length; i += 2) {
       let near = SAME_TREE, found = -1;
       for (let t = 0; t < trees.length; t += 5) {
@@ -288,7 +288,7 @@ export function plantCampus(places: readonly CampusGrounds[], trees: number[], b
       }
       const [height, radius, evergreen] = found < 0 ? YOUNG_TREE : trees.splice(found, 5).slice(2);
       // No lower than it is on the ground: some were caught at their edge.
-      planted.push([p[i], p[i + 1], Math.max(6.2, height), Math.max(2.2, radius), evergreen]);
+      planted.push([p[i], p[i + 1], Math.max(6.2, height), Math.max(2.2, radius), i >= p.length - spruces * 2 ? 2 : evergreen]);
     }
   }
   for (const list of [trees, bushes]) for (let i = list.length - 5; i >= 0; i -= 5) if (bare(list[i], list[i + 1])) list.splice(i, 5);
