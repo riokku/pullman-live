@@ -394,6 +394,7 @@ export const LANDMARKS: Landmark[] = [
   { note: 'Sunset Mart fuel canopy, with the car wash and vacuum stands', model: 'models/landmarks/sunset_mart_canopy.glb', x: 916.35, z: 994.6, rotationDegrees: 0 },
   { name: 'Whitman County Fire District 12', model: 'models/landmarks/fire_district_12.glb', x: -1146.78, z: -20.1, rotationDegrees: 0 },
   { name: 'Whitcom 911', model: 'models/landmarks/whitcom_911.glb', x: 711.8, z: -2222.86, rotationDegrees: 0 },
+  { note: 'The building joined to Whitcom 911 on its north side', model: 'models/landmarks/whitcom_north.glb', x: 716.22, z: -2260.18, rotationDegrees: 0 },
   { name: 'Pullman Chamber of Commerce', model: 'models/landmarks/pullman_chamber.glb', x: -210.17, z: -186.75, rotationDegrees: 0 },
   { name: 'Whitman County Humane Society', model: 'models/landmarks/humane_society.glb', x: 1151.92, z: 1663.68, rotationDegrees: 0 },
   { name: 'Whitman County Humane Society dog building', model: 'models/landmarks/humane_society_dogs.glb', x: 1143.26, z: 1690.77, rotationDegrees: 0 },
