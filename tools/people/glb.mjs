@@ -31,7 +31,9 @@ export async function writeGlb(people) {
       POSITION: accessor(p, count, 8, 5122, 'VEC3', true, { min: lo.map((v) => Math.max(v / 32767, -1)), max: hi.map((v) => v / 32767) }),
       NORMAL: accessor(place(s.normal, 3, 4, Int8Array, (v) => Math.round(v * 127)), count, 4, 5120, 'VEC3', true),
       _PAINTED: accessor(place(s.paint, 4, 4, Uint8Array, (v) => Math.round(Math.min(1, Math.max(0, v)) * 255)), count, 4, 5121, 'VEC4', true),
-      _MOVES: accessor(place(s.moves, 4, 4, Uint8Array, (v) => Math.round(v)), count, 4, 5121, 'VEC4', false),
+      ...(s.moves ? { _MOVES: accessor(place(s.moves, 4, 4, Uint8Array, (v) => Math.round(v)), count, 4, 5121, 'VEC4', false) } : {}),
+      // (Figures with bones, for the fight: see tools/invasion.)
+      ...(s.j ? { JOINTS_0: accessor(place(s.j, 4, 4, Uint8Array, (v) => v), count, 4, 5121, 'VEC4', false), WEIGHTS_0: accessor(place(s.w, 4, 4, Uint8Array, (v) => Math.round(v * 255)), count, 4, 5121, 'VEC4', true) } : {}),
     };
     const indices = accessor(Uint16Array.from(index), index.length, 2, 5123, 'SCALAR', false);
     json.meshes.push({ name: `${person.name}_${detail}`, primitives: [{ attributes, indices }] });

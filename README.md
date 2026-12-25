@@ -65,6 +65,7 @@ as an app that opens without a connection.
   Press **🚌 Drive a bus** to drive the Campus Route: follow the red line, stop in the yellow light at each real stop to let people on and off, and keep to the timetable. Each stop is worth up to 10 points, for being on time and for a smooth ride (brake early, corner gently). See `docs/decisions/0204-drive-a-bus.md`.
   When the clock runs out, press Drive again; your best round is remembered on that device.
   It has sound, made in the browser; mute it with the speaker button or M. It's the groundwork for a driving game (see `docs/decisions/0003-driving-game-groundwork.md`).
+- **Fight (being tried out):** add `#invasion` to the address to defend Main Street from runaway lentils with a soup ladle. W A S D or arrows run, click or J bonks (hold for the spin), Space dashes; on phones, a thumbstick and two buttons; game controllers work too. See `docs/combat-plan.md` and `docs/decisions/0247-a-fight-on-main-street.md`.
 - **Route lines:** the **Route lines** button at the start of the route buttons hides the coloured bus route lines (or press B). Buses and stops stay, and tapping a route's button still shows that one route's line. The map remembers the choice on that device.
 - **Screen readers:** the first control on the page skips to a list of every stop and its next buses.
 - **Install:** "Install app" in Chrome or Edge, or "Add to Home Screen" on a phone. After one
@@ -81,6 +82,7 @@ as an app that opens without a connection.
   A driveway runs from the street up beside most of them, past the end of the front wall and along the side of the house, or up to the front wall where there's no room beside it; it keeps off the trees and bushes the lidar survey found (see `docs/decisions/0048-driveways.md`).
   Most driveways are pale concrete and some are dark asphalt, and off the country roads most are gravel (see `docs/decisions/0055-driveway-surfaces.md`).
   Where a driveway runs up to the front wall and the wall has room, it meets a cream garage door with a row of little windows across the top (see `docs/decisions/0056-garage-doors.md`).
+  On Pioneer Hill and part of Military Hill the driveways, front walks, parking pads, bare yards, beds and hedges are the real ones, traced by hand from aerial photos (see `docs/decisions/0249-real-driveways-and-yards.md`).
   The apartment buildings all over town are built the same way, with a row of framed windows on each floor, a painted band between floors and entry doors along the street side, walkways along the upper floors there with outside stairs up to them, and little balconies on the other walls (see `docs/decisions/0013-storybook-apartments-built-in-code.md`).
   Trees have full, clumpy crowns of rounded leaf masses, lighter on top and cooler underneath, on trunks that flare into roots; drooping skirts for the spruces and tufted tops for the ponderosa pines (see `docs/decisions/0014-storybook-trees.md`).
   Near the camera the trees are covered in painted leaves, bursts of needles on the ponderosa pines, and tiers of drooping boughs on the spruces (see `docs/decisions/0173-leafy-trees.md`).
@@ -410,6 +412,7 @@ src/            The map (runs in the browser)
   frontWalks.ts   The houses' front steps, and their walks out to the street
   driveways.ts    The driveways beside the storybook houses, placed by rule
   garageDoors.ts  The garage doors where a driveway runs up to a house's front wall
+  realYards.ts    The real driveways, walks and yards traced from aerial photos (lists in yards/)
   outbuildingKit.ts  Carports, canopies, storage units, barns, sheds, greenhouses and the grandstand built in code from their outlines (see docs/decisions/0017-complex-outbuildings.md, 0018 and 0027)
   shopKit.ts      Shops, offices, schools, the hospital and dormitories built in code from their outlines (see docs/decisions/0019-storybook-shops-and-offices.md and 0183-richer-blocks.md)
   flatRoofs.ts    The seams, patches and stains on their flat roofs (see docs/decisions/0212-big-store-walls.md)
@@ -490,6 +493,7 @@ src/            The map (runs in the browser)
   peopleKit.ts    The townspeople, sculpted by tools/people/, and their walk (see docs/decisions/0246-sculpted-townspeople.md; peopleDetail.ts: close-up and far-off people)
   keyboardMap.ts  Keyboard controls
   startScreen.ts  The start screen: Live map or Driving game
+  invasion/       The fight on Main Street (#invasion): rules, characters, moves, effects, sound
   style.css       How the menus, cards and popups look (ui/ holds their pictures, drawn by tools/menu-art/; see docs/decisions/0182-storybook-menus.md)
   icons.ts        The small painted icons: which symbol in the words each one stands in for
   myStops.ts      "My stops": saved stops, kept in this browser only

@@ -6,6 +6,10 @@ import { castersPrint, ShadowRedraw, snapToTexels } from './shadowRedraw';
 
 /** Real shadows cover this far around the middle of the view, in metres. */
 const REACH = 420;
+/** How far surfaces are held off their own shadows (metres), at the usual reach. */
+const USUAL_BIAS = 0.6;
+/** How many dots across the shadows are drawn. */
+const MAP = 4096;
 /** Beyond this camera distance the view is too wide for real shadows to show; painted ones take over. */
 const MAX_VIEW_DISTANCE = 1600;
 
@@ -16,6 +20,8 @@ const MAX_VIEW_DISTANCE = 1600;
  */
 export class SunShadows {
   private fade = 0;
+  /** How far they cover just now. */
+  private reach = REACH;
   private readonly redraw = new ShadowRedraw();
   private readonly facing = new THREE.Vector3();
   /** How many times the shadows have been drawn (for measuring). */
@@ -37,7 +43,7 @@ export class SunShadows {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     sun.castShadow = true;
-    sun.shadow.mapSize.set(4096, 4096);
+    sun.shadow.mapSize.set(MAP, MAP);
     const cam = sun.shadow.camera;
     cam.left = cam.bottom = -REACH;
     cam.right = cam.top = REACH;
@@ -45,7 +51,7 @@ export class SunShadows {
     cam.far = 4000;
     cam.updateProjectionMatrix();
     sun.shadow.bias = -0.0004;
-    sun.shadow.normalBias = 0.6;
+    sun.shadow.normalBias = USUAL_BIAS;
     sun.shadow.intensity = 0;
     sun.shadow.autoUpdate = false;
     scene.add(sun.target);
@@ -76,6 +82,24 @@ uniform float uRealAmount;`)
     });
   }
 
+  /**
+   * Draws the shadows only this close round the middle of the view (metres), so they're fine enough for
+   * people seen close up; `null` for the usual reach.
+   */
+  closeUp(reach: number | null): void {
+    this.reach = this.uniforms.uRealReach.value = reach ?? REACH;
+    const { camera } = this.sun.shadow;
+    camera.left = camera.bottom = -this.reach;
+    camera.right = camera.top = this.reach;
+    camera.updateProjectionMatrix();
+    this.sun.shadow.normalBias = (USUAL_BIAS * this.reach) / REACH;
+    // Close up they're drawn every frame, so with half as many dots; they're still far finer.
+    this.sun.shadow.mapSize.setScalar(reach ? MAP / 2 : MAP);
+    this.sun.shadow.map?.dispose();
+    this.sun.shadow.map = null;
+    this.redraw.reset();
+  }
+
   /** Call every frame: keeps the shadows centred on what you're looking at. */
   update(dt: number, target: THREE.Vector3, camera: THREE.Camera, dayNight: DayNight, driving: boolean): void {
     const viewDistance = camera.position.distanceTo(target);
@@ -102,7 +126,7 @@ uniform float uRealAmount;`)
     });
     if (!due) return;
     // Snap to whole shadow-map texels, so shadows don't shimmer or jump when they're drawn round a new middle.
-    const texel = (REACH * 2) / this.sun.shadow.mapSize.x;
+    const texel = (this.reach * 2) / this.sun.shadow.mapSize.x;
     this.sun.target.position.copy(snapToTexels(target, dayNight.sunDirection, texel));
     this.sun.target.updateMatrixWorld();
     this.sun.position.copy(this.sun.target.position).addScaledVector(dayNight.sunDirection, 1500);

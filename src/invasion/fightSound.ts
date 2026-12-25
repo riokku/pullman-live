@@ -1,0 +1,93 @@
+/** The fight's sounds, all made in the browser: swishes, bonks, bursts of lentils and little tunes. */
+const MUTED_KEY = 'pullman.fight.muted';
+const LOUD = 0.5;
+/** A bright major scale, climbed by each burst in a chain. */
+const SCALE = [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568];
+
+export class FightSound {
+  muted = remembered();
+  private ctx: AudioContext | null = null;
+  private master: GainNode | null = null;
+  private hiss: AudioBuffer | null = null;
+
+  /** Browsers only allow sound after a press: call this on each one. */
+  wake(): void {
+    if (typeof AudioContext === 'undefined') return;
+    if (!this.ctx) {
+      const ctx = this.ctx = new AudioContext(), squeeze = ctx.createDynamicsCompressor();
+      this.master = ctx.createGain();
+      this.master.gain.value = this.muted ? 0 : LOUD;
+      this.master.connect(squeeze).connect(ctx.destination);
+      this.hiss = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const data = this.hiss.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
+    if (this.ctx.state === 'suspended') void this.ctx.resume();
+  }
+
+  toggle(): void {
+    this.muted = !this.muted;
+    try { localStorage.setItem(MUTED_KEY, this.muted ? '1' : '0'); } catch { /* private browsing: just for this visit */ }
+    if (this.ctx && this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : LOUD, this.ctx.currentTime, 0.03);
+  }
+
+  rest(): void { void this.ctx?.suspend(); }
+
+  swish(big: boolean): void { this.noise(big ? 0.34 : 0.16, 500, big ? 2600 : 2100, big ? 0.3 : 0.2, 1.4); }
+  dash(): void { this.noise(0.24, 2600, 500, 0.24, 1); this.tone('sine', 420, 980, 0.16, 0.09); }
+  bonk(heavy: boolean): void {
+    this.tone('triangle', heavy ? 250 : 340, heavy ? 70 : 150, heavy ? 0.24 : 0.13, heavy ? 0.7 : 0.42);
+    // The copper ring of the ladle.
+    this.tone('sine', heavy ? 1240 : 1480, heavy ? 1190 : 1440, heavy ? 0.4 : 0.2, 0.1);
+    this.noise(0.05, 2500, 900, heavy ? 0.45 : 0.25, 0.8);
+  }
+  /** A pop, a spill of lentils, and a note that climbs with the chain. */
+  burst(chain: number): void {
+    this.tone('sine', 190, 620, 0.09, 0.34);
+    for (let i = 0; i < 9; i++) this.noise(0.018, 3600 + Math.random() * 2600, 3000, 0.13, 5, 0.05 + i * 0.026 + Math.random() * 0.03);
+    if (chain > 1) this.tone('triangle', SCALE[Math.min(chain - 2, SCALE.length - 1)], null, 0.3, 0.26, 0.03);
+  }
+  windup(): void { this.tone('sawtooth', 90, 330, 0.8, 0.055); this.tone('sine', 170, 520, 0.8, 0.09); }
+  roll(): void { this.noise(0.6, 260, 420, 0.3, 1.2); }
+  thud(): void { this.tone('sine', 130, 55, 0.16, 0.35); }
+  hurt(): void { this.tone('square', 420, 130, 0.28, 0.12); this.tone('triangle', 210, 80, 0.3, 0.5); }
+  down(): void { [494, 440, 392, 294].forEach((hz, i) => this.tone('triangle', hz, i === 3 ? 230 : null, i === 3 ? 0.7 : 0.17, 0.24, i * 0.17)); }
+  wave(): void { [392, 523, 659].forEach((hz, i) => this.tone('triangle', hz, null, 0.2, 0.26, i * 0.09)); }
+  cleared(): void { [523, 659, 784, 1047].forEach((hz, i) => this.tone('triangle', hz, null, 0.28, 0.26, i * 0.08)); }
+  won(): void { [523, 523, 523, 659, 784, 659, 784, 1047].forEach((hz, i) => this.tone('triangle', hz, null, i === 7 ? 0.8 : 0.2, 0.3, i * 0.13)); }
+
+  private tone(type: OscillatorType, from: number, to: number | null, seconds: number, loud: number, delay = 0): void {
+    const ctx = this.ctx;
+    if (!ctx || this.muted) return;
+    const t = ctx.currentTime + delay, note = ctx.createOscillator(), gain = ctx.createGain(), off = 0.97 + Math.random() * 0.06;
+    note.type = type;
+    note.frequency.setValueAtTime(from * (to === null ? 1 : off), t);
+    if (to !== null) note.frequency.exponentialRampToValueAtTime(to * off, t + seconds);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(loud, t + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+    note.connect(gain).connect(this.master!);
+    note.start(t);
+    note.stop(t + seconds + 0.02);
+  }
+
+  private noise(seconds: number, from: number, to: number, loud: number, narrow: number, delay = 0): void {
+    const ctx = this.ctx;
+    if (!ctx || this.muted) return;
+    const t = ctx.currentTime + delay, source = ctx.createBufferSource(), band = ctx.createBiquadFilter(), gain = ctx.createGain();
+    source.buffer = this.hiss;
+    band.type = 'bandpass';
+    band.Q.value = narrow;
+    band.frequency.setValueAtTime(from, t);
+    band.frequency.exponentialRampToValueAtTime(to, t + seconds);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(loud, t + Math.min(0.03, seconds * 0.3));
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+    source.connect(band).connect(gain).connect(this.master!);
+    source.start(t, Math.random() * 0.5, seconds + 0.02);
+  }
+}
+
+function remembered(): boolean {
+  try { return localStorage.getItem(MUTED_KEY) === '1'; } catch { return false; }
+}

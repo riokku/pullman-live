@@ -32,6 +32,11 @@ export function offsetLine(line: FlatPoints, distance: number, side: -1 | 1): nu
   return out;
 }
 
+/** A line's straight stretches, each `width` wide. */
+export function lineStretches(line: FlatPoints, width: number): { x0: number; z0: number; x1: number; z1: number; width: number }[] {
+  return Array.from({ length: line.length / 2 - 1 }, (_, i) => ({ x0: line[i * 2], z0: line[i * 2 + 1], x1: line[i * 2 + 2], z1: line[i * 2 + 3], width }));
+}
+
 const NOTHING: readonly never[] = [];
 /** A grid square's number, from its column and row. */
 function squareKey(i: number, k: number): number {

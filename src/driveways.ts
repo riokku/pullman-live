@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { footprint, isStorybookHouse } from './buildings';
 import { CURB_WIDTH, type StreetSides } from './curbs';
-import type { MapBuilding, MapRoad } from './data';
+import type { FlatPoints, MapBuilding, MapRoad } from './data';
 import { frontWall, pointInRing, streetFinder } from './houseKit';
-import { distanceToSegment, SpatialGrid, stretchGrid } from './lines';
+import { distanceToSegment, lineStretches, SpatialGrid, stretchGrid } from './lines';
 import { hashString, seededRandom } from './random';
 import { densify, stripOnGround } from './ribbons';
 import { SNOW_UNIFORM } from './seasons';
@@ -32,6 +32,17 @@ export interface Driveway {
   x0: number; z0: number; x1: number; z1: number;
   surface?: DrivewaySurface;
   garageWall?: readonly [number, number, number, number];
+  /** Its real width, if it's one traced from the photos (else `DRIVEWAY_WIDTH`)... */
+  width?: number;
+  /** ...its middle line from end to end, if that bends... */
+  line?: FlatPoints;
+  /** ...and the outline of the house its garage is in, whose front door may be on another wall. */
+  garageHouse?: readonly (readonly [number, number])[];
+}
+
+/** A driveway as straight stretches with their width: one, unless it's a traced one with bends. */
+export function drivewayStretches(way: Driveway): ReturnType<typeof lineStretches> {
+  return lineStretches(way.line ?? [way.x0, way.z0, way.x1, way.z1], way.width ?? DRIVEWAY_WIDTH);
 }
 
 /**
@@ -107,6 +118,8 @@ interface Outline { ring: [number, number][]; minX: number; minZ: number; maxX: 
  * @param bushes the survey's bushes, each with its radius
  * @param sides each road's sides (as `streetSides` gives them, one per road): a driveway off a side
  *   with no curb or sidewalk is out in the country, and more likely gravel. Without them, all are in town.
+ * @param real the driveways traced from photos (see `realYards.ts`), which these keep off, and which houses
+ *   have their yard traced, so get none here.
  */
 export function drivewayPlaces(
   buildings: readonly MapBuilding[],
@@ -114,6 +127,7 @@ export function drivewayPlaces(
   trees: readonly { x: number; z: number }[],
   bushes: readonly { x: number; z: number; radius: number }[],
   sides: readonly (StreetSides | null)[] = [],
+  real?: { ways: readonly Driveway[]; traced: (ring: readonly (readonly [number, number])[]) => boolean },
 ): Driveway[] {
   const streetIndex = roads.flatMap((r, i) => (r.k === 'minor' || r.k === 'major' ? [i] : []));
   const streetRoads = streetIndex.map((i) => roads[i]);
@@ -134,6 +148,14 @@ export function drivewayPlaces(
   for (const b of bushes) shrubs.add(b.x, b.z, b.x, b.z, b);
   const placed = new SpatialGrid<{ x: number; z: number }>(10);
   const filePlaced = (x: number, z: number) => placed.add(x - APART, z - APART, x + APART, z + APART, { x, z });
+  // (A wide one is filed as a few lines side by side.)
+  for (const s of (real?.ways ?? []).flatMap(drivewayStretches)) {
+    const length = Math.hypot(s.x1 - s.x0, s.z1 - s.z0), nx = -(s.z1 - s.z0) / length, nz = (s.x1 - s.x0) / length;
+    const side = Math.max(0, (s.width - DRIVEWAY_WIDTH) / 2);
+    for (const off of side ? [-side, 0, side] : [0]) {
+      for (const [x, z] of alongDriveway({ x0: s.x0 + nx * off, z0: s.z0 + nz * off, x1: s.x1 + nx * off, z1: s.z1 + nz * off })) filePlaced(x, z);
+    }
+  }
   const nearWay = (x: number, z: number) => ways.at(x, z).some((s) => distanceToSegment(x, z, s.x0, s.z0, s.x1, s.z1) < s.half);
   const crowded = (x: number, z: number) => placed.at(x, z).some((p) => Math.hypot(p.x - x, p.z - z) < APART);
   /** Everything filed in the squares a box covers (each once). */
@@ -221,7 +243,7 @@ export function drivewayPlaces(
   for (const building of buildings) {
     const ring = footprint(building.p);
     if (!isStorybookHouse(building, ring) || area(ring) < SMALLEST_HOUSE) continue;
-    if (ring.some(([x, z]) => nearWay(x, z))) continue;
+    if (ring.some(([x, z]) => nearWay(x, z)) || real?.traced(ring)) continue;
     const centre = ring.reduce<[number, number]>((sum, [x, z]) => [sum[0] + x / ring.length, sum[1] + z / ring.length], [0, 0]);
     const street = nearestStreet(centre);
     if (!street) continue;
@@ -279,6 +301,13 @@ function area(ring: [number, number][]): number {
   return Math.abs(sum) / 2;
 }
 
+/** How far along a line each of its points is (metres). */
+export function distancesAlong(line: readonly number[]): number[] {
+  const out = [0];
+  for (let i = 2; i < line.length; i += 2) out.push(out[out.length - 1] + Math.hypot(line[i] - line[i - 2], line[i + 1] - line[i - 1]));
+  return out;
+}
+
 /** How far a driveway floats over the ground, enough to stay clear of the ground's own triangles. */
 const LIFT = 0.05;
 /** The concrete's squares are scored this long (metres). */
@@ -306,14 +335,15 @@ export function drivewayGeometry(driveways: readonly Driveway[], terrain: Terrai
       geometry.addGroup(groupStart, indices.length - groupStart, surfaceOf(sorted[k - 1]));
       groupStart = indices.length;
     }
-    const line = densify([way.x0, way.z0, way.x1, way.z1], Math.min(FOLLOW, terrain.step / 2));
-    const strip = stripOnGround(terrain, line, DRIVEWAY_WIDTH);
+    const line = densify(way.line ?? [way.x0, way.z0, way.x1, way.z1], Math.min(FOLLOW, terrain.step / 2)), width = way.width ?? DRIVEWAY_WIDTH;
+    const strip = stripOnGround(terrain, line, width);
+    // A wide driveway is poured in two slabs or more, side by side.
+    const across = Math.max(1, Math.round(width / 3.6)), alongs = distancesAlong(line);
     const start = positions.length / 3;
     for (let v = 0; v < strip.xs.length; v++) {
       const i = Math.floor(v / strip.rows), r = v % strip.rows;
-      const along = Math.hypot(line[i * 2] - line[0], line[i * 2 + 1] - line[1]);
       positions.push(strip.xs[v], strip.ys[v] + LIFT, strip.zs[v]);
-      uvs.push(r / (strip.rows - 1), along / SLAB);
+      uvs.push((r / (strip.rows - 1)) * across, alongs[i] / SLAB);
     }
     for (const t of strip.triangles) indices.push(start + t);
   }
