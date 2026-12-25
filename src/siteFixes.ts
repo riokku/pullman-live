@@ -32,8 +32,12 @@ export interface SiteFix {
   notTrees?: [number, number][];
   /** Surveyed trees (x, z) the photos show to be evergreens: the lidar flights can't always tell. */
   evergreens?: [number, number][];
+  /** Surveyed trees (x, z) the photos show to be spruces. They're drawn as spruces wherever they stand, on every device. */
+  spruces?: [number, number][];
   /** The middle lines of the lots' aisles, `w` metres wide: spaces are painted along both sides wherever they fit inside a lot. */
   aisles?: { p: FlatPoints; w: number }[];
+  /** Outlines of lots whose drives are the same concrete as their spaces: the streets' asphalt isn't laid on the service roads there. */
+  concreteDrives?: FlatPoints[];
   /** Raised islands in a lot, ringed by a curb, as outlines: grass on top unless `top` says bark mulch or concrete. */
   islands?: { p: FlatPoints; top?: 'grass' | 'bark' | 'concrete' }[];
   /** Curbs along a lot's edge where it meets the grass, as lines. */
@@ -175,6 +179,24 @@ function filed(rings: readonly FlatPoints[], margin: number): SpatialGrid<FlatPo
   return grid;
 }
 
+/** The parts of a service road that aren't on a concrete lot whose drives are concrete too, found a metre at a time. */
+export function offConcrete(line: FlatPoints, outlines: readonly FlatPoints[]): number[][] {
+  const pieces: number[][] = [];
+  let piece: number[] = [], cut = false;
+  const finish = () => { if (piece.length >= 4) pieces.push(piece); piece = []; };
+  for (let i = 0; i + 1 < line.length; i += 2) {
+    const [x, z] = [line[i], line[i + 1]], [x0, z0] = i ? [line[i - 2], line[i - 1]] : [x, z];
+    const steps = Math.max(1, Math.ceil(Math.hypot(x - x0, z - z0)));
+    for (let s = i ? 1 : steps; s <= steps; s++) {
+      const px = x0 + ((x - x0) * s) / steps, pz = z0 + ((z - z0) * s) / steps;
+      if (outlines.some((ring) => insideRing(px, pz, ring))) { finish(); cut = true; }
+      else piece.push(px, pz);
+    }
+  }
+  finish();
+  return cut ? pieces : [Array.from(line)];
+}
+
 /** How far from the traced point a false tree may lie (metres). */
 const FALSE_TREE_REACH = 1.5;
 
@@ -186,11 +208,12 @@ export function dropFalseTrees(trees: number[], fixes: readonly SiteFix[] = SITE
   }
 }
 
-/** Marks the surveyed trees the photos show to be evergreens. Changes the list (five numbers a tree: x and z first, evergreen last). */
+/** Marks the surveyed trees the photos show to be evergreens (1) or spruces (2). Changes the list (five numbers a tree: x and z first, evergreen last). */
 export function markEvergreens(trees: number[], fixes: readonly SiteFix[] = SITE_FIXES): void {
-  const green = fixes.flatMap((f) => f.evergreens ?? []);
-  for (let t = 0; t + 4 < trees.length; t += 5) {
-    if (green.some(([x, z]) => Math.hypot(trees[t] - x, trees[t + 1] - z) < FALSE_TREE_REACH)) trees[t + 4] = 1;
+  for (const [mark, spots] of [[1, fixes.flatMap((f) => f.evergreens ?? [])], [2, fixes.flatMap((f) => f.spruces ?? [])]] as const) {
+    for (let t = 0; t + 4 < trees.length; t += 5) {
+      if (spots.some(([x, z]) => Math.hypot(trees[t] - x, trees[t + 1] - z) < FALSE_TREE_REACH)) trees[t + 4] = mark;
+    }
   }
 }
 

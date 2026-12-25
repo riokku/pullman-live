@@ -216,7 +216,7 @@ async function start(): Promise<void> {
   const surveyed = treeSpots(treeData, groundAt).filter((t) => trunkClearOfParks(t.x, t.z));
   const onPlantedIsland = plantedIslands();
   const onCampusMall = campusTrees(campus);
-  const alwaysKept = new Set([...planted, ...surveyed.filter((t) => onPlantedIsland(t.x, t.z) || onCampusMall.has(`${t.x},${t.z}`))]);
+  const alwaysKept = new Set([...planted, ...surveyed.filter((t) => t.spruce || onPlantedIsland(t.x, t.z) || onCampusMall.has(`${t.x},${t.z}`))]);
   const forest = plantTrees([...surveyed, ...planted], (t) => (planted.has(t) ? 'maple' : treeKind(t, setting, t.shade)), ground, QUALITY.trees, alwaysKept);
   scene.add(forest.group, buildTreeGrates(streetTrees, groundAt));
   // Downtown's lamp posts, with their banners and hanging baskets, between the street trees.
@@ -355,7 +355,7 @@ async function start(): Promise<void> {
   await nextFrame();
   // The streets as they're drawn: joined up where one stretch meets the next at an angle.
   const drawn = joinStreets(map.roads);
-  const roads = buildRoads({ ...map, roads: drawn }, terrain, bulbs, corners);
+  const roads = buildRoads({ ...map, roads: drawn }, terrain, bulbs, corners, SITE_FIXES.flatMap((f) => f.concreteDrives ?? []));
   roads.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
   lay(roads);
   // The mini roundabouts' little raised islands.

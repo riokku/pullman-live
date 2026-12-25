@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PAVED_GAPS } from './crossingIslands';
 import { layCorners } from './cornerPaving';
-import type { MapData, MapRoad } from './data';
+import type { FlatPoints, MapData, MapRoad } from './data';
 import { roadTopsOf, type RoadTops } from './drive/roadTops';
 import { PALETTE } from './palette';
 import { RibbonBuilder } from './ribbons';
@@ -9,6 +9,7 @@ import { allMarkings } from './roadMarkings';
 import type { CornerFinder } from './roundCorners';
 import { SNOW_UNIFORM, WINTER_UNIFORM } from './seasons';
 import { patchShader } from './shaderPatch';
+import { offConcrete } from './siteFixes';
 import { paintedFinish } from './storybook';
 import type { Terrain } from './terrain';
 import { outsideCircles, type Bulb } from './turningCircles';
@@ -29,7 +30,7 @@ export function roadLift(kind: MapRoad['k']): number {
  * Streets as painted asphalt on the ground (decision 0015), with their real paint
  * from OpenStreetMap: centre and lane lines, crosswalks and stop lines (`roadMarkings.ts`).
  */
-export function buildRoads(map: MapData, terrain: Terrain, bulbs: readonly Bulb[] = [], corners?: CornerFinder): THREE.Object3D {
+export function buildRoads(map: MapData, terrain: Terrain, bulbs: readonly Bulb[] = [], corners?: CornerFinder, concrete: readonly FlatPoints[] = []): THREE.Object3D {
   const asphalt = new RibbonBuilder(terrain);
   const markings = new RibbonBuilder(terrain);
   const colours = {
@@ -50,7 +51,8 @@ export function buildRoads(map: MapData, terrain: Terrain, bulbs: readonly Bulb[
     seeds.set(road, asphalt.nextSeed);
     const colour = colours[road.k as keyof typeof colours], lift = roadLift(road.k);
     const circles = ends.get(road);
-    if (!circles) asphalt.add(road.p, road.w, colour, lift, road.b === 1);
+    if (road.k === 'service' && concrete.length) for (const piece of offConcrete(road.p, concrete)) asphalt.add(piece, road.w, colour, lift, road.b === 1);
+    else if (!circles) asphalt.add(road.p, road.w, colour, lift, road.b === 1);
     else for (const piece of outsideCircles(road.p, circles)) asphalt.add(piece, road.w, colour, lift, road.b === 1);
   }
   // The round bulbs at the dead ends (`turningCircles.ts`), a hair over their street.

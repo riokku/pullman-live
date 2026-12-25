@@ -12,7 +12,11 @@ import { bareBranchesFor, bareCrowns, bareShadows, forgetBare } from './bareTree
 import type { TreeModels } from './treeModels';
 
 /** Where one tree stands (x, z on the ground at height y) and how big it is. */
-export interface TreeSpot { x: number; z: number; y: number; height: number; radius: number; conifer: boolean; shade: number }
+export interface TreeSpot {
+  x: number; z: number; y: number; height: number; radius: number; conifer: boolean; shade: number;
+  /** The photos show it to be a spruce. */
+  spruce?: true;
+}
 
 /**
  * Pullman's real trees, found in the 2024 USGS lidar survey by
@@ -58,7 +62,7 @@ export interface TreeShape {
 /** `public/data/trees.json`, as written by `tools/fetch-trees.mjs`. */
 export interface TreeData {
   source: string;
-  /** Five numbers per tree: x, z, height (m), crown radius (m), evergreen (1) or leafy (0). */
+  /** Five numbers per tree: x, z, height (m), crown radius (m), evergreen (1) or leafy (0). A site's fixes mark the spruces its photos show with a 2. */
   trees: number[];
 }
 
@@ -71,7 +75,7 @@ export function treeSpots(data: TreeData, groundAt: (x: number, z: number) => nu
   const spots: TreeSpot[] = [];
   for (let i = 0; i + 4 < data.trees.length; i += 5) {
     const [x, z, height, radius, evergreen] = data.trees.slice(i, i + 5);
-    spots.push({ x, z, y: groundAt(x, z), height, radius, conifer: evergreen === 1, shade: rand() });
+    spots.push({ x, z, y: groundAt(x, z), height, radius, conifer: evergreen > 0, ...(evergreen === 2 && { spruce: true as const }), shade: rand() });
   }
   return spots;
 }
