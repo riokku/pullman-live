@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { versioned } from './modelVersions';
 import { setSamples } from './softCover';
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import { acceleratedRaycast, computeBoundsTree } from 'three-mesh-bvh';
@@ -153,6 +154,8 @@ const QUALITY = isTouchDevice
   : { terrainEvery: 2, texture: 4096, trees: 30000, foliage: 1, grass: { reach: 34, across: 24 }, houseTrim: { reach: 110, boards: 16000 }, flowers: { plants: 6000, slices: 3000 }, parkPlants: 1, brush: 14000, bushes: 60000, lampMap: 2048, parkedCars: { share: 1, close: 50, simple: 200 }, pixelRatio: 2, sunShadows: true };
 
 const loadingText = document.getElementById('loading-text')!;
+THREE.DefaultLoadingManager.setURLModifier((url) => versioned(url));
+
 const say = (text: string) => { loadingText.textContent = text; };
 
 async function start(): Promise<void> {
@@ -1047,7 +1050,7 @@ async function start(): Promise<void> {
       });
     } catch (err) {
       console.error('The fight could not load', err);
-      startScreen.show();
+      startScreen.show('Sorry, the fight could not load. Please refresh the page to try again.');
       return;
     }
     if (location.hash !== '#invasion') return;

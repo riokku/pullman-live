@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import { HttpsProxyAgent } from 'https-proxy-agent';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
@@ -26,23 +28,33 @@ const liveFeedProxy = {
   },
 };
 
-/** Lists every built file in build-files.json, so the offline helper (public/sw.js) can tell which stored ones are old. */
+/** Every file in public/models, and a short code that changes whenever the file does (see src/modelVersions.ts). */
+const modelVersions = Object.fromEntries(readdirSync('public/models', { recursive: true, withFileTypes: true })
+  .filter((file) => file.isFile())
+  .map((file) => `${file.parentPath}/${file.name}`.replaceAll('\\', '/').replace(/^public\//, ''))
+  .sort()
+  .map((path) => [path, createHash('sha256').update(readFileSync(`public/${path}`)).digest('hex').slice(0, 8)]));
+
+/** Lists every built file, and every model with its version, in build-files.json, so the offline helper (public/sw.js) can tell which stored ones are old. */
 const listBuildFiles: Plugin = {
   name: 'list-build-files',
   generateBundle: {
     order: 'post',
     handler(_options, bundle) {
       const files = Object.keys(bundle).filter((file) => file.startsWith('assets/')).map((file) => `/${file}`);
+      for (const [path, version] of Object.entries(modelVersions)) files.push(`/${path}?v=${version}`);
       this.emitFile({ type: 'asset', fileName: 'build-files.json', source: JSON.stringify(files) });
     },
   },
 };
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
+  // (While developing, models are always read fresh.)
+  define: { __MODEL_VERSIONS__: JSON.stringify(command === 'build' ? modelVersions : {}) },
   // Some tests lay out the whole town, which takes a busy computer more than the usual 5 seconds.
   test: { testTimeout: 20_000 },
   base: './',
   plugins: [listBuildFiles],
   server: { proxy: liveFeedProxy },
   preview: { proxy: liveFeedProxy },
-});
+}));
