@@ -29,7 +29,7 @@ MATS = {
     'glass': ('glass', rgb(78, 104, 118)),
     'glass_dark': ('glass', rgb(44, 56, 64)),
     'hole': ('trim', rgb(92, 88, 84)),
-    'white': ('flat_roof', rgb(224, 224, 218)),
+    'white': ('flat_roof', rgb(244, 252, 248)),
     'grey': ('flat_roof', rgb(150, 154, 154)),
     'brown': ('flat_roof', rgb(134, 104, 84)),
     'kit': ('iron', rgb(178, 180, 176)),

@@ -27,18 +27,18 @@ from shop_kit import *
 WHICH = ARGS[3]
 SCOTT = WHICH == 'scott'
 MATS = {
-    'wall': ('trim', rgb(244, 237, 224)),
-    'joint': ('trim', rgb(218, 208, 190)),
-    'under': ('trim', rgb(222, 214, 198)),
+    'wall': ('flat_roof', rgb(248, 252, 242)),
+    'joint': ('flat_roof', rgb(222, 222, 210)),
+    'under': ('flat_roof', rgb(226, 226, 214)),
     'frame': ('trim', rgb(224, 224, 216)),
     'glass': ('glass', rgb(84, 112, 126)),
-    'curtain': ('glass', rgb(168, 184, 184)),
+    'curtain': ('glass', rgb(232, 240, 236)),
     'blue': ('glass', rgb(122, 164, 172)),        # the ground floor's pale blue curtains
     'glass_dark': ('glass', rgb(46, 58, 66)),
     'rail': ('iron', rgb(60, 62, 62)),
     'edge': ('trim', rgb(74, 66, 58)),
     'roof': ('flat_roof', rgb(72, 76, 78)),
-    'plant': ('trim', rgb(222, 214, 198)),
+    'plant': ('flat_roof', rgb(232, 234, 224)),
     'kit': ('iron', rgb(196, 196, 190)),
     'door': ('trim', rgb(96, 88, 78)),
     'name': ('trim', rgb(56, 50, 44)),
@@ -67,7 +67,7 @@ def S(u0, v0, u1, v1):
 
 def pane():
     r = RNG.random()
-    return 'glass_dark' if r < 0.18 else 'curtain' if r < 0.72 else 'glass'
+    return 'glass_dark' if r < 0.1 else 'curtain' if r < 0.82 else 'glass'
 
 
 def room(side, s0, s1, z, casement):

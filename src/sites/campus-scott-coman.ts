@@ -13,10 +13,10 @@ export const site: SiteFix = {
       { m: 'concrete', turn: 88, p: [989.8, -417.6, 997.2, -418, 998, -404, 998.4, -385.6, 994.6, -385.6, 994.2, -406.2, 989.8, -406.5] },
       { m: 'concrete', turn: -5, p: [1012, -395.4, 1026.2, -397.4, 1026.8, -393.8, 1022.5, -391.6, 1013.2, -389.8] },
       // From the pavement round the turning circle to the foot of the steps.
-      { m: 'concrete', turn: -11, p: [1009.4, -384, 1012.5, -384.4, 1011.4, -380.4, 1007.8, -380.4] },
+      { m: 'concrete', turn: -11, p: [1013.6, -384.8, 1016.9, -385.2, 1014.8, -377, 1011.4, -377.2] },
     ],
-    // The steps up from the turning circle to the terrace, between their handrails; where they start is a guess.
-    flights: [{ p: [1010.95, -383.85, 1011.95, -388.75], w: 3, rails: true }],
+    // The steps up from the turning circle to the terrace, between their handrails (right of the big tree in the 2019 photo; the exact spot is a guess).
+    flights: [{ p: [1015.2, -385, 1015.9, -390.2], w: 3, rails: true }],
     boulders: [
       { x: 1005.2, z: -393.6, size: 1.2, turn: 30 }, { x: 1006.6, z: -391.2, size: 1.5, turn: 80 }, { x: 1005.4, z: -388.8, size: 1.1, turn: 140 },
       { x: 1008.2, z: -393, size: 1, turn: 10 }, { x: 1008.4, z: -388.4, size: 1.3, turn: 60 }, { x: 1010.6, z: -386.8, size: 0.9, turn: 110 },

@@ -25,9 +25,9 @@ from shop_kit import *
 WHICH = ARGS[3]
 NORTH = WHICH == 'north'
 MATS = {
-    'concrete': ('trim', rgb(200, 200, 194)),
-    'shade': ('trim', rgb(162, 160, 152)),
-    'under': ('trim', rgb(128, 122, 114)),
+    'concrete': ('flat_roof', rgb(204, 212, 210)),
+    'shade': ('flat_roof', rgb(162, 168, 166)),
+    'under': ('flat_roof', rgb(128, 130, 128)),
     'brick': ('brick', rgb(186, 108, 88)),
     'frame': ('iron', rgb(56, 52, 48)),
     'glass': ('glass', rgb(84, 116, 138)),
@@ -35,7 +35,7 @@ MATS = {
     'glass_dark': ('glass', rgb(44, 58, 70)),
     'skylight': ('glass', rgb(112, 134, 130)),
     'bar': ('iron', rgb(150, 156, 152)),
-    'roof': ('flat_roof', rgb(224, 224, 218)),
+    'roof': ('flat_roof', rgb(244, 252, 248)),
     'grey_roof': ('flat_roof', rgb(132, 146, 158)),
     'door': ('trim', rgb(58, 54, 50)),
     'rail': ('iron', rgb(52, 50, 48)),
