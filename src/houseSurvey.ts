@@ -36,6 +36,8 @@ export interface HouseFacts {
   roof?: string;
   /** Its front porch is glassed in or built in, so it has walls. */
   closedPorch?: boolean;
+  /** Its roofs, dormers and chimneys, for a house shaped by hand from photos (written as in houseRoofs.ts). */
+  shape?: string;
 }
 
 export interface HouseSurvey extends HouseFacts {
@@ -54,17 +56,29 @@ const FACTS: { at: [number, number][]; facts: HouseFacts }[] = [
   // Brick, the darker shade in a street photo of its neighbour (a guess for these).
   { at: [[621.1, -528.3]], facts: { finish: 'brick', wall: DARK_BRICK } },
   // Casa Latina: dark red-brown brick with cream trim (photo, 2017).
-  { at: [[633.4, -513.3]], facts: { finish: 'brick', wall: DARK_BRICK, trim: '#f4ecd8', chimney: '#8c4a3c' } },
+  { at: [[633.4, -513.3]], facts: { finish: 'brick', wall: DARK_BRICK, trim: '#f4ecd8', chimney: '#8c4a3c',
+    // Its wing's gable and tall chimney are from the photo.
+    shape: 'gw -7.2 0.2 -1.5 4.4 4.2 3.5,gu 0.2 5.5 -1.5 4.4 2.9 2.6,flat -7.2 -0.8 -2.9 -1.5 2.5 0,su- -0.8 1.6 -2.9 -1.5 2.8 2.3|gu@0.3 -1 0.5 0 2 4.8 0.9|4.8 1.4 2.3,-3 -1 1.2' } },
   // Hollingbery House: red brick, cream trim, a red door and red-brown shingles (photo, 2016).
-  { at: [[470.3, -743.1]], facts: { finish: 'brick', wall: '#b0614c', trim: '#f4ecd8', door: '#a83a2c', roof: '#94604c' } },
+  { at: [[470.3, -743.1]], facts: { finish: 'brick', wall: '#b0614c', trim: '#f4ecd8', door: '#a83a2c', roof: '#86604f', closedPorch: true,
+    // Shaped from the photo: the steep, swooping entry gable, the long dormer beside it and the chimney in the middle.
+    shape: 'su- -1.7 3 -5.2 7.5 2.4 4.8,su+ -6.6 -1.7 -1 7.5 5.5 1.7,su+ -3.9 -1.7 -5.2 -1 5 2.2,gu@-0.25 0 4.5 -2.7 1.4 1.9 4.9|su- -0.4 1.7 1.9 7 5.1 0.7|-2.1 4.4 0.8' } },
   // McCulloch House: cream walls, a dark green roof and door, and a white-painted chimney (photo, 2016).
-  { at: [[470.3, -720.7]], facts: { wall: '#f3ead2', trim: '#fbf7ee', door: '#2f5a4c', roof: '#4c6a58', chimney: '#ece6da' } },
+  { at: [[470.3, -720.7]], facts: { wall: '#f3ead2', trim: '#fbf7ee', door: '#2f5a4c', roof: '#4c6a58', chimney: '#ece6da', closedPorch: true,
+    // Shaped from the photo: the taller part on the right, the lower wing on the left, and three gabled dormers.
+    shape: 'gu -6.8 -1.2 -1.5 4.9 2.8 3.3,gu -1.2 8.4 -3.4 4.9 3.9 4.2|gw -4.5 -2.9 1.7 4.3 4.7 0.9,gw 0.6 2.3 0.8 4.6 5.7 1,gw 4.8 6.5 0.8 4.6 5.7 1|7.9 0.8 1.1' } },
   // Beige siding on two floors (photo, 2016).
   { at: [[479.1, -668.4]], facts: { wall: '#e2d3b4', trim: '#fbf7ee' } },
   // Plaster or painted block, by the National Register; the paint is a guess.
   { at: [[662.5, -700], [406.6, -515.1], [523.8, -609.8], [590.2, -809.3], [626.8, -748.8]], facts: { finish: 'stucco', wall: PLASTER } },
   // Front porches the National Register says are glassed in or built in.
   { at: [[347, -471], [567.6, -736.6], [580.3, -698.2], [613.7, -701.7], [423.2, -625], [389.5, -511.5], [437.3, -521.8], [410, -591.6], [567.5, -571.3]], facts: { closedPorch: true } },
+  // Roof colours the measuring got wrong, in shade or on two-coloured roofs, read from the aerial photo by eye.
+  { at: [[437.3, -521.8], [375.2, -533], [486.5, -757.9]], facts: { roof: '#b8584c' } },
+  // A white roof, half in shade.
+  { at: [[1021.8, -565.5], [146.9, -352.8], [339.5, -534]], facts: { roof: '#e6e1d6' } },
+  // A blue metal roof.
+  { at: [[314.3, -581.5]], facts: { roof: '#8fa8cc' } },
 ];
 
 /** How far a house's middle may be from the one written down (metres). */
@@ -106,13 +120,15 @@ export function houseSurvey(ring: readonly Point[]): HouseSurvey | null {
   const spot: Point = [ring.reduce((sum, p) => sum + p[0], 0) / ring.length, ring.reduce((sum, p) => sum + p[1], 0) / ring.length];
   const text = measured(spot);
   if (!text) return null;
-  const [, roof, roofs, dormers, chimneys] = text.split('|');
+  const facts = FACTS.filter(({ at }) => at.some((p) => near(p, spot))).reduce<HouseFacts>((all, { facts: more }) => ({ ...all, ...more }), {});
+  const [, roof, ...measuredShape] = text.split('|');
+  const [roofs, dormers, chimneys] = facts.shape?.split('|') ?? measuredShape;
   return {
     roof: roof || undefined,
     roofs: listed(roofs, parsePart),
     dormers: listed(dormers, parsePart),
     chimneys: listed(chimneys, (item) => { const [u, w, up] = item.split(' ').map(Number); return { u, w, up }; }),
-    ...FACTS.find(({ at }) => at.some((p) => near(p, spot)))?.facts,
+    ...facts,
   };
 }
 

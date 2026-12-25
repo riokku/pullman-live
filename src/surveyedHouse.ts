@@ -230,7 +230,7 @@ export function buildSurveyedHouse(site: HouseSite, survey: HouseSurvey, level: 
         if (tops[0] <= a + 0.02 && tops[1] <= b + 0.02) continue;
         wall(onMap(...on(t0)), onMap(...on(t1)), [a, b], tops, t0 * length, facing(du, dw));
         seen += ((tops[0] - a + tops[1] - b) / 2) * (t1 - t0);
-        if (!block.dormer && a > floor + 1.5 && b > floor + 1.5) upstairs(side, t0, t1, Math.max(a, b), Math.min(...tops));
+        if (!block.dormer && a > floor + 1.5 && b > floor + 1.5) upstairs(side, t0, t1, Math.max(a, b), Math.min(...tops), pitch(block) * 0.22);
       }
       if (seen > (best?.shows ?? 0.45)) best = { side, shows: seen };
     }
@@ -250,9 +250,9 @@ export function buildSurveyedHouse(site: HouseSite, survey: HouseSurvey, level: 
   }
 
   /** Upstairs windows, in the wall over a lower roof. */
-  function upstairs(side: { from: Point; to: Point; out: Point }, t0: number, t1: number, low: number, high: number): void {
+  function upstairs(side: { from: Point; to: Point; out: Point }, t0: number, t1: number, low: number, high: number, fall: number): void {
     const { from, to } = side, length = Math.hypot(to[0] - from[0], to[1] - from[1]), wide = (t1 - t0) * length;
-    const sill = low + 0.4, height = Math.min(1.25, high - 0.35 - sill);
+    const sill = low + 0.4, height = Math.min(1.25, high - 0.55 - fall - sill);
     if (wide < 1.7 || height < 0.6) return;
     const count = Math.max(1, Math.floor(wide / 3)), { dir, outward } = sideways(side);
     for (let k = 0; k < count; k++) {
@@ -271,7 +271,7 @@ export function buildSurveyedHouse(site: HouseSite, survey: HouseSurvey, level: 
       const t = (k + 0.5) / count, reach = width / 2 / length;
       const below = Math.max(...[t - reach, t + reach].map((s) => roofs.over(...at(s, 0.12), block)?.y ?? floor + SILL + STOREY - 0.25));
       const above = Math.min(...[t - reach, t + reach].map((s) => Roofs.height(block, ...at(s))));
-      const sill = below + 0.22, height = Math.min(1.15, above - 0.26 - sill);
+      const sill = below + 0.22, height = Math.min(1.15, above - 0.36 - (above < block.low + 0.1 ? pitch(block) * 0.2 : 0) - sill);
       if (height > 0.4) window(onMap(...at(t)), dir, outward, width, sill, height, LIT_SHARE);
     }
   }
@@ -291,9 +291,9 @@ export function buildSurveyedHouse(site: HouseSite, survey: HouseSurvey, level: 
     const roofLow = scale(roofPaint, 0.82), roofHigh = scale(roofPaint, 1.06, 0.03), board = scale(trim, 0.95), under = scale(trim, block.open ? 0.8 : 0.55);
     const top = low + rise;
     /** One face, from its corners as [l, s, y]; `edges` are the corners each painted board starts from. */
-    const face = (corners: [number, number, number][], steep: number, edges: number[], cover: 'shingle' | 'flat_roof' = 'shingle') => {
-      const p = corners.map((c) => at(...c)), tones = p.map(([, y]) => (cover === 'flat_roof' ? scale(roofPaint, 0.95) : y > low + 0.05 ? roofHigh : roofLow));
-      const uv = corners.map(([l, s, y]): Point => (cover === 'flat_roof' ? [l, s] : [shift + (Math.abs(steep) === 2 ? s : l), (top - y) * slant]));
+    const face = (corners: [number, number, number][], steep: number, edges: number[], cover: 'shingle' | 'trim' = 'shingle') => {
+      const p = corners.map((c) => at(...c)), tones = p.map(([, y]) => (cover === 'trim' ? scale(roofPaint, 0.95) : y > low + 0.05 ? roofHigh : roofLow));
+      const uv = corners.map(([l, s, y]): Point => (cover === 'trim' ? [l, s] : [shift + (Math.abs(steep) === 2 ? s : l), (top - y) * slant]));
       for (let k = 1; k + 1 < p.length; k++) {
         mesh.tri(p[0], p[k], p[k + 1], [tones[0], tones[k], tones[k + 1]], cover, [uv[0], uv[k], uv[k + 1]], UP);
         mesh.tri(lower(p[0], FASCIA), lower(p[k], FASCIA), lower(p[k + 1], FASCIA), [under, under, under], 'trim', [uv[0], uv[k], uv[k + 1]], DOWN);
@@ -308,7 +308,7 @@ export function buildSurveyedHouse(site: HouseSite, survey: HouseSurvey, level: 
     let slant = 1;
     if (kind === 'flat') {
       const y = low + 0.1, l = hl + overG, s = hs + overG;
-      face([[-l, -s, y], [l, -s, y], [l, s, y], [-l, s, y]], 0, [0, 1, 2, 3], 'flat_roof');
+      face([[-l, -s, y], [l, -s, y], [l, s, y], [-l, s, y]], 0, [0, 1, 2, 3], 'trim');
       return;
     }
     if (kind[0] === 's') {

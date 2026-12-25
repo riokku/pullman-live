@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { MapBuilding, MapPlace, MapRoad } from './data';
 import type { ChimneyTop } from './chimneySmoke';
-import { buildHouse, type HouseMesh, type HouseSite, distanceToRing, EAVES_OVERHANG, SIDING_COLOURS, FASCIA, frontDoor, type FrontDoor, inStorybookStreets, planRoof, pointInRing, streetFinder, type RoofPlan } from './houseKit';
+import { buildHouse, type HouseMesh, type HouseSite, distanceToRing, EAVES_OVERHANG, SIDING_COLOURS, FASCIA, frontDoor, type FrontDoor, inStorybookStreets, linear, planRoof, pointInRing, streetFinder, type RoofPlan } from './houseKit';
 import { buildOutbuilding, inStorageYard, outbuildingKind } from './outbuildingKit';
 import { blockLights, blockStyle, buildBlock } from './shopKit';
 import { shortStreetName } from './streetNames';
@@ -157,7 +157,7 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
       const isHouse = storeys === 1 && isStorybookHouse(building, ring);
       // A house whose real shape is known is built to it (decision 0248).
       const survey = isHouse ? houseSurvey(ring) : null;
-      const house = survey ? buildSurveyedHouse(site, survey, maxGround) : buildHouse(site);
+      const house = survey?.roofs.length ? buildSurveyedHouse(site, survey, maxGround) : buildHouse(survey?.roof ? { ...site, roof: linear(survey.roof) } : site);
       const door = isHouse ? frontDoor(ring, street) : null;
       if (door) frontDoors.push({ ...door, floor: maxGround + HOUSE_FLOOR });
       if (house.chimney) chimneys.push({ x: house.chimney[0], y: house.chimney[1], z: house.chimney[2] });
@@ -480,7 +480,7 @@ export function eavesOf(building: MapBuilding, terrain: Terrain): { ring: [numbe
   if (style) return { ring, family, eaves: maxGround + blockLights(style, building.h) };
   // A storybook house's lights hang under its deep eaves, below the board along the roof's edge.
   const survey = plan && isStorybookHouse(building, ring) ? houseSurvey(ring) : null;
-  if (survey) {
+  if (survey?.roofs.length) {
     const along = surveyedEaves(ring, survey, maxGround);
     return { ring, family, eaves: Math.max(...along), along };
   }
