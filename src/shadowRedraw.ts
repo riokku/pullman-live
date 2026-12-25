@@ -45,6 +45,12 @@ export class ShadowRedraw {
   private everDrawn = false;
   private age = 0;
 
+  /** The kept shadows are gone (say, their map has changed size): draw them next time whatever. */
+  reset(): void {
+    this.drawn = null;
+    this.everDrawn = false;
+  }
+
   /** Call once a frame. True if the shadows must be drawn in this one; it then takes them as drawn. */
   due(dt: number, now: ShadowMoment): boolean {
     this.age += dt;
