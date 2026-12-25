@@ -71,6 +71,13 @@ describe('a surveyed house', () => {
     expect(smoking.chimney?.[1]).toBeCloseTo(6, 0);
   });
 
+  it("never pokes its walls up through the roof, even where the roof was measured wider than the outline", () => {
+    const { positions } = buildSurveyedHouse(site(BOX), survey({ roofs: [part('gu', -6.2, 6.2, -4.3, 4.3, 3, 4)] }), 0);
+    const roofOverWall = 3 + 4 * (0.3 / 4.3);
+    // The long walls stand at z = 0 and z = 8; the gable ends' own peaks are left out.
+    for (let i = 0; i < positions.length; i += 3) if (Math.abs(positions[i + 2] - 8) < 0.001 || Math.abs(positions[i + 2]) < 0.001) expect(positions[i + 1]).toBeLessThan(roofOverWall);
+  });
+
   it('has a porch on posts under a low front roof, unless the porch is closed in', () => {
     const roofs = [part('gu', -6, 6, -4, 2, 3, 2), part('sw-', -6, 6, 2, 4, 2.4, 0.8)];
     const street: Point = [6, 20];

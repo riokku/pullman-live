@@ -109,6 +109,13 @@ function pitch({ kind, u0, u1, w0, w1, rise }: RoofPart): number {
   return kind === 'flat' ? 0 : rise / (kind === 'gu' ? b / 2 : kind === 'gw' ? a / 2 : kind === 'hip' ? Math.min(a, b) / 2 : kind[1] === 'u' ? a : b);
 }
 
+/** How high a roof is right over an outside wall, which may stand a little outside its measured edge, under the overhang. */
+function overEdge(block: Block, u: number, w: number): number {
+  const { kind, u0, u1, w0, w1 } = block, alongU = ['gw', 'hip', 'su+', 'su-'].includes(kind), alongW = ['gu', 'hip', 'sw+', 'sw-'].includes(kind);
+  const out = Math.max(0, alongU && kind !== 'su+' ? u - u1 : 0, alongU && kind !== 'su-' ? u0 - u : 0, alongW && kind !== 'sw+' ? w - w1 : 0, alongW && kind !== 'sw-' ? w0 - w : 0);
+  return Roofs.height(block, u, w) - pitch(block) * Math.min(out, 0.4);
+}
+
 /** The underside of a roof's overhang, a little out from the wall, where woodwork on the wall has to stop. */
 const soffit = (block: Block) => block.low - pitch(block) * 0.22 - FASCIA - 0.02;
 
@@ -174,11 +181,15 @@ export function buildSurveyedHouse(site: HouseSite, survey: HouseSurvey, level: 
 
   // The outside walls, each up to the roofs over it (none where there's an open porch).
   let around = 0;
-  /** What's over each outside wall, a little way in from it. */
+  /** What's over each outside wall: the roof a little way in from it, at its height over the wall. */
   const overWall = (i: number) => {
     const a = local(ring[i]), b = local(ring[(i + 1) % ring.length]), length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     const inward: Point = [(b[1] - a[1]) / length, -(b[0] - a[0]) / length];
-    return { a, b, length, inward, at: (t: number) => roofs.overOrNear(a[0] + (b[0] - a[0]) * t + inward[0] * 0.25, a[1] + (b[1] - a[1]) * t + inward[1] * 0.25) };
+    const at = (t: number) => {
+      const u = a[0] + (b[0] - a[0]) * t, w = a[1] + (b[1] - a[1]) * t, { block } = roofs.overOrNear(u + inward[0] * 0.25, w + inward[1] * 0.25);
+      return { y: overEdge(block, u, w), block };
+    };
+    return { a, b, at };
   };
   for (let i = 0; i < ring.length; i++) {
     const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length], length = Math.hypot(x1 - x0, z1 - z0);
