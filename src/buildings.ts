@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { MapBuilding, MapPlace, MapRoad } from './data';
 import type { ChimneyTop } from './chimneySmoke';
 import { buildHouse, type HouseMesh, type HouseSite, distanceToRing, EAVES_OVERHANG, SIDING_COLOURS, FASCIA, frontDoor, type FrontDoor, inStorybookStreets, linear, planRoof, pointInRing, streetFinder, type RoofPlan } from './houseKit';
+import { buildParts } from './measuredParts';
 import { buildOutbuilding, inStorageYard, outbuildingKind } from './outbuildingKit';
 import { blockLights, blockStyle, buildBlock } from './shopKit';
 import { shortStreetName } from './streetNames';
@@ -124,6 +125,17 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
     const { minGround, maxGround, gable, eaves, plan, storeys } = wallTop(building, ring, family, terrain, shops.has(index), inComplex);
     const base = minGround - 0.6;
 
+    // A measured building is built to its real shape, all of it or the parts beside its main block (decision 0260).
+    const { look } = building, floor = ring.reduce((sum, [x, z]) => sum + terrain.heightAt(x, z), 0) / ring.length;
+    const addParts = (built: HouseMesh): HouseMesh => {
+      if (look?.parts) buildParts(built, look.parts, { floor, seed, wall: look.wall, groundAt: (x, z) => terrain.heightAt(x, z) });
+      return built;
+    };
+    if (look?.parts && look.roofAt === undefined) {
+      addPainted(addParts({ positions: [], colours: [], painted: [], paintedUv: [] }));
+      return;
+    }
+
     // Carports, canopies, storage units, barns, sheds and greenhouses are built by the outbuilding kit (decisions 0017 and 0018).
     const outbuilding = outbuildingKind(building.k, ring, shops.has(index), building.n);
     if (outbuilding) {
@@ -143,13 +155,18 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
       // Its name board: the names of the shops in it, or its own name.
       const names = style !== 'shop' ? [] : inside.length > 0 ? inside.map((place) => ({ text: place.n, at: [place.x, place.z] as [number, number] }))
         : building.n ? [{ text: building.n, at: null }] : [];
-      const block = buildBlock({ ring, base, ground: maxGround, height: building.h, seed, street, style, names, roof: surveyedRoof(ring) ?? undefined, groundAt: (x, z) => terrain.heightAt(x, z) });
+      const skirt = look?.skirt && { ...look.skirt, foot: floor + look.skirt.foot, top: floor + look.skirt.top };
+      const core = look?.core ? footprint(look.core) : ring, roofY = look?.roofAt === undefined ? undefined : floor + look.roofAt;
+      // Where a measured building backs into a bank, its floor is a storey below its roof, not up on the bank.
+      const ground = roofY === undefined ? maxGround : Math.max(minGround, Math.min(maxGround, roofY - LOW_STOREY));
+      const block = addParts(buildBlock({ ring: core, base, ground, height: building.h, seed, street, style, names, wall: look?.wall, roof: look?.roof ?? surveyedRoof(ring) ?? undefined, groundAt: (x, z) => terrain.heightAt(x, z), skirt, roofY }));
       if (block.trims) trims.push(...block.trims);
       addPainted(block);
       return;
     }
 
     if (plan) {
+      const roofColour = look?.roof;
       if (!validColour(building.c)) wall.setStyle(SIDING_COLOURS[(seed >>> 4) % SIDING_COLOURS.length]);
       // Storybook apartment buildings take the houses' bolder roofs, not the plain map's greys.
       if (inComplex || isStorybookApartments(building, shops.has(index))) roof.setStyle(ROOF_COLOURS.house[(seed >>> 8) % ROOF_COLOURS.house.length]);
@@ -164,7 +181,7 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
       const isHouse = storeys === 1 && isStorybookHouse(building, ring);
       // A house whose real shape is known is built to it (decision 0248).
       const survey = isHouse ? houseSurvey(ring) : null;
-      const house = survey?.roofs.length ? buildSurveyedHouse(site, survey, maxGround) : buildHouse(survey?.roof ? { ...site, roof: linear(survey.roof) } : site);
+      const house = survey?.roofs.length ? buildSurveyedHouse(site, survey, maxGround) : buildHouse(survey?.roof ? { ...site, roof: linear(survey.roof) } : roofColour ? { ...site, roof: linear(roofColour) } : site);
       const door = isHouse ? frontDoor(ring, street) : null;
       if (door) frontDoors.push({ ...door, floor: maxGround + HOUSE_FLOOR, ...(house.wallTop && { wallTop: house.wallTop }) });
       if (house.chimney) chimneys.push({ x: house.chimney[0], y: house.chimney[1], z: house.chimney[2] });
@@ -241,6 +258,8 @@ const TAGGED_HOUSES = new Set(['house', 'detached', 'semidetached_house']);
 const HOUSE_FLOOR = 0.25;
 /** A storybook house's walls are at least this tall above the highest ground under it (metres). */
 const HOUSE_MIN_EAVES = 2.8;
+/** The least a measured building's floor is below its flat roof (metres). */
+const LOW_STOREY = 3.2;
 /** One floor of a storybook apartment building (metres). */
 const STOREY = 2.9;
 /** Below this footprint (square metres), a building tagged as apartments is an outbuilding of one floor. */

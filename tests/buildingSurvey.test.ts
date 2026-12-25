@@ -45,9 +45,9 @@ describe('surveyed shop fronts', () => {
 
   it('turns each shop checked against the aerials to face the point it was given', () => {
     const turned = map.buildings.filter((b) => surveyedFront(footprint(b.p)));
-    // Eleven entries, each finding exactly one building.
-    expect(turned).toHaveLength(11);
-    expect(new Set(turned.map((b) => surveyedFront(footprint(b.p))!.join())).size).toBe(11);
+    // Twelve entries, each finding exactly one building.
+    expect(turned).toHaveLength(12);
+    expect(new Set(turned.map((b) => surveyedFront(footprint(b.p))!.join())).size).toBe(12);
     for (const b of turned) {
       const ring = footprint(b.p);
       const faces = surveyedFront(ring)!;
