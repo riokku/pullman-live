@@ -4,15 +4,18 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { ORIGIN, toLocal } from '../area.mjs';
 
-/** Every hill the survey can do: its outline in src/houseKit.ts, and the file of roofs it makes. */
+/** Every hill the survey can do, and its outline in src/houseKit.ts. */
 export const HILLS = {
-  'college-hill': { outline: 'COLLEGE_HILL', title: 'College Hill', file: 'collegeHill.ts' },
-  'pioneer-hill': { outline: 'PIONEER_HILL', title: 'Pioneer Hill', file: 'pioneerHill.ts' },
-  'military-hill': { outline: 'MILITARY_HILL', title: 'Military Hill', file: 'militaryHill.ts' },
-  'sunnyside-hill': { outline: 'SUNNYSIDE_HILL', title: 'Sunnyside Hill', file: 'sunnysideHill.ts' },
+  'college-hill': { outline: 'COLLEGE_HILL' },
+  'pioneer-hill': { outline: 'PIONEER_HILL' },
+  'military-hill': { outline: 'MILITARY_HILL' },
+  'sunnyside-hill': { outline: 'SUNNYSIDE_HILL' },
+  'west-pullman': { outline: 'WEST_PULLMAN' },
 };
 
 export const ROOT = new URL('../../', import.meta.url);
+/** The measured roofs, a file for each hill. */
+export const ROOFS = new URL('roofs/', import.meta.url);
 /** Nothing in here is committed: the lidar points near houses, the photo's tiles and each step's results. */
 const CACHE = process.env.HOUSE_SURVEY_CACHE ? pathToFileURL(`${process.env.HOUSE_SURVEY_CACHE}/`) : new URL('tools/.cache/house-survey/', ROOT);
 export const cache = (hill, name) => new URL(`${hill}/${name}`, CACHE);

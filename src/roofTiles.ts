@@ -37,8 +37,10 @@ float roofNoise(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(roofHash(i), roofHash(i + vec2(1.0, 0.0)), f.x), mix(roofHash(i + vec2(0.0, 1.0)), roofHash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-// The painted roof at p: metres along the ridge, and metres down the slope from it.
-vec3 roofTiles(vec2 p) {
+// The painted roof at p: metres along the ridge, and metres down the slope from it. The paler the roof's own
+// colour, the more its tiles match: a difference that suits a dark roof makes a pale one look patched.
+vec3 roofTiles(vec2 p, vec3 colour) {
+  float varied = 1.0 - 0.65 * smoothstep(0.3, 0.55, dot(colour, vec3(0.3, 0.59, 0.11)));
   vec2 dx = dFdx(p), dy = dFdy(p);
   float px = max(length(dx), length(dy));
   float near = 1.0 - smoothstep(${FADE.from}, ${FADE.gone}, px);
@@ -57,17 +59,18 @@ vec3 roofTiles(vec2 p) {
   float beneath = smoothstep(lip - soft * 0.5, lip + soft * 0.5, down);
   float under = roofHash(vec2(floor(along + 0.5 - mod(row, 2.0)), row + 1.0));
   // Bright along the lip where it catches the sun, dark where it tucks in under the row above.
-  float shade = 0.8 + 0.4 * own;
+  float shade = 1.0 + 0.4 * (own - 0.5) * varied;
   shade *= mix(0.68, 1.0, smoothstep(0.0, 0.3, down));
   shade *= 1.0 + 0.24 * smoothstep(lip - 0.26, lip - 0.08, down);
   shade *= 1.0 - 0.38 * smoothstep(0.97 - soft, 1.0, side);
   shade = mix(shade, 0.42 + 0.12 * under, beneath);
   // Some tiles are warmer, some cooler.
   vec3 tint = mix(vec3(0.92, 0.98, 1.09), vec3(1.09, 1.0, 0.9), roofHash(vec2(floor(along) + 31.0, row)));
+  tint = mix(vec3(1.0), tint, varied);
   vec3 tiled = tint * shade * (0.93 + 0.2 * weather);
   // Moss creeps in where it's weathered most.
   float moss = smoothstep(0.7, 0.86, roofNoise(p * vec2(0.7, 0.9) + 21.0) * 0.8 + 0.25 * own) * (1.0 - beneath);
-  tiled = mix(tiled, tiled * vec3(0.62, 0.98, 0.72), moss * 0.7);
+  tiled = mix(tiled, tiled * vec3(0.62, 0.98, 0.72), moss * 0.7 * varied);
   // The ridge's caps: short, round pieces laid end to end, with a shadow under their edge.
   float cap = 1.0 - smoothstep(${CAP} - px * 0.5, ${CAP} + px * 0.5 + 0.01, p.y);
   float joint = abs(fract(p.x / 0.75) * 2.0 - 1.0);

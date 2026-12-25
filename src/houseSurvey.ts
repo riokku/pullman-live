@@ -1,12 +1,9 @@
 import type { Point } from './houseKit';
-import { COLLEGE_HILL_ROOFS } from './houseRoofs/collegeHill';
-import { MILITARY_HILL_ROOFS } from './houseRoofs/militaryHill';
-import { PIONEER_HILL_ROOFS } from './houseRoofs/pioneerHill';
 import { warmRoof } from './warmRoof';
 
 /**
- * What individual houses really look like (decisions 0248 and 0251), a hill at a time. Their roofs were measured
- * from the lidar survey and an aerial photo (houseRoofs/, written by tools/house-survey); what they're faced with, and a few colours,
+ * What individual houses really look like (decisions 0248, 0251 and 0257). Their roofs were measured from
+ * the lidar survey and an aerial photo (public/data/house-roofs.json, made by tools/house-survey); what they're faced with, and a few colours,
  * come from the National Register's descriptions and photos from the street (`FACTS` below). A house found
  * in neither is built from the kit's own guesses, as before.
  */
@@ -26,8 +23,30 @@ export interface RoofPart {
   rise: number;
 }
 
-/** The measured roofs, a line for each house, by hill. */
-export const MEASURED_ROOFS = { 'College Hill': COLLEGE_HILL_ROOFS, 'Pioneer Hill': PIONEER_HILL_ROOFS, 'Military Hill': MILITARY_HILL_ROOFS };
+/** public/data/house-roofs.json: the measured roofs, one list for each kind of fact. Lengths are in tenths of a metre. */
+export interface MeasuredRoofs {
+  /** Each house: the middle of its corners in whole metres, counted on from the house before. */
+  x: number[];
+  z: number[];
+  /** Each house's roof colour, without the #, with a space between. */
+  colour: string;
+  /** How many of each it has. */
+  roofs: number[];
+  dormers: number[];
+  chimneys: number[];
+  /** Every kind of roof, as in `ROOF_KINDS`, with `@` and the ridge's place where it's off the middle. */
+  kinds: string[];
+  /** Each roof, then each dormer, house by house. */
+  kind: number[];
+  u: number[];
+  length: number[];
+  w: number[];
+  width: number[];
+  eaves: number[];
+  rise: number[];
+  /** Each chimney's u, w and height, one after another. */
+  chimney: number[];
+}
 
 /** What the walls are faced with. */
 export type Finish = 'siding' | 'brick' | 'stucco';
@@ -42,7 +61,7 @@ export interface HouseFacts {
   roof?: string;
   /** Its front porch is glassed in or built in, so it has walls. */
   closedPorch?: boolean;
-  /** Its roofs, dormers and chimneys, for a house shaped by hand from photos (written as in houseRoofs/). */
+  /** Its roofs, dormers and chimneys, for a house shaped by hand from photos (written as in tools/house-survey/roofs). */
   shape?: string;
 }
 
@@ -101,31 +120,54 @@ const REACH = 1;
 
 const near = ([x, z]: Point, [px, pz]: Point) => Math.abs(px - x) <= REACH && Math.abs(pz - z) <= REACH;
 
+function kindOf(text: string): Pick<RoofPart, 'kind' | 'off'> {
+  const [kind, off] = text.split('@');
+  return { kind: kind as RoofKind, off: Number(off ?? 0) };
+}
+
 function parsePart(text: string): RoofPart {
-  const [mark, ...numbers] = text.split(' '), [kind, off] = mark.split('@');
-  const [u0, u1, w0, w1, eaves, rise] = numbers.map(Number);
-  return { kind: kind as RoofKind, off: Number(off ?? 0), u0, u1, w0, w1, eaves, rise };
+  const [mark, ...numbers] = text.split(' '), [u0, u1, w0, w1, eaves, rise] = numbers.map(Number);
+  return { ...kindOf(mark), u0, u1, w0, w1, eaves, rise };
 }
 
 const listed = <T>(text: string, read: (item: string) => T): T[] => (text ? text.split(',').map(read) : []);
 
+type MeasuredHouse = Pick<HouseSurvey, 'roof' | 'roofs' | 'dormers' | 'chimneys'>;
+
 /** Every measured house, filed by the 20 m square its middle is in. */
-let filed: Map<string, { at: Point; text: string }[]> | null = null;
+const filed = new Map<string, { at: Point; house: MeasuredHouse }[]>();
 const CELL = 20;
 
-function measured(spot: Point): string | null {
-  if (!filed) {
-    filed = new Map();
-    for (const line of Object.values(MEASURED_ROOFS).flatMap((lines) => lines.trim().split('\n'))) {
-      const [x, z] = line.slice(0, line.indexOf('|')).split(' ').map(Number), key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
-      const list = filed.get(key), house = { at: [x, z] as Point, text: line };
-      if (list) list.push(house); else filed.set(key, [house]);
-    }
-  }
+/** Takes in the measured roofs. Until then every house is built from the kit's own guesses. */
+export function useMeasuredRoofs(roofs: MeasuredRoofs): void {
+  filed.clear();
+  const colours = roofs.colour.split(' '), kinds = roofs.kinds.map(kindOf);
+  let x = 0, z = 0, part = 0, chimney = 0;
+  const nextPart = (): RoofPart => {
+    const i = part++, u = roofs.u[i], w = roofs.w[i];
+    return { ...kinds[roofs.kind[i]], u0: u / 10, u1: (u + roofs.length[i]) / 10, w0: w / 10, w1: (w + roofs.width[i]) / 10, eaves: roofs.eaves[i] / 10, rise: roofs.rise[i] / 10 };
+  };
+  const nextLength = () => roofs.chimney[chimney++] / 10;
+  const several = <T>(count: number, next: () => T): T[] => Array.from({ length: count }, next);
+  roofs.x.forEach((step, i) => {
+    x += step;
+    z += roofs.z[i];
+    const house: MeasuredHouse = {
+      roof: colours[i] ? warmRoof(`#${colours[i]}`) : undefined,
+      roofs: several(roofs.roofs[i], nextPart),
+      dormers: several(roofs.dormers[i], nextPart),
+      chimneys: several(roofs.chimneys[i], () => ({ u: nextLength(), w: nextLength(), up: nextLength() })),
+    };
+    const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`, list = filed.get(key);
+    if (list) list.push({ at: [x, z], house }); else filed.set(key, [{ at: [x, z], house }]);
+  });
+}
+
+function measured(spot: Point): MeasuredHouse | null {
   const i = Math.floor(spot[0] / CELL), j = Math.floor(spot[1] / CELL);
   for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) {
-    const house = filed.get(`${a},${b}`)?.find(({ at }) => near(at, spot));
-    if (house) return house.text;
+    const found = filed.get(`${a},${b}`)?.find(({ at }) => near(at, spot));
+    if (found) return found.house;
   }
   return null;
 }
@@ -133,17 +175,19 @@ function measured(spot: Point): string | null {
 /** What's known of the house with this outline; null if it isn't in the survey. */
 export function houseSurvey(ring: readonly Point[]): HouseSurvey | null {
   const spot: Point = [ring.reduce((sum, p) => sum + p[0], 0) / ring.length, ring.reduce((sum, p) => sum + p[1], 0) / ring.length];
-  const text = measured(spot);
-  if (!text) return null;
+  const house = measured(spot);
+  if (!house) return null;
   const facts = FACTS.filter(({ at }) => at.some((p) => near(p, spot))).reduce<HouseFacts>((all, { facts: more }) => ({ ...all, ...more }), {});
-  const [, roof, ...measuredShape] = text.split('|');
-  const [roofs, dormers, chimneys] = facts.shape?.split('|') ?? measuredShape;
+  return { ...house, ...(facts.shape && shapedByHand(facts.shape)), ...facts };
+}
+
+/** The roofs, dormers and chimneys of a shape written in `FACTS`. */
+function shapedByHand(shape: string): Pick<HouseSurvey, 'roofs' | 'dormers' | 'chimneys'> {
+  const [roofs, dormers, chimneys] = shape.split('|');
   return {
-    roof: roof ? warmRoof(roof) : undefined,
     roofs: listed(roofs, parsePart),
     dormers: listed(dormers, parsePart),
     chimneys: listed(chimneys, (item) => { const [u, w, up] = item.split(' ').map(Number); return { u, w, up }; }),
-    ...facts,
   };
 }
 

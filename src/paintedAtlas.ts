@@ -104,7 +104,7 @@ vFoot = vec2(position.x * normal.z - position.z * normal.x, position.y + painted
       .replace('#include <common>', '#include <common>\nuniform sampler2D uPaintedAtlas;\nuniform sampler2D uPaintedSheet;\nuniform float uPaintedNight;\nvarying float vPainted;\nvarying vec2 vPaintedUv;\nvarying vec2 vFoot;\nfloat paintedGlass = 0.0;\nfloat paintedLamp = 0.0;\nvec3 picture = vec3(1.0);' + ROOF_TILE_PARS + FOUNDATION_PARS + FLAT_ROOF_PARS)
       .replace('#include <color_fragment>', `#include <color_fragment>
 if (abs(vPainted - ${ROOF_MARK.toFixed(1)}) < 0.5) {
-  picture = roofTiles(vPaintedUv * ${TILE_METRES.shingle[0].toFixed(1)});
+  picture = roofTiles(vPaintedUv * ${TILE_METRES.shingle[0].toFixed(1)}, diffuseColor.rgb);
   diffuseColor.rgb *= picture;
 } else if (vPainted > ${(FOUNDATION_MARK - 0.5).toFixed(1)}) {
   diffuseColor.rgb = foundationWall(floor(vPainted - ${FOUNDATION_MARK.toFixed(1)} + 0.5), vFoot.x, vPaintedUv.x, vPaintedUv.y, vFoot.y, diffuseColor.rgb);

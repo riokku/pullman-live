@@ -17,6 +17,7 @@ import { buildRetainingWalls, clearOfWays, retainingWallRuns, wallCircles } from
 import { buildGarageDoors, garageCovers, garageDoorPlaces, type GarageDoor } from './garageDoors';
 import { PALETTE } from './palette';
 import { PlacePins } from './places';
+import { type MeasuredRoofs, useMeasuredRoofs } from './houseSurvey';
 import { buildRoads } from './roads';
 import { roadTopsOf } from './drive/roadTops';
 import { buildTrails } from './trails';
@@ -173,14 +174,16 @@ async function start(): Promise<void> {
   scene.add(sun);
 
   say('Loading the hills…');
-  const [terrain, map, transit, treeData, bushData, streetAges] = await Promise.all([
+  const [terrain, map, transit, treeData, bushData, streetAges, houseRoofs] = await Promise.all([
     Terrain.load(QUALITY.terrainEvery),
     loadJson<MapData>('data/map.json'),
     loadJson<TransitData>('data/transit.json'),
     loadJson<TreeData>('data/trees.json'),
     loadJson<BushData>('data/bushes.json'),
     loadJson<StreetAges>('data/street-ages.json'),
+    loadJson<MeasuredRoofs>('data/house-roofs.json'),
   ]);
+  useMeasuredRoofs(houseRoofs);
   // Fill in what the unlabelled buildings really are, before anything reads their tags.
   fillSurveyedTags(map.buildings);
   // The parks' walks, ponds and playgrounds put right after current photos.

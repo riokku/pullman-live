@@ -4,13 +4,19 @@ import { buildBuildings, footprint } from '../src/buildings';
 import type { MapBuilding, MapRoad } from '../src/data';
 import { garageCovers, garageDoorPlaces } from '../src/garageDoors';
 import { planRoof, type HouseSite, type Point } from '../src/houseKit';
-import { factSpots, houseSurvey, MEASURED_ROOFS, ROOF_KINDS, type HouseSurvey, type RoofPart } from '../src/houseSurvey';
+import { factSpots, houseSurvey, type MeasuredRoofs, ROOF_KINDS, useMeasuredRoofs, type HouseSurvey, type RoofPart } from '../src/houseSurvey';
 import { REAL_YARDS, realDriveways } from '../src/realYards';
 import { buildSurveyedHouse, roofShare, surveyedEaves } from '../src/surveyedHouse';
 import { Terrain } from '../src/terrain';
 import { decodeHeights, readGreyscalePng } from '../src/terrainCodec';
+import { linesByHill, packRoofs } from '../tools/house-survey/pack.mjs';
 
 const map = JSON.parse(readFileSync(new URL('../public/data/map.json', import.meta.url), 'utf8')) as { buildings: MapBuilding[]; roads: MapRoad[] };
+const roofs = JSON.parse(readFileSync(new URL('../public/data/house-roofs.json', import.meta.url), 'utf8')) as MeasuredRoofs;
+useMeasuredRoofs(roofs);
+const byHill: Record<string, string[]> = linesByHill();
+/** About how many houses each hill has. */
+const AT_LEAST: Record<string, number> = { 'college-hill': 440, 'pioneer-hill': 950, 'military-hill': 1800, 'sunnyside-hill': 1400, 'west-pullman': 580 };
 const rings = map.buildings.map((b) => footprint(b.p)).filter((ring) => ring.length > 2);
 const middle = (ring: Point[]): Point => [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length];
 const measured = rings.map((ring) => ({ ring, survey: houseSurvey(ring) })).filter((h): h is { ring: Point[]; survey: HouseSurvey } => h.survey !== null);
@@ -24,12 +30,13 @@ const site = (ring: Point[], over: Partial<HouseSite> = {}): HouseSite =>
 const heights = (positions: ArrayLike<number>): number[] => Array.from(positions).filter((_, i) => i % 3 === 1);
 
 describe('the house survey', () => {
-  it('finds one house on the map for each line of the survey', () => {
-    const lines = Object.values(MEASURED_ROOFS).map((text) => text.trim().split('\n').length);
-    expect(lines[0]).toBeGreaterThan(440);
-    expect(lines[1]).toBeGreaterThan(950);
-    expect(lines[2]).toBeGreaterThan(1800);
-    expect(measured).toHaveLength(lines[0] + lines[1] + lines[2]);
+  it('finds one house on the map for each house measured', () => {
+    for (const [hill, least] of Object.entries(AT_LEAST)) expect(byHill[hill]?.length, hill).toBeGreaterThan(least);
+    expect(measured).toHaveLength(Object.values(byHill).flat().length);
+  });
+
+  it("is packed from the hills' own files", () => {
+    expect(packRoofs(Object.values(byHill).flat())).toEqual(roofs);
   });
 
   it('finds one house for every fact written down', () => {
@@ -83,6 +90,12 @@ describe('a surveyed house', () => {
     for (let i = 0; i < positions.length; i += 3) if (Math.abs(positions[i + 2] - 8) < 0.001 || Math.abs(positions[i + 2]) < 0.001) expect(positions[i + 1]).toBeLessThan(roofOverWall);
   });
 
+  it('gives a mobile home a shallow roof that hardly reaches past the walls', () => {
+    const reach = (rise: number) => { const { positions } = buildSurveyedHouse(site(BOX), survey({ roofs: [part('gu', -6, 6, -4, 4, 2.6, rise)] }), 0); return Math.max(...positions.filter((_, i) => i % 3 === 0)) - 12; };
+    expect(reach(0.3)).toBeLessThan(0.25);
+    expect(reach(2)).toBeGreaterThan(0.25);
+  });
+
   it('has a porch on posts under a low front roof, unless the porch is closed in', () => {
     const roofs = [part('gu', -6, 6, -4, 2, 3, 2), part('sw-', -6, 6, 2, 4, 2.4, 0.8)];
     const street: Point = [6, 20];
@@ -134,13 +147,15 @@ describe('a surveyed house with a traced garage', () => {
     // No round street ends given: they only change where a driveway meets the street, not its garage.
     const ways = realDriveways(REAL_YARDS, map.buildings, map.roads, []).filter((way) => way.garageHouse), near = (b: MapBuilding) => ways.some((w) => Math.hypot(w.x0 - b.p[0], w.z0 - b.p[1]) < 40);
     const doors = buildBuildings(map.buildings.filter(near), terrain, map.roads, [], ways).frontDoors, groundAt = (x: number, z: number) => terrain.heightAt(x, z);
-    const anyWall = doors.map((door) => ({ ...door, wallTop: undefined })), count = (own: typeof doors) => ways.filter((way) => garageDoorPlaces([way], own, groundAt).length).length;
+    // Only the doors round about are tried for each driveway: every door for every driveway takes too long.
+    const beside = (own: typeof doors, x: number, z: number) => own.filter((d) => Math.hypot(d.x - x, d.z - z) < 60);
+    const anyWall = doors.map((door) => ({ ...door, wallTop: undefined })), count = (own: typeof doors) => ways.filter((way) => garageDoorPlaces([way], beside(own, way.x0, way.z0), groundAt).length).length;
     expect(count(anyWall)).toBeGreaterThan(60);
     expect(count(doors)).toBeGreaterThanOrEqual(count(anyWall) - 2);
     for (const g of garageDoorPlaces(ways, doors, groundAt)) {
       const at = { x: g.x, z: g.z, nx: Math.sin(g.heading), nz: Math.cos(g.heading) };
       expect(garageCovers(g, at)).toBe(true);
-      const tops = doors.flatMap((d) => d.wallTop?.(g.x, g.z) ?? []);
+      const tops = beside(doors, g.x, g.z).flatMap((d) => d.wallTop?.(g.x, g.z) ?? []);
       for (const top of tops) expect(g.top).toBeLessThanOrEqual(top + 1e-6);
     }
   });
