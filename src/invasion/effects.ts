@@ -13,6 +13,8 @@ const BITS = {
   husk: { size: 0.045, tall: 0.35, wide: 1.3, colours: colours('#d8a044', '#a3a044', '#ffe9b0') },
   straw: { size: 0.022, tall: 5, wide: 1, colours: colours('#f2c14a', '#ffe08a', '#d99a2b'), float: true },
   leaf: { size: 0.05, tall: 0.22, wide: 2.2, colours: colours('#6fae3a', '#9cc850', '#4c8f34'), float: true },
+  soup: { size: 0.075, tall: 1, wide: 1, colours: colours('#ee7a22', '#f79a3c', '#d9591a') },
+  veg: { size: 0.05, tall: 0.6, wide: 1.2, colours: colours('#ff9a24', '#6fae3a', '#8a2a14') },
   star: { size: 0.09, tall: 1, wide: 1, colours: colours('#ffd34d', '#fff0b0') },
 } satisfies Record<string, Bit>;
 export type BitKind = keyof typeof BITS;
@@ -34,8 +36,9 @@ export class FightEffects {
   private readonly stars: { sprite: THREE.Sprite; age: number; size: number }[] = [];
   private readonly rings: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; age: number; x: number; z: number; size: number }[] = [];
   private readonly lanes: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; owner: number }[] = [];
-  private readonly trail: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  private path: { tip: THREE.Vector3; mid: THREE.Vector3; time: number }[] = [];
+  /** Behind the ladle, and behind the flying lid. */
+  readonly swoosh = new Swoosh([1, 0.66, 0.24], [0.9, 0.2, 0.03]);
+  readonly whirl = new Swoosh([0.42, 0.58, 0.72], [0.2, 0.32, 0.45], 0.16);
   private time = 0;
   private readonly matrix = new THREE.Matrix4();
   private readonly turn = new THREE.Quaternion();
@@ -74,14 +77,7 @@ export class FightEffects {
       mesh.frustumCulled = mesh.visible = false;
       this.lanes.push({ mesh, owner: 0 });
     }
-    const ribbon = new THREE.BufferGeometry();
-    ribbon.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL * 6), 3));
-    ribbon.setAttribute('color', new THREE.BufferAttribute(new Float32Array(TRAIL * 8), 4));
-    ribbon.setIndex(strip(TRAIL));
-    this.trail = new THREE.Mesh(ribbon, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
-    this.trail.frustumCulled = false;
-    this.trail.renderOrder = 4;
-    this.group.add(this.bits, this.puffs.mesh, this.trail, ...this.stars.map((s) => s.sprite), ...this.rings.map((r) => r.mesh), ...this.lanes.map((l) => l.mesh));
+    this.group.add(this.bits, this.puffs.mesh, this.swoosh.mesh, this.whirl.mesh, ...this.stars.map((s) => s.sprite), ...this.rings.map((r) => r.mesh), ...this.lanes.map((l) => l.mesh));
     this.group.traverse((o) => { o.raycast = () => {}; });
   }
 
@@ -135,9 +131,6 @@ export class FightEffects {
     p.needsUpdate = true;
   }
 
-  /** Where the ladle is this instant, while it's swinging: its end, and part way down. */
-  swoosh(tip: THREE.Vector3, mid: THREE.Vector3, time: number): void { this.path.unshift({ tip: tip.clone(), mid: mid.clone(), time }); }
-
   update(dt: number, time: number): void {
     this.time = time;
     this.puffs.update(dt);
@@ -164,7 +157,8 @@ export class FightEffects {
       p.needsUpdate = true;
       r.mesh.material.opacity = 0.75 * (1 - u) ** 1.2;
     }
-    this.drawTrail();
+    this.swoosh.draw(time);
+    this.whirl.draw(time);
   }
 
   private moveBits(dt: number): void {
@@ -186,32 +180,57 @@ export class FightEffects {
     this.bits.instanceMatrix.needsUpdate = this.bits.instanceColor!.needsUpdate = true;
   }
 
-  private drawTrail(): void {
-    this.path = this.path.filter((p) => this.time - p.time < LINGERS);
-    const path = this.path, n = path.length - 1;
-    this.trail.visible = n >= 2;
-    if (n < 2) return;
-    const p = this.trail.geometry.getAttribute('position'), c = this.trail.geometry.getAttribute('color'), tip = this.at, mid = this.size;
-    for (let i = 0; i < TRAIL; i++) {
-      const f = (i / (TRAIL - 1)) * (n - 0.001), j = Math.floor(f), k = f - j, near = (o: number) => path[clamp(j + o, 0, n)];
-      curve(near(-1).tip, near(0).tip, near(1).tip, near(2).tip, k, tip);
-      curve(near(-1).mid, near(0).mid, near(1).mid, near(2).mid, k, mid);
-      const left = 1 - (this.time - (path[j].time + (path[j + 1].time - path[j].time) * k)) / LINGERS, v = clamp(left) * clamp((TRAIL - 1 - i) / 8);
-      mid.lerp(tip, 0.7 * (1 - v));
-      p.setXYZ(i * 2, tip.x, tip.y, tip.z); p.setXYZ(i * 2 + 1, mid.x, mid.y, mid.z);
-      c.setXYZW(i * 2, 1, 0.66, 0.24, v ** 0.6); c.setXYZW(i * 2 + 1, 0.9, 0.2, 0.03, v * 0.35);
-    }
-    p.needsUpdate = c.needsUpdate = true;
-  }
-
   clear(): void {
-    this.flying.length = this.path.length = 0;
+    this.flying.length = 0;
+    this.swoosh.clear();
+    this.whirl.clear();
     for (const s of this.stars) s.age = 9;
     for (const r of this.rings) r.age = 9;
     for (const l of this.lanes) { l.owner = 0; l.mesh.visible = false; }
     this.puffs.clear();
     this.update(0, this.time);
   }
+}
+
+/** A ribbon of light behind something swung or thrown, from `edge` coloured at its far side to `inner`. */
+class Swoosh {
+  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private path: { tip: THREE.Vector3; mid: THREE.Vector3; time: number }[] = [];
+  private readonly tip = new THREE.Vector3();
+  private readonly mid = new THREE.Vector3();
+
+  constructor(private readonly edge: [number, number, number], private readonly inner: [number, number, number], private readonly lingers = LINGERS) {
+    const ribbon = new THREE.BufferGeometry();
+    ribbon.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL * 6), 3));
+    ribbon.setAttribute('color', new THREE.BufferAttribute(new Float32Array(TRAIL * 8), 4));
+    ribbon.setIndex(strip(TRAIL));
+    this.mesh = new THREE.Mesh(ribbon, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+    this.mesh.frustumCulled = this.mesh.visible = false;
+    this.mesh.renderOrder = 4;
+  }
+
+  /** Where it is this instant: its end, and part way down. */
+  add(tip: THREE.Vector3, mid: THREE.Vector3, time: number): void { this.path.unshift({ tip: tip.clone(), mid: mid.clone(), time }); }
+
+  draw(time: number): void {
+    this.path = this.path.filter((p) => time - p.time < this.lingers);
+    const path = this.path, n = path.length - 1;
+    this.mesh.visible = n >= 2;
+    if (n < 2) return;
+    const p = this.mesh.geometry.getAttribute('position'), c = this.mesh.geometry.getAttribute('color'), { tip, mid, edge, inner } = this;
+    for (let i = 0; i < TRAIL; i++) {
+      const f = (i / (TRAIL - 1)) * (n - 0.001), j = Math.floor(f), k = f - j, near = (o: number) => path[clamp(j + o, 0, n)];
+      curve(near(-1).tip, near(0).tip, near(1).tip, near(2).tip, k, tip);
+      curve(near(-1).mid, near(0).mid, near(1).mid, near(2).mid, k, mid);
+      const left = 1 - (time - (path[j].time + (path[j + 1].time - path[j].time) * k)) / this.lingers, v = clamp(left) * clamp((TRAIL - 1 - i) / 8);
+      mid.lerp(tip, 0.7 * (1 - v));
+      p.setXYZ(i * 2, tip.x, tip.y, tip.z); p.setXYZ(i * 2 + 1, mid.x, mid.y, mid.z);
+      c.setXYZW(i * 2, ...edge, v ** 0.6); c.setXYZW(i * 2 + 1, ...inner, v * 0.35);
+    }
+    p.needsUpdate = c.needsUpdate = true;
+  }
+
+  clear(): void { this.path.length = 0; this.mesh.visible = false; }
 }
 
 /** The triangles of a strip `pairs` pairs of corners long. */

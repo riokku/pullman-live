@@ -49,6 +49,14 @@ export class FightSound {
     for (let i = 0; i < 9; i++) this.noise(0.018, 3600 + Math.random() * 2600, 3000, 0.13, 5, 0.05 + i * 0.026 + Math.random() * 0.03);
     if (chain > 1) this.tone('triangle', SCALE[Math.min(chain - 2, SCALE.length - 1)], null, 0.3, 0.26, 0.03);
   }
+  /** The lid: away with a whirr, a ding that climbs with each one it hits, and a clap as it's caught. */
+  throwLid(): void { this.noise(0.3, 900, 2600, 0.26, 3); this.tone('sine', 620, 1100, 0.22, 0.1); }
+  ding(count: number): void { const hz = SCALE[Math.min(count, SCALE.length - 1)] * 2; this.tone('sine', hz, null, 0.5, 0.2); this.tone('sine', hz * 2.76, null, 0.22, 0.07); this.noise(0.03, 5200, 3000, 0.2, 1); }
+  caught(): void { this.tone('sine', 900, 860, 0.14, 0.16); this.noise(0.04, 1800, 900, 0.25, 1); }
+  /** The soup: a slosh, a splat, and feet going out from under someone. */
+  slosh(): void { this.noise(0.2, 400, 1100, 0.32, 1.6); }
+  splat(): void { this.noise(0.22, 900, 180, 0.6, 0.8); this.tone('sine', 240, 80, 0.2, 0.4); for (let i = 0; i < 4; i++) this.tone('sine', 300 + Math.random() * 300, 700 + Math.random() * 300, 0.05, 0.09, 0.1 + i * 0.05); }
+  skid(): void { this.tone('sine', 1150, 520, 0.42, 0.13); }
   windup(): void { this.tone('sawtooth', 90, 330, 0.8, 0.055); this.tone('sine', 170, 520, 0.8, 0.09); }
   roll(): void { this.noise(0.6, 260, 420, 0.3, 1.2); }
   thud(): void { this.tone('sine', 130, 55, 0.16, 0.35); }

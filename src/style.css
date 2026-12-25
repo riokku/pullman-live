@@ -729,7 +729,7 @@ body:has(.card:not([hidden])) .time-control { display: none; }
 /* While driving, the map's own buttons and cards step aside (the data credits stay). */
 body.driving > :not(canvas, .drive-panel, .drive-pad, .drive-dial, .speech-bubble, .loading, .credits, script) { display: none !important; }
 /* The fight being tried out (docs/combat-plan.md): a board of hearts, a banner, comic words, and a thumbstick with big buttons on touch screens. */
-body.fighting > :not(canvas, .fight-board, .fight-pad, .fight-words, .fight-warnings, .fight-banner, .loading, .credits, script) { display: none !important; }
+body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-pad, .fight-words, .fight-warnings, .fight-banner, .loading, .credits, script) { display: none !important; }
 .fight-board {
   position: fixed; top: max(12px, env(safe-area-inset-top)); left: 12px; display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 20px);
   padding: 9px 34px 12px; color: var(--cream); filter: drop-shadow(0 6px 9px rgb(4 10 18 / 0.5));
@@ -769,8 +769,17 @@ body.fighting > :not(canvas, .fight-board, .fight-pad, .fight-words, .fight-warn
 .fight-warnings .is-on { display: block; animation: fight-warn 0.28s infinite alternate; }
 .fight-warnings .is-rolling { --fill: #ff4a26; }
 @keyframes fight-warn { from { scale: 0.85; } to { scale: 1.2; } }
+.fight-moves { position: fixed; right: 22px; bottom: 44px; display: flex; gap: 14px; pointer-events: none; }
+.fight-moves[hidden] { display: none; }
+.fight-moves div { position: relative; width: 72px; height: 72px; border-radius: 50%; border: 4px solid #5a250c; background: radial-gradient(circle at 38% 28%, #a9683a, #6b3516 68%, #4a2009); box-shadow: 0 4px 0 #35150a, 0 8px 12px rgb(4 10 18 / 0.45); }
+.fight-moves svg { position: absolute; inset: 6px; width: calc(100% - 12px); }
+.fight-moves div::after, .fight-pad [style*='--ready']::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(transparent calc(var(--ready, 1) * 360deg), rgb(22 9 3 / 0.68) 0); }
+.fight-moves .is-ready { animation: fight-ready 0.35s cubic-bezier(0.2, 1.7, 0.4, 1); }
+@keyframes fight-ready { from { scale: 1.22; filter: brightness(1.7); } }
+.fight-moves kbd { position: absolute; right: -7px; bottom: -7px; z-index: 1; min-width: 27px; padding: 3px 0; border-radius: 8px; background: #fff3d6; color: #4a1f0b; border: 2px solid #5a250c; font: 800 16px/1 var(--title-font); text-align: center; }
 .fight-pad, .fight-pad[hidden] { display: none; }
 @media (pointer: coarse) {
+  .fight-moves { display: none; }
   .fight-pad:not([hidden]) { display: block; }
   .fight-stick { position: fixed; left: 26px; bottom: calc(58px + env(safe-area-inset-bottom)); width: 124px; height: 124px; border-radius: 50%; border: 4px solid rgb(255 233 189 / 0.55); background: rgb(40 18 6 / 0.28); pointer-events: none; opacity: 0.6; }
   .fight-stick.is-held { opacity: 1; }
@@ -782,6 +791,9 @@ body.fighting > :not(canvas, .fight-board, .fight-pad, .fight-words, .fight-warn
   }
   .fight-pad [data-move='dash'] { right: 120px; bottom: calc(118px + env(safe-area-inset-bottom)); width: 84px; height: 84px; font-size: 20px; background: radial-gradient(circle at 38% 28%, #58b9bd, #1d747d 64%, #0f4a52); border-color: #0b3339; box-shadow: 0 5px 0 #082b30, 0 9px 14px rgb(4 10 18 / 0.45); }
   .fight-pad [data-move='jump'] { right: 24px; bottom: calc(182px + env(safe-area-inset-bottom)); width: 84px; height: 84px; font-size: 20px; background: radial-gradient(circle at 38% 28%, #f6c552, #b97c14 64%, #75480a); border-color: #57350a; box-shadow: 0 5px 0 #432806, 0 9px 14px rgb(4 10 18 / 0.45); }
+  .fight-pad [data-move='special'], .fight-pad [data-move='area'] { width: 66px; height: 66px; font-size: 17px; border-width: 3px; background: radial-gradient(circle at 38% 28%, #a9683a, #6b3516 66%, #4a2009); box-shadow: 0 4px 0 #35150a, 0 8px 12px rgb(4 10 18 / 0.45); }
+  .fight-pad [data-move='special'] { right: 122px; bottom: calc(214px + env(safe-area-inset-bottom)); }
+  .fight-pad [data-move='area'] { right: 138px; bottom: calc(42px + env(safe-area-inset-bottom)); }
   .fight-pad button.is-down { translate: 0 4px; filter: brightness(1.2); }
 }
 @media (max-width: 640px), (max-height: 480px) {
@@ -795,7 +807,7 @@ body.fighting > :not(canvas, .fight-board, .fight-pad, .fight-words, .fight-warn
   .fight-words b { font-size: 24px; }
   .fight-words .big { font-size: 34px; }
 }
-@media (prefers-reduced-motion: reduce) { .fight-words b { animation-name: fight-word-still; } .fight-banner.is-new strong, .fight-board.is-hurt .fight-hearts { animation: none; } @keyframes fight-word-still { 90% { opacity: 1; } 100% { opacity: 0; } } }
+@media (prefers-reduced-motion: reduce) { .fight-moves .is-ready { animation: none; } .fight-words b { animation-name: fight-word-still; } .fight-banner.is-new strong, .fight-board.is-hurt .fight-hearts { animation: none; } @keyframes fight-word-still { 90% { opacity: 1; } 100% { opacity: 0; } } }
 /* What passengers and people out walking say, in a bubble over them (see `speechBubble.ts`). */
 .speech-bubble {
   position: fixed; left: 0; top: 0; translate: -50% calc(-100% - 12px); z-index: 5; pointer-events: none;

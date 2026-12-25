@@ -3,6 +3,7 @@ import type { MapControls } from 'three/addons/controls/MapControls.js';
 import { seededRandom } from '../random';
 import { Backdrop } from './backdrop';
 import { buildBales } from './bales';
+import { buildLid, SoupPicture } from './cookGear';
 import { FightEffects, type Ground } from './effects';
 import { buildFestival, type Festival } from './festival';
 import { type Arena, Fight, type FightEvent, type Foe, HEARTS, MOST_ON_PHONES, ROLL_LENGTH, ROLY, RUN_SPEED, SWINGS, type Walls, WAVES, type Wish } from './fight';
@@ -27,8 +28,8 @@ const SLOW_FOR = 0.55;
 
 /** Frames slower than this (seconds) aren't smooth enough, and how far sharpness may drop to help. */
 const SLOW_FRAME = 1 / 45, LEAST_SHARP = 0.6;
-/** The first wave waits this long at most for the town to arrive (seconds). */
-const LONGEST_WAIT = 12;
+/** The first wave waits this long at most for the town to arrive, and this long at least while you read the controls (seconds). */
+const LONGEST_WAIT = 12, READING = 4;
 /** Nothing further than this from the middle of the street is drawn (metres): it's painted on a backdrop there, seen from this high up, with so many dots along each side. */
 const NEARBY = 75, EYE = 4, DOTS = 2048, DOTS_ON_PHONES = 1024;
 
@@ -59,6 +60,10 @@ export class FightMode {
   /** Rolys waiting to be used again. */
   private readonly spare: Body[] = [];
   private readonly towel: THREE.Mesh;
+  private readonly lid: THREE.Mesh;
+  private readonly lidShade: THREE.Mesh;
+  private readonly soup: SoupPicture;
+  private readonly moves: HTMLElement;
   private readonly daze: THREE.InstancedMesh;
   private readonly festival: Festival;
   private readonly shadeShape = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -96,10 +101,13 @@ export class FightMode {
     this.effects = new FightEffects(place.ground, this.random);
     this.cook = this.body('cook');
     this.towel = buildTowel();
+    this.lid = buildLid(cast.get('cook')!);
+    this.lidShade = new THREE.Mesh(this.shadeShape, this.shadePaint);
+    this.soup = new SoupPicture(place.ground);
     this.daze = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.075), new THREE.MeshBasicMaterial({ color: '#ffd34d' }), 48);
     this.daze.frustumCulled = false;
     this.festival = buildFestival(arena, place.ground, place.phone);
-    this.group.add(this.backdrop.group, this.festival.group, this.towel, this.daze, this.effects.group, buildBales(arena, place.ground, seededRandom(5)));
+    this.group.add(this.backdrop.group, this.festival.group, this.towel, this.lid, this.lidShade, this.soup.group, this.daze, this.effects.group, buildBales(arena, place.ground, seededRandom(5)));
     this.controls = new FightControls(place.canvas, () => this.active);
     this.controls.onTurn = (round, down) => this.view.turn(round, down);
     this.controls.onZoom = (times) => this.view.zoom(times);
@@ -126,7 +134,12 @@ export class FightMode {
     this.warnings.className = 'fight-warnings';
     this.warnings.setAttribute('aria-hidden', 'true');
     this.warnings.innerHTML = '<i></i>'.repeat(Math.max(...WAVES.map((w) => w.attackers)));
-    document.body.append(this.board, this.words, this.warnings, this.banner);
+    this.moves = document.createElement('div');
+    this.moves.className = 'fight-moves';
+    this.moves.setAttribute('aria-hidden', 'true');
+    this.moves.hidden = true;
+    this.moves.innerHTML = `<div data-move="special">${LID_PICTURE}<kbd>R</kbd></div><div data-move="area">${SOUP_PICTURE}<kbd>F</kbd></div>`;
+    document.body.append(this.board, this.moves, this.words, this.warnings, this.banner);
   }
 
   /** Downloads the characters and gets a fight ready. */
@@ -150,7 +163,7 @@ export class FightMode {
     controls.enabled = controls.autoRotate = false;
     scene.add(this.group);
     document.body.classList.add('fighting');
-    this.board.hidden = this.controls.pad.hidden = false;
+    this.board.hidden = this.controls.pad.hidden = this.moves.hidden = false;
     this.again();
   }
 
@@ -159,13 +172,14 @@ export class FightMode {
     this.fight = new Fight(this.arena, (x, z, r) => this.place.walls(x, z, r) ?? this.poles(x, z, r), this.random, this.place.phone ? MOST_ON_PHONES : Infinity);
     for (const id of [...this.bodies.keys()]) this.putAway(id);
     this.effects.clear();
+    this.soup.clear();
     this.controls.release();
     this.still = this.slow = this.shake = this.bow = 0;
     this.zoom = 1;
     this.lead.set(0, 0, 0);
     this.view.behind(this.fight.hero.heading);
     this.sway.at.set(0, 0, 0);
-    this.say('Main Street', this.place.phone ? 'Left thumb to run, right thumb to look round\nBonk · Jump · Dash' : 'W A S D to run · click to bonk · Space to jump · Shift to dash\nHold the right mouse button to look round · scroll to zoom', 5);
+    this.say('Main Street', this.place.phone ? 'Left thumb to run, right thumb to look round\nBonk · Jump · Dash · Lid · Soup' : 'W A S D to run · click to bonk · Space to jump · Shift to dash\nR to throw your lid · F to spill the soup\nHold the right mouse button to look round · scroll to zoom', Infinity);
     this.showBoard();
     this.draw(0);
     this.aimCamera(Infinity);
@@ -189,7 +203,7 @@ export class FightMode {
     const { camera, controls, scene } = this.place;
     scene.remove(this.group);
     document.body.classList.remove('fighting');
-    this.board.hidden = this.controls.pad.hidden = this.banner.hidden = true;
+    this.board.hidden = this.controls.pad.hidden = this.moves.hidden = this.banner.hidden = true;
     this.words.replaceChildren();
     for (const mark of this.warnings.children) mark.className = '';
     this.controls.release();
@@ -214,7 +228,7 @@ export class FightMode {
     // Painted straight away, and again once the last of the town has arrived.
     if (++this.frames === 2 || (this.frames > 2 && !this.painted && this.place.settled())) this.paintBackdrop();
     // The first wave waits for that, but not for ever on a poor connection.
-    this.fight.waiting = !this.painted && (this.waited += real) < LONGEST_WAIT;
+    this.fight.waiting = (this.waited += real) < (this.painted ? READING : LONGEST_WAIT);
     // A blow holds everything still for a moment; the last one of a wave plays out slowly.
     let dt = real;
     if (this.still > 0) { this.still -= real; dt = real * 0.04; } else if (this.slow > 0) { this.slow -= real; dt = real * mix(1, 0.28, smooth(0, 0.2, this.slow)); }
@@ -225,6 +239,7 @@ export class FightMode {
       this.fight.step(step, wish);
       for (const event of this.fight.events) this.happen(event);
       this.moveCook(step);
+      this.flyLid(step);
     }
     if (!this.active) return;
     this.draw(dt);
@@ -282,7 +297,7 @@ export class FightMode {
     const held = this.controls.read(real), yaw = this.view.facing, mouse = this.controls.mouse;
     // Up the screen is the way the camera looks.
     const moveX = -Math.sin(yaw) * held.y - Math.cos(yaw) * held.x, moveZ = -Math.cos(yaw) * held.y + Math.sin(yaw) * held.x;
-    return { moveX, moveZ, aim: mouse && !this.place.phone ? this.pointedAt(mouse.x, mouse.y) : null, attack: held.attack, dash: held.dash, jump: held.jump };
+    return { moveX, moveZ, aim: mouse && !this.place.phone ? this.pointedAt(mouse.x, mouse.y) : null, attack: held.attack, dash: held.dash, jump: held.jump, special: held.special, area: held.area };
   }
 
   private pointedAt(x: number, y: number): { x: number; z: number } | null {
@@ -339,6 +354,26 @@ export class FightMode {
         break;
       }
       case 'land': effects.dust(e.x, e.z, 0.7, 6); sound.thud(); break;
+      case 'throw': sound.throwLid(); break;
+      case 'ricochet':
+        sound.ding(e.count);
+        effects.star(e.x, ground(e.x, e.z) + 0.95, e.z, 0.9);
+        if (e.count > 2) this.word(`${e.count} dings!`, e.x, 2.5, e.z, e.count > 4 ? 'big' : '');
+        break;
+      case 'caught': sound.caught(); this.cook.rig.flash.value = 0.25; break;
+      case 'pour': sound.slosh(); this.soup.throw(this.a.set(0, 0.16, 0.9).applyMatrix4(this.cook.rig.bone.tool.matrixWorld), e.x, e.z); break;
+      case 'splat': {
+        const y = ground(e.x, e.z) + 0.15;
+        sound.splat();
+        this.soup.splat(e.x, e.z);
+        effects.spray('soup', e.x, y, e.z, this.place.phone ? 26 : 46, 6.5);
+        effects.spray('veg', e.x, y, e.z, 14, 5.5);
+        effects.dust(e.x, e.z, 1.2, 9, '#fff4e2');
+        this.shake = Math.max(this.shake, 0.4);
+        this.word('Splosh!', e.x, 1.7, e.z, 'big');
+        break;
+      }
+      case 'skid': sound.skid(); effects.spray('soup', e.foe.x, ground(e.foe.x, e.foe.z) + 0.15, e.foe.z, 6, 3); if (e.foe.id % 2) this.word('Wheee!', e.foe.x, 2, e.foe.z, 'small'); break;
       case 'windup': sound.windup(); break;
       case 'roll': sound.roll(); effects.dust(e.foe.x, e.foe.z, 0.9, 9); break;
       case 'hurt':
@@ -353,7 +388,7 @@ export class FightMode {
         this.board.classList.add('is-hurt');
         break;
       case 'down': sound.down(); this.say('Sat down!', 'A neighbour’s on the way to help you up', 2.6); break;
-      case 'up': for (const id of [...this.bodies.keys()]) this.putAway(id); this.effects.clear(); this.say('Up you get!', 'Same again, and this time bonk them first', 2); break;
+      case 'up': for (const id of [...this.bodies.keys()]) this.putAway(id); this.effects.clear(); this.soup.clear(); this.say('Up you get!', 'Same again, and this time bonk them first', 2); break;
       case 'wave': sound.wave(); this.say(`Wave ${e.number} of ${WAVES.length}`, ['Here they come, over the bales!', 'They’ve brought friends', 'That’s a lot of lentils'][e.number - 1] ?? '', 2); break;
       case 'cleared': this.slow = SLOW_FOR; this.still = STILL.last; if (e.number < WAVES.length) { sound.cleared(); this.say('Street cleared!', 'Catch your breath', 2); } break;
       case 'won': sound.won(); this.sayWon(); break;
@@ -411,7 +446,7 @@ export class FightMode {
     this.bow = this.fight.won ? Math.min(1, this.bow + dt * 2.2) : 0;
     const round = Math.atan2(Math.sin(this.view.facing + Math.PI - h.heading), Math.cos(this.view.facing + Math.PI - h.heading));
     rig.group.rotation.y = h.heading + spin + round * smooth(0, 1, this.bow);
-    rig.pose({ ...this.cook.pose, ...this.swaying(dt) });
+    rig.pose({ ...this.cook.pose, ...this.swaying(dt), ...(this.fight.lid.state === 'held' ? {} : { 'shield.size': [0.01, 0.01, 0.01] }) });
     rig.group.updateMatrixWorld(true);
     // Whatever the knees do, the lower foot (or the seat of the trousers) is on the ground.
     let low = Infinity;
@@ -422,8 +457,20 @@ export class FightMode {
     rig.group.updateMatrixWorld(true);
     if (h.act === 'swing' && h.t > SWINGS[h.swing].lands * 0.6 && h.t < SWINGS[h.swing].until + 0.05) {
       const tool = rig.bone.tool.matrixWorld;
-      this.effects.swoosh(this.a.set(0, 0.27, 0.95).applyMatrix4(tool), this.b.set(0, 0.16, 0.45).applyMatrix4(tool), this.time);
+      this.effects.swoosh.add(this.a.set(0, 0.27, 0.95).applyMatrix4(tool), this.b.set(0, 0.16, 0.45).applyMatrix4(tool), this.time);
     }
+  }
+
+  /** The lid on its way there and back, spinning flat and a little wobbly. */
+  private flyLid(dt: number): void {
+    const { lid } = this.fight, out = lid.state !== 'held';
+    this.lid.visible = this.lidShade.visible = out;
+    if (!out) return;
+    const y = this.place.ground(lid.x, lid.z) + 0.95, speed = Math.hypot(lid.vx, lid.vz) || 1, nx = lid.vz / speed, nz = -lid.vx / speed;
+    this.lid.position.set(lid.x, y, lid.z);
+    this.lid.rotation.set(0.16 * Math.sin(this.time * 17), this.time * 32, 0.16 * Math.cos(this.time * 17), 'XZY');
+    this.shadow(this.lidShade, lid.x, lid.z, 0.7, 0.9);
+    if (dt > 0) this.effects.whirl.add(this.a.set(lid.x + nx * 0.2, y, lid.z + nz * 0.2), this.b.set(lid.x - nx * 0.2, y, lid.z - nz * 0.2), this.time);
   }
 
   /** Hair, apron and backpack trail behind the body on little springs. */
@@ -446,7 +493,9 @@ export class FightMode {
 
   private draw(dt: number): void {
     const { fight, effects, time } = this, h = fight.hero, ground = this.place.ground;
-    if (dt === 0) this.moveCook(0);
+    if (dt === 0) { this.moveCook(0); this.flyLid(0); }
+    this.soup.update(dt, fight.puddle?.t ?? null);
+    this.showReady();
     const flash = this.cook.rig.flash;
     flash.value = Math.max(0, flash.value - dt * 9);
     // Blinking while nothing can touch you after a knock.
@@ -535,6 +584,17 @@ export class FightMode {
     if (mute.title !== says) { mute.title = says; mute.setAttribute('aria-label', says); mute.innerHTML = `<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.500h3l4-3.500v12l-4-3.500H3z" fill="currentColor"/>${this.sound.muted ? '<path d="m13 7.500 4.500 5m0-5-4.500 5"/>' : '<path d="M13 7.200q2 2.800 0 5.600M15.500 5q3.600 5 0 10"/>'}</svg>`; }
   }
 
+  /** How ready the lid and the soup are, on their badges and on a phone's buttons. */
+  private showReady(): void {
+    const { ready } = this.fight;
+    this.controls.showReady(ready);
+    for (const badge of this.moves.children as HTMLCollectionOf<HTMLElement>) {
+      const share = ready[badge.dataset.move as keyof typeof ready];
+      badge.style.setProperty('--ready', share.toFixed(2));
+      badge.classList.toggle('is-ready', share >= 1);
+    }
+  }
+
   private bannerTimer = 0;
   private say(title: string, line: string, seconds: number): void {
     clearTimeout(this.bannerTimer);
@@ -569,6 +629,9 @@ export class FightMode {
     this.words.append(word);
   }
 }
+
+const LID_PICTURE = '<svg viewBox="0 0 48 48"><ellipse cx="24" cy="30" rx="19" ry="6.500" fill="#8593a3"/><path d="M5 29c0-9 8.500-15 19-15s19 6 19 15c-6 4-32 4-38 0z" fill="#d3dbe2"/><path d="M9.500 25.500c3-6 8.500-9 14.500-9s11.500 3 14.500 9" fill="none" stroke="#c5202f" stroke-width="3.500"/><circle cx="24" cy="11.500" r="4" fill="#33211c"/></svg>';
+const SOUP_PICTURE = '<svg viewBox="0 0 48 48"><path d="M4 31c0-5 6-4 8-8s6-3 10-5 8 2 12 2 4 5 7 6 4 6 0 8-6 5-12 4-9 3-14 1-11-3-11-8z" fill="#c94a12"/><path d="M8 30c1-4 6-3 8-6s8-4 11-2 6 1 8 4 5 3 3 6-8 4-13 3-8 2-11 0-7-2-6-5z" fill="#f28a2e"/><circle cx="20" cy="28" r="2.600" fill="#ffd35e"/><circle cx="30" cy="30" r="2.200" fill="#6fae3a"/><path d="M19 13c-3-3 2-4 0-8m9 8c-3-3 2-4 0-8" fill="none" stroke="#fff3d6" stroke-width="2.600" stroke-linecap="round"/></svg>';
 
 /** A round, soft-edged dot. */
 function softDot(): THREE.CanvasTexture {

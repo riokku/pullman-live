@@ -51,7 +51,7 @@ function unpack(packed: THREE.BufferGeometry, scale: number): THREE.BufferGeomet
 }
 
 /** The townspeople's finish, with a sky-lit edge so figures stand out from a busy street, shine on glossy parts, and a flash when hit. */
-function finish(flash: { value: number }): THREE.MeshLambertMaterial {
+export function finish(flash: { value: number }): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   peopleFinish(material);
   patchShader(material, 'fighter', (shader) => {
