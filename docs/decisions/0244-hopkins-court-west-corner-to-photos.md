@@ -18,7 +18,7 @@ Five models from two scripts on top of `sel_kit.py`. Two Port of Whitman photos 
 - `spruces`: surveyed trees the photos show to be spruces. They are drawn as spruces and kept on every device; before, some became pines and others were left out of the town's limit on trees.
 - `concreteDrives`: lots whose drives are concrete, where the streets' asphalt isn't laid. Used here and at SEL 2350.
 
-**Estimated:** the north and east walls of all five, the doors under the awnings, exact colours, where each low juniper stands, the west edge of 2345's lot under its trees, and the small young trees' heights.
+**Estimated:** the north and east walls of all five, the doors under the awnings, exact colours, where each low juniper stands, how far the row of spaces on 2345's west side runs under its trees, and the small young trees' heights.
 
 ## Consequences
 
