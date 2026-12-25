@@ -1,35 +1,38 @@
 import * as THREE from 'three';
 
-/** People nearer than this (metres) are drawn closely; further off, with their simple shape. */
-export const CLOSE_UP = 60;
+/** People nearer than this (metres) are drawn as closely as they come... */
+export const CLOSE_UP = 14;
+/** ...and nearer than this, less so; further off, with their simple shape. */
+export const NEARBY = 55;
 
 /** The per-person numbers that go along with where they are (see `walkCycle` and `gestureArms`). */
 const MOVES = ['stride', 'gesture'] as const;
 
-/** One look's people: where they all are, and the two shapes that draw the ones in view. */
-interface Look { everyone: THREE.InstancedMesh; near: THREE.InstancedMesh; far: THREE.InstancedMesh }
+/** One look's people: where they all are, and the three shapes that draw the ones in view. */
+interface Look { everyone: THREE.InstancedMesh; close: THREE.InstancedMesh; near: THREE.InstancedMesh; far: THREE.InstancedMesh }
 
 /**
- * Draws a crowd with close-up shapes for the people near the camera and simple ones for the rest
- * (decision 0191). `everyone` is a mesh per look (some may be missing), kept up to date by whoever
- * moves the people but never drawn itself; `far` is each look's simple shape. Each frame, `update`
- * sorts everybody showing into the near or far mesh of their look, so the hidden ones cost nothing.
+ * Draws a crowd with finer shapes the nearer people are to the camera (decisions 0191 and 0246).
+ * `everyone` is a mesh per look (some may be missing) in its close-up shape, kept up to date by
+ * whoever moves the people but never drawn itself; `near` and `far` are each look's simpler shapes.
+ * Each frame, `update` sorts everybody showing into one of their look's meshes, so the hidden ones
+ * cost nothing.
  */
 export class NearAndFar {
   readonly group = new THREE.Group();
   private readonly looks: Look[] = [];
-  /** Where the camera was when they were last drawn (none yet: everyone's near). */
+  /** Where the camera was when they were last drawn (none yet: nobody's close up). */
   private eye: THREE.Vector3 | null = null;
 
-  constructor(everyone: readonly (THREE.InstancedMesh | undefined)[], far: readonly THREE.BufferGeometry[]) {
+  constructor(everyone: readonly (THREE.InstancedMesh | undefined)[], near: readonly THREE.BufferGeometry[], far: readonly THREE.BufferGeometry[]) {
     far.forEach((shape, k) => {
       const all = everyone[k];
-      if (!all) { shape.dispose(); return; }
-      // The near shape shares the look's own corners, with its own list of people.
+      if (!all) { shape.dispose(); near[k].dispose(); return; }
+      // The close shape shares the look's own corners, with its own list of people.
       const close = new THREE.BufferGeometry();
       for (const [name, attribute] of Object.entries(all.geometry.attributes)) close.setAttribute(name, attribute);
       close.setIndex(all.geometry.index);
-      this.looks.push({ everyone: all, near: this.drawn(close, all), far: this.drawn(shape, all) });
+      this.looks.push({ everyone: all, close: this.drawn(close, all), near: this.drawn(near[k], all), far: this.drawn(shape, all) });
     });
   }
 
@@ -39,6 +42,7 @@ export class NearAndFar {
       if (all.geometry.getAttribute(name)) shape.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(people * 2), 2));
     }
     const mesh = new THREE.InstancedMesh(shape, all.material, people);
+    if (all.instanceColor) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(people * 3), 3);
     mesh.count = 0;
     mesh.visible = false;
     mesh.frustumCulled = false;
@@ -50,22 +54,23 @@ export class NearAndFar {
     return mesh;
   }
 
-  /** Shares everybody showing out between the near and far shapes, once they've all moved. */
+  /** Shares everybody showing out between the shapes, once they've all moved. */
   update(): void {
-    for (const { everyone, near, far } of this.looks) {
-      near.count = far.count = 0;
+    for (const { everyone, close, near, far } of this.looks) {
+      close.count = near.count = far.count = 0;
       const at = everyone.instanceMatrix.array;
       for (let i = 0; i < everyone.instanceMatrix.count; i++) {
         const o = i * 16;
         // Hidden people are shrunk to nothing.
         if (at[o] === 0 && at[o + 1] === 0 && at[o + 2] === 0) continue;
-        const away = this.eye ? Math.hypot(at[o + 12] - this.eye.x, at[o + 13] - this.eye.y, at[o + 14] - this.eye.z) : 0;
-        this.copy(everyone, i, away < CLOSE_UP ? near : far);
+        const away = this.eye ? Math.hypot(at[o + 12] - this.eye.x, at[o + 13] - this.eye.y, at[o + 14] - this.eye.z) : CLOSE_UP;
+        this.copy(everyone, i, away < CLOSE_UP ? close : away < NEARBY ? near : far);
       }
-      for (const mesh of [near, far]) {
+      for (const mesh of [close, near, far]) {
         mesh.visible = mesh.count > 0;
         if (!mesh.visible) continue;
         mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
         for (const name of MOVES) {
           const moves = mesh.geometry.getAttribute(name);
           if (moves) moves.needsUpdate = true;
@@ -78,6 +83,7 @@ export class NearAndFar {
     const slot = to.count++;
     const at = from.instanceMatrix.array, into = to.instanceMatrix.array;
     for (let n = 0; n < 16; n++) into[slot * 16 + n] = at[i * 16 + n];
+    if (from.instanceColor && to.instanceColor) to.instanceColor.setXYZ(slot, from.instanceColor.getX(i), from.instanceColor.getY(i), from.instanceColor.getZ(i));
     for (const name of MOVES) {
       const moves = from.geometry.getAttribute(name);
       if (moves) (to.geometry.getAttribute(name) as THREE.InstancedBufferAttribute).setXY(slot, moves.getX(i), moves.getY(i));

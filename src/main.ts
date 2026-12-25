@@ -91,6 +91,7 @@ import { hollowness, paintHills } from './paintedHills';
 import { SunShadows } from './sunShadows';
 import { buildStreetNames } from './streetNames';
 import { AmbientLife } from './ambient';
+import { loadPeople } from './peopleKit';
 import { clearSpaces, PARKED_LENGTH, PARKED_WIDTH, parkCars, ParkedCars, parkingSpaces } from './parkedCars';
 import { carFinish, loadTrafficLooks } from './trafficCars';
 import { Birds, DETAIL_TIME } from './details';
@@ -492,6 +493,7 @@ async function start(): Promise<void> {
 
   // Things that can wait until the map is showing are added one per frame
   // afterwards, so the first view comes sooner (most of all on phones).
+  const people = loadPeople().catch((err: unknown) => console.error('The townspeople could not load; drawing plain figures', err));
   const afterFirstView: (() => void)[] = [];
   let streetNames: THREE.Mesh | null = null;
   let ambient: AmbientLife | null = null;
@@ -614,8 +616,9 @@ async function start(): Promise<void> {
       fountainGroup.traverse((o) => (o.castShadow &&= QUALITY.sunShadows, o.receiveShadow &&= QUALITY.sunShadows));
       lay(fountainGroup);
     },
-    () => {
+    async () => {
       // Cars and people out and about (just for life; not real data, not clickable).
+      await people;
       ambient = new AmbientLife(map, terrain, isTouchDevice);
       ambient.lightScale = lightScale.value;
       scene.add(ambient.group);

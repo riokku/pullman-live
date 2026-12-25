@@ -2,11 +2,9 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { buildCar, DRIVE_CARS, seatsOf, TRACTOR_SEATS, TRAFFIC_CARS } from '../src/carKit';
 import { CAR_MODELS, flattenCar } from '../src/drive/carModels';
-import { DRIVER, leanOutOf, seatedPerson } from '../src/drive/riders';
-import { peopleSpecs } from '../src/peopleKit';
-
-/** How far a sat-down grown-up reaches above their hips (to the top of their cap), at size 1. */
-const SITTING_HEIGHT = 1.0;
+import { leanOutOf, seatedPerson, SITTING_HEIGHT } from '../src/drive/riders';
+import { CHILD, driverOfYours, townspeople, usePeople } from '../src/peopleKit';
+import { readTownsfolk } from './townsfolk';
 
 const partNames = (root: THREE.Object3D) => {
   const names: string[] = [];
@@ -14,28 +12,35 @@ const partNames = (root: THREE.Object3D) => {
   return names;
 };
 
-describe('the people in the car you drive', () => {
+describe('the people in the car you drive', async () => {
+  usePeople(await readTownsfolk());
+
   it('sits a person down: hips at the origin, knees forward, and the arms apart', () => {
-    const seated = seatedPerson(DRIVER);
+    const seated = seatedPerson(driverOfYours());
     seated.body.computeBoundingBox();
     const box = seated.body.boundingBox!;
     expect(box.max.z).toBeGreaterThan(0.3);
     expect(box.max.y).toBeGreaterThan(0.85);
-    expect(box.max.y).toBeLessThan(SITTING_HEIGHT);
-    expect(box.min.y).toBeGreaterThan(-0.45);
+    expect(box.max.y).toBeLessThanOrEqual(SITTING_HEIGHT + 0.001);
+    expect(box.min.y).toBeGreaterThan(-0.55);
     for (const arm of seated.arms) expect(arm.getAttribute('position').count).toBeGreaterThan(0);
     expect(seated.shoulders[0].x).toBeGreaterThan(0);
     expect(seated.shoulders[1].x).toBeLessThan(0);
   });
 
-  it('lays a skirt or a coat over the lap, not down through the seat', () => {
-    for (const spec of peopleSpecs().filter((s) => s.height > 0.8 && (s.top === 'coat' || s.bottom === 'skirt'))) {
-      const { body } = seatedPerson({ ...spec, height: 1 });
+  it('sits every grown-up under the roof, with any skirt or coat over the lap, not down through the seat', () => {
+    for (const person of townspeople().filter((p) => p.height > CHILD)) {
+      const { body, arms } = seatedPerson(person, 0.7, 0.1);
       const position = body.getAttribute('position');
-      let lowest = 0;
-      // (Behind the knees there's nothing but the seat.)
-      for (let i = 0; i < position.count; i++) if (position.getZ(i) < 0.15) lowest = Math.min(lowest, position.getY(i));
-      expect(lowest).toBeGreaterThan(-0.2);
+      let lowest = 0, highest = 0;
+      for (let i = 0; i < position.count; i++) {
+        highest = Math.max(highest, position.getY(i));
+        // (Behind the knees there's nothing but the seat.)
+        if (position.getZ(i) < 0.12) lowest = Math.min(lowest, position.getY(i));
+      }
+      expect(highest, person.name).toBeLessThanOrEqual(SITTING_HEIGHT + 0.001);
+      expect(lowest, person.name).toBeGreaterThan(-0.26);
+      for (const arm of arms) expect(arm.getIndex()!.count).toBeGreaterThan(30);
     }
   });
 

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildPeople, peopleFinish } from '../peopleKit';
+import { dressed, peopleFinish, townspeople } from '../peopleKit';
 import { RibbonBuilder } from '../ribbons';
 import type { Terrain } from '../terrain';
 import type { BusRoute, RunStop } from './busRun';
@@ -33,7 +33,7 @@ export class BusStopMarks {
     this.beam.renderOrder = 2;
     const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
     peopleFinish(paint);
-    this.people = buildPeople(MOST_WAITING).map((shape) => new THREE.Mesh(shape, paint));
+    this.people = townspeople().slice(0, MOST_WAITING).map((person) => new THREE.Mesh(dressed(person), paint));
     this.group.add(line, this.beam, ...this.people);
   }
 

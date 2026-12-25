@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildPeople, peopleFinish } from '../peopleKit';
+import { dressed, peopleFinish, townspeople } from '../peopleKit';
 import type { Terrain } from '../terrain';
 import type { Spot } from './passengers';
 import { WAITING } from './passengers';
@@ -65,12 +65,11 @@ export class PassengerMarkers {
   /** The arrow's lamplit edge, whose colour says what it points to. */
   private readonly arrowGlow = new THREE.MeshBasicMaterial({ color: PICK_UP });
   private showingDropOff = false;
+  private brought = false;
 
   constructor(private readonly terrain: Terrain) {
     this.group.name = 'passengers';
     const beamGeometry = new THREE.CylinderGeometry(2.4, 2.4, 45, 20, 1, true).translate(0, 22.5, 0);
-    // The storybook people (see `peopleKit.ts`), standing still: each waits as one of them.
-    const looks = buildPeople(WAITING);
     for (let i = 0; i < WAITING; i++) {
       const beam = new THREE.Mesh(beamGeometry, new THREE.MeshBasicMaterial({
         color: PICK_UP, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide,
@@ -79,7 +78,8 @@ export class PassengerMarkers {
       // Each has their own colours; the beam above already marks them out.
       const look = new THREE.MeshLambertMaterial({ vertexColors: true });
       peopleFinish(look);
-      const someone = new THREE.Mesh(looks[i % looks.length], look);
+      // (Who it is comes when they're first shown.)
+      const someone = new THREE.Mesh(undefined, look);
       someone.scale.setScalar(1.3);
       this.beams.push(beam);
       this.people.push(someone);
@@ -98,6 +98,7 @@ export class PassengerMarkers {
    */
   show(waiting: readonly Spot[], dropOff: Spot | null, hurried: ReadonlySet<Spot> = new Set()): void {
     this.showingDropOff = !!dropOff;
+    this.bringPeople();
     const spots = dropOff ? [dropOff] : waiting;
     this.beams.forEach((beam, i) => {
       const spot = spots[i];
@@ -110,6 +111,14 @@ export class PassengerMarkers {
       this.people[i].position.set(spot.x + 2.5, y, spot.z);
     });
     this.arrowGlow.color.copy(dropOff ? DROP_OFF : PICK_UP);
+  }
+
+  /** Has each passenger wait as one of the townspeople (see `peopleKit.ts`), standing still. */
+  private bringPeople(): void {
+    if (this.brought) return;
+    this.brought = true;
+    const looks = townspeople();
+    this.people.forEach((someone, i) => { someone.geometry = dressed(looks[i % looks.length]); });
   }
 
   /**

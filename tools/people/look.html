@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- Looks the townspeople over, as the map draws them: run the site's dev server and open /tools/people/look.html?detail=near&t=0.2&who=nan,pip&turn=0.4 -->
+<meta charset="utf-8"><base href="/"><title>The townspeople</title>
+<style>body{margin:0;background:#cfe0ea}canvas{display:block;width:100vw;height:100vh}</style>
+<canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { buildPeople, gestureArms, loadPeople, peopleFinish, townspeople, driverOfYours, walkCycle } from '/src/peopleKit.ts';
+import { paintByInstance } from '/src/trafficCars.ts';
+import { seatedPerson } from '/src/drive/riders.ts';
+const q = new URLSearchParams(location.search), get = (k, d) => (q.has(k) ? Number(q.get(k)) : d);
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(2);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#cfe0ea'); scene.add(new THREE.HemisphereLight('#c4d6ff', '#a08f5e', 1.7)); const sun = new THREE.DirectionalLight('#ffe3b3', 2.1); sun.position.set(-0.45, 1, 0.55); scene.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#9aa58a' })); floor.position.y = -0.003; scene.add(floor);
+await loadPeople();
+const paint = new THREE.MeshLambertMaterial({ vertexColors: true }); paintByInstance(paint); peopleFinish(paint); walkCycle(paint); gestureArms(paint);
+const all = townspeople(), names = q.get('who')?.split(','), who = names ? names.map((n) => all.findIndex((p) => p.name === n)) : all.map((_, i) => i), cols = get('cols', 12), gap = get('gap', 0.95), rows = Math.ceil(who.length / cols);
+const detail = q.get('detail') ?? 'close', shapes = buildPeople(detail === 'seated' ? 'near' : detail), m = new THREE.Matrix4(), spots = [];
+if (detail === 'seated') { paint.dispose(); const plain = new THREE.MeshLambertMaterial({ vertexColors: true }); peopleFinish(plain); [driverOfYours(), ...who.map((k) => all[k])].forEach((p, i) => { const s = seatedPerson(p, i ? 0.7 : 1.5, i ? 0.1 : 0.3), g = new THREE.Group(); g.add(new THREE.Mesh(s.body, plain)); s.arms.forEach((a, k) => { const x = new THREE.Mesh(a, plain); x.position.copy(s.shoulders[k]); g.add(x); }); g.position.set((i - who.length / 2) * gap, 0.5, 0); g.rotation.y = get('turn', 0.35); scene.add(g); }); }
+else who.forEach((k, i) => {
+  const g = shapes[k], x = (i % cols - (Math.min(cols, who.length) - 1) / 2) * gap, z = -Math.floor(i / cols) * 2.2;
+  g.setAttribute('stride', new THREE.InstancedBufferAttribute(new Float32Array([get('step', 1.2) + (q.has('same') ? 0 : i), get('walk', 1)]), 2)); g.setAttribute('gesture', new THREE.InstancedBufferAttribute(new Float32Array([get('left', 0), get('right', 0)]), 2));
+  const mesh = new THREE.InstancedMesh(g, paint, 1); mesh.frustumCulled = false; mesh.setMatrixAt(0, m.makeRotationY(get('turn', 0.35)).setPosition(x, 0, z)); mesh.setColorAt(0, all[k].garment ?? new THREE.Color('white')); scene.add(mesh); spots.push(g);
+});
+const cam = new THREE.PerspectiveCamera(get('fov', 24), innerWidth / innerHeight, 0.1, 100), wide = (Math.min(cols, who.length) + 0.4) * gap, back = Math.max(wide / 2 / Math.tan(get('fov', 24) * Math.PI / 360) / cam.aspect, get('back', 4.6));
+cam.position.set(0, get('up', 1.2) + (rows - 1) * 1.1, back); cam.lookAt(0, get('at', 0.85) + (rows - 1) * 0.3, 0);
+r.setSize(innerWidth, innerHeight, false); r.render(scene, cam);
+document.title = 'ready'; window.shot = (name) => new Promise((done) => r.domElement.toBlob((b) => fetch('http://localhost:5199/' + name, { method: 'POST', body: b }).then((a) => done(a.status)), 'image/jpeg', 0.9));
+</script>

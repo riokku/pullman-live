@@ -98,7 +98,7 @@ export class GroupLife {
   private readonly gatherings: Gathering[];
   private readonly doing: Doing[];
   private readonly friends: Friend[] = [];
-  /** Where each look's friends are and how they move; drawn by `detail`, near or far. */
+  /** Where each look's friends are and how they move; drawn by `detail`, close up or simply. */
   private readonly meshes: THREE.InstancedMesh[] = [];
   private readonly detail: NearAndFar;
   private readonly discs: THREE.InstancedMesh;
@@ -148,17 +148,15 @@ export class GroupLife {
     gestureArms(this.material);
     shapes.forEach((shape, k) => {
       if (!counts[k]) { shape.dispose(); return; }
-      if (!shape.getAttribute('paint')) shape.setAttribute('paint', new THREE.BufferAttribute(new Float32Array(shape.getAttribute('position').count).fill(1), 1));
-      if (!shape.getAttribute('limb')) shape.setAttribute('limb', new THREE.BufferAttribute(new Float32Array(shape.getAttribute('position').count * 4), 4));
       shape.setAttribute('stride', new THREE.InstancedBufferAttribute(new Float32Array(counts[k] * 2), 2));
       shape.setAttribute('gesture', new THREE.InstancedBufferAttribute(new Float32Array(counts[k] * 2), 2));
       const mesh = new THREE.InstancedMesh(shape, this.material, counts[k]);
       this.meshes[k] = mesh;
     });
-    this.detail = new NearAndFar(this.meshes, buildPeople(undefined, 'far'));
-    this.group.add(this.detail.group);
     const colour = new THREE.Color();
     for (const f of this.friends) this.meshes[f.look].setColorAt(f.slot, colour.set(clothes[Math.floor(this.rand() * clothes.length)]));
+    this.detail = new NearAndFar(this.meshes, buildPeople('near'), buildPeople('far'));
+    this.group.add(this.detail.group);
 
     // The frisbees: a flat disc with a rim, each its own colour.
     // A little bigger than a real one (0.27 m across), like the storybook people's big hands, so it reads from the map.
