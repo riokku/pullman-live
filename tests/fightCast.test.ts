@@ -69,7 +69,7 @@ describe('the fighters', () => {
 
   it('have a pose for every moment of every move, using only their own joints', () => {
     const fight = new Fight(ARENA, () => null, () => 0.5), bones = (name: string) => cast.get(name)!.bones.map((b) => b.name);
-    for (const act of ['free', 'dash', 'swing', 'special', 'area', 'hurt', 'down', 'cheer'] as Hero['act'][]) for (const swing of [0, 1, 2]) for (let t = 0; t < 1.2; t += 0.05) for (const speed of [0, 0.4, 1]) {
+    for (const act of ['free', 'dash', 'swing', 'charge', 'special', 'area', 'hurt', 'down', 'cheer'] as Hero['act'][]) for (const swing of [0, 1, 2, 3]) for (let t = 0; t < 1.2; t += 0.05) for (const speed of [0, 0.4, 1]) {
       for (const air of [{}, { y: 1, vy: 8 }, { y: 1.5, vy: 0 }, { y: 0.3, vy: -9 }, { landed: 0.05 }]) steady(cookPose({ ...fight.hero, act, swing, t, ...air }, 3 + t, t * 9, speed).pose, bones('cook'));
     }
     const foe = { id: 3, x: 1, z: 1, y: 0, vx: 1, vz: 0, heading: 0, side: 1, rolled: 2, lasts: 1, hearts: 2 } as Foe;
@@ -79,7 +79,7 @@ describe('the fighters', () => {
 
   it('have a pose for every moment of the Farmer\'s, Snap\'s and Drift\'s moves too', () => {
     const { hero } = new Fight(ARENA, () => null, () => 0.5), bones = (name: string) => cast.get(name)!.bones.map((b) => b.name);
-    for (const act of ['free', 'dash', 'swing', 'special', 'area', 'hurt', 'down', 'cheer'] as Hero['act'][]) for (const swing of [0, 1, 2]) for (let t = 0; t < 1.2; t += 0.05) for (const speed of [0, 0.4, 1]) {
+    for (const act of ['free', 'dash', 'swing', 'charge', 'special', 'area', 'hurt', 'down', 'cheer'] as Hero['act'][]) for (const swing of [0, 1, 2, 3]) for (let t = 0; t < 1.2; t += 0.05) for (const speed of [0, 0.4, 1]) {
       for (const air of [{}, { y: 1, vy: 8 }, { y: 1.5, vy: 0 }, { y: 0.3, vy: -9 }, { landed: 0.05 }]) steady(farmerPose({ ...hero, act, swing, t, ...air }, 3 + t, t * 9, speed).pose, bones('farmer'));
     }
     for (const id of [1, 2]) for (let t = 0; t < 1.6; t += 0.02) {
@@ -92,6 +92,9 @@ describe('the fighters', () => {
     const { hero } = new Fight(ARENA, () => null, () => 0.5), end = SWINGS[2].until + 0.2;
     expect(cookPose({ ...hero, act: 'swing', swing: 2, t: end }, 0, 0, 0).spin).toBeCloseTo(4 * Math.PI, 5);
     expect(cookPose({ ...hero, act: 'swing', swing: 2, t: 0 }, 0, 0, 0).spin).toBeCloseTo(0, 5);
+    // And four times on the powered one.
+    const { spin } = cookPose({ ...hero, act: 'swing', swing: 3, t: SWINGS[3].next }, 0, 0, 0);
+    expect(spin).toBeCloseTo(8 * Math.PI, 5);
   });
 
   it('stand as they were sculpted until posed', () => {
@@ -125,7 +128,7 @@ describe('the Farmer\'s hammer', () => {
 
   it('is in both hands through every blow', () => {
     const rig = new Rig(cast.get('farmer')!), fist = new THREE.Vector3(...FARMER_JOINTS.tool).sub(new THREE.Vector3(...FARMER_JOINTS.handR)).multiply(new THREE.Vector3(-1, 1, 1));
-    for (const swing of [0, 1, 2]) for (let t = 0; t <= FARMER_SWINGS[swing].until; t += 0.01) {
+    for (const swing of [0, 1, 2, 3]) for (let t = 0; t <= FARMER_SWINGS[swing].until; t += 0.01) {
       posed(rig, { act: 'swing', swing, t });
       const left = rig.bone.handL.localToWorld(fist.clone()), grip = at(rig, 'tool'), pole = at(rig, 'bale').sub(grip).normalize(), off = left.sub(grip);
       expect(off.addScaledVector(pole, -off.dot(pole)).length(), `swing ${swing} at ${t.toFixed(2)}`).toBeLessThan(0.09);
@@ -134,7 +137,7 @@ describe('the Farmer\'s hammer', () => {
 
   it('lands when it says: out in front for the sweeps, on the road for the slam', () => {
     const rig = new Rig(cast.get('farmer')!);
-    for (const swing of [0, 1]) {
+    for (const swing of [0, 1, 3]) {
       posed(rig, { act: 'swing', swing, t: FARMER_SWINGS[swing].lands });
       const bale = at(rig, 'bale');
       expect(bale.z).toBeGreaterThan(1);
@@ -155,7 +158,7 @@ describe('the Farmer\'s hammer', () => {
 
   it('never jumps from one moment to the next', () => {
     const turned = (a: Pose, b: Pose, name: string) => new THREE.Quaternion().setFromEuler(new THREE.Euler(...(a[name] ?? [0, 0, 0]), 'YXZ')).angleTo(new THREE.Quaternion().setFromEuler(new THREE.Euler(...(b[name] ?? [0, 0, 0]), 'YXZ')));
-    for (const swing of [0, 1, 2]) {
+    for (const swing of [0, 1, 2, 3]) {
       let last: Pose | null = null;
       for (let t = 0; t < FARMER_SWINGS[swing].end; t += 1 / 240) {
         const { pose } = farmerPose({ ...hero, act: 'swing', swing, t }, 2, 0, 0);

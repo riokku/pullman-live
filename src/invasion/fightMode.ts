@@ -7,7 +7,7 @@ import { type Bales, buildBales } from './bales';
 import { buildLid, SoupPicture } from './cookGear';
 import { type BitKind, FightEffects, type Ground } from './effects';
 import { buildFestival, type Festival } from './festival';
-import { type Arena, DRIFT, Fight, type FightEvent, type Foe, type FoeKind, FOES, HEARTS, type Hero, type HeroKind, HAY, HEROES, MOST_ON_PHONES, PEA, RINGS, RIPPLE, ROLL_LENGTH, ROLY, SNAP, type Thing, THUMP, type Walls, WAVES, WHIRL, type Wish } from './fight';
+import { type Arena, DRIFT, Fight, type FightEvent, type Foe, type FoeKind, FOES, CHARGE, HEARTS, type Hero, type HeroKind, HAY, HEROES, MOST_ON_PHONES, PEA, POWER, RINGS, RIPPLE, ROLL_LENGTH, ROLY, SNAP, type Thing, THUMP, type Walls, WAVES, WHIRL, type Wish } from './fight';
 import { FightCamera, type Sight } from './fightCamera';
 import { FightControls } from './fightControls';
 import { FightSound } from './fightSound';
@@ -251,7 +251,7 @@ export class FightMode {
     this.moves.innerHTML = `<div data-move="special">${pictures[0]}<kbd>R</kbd></div><div data-move="area">${pictures[1]}<kbd>F</kbd></div>`;
     this.controls.nameMoves(...names);
     this.view.behind(this.fight.hero.heading);
-    this.say('Main Street', this.place.phone ? `Left thumb to run, right thumb to look round\nBonk · Jump · Dash · ${names.join(' · ')}` : `W A S D to run · click to bonk · Space to jump · Shift to dash\n${keys}\nHold the right mouse button to look round · scroll to zoom`, Infinity);
+    this.say('Main Street', this.place.phone ? `Left thumb to run, right thumb to look round\nBonk (hold for a big one)\nJump · Dash · ${names.join(' · ')}` : `W A S D to run · click to bonk, hold for a big one · Space to jump · Shift to dash\n${keys}\nHold the right mouse button to look round · scroll to zoom`, Infinity);
     this.showBoard();
     this.draw(0);
     this.aimCamera(Infinity);
@@ -408,11 +408,28 @@ export class FightMode {
 
   /* what happens */
 
+  /** A powered swing let go. */
+  private powered(): void {
+    const { effects, sound } = this, h = this.fight.hero, spins = h.kind === 'cook', y = this.place.ground(h.x, h.z) + 0.8;
+    sound.power(spins);
+    // (The Farmer's only sweeps in front, so his straw goes that way and there's no ring.)
+    if (spins) effects.ring(h.x, h.z, HEROES.cook.swings[POWER].reach + 0.3);
+    effects.dust(h.x, h.z, 1.4, 14);
+    const ahead = spins ? 0 : 8;
+    effects.spray(spins ? 'petal' : 'straw', h.x + Math.sin(h.heading), y, h.z + Math.cos(h.heading), this.place.phone ? 16 : 34, 5.5, Math.sin(h.heading) * ahead, Math.cos(h.heading) * ahead);
+    this.shake = Math.max(this.shake, 0.6);
+    this.word(spins ? 'Dinner’s served!' : 'Batter up!', h.x, 2.7, h.z, 'big');
+  }
+
   private happen(e: FightEvent): void {
     const { effects, sound, fight } = this, h = fight.hero, ground = this.place.ground;
     switch (e.kind) {
       // (The Farmer's third comes down later: see moveHero.)
-      case 'swing': sound.swish(e.swing === 2); if (e.swing === 2 && h.kind === 'cook') { effects.ring(h.x, h.z, HEROES[h.kind].swings[2].reach + 0.4); effects.dust(h.x, h.z, 1, 8); } break;
+      case 'swing':
+        if (e.swing === POWER) { this.powered(); break; }
+        sound.swish(e.swing === 2); if (e.swing === 2 && h.kind === 'cook') { effects.ring(h.x, h.z, HEROES[h.kind].swings[2].reach + 0.4); effects.dust(h.x, h.z, 1, 8); } break;
+      case 'charge': sound.charge(); break;
+      case 'charged': sound.charged(); this.me.rig.flash.value = 0.55; effects.ring(h.x, h.z, 1.7); effects.star(h.x, ground(h.x, h.z) + 2.5, h.z, 0.9); break;
       case 'dash': sound.dash(); if (h.y === 0) { effects.dust(e.x, e.z, h.kind === 'farmer' ? 1.1 : 0.7, 7); if (h.kind === 'farmer') effects.spray('straw', e.x, ground(e.x, e.z) + 0.7, e.z, 8, 2.5); } break;
       case 'jump': sound.jump(); effects.dust(e.x, e.z, 0.55, 5); break;
       case 'touchdown': if (h.kind === 'farmer') { sound.thud(); effects.dust(e.x, e.z, 1, 10); effects.ring(e.x, e.z, THUMP.r); this.shake = Math.max(this.shake, 0.3); } else { sound.touchdown(); effects.dust(e.x, e.z, 0.6, 7); } break;
@@ -431,7 +448,8 @@ export class FightMode {
         this.still = Math.max(this.still, e.heavy ? STILL.heavy : STILL.light);
         this.shake = Math.max(this.shake, e.returned ? 1 : e.heavy ? 0.6 : 0.16);
         if (e.returned) this.word('Home run!', f.x, 2.4, f.z, 'big');
-        else if (e.heavy) this.word(['Bonk!', 'Clonk!', 'Bop!'][f.id % 3], f.x, 2, f.z);
+        // (A powered swing has a word of its own.)
+        else if (e.heavy && !(h.act === 'swing' && h.swing === POWER)) this.word(['Bonk!', 'Clonk!', 'Bop!'][f.id % 3], f.x, 2, f.z);
         break;
       }
       case 'crash': {
@@ -587,7 +605,7 @@ export class FightMode {
   }
 
   private moveHero(dt: number): void {
-    const { rig } = this.me, farmer = this.kind === 'farmer', h = this.fight.hero, speed = Math.hypot(h.vx, h.vz) / HEROES[h.kind].run;
+    const { rig } = this.me, { effects } = this, farmer = this.kind === 'farmer', h = this.fight.hero, speed = Math.hypot(h.vx, h.vz) / HEROES[h.kind].run;
     this.strides += dt * Math.min(1.2, speed) * 13;
     const { pose, quick, spin, hop: leap = 0 } = this.poseOf(h, speed);
     this.me.pose = blend(this.me.pose, pose, 1 - Math.exp(-dt * quick));
@@ -596,6 +614,12 @@ export class FightMode {
     rig.pose({ ...this.me.pose, ...this.swaying(dt), ...(farmer || this.fight.lid.state === 'held' ? {} : { 'shield.size': [0.01, 0.01, 0.01] }) });
     const hop = h.y > 0 ? h.y : h.act === 'cheer' ? 0.14 * Math.abs(Math.sin(this.time * 6)) : h.act === 'dash' && !farmer ? 0.03 : leap;
     this.stand(this.me, h.x, h.z, h.heading + spin + round * smooth(0, 1, this.bow), hop, h.act === 'down' && h.t > 0.2);
+    if (h.act === 'charge' && dt > 0) {
+      // Dust drawn up round the feet as it fills, then what's swung twinkles until it's let go.
+      if (this.random() < dt * 22) { const a = this.random() * Math.PI * 2; effects.dust(h.x + Math.cos(a) * 0.9, h.z + Math.sin(a) * 0.9, 0.35, 2); }
+      const beat = 0.28, since = h.t - CHARGE.full;
+      if (since > beat && since % beat < dt) { this.a.set(farmer ? 0 : 0.1, farmer ? 0.3 : 0.2, farmer ? 0 : 0.8).applyMatrix4((farmer ? rig.bone.bale : rig.bone.tool).matrixWorld); effects.star(this.a.x, this.a.y, this.a.z, 0.5); }
+    }
     const third = HEROES.farmer.swings[2].lands;
     if (farmer && h.act === 'swing' && h.swing === 2 && h.t >= third && h.t - dt < third) {
       const x = h.x + Math.sin(h.heading) * 1.2, z = h.z + Math.cos(h.heading) * 1.2;

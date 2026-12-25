@@ -34,6 +34,13 @@ export class FightSound {
   rest(): void { void this.ctx?.suspend(); }
 
   swish(big: boolean): void { this.noise(big ? 0.34 : 0.16, 500, big ? 2600 : 2100, big ? 0.3 : 0.2, 1.4); }
+  /** Winding up: a creak that climbs, then a bright ting when it's full. */
+  charge(): void { this.tone('triangle', 110, 330, 0.7, 0.13); this.noise(0.7, 300, 1500, 0.07, 3); }
+  charged(): void { this.tone('sine', 1320, null, 0.35, 0.2); this.tone('sine', 1980, null, 0.45, 0.13, 0.05); }
+  power(spins: boolean): void {
+    this.tone('triangle', 330, 90, 0.35, 0.35);
+    for (let i = 0; i < (spins ? 4 : 1); i++) this.noise(spins ? 0.22 : 0.42, 400, 3000 - i * 300, 0.34, 1.3, i * 0.15);
+  }
   dash(): void { this.noise(0.24, 2600, 500, 0.24, 1); this.tone('sine', 420, 980, 0.16, 0.09); }
   jump(): void { this.tone('sine', 260, 640, 0.17, 0.2); this.noise(0.12, 700, 1900, 0.1, 1.2); }
   touchdown(): void { this.tone('sine', 150, 70, 0.09, 0.2); this.noise(0.06, 700, 300, 0.14, 0.8); }
