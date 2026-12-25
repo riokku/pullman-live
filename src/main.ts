@@ -7,7 +7,7 @@ import { buildBuildings } from './buildings';
 import { loadJson, type MapData, type MapRoad, type TransitData } from './data';
 import { GroundPainter } from './ground';
 import { buildDriveways, type Driveway, drivewayPlaces, drivewayStretches, fromSurvey } from './driveways';
-import { buildYardGround, buildYardPlants, bushesOffPaving, doorTraced, joinRealWalks, plantsOffDriveways, REAL_YARDS, realDriveways, withRealPools, yardTraced } from './realYards';
+import { buildYardGround, buildYardPlants, bushesOffPaving, doorTraced, joinRealWalks, plantsOffDriveways, REAL_YARDS, realDriveways, wallOrDoorAt, withRealPools, yardTraced } from './realYards';
 import { buildPlaygrounds, playgroundPieces, playgroundTest } from './playgrounds';
 import { buildSwimmingPools, poolTest, poolsOf, setPoolSeason } from './swimmingPools';
 import { buildFountains, fountainCircles, fountainsOf, setFountainSeason } from './fountains';
@@ -198,10 +198,11 @@ async function start(): Promise<void> {
   const bulbs = bulbPlaces(map, sides);
   // The driveways traced from photos: the survey's trees and bushes stand beside them.
   const tracedDriveways = realDriveways(REAL_YARDS, map.buildings, map.roads, bulbs);
+  const wallOrDoor = wallOrDoorAt(map.buildings, REAL_YARDS, map.roads);
   plantCircleIslands(treeData.trees, bushData.bushes);
   treesOffStreets(treeData.trees, map, sides, bulbs, plantedIslands());
-  plantsOffDriveways(treeData.trees, tracedDriveways);
-  plantsOffDriveways(bushData.bushes, tracedDriveways, true);
+  plantsOffDriveways(treeData.trees, tracedDriveways, wallOrDoor);
+  plantsOffDriveways(bushData.bushes, tracedDriveways, wallOrDoor, true);
   bushesOffPaving(bushData.bushes, REAL_YARDS);
   bushesOffSpaces(bushData.bushes, map);
   bushesOffBridges(bushData.bushes, map.roads);
@@ -404,7 +405,7 @@ async function start(): Promise<void> {
   bridgeMesh.castShadow = bridgeMesh.receiveShadow = QUALITY.sunShadows;
   const lanterns = buildBridgeLanterns(bridges, lanternGlass(), LANTERN_HEIGHT);
   scene.add(bridgeMesh, lanterns.mesh);
-  const buildings = buildBuildings(map.buildings, terrain, map.roads, map.places);
+  const buildings = buildBuildings(map.buildings, terrain, map.roads, map.places, tracedDriveways);
   scene.add(buildings.mesh);
 
   // Real day and night: the sun follows Pullman's clock, and windows and street lights glow after dark.

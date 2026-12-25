@@ -31,6 +31,8 @@ const FRONT_DOOR_REACH = 0.62 + 0.06;
 const WINDOW_CORNER = 0.8;
 /** Where the ground falls away so far that the door would be taller than this, the wall is left as it is. */
 const TALLEST = 4;
+/** Under low eaves a garage door is shorter, but never shorter than this: then there's none. */
+const SHORTEST = 1.9;
 
 /**
  * Where along a one-storey house's front wall (`length` metres long) a garage door goes, for a
@@ -170,14 +172,15 @@ export function garageDoorPlaces(
     for (const [from, to] of spans) {
       const middle = (from + to) / 2;
       const x = ax + ux * middle, z = az + uz * middle;
-      let bottom = Infinity;
+      let bottom = Infinity, roof = Infinity;
       for (let s = 0; s <= 4; s++) {
         const t = from + ((to - from) * s) / 4;
         bottom = Math.min(bottom, groundAt(ax + ux * t + nx * 0.3, az + uz * t + nz * 0.3));
+        if (home.wallTop) roof = Math.min(roof, home.wallTop(ax + ux * t, az + uz * t) ?? -Infinity);
       }
       bottom -= 0.05;
-      const top = home.floor + GARAGE_DOOR_TOP;
-      if (top - bottom > TALLEST) continue;
+      const top = Math.min(home.floor + GARAGE_DOOR_TOP, roof);
+      if (top - bottom > TALLEST || top - bottom < SHORTEST) continue;
       places.push({ x, z, heading: Math.atan2(nx, nz), width: to - from, bottom, top });
     }
   }

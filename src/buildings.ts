@@ -7,6 +7,7 @@ import { blockLights, blockStyle, buildBlock } from './shopKit';
 import { shortStreetName } from './streetNames';
 import { surveyedFront, surveyedRoof } from './buildingSurvey';
 import { houseSurvey } from './houseSurvey';
+import type { Driveway } from './driveways';
 import { buildSurveyedHouse, surveyedEaves } from './surveyedHouse';
 import { landmarkBuildings } from './landmarks';
 import { BUILDING_COLOURS, ROOF_COLOURS, buildingFamily } from './palette';
@@ -35,7 +36,11 @@ export interface BuildingLayer {
 }
 
 /** A house's front door (see `frontDoor`) and the height of its sill. */
-export interface HouseDoor extends FrontDoor { floor: number }
+export interface HouseDoor extends FrontDoor {
+  floor: number;
+  /** See `HouseMesh.wallTop`. */
+  wallTop?: (x: number, z: number) => number | null;
+}
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -45,7 +50,7 @@ const UP = new THREE.Vector3(0, 1, 0);
  * neighbourhoods are built as storybook houses (see houseKit.ts). All buildings
  * share one mesh; once the landmarks are in, it's drawn a block at a time (see buildingBlocks.ts).
  */
-export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads: readonly MapRoad[] = [], places: readonly MapPlace[] = []): BuildingLayer {
+export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads: readonly MapRoad[] = [], places: readonly MapPlace[] = [], driveways: readonly Driveway[] = []): BuildingLayer {
   const pins = placesInside(buildings, places);
   const shops = new Set(pins.keys());
   const addressStreet = addressFinder(roads);
@@ -54,6 +59,7 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
   const windowless: number[] = [];
   const painted: number[] = [];
   const paintedUv: number[] = [];
+  const garages = driveways.filter((way) => way.garageWall).map(({ x0, z0, width }) => ({ x: x0, z: z0, width: width ?? 0 }));
   const nearestStreet = streetFinder(roads.filter((r) => r.k === 'minor' || r.k === 'major').map((r) => r.p));
   const owners: number[] = [];
   const frontDoors: HouseDoor[] = [];
@@ -153,13 +159,14 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
         ring, plan, base, floor: maxGround + HOUSE_FLOOR, eaves, seed,
         wall: [wall.r, wall.g, wall.b], roof: [roof.r, roof.g, roof.b],
         street, storeys, groundAt: (x, z) => terrain.heightAt(x, z),
+        garages: garages.filter((g) => Math.hypot(g.x - centre[0], g.z - centre[1]) < 40),
       };
       const isHouse = storeys === 1 && isStorybookHouse(building, ring);
       // A house whose real shape is known is built to it (decision 0248).
       const survey = isHouse ? houseSurvey(ring) : null;
       const house = survey?.roofs.length ? buildSurveyedHouse(site, survey, maxGround) : buildHouse(survey?.roof ? { ...site, roof: linear(survey.roof) } : site);
       const door = isHouse ? frontDoor(ring, street) : null;
-      if (door) frontDoors.push({ ...door, floor: maxGround + HOUSE_FLOOR });
+      if (door) frontDoors.push({ ...door, floor: maxGround + HOUSE_FLOOR, ...(house.wallTop && { wallTop: house.wallTop }) });
       if (house.chimney) chimneys.push({ x: house.chimney[0], y: house.chimney[1], z: house.chimney[2] });
       if (house.trim) trims.push(house.trim);
       if (house.railings) railings.push(...house.railings);

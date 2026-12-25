@@ -5,6 +5,7 @@ import {
   longestWall, lower, mainDirection, outsideCorner, Painter, type Point, pointInRing, scale, signedArea, TRIMS, UP, type V3,
 } from './houseKit';
 import type { HouseSurvey, RoofKind, RoofPart } from './houseSurvey';
+import { distanceToSegment } from './lines';
 import { seededRandom } from './random';
 import { roofTileShift } from './roofTiles';
 
@@ -119,6 +120,9 @@ function overEdge(block: Block, u: number, w: number): number {
 /** The underside of a roof's overhang, a little out from the wall, where woodwork on the wall has to stop. */
 const soffit = (block: Block) => block.low - pitch(block) * 0.22 - FASCIA - 0.02;
 
+/** How high things on a wall may go: under the eaves, or up to a gable end's own eaves. */
+const underRoof = (y: number, block: Block) => (y > block.low + 0.3 ? block.low + 0.3 : soffit(block));
+
 /** Whether a roof is a front porch: low, shallow and along the front wall, with the house behind it. */
 function isPorch(part: RoofPart, all: readonly RoofPart[], from: Point, to: Point, floorUp: number): boolean {
   const alongU = Math.abs(to[0] - from[0]) > Math.abs(to[1] - from[1]);
@@ -154,10 +158,12 @@ export function buildSurveyedHouse(site: HouseSite, survey: HouseSurvey, level: 
 
   const front = small ? -1 : frontWall(ring, site.street);
   const frontFrom = front < 0 ? null : local(ring[front]), frontTo = front < 0 ? null : local(ring[(front + 1) % ring.length]);
+  /** Whether a driveway runs up to a garage under this roof, which then has walls: the garage door goes in one. */
+  const hasGarage = (part: RoofPart) => !!site.garages?.some(({ x, z, width }) => Roofs.covers(part as Block, ...local([x, z]), Math.max(1.3, width / 2)));
   const blocks: Block[] = [
     ...survey.roofs.map((part) => ({
       ...part, low: level + part.eaves, dormer: false,
-      open: !survey.closedPorch && !!frontFrom && !!frontTo && isPorch(part, survey.roofs, frontFrom, frontTo, floor - level),
+      open: !survey.closedPorch && !!frontFrom && !!frontTo && isPorch(part, survey.roofs, frontFrom, frontTo, floor - level) && !hasGarage(part),
     })),
     ...survey.dormers.map((part) => ({ ...part, low: level + part.eaves, dormer: true, open: false })),
   ];
@@ -190,6 +196,12 @@ export function buildSurveyedHouse(site: HouseSite, survey: HouseSurvey, level: 
       return { y: overEdge(block, u, w), block };
     };
     return { a, b, at };
+  };
+  out.wallTop = (x, z) => {
+    const at = local([x, z]), i = ring.findIndex((p, k) => distanceToSegment(x, z, ...p, ...ring[(k + 1) % ring.length]) < 0.05);
+    if (i < 0) return null;
+    const { a, b, at: over } = overWall(i), along = Math.hypot(at[0] - a[0], at[1] - a[1]) / Math.hypot(b[0] - a[0], b[1] - a[1]), { y, block } = over(along);
+    return block.open ? null : underRoof(y, block);
   };
   for (let i = 0; i < ring.length; i++) {
     const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length], length = Math.hypot(x1 - x0, z1 - z0);
@@ -432,8 +444,7 @@ export function buildSurveyedHouse(site: HouseSite, survey: HouseSurvey, level: 
       let centre: Point = [x0 + dir[0] * along, z0 + dir[1] * along];
       const width = crowded ? 0.75 : 1.05, reach = (width / 2 + 0.05) / length;
       const over = [-reach, 0, reach].map((d) => at(along / length + d));
-      /** Under the eaves, or up to a gable end's own eaves. */
-      let top = Math.min(...over.map(({ y, block }) => (y > block.low + 0.3 ? block.low + 0.3 : soffit(block))));
+      let top = Math.min(...over.map(({ y, block }) => underRoof(y, block)));
       const porch = over[1].block;
       if (porch.open) {
         // Back through the porch to the house's own wall.

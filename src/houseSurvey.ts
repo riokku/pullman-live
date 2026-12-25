@@ -1,9 +1,11 @@
 import type { Point } from './houseKit';
-import { MEASURED_ROOFS } from './houseRoofs';
+import { COLLEGE_HILL_ROOFS } from './houseRoofs/collegeHill';
+import { MILITARY_HILL_ROOFS } from './houseRoofs/militaryHill';
+import { PIONEER_HILL_ROOFS } from './houseRoofs/pioneerHill';
 
 /**
- * What individual houses really look like (decision 0248): College Hill so far. Their roofs were measured
- * from the lidar survey and an aerial photo (houseRoofs.ts); what they're faced with, and a few colours,
+ * What individual houses really look like (decisions 0248 and 0251), a hill at a time. Their roofs were measured
+ * from the lidar survey and an aerial photo (houseRoofs/, written by tools/house-survey); what they're faced with, and a few colours,
  * come from the National Register's descriptions and photos from the street (`FACTS` below). A house found
  * in neither is built from the kit's own guesses, as before.
  */
@@ -23,6 +25,9 @@ export interface RoofPart {
   rise: number;
 }
 
+/** The measured roofs, a line for each house, by hill. */
+export const MEASURED_ROOFS = { 'College Hill': COLLEGE_HILL_ROOFS, 'Pioneer Hill': PIONEER_HILL_ROOFS, 'Military Hill': MILITARY_HILL_ROOFS };
+
 /** What the walls are faced with. */
 export type Finish = 'siding' | 'brick' | 'stucco';
 
@@ -36,7 +41,7 @@ export interface HouseFacts {
   roof?: string;
   /** Its front porch is glassed in or built in, so it has walls. */
   closedPorch?: boolean;
-  /** Its roofs, dormers and chimneys, for a house shaped by hand from photos (written as in houseRoofs.ts). */
+  /** Its roofs, dormers and chimneys, for a house shaped by hand from photos (written as in houseRoofs/). */
   shape?: string;
 }
 
@@ -73,6 +78,15 @@ const FACTS: { at: [number, number][]; facts: HouseFacts }[] = [
   { at: [[662.5, -700], [406.6, -515.1], [523.8, -609.8], [590.2, -809.3], [626.8, -748.8]], facts: { finish: 'stucco', wall: PLASTER } },
   // Front porches the National Register says are glassed in or built in.
   { at: [[347, -471], [567.6, -736.6], [580.3, -698.2], [613.7, -701.7], [423.2, -625], [389.5, -511.5], [437.3, -521.8], [410, -591.6], [567.5, -571.3]], facts: { closedPorch: true } },
+  // Two houses below Lawson Gardens, painted as in a photo from the gardens. It is from 2003, so the paint may have
+  // changed since; the roofs are from the measured heights, put together by hand. Lavender-grey, with many hips:
+  { at: [[80.9, 1123.6]], facts: { wall: '#d2cddc', trim: '#fbf7ee', roof: '#6e7076', chimney: '#c4c0ce',
+    shape: 'hip -10.7 12.4 -2.5 8.9 2.5 2.6,hip -10.7 -1.8 -6.5 4 2.5 2.4,hip -2.6 5.6 -1.5 8.9 3.2 2.6||-10 3 1.4' } },
+  // Deep teal with paler trim: a steep gable in the middle and a gabled dormer beside it.
+  { at: [[154.6, 1153.4]], facts: { wall: '#5b9097', trim: '#8fbdb6',
+    shape: 'gu@0.3 -10.9 -2.4 0 6.3 4 1.4,sw+ -10.9 -2.4 -2.1 0 2.2 0.9,gw -2.4 4.5 -2.1 6.3 5.5 2.8,gu@0.3 4.5 12.6 -4.2 6.3 3.3 3|gw 5.2 8.8 3.6 6.3 5 1.6,sw+ 4.5 9.2 -0.3 2.6 6.2 0.8|' } },
+  // Off-white, most likely this one, just behind them in the same photo.
+  { at: [[110.4, 1152.5]], facts: { wall: '#ece6d8', trim: '#fbf7ee' } },
   // Roof colours the measuring got wrong, in shade or on two-coloured roofs, read from the aerial photo by eye.
   { at: [[437.3, -521.8], [375.2, -533], [486.5, -757.9]], facts: { roof: '#b07a6c' } },
   // A white roof, half in shade.
@@ -101,7 +115,7 @@ const CELL = 20;
 function measured(spot: Point): string | null {
   if (!filed) {
     filed = new Map();
-    for (const line of MEASURED_ROOFS.trim().split('\n')) {
+    for (const line of Object.values(MEASURED_ROOFS).flatMap((lines) => lines.trim().split('\n'))) {
       const [x, z] = line.slice(0, line.indexOf('|')).split(' ').map(Number), key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
       const list = filed.get(key), house = { at: [x, z] as Point, text: line };
       if (list) list.push(house); else filed.set(key, [house]);

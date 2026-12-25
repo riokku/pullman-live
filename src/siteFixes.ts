@@ -46,6 +46,8 @@ export interface SiteFix {
   curbs?: FlatPoints[];
   /** Outlines of parts built on since the map was drawn: the tree survey took their roofs for trees, so none grow there. */
   newRoofs?: FlatPoints[];
+  /** Ends of streets (x, z, as mapped) that open into a round turning circle the map doesn't mark (see `turningCircles.ts`). */
+  turns?: [number, number][];
   /** On campus: the paving of a mall, plaza or walk and what stands on it (see `campusGrounds.ts`). Its planted beds are `islands`. */
   campus?: CampusGrounds;
   /** Mapped paths moved to where people really walk, so nobody walks through a bed: `points` move (from x, z to x, z) and `via` adds points between two that follow each other (their x, z, x, z). */
@@ -146,11 +148,12 @@ const backwards = (p: FlatPoints): number[] => {
 };
 
 /** Adds the fixes' paved ground to the map's parking lots, so everything that reads them sees it. */
-export function addSiteFixes(map: Pick<MapData, 'areas'> & Partial<Pick<MapData, 'roads'>>, fixes: readonly SiteFix[] = SITE_FIXES): void {
+export function addSiteFixes(map: Pick<MapData, 'areas'> & Partial<Pick<MapData, 'roads' | 'turns'>>, fixes: readonly SiteFix[] = SITE_FIXES): void {
   for (const fix of fixes) {
     if (fix.ways) moveWays(map.roads ?? [], fix.ways);
     if (fix.bridgeEnds) moveBridgeEnds(map.roads ?? [], fix.bridgeEnds);
     if (fix.bridgeRises) liftBridgeEnds(map.roads ?? [], fix.bridgeRises);
+    if (fix.turns) map.turns = [...(map.turns ?? []), ...fix.turns.flat()];
     for (const lot of fix.paved ?? []) {
       map.areas.push({ k: 'parking', t: 1, p: closed(lot.p), ...(lot.m && { m: lot.m }), ...(lot.yard && { yard: true }) } as MapArea);
     }
