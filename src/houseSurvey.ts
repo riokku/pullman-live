@@ -2,6 +2,7 @@ import type { Point } from './houseKit';
 import { COLLEGE_HILL_ROOFS } from './houseRoofs/collegeHill';
 import { MILITARY_HILL_ROOFS } from './houseRoofs/militaryHill';
 import { PIONEER_HILL_ROOFS } from './houseRoofs/pioneerHill';
+import { warmRoof } from './warmRoof';
 
 /**
  * What individual houses really look like (decisions 0248 and 0251), a hill at a time. Their roofs were measured
@@ -138,7 +139,7 @@ export function houseSurvey(ring: readonly Point[]): HouseSurvey | null {
   const [, roof, ...measuredShape] = text.split('|');
   const [roofs, dormers, chimneys] = facts.shape?.split('|') ?? measuredShape;
   return {
-    roof: roof || undefined,
+    roof: roof ? warmRoof(roof) : undefined,
     roofs: listed(roofs, parsePart),
     dormers: listed(dormers, parsePart),
     chimneys: listed(chimneys, (item) => { const [u, w, up] = item.split(' ').map(Number); return { u, w, up }; }),
