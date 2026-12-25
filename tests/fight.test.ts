@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Arena, DASH, Fight, type Foe, type FightEvent, HEARTS, JUMP, MOST_ON_PHONES, NO_WISH, ROLY, SOUP, SWINGS, WAVES, type Wish } from '../src/invasion/fight';
+import { type Arena, DASH, ESPRESSO, Fight, type Foe, type FightEvent, type GiftKind, GIFTS, HEARTS, JUMP, MOST_ON_PHONES, NO_WISH, PEAS, ROLY, SOUP, SWINGS, WAVES, type Wish } from '../src/invasion/fight';
 import { LID } from '../src/invasion/lid';
 import { seededRandom } from '../src/random';
 
@@ -16,7 +16,7 @@ function run(fight: Fight, seconds: number, wish: Partial<Wish> | ((f: Fight) =>
 /** A Roly standing `dx`, `dz` from the hero, with no wave going on. */
 function put(fight: Fight, dx: number, dz: number, more: Partial<Foe> = {}): Foe {
   const { x, z } = fight.hero;
-  const foe: Foe = { id: 900 + fight.foes.length, x: x + dx, z: z + dz, y: 0, vx: 0, vz: 0, vy: 0, heading: Math.atan2(-dx, -dz), hearts: ROLY.hearts, act: 'dizzy', t: 0, lasts: 99, side: 1, keeps: 3, rolled: 0, hitBy: 0, from: { x: 0, z: 0 }, to: { x: 0, z: 0 }, ...more };
+  const foe: Foe = { id: 900 + fight.foes.length, x: x + dx, z: z + dz, y: 0, vx: 0, vz: 0, vy: 0, heading: Math.atan2(-dx, -dz), hearts: ROLY.hearts, act: 'dizzy', t: 0, lasts: 99, side: 1, keeps: 3, tangled: false, rolled: 0, hitBy: 0, from: { x: 0, z: 0 }, to: { x: 0, z: 0 }, ...more };
   fight.foes.push(foe);
   return foe;
 }
@@ -189,6 +189,40 @@ describe('the soup', () => {
   });
 });
 
+describe('the neighbours’ treats', () => {
+  /** A fight with the first wave just won. */
+  const cleared = () => { const fight = newFight(); run(fight, 1.7); while (fight.fighting) { fight.foes = []; run(fight, DT); (fight as unknown as { toCome: number }).toCome = 0; } return fight; };
+
+  it('are a choice of one, and the next wave waits until you have picked', () => {
+    const fight = cleared();
+    expect(fight.gifts.map((g) => g.kind)).toEqual(GIFTS);
+    expect(kinds(run(fight, 20))).not.toContain('wave');
+    const pick = fight.gifts[1];
+    const events = run(fight, 5, (f) => (f.gifts.length ? { moveX: pick.x - f.hero.x, moveZ: pick.z - f.hero.z } : {}));
+    expect(kinds(events)).toEqual(expect.arrayContaining(['gift', 'wave']));
+    expect([...fight.had]).toEqual([pick.kind]);
+    expect(fight.gifts).toEqual([]);
+    expect(fight.hero.dashes).toBe(ESPRESSO.charges);
+  });
+
+  const having = (kind: GiftKind | null) => { const fight = newFight(); if (kind) fight.had.add(kind); return fight; };
+
+  it('sweet peas tie up whoever you bonk, and whoever is beside them', () => {
+    const fight = having('peas'), hit = put(fight, 0, 1.4), beside = put(fight, 1.2, 2.1);
+    run(fight, 0.2, (f) => ({ attack: f.time < 0.03, aim: { x: hit.x, z: hit.z } }));
+    expect([hit.tangled, beside.tangled]).toEqual([true, true]);
+    run(fight, PEAS.spreads - 0.3);
+    expect(hit.act).toBe('stagger');
+  });
+
+  it('coffee makes for quicker feet, and a spring sends them further', () => {
+    const ran = (kind: GiftKind | null) => { const fight = having(kind), from = fight.hero.x; run(fight, 1, { moveX: 1 }); return fight.hero.x - from; };
+    expect(ran('espresso')).toBeGreaterThan(ran(null) * 1.1);
+    const flew = (kind: GiftKind | null) => { const fight = having(kind), foe = put(fight, 1.4, 0, { hearts: 1 }); const events = run(fight, 1.5, (f) => ({ attack: f.time < 0.03, aim: { x: foe.x, z: foe.z } })); const burst = events.find((e) => e.kind === 'burst'); return burst?.kind === 'burst' ? burst.x - 100 : 0; };
+    expect(flew('spring')).toBeGreaterThan(flew(null) * 1.2);
+  });
+});
+
 describe('a Roly', () => {
   it('always warns you before it rolls, and holds its line so you can step aside', () => {
     const fight = newFight();
@@ -233,7 +267,7 @@ describe('the fight', () => {
       f.hero.hearts = HEARTS;
       for (const foe of f.foes) if (foe.act !== 'arrive') expect(Math.abs(foe.x - STREET.x)).toBeLessThanOrEqual(STREET.halfLength);
       const near = f.foes.filter((o) => o.act !== 'arrive').sort((a, b) => Math.hypot(a.x - f.hero.x, a.z - f.hero.z) - Math.hypot(b.x - f.hero.x, b.z - f.hero.z))[0];
-      if (!near) return {};
+      if (!near) { const gift = f.gifts[0]; return gift ? { moveX: gift.x - f.hero.x, moveZ: gift.z - f.hero.z } : {}; }
       const dx = near.x - f.hero.x, dz = near.z - f.hero.z, d = Math.hypot(dx, dz);
       return { moveX: dx / d, moveZ: dz / d, attack: d < 3 };
     });

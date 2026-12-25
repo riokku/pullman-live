@@ -64,6 +64,10 @@ export class FightSound {
   down(): void { [494, 440, 392, 294].forEach((hz, i) => this.tone('triangle', hz, i === 3 ? 230 : null, i === 3 ? 0.7 : 0.17, 0.24, i * 0.17)); }
   wave(): void { [392, 523, 659].forEach((hz, i) => this.tone('triangle', hz, null, 0.2, 0.26, i * 0.09)); }
   cleared(): void { [523, 659, 784, 1047].forEach((hz, i) => this.tone('triangle', hz, null, 0.28, 0.26, i * 0.08)); }
+  /** Someone's come to help, and something nice in your hands. */
+  offer(): void { [659, 784, 988].forEach((hz, i) => this.tone('sine', hz, null, 0.35, 0.16, 0.25 + i * 0.07)); }
+  gift(): void { [784, 988, 1175, 1568].forEach((hz, i) => { this.tone('triangle', hz, null, 0.4, 0.22, i * 0.06); this.tone('sine', hz * 2, null, 0.5, 0.06, i * 0.06); }); }
+  tangle(): void { this.noise(0.18, 1800, 700, 0.14, 2); }
   won(): void { [523, 523, 523, 659, 784, 659, 784, 1047].forEach((hz, i) => this.tone('triangle', hz, null, i === 7 ? 0.8 : 0.2, 0.3, i * 0.13)); }
 
   private tone(type: OscillatorType, from: number, to: number | null, seconds: number, loud: number, delay = 0): void {
