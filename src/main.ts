@@ -396,7 +396,7 @@ async function start(): Promise<void> {
   bridgeMesh.castShadow = bridgeMesh.receiveShadow = QUALITY.sunShadows;
   const lanterns = buildBridgeLanterns(bridges, lanternGlass(), LANTERN_HEIGHT);
   scene.add(bridgeMesh, lanterns.mesh);
-  const buildings = buildBuildings(map.buildings, terrain, map.roads, map.places);
+  const buildings = buildBuildings(map.buildings, terrain, map.roads, map.places, tracedDriveways);
   scene.add(buildings.mesh);
 
   // Real day and night: the sun follows Pullman's clock, and windows and street lights glow after dark.

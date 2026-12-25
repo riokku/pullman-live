@@ -6,7 +6,7 @@ Houses stood on their true outlines, but the house kit made up the rest: roof sh
 
 ## Decision
 
-- **Roofs are measured.** The USGS lidar survey of 2024 (the one the hills come from) has several heights for every square metre of roof. Gables, hips, slopes, flat roofs, dormers and chimneys were fitted to it, once, for 452 houses and garages between downtown and campus. The result is `src/houseRoofs.ts`, a line for each house, found by the middle of its outline.
+- **Roofs are measured.** The USGS lidar survey of 2024 (the one the hills come from) has several heights for every square metre of roof. Gables, hips, slopes, flat roofs, dormers and chimneys were fitted to it, once, for 452 houses and garages between downtown and campus. The result is `src/houseRoofs/collegeHill.ts`, a line for each house, found by the middle of its outline.
 - **Facts are written by hand** in `src/houseSurvey.ts`: brick or plaster walls, closed-in porches and, where a photo shows them, real colours.
 - **`src/surveyedHouse.ts` builds them** from the kit's own painted pieces. Walls run up to whatever roof is over them. A low, shallow roof along the front is an open porch on posts.
 - **Every other house is unchanged.** The kit still builds it.
@@ -31,5 +31,5 @@ All 460 were compared from above with the aerial photo, and the four photographe
 - To correct a house, add its middle to `FACTS`; `shape` replaces its measured roof.
 - Eight outlines keep the kit's roof shape in their real roof colour, as trees hide them or they aren't square. Five more stand where a big new building is now (near 770, -440 and 250, -270) and are left as they were.
 - Outlines are OpenStreetMap's: some are 1 to 3 m out, a few houses are missing, and two (near 652, -441 and 418, -455) seem to be gone since.
-- The fitting scripts aren't in the project; another hill would need them written again.
+- The scripts are in `tools/house-survey` since decision 0251. They have been tidied since this hill was done, so running it again gives nearly the same roofs (half are identical, nine in ten within 50 cm), not exactly these.
 - `tests/houseSurvey.test.ts` checks that every line finds its house.

@@ -180,6 +180,8 @@ export interface HouseSite {
   groundAt?: (x: number, z: number) => number;
   /** How many floors: more than one for an apartment building (a row of windows on each). Default 1. */
   storeys?: number;
+  /** Where driveways run up to its garages, so the walls there are kept for the garage doors (see surveyedHouse.ts). */
+  garages?: { x: number; z: number; width: number }[];
 }
 
 /** A house as triangles: three corners each, with colour, tile mark and tile position per corner. */
@@ -192,6 +194,8 @@ export interface HouseMesh {
   paintedUv: number[];
   /** The middle of its chimney's top, if it has a chimney (smoke rises from it: see chimneySmoke.ts). */
   chimney?: V3;
+  /** How high its outside wall is at a spot on the outline, for a garage door to fit under; null where a porch is open (surveyed houses only). */
+  wallTop?: (x: number, z: number) => number | null;
   /** Where its solid woodwork goes, for when it's near the camera (see houseTrim.ts). */
   trim?: HouseTrim;
   /** An apartment building's railings, which are drawn on their own (see railings.ts). */

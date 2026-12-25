@@ -1,5 +1,6 @@
 import { HttpsProxyAgent } from 'https-proxy-agent';
-import { defineConfig, type Plugin } from 'vite';
+import type { Plugin } from 'vite';
+import { defineConfig } from 'vitest/config';
 
 // While developing, the browser can't read Pullman Transit's live feed
 // directly (it doesn't allow other websites to), so Vite passes it through.
@@ -38,6 +39,8 @@ const listBuildFiles: Plugin = {
 };
 
 export default defineConfig({
+  // Some tests lay out the whole town, which takes a busy computer more than the usual 5 seconds.
+  test: { testTimeout: 20_000 },
   base: './',
   plugins: [listBuildFiles],
   server: { proxy: liveFeedProxy },
