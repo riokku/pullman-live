@@ -25,9 +25,9 @@ NAME = ARGS[3]
 # The model's origin on the map, and the height of its Z = 0 in metres above 696 m, where the survey's heights below start.
 CX, CZ, SEAT = {'sel_university': (712.78, -2145.42, 62.1), 'hopkins_south': (711.95, -2102.8, 62.23), 'hopkins_2345': (754.17, -2234.77, 65.76)}[NAME]
 MATS = {
-    'wall': ('trim', rgb(243, 242, 237)),
-    'joint': ('trim', rgb(219, 218, 211)),
-    'white': ('trim', rgb(247, 246, 242)),
+    'wall': ('flat_roof', rgb(238, 250, 255)),
+    'joint': ('flat_roof', rgb(214, 224, 228)),
+    'white': ('flat_roof', rgb(240, 252, 255)),
     'navy': ('siding', rgb(28, 62, 140)),
     'navy2': ('siding', rgb(20, 46, 108)),
     'cap': ('trim', rgb(36, 68, 136)),
@@ -37,7 +37,7 @@ MATS = {
     'teal': ('siding', rgb(78, 142, 158)),
     'teal2': ('siding', rgb(60, 118, 134)),
     'brick': ('brick', rgb(142, 120, 116)),
-    'flat': ('flat_roof', rgb(246, 247, 248)),
+    'flat': ('flat_roof', rgb(236, 248, 255)),
     'cap2': ('trim', rgb(214, 214, 210)),
     'under': ('trim', rgb(204, 204, 200)),
     'frame': ('iron', rgb(62, 66, 70)),

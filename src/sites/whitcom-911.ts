@@ -16,6 +16,8 @@ export const site: SiteFix = {
     // The way through between them, to the steps behind.
     { p: [732, -2249.8, 732, -2248.2, 707.4, -2248.2, 707.4, -2249.8], m: 'c', yard: true },
   ],
+  // The row of spaces along the west side.
+  aisles: [{ p: [693.3, -2246, 693.3, -2199.5], w: 8.6 }],
   // The round shrubs by the tower.
   campus: { shrubs: [706.2, -2214, 707.6, -2214.1] },
 };
