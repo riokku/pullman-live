@@ -153,6 +153,11 @@ describe('flights of steps', () => {
     expect(flightSteps({ ...high, out: 3 }, () => 0)).toBe(0);
   });
 
+  it('go down to the grass where the ground in front is clear but there is no walk', () => {
+    expect(flightSteps({ ...high, out: 0, room: 7 }, () => 0)).toBe(flightSteps(high, () => 0));
+    expect(flightSteps({ ...high, out: 0, room: 2 }, () => 0)).toBe(0);
+  });
+
   it('have railings on both sides, of the landing and the steps, once they are tall', () => {
     expect(flightRailings([high], () => 0)).toHaveLength(4);
     expect(flightRailings([{ ...high, floor: 0.8 }], () => 0)).toHaveLength(0);
