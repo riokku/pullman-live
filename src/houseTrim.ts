@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { GarageDoor } from './garageDoors';
+import { garageCovers, type GarageDoor } from './garageDoors';
 import type { RGB, V3 } from './houseKit';
 import { SNOW_UNIFORM } from './seasons';
 import { patchShader } from './shaderPatch';
@@ -224,13 +224,9 @@ export class HouseTrimLayer {
   /** Takes off the windows a garage door stands over. */
   makeRoomFor(garages: readonly GarageDoor[]): void {
     for (const g of garages) {
-      const nx = Math.sin(g.heading), nz = Math.cos(g.heading);
       for (const house of this.near(g.x, g.z, CELL)) {
-        house.windows = house.windows.filter((w) => {
-          const dx = w.x - g.x, dz = w.z - g.z;
-          const onWall = w.nx * nx + w.nz * nz > 0.99 && Math.abs(dx * nx + dz * nz) < 0.1;
-          return !(onWall && Math.abs(dx * nz - dz * nx) < g.width / 2 && w.bottom < g.top);
-        });
+        house.windows = house.windows.filter((w) => !(garageCovers(g, w) && w.bottom < g.top));
+        house.doors = house.doors.filter((d) => !garageCovers(g, d));
       }
     }
     this.from.setX(Infinity);
