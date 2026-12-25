@@ -36,8 +36,9 @@ const POPLAR_HEIGHT = 10;
 const POPLAR_SLENDER = 2.6;
 
 /** The kind of a tree. `roll` is a number from 0 to 1 that stays the same for the tree (its shade). */
-export function treeKind(tree: Pick<TreeSpot, 'x' | 'z' | 'height' | 'radius' | 'conifer'>, setting: TreeSetting, roll: number): TreeKind {
+export function treeKind(tree: Pick<TreeSpot, 'x' | 'z' | 'height' | 'radius' | 'conifer' | 'spruce'>, setting: TreeSetting, roll: number): TreeKind {
   const { x, z } = tree;
+  if (tree.spruce) return 'spruce';
   if (tree.conifer) {
     if (setting.inWoods(x, z) || !setting.amongHouses(x, z) || tree.height >= TALL_PINE) return 'pine';
     return roll < PINES_IN_TOWN ? 'pine' : 'spruce';

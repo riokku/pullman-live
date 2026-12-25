@@ -23,6 +23,10 @@ describe('which kind each tree is', () => {
     expect(treeKind(tree(26, 4, true), setting(), 0.5)).toBe('pine');
   });
 
+  it('makes a spruce of any tree the photos show to be one', () => {
+    expect(treeKind({ ...tree(26, 4, true), spruce: true }, setting({ inWoods: true }), 0.1)).toBe('spruce');
+  });
+
   it('makes leafy trees by the creeks cottonwoods, tall narrow ones poplars, and the rest round', () => {
     expect(treeKind(tree(14, 5, false), setting({ byCreek: true }), 0.5)).toBe('cottonwood');
     expect(treeKind(tree(16, 2.5, false), setting(), 0.5)).toBe('poplar');
