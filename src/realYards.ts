@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { footprint, type HouseDoor } from './buildings';
 import { CURB_WIDTH } from './curbs';
-import type { FlatPoints, MapBuilding, MapRoad } from './data';
+import type { FlatPoints, MapBuilding, MapPool, MapRoad } from './data';
 import { drivewayStretches, type Driveway, type DrivewaySurface } from './driveways';
 import { rayIntoStretch, stepsFoot, WALK_WIDTH, type FrontWalk, type GroundAt } from './frontWalks';
 import { distanceToRing, pointInRing } from './houseKit';
@@ -11,6 +11,7 @@ import { buildPaving, type Paving } from './parkSurfaces';
 import { hashString, seededRandom } from './random';
 import { densify } from './ribbons';
 import type { Terrain } from './terrain';
+import { COLLEGE_HILL } from './yards/collegeHill';
 import { MILITARY_HILL } from './yards/militaryHill';
 import { PIONEER_HILL } from './yards/pioneerHill';
 
@@ -46,9 +47,16 @@ export interface RealYards {
   hedges: readonly Hedge[];
   /** A spot in each house whose yard can't be made out: it keeps the driveway and walk placed by rule. */
   unsure: readonly (readonly [number, number])[];
+  /** Swimming pools the map doesn't have: the edge of the water. */
+  pools?: readonly FlatPoints[];
 }
 
-export const REAL_YARDS: readonly RealYards[] = [PIONEER_HILL, MILITARY_HILL];
+export const REAL_YARDS: readonly RealYards[] = [PIONEER_HILL, MILITARY_HILL, COLLEGE_HILL];
+
+/** The map's swimming pools, and those traced from the photos. */
+export function withRealPools(mapped: readonly MapPool[] = [], yards = REAL_YARDS): MapPool[] {
+  return [...mapped, ...yards.flatMap((y) => (y.pools ?? []).map((p) => ({ p })))];
+}
 
 /** A traced line stops at our street's curb, carried on by up to this far to get there (our streets are narrower than some real ones). */
 const TO_CURB = 7;

@@ -7,7 +7,7 @@ import { buildBuildings } from './buildings';
 import { loadJson, type MapData, type TransitData } from './data';
 import { GroundPainter } from './ground';
 import { buildDriveways, type Driveway, drivewayPlaces, drivewayStretches, fromSurvey } from './driveways';
-import { buildYardGround, buildYardPlants, doorTraced, joinRealWalks, plantsOffDriveways, REAL_YARDS, realDriveways, yardTraced } from './realYards';
+import { buildYardGround, buildYardPlants, doorTraced, joinRealWalks, plantsOffDriveways, REAL_YARDS, realDriveways, withRealPools, yardTraced } from './realYards';
 import { buildPlaygrounds, playgroundPieces, playgroundTest } from './playgrounds';
 import { buildSwimmingPools, poolTest, poolsOf, setPoolSeason } from './swimmingPools';
 import { buildFountains, fountainCircles, fountainsOf, setFountainSeason } from './fountains';
@@ -299,7 +299,7 @@ async function start(): Promise<void> {
   // The bushes and hedges the survey found in yards, parks and along the draws.
   // (Not those in a playground, which are its play equipment, or on a swimming pool's deck.)
   const inPlayground = playgroundTest(map.playgrounds ?? []);
-  const pools = poolsOf(map, groundAt);
+  const pools = poolsOf({ pools: withRealPools(map.pools) }, groundAt);
   const fountains = fountainsOf(map, groundAt);
   const fountainSpots = fountainCircles(fountains);
   // The dog runs, fenced with a gate and a bag station, and the benches OpenStreetMap maps around town.
