@@ -289,7 +289,21 @@ bays(n[0], even(n[0], 3, 0.4, n[0].L))
 bays(n[2], even(n[2], 4, 0.3, n[2].L - 0.4)[1:], floors=(1, 2))        # the ground floor is behind the terrace
 bays(n[2], even(n[2], 4, 0.3, n[2].L - 0.4)[:1], floors=(2,))
 for e in (n[3], n[5]):
-    bays(e, even(e, 3, 0.7, e.L - 0.7))
+    places = even(e, 3, 0.7, e.L - 0.7)
+    bays(e, places if e is n[5] else places[::2])
+    if e is n[3]:                                 # the street end's door up at the first floor, cream panels over it (1979)
+        m = places[1]
+        gd = ground(*e.at(m, 1.2))
+        face(e, m - 0.85, m + 0.85, 3.7, F2 + 2.3, 'cream', 0.06)
+        for z0, z1 in ((6.75, 7.75),):
+            face(e, m - 0.62, m + 0.62, z0, z1, 'shade', 0.08)
+        sash(e, m, F2 + 0.5, F2 + 2.1, 1.15, 0.05)
+        face(e, m - 0.56, m + 0.56, 3.85, 6.2, 'shade', 0.08)
+        for a, c in ((-0.46, -0.04), (0.04, 0.46)):
+            face(e, m + a, m + c, 4.7, 6.0, 'glass_dark', 0.1)
+        box(e, m - 1.2, m + 1.2, 0, 0.8, min(gd, 3.0) - 0.6, 3.82, 'step', skip='KB')
+        for k in range(max(0, round((3.82 - gd) / 0.18) - 1)):
+            box(e, m - 1.2, m + 1.2, 0.8 + 0.34 * k, 1.14 + 0.34 * k, gd - 0.8, 3.64 - 0.18 * k, 'step', skip='KB')
     for k in (0.4, e.L * 0.355, e.L * 0.645, e.L - 0.4):
         pilaster(e, k)
 FRONT, C = n[4], n[4].L / 2                       # looks north; along it from the east
