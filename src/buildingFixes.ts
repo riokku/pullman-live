@@ -69,8 +69,8 @@ export const BUILDING_FIXES: readonly BuildingFix[] = [
   // A tall house with a low wing.
   { was: [-675.7, 963], p: [-676.6, 956.2, -657.9, 957.1, -658.6, 970.8, -677.3, 969.9], k: 'house', h: 11.8, look: { roof: '#5a6d5f' } },
   { p: [-692.3, 957.4, -677, 957.4, -677.2, 967.7, -692.5, 967.9], k: 'house', h: 5, look: { roof: '#5a6d5f' } },
-  // Built after the survey, which has only its foundations: its outline is theirs, and its height is judged from its shadow.
-  { was: [-719, 953.5], p: [-723.3, 924.8, -712.5, 925.2, -714, 965, -725.2, 964.4], k: 'house', h: 8, look: { roof: '#54554d' } },
+  // Built after the survey, which has only its foundations: its outline is theirs, set 1.2 m back so its doorstep clears the lane, and its height is judged from its shadow.
+  { was: [-719, 953.5], p: [-724.5, 924.8, -713.7, 925.2, -715.2, 965, -726.4, 964.4], k: 'house', h: 8, look: { roof: '#54554d' } },
   // By the creek.
   { was: [-538.7, 1368.6], p: [-549.7, 1364.5, -528.5, 1358.2, -524, 1373.4, -545.2, 1379.7], k: 'commercial', h: 5.1, look: { roof: '#f4f4f0', roofAt: 5.13 } },
   // Two rows of shops under red skirts of roof, with a taller hall between them.

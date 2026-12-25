@@ -16,6 +16,6 @@ Tracing the lots on South Grand Avenue (decision 0258) showed that many building
 ## Consequences
 
 - 40 buildings are corrected, 10 added (six homes, three sheds and a wing) and one taken away.
-- The long house up the lane was built after the lidar was flown. Its outline is its foundations; its height, about two floors, is judged from its shadow.
+- The long house up the lane was built after the lidar was flown. Its outline is its foundations, set 1.2 m back so its doorstep clears the lane as we draw it; its height, about two floors, is judged from its shadow.
 - Wall colours and front doors are still guesses. A street photo of any of these buildings would improve it.
 - A white shed south of the two long sheds is past the edge of the map, so it's left out.

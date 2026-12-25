@@ -366,7 +366,7 @@ export function buildBlock(site: BlockSite): HouseMesh {
     // (No windows where a measured building's wall is in the bank behind it.)
     const buried = site.roofY === undefined ? undefined : (u: number, sill: number) => { const [x, , z] = side.at(u, 0.4, 0); return (site.groundAt?.(x, z) ?? ground) > sill - 0.2; };
     for (let f = 0; f < floors; f++) windowRow(side, ground + f * room, room, style, random, door, undefined, buried);
-    // Where the ground drops away, a basement row looks out (a measured building is known to have none).
+    // Where the ground drops away, a basement row looks out (a measured building's own height already counts it).
     if (ground - outside > 1.6 && site.roofY === undefined) {
       const height = Math.min(1.7, ground - outside - 0.7);
       windowRow(side, outside - 0.1, room, style, random, door, height, buried);
