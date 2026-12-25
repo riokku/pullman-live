@@ -5,13 +5,17 @@ import { seededRandom } from '../random';
 import { Backdrop } from './backdrop';
 import { buildBales } from './bales';
 import { buildLid, SoupPicture } from './cookGear';
-import { FightEffects, type Ground } from './effects';
+import { type BitKind, FightEffects, type Ground } from './effects';
 import { buildFestival, type Festival } from './festival';
-import { type Arena, Fight, type FightEvent, type Foe, HEARTS, MOST_ON_PHONES, ROLL_LENGTH, ROLY, RUN_SPEED, SWINGS, type Walls, WAVES, type Wish } from './fight';
+import { type Arena, DRIFT, Fight, type FightEvent, type Foe, type FoeKind, FOES, HEARTS, type Hero, type HeroKind, HEROES, MOST_ON_PHONES, PEA, RIPPLE, ROLL_LENGTH, ROLY, SNAP, THUMP, type Walls, WAVES, WHIRL, type Wish } from './fight';
 import { FightCamera, type Sight } from './fightCamera';
 import { FightControls } from './fightControls';
 import { FightSound } from './fightSound';
-import { blend, clamp, cookPose, gloat, mix, type Pose, rolyPose, smooth, towelShown } from './poses';
+import { farmerPose } from './farmerPoses';
+import { foeLook } from './foeLooks';
+import { LandingMarks, PeaPicture, RipplePicture, WhirlPicture } from './harvestEffects';
+import { HeroPicker } from './heroPicker';
+import { blend, clamp, cookPose, mix, type Pose, smooth, towelShown } from './poses';
 import { NearbyOnly } from './nearby';
 import { Neighbours, TREATS } from './neighbours';
 import { type Figure, loadCast, Rig } from './rig';
@@ -39,7 +43,7 @@ const NEARBY = 75, EYE = 4, DOTS = 2048, DOTS_ON_PHONES = 1024;
 export interface FightPlace { scene: THREE.Scene; camera: THREE.PerspectiveCamera; controls: MapControls; canvas: HTMLCanvasElement; ground: Ground; walls: Walls; phone: boolean; renderer: THREE.WebGLRenderer; /** How much of a line of sight is clear of buildings. */ sight: Sight; /** Gets the town ready to be drawn from somewhere else. */ readyFor: (camera: THREE.Camera) => void; /** Whether the town has finished arriving. */ settled: () => boolean; /** Draws with this share of the usual dots across. */ sharpness: (share: number) => void }
 
 /** A character out on the street, easing from pose to pose. */
-interface Body { rig: Rig; pose: Pose; shade: THREE.Mesh; act: string }
+interface Body { name: string; rig: Rig; pose: Pose; shade: THREE.Mesh; act: string }
 
 export class FightMode {
   active = false;
@@ -57,10 +61,18 @@ export class FightMode {
   private readonly effects: FightEffects;
   private readonly sound = new FightSound();
   private readonly random = seededRandom(20261224);
-  private readonly cook: Body;
+  /** Whoever you could be, and whether you're still choosing. */
+  private readonly heroes: Record<HeroKind, Body>;
+  private readonly picker = new HeroPicker();
+  private choosing = false;
+  private kind: HeroKind = 'cook';
   private readonly bodies = new Map<number, Body>();
-  /** Rolys waiting to be used again. */
-  private readonly spare: Body[] = [];
+  /** Foes waiting to be used again. */
+  private readonly spare: Record<FoeKind, Body[]> = { roly: [], snap: [], drift: [] };
+  private readonly peas: PeaPicture;
+  private readonly marks: LandingMarks;
+  private readonly ripple: RipplePicture;
+  private readonly twister: WhirlPicture;
   private readonly towel: THREE.Mesh;
   private readonly lid: THREE.Mesh;
   private readonly lidShade: THREE.Mesh;
@@ -78,7 +90,7 @@ export class FightMode {
   private strides = 0;
   /** How far the camera's in or out: 1 as usual, back a little for a crowd, close for the winner. */
   private zoom = 1;
-  /** How far the Cook has turned to face you for the cheer (0 to 1). */
+  /** How far the hero has turned to face you for the cheer (0 to 1). */
   private bow = 0;
   private still = 0;
   private slow = 0;
@@ -102,17 +114,23 @@ export class FightMode {
     this.backdrop = new Backdrop(arena.x, place.ground(arena.x, arena.z) + EYE, arena.z, NEARBY, place.phone ? DOTS_ON_PHONES : DOTS);
     this.shadePaint = new THREE.MeshBasicMaterial({ map: softDot(), color: '#1c1430', transparent: true, opacity: 0.5, depthWrite: false });
     this.effects = new FightEffects(place.ground, this.random);
-    this.cook = this.body('cook');
+    this.heroes = { cook: this.body('cook'), farmer: this.body('farmer') };
     this.towel = buildTowel();
     this.lid = buildLid(cast.get('cook')!);
     this.lidShade = new THREE.Mesh(this.shadeShape, this.shadePaint);
     this.soup = new SoupPicture(place.ground);
+    this.peas = new PeaPicture(place.ground, this.shadePaint);
+    this.marks = new LandingMarks(place.ground, 3);
+    this.ripple = new RipplePicture(place.ground);
+    this.twister = new WhirlPicture(place.ground, place.phone, this.random);
     this.neighbours = new Neighbours(place.ground, this.effects);
     this.daze = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.075), new THREE.MeshBasicMaterial({ color: '#ffd34d' }), 48);
     this.daze.frustumCulled = false;
     this.festival = buildFestival(arena, place.ground, place.phone);
-    this.group.add(this.backdrop.group, this.festival.group, this.towel, this.lid, this.lidShade, this.soup.group, this.neighbours.group, this.daze, this.effects.group, buildBales(arena, place.ground, seededRandom(5)));
-    this.controls = new FightControls(place.canvas, () => this.active);
+    this.group.add(this.backdrop.group, this.festival.group, this.towel, this.lid, this.lidShade, this.soup.group, this.peas.group, this.marks.group, this.ripple.mesh, this.twister.group, this.neighbours.group, this.daze, this.effects.group, buildBales(arena, place.ground, seededRandom(5)));
+    this.controls = new FightControls(place.canvas, () => this.active && !this.choosing);
+    this.picker.onPick = (kind) => { this.sound.wake(); this.kind = kind; this.choosing = false; this.startView(); this.again(); };
+    this.picker.onLeave = () => this.stop();
     this.controls.onTurn = (round, down) => this.view.turn(round, down);
     this.controls.onZoom = (times) => this.view.zoom(times);
     this.controls.onStep = () => this.view.step();
@@ -142,9 +160,11 @@ export class FightMode {
     this.moves.className = 'fight-moves';
     this.moves.setAttribute('aria-hidden', 'true');
     this.moves.hidden = true;
-    this.moves.innerHTML = `<div data-move="special">${LID_PICTURE}<kbd>R</kbd></div><div data-move="area">${SOUP_PICTURE}<kbd>F</kbd></div>`;
-    document.body.append(this.board, this.moves, this.neighbours.had, this.neighbours.cards, this.words, this.warnings, this.banner);
+    document.body.append(this.board, this.moves, this.neighbours.had, this.neighbours.cards, this.words, this.warnings, this.banner, this.picker.element);
   }
+
+  /** Who's fighting. */
+  private get me(): Body { return this.heroes[this.kind]; }
 
   /** Downloads the characters and gets a fight ready. */
   static async load(place: FightPlace): Promise<FightMode> {
@@ -164,34 +184,95 @@ export class FightMode {
     camera.far = NEARBY * 2.2;
     this.frames = this.waited = 0;
     this.painted = false;
-    this.view.reset(Math.atan2(this.arena.alongX, this.arena.alongZ), ...(this.place.phone ? [VIEW.downOnPhones, VIEW.offOnPhones] as const : [VIEW.down, VIEW.off] as const));
     this.nearby.thin();
     // Trees and trimmings are still arriving for a while after the first view.
     this.thinTimer = window.setInterval(() => this.nearby.thin(), 4000);
     controls.enabled = controls.autoRotate = false;
     scene.add(this.group);
     document.body.classList.add('fighting');
-    this.board.hidden = this.controls.pad.hidden = this.moves.hidden = false;
-    this.again();
+    this.choose();
+  }
+
+  private startView(): void { this.view.reset(this.along, ...(this.place.phone ? [VIEW.downOnPhones, VIEW.offOnPhones] as const : [VIEW.down, VIEW.off] as const)); }
+  /** The way along the street. */
+  private get along(): number { return Math.atan2(this.arena.alongX, this.arena.alongZ); }
+
+  /** Everyone you could be, side by side in front of you. */
+  private choose(): void {
+    this.fresh();
+    this.choosing = true;
+    this.board.hidden = this.controls.pad.hidden = this.moves.hidden = this.banner.hidden = true;
+    for (const body of Object.values(this.heroes)) { body.pose = {}; body.rig.group.visible = body.shade.visible = true; body.rig.flash.value = 0; }
+    const tall = this.place.camera.aspect < 1;
+    this.view.reset(this.along + Math.PI, 0.1, tall ? 6.4 : 4.6);
+    this.showLineUp(0);
+    this.aimCamera(Infinity);
+    this.picker.open();
+  }
+
+  /** The heroes breathing, and whoever's being looked at doing a little dance. */
+  private showLineUp(dt: number): void {
+    const h = this.fight.hero, facing = this.along, ways = { cook: -1, farmer: 1 }, apart = this.place.camera.aspect < 1 ? 0.68 : 0.85;
+    for (const kind of Object.keys(this.heroes) as HeroKind[]) {
+      const body = this.heroes[kind], over = this.picker.over === kind, as: Hero = { ...h, kind, act: over ? 'cheer' : 'free', vx: 0, vz: 0, y: 0, vy: 0, landed: 9 }, x = h.x + Math.cos(facing) * apart * ways[kind], z = h.z - Math.sin(facing) * apart * ways[kind];
+      const { pose, quick } = this.poseOf(as, 0);
+      body.pose = dt ? blend(body.pose, pose, 1 - Math.exp(-dt * quick)) : pose;
+      body.rig.pose(body.pose);
+      this.stand(body, x, z, facing, over ? 0.14 * Math.abs(Math.sin(this.time * 6)) : 0);
+      this.shadow(body.shade, x, z, 0.95, 0);
+    }
+  }
+
+  private poseOf(h: Hero, speed: number): { pose: Pose; quick: number; spin: number; hop?: number } { return (h.kind === 'cook' ? cookPose : farmerPose)(h, this.time, this.strides, speed); }
+
+  /** Puts a figure on the street: whatever the knees do, the lower foot (or the seat of the trousers) is on the ground. */
+  private stand({ rig }: Body, x: number, z: number, heading: number, up: number, seated = false): void {
+    const y = this.place.ground(x, z);
+    rig.group.position.set(x, y, z);
+    rig.group.rotation.y = heading;
+    rig.group.updateMatrixWorld(true);
+    let low = Infinity;
+    for (const foot of [rig.bone.footL, rig.bone.footR]) for (const z of [-0.06, 0.17]) low = Math.min(low, this.a.set(0, -0.1, z).applyMatrix4(foot.matrixWorld).y);
+    if (seated) low = Math.min(low, this.a.set(0, -0.12, -0.05).applyMatrix4(rig.bone.hips.matrixWorld).y);
+    rig.group.position.y += y - low + up;
+    rig.group.updateMatrixWorld(true);
   }
 
   /** A fresh fight from the first wave. */
   again(): void {
-    this.fight = new Fight(this.arena, (x, z, r) => this.place.walls(x, z, r) ?? this.poles(x, z, r), this.random, this.place.phone ? MOST_ON_PHONES : Infinity);
+    this.fresh();
+    this.picker.close();
+    this.waited = 0;
+    this.board.hidden = this.controls.pad.hidden = this.moves.hidden = false;
+    for (const [kind, body] of Object.entries(this.heroes)) body.rig.group.visible = body.shade.visible = kind === this.kind;
+    const { names, keys, pictures } = MOVES[this.kind];
+    this.moves.innerHTML = `<div data-move="special">${pictures[0]}<kbd>R</kbd></div><div data-move="area">${pictures[1]}<kbd>F</kbd></div>`;
+    this.controls.nameMoves(...names);
+    this.view.behind(this.fight.hero.heading);
+    this.say('Main Street', this.place.phone ? `Left thumb to run, right thumb to look round\nBonk · Jump · Dash · ${names.join(' · ')}` : `W A S D to run · click to bonk · Space to jump · Shift to dash\n${keys}\nHold the right mouse button to look round · scroll to zoom`, Infinity);
+    this.showBoard();
+    this.draw(0);
+    this.aimCamera(Infinity);
+  }
+
+  /** Everything put back as it was before anyone came over the bales. */
+  private fresh(): void {
+    this.fight = new Fight(this.arena, (x, z, r) => this.place.walls(x, z, r) ?? this.poles(x, z, r), this.random, this.place.phone ? MOST_ON_PHONES : Infinity, this.kind);
     for (const id of [...this.bodies.keys()]) this.putAway(id);
     this.effects.clear();
+    this.marks.clear();
     this.soup.clear();
     this.neighbours.clear(true);
     this.controls.release();
     this.still = this.slow = this.shake = this.bow = 0;
     this.zoom = 1;
     this.lead.set(0, 0, 0);
-    this.view.behind(this.fight.hero.heading);
     this.sway.at.set(0, 0, 0);
-    this.say('Main Street', this.place.phone ? 'Left thumb to run, right thumb to look round\nBonk · Jump · Dash · Lid · Soup' : 'W A S D to run · click to bonk · Space to jump · Shift to dash\nR to throw your lid · F to spill the soup\nHold the right mouse button to look round · scroll to zoom', Infinity);
-    this.showBoard();
-    this.draw(0);
-    this.aimCamera(Infinity);
+    this.lid.visible = this.lidShade.visible = this.towel.visible = false;
+    this.ripple.update(null);
+    this.twister.update(null);
+    this.peas.update([]);
+    this.daze.visible = false;
   }
 
   /** Out of the bunting's poles. */
@@ -214,6 +295,8 @@ export class FightMode {
     document.body.classList.remove('fighting');
     this.board.hidden = this.controls.pad.hidden = this.moves.hidden = this.banner.hidden = true;
     this.words.replaceChildren();
+    this.picker.close();
+    this.choosing = false;
     this.neighbours.clear(true);
     for (const mark of this.warnings.children) mark.className = '';
     this.controls.release();
@@ -237,6 +320,7 @@ export class FightMode {
     this.keepSmooth(real);
     // Painted straight away, and again once the last of the town has arrived.
     if (++this.frames === 2 || (this.frames > 2 && !this.painted && this.place.settled())) this.paintBackdrop();
+    if (this.choosing) { this.time += real; this.showLineUp(real); this.picker.poll(); if (this.active) this.aimCamera(real); return; }
     // The first wave waits for that, but not for ever on a poor connection.
     this.fight.waiting = (this.waited += real) < (this.painted ? READING : LONGEST_WAIT);
     // A blow holds everything still for a moment; the last one of a wave plays out slowly.
@@ -248,7 +332,7 @@ export class FightMode {
       this.time += step;
       this.fight.step(step, wish);
       for (const event of this.fight.events) this.happen(event);
-      this.moveCook(step);
+      this.moveHero(step);
       this.flyLid(step);
     }
     if (!this.active) return;
@@ -272,17 +356,18 @@ export class FightMode {
     this.sinceSharp = -1;
   }
 
-  /** An arrow at the edge of the screen for each one about to roll at you from out of view. */
+  /** An arrow at the edge of the screen for each one about to come at you from out of view. */
   private warn(): void {
     const { camera } = this.place, marks = [...this.warnings.children] as HTMLElement[];
     let used = 0;
     for (const f of this.fight.foes) {
-      if ((f.act !== 'windup' && f.act !== 'roll') || used >= marks.length) continue;
-      const p = this.a.set(f.x, this.place.ground(f.x, f.z) + 0.7, f.z).applyMatrix4(camera.matrixWorldInverse), tall = Math.tan((camera.fov * Math.PI) / 360) * Math.max(0.01, -p.z);
+      const off = f.act === 'roll' || f.act === 'spit' || f.act === 'dive';
+      if ((f.act !== 'windup' && !off) || used >= marks.length) continue;
+      const p = this.a.set(f.x, this.place.ground(f.x, f.z) + 0.7 + f.y, f.z).applyMatrix4(camera.matrixWorldInverse), tall = Math.tan((camera.fov * Math.PI) / 360) * Math.max(0.01, -p.z);
       if (p.z < 0 && Math.abs(p.y) < tall && Math.abs(p.x) < tall * camera.aspect) continue;
       // (Someone right behind you is below, not above.)
       const way = Math.atan2(p.z < 0 ? -p.y : Math.abs(p.z) * 0.6 + Math.abs(p.y), p.x), mark = marks[used++];
-      mark.className = f.act === 'roll' ? 'is-on is-rolling' : 'is-on';
+      mark.className = off ? 'is-on is-rolling' : 'is-on';
       mark.style.left = `${50 + 43 * Math.cos(way)}%`;
       mark.style.top = `${50 + 38 * Math.sin(way)}%`;
       mark.style.rotate = `${way}rad`;
@@ -323,15 +408,20 @@ export class FightMode {
   private happen(e: FightEvent): void {
     const { effects, sound, fight } = this, h = fight.hero, ground = this.place.ground;
     switch (e.kind) {
-      case 'swing': sound.swish(e.swing === 2); if (e.swing === 2) { effects.ring(h.x, h.z, SWINGS[2].reach + 0.4); effects.dust(h.x, h.z, 1, 8); } break;
-      case 'dash': sound.dash(); if (h.y === 0) effects.dust(e.x, e.z, 0.7, 7); break;
+      // (The Farmer's third comes down later: see moveHero.)
+      case 'swing': sound.swish(e.swing === 2); if (e.swing === 2 && h.kind === 'cook') { effects.ring(h.x, h.z, HEROES[h.kind].swings[2].reach + 0.4); effects.dust(h.x, h.z, 1, 8); } break;
+      case 'dash': sound.dash(); if (h.y === 0) { effects.dust(e.x, e.z, h.kind === 'farmer' ? 1.1 : 0.7, 7); if (h.kind === 'farmer') effects.spray('straw', e.x, ground(e.x, e.z) + 0.7, e.z, 8, 2.5); } break;
       case 'jump': sound.jump(); effects.dust(e.x, e.z, 0.55, 5); break;
-      case 'touchdown': sound.touchdown(); effects.dust(e.x, e.z, 0.6, 7); break;
+      case 'touchdown': if (h.kind === 'farmer') { sound.thud(); effects.dust(e.x, e.z, 1, 10); effects.ring(e.x, e.z, THUMP.r); this.shake = Math.max(this.shake, 0.3); } else { sound.touchdown(); effects.dust(e.x, e.z, 0.6, 7); } break;
+      case 'slam': sound.slam(); this.shake = 1; this.still = Math.max(this.still, STILL.heavy); effects.dust(e.x, e.z, 1.5, 16, '#e9d3ab'); effects.spray('stone', e.x, ground(e.x, e.z) + 0.1, e.z, this.place.phone ? 14 : 26, 6.5); effects.spray('straw', e.x, ground(e.x, e.z) + 0.3, e.z, 22, 6); this.word('Whomp!', e.x, 2, e.z, 'big'); break;
+      case 'whirl': sound.whirl(); effects.dust(e.x, e.z, 1.2, 12, '#ead2a0'); this.word('Yeehaw!', h.x, 2.5, h.z); break;
+      case 'whirl-burst': { const y = ground(e.x, e.z) + 1.6; sound.whirlBurst(); effects.ring(e.x, e.z, 4); effects.spray('straw', e.x, y, e.z, this.place.phone ? 50 : 90, 9); effects.dust(e.x, e.z, 2, 16, '#ead2a0'); this.shake = Math.max(this.shake, 0.7); if (e.caught > 2) this.word(`${e.caught} up in the air!`, e.x, 3, e.z, 'big'); break; }
+      case 'barge': sound.barge(); this.shake = Math.max(this.shake, 0.35); break;
       case 'dodged': if (e.over) { this.word('Hup!', h.x, 2.4 + h.y, h.z, 'small'); break; } this.word('Whoosh!', h.x, 2.2 + h.y, h.z, 'small'); h.safe = Math.max(h.safe, 0.12); break;
       case 'hit': {
         const f = e.foe, y = ground(f.x, f.z) + f.y + 0.75, x = mix(h.x, f.x, 0.95), z = mix(h.z, f.z, 0.95);
         effects.star(x, y + 0.35, z, e.returned ? 1.9 : e.heavy ? 1.3 : 0.85);
-        effects.spray('husk', f.x, y, f.z, e.heavy ? 14 : 7, e.heavy ? 5 : 3.6);
+        effects.spray(CHAFF[f.kind], f.x, y, f.z, e.heavy ? 14 : 7, e.heavy ? 5 : 3.6);
         this.bodyOf(f).rig.flash.value = 0.9;
         if (f.tangled && f.act === 'stagger') { sound.tangle(); effects.spray('petal', f.x, y, f.z, 7, 3); }
         sound.bonk(e.heavy);
@@ -344,7 +434,7 @@ export class FightMode {
       case 'crash': {
         const f = e.foe, y = ground(f.x, f.z) + f.y + 0.7;
         effects.star(f.x, y, f.z, 1.5);
-        effects.spray('husk', f.x, y, f.z, 8, 4);
+        effects.spray(CHAFF[f.kind], f.x, y, f.z, 8, 4);
         sound.bonk(false);
         this.shake = Math.max(this.shake, 0.35);
         if (e.into === 'wall') this.word('Boing!', f.x, 2.1, f.z);
@@ -352,9 +442,9 @@ export class FightMode {
       }
       case 'burst': {
         const y = ground(e.x, e.z) + e.y;
-        effects.spray('lentil', e.x, y, e.z, this.place.phone ? 22 : 40, 6, e.vx * 0.5, e.vz * 0.5);
-        effects.spray('straw', e.x, y, e.z, 14, 5.5);
-        effects.spray('leaf', e.x, y + 0.4, e.z, 4, 4.5);
+        effects.spray(e.of === 'roly' ? 'lentil' : CHAFF[e.of], e.x, y, e.z, this.place.phone ? 22 : 40, 6, e.vx * 0.5, e.vz * 0.5);
+        if (e.of === 'roly') effects.spray('straw', e.x, y, e.z, 14, 5.5);
+        effects.spray('leaf', e.x, y + 0.4, e.z, e.of === 'snap' ? 14 : 4, 4.5);
         effects.dust(e.x, e.z, 1.15, 10, '#ead2a0');
         effects.ring(e.x, e.z, 2.1);
         effects.star(e.x, y, e.z, 1.6);
@@ -371,8 +461,8 @@ export class FightMode {
         effects.star(e.x, ground(e.x, e.z) + 0.95, e.z, 0.9);
         if (e.count > 2) this.word(`${e.count} dings!`, e.x, 2.5, e.z, e.count > 4 ? 'big' : '');
         break;
-      case 'caught': sound.caught(); this.cook.rig.flash.value = 0.25; break;
-      case 'pour': sound.slosh(); this.soup.throw(this.a.set(0, 0.16, 0.9).applyMatrix4(this.cook.rig.bone.tool.matrixWorld), e.x, e.z); break;
+      case 'caught': sound.caught(); this.me.rig.flash.value = 0.25; break;
+      case 'pour': sound.slosh(); this.soup.throw(this.a.set(0, 0.16, 0.9).applyMatrix4(this.me.rig.bone.tool.matrixWorld), e.x, e.z); break;
       case 'splat': {
         const y = ground(e.x, e.z) + 0.15;
         sound.splat();
@@ -387,8 +477,13 @@ export class FightMode {
       case 'skid': sound.skid(); effects.spray('soup', e.foe.x, ground(e.foe.x, e.foe.z) + 0.15, e.foe.z, 6, 3); if (e.foe.id % 2) this.word('Wheee!', e.foe.x, 2, e.foe.z, 'small'); break;
       case 'windup': sound.windup(); break;
       case 'roll': sound.roll(); effects.dust(e.foe.x, e.foe.z, 0.9, 9); break;
+      case 'spit': sound.spit(); effects.spray('leaf', e.foe.x + Math.sin(e.foe.heading) * 0.6, ground(e.foe.x, e.foe.z) + 0.85, e.foe.z + Math.cos(e.foe.heading) * 0.6, 2, 2); break;
+      case 'batted': sound.batted(); effects.star(e.x, ground(e.x, e.z) + 0.9, e.z, 0.9); this.still = Math.max(this.still, STILL.light); this.word('Thwack!', e.x, 1.9, e.z); break;
+      case 'splat-pea': sound.peaSplat(); effects.spray('pea', e.x, ground(e.x, e.z) + 0.8, e.z, 7, 3); break;
+      case 'dive': sound.dive(); break;
+      case 'bump': sound.bump(); effects.dust(e.foe.x, e.foe.z, 0.9, 9); effects.ring(e.foe.x, e.foe.z, DRIFT.bump); effects.spray('thistle', e.foe.x, ground(e.foe.x, e.foe.z) + 0.5, e.foe.z, 9, 3.5); this.shake = Math.max(this.shake, 0.3); if (e.foe.id % 2) this.word('Stuck!', e.foe.x, 1.9, e.foe.z, 'small'); break;
       case 'hurt':
-        this.cook.rig.flash.value = 0.8;
+        this.me.rig.flash.value = 0.8;
         this.still = STILL.hurt;
         this.shake = 0.9;
         effects.star(h.x, ground(h.x, h.z) + 1.7 + h.y, h.z, 1.1);
@@ -400,7 +495,7 @@ export class FightMode {
         break;
       case 'down': sound.down(); this.say('Sat down!', 'A neighbour’s on the way to help you up', 2.6); break;
       case 'up': for (const id of [...this.bodies.keys()]) this.putAway(id); this.effects.clear(); this.soup.clear(); this.say('Up you get!', 'Same again, and this time bonk them first', 2); break;
-      case 'wave': sound.wave(); this.say(`Wave ${e.number} of ${WAVES.length}`, ['Here they come, over the bales!', 'They’ve brought friends', 'That’s a lot of lentils'][e.number - 1] ?? '', 2); break;
+      case 'wave': sound.wave(); this.say(`Wave ${e.number} of ${WAVES.length}`, ['Here they come, over the bales!', 'Snaps spit peas. Bat them back!', 'Drifts dive at you. Step aside, then bonk!'][e.number - 1] ?? '', 2); break;
       case 'cleared': this.slow = SLOW_FOR; this.still = STILL.last; if (e.number < WAVES.length) sound.cleared(); break;
       case 'offer':
         sound.offer();
@@ -413,7 +508,7 @@ export class FightMode {
       case 'gift':
         sound.gift();
         this.neighbours.take(e.gift);
-        this.cook.rig.flash.value = 0.4;
+        this.me.rig.flash.value = 0.4;
         this.say(`${TREATS[e.gift.kind].name}!`, TREATS[e.gift.kind].does, 2.2);
         break;
       case 'won': sound.won(); this.sayWon(); break;
@@ -423,13 +518,20 @@ export class FightMode {
 
   private sayWon(): void {
     const { time, burst, bestChain } = this.fight, seconds = Math.round(time);
-    this.say('Main Street’s safe!', `${burst} lentils bonked in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} · longest chain ${bestChain}`, Infinity);
+    this.say('Main Street’s safe!', `${burst} bonked in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} · longest chain ${bestChain}`, Infinity);
     const again = document.createElement('button');
     again.type = 'button';
     again.className = 'drive-again';
     again.textContent = 'Fight again';
     again.addEventListener('click', () => this.again());
-    this.banner.append(again);
+    const other = document.createElement('button');
+    other.type = 'button';
+    other.className = 'drive-again';
+    other.textContent = 'Change hero';
+    other.addEventListener('click', () => this.choose());
+    const row = document.createElement('div');
+    row.append(again, other);
+    this.banner.append(row);
   }
 
   /* the figures */
@@ -437,13 +539,13 @@ export class FightMode {
   private body(name: string): Body {
     const rig = new Rig(this.cast.get(name)!), shade = new THREE.Mesh(this.shadeShape, this.shadePaint);
     this.group.add(rig.group, shade);
-    return { rig, pose: {}, shade, act: '' };
+    return { name, rig, pose: {}, shade, act: '' };
   }
 
   private bodyOf(f: Foe): Body {
     let body = this.bodies.get(f.id);
     if (!body) {
-      body = this.spare.pop() ?? this.body('roly');
+      body = this.spare[f.kind].pop() ?? this.body(f.kind);
       body.pose = {};
       body.rig.flash.value = 0;
       body.rig.group.visible = body.shade.visible = true;
@@ -457,30 +559,32 @@ export class FightMode {
     if (!body) return;
     body.rig.group.visible = body.shade.visible = false;
     this.effects.lane(id, null);
+    this.marks.set(id, null);
     this.bodies.delete(id);
-    this.spare.push(body);
+    this.spare[body.name as FoeKind].push(body);
   }
 
-  private moveCook(dt: number): void {
-    const { rig } = this.cook, h = this.fight.hero, speed = Math.hypot(h.vx, h.vz) / RUN_SPEED;
+  private moveHero(dt: number): void {
+    const { rig } = this.me, farmer = this.kind === 'farmer', h = this.fight.hero, speed = Math.hypot(h.vx, h.vz) / HEROES[h.kind].run;
     this.strides += dt * Math.min(1.2, speed) * 13;
-    const { pose, quick, spin } = cookPose(h, this.time, this.strides, speed);
-    this.cook.pose = blend(this.cook.pose, pose, 1 - Math.exp(-dt * quick));
-    const y = this.place.ground(h.x, h.z);
-    rig.group.position.set(h.x, y, h.z);
+    const { pose, quick, spin, hop: leap = 0 } = this.poseOf(h, speed);
+    this.me.pose = blend(this.me.pose, pose, 1 - Math.exp(-dt * quick));
     this.bow = this.fight.won ? Math.min(1, this.bow + dt * 2.2) : 0;
     const round = Math.atan2(Math.sin(this.view.facing + Math.PI - h.heading), Math.cos(this.view.facing + Math.PI - h.heading));
-    rig.group.rotation.y = h.heading + spin + round * smooth(0, 1, this.bow);
-    rig.pose({ ...this.cook.pose, ...this.swaying(dt), ...(this.fight.lid.state === 'held' ? {} : { 'shield.size': [0.01, 0.01, 0.01] }) });
-    rig.group.updateMatrixWorld(true);
-    // Whatever the knees do, the lower foot (or the seat of the trousers) is on the ground.
-    let low = Infinity;
-    for (const foot of [rig.bone.footL, rig.bone.footR]) for (const z of [-0.06, 0.17]) low = Math.min(low, this.a.set(0, -0.1, z).applyMatrix4(foot.matrixWorld).y);
-    if (h.act === 'down' && h.t > 0.2) low = Math.min(low, this.a.set(0, -0.12, -0.05).applyMatrix4(rig.bone.hips.matrixWorld).y);
-    const hop = h.y > 0 ? h.y : h.act === 'cheer' ? 0.14 * Math.abs(Math.sin(this.time * 6)) : h.act === 'dash' ? 0.03 : 0;
-    rig.group.position.y += y - low + hop;
-    rig.group.updateMatrixWorld(true);
-    if (h.act === 'swing' && h.t > SWINGS[h.swing].lands * 0.6 && h.t < SWINGS[h.swing].until + 0.05) {
+    rig.pose({ ...this.me.pose, ...this.swaying(dt), ...(farmer || this.fight.lid.state === 'held' ? {} : { 'shield.size': [0.01, 0.01, 0.01] }) });
+    const hop = h.y > 0 ? h.y : h.act === 'cheer' ? 0.14 * Math.abs(Math.sin(this.time * 6)) : h.act === 'dash' && !farmer ? 0.03 : leap;
+    this.stand(this.me, h.x, h.z, h.heading + spin + round * smooth(0, 1, this.bow), hop, h.act === 'down' && h.t > 0.2);
+    const third = HEROES.farmer.swings[2].lands;
+    if (farmer && h.act === 'swing' && h.swing === 2 && h.t >= third && h.t - dt < third) {
+      const x = h.x + Math.sin(h.heading) * 1.2, z = h.z + Math.cos(h.heading) * 1.2;
+      this.sound.thud(); this.effects.ring(x, z, 2.4); this.effects.dust(x, z, 1.1, 10); this.effects.spray('straw', x, this.place.ground(x, z) + 0.3, z, 12, 4.5); this.shake = Math.max(this.shake, 0.55);
+    }
+    // (The bale leaves a trail while it's whirled round or brought down, too.)
+    if (farmer && ((h.act === 'swing' && h.t > HEROES.farmer.swings[h.swing].lands * 0.5 && h.t < HEROES.farmer.swings[h.swing].until + 0.05) || (h.act === 'special' && h.t > 0.3 && h.t < RIPPLE.lands + 0.03) || (h.act === 'area' && h.t < WHIRL.releases + 0.05))) {
+      // (As wide as the bale: along the pole in a sweep, across it coming down.)
+      const bale = rig.bone.bale.matrixWorld, down = h.act === 'special' || h.swing === 2 && h.act === 'swing';
+      this.effects.swoosh.add(this.a.set(down ? 0.17 : 0, 0.09, down ? 0.1 : 0.3).applyMatrix4(bale), this.b.set(down ? -0.17 : 0, -0.08, down ? 0.1 : -0.26).applyMatrix4(bale), this.time);
+    } else if (!farmer && h.act === 'swing' && h.t > HEROES[h.kind].swings[h.swing].lands * 0.6 && h.t < HEROES[h.kind].swings[h.swing].until + 0.05) {
       const tool = rig.bone.tool.matrixWorld;
       this.effects.swoosh.add(this.a.set(0, 0.27, 0.95).applyMatrix4(tool), this.b.set(0, 0.16, 0.45).applyMatrix4(tool), this.time);
     }
@@ -513,21 +617,26 @@ export class FightMode {
     s.at.copy(chest);
     // Falling lifts them, too.
     const lift = clamp(-h.vy * 0.05, -0.15, 0.5);
-    return { hair: [s.x + lift * 0.6, 0, s.z], skirt: [-s.x * 0.9 - lift, 0, s.z * 0.5], pack: [s.x * 0.25, 0, s.z * 0.25] };
+    const { hat = [0, 0, 0], beard = [0, 0, 0] } = this.me.pose;
+    return { ...(this.kind === 'farmer' && { hat: [hat[0] + s.x * 0.15, hat[1], hat[2] + s.z * 0.15], beard: [beard[0] + s.x * 0.5 + lift * 0.5, beard[1], beard[2] + s.z * 0.5] }), hair: [s.x + lift * 0.6, 0, s.z], skirt: [-s.x * 0.9 - lift, 0, s.z * 0.5], pack: [s.x * 0.25, 0, s.z * 0.25] };
   }
 
   private draw(dt: number): void {
     const { fight, effects, time } = this, h = fight.hero, ground = this.place.ground;
-    if (dt === 0) { this.moveCook(0); this.flyLid(0); }
+    if (dt === 0) { this.moveHero(0); this.flyLid(0); }
     this.soup.update(dt, fight.puddle?.t ?? null);
+    this.peas.update(fight.peas);
+    this.ripple.update(fight.ripple);
+    this.twister.update(fight.whirl);
+    if (fight.ripple && dt > 0) { const a = this.random() * Math.PI * 2, r = fight.ripple.r, x = fight.ripple.x + Math.cos(a) * r, z = fight.ripple.z + Math.sin(a) * r; effects.dust(x, z, 0.6, 3, '#e9d3ab'); effects.spray('stone', x, ground(x, z) + 0.3, z, 1, 3); }
     this.neighbours.update(dt, time, this.place.camera, fight.foes);
     this.showReady();
-    const flash = this.cook.rig.flash;
+    const flash = this.me.rig.flash;
     flash.value = Math.max(0, flash.value - dt * 9);
     // Blinking while nothing can touch you after a knock.
-    this.cook.rig.group.visible = !(h.safe > 0.15 && h.act !== 'dash' && h.act !== 'down' && h.act !== 'hurt' && Math.sin(time * 34) > 0.35);
-    this.shadow(this.cook.shade, h.x, h.z, 0.95, h.y);
-    const towel = towelShown(h);
+    this.me.rig.group.visible = !(h.safe > 0.15 && h.act !== 'dash' && h.act !== 'down' && h.act !== 'hurt' && Math.sin(time * 34) > 0.35);
+    this.shadow(this.me.shade, h.x, h.z, 0.95, h.y);
+    const towel = this.kind === 'cook' ? towelShown(h) : 0;
     this.towel.visible = towel > 0.01;
     this.towel.position.set(h.x, ground(h.x, h.z) + 0.06 + h.y, h.z);
     this.towel.rotation.y = h.heading;
@@ -542,17 +651,18 @@ export class FightMode {
     if (h.act === 'down' && h.t > 0.3) circle(h.x, ground(h.x, h.z) + 1.35, h.z, 0.36);
     for (const f of fight.foes) {
       here.add(f.id);
-      const body = this.bodyOf(f), { pose, quick, turn } = rolyPose(f, time), y = ground(f.x, f.z);
-      const now = h.act === 'down' && f.act === 'walk' ? gloat(time + f.id) : pose;
+      const body = this.bodyOf(f), { pose: now, quick, turn } = foeLook(f, time, h.act === 'down'), y = ground(f.x, f.z), is = FOES[f.kind];
       body.pose = quick >= 200 || body.act === '' ? now : blend(body.pose, now, 1 - Math.exp(-dt * quick));
       body.act = f.act;
       body.rig.pose(body.pose);
       body.rig.group.position.set(f.x, y + f.y, f.z);
       body.rig.group.rotation.y = f.heading + turn;
-      body.rig.flash.value = f.act === 'windup' ? Math.max(0, 0.3 * Math.sin(f.t * 30) * smooth(ROLY.locks, ROLY.windup, f.t)) : Math.max(0, body.rig.flash.value - dt * 9);
-      this.shadow(body.shade, f.x, f.z, 1.15, f.y);
-      if (f.act === 'dizzy' && f.t > 0.1) circle(f.x, y + 1.35, f.z, 0.4);
-      if (f.act === 'windup' || f.act === 'roll') effects.lane(f.id, { x: f.act === 'roll' ? f.x : f.x, z: f.z, heading: f.heading, length: f.act === 'roll' ? Math.max(0.1, ROLL_LENGTH - f.t * ROLY.roll) : ROLL_LENGTH, fill: f.act === 'roll' ? 1.1 : f.t / ROLY.windup });
+      body.rig.flash.value = f.act === 'windup' ? Math.max(0, 0.3 * Math.sin(f.t * 30) * smooth(is.locks, is.windup, f.t)) : Math.max(0, body.rig.flash.value - dt * 9);
+      this.shadow(body.shade, f.x, f.z, f.kind === 'roly' ? 1.15 : 0.95, f.y);
+      if ((f.act === 'dizzy' || f.act === 'stuck') && f.t > 0.1) circle(f.x, y + 1.35, f.z, 0.4);
+      if (f.kind === 'drift') this.marks.set(f.id, f.act === 'windup' || f.act === 'dive' ? { ...f.to, r: DRIFT.bump, fill: ((f.act === 'dive' ? DRIFT.windup : 0) + f.t) / (DRIFT.windup + DRIFT.dive) } : null);
+      else if (f.kind === 'snap') effects.lane(f.id, f.act === 'windup' || (f.act === 'spit' && f.rolled < SNAP.peas) ? { x: f.x, z: f.z, heading: f.heading, length: PEA.reach * 0.8, spread: SNAP.fan * 1.1, fill: f.act === 'spit' ? 1.1 : f.t / SNAP.windup } : null);
+      else if (f.act === 'windup' || f.act === 'roll') effects.lane(f.id, { x: f.x, z: f.z, heading: f.heading, length: f.act === 'roll' ? Math.max(0.1, ROLL_LENGTH - f.t * ROLY.roll) : ROLL_LENGTH, fill: f.act === 'roll' ? 1.1 : f.t / ROLY.windup });
       else effects.lane(f.id, null);
       if (f.act === 'roll' && dt > 0) effects.dust(f.x - Math.sin(f.heading) * 0.5, f.z - Math.cos(f.heading) * 0.5, 0.45, 2);
     }
@@ -656,8 +766,19 @@ export class FightMode {
   }
 }
 
+/** What comes off each when it's hit. */
+const CHAFF: Record<FoeKind, BitKind> = { roly: 'husk', snap: 'pea', drift: 'thistle' };
+
+const SLAM_PICTURE = '<svg viewBox="0 0 48 48"><path d="M6 35c5-9 9 3 14-3s7 5 12-1 7 3 10 4" fill="none" stroke="#ffe0a0" stroke-width="3.500" stroke-linecap="round"/><path d="M11 42c4-5 8 2 13-1s8 2 13 0" fill="none" stroke="#c98a3e" stroke-width="3" stroke-linecap="round"/><g transform="rotate(-32 24 18)"><rect x="22" y="14" width="4.500" height="24" rx="2" fill="#8a5a2c"/><rect x="11" y="5" width="26" height="14" rx="3" fill="#f2c14a"/><path d="M13 9.500h22M13 14h22" stroke="#d99a2b" stroke-width="1.800"/><path d="M18.500 5v14M29.500 5v14" stroke="#b3202f" stroke-width="2.400"/></g></svg>';
+const WHIRL_PICTURE = '<svg viewBox="0 0 48 48"><g fill="none" stroke-linecap="round"><path d="M8 11c8 5 24 5 32 0" stroke="#ffe08a" stroke-width="5.500"/><path d="M12 20c7 4 18 4 25-1" stroke="#f2c14a" stroke-width="5"/><path d="M17 28.500c5 3 12 3 17-.500" stroke="#e0a236" stroke-width="4.600"/><path d="M21 36c3 2 7 2 9 0" stroke="#c98a22" stroke-width="4.200"/><path d="M24 42.500h3" stroke="#a86c18" stroke-width="3.800"/><path d="m5 21 5 3m31 6-5 3M8 35l5-1" stroke="#fff0b8" stroke-width="2"/></g></svg>';
 const LID_PICTURE = '<svg viewBox="0 0 48 48"><ellipse cx="24" cy="30" rx="19" ry="6.500" fill="#8593a3"/><path d="M5 29c0-9 8.500-15 19-15s19 6 19 15c-6 4-32 4-38 0z" fill="#d3dbe2"/><path d="M9.500 25.500c3-6 8.500-9 14.500-9s11.500 3 14.500 9" fill="none" stroke="#c5202f" stroke-width="3.500"/><circle cx="24" cy="11.500" r="4" fill="#33211c"/></svg>';
 const SOUP_PICTURE = '<svg viewBox="0 0 48 48"><path d="M4 31c0-5 6-4 8-8s6-3 10-5 8 2 12 2 4 5 7 6 4 6 0 8-6 5-12 4-9 3-14 1-11-3-11-8z" fill="#c94a12"/><path d="M8 30c1-4 6-3 8-6s8-4 11-2 6 1 8 4 5 3 3 6-8 4-13 3-8 2-11 0-7-2-6-5z" fill="#f28a2e"/><circle cx="20" cy="28" r="2.600" fill="#ffd35e"/><circle cx="30" cy="30" r="2.200" fill="#6fae3a"/><path d="M19 13c-3-3 2-4 0-8m9 8c-3-3 2-4 0-8" fill="none" stroke="#fff3d6" stroke-width="2.600" stroke-linecap="round"/></svg>';
+
+/** What each hero's two big moves are called, on a phone's buttons and in the first hint, and their pictures. */
+const MOVES: Record<HeroKind, { names: [string, string]; keys: string; pictures: [string, string] }> = {
+  cook: { names: ['Lid', 'Soup'], keys: 'R to throw your lid · F to spill the soup', pictures: [LID_PICTURE, SOUP_PICTURE] },
+  farmer: { names: ['Slam', 'Whirl'], keys: 'R to slam the street · F to whip up a whirlwind', pictures: [SLAM_PICTURE, WHIRL_PICTURE] },
+};
 
 /** A round, soft-edged dot. */
 function softDot(): THREE.CanvasTexture {

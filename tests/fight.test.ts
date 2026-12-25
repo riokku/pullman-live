@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { type Arena, DASH, ESPRESSO, Fight, type Foe, type FightEvent, type GiftKind, GIFTS, HEARTS, JUMP, MOST_ON_PHONES, NO_WISH, PEAS, ROLY, SOUP, SWINGS, WAVES, type Wish } from '../src/invasion/fight';
+import { type Arena, DASH, DRIFT, ESPRESSO, Fight, type Foe, type FightEvent, type GiftKind, GIFTS, HEARTS, type HeroKind, inWave, lineUp, JUMP, MOST_ON_PHONES, NO_WISH, PEAS, RIPPLE, ROLY, SNAP, SOUP, SWINGS, WAVES, WHIRL, type Wish } from '../src/invasion/fight';
 import { LID } from '../src/invasion/lid';
 import { seededRandom } from '../src/random';
 
 const STREET: Arena = { x: 100, z: 50, alongX: 1, alongZ: 0, halfLength: 20, halfWidth: 9 };
 const DT = 1 / 60;
 
-function newFight(most?: number): Fight { return new Fight(STREET, () => null, seededRandom(7), most); }
+function newFight(most?: number, hero?: HeroKind): Fight { return new Fight(STREET, () => null, seededRandom(7), most, hero); }
 /** Runs for a while, giving back everything that happened. */
 function run(fight: Fight, seconds: number, wish: Partial<Wish> | ((f: Fight) => Partial<Wish>) = {}): FightEvent[] {
   const events: FightEvent[] = [];
@@ -16,7 +16,7 @@ function run(fight: Fight, seconds: number, wish: Partial<Wish> | ((f: Fight) =>
 /** A Roly standing `dx`, `dz` from the hero, with no wave going on. */
 function put(fight: Fight, dx: number, dz: number, more: Partial<Foe> = {}): Foe {
   const { x, z } = fight.hero;
-  const foe: Foe = { id: 900 + fight.foes.length, x: x + dx, z: z + dz, y: 0, vx: 0, vz: 0, vy: 0, heading: Math.atan2(-dx, -dz), hearts: ROLY.hearts, act: 'dizzy', t: 0, lasts: 99, side: 1, keeps: 3, tangled: false, rolled: 0, hitBy: 0, from: { x: 0, z: 0 }, to: { x: 0, z: 0 }, ...more };
+  const foe: Foe = { id: 900 + fight.foes.length, kind: 'roly', x: x + dx, z: z + dz, y: 0, vx: 0, vz: 0, vy: 0, heading: Math.atan2(-dx, -dz), hearts: ROLY.hearts, act: 'dizzy', t: 0, lasts: 99, side: 1, keeps: 3, tangled: false, rolled: 0, hitBy: 0, from: { x: 0, z: 0 }, to: { x: 0, z: 0 }, ...more };
   fight.foes.push(foe);
   return foe;
 }
@@ -191,7 +191,7 @@ describe('the soup', () => {
 
 describe('the neighbours’ treats', () => {
   /** A fight with the first wave just won. */
-  const cleared = () => { const fight = newFight(); run(fight, 1.7); while (fight.fighting) { fight.foes = []; run(fight, DT); (fight as unknown as { toCome: number }).toCome = 0; } return fight; };
+  const cleared = () => { const fight = newFight(); run(fight, 1.7); while (fight.fighting) { fight.foes = []; run(fight, DT); (fight as unknown as { toCome: string[] }).toCome = []; } return fight; };
 
   it('are a choice of one, and the next wave waits until you have picked', () => {
     const fight = cleared();
@@ -249,7 +249,98 @@ describe('a Roly', () => {
   });
 });
 
+describe('the Farmer', () => {
+  const farmer = () => newFight(undefined, 'farmer');
+
+  it('sweeps everyone in front at once, harder than the Cook', () => {
+    const fight = farmer(), foes = [put(fight, 2, 1.4), put(fight, 2.4, 0), put(fight, 2, -1.4)];
+    run(fight, 0.3, (f) => ({ attack: f.time < 0.03, aim: { x: 105, z: 50 } }));
+    expect(foes.map((f) => f.hearts)).toEqual([1, 1, 1]);
+  });
+
+  it('ripples the street: everyone near is thrown up, nearest first', () => {
+    const fight = farmer(), near = put(fight, 3, 0), far = put(fight, 6.5, 0.5), beyond = put(fight, 12, 0);
+    run(fight, RIPPLE.lands + 0.2, (f) => ({ special: f.time < 0.03, aim: { x: 105, z: 50 } }));
+    expect([near.act, far.act]).toEqual(['flung', 'dizzy']);
+    run(fight, 0.3);
+    expect(far.act).toBe('flung');
+    expect(beyond.act).toBe('dizzy');
+    expect(fight.ready.special).toBeLessThan(1);
+  });
+
+  it('whips up a whirlwind that gathers them in, then bursts', () => {
+    const fight = farmer(), foes = [put(fight, 6, 2), put(fight, 1.5, -3), put(fight, 5, -2)];
+    const events = run(fight, WHIRL.releases + WHIRL.lasts - 0.1, (f) => ({ area: f.time < 0.03, aim: { x: 105, z: 50 } }));
+    // (It leans towards the nearest of them, so measure from where it went.)
+    const at = fight.whirl!;
+    for (const foe of foes) { expect(foe.act).toBe('whirled'); expect(Math.hypot(foe.x - at.x, foe.z - at.z)).toBeLessThan(2.6); }
+    events.push(...run(fight, 1.5));
+    expect(events).toContainEqual(expect.objectContaining({ kind: 'whirl-burst', caught: 3 }));
+    expect(foes.every((f) => f.hearts < ROLY.hearts)).toBe(true);
+  });
+
+  it('barges through the crowd with a shoulder, hitting each once', () => {
+    const fight = farmer(), foes = [put(fight, 1.6, 0.6), put(fight, 3, -1)];
+    const events = run(fight, DASH.time, { moveX: 1, dash: true });
+    expect(kinds(events).filter((k) => k === 'barge')).toHaveLength(2);
+    for (const foe of foes) expect(foe.act).toBe('flung');
+  });
+});
+
+describe('a Snap', () => {
+  it('warns you, then spits three peas you can step aside from', () => {
+    for (const aside of [true, false]) {
+      const fight = newFight(), foe = put(fight, 7, 0, { kind: 'snap', act: 'walk', t: 2, keeps: 7, hearts: SNAP.hearts });
+      const events = run(fight, 2.2, () => (foe.act === 'spit' && aside ? { moveZ: 1 } : {}));
+      expect(kinds(events).indexOf('windup')).toBeLessThan(kinds(events).indexOf('spit'));
+      expect(kinds(events).filter((k) => k === 'spit')).toHaveLength(SNAP.peas);
+      expect(fight.hero.hearts).toBe(aside ? HEARTS : HEARTS - 1);
+    }
+  });
+
+  it('gets its own peas back if you bat them', () => {
+    const fight = newFight(), foe = put(fight, 6, 0, { kind: 'snap', hearts: SNAP.hearts });
+    fight.peas.push({ x: 102.2, z: 50, vx: -10, vz: 0, gone: 0, back: false });
+    const events = run(fight, 0.8, (f) => ({ attack: f.time < 0.05, aim: { x: foe.x, z: foe.z } }));
+    expect(kinds(events)).toEqual(expect.arrayContaining(['batted', 'burst']));
+    expect(fight.hero.hearts).toBe(HEARTS);
+  });
+});
+
+describe('a Drift', () => {
+  const floating = (fight: Fight, more: Partial<Foe> = {}) => put(fight, 1.6, 0, { kind: 'drift', act: 'walk', y: DRIFT.floats, hearts: DRIFT.hearts, t: 0, ...more });
+
+  it('is out of reach until it dives, unless you jump for it', () => {
+    for (const jump of [false, true]) {
+      const fight = newFight(), foe = floating(fight);
+      run(fight, 0.5, (f) => ({ jump, attack: f.time > 0.2, aim: { x: foe.x, z: foe.z } }));
+      expect(foe.hearts < DRIFT.hearts).toBe(jump);
+    }
+  });
+
+  it('dives where you were, and is stuck if you have moved', () => {
+    for (const moved of [true, false]) {
+      const fight = newFight(), foe = floating(fight, { t: 2 });
+      const events = run(fight, DRIFT.windup + DRIFT.dive + 0.1, (f) => (moved && f.time > DRIFT.locks + 0.05 ? { moveZ: 1 } : {}));
+      expect(kinds(events)).toEqual(expect.arrayContaining(['windup', 'dive', 'bump']));
+      expect(foe.act).toBe('stuck');
+      expect(foe.y).toBe(0);
+      expect(fight.hero.hearts).toBe(moved ? HEARTS : HEARTS - 1);
+      run(fight, DRIFT.stuck + 1);
+      expect(foe.y).toBeGreaterThan(1.5);
+    }
+  });
+});
+
 describe('the fight', () => {
+  it('sends the first of each new kind in first', () => {
+    const random = seededRandom(3);
+    expect(lineUp(0, random).every((k) => k === 'roly')).toBe(true);
+    expect(lineUp(1, random)[0]).toBe('snap');
+    expect(lineUp(2, random)[0]).toBe('drift');
+    for (const [i, w] of WAVES.entries()) expect(lineUp(i, random)).toHaveLength(inWave(w));
+  });
+
   it('waits for the town to arrive before anyone comes', () => {
     const fight = newFight();
     fight.waiting = true;
@@ -258,8 +349,8 @@ describe('the fight', () => {
     expect(kinds(run(fight, 2))).toContain('wave');
   });
 
-  it('is three waves, with nobody ever off the street and never too many out', () => {
-    const fight = newFight(MOST_ON_PHONES);
+  it.each(['cook', 'farmer'] as const)('is three waves, with nobody ever off the street and never too many out (%s)', (hero) => {
+    const fight = newFight(MOST_ON_PHONES, hero);
     let most = 0;
     // A player who runs at the nearest one, swinging, and can't be hurt.
     const events = run(fight, 240, (f) => {
@@ -269,11 +360,11 @@ describe('the fight', () => {
       const near = f.foes.filter((o) => o.act !== 'arrive').sort((a, b) => Math.hypot(a.x - f.hero.x, a.z - f.hero.z) - Math.hypot(b.x - f.hero.x, b.z - f.hero.z))[0];
       if (!near) { const gift = f.gifts[0]; return gift ? { moveX: gift.x - f.hero.x, moveZ: gift.z - f.hero.z } : {}; }
       const dx = near.x - f.hero.x, dz = near.z - f.hero.z, d = Math.hypot(dx, dz);
-      return { moveX: dx / d, moveZ: dz / d, attack: d < 3 };
+      return { moveX: dx / d, moveZ: dz / d, attack: d < 3, special: Math.floor(f.time) % 2 === 0 };
     });
     expect(fight.won).toBe(true);
     expect(events.filter((e) => e.kind === 'wave').length).toBe(WAVES.length);
-    expect(fight.burst).toBe(WAVES.reduce((n, w) => n + w.rolys, 0));
+    expect(fight.burst).toBe(WAVES.reduce((n, w) => n + inWave(w), 0));
     expect(most).toBeLessThanOrEqual(MOST_ON_PHONES);
   });
 

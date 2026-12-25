@@ -106,8 +106,8 @@ export function cookPose(h: Hero, time: number, strides: number, speed: number):
       const u = clamp((h.t - s.lands * 0.55) / (s.until - s.lands * 0.55 + 0.1));
       return { pose: keys(h.t, ready(time), [[0, throughRight], [s.lands * 0.8, coiled, 'out'], [s.lands * 1.25, top, 'snap'], [s.until, top], [s.until + 0.12, throughLeft, 'over'], [s.end + 0.12, {}]]), quick: 60, spin: 4 * PI * (1 - (1 - u) ** 1.8) };
     }
-    case 'throw': return { pose: keys(h.t, ready(time), [[0, {}], [LID.releases * 0.65, lidBack, 'out'], [LID.releases * 0.8, lidBack], [LID.releases + 0.05, lidOut, 'snap'], [LID.end - 0.08, lidOut], [LID.end + 0.1, {}]]), quick: 60, spin: 0 };
-    case 'pour': return { pose: keys(h.t, ready(time), [[0, {}], [SOUP.releases * 0.7, scoop, 'out'], [SOUP.releases * 0.85, scoop], [SOUP.releases + 0.09, slosh, 'snap'], [SOUP.end - 0.14, slosh], [SOUP.end + 0.1, {}]]), quick: 55, spin: 0 };
+    case 'special': return { pose: keys(h.t, ready(time), [[0, {}], [LID.releases * 0.65, lidBack, 'out'], [LID.releases * 0.8, lidBack], [LID.releases + 0.05, lidOut, 'snap'], [LID.end - 0.08, lidOut], [LID.end + 0.1, {}]]), quick: 60, spin: 0 };
+    case 'area': return { pose: keys(h.t, ready(time), [[0, {}], [SOUP.releases * 0.7, scoop, 'out'], [SOUP.releases * 0.85, scoop], [SOUP.releases + 0.09, slosh, 'snap'], [SOUP.end - 0.14, slosh], [SOUP.end + 0.1, {}]]), quick: 55, spin: 0 };
     case 'dash': return { pose: plus(surf, { armL: [0, 0, 0.12 * sin(time * 40)], armR: [0, 0, 0.12 * cos(time * 40)] }), quick: 55, spin: 0 };
     case 'hurt': return { pose: flinch, quick: 45, spin: 0 };
     case 'down': return { pose: h.t < 0.25 ? flinch : sat(h.t), quick: 14, spin: 0 };
@@ -151,7 +151,7 @@ export function rolyPose(f: Foe, time: number): { pose: Pose; quick: number; tur
     case 'stagger': if (f.tangled && f.t > 0.3) return { pose: { body: [0.1 * sin(t * 15), 0.12 * sin(t * 19), 0.14 * sin(t * 23)], 'body.size': [1 + 0.05 * sin(t * 30), 1 - 0.05 * sin(t * 30), 1], armL: [0, 0, -0.5], armR: [0, 0, 0.5], legL: [0.5 * sin(t * 26), 0, 0], legR: [-0.5 * sin(t * 26), 0, 0], 'eyes.size': [1.1, 0.75, 1], 'brows.at': [0, -0.02, 0], 'jaw.size': [1.1, 1.5, 1], sprout: [0.2 * sin(t * 20), 0, 0.2 * sin(t * 17)] }, quick: 30, turn: 0 }; { const k = exp(-f.t * 7) * cos(f.t * 26), back = exp(-f.t * 4); return { pose: { body: [-0.55 * back, 0.4 * f.side * back, 0.25 * k * f.side], 'body.size': [1 + 0.38 * k, 1 - 0.42 * k, 1 + 0.22 * k], armL: [-1.4 * back, 0, 0.9], armR: [-1.4 * back, 0, -0.9], 'eyes.size': [1.15, 0.3 + 0.7 * smooth(0.1, 0.4, f.t), 1], sprout: [0.7 * k, 0, 0.5 * k], 'jaw.size': [0.8, 1.6, 1], 'brows.at': [0, 0.04 * back, 0] }, quick: 200, turn: 0 }; }
     // Flat on its back, feet pedalling, round and round.
     case 'skid': return { pose: { ...alarmed, body: [-1.25 * smooth(0, 0.12, f.t), 0, 0.12 * sin(t * 9)], 'body.at': [0, -0.1, 0], legL: [0.8 * sin(t * 24), 0, 0.3], legR: [-0.8 * sin(t * 24), 0, -0.3], armL: [0, 0, 1.7 + 0.5 * sin(t * 21)], armR: [0, 0, -1.7 - 0.5 * sin(t * 21 + 1)], sprout: [0.4, 0, 0.5 * sin(t * 12)] }, quick: 35, turn: f.t * 13 * f.side };
-    case 'flung': return { pose: { ...alarmed, body: [-f.t * 15, 0, 0], 'body.size': [1 - 0.15 * exp(-f.t * 6), 1 + 0.25 * exp(-f.t * 6), 1], armL: [-0.5, 0, 1.5 + 0.5 * sin(t * 30)], armR: [-0.5, 0, -1.5 - 0.5 * sin(t * 30 + 1)], legL: [0.6 * sin(t * 28), 0, 0], legR: [-0.6 * sin(t * 28), 0, 0], sprout: [0.5, 0, 0] }, quick: 200, turn: 0 };
+    case 'whirled': case 'flung': return { pose: { ...alarmed, body: [-f.t * 15, 0, 0], 'body.size': [1 - 0.15 * exp(-f.t * 6), 1 + 0.25 * exp(-f.t * 6), 1], armL: [-0.5, 0, 1.5 + 0.5 * sin(t * 30)], armR: [-0.5, 0, -1.5 - 0.5 * sin(t * 30 + 1)], legL: [0.6 * sin(t * 28), 0, 0], legR: [-0.6 * sin(t * 28), 0, 0], sprout: [0.5, 0, 0] }, quick: 200, turn: 0 };
     default: return { pose: Math.hypot(f.vx, f.vz) > 0.5 ? waddle(t) : rolyIdle(t), quick: 14, turn: 0 };
   }
 }

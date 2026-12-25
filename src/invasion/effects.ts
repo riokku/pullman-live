@@ -16,6 +16,9 @@ const BITS = {
   soup: { size: 0.075, tall: 1, wide: 1, colours: colours('#ee7a22', '#f79a3c', '#d9591a') },
   veg: { size: 0.05, tall: 0.6, wide: 1.2, colours: colours('#ff9a24', '#6fae3a', '#8a2a14') },
   petal: { size: 0.055, tall: 0.25, wide: 1.4, colours: colours('#e35fa4', '#ffc4de', '#a56cd6', '#fff0f7'), float: true },
+  pea: { size: 0.06, tall: 0.8, wide: 1, colours: colours('#8fd43a', '#c4ec6a', '#5f9e24') },
+  thistle: { size: 0.03, tall: 3.4, wide: 1, colours: colours('#c45ad8', '#e79af0', '#8a3fb0', '#f3d9fa'), float: true },
+  stone: { size: 0.07, tall: 0.8, wide: 1.2, colours: colours('#5b5a60', '#77747a', '#a8926a') },
   star: { size: 0.09, tall: 1, wide: 1, colours: colours('#ffd34d', '#fff0b0') },
 } satisfies Record<string, Bit>;
 export type BitKind = keyof typeof BITS;
@@ -115,8 +118,8 @@ export class FightEffects {
     Object.assign(r, { age: 0, x, z, size });
   }
 
-  /** Marks where a Roly's about to roll, filling up as it gets ready (`fill` 0 to 1). Call every frame; `null` takes it away. */
-  lane(owner: number, mark: { x: number; z: number; heading: number; length: number; fill: number } | null): void {
+  /** Marks where a Roly's about to roll, or a Snap to spit (`spread`: how much wider for each metre), filling up as it gets ready (`fill` 0 to 1). Call every frame; `null` takes it away. */
+  lane(owner: number, mark: { x: number; z: number; heading: number; length: number; fill: number; spread?: number } | null): void {
     let lane = this.lanes.find((l) => l.owner === owner);
     if (!mark) { if (lane) { lane.owner = 0; lane.mesh.visible = false; } return; }
     lane ??= this.lanes.find((l) => !l.owner);
@@ -124,9 +127,9 @@ export class FightEffects {
     lane.owner = owner;
     lane.mesh.visible = true;
     lane.mesh.material.uniforms.uFill.value = mark.fill;
-    const p = lane.mesh.geometry.getAttribute('position'), dx = Math.sin(mark.heading), dz = Math.cos(mark.heading), half = 0.62;
+    const p = lane.mesh.geometry.getAttribute('position'), dx = Math.sin(mark.heading), dz = Math.cos(mark.heading);
     for (let k = 0; k <= LANE_STEPS; k++) for (const side of [0, 1]) {
-      const d = (k / LANE_STEPS) * mark.length, w = side ? half : -half, x = mark.x + dx * d + dz * w, z = mark.z + dz * d - dx * w;
+      const d = (k / LANE_STEPS) * mark.length, half = mark.spread ? 0.3 + d * mark.spread : 0.62, w = side ? half : -half, x = mark.x + dx * d + dz * w, z = mark.z + dz * d - dx * w;
       p.setXYZ(k * 2 + side, x, this.ground(x, z) + 0.05, z);
     }
     p.needsUpdate = true;
