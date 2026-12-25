@@ -774,10 +774,14 @@ body.fighting > :not(canvas, .fight-board, .fight-pad, .fight-words, .fight-bann
   .fight-pad [data-move='dash'] { right: 120px; bottom: calc(118px + env(safe-area-inset-bottom)); width: 84px; height: 84px; font-size: 20px; background: radial-gradient(circle at 38% 28%, #58b9bd, #1d747d 64%, #0f4a52); border-color: #0b3339; box-shadow: 0 5px 0 #082b30, 0 9px 14px rgb(4 10 18 / 0.45); }
   .fight-pad button.is-down { translate: 0 4px; filter: brightness(1.2); }
 }
-@media (max-width: 640px) {
-  .fight-board { padding: 8px 20px 11px; gap: 8px; border-image-width: 22px 24px; }
-  .fight-hearts svg { width: 19px; height: 18px; }
+@media (max-width: 640px), (max-height: 480px) {
+  .fight-board { left: max(8px, env(safe-area-inset-left)); padding: 6px 22px 9px; gap: 9px; border-image-width: 20px 23px; }
+  .fight-hearts { gap: 1px; }
+  .fight-hearts svg { width: 17px; height: 16px; }
   .fight-wave { font-size: 14px; }
+  .fight-board button { min-height: 0; height: 30px; padding-block: 0; }
+  .fight-board .fight-mute { width: 32px; padding: 0; }
+  .fight-board .fight-leave { padding-inline: 10px; font-size: 14px; }
   .fight-words b { font-size: 24px; }
   .fight-words .big { font-size: 34px; }
 }

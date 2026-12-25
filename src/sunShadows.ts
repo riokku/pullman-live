@@ -8,6 +8,8 @@ import { castersPrint, ShadowRedraw, snapToTexels } from './shadowRedraw';
 const REACH = 420;
 /** How far surfaces are held off their own shadows (metres), at the usual reach. */
 const USUAL_BIAS = 0.6;
+/** How many dots across the shadows are drawn. */
+const MAP = 4096;
 /** Beyond this camera distance the view is too wide for real shadows to show; painted ones take over. */
 const MAX_VIEW_DISTANCE = 1600;
 
@@ -41,7 +43,7 @@ export class SunShadows {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     sun.castShadow = true;
-    sun.shadow.mapSize.set(4096, 4096);
+    sun.shadow.mapSize.set(MAP, MAP);
     const cam = sun.shadow.camera;
     cam.left = cam.bottom = -REACH;
     cam.right = cam.top = REACH;
@@ -91,6 +93,11 @@ uniform float uRealAmount;`)
     camera.right = camera.top = this.reach;
     camera.updateProjectionMatrix();
     this.sun.shadow.normalBias = (USUAL_BIAS * this.reach) / REACH;
+    // Close up they're drawn every frame, so with half as many dots; they're still far finer.
+    this.sun.shadow.mapSize.setScalar(reach ? MAP / 2 : MAP);
+    this.sun.shadow.map?.dispose();
+    this.sun.shadow.map = null;
+    this.redraw.reset();
   }
 
   /** Call every frame: keeps the shadows centred on what you're looking at. */

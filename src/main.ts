@@ -979,14 +979,14 @@ async function start(): Promise<void> {
   };
   // The fight being tried out (docs/combat-plan.md): only by its own link, and only downloaded then.
   let fight: FightMode | null = null;
-  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh];
+  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, grass.mesh];
   const setFightScene = (on: boolean) => {
     for (const layer of hiddenForFight()) if (layer) layer.visible = !on;
     showMapMarks(!on);
     litterBins.visible = true;
     // A golden afternoon at harvest time, whatever it's like outside.
     timeControl.stage(on ? { time: new Date('2026-08-21T23:25:00Z'), season: 'summer', weather: 'clear' } : null);
-    sunShadows?.closeUp(on ? 60 : null);
+    sunShadows?.closeUp(on ? 40 : null);
   };
   const startFighting = async () => {
     follower.stop();
@@ -998,6 +998,7 @@ async function start(): Promise<void> {
       const trunks = new FurnitureIndex([...streetTrees.map(({ x, z }) => ({ x, z, r: 0.3 })), ...binSpots.map(({ x, z }) => ({ x, z, r: 0.35 }))]);
       fight ??= await FightMode.load({
         scene, camera, controls, canvas: renderer.domElement, ground: streetTop, phone: isTouchDevice,
+        sharpness: (share) => renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY.pixelRatio) * share),
         walls: (x, z, r) => driveBuildings.push(x, z, r) ?? drive.furniture?.push(x, z, r) ?? trunks.push(x, z, r),
       });
     } catch (err) {
@@ -1190,7 +1191,7 @@ async function start(): Promise<void> {
     groundBlocks.update(camera);
     parkedCars?.update(camera.position);
     bushes.foliage.update(camera.position);
-    grass.update(camera.position);
+    if (!fight?.active) grass.update(camera.position);
     houseTrim.update(camera.position);
     // The beds are planned once everything on the ground is in place and marked.
     if (!flowers.planned && frames > 2 && !afterFirstView.length && paved.done) flowers.plan(4, roomForFlowers, paved, garages);

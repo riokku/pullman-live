@@ -1,20 +1,21 @@
 import * as THREE from 'three';
 import type { MapControls } from 'three/addons/controls/MapControls.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { seededRandom } from '../random';
+import { buildBales } from './bales';
 import { FightEffects, type Ground } from './effects';
 import { buildFestival, type Festival } from './festival';
 import { type Arena, Fight, type FightEvent, type Foe, HEARTS, MOST_ON_PHONES, ROLL_LENGTH, ROLY, RUN_SPEED, SWINGS, type Walls, WAVES, type Wish } from './fight';
 import { FightControls } from './fightControls';
 import { FightSound } from './fightSound';
 import { blend, clamp, cookPose, gloat, mix, type Pose, rolyPose, smooth, towelShown } from './poses';
+import { NearbyOnly } from './nearby';
 import { type Figure, loadCast, Rig } from './rig';
 
-/** Where the fight is: Main Street between Kamiaken and Pine, shopfront to shopfront. */
-export const MAIN_STREET: Arena = { x: -183, z: 154.4, alongX: 0.9975, alongZ: 0.0706, halfLength: 21, halfWidth: 9.4 };
+/** Where the fight is: Main Street between Kamiaken and Pine, with a strip of pavement either side. */
+export const MAIN_STREET: Arena = { x: -183, z: 154.4, alongX: 0.9975, alongZ: 0.0706, halfLength: 21, halfWidth: 7.7 };
 
 /** The camera looks down from behind, along the street so no building's ever in the way: how far round from the street's line, how far down, and how far off. */
-const VIEW = { round: 0.35, down: 0.66, off: 14, offOnPhones: 17, angle: 40 };
+const VIEW = { round: 0.35, roundOnPhones: 0.16, down: 0.66, off: 14, offOnPhones: 17, angle: 40 };
 /** The moment of stillness as a blow lands (seconds): only what's heavy gets one you notice. */
 const STILL = { light: 0.022, heavy: 0.07, hurt: 0.08, last: 0.12 } as const;
 /** The rules run in steps this long at most, so a slow computer plays the same fight. */
@@ -22,8 +23,13 @@ const STEP = 1 / 60;
 /** How long the last burst of a wave is slowed down for. */
 const SLOW_FOR = 0.55;
 
+/** Frames slower than this (seconds) aren't smooth enough, and how far sharpness may drop to help. */
+const SLOW_FRAME = 1 / 45, LEAST_SHARP = 0.6;
+/** Nothing further than this from the middle of the street is drawn (metres). */
+const NEARBY = 75;
+
 /** What a fight needs from the map. */
-export interface FightPlace { scene: THREE.Scene; camera: THREE.PerspectiveCamera; controls: MapControls; canvas: HTMLCanvasElement; ground: Ground; walls: Walls; phone: boolean }
+export interface FightPlace { scene: THREE.Scene; camera: THREE.PerspectiveCamera; controls: MapControls; canvas: HTMLCanvasElement; ground: Ground; walls: Walls; phone: boolean; /** Draws with this share of the usual dots across. */ sharpness: (share: number) => void }
 
 /** A character out on the street, easing from pose to pose. */
 interface Body { rig: Rig; pose: Pose; shade: THREE.Mesh; act: string }
@@ -53,10 +59,19 @@ export class FightMode {
   private readonly banner: HTMLElement;
   private time = 0;
   private strides = 0;
+  /** How far the camera's in or out: 1 as usual, back a little for a crowd, close for the winner. */
+  private zoom = 1;
+  /** How far the Cook has turned to face you for the cheer (0 to 1). */
+  private bow = 0;
   private still = 0;
   private slow = 0;
   private shake = 0;
-  private usual = { fov: 45, near: 2 };
+  private usual = { fov: 45, near: 2, far: 9000 };
+  private sharp = 1;
+  private typical = 1 / 60;
+  private sinceSharp = 0;
+  private readonly nearby: NearbyOnly;
+  private thinTimer = 0;
   private readonly look = new THREE.Vector3();
   private readonly lead = new THREE.Vector3();
   private readonly sway = { x: 0, z: 0, vx: 0, vz: 0, at: new THREE.Vector3() };
@@ -66,6 +81,7 @@ export class FightMode {
 
   constructor(private readonly place: FightPlace, private readonly cast: Map<string, Figure>, private readonly arena: Arena = MAIN_STREET) {
     this.group.name = 'fight';
+    this.nearby = new NearbyOnly(place.scene, arena.x, arena.z, NEARBY);
     this.shadePaint = new THREE.MeshBasicMaterial({ map: softDot(), color: '#1c1430', transparent: true, opacity: 0.5, depthWrite: false });
     this.effects = new FightEffects(place.ground, this.random);
     this.cook = this.body('cook');
@@ -102,8 +118,14 @@ export class FightMode {
     if (this.active) return;
     this.active = true;
     const { camera, controls, scene } = this.place;
-    this.usual = { fov: camera.fov, near: camera.near };
+    this.sinceSharp = -3;
+    this.typical = 1 / 60;
+    this.usual = { fov: camera.fov, near: camera.near, far: camera.far };
     camera.near = 0.5;
+    camera.far = NEARBY + 20;
+    this.nearby.thin();
+    // Trees and trimmings are still arriving for a while after the first view.
+    this.thinTimer = window.setInterval(() => this.nearby.thin(), 4000);
     controls.enabled = controls.autoRotate = false;
     scene.add(this.group);
     document.body.classList.add('fighting');
@@ -117,7 +139,8 @@ export class FightMode {
     for (const id of [...this.bodies.keys()]) this.putAway(id);
     this.effects.clear();
     this.controls.release();
-    this.still = this.slow = this.shake = 0;
+    this.still = this.slow = this.shake = this.bow = 0;
+    this.zoom = 1;
     this.lead.set(0, 0, 0);
     this.sway.at.set(0, 0, 0);
     this.say('Main Street', this.place.phone ? 'Left thumb to run · Bonk · Dash' : 'W A S D to run · click or J to bonk · Space to dash', 3.4);
@@ -150,6 +173,11 @@ export class FightMode {
     this.sound.rest();
     camera.fov = this.usual.fov;
     camera.near = this.usual.near;
+    camera.far = this.usual.far;
+    clearInterval(this.thinTimer);
+    this.nearby.restore();
+    this.sharp = 1;
+    this.place.sharpness(1);
     camera.updateProjectionMatrix();
     controls.enabled = true;
     controls.update();
@@ -159,6 +187,7 @@ export class FightMode {
   /** Called every frame while fighting, in place of the map's controls. */
   update(real: number): void {
     if (!this.active) return;
+    this.keepSmooth(real);
     // A blow holds everything still for a moment; the last one of a wave plays out slowly.
     let dt = real;
     if (this.still > 0) { this.still -= real; dt = real * 0.04; } else if (this.slow > 0) { this.slow -= real; dt = real * mix(1, 0.28, smooth(0, 0.2, this.slow)); }
@@ -177,6 +206,18 @@ export class FightMode {
     this.aimCamera(1 - Math.exp(-real * 6.5));
   }
 
+  /** Smooth matters more than sharp in a fight: on a slow device, draws fewer dots until it keeps up. */
+  private keepSmooth(real: number): void {
+    // (A long gap is the tab having been away, not a slow device.)
+    if (real > 0.09) return;
+    this.typical += (real - this.typical) * 0.03;
+    this.sinceSharp += real;
+    if (this.sinceSharp < 2 || this.typical < SLOW_FRAME || this.sharp <= LEAST_SHARP) return;
+    this.sharp = Math.max(LEAST_SHARP, this.sharp * 0.85);
+    this.sinceSharp = 0;
+    this.place.sharpness(this.sharp);
+  }
+
   /** What's being asked for, turned from the screen to the street. */
   private wish(): Wish {
     const held = this.controls.read(), yaw = this.yaw, mouse = this.controls.mouse;
@@ -186,7 +227,7 @@ export class FightMode {
   }
 
   /** Which way the camera looks along the ground. */
-  private get yaw(): number { return Math.atan2(this.arena.alongX, this.arena.alongZ) + this.view.round; }
+  private get yaw(): number { return Math.atan2(this.arena.alongX, this.arena.alongZ) + (this.place.camera.aspect < 1 ? this.view.roundOnPhones : this.view.round); }
 
   private pointedAt(x: number, y: number): { x: number; z: number } | null {
     const { camera } = this.place, h = this.fight.hero, level = this.place.ground(h.x, h.z) + 0.6;
@@ -309,7 +350,9 @@ export class FightMode {
     this.cook.pose = blend(this.cook.pose, pose, 1 - Math.exp(-dt * quick));
     const y = this.place.ground(h.x, h.z);
     rig.group.position.set(h.x, y, h.z);
-    rig.group.rotation.y = h.heading + spin;
+    this.bow = this.fight.won ? Math.min(1, this.bow + dt * 2.2) : 0;
+    const round = Math.atan2(Math.sin(this.yaw + Math.PI - h.heading), Math.cos(this.yaw + Math.PI - h.heading));
+    rig.group.rotation.y = h.heading + spin + round * smooth(0, 1, this.bow);
     rig.pose({ ...this.cook.pose, ...this.swaying(dt) });
     rig.group.updateMatrixWorld(true);
     // Whatever the knees do, the lower foot (or the seat of the trousers) is on the ground.
@@ -401,9 +444,14 @@ export class FightMode {
     const lean = n ? 0.22 / n : 0;
     this.lead.lerp(this.a.set(clamp(x * lean, -2, 2), 0, clamp(z * lean, -2, 2)), ease >= 1 ? 1 : ease * 0.35);
     this.a.set(h.x + this.lead.x, ground(h.x, h.z) + 0.9, h.z + this.lead.z);
+    // Not so far to either side that a shop's roof comes between.
+    const { arena } = this, aside = (this.a.z - arena.z) * arena.alongX - (this.a.x - arena.x) * arena.alongZ, most = camera.aspect < 1 ? 4.6 : 2.6, over = aside - clamp(aside, -4.6, most);
+    this.a.x += over * arena.alongZ; this.a.z -= over * arena.alongX;
     if (ease >= 1) this.look.copy(this.a);
     else this.look.lerp(this.a, ease);
-    const tall = camera.aspect < 1, off = tall ? this.view.offOnPhones : this.view.off, yaw = this.yaw, flat = Math.cos(this.view.down) * off;
+    const tall = camera.aspect < 1, crowd = this.fight.won ? 0.6 : 1 + 0.22 * smooth(4, 11, n);
+    this.zoom = ease >= 1 ? crowd : mix(this.zoom, crowd, ease * 0.3);
+    const off = (tall ? this.view.offOnPhones : this.view.off) * this.zoom, yaw = this.yaw, flat = Math.cos(this.view.down) * off;
     camera.fov = tall ? 46 : this.view.angle;
     camera.updateProjectionMatrix();
     camera.position.set(this.look.x - Math.sin(yaw) * flat, this.look.y + Math.sin(this.view.down) * off, this.look.z - Math.cos(yaw) * flat);
@@ -448,13 +496,15 @@ export class FightMode {
   private word(text: string, x: number, up: number, z: number, size = ''): void {
     this.a.set(x, this.place.ground(x, z) + up, z).project(this.place.camera);
     if (this.a.z > 1) return;
-    // Never a wall of words: the oldest makes way.
+    const left = clamp((this.a.x * 0.5 + 0.5) * 100, 8, 92), top = clamp((0.5 - this.a.y * 0.5) * 100, 12, 88);
+    // Never a pile of words: any this one would land on make way, and the oldest too.
+    for (const old of [...this.words.children] as HTMLElement[]) if (Math.abs(parseFloat(old.style.left) - left) < (this.place.camera.aspect < 1 ? 40 : 16) && Math.abs(parseFloat(old.style.top) - top) < 8) old.remove();
     if (this.words.childElementCount >= 6) this.words.firstElementChild!.remove();
     const word = document.createElement('b');
     word.className = size;
     word.textContent = text;
-    word.style.left = `${clamp((this.a.x * 0.5 + 0.5) * 100, 8, 92)}%`;
-    word.style.top = `${clamp((0.5 - this.a.y * 0.5) * 100, 12, 88)}%`;
+    word.style.left = `${left}%`;
+    word.style.top = `${top}%`;
     word.style.setProperty('--tilt', `${(this.random() * 16 - 8).toFixed(1)}deg`);
     word.addEventListener('animationend', () => word.remove());
     this.words.append(word);
@@ -486,26 +536,4 @@ function buildTowel(): THREE.Mesh {
   const towel = new THREE.Mesh(shape, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   towel.raycast = () => {};
   return towel;
-}
-
-/** Straw bales across both ends of the street, stacked a little carelessly. */
-function buildBales(arena: Arena, ground: Ground, random: () => number): THREE.Object3D {
-  const shape = new RoundedBoxGeometry(1.5, 0.72, 0.72, 3, 0.09), p = shape.getAttribute('position'), colour = new Float32Array(p.count * 3), c = new THREE.Color();
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), twine = Math.abs(Math.abs(x) - 0.4) < 0.05;
-    c.set(twine ? '#9c5a2c' : '#e9bf62').multiplyScalar(0.78 + 0.3 * smooth(-0.36, 0.36, y)).toArray(colour, i * 3);
-  }
-  shape.setAttribute('color', new THREE.BufferAttribute(colour, 3));
-  const places: THREE.Matrix4[] = [], up = new THREE.Vector3(0, 1, 0), along = Math.atan2(arena.alongX, arena.alongZ);
-  for (const end of [-1, 1]) for (const [row, from] of [[0, 0], [1, 0.8]]) for (let w = -arena.halfWidth + 1 + from; w <= arena.halfWidth - 1 - from; w += 1.58) {
-    if (row && random() < 0.35) continue;
-    const l = end * (arena.halfLength + 0.55 + random() * 0.2), x = arena.x + l * arena.alongX - w * arena.alongZ, z = arena.z + l * arena.alongZ + w * arena.alongX;
-    places.push(new THREE.Matrix4().compose(new THREE.Vector3(x, ground(x, z) + 0.34 + row * 0.7, z), new THREE.Quaternion().setFromAxisAngle(up, along + (random() - 0.5) * 0.24), new THREE.Vector3(1, 1, 1)));
-  }
-  const bales = new THREE.InstancedMesh(shape, new THREE.MeshLambertMaterial({ vertexColors: true }), places.length);
-  places.forEach((m, i) => { bales.setMatrixAt(i, m); bales.setColorAt(i, c.setScalar(0.9 + random() * 0.18)); });
-  bales.castShadow = bales.receiveShadow = true;
-  bales.raycast = () => {};
-  bales.name = 'fight-bales';
-  return bales;
 }
