@@ -1,543 +1,250 @@
-# Builds the Plant Biosciences Building (WSU's Plant Sciences Building of 2020) for Pullman Live,
-# remade from photos (decision 0109): its true shape, painted in the storybook style.
+# Builds the Plant Biosciences Building (WSU's Plant Sciences Building, LMN Architects, 2020) for Pullman Live (decisions
+# 0109 and 0239): its true shape, painted in the storybook style.
 #
-# Its outline is OpenStreetMap's, its heights come from the 2024 lidar survey, and its look from
-# WSU's photos of it. It is the long laboratory on the east side of campus, joined by a glass link
-# to its older neighbour at its north-west corner:
-#   - a long four-storey bar of brown-red brick with tall windows in pairs on every floor and
-#     shallow brick piers;
-#   - at its west end, a glass box over the top three floors, screened with tall dark blue fins,
-#     reaching out over the glass lobby beneath it;
-#   - a glass stair tower standing out from the south front;
-#   - a three-storey wing on its north-east side in the same brick, with a plant room and exhaust
-#     stacks on the roofs.
+# Its shape is OpenStreetMap's outline, on the lidar survey's ground, with the survey's roof heights. Its look is from the
+# architects' photos (2021) of the west end, the south side from the south-west and the north side, and WSU's of 2024;
+# the aerial view gives the roofs and how far along the south side things stand:
+#   - rosy brown brick, with upright strips of rougher bricks between the windows;
+#   - a box two floors high held out over the lobby at the west end: dark navy panels and two rows of glass inside a pale
+#     frame, crossed by eight upright silver fins, with braces behind the glass and a dark ceiling of slim lamps under it;
+#   - a glass bay with a terrace on top, standing out from the south side above the ground;
+#   - slim slits along the east half of the south side, past a notch with the metal plant room set back in it;
+#   - three rows of seventeen windows along the lower north wing, with a white plant room and three silver flues in a rack.
 #
-# 1 unit = 1 m, origin at the OpenStreetMap outline's centre, +X east, +Y north, Z = 0 at the lowest
-# ground under the outline's corners (where the map seats it). The building is square to the map.
+# Estimates: the east end's windows and the roof's small units.
 #
-# Materials: tiles of the shared painted sheet ('..._paint_<tile>') with the painted light in the
-# vertex colours, and lamps that glow at night. No picture of its own.
-#
-# usage: python -I plant_biosciences.py <ground.json> <out.blend> <out.glb>
-#   ground.json from node tools/landmark-footprint.mjs "Plant Biosciences Building" --grid 5
+# usage: blender -b --python-exit-code 1 -P plant_biosciences.py -- <ground.json> <out.blend> <out.glb>
+#   ground.json from node tools/landmark-footprint.mjs "Plant Biosciences Building" --grid 5 --margin 15 --json
 # then: npx @gltf-transform/cli meshopt <out.glb> public/models/landmarks/plant_biosciences.glb
-import bpy, bmesh, sys, math, json, random
-from mathutils import Vector, noise, geometry
-from mathutils.bvhtree import BVHTree
+import os
+import sys
 
-ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
-GROUND, OUT_BLEND, OUT_GLB = ARGS[:3]
-STEM = 'plant_biosciences'
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from science_kit import Block, Kit, coping, louvre, pipe  # noqa: E402
 
-bpy.ops.wm.read_factory_settings(use_empty=True)
-Z = Vector((0, 0, 1))
-
-
-def world(u, v):   # built in the map's own frame
-    return u, v
-
-
-# ---- the ground round the building (the lidar survey, metres above Z = 0) -----------------
-G = json.load(open(GROUND))
-
-
-def ground(x, y):
-    s, rows = G['step'], G['rows']
-    fx = min(max((x - G['x0']) / s, 0), len(rows[0]) - 1.001)
-    fy = min(max((y - G['y0']) / s, 0), len(rows) - 1.001)
-    c, r = int(fx), int(fy)
-    tx, ty = fx - c, fy - r
-    return (rows[r][c] * (1 - tx) + rows[r][c + 1] * tx) * (1 - ty) + (rows[r + 1][c] * (1 - tx) + rows[r + 1][c + 1] * tx) * ty
-
-
-def ground_l(u, v):
-    return ground(u, v)
-
-# ---- colours (linear) and materials -------------------------------------------------------
-GLASS = (0.06, 0.15, 0.18)
-MATS = {  # key: (tile, colour); tile 'lamp' is a lamp
-    'brick': ('brick', (0.23, 0.075, 0.05)),         # the brown-red brick
-    'concrete': ('stone', (0.5, 0.49, 0.45)),         # the walls' pale foot
-    'fin': ('trim', (0.05, 0.075, 0.12)),             # the dark blue fins on the glass box
-    'spandrel': ('trim', (0.1, 0.12, 0.15)),          # the glass box's dark floor lines
-    'soffit': ('trim', (0.72, 0.68, 0.6)),            # the underside of the glass box
-    'coping': ('trim', (0.55, 0.56, 0.57)),           # the metal capping
-    'frame': ('trim', (0.16, 0.17, 0.19)),            # window frames and mullions
-    'panel': ('siding', (0.46, 0.48, 0.5)),           # the plant room's metal panels
-    'roof': ('flat_roof', (0.5, 0.5, 0.49)),          # the flat roofs
-    'stack': ('trim', (0.85, 0.85, 0.83)),            # exhaust stacks
-    'post': ('iron', (0.1, 0.1, 0.11)),               # lamp posts
-    'glass': ('glass', GLASS),
-    'glass_dark': ('glass', (0.035, 0.09, 0.11)),     # rooms left dark at night
-    'door': ('glass', (0.03, 0.07, 0.09)),
+GROUND, OUT_BLEND, OUT_GLB = sys.argv[sys.argv.index('--') + 1:][:3]
+K = Kit('plant_biosciences', GROUND, (1507.13, -139.97), {
+    'brick': ('brick', (0.4, 0.195, 0.165)),
+    'rough': ('brick', (0.32, 0.15, 0.125)),
+    'concrete': ('trim', (0.6, 0.59, 0.55)),
+    'silver': ('trim', (0.72, 0.74, 0.75)),
+    'fin': ('trim', (0.58, 0.6, 0.62)),
+    'navy': ('trim', (0.035, 0.045, 0.085)),
+    'soffit': ('trim', (0.07, 0.07, 0.08)),
+    'brace': ('trim', (0.74, 0.78, 0.78)),
+    'panel': ('siding', (0.68, 0.7, 0.71)),
+    'roof': ('flat_roof', (0.8, 0.81, 0.8)),
+    'wood': ('trim', (0.5, 0.36, 0.22)),
+    'leaf': ('trim', (0.24, 0.36, 0.12)),
+    'recess': ('trim', (0.09, 0.09, 0.1)),
+    'slat': ('trim', (0.5, 0.52, 0.53)),
+    'glass': ('glass', (0.11, 0.19, 0.2)),
+    'glass_dark': ('glass', (0.05, 0.09, 0.1)),
     'lamp': ('lamp', (1.0, 0.88, 0.6)),
-}
-# ---- the mesh builder (in the hall's own frame) -------------------------------------------
-class Mesh:
-    def __init__(self):
-        self.faces = []   # (points, material)
+}, seed=37, seams=('panel',), high=13.0, low=0.72)
+B = Block(K, (1507.13, -139.97), 0.0)   # u east, v south, from the outline's centre
 
-    def poly(self, pts, mat):
-        self.faces.append(([Vector(p) for p in pts], mat))
-
-    def quad(self, a, b, c, d, mat):
-        self.poly([a, b, c, d], mat)
-
-    def box(self, u0, u1, v0, v1, z0, z1, mat, skip=()):
-        """A box; `skip` leaves out sides: T(op), B(ottom), S, E, N, W."""
-        b = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
-        if 'T' not in skip: self.poly([(*p, z1) for p in b], mat)
-        if 'B' not in skip: self.poly([(*p, z0) for p in reversed(b)], mat)
-        for k, s in enumerate('SENW'):   # the sides facing -v, +u, +v, -u
-            if s in skip:
-                continue
-            a, c = b[k], b[(k + 1) % 4]
-            self.quad((*a, z0), (*c, z0), (*c, z1), (*a, z1), mat)
-
-    def sphere(self, c, r, mat, rings=4, segs=6):
-        pts = lambda i, j: Vector(c) + Vector((r * math.sin(math.pi * i / rings) * math.cos(2 * math.pi * j / segs),
-                                               r * math.sin(math.pi * i / rings) * math.sin(2 * math.pi * j / segs),
-                                               -r * math.cos(math.pi * i / rings)))
-        for i in range(rings):
-            for j in range(segs):
-                a, b, cc, d = pts(i, j), pts(i, j + 1), pts(i + 1, j + 1), pts(i + 1, j)
-                if i == 0:
-                    self.poly([a, cc, d], mat)
-                elif i == rings - 1:
-                    self.poly([a, b, cc], mat)
-                else:
-                    self.quad(a, b, cc, d, mat)
+W, E, N, S, WN = -39.68, 57.1, 0.35, 13.55, -14.15     # the west and east ends, the bar's north and south, the wing's north
+TOP, WING = 20.4, 15.9                  # the roofs' edges
+UNDER = 8.6                             # the box's underside
+LOBBY = -27.0                           # the brick comes down to the ground from here on
+NOTCH = (2.4, 13.6)                     # the plant room's notch in the bar
+HE = 50.6                               # the high roof's east end
+ROWS = (10.7, 15.45)                    # the upper windows' sills
+TALL = 2.8
 
 
-M = Mesh()
-RNG = random.Random(37)   # which windows stay dark at night
-ZB = -3.0          # the walls' foot, under the lowest ground round the building
+def window(side, s, h, w, tall=TALL, cols=2):
+    """A window: a pale metal frame round tall panes."""
+    side.quad(s - w / 2, s + w / 2, h, h + tall, 0.03, 'silver')
+    p = (w - 0.08) / cols
+    for i in range(cols):
+        side.quad(s - w / 2 + 0.08 + i * p, s - w / 2 + (i + 1) * p, h + 0.08, h + tall - 0.08, 0.06, K.lit())
 
 
-def wall(a, b, z0, z1, mat):
-    """A wall from a to b (the outside on the right, as for an anticlockwise outline)."""
-    M.quad((*a, z0), (*b, z0), (*b, z1), (*a, z1), mat)
+def rough(side, s, w, h0, h1):
+    """A strip of rougher bricks."""
+    side.quad(s - w / 2, s + w / 2, h0, h1, 0.02, 'rough')
 
 
-def band(a, b, z0, z1, out, mat, ends=True):
-    """A course standing `out` metres proud of the wall from a to b: its face, top and underside."""
-    t = (b - a).normalized()
-    n = Vector((t.y, -t.x))
-    a2, b2 = a + n * out - t * out, b + n * out + t * out
-    wall(a2, b2, z0, z1, mat)
-    M.quad((*a2, z1), (*b2, z1), (*b, z1), (*a, z1), mat)
-    M.quad((*a, z0), (*b, z0), (*b2, z0), (*a2, z0), mat)
-    if ends:
-        M.quad((*a, z0), (*a2, z0), (*a2, z1), (*a, z1), mat)
-        M.quad((*b2, z0), (*b, z0), (*b, z1), (*b2, z1), mat)
+def clear(side, s, h):
+    """Whether a sill at h stands clear of the ground there."""
+    return h > K.ground(*side.at(s, 0.6)) + 0.35
 
 
-def lit():
-    return 'glass_dark' if RNG.random() < 0.25 else 'glass'
-
-
-class Side:
-    """One side, from a to b (anticlockwise, so the outside is on the right)."""
-    def __init__(self, a, b):
-        self.a, self.b = Vector(a), Vector(b)
-        self.L = (self.b - self.a).length
-        self.t = (self.b - self.a).normalized()
-        self.n = Vector((self.t.y, -self.t.x))
-
-    def at(self, s, out=0.0):
-        return self.a + self.t * s + self.n * out
-
-
-def pier(side, s, w, out, z0, z1, mat):
-    """An upright pier standing `out` metres proud of the wall at s: its front, ends and top."""
-    a, b = side.at(s - w / 2), side.at(s + w / 2)
-    A, B = side.at(s - w / 2, out), side.at(s + w / 2, out)
-    wall(A, B, z0, z1, mat)
-    wall(a, A, z0, z1, mat)
-    wall(B, b, z0, z1, mat)
-    M.quad((*A, z1), (*B, z1), (*b, z1), (*a, z1), mat)
-
-
-def ground_along(side, s0, s1):
-    return max(ground_l(*side.at(s)) for s in (s0, (s0 + s1) / 2, s1))
-
-
-
-
-
-def arched(side, s0, s1, z0, z1, out, mat, steps=4):
-    """A round-headed window from s0 to s1, its arch's crown at z1."""
-    r = (s1 - s0) / 2
-    zc = z1 - r
-    pts = [(*side.at(s0, out), z0), (*side.at(s1, out), z0), (*side.at(s1, out), zc)]
-    for k in range(1, steps):
-        a = math.pi * k / steps
-        pts.append((*side.at(s0 + r + r * math.cos(a), out), zc + r * math.sin(a)))
-    pts.append((*side.at(s0, out), zc))
-    M.poly(pts, mat)
-
-
-def hip(u0, u1, v0, v1, eave, top, out, pitch, lift=0.0):
-    """A hipped roof over the box u0..u1, v0..v1 with eaves `out` metres beyond it: its slopes,
-    ridge (or flat top), cream edge and the underside of the eaves."""
-    U0, U1, V0, V1 = u0 - out, u1 + out, v0 - out, v1 + out
-    d = min((top - eave) / pitch, (U1 - U0) / 2 - 0.01, (V1 - V0) / 2 - 0.01)
-    zt = eave + d * pitch + lift
-    ze = eave + lift
-    a, b, c, e = (U0, V0), (U1, V0), (U1, V1), (U0, V1)
-    A, B, C, E = (U0 + d, V0 + d), (U1 - d, V0 + d), (U1 - d, V1 - d), (U0 + d, V1 - d)
-    for p, q, Q, P in ((a, b, B, A), (b, c, C, B), (c, e, E, C), (e, a, A, E)):
-        pts = [(*p, ze), (*q, ze), (*Q, zt), (*P, zt)]
-        if (Vector(Q) - Vector(P)).length < 0.05:
-            pts = pts[:3]
-        M.poly(pts, 'slate')
-    if (Vector(B) - Vector(A)).length > 0.05 and (Vector(E) - Vector(A)).length > 0.05:
-        M.poly([(*A, zt), (*B, zt), (*C, zt), (*E, zt)], 'slate')
-    zf = ze - 0.3   # the cream edge and the underside of the eaves
-    for p, q in ((a, b), (b, c), (c, e), (e, a)):
-        M.quad((*p, zf), (*q, zf), (*q, ze), (*p, ze), 'cream')
-    M.poly([(*e, zf), (*c, zf), (*b, zf), (*a, zf)], 'cream')
-    return zt
-# ---- 1. the plan (OpenStreetMap's outline, split where the survey's heights change) -----------------
-BOX_X = -22.0                            # the glass box over the lobby stands west of here
-BAR = [(BOX_X, -13.56), (57.17, -13.07), (57.08, -0.2), (1.47, -0.17), (-4.03, -0.27), (-8.33, -0.37),
-       (BOX_X, -0.37)]
-BOX = [(-39.63, -13.67), (BOX_X, -13.56), (BOX_X, -0.37), (-25.23, -0.37), (-39.73, -0.47)]
-WING = [(1.47, -0.17), (57.08, -0.2), (56.97, 14.33), (1.37, 14.03)]
-BAR_TOP, WING_TOP = 20.4, 15.6           # the roofs, from the lidar survey
-BOX_BASE = 5.0                           # the glass box starts a floor up
-LOBBY_IN = 2.6                           # how far the lobby's glass is set back under it
-FLOORS = [0.3, 5.3, 10.3, 15.3]
-BAY = 4.0                                # each bay holds a pair of tall windows
-
-
-def area(pts):
-    return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1])) / 2
-
-
-assert area(BAR) > 0 and area(WING) > 0 and area(BOX) > 0
-
-
-def flat(pts, z, mat, down=False):
-    vs = [Vector((x, y, z)) for x, y in pts]
-    res = geometry.delaunay_2d_cdt([v.to_2d() for v in vs], [], [list(range(len(vs)))], 1, 1e-4, True)
-    for tri in res[2]:
-        t = list(reversed(tri)) if down else tri
-        M.poly([(*res[0][k], z) for k in t], mat)
-
-
-def piece_wall(side, z0f, z1, mat, s0=0.0, s1=None, out=0.0):
+def curtain(side, h0, h1, across, levels, s0=0.0, s1=None):
+    """A wall of glass in a grid of silver bars."""
     s1 = side.L if s1 is None else s1
-    n = max(1, int(math.ceil((s1 - s0) / 8.0)))
-    for i in range(n):
-        p, q = side.at(s0 + (s1 - s0) * i / n, out), side.at(s0 + (s1 - s0) * (i + 1) / n, out)
-        M.quad((*p, z0f(p)), (*q, z0f(q)), (*q, z1), (*p, z1), mat)
+    side.quad(s0, s1, h0, h1, 0.0, 'silver')
+    w, hs = (s1 - s0) / across, [h0, *levels, h1]
+    for lo, hi in zip(hs, hs[1:]):
+        for i in range(across):
+            side.quad(s0 + i * w + 0.05, s0 + (i + 1) * w - 0.05, lo + 0.06, hi - 0.06, 0.03, K.lit())
 
 
-def foot(p):
-    return ground(*p) - 0.6
+# ---- the box at the west end, and the bar behind it ------------------------------------------------------
+south = B.side((W, S), (NOTCH[0], S), 's')
+south.wall(UNDER, TOP, 'brick', 0.0, LOBBY - W)
+south.wall(None, TOP, 'brick', LOBBY - W)
+coping(south, TOP, 'silver', thick=0.15)
+north = B.side((W, N), (1.4, N), 'n')
+north.wall(UNDER, TOP, 'brick', 0.0, LOBBY - W)
+north.wall(None, TOP, 'brick', LOBBY - W)
+coping(north, TOP, 'silver', thick=0.15)
+big, slim = [-36.4, -33.4, -30.4, -27.3], [-13.0, -9.75, -6.5, -3.25, 0.0]
+for h in ROWS:
+    for u in big:
+        window(south, u - W, h, 1.8)
+        window(north, u - W, h, 1.8)
+    window(south, -23.9 - W, h, 1.2, cols=1)
+    for u in slim:
+        window(south, u - W, h, 0.95, cols=1)
+for u in slim:
+    for h, tall in ((6.1, 2.6), (2.4, 1.7)):
+        if clear(south, u - W, h):
+            window(south, u - W, h, 0.95, tall, 1)
+window(south, -23.9 - W, 6.1, 1.2, 2.6, 1)
+for u in (-34.9, -31.9, -28.85, -25.6, -11.4, -8.1, -4.9, -1.6):
+    rough(south, u - W, 0.75, UNDER + 0.2 if u < LOBBY else 1.9, TOP - 0.4)
+for u in (-20.0, -16.0, -12.0):
+    for h in (6.1, *ROWS):
+        window(north, u - W, h, 2.1)
 
+# The box's end: a pale frame, dark panels, two rows of glass, and the fins.
+west = B.side((W, N), (W, S), 'w')
+west.wall(UNDER, TOP, 'navy')
+for h, tall in ((10.65, 2.8), (15.5, 2.95)):
+    west.quad(0.3, west.L - 0.3, h, h + tall, 0.03, 'silver')
+    for i in range(9):
+        a, b = max(0.34, -0.55 + i * 1.56), min(west.L - 0.34, 1.01 + i * 1.56)
+        west.quad(a + 0.03, b - 0.03, h + 0.06, h + tall - 0.06, 0.05, K.lit())
+for h, spots in ((10.65, ((4.4, 6.0), (9.0, 7.4))), (15.5, ((1.2, 2.8), (12.0, 10.4)))):
+    for a, b in spots:                  # the braces behind the glass
+        p, q = west.at(a, 0.08), west.at(b, 0.08)
+        K.poly([(*p, h + 2.75), (*west.at(a + 0.3, 0.08), h + 2.75), (*west.at(b + 0.3, 0.08), h + 0.06), (*q, h + 0.06)], 'brace', (west.n.x, west.n.y, 0))
+for s in (0.0, west.L - 0.28):
+    west.band(UNDER - 0.05, TOP + 0.3, 0.3, 'concrete', s, s + 0.28)
+west.band(TOP - 0.05, TOP + 0.12, 0.12, 'silver')
+for i in range(8):
+    s = 1.03 + i * 1.56
+    west.band(UNDER + 0.15, TOP + 0.4, 0.7, 'fin', s - 0.05, s + 0.05)
+B.side((W + 0.3, N), (W + 0.3, S), 'e').wall(TOP - 0.45, TOP + 0.1, 'silver')
 
-def win(side, s0, s1, z0, z1, out=0.05):
-    """A window: a dark frame and its glass."""
-    fa, fb = side.at(s0 - 0.1, out - 0.02), side.at(s1 + 0.1, out - 0.02)
-    M.quad((*fa, z0 - 0.1), (*fb, z0 - 0.1), (*fb, z1 + 0.1), (*fa, z1 + 0.1), 'frame')
-    ga, gb = side.at(s0, out), side.at(s1, out)
-    M.quad((*ga, z0), (*gb, z0), (*gb, z1), (*ga, z1), lit())
+# The dark ceiling under it with its slim lamps, the lobby's glass, and the terrace of benches before it.
+K.down([(*p, UNDER) for p in B.ring(W, LOBBY, N, S)], 'soffit')
+for i in range(9):
+    u, v = -38.0 + (i % 3) * 3.6 + (i // 3) * 0.6, 2.4 + (i // 3) * 4.3
+    K.down([(*p, UNDER - 0.03) for p in B.ring(u - 0.75, u + 0.75, v - 0.07, v + 0.07)], 'lamp')
+GLASS_W = -30.6
+g = min(K.ground(*B.at(GLASS_W, v)) for v in (1, 7, 12))
+for side, n in ((B.side((GLASS_W, N), (GLASS_W, S - 0.5), 'w'), 8), (B.side((GLASS_W, S - 0.5), (LOBBY, S - 0.5), 's'), 3), (B.side((GLASS_W, N), (LOBBY, N), 'n'), 3)):
+    side.wall(None, g + 0.15, 'concrete')
+    curtain(side, g + 0.15, UNDER, n, (g + 2.7, g + 4.4, g + 6.2))
+door = B.side((GLASS_W, N), (GLASS_W, S - 0.5), 'w')
+door.quad(1.6, 3.7, g + 0.15, g + 2.55, 0.06, 'navy')
+for a in (1.7, 2.68):
+    door.quad(a, a + 0.92, g + 0.2, g + 2.45, 0.09, 'glass')
+door.quad(4.6, 6.0, g + 0.15, UNDER, 0.08, 'navy')      # the dark pier between its panes
+B.side((LOBBY, S - 0.5), (LOBBY, S), 'w').wall(None, UNDER, 'brick')
+B.post(-35.6, 1.6, 0.36, None, UNDER, 'concrete', 8)
+for ring in ([(-39.4, -1.0), (-36.9, -2.7), (-36.2, -0.6), (-38.9, 3.0)], [(-39.3, 5.0), (-37.0, 4.7), (-36.6, 8.6), (-38.5, 10.8)], [(-33.6, 5.2), (-31.4, 5.2), (-31.0, 11.0), (-33.4, 12.4)]):
+    pts = [B.at(*p) for p in ring]
+    base = max(K.ground(*p) for p in pts)
+    K.box(pts, None, base + 0.42, 'soffit', top='wood')
+pts = [B.at(*p) for p in ((-47.2, 9.0), (-42.7, 6.0), (-41.1, 10.4), (-42.7, 12.6), (-47.6, 11.6))]
+base = max(K.ground(*p) for p in pts)
+K.box(pts, None, base + 0.45, 'soffit', top='leaf')      # the planted one
+for u, v in ((-45.4, 10.0), (-44.0, 9.0), (-43.0, 10.6)):
+    K.ball(*B.at(u, v), base + 0.5, 0.45, 'leaf', segs=6, rings=3, squash=0.7)
 
+# ---- the glass bay on the south side, with its terrace -----------------------------------------------------
+B0, B1, OUT, LOW, HIGH = -22.0, -14.6, 2.2, 5.3, 14.6
+for side, n in ((B.side((B0, S + OUT), (B1, S + OUT), 's'), 5), (B.side((B0, S), (B0, S + OUT), 'w'), 2), (B.side((B1, S), (B1, S + OUT), 'e'), 2)):
+    curtain(side, LOW + 0.3, HIGH - 0.2, n, (7.6, 10.0, 12.3))
+    side.band(LOW, LOW + 0.3, 0.06, 'silver', ends=False)
+    side.band(HIGH - 0.2, HIGH, 0.06, 'silver', ends=False)
+    side.quad(0, side.L, HIGH + 1.0, HIGH + 1.08, 0.0, 'silver')
+    for i in range(n + 1):
+        c = min(max(side.L * i / n, 0.04), side.L - 0.04)
+        side.quad(c - 0.03, c + 0.03, HIGH, HIGH + 1.05, 0.0, 'silver')
+B.rect_roof(B0, B1, S, S + OUT, HIGH, 'concrete')
+K.down([(*p, LOW) for p in B.ring(B0, B1, S, S + OUT)], 'soffit')
+curtain(south, HIGH + 0.05, 18.35, 4, (17.0,), B0 - W, B1 - W - 0.9)
+bed = B.side((-20.6, S + 1.5), (-9.0, S + 1.5), 's')    # the long planter by the walk
+g = max(K.ground(*bed.at(s)) for s in (0, bed.L / 2, bed.L))
+K.box(B.ring(-20.6, -9.0, S, S + 1.5), None, g + 0.5, 'concrete', top='leaf')
+for i in range(6):
+    K.ball(*B.at(-19.6 + i * 1.75, S + 0.75), g + 0.55, 0.5, 'leaf', segs=6, rings=3, squash=0.8)
 
-def capping(side, z_top, z_roof, inner='brick'):
-    a, b = side.at(-0.06, 0.06), side.at(side.L + 0.06, 0.06)
-    ai, bi = side.at(0, -0.3), side.at(side.L, -0.3)
-    M.quad((*a, z_top - 0.3), (*b, z_top - 0.3), (*b, z_top), (*a, z_top), 'coping')
-    M.quad((*a, z_top), (*b, z_top), (*bi, z_top), (*ai, z_top), 'coping')
-    M.quad((*bi, z_roof), (*ai, z_roof), (*ai, z_top), (*bi, z_top), inner)
+# ---- the east half: the notch with its metal plant room, and the slits ---------------------------------------
+low = B.side((NOTCH[0], S), (NOTCH[1], S), 's')
+low.wall(None, 10.2, 'brick')
+coping(low, 10.2, 'silver', thick=0.12)
+B.rect_roof(*NOTCH, S - 3.2, S, 9.9, 'roof')
+B.side((NOTCH[0], S - 3.2), (NOTCH[1], S - 3.2), 's').wall(9.7, TOP - 0.6, 'panel')
+B.side((NOTCH[0], S - 3.2), (NOTCH[0], S), 'e').wall(9.7, TOP, 'brick')
+B.side((NOTCH[1], S - 3.2), (NOTCH[1], S), 'w').wall(9.7, TOP, 'brick')
+east = B.side((NOTCH[1], S), (HE, S), 's')
+east.wall(None, TOP, 'brick')
+coping(east, TOP, 'silver', thick=0.15)
+for i in range(11):                     # the slits
+    s = 16.25 + i * 3.25 - NOTCH[1]
+    rough(east, s - 1.62, 0.8, 2.0 if i < 5 else 3.4, TOP - 0.4)
+    for h, tall in ((15.45, TALL), (10.7, TALL), (6.1, 2.6)):
+        if clear(east, s, h):
+            window(east, s, h, 0.55, tall, 1)
+for u in (6.5, 9.75):
+    for h in (6.1, 2.6):
+        window(low, u - NOTCH[0], h, 0.55, 2.4, 1)
+end = {'e': B.side((E, N), (E, S), 'e'), 's': B.side((HE, S), (E, S), 's')}      # the lower east end
+for f, spots in (('s', (1.9, 4.9)), ('e', (3.6, 6.6, 9.6))):
+    end[f].wall(None, WING, 'brick')
+    coping(end[f], WING, 'silver', thick=0.15)
+    for s in spots:
+        for h in (6.15, 11.05):
+            window(end[f], s, h, 1.8)
+B.side((HE, N), (HE, S), 'e').wall(WING - 0.5, TOP, 'brick')
+coping(B.side((HE, N), (HE, S), 'e'), TOP, 'silver', thick=0.15)
+B.side((1.4, N), (HE, N), 'n').wall(WING - 0.5, TOP, 'brick')
+coping(B.side((1.4, N), (HE, N), 'n'), TOP, 'silver', thick=0.15)
+B.roof([(W + 0.3, N), (HE, N), (HE, S), (NOTCH[1], S), (NOTCH[1], S - 3.2), (NOTCH[0], S - 3.2), (NOTCH[0], S), (W + 0.3, S)], TOP - 0.4, 'roof')
+B.rect_roof(HE, E, N, S, WING - 0.4, 'roof')
 
+# ---- the lower north wing ------------------------------------------------------------------------------------
+wing = {f: B.side(a, b, f) for f, a, b in (('n', (1.4, WN), (E, WN)), ('w', (1.4, WN), (1.4, N)), ('e', (E, WN), (E, N)))}
+for f, s in wing.items():
+    s.wall(None, WING, 'brick')
+    coping(s, WING, 'silver', thick=0.15)
+B.rect_roof(1.4, E, WN, N, WING - 0.4, 'roof')
+n = wing['n']
+for i in range(17):
+    s = 2.07 + i * 3.219
+    for h in (1.35, 6.15, 11.05):
+        if h > 2 or i < 12:
+            window(n, s, h, 1.85 if i in (0, 16) else 2.15)
+    if i:
+        rough(n, s - 1.61, 0.7, 1.2 if i < 12 else 3.2, WING - 0.35)
+louvre(n, 42.4, 44.7, 3.9, 4.6, gap=0.24)
+for h in (1.35, 6.15, 11.05):           # wide windows where it joins the older hall
+    window(north, -0.7 - W, h, 3.5, 2.2, 4)
+for s in (4.0, 9.6):
+    for h in (6.15, 11.05):
+        window(wing['e'], s, h, 2.15)
 
-def curtain(side, s0, s1, z0, z1, pane=1.5, lines=True):
-    """A glass wall: the dark frame behind, a pane per bay and floor, and dark bands at the floors."""
-    fa, fb = side.at(s0, 0.02), side.at(s1, 0.02)
-    M.quad((*fa, z0), (*fb, z0), (*fb, z1), (*fa, z1), 'frame')
-    n = max(1, round((s1 - s0) / pane))
-    w = (s1 - s0) / n
-    zs = [z0] + [f for f in FLOORS if z0 + 0.8 < f < z1 - 0.8] + [z1]
-    for za, zb in zip(zs, zs[1:]):
-        for k in range(n):
-            ga, gb = side.at(s0 + k * w + 0.05, 0.04), side.at(s0 + (k + 1) * w - 0.05, 0.04)
-            M.quad((*ga, za + 0.08), (*gb, za + 0.08), (*gb, zb - 0.08), (*ga, zb - 0.08), lit())
-    if lines:
-        for f in zs[1:-1]:
-            M.quad((*side.at(s0, 0.06), f - 0.4), (*side.at(s1, 0.06), f - 0.4), (*side.at(s1, 0.06), f + 0.1),
-                   (*side.at(s0, 0.06), f + 0.1), 'spandrel')
-
-
-def brick_walls(pts, top, floors, inner=(), skip=(), from_z=None):
-    """Brick walls following the ground, shallow piers every three bays, and tall windows in pairs
-    on every floor that stands clear of the ground (from_z: side -> lowest window floor)."""
-    from_z = from_z or {}
-    sides = [Side(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))]
-    for i, sd in enumerate(sides):
-        if i in inner:
-            continue
-        zw0 = from_z.get(i, -99)
-        piece_wall(sd, foot, top + 0.3, 'brick', out=0.0) if zw0 < 0 else piece_wall(sd, lambda p: zw0 - 0.6, top + 0.3, 'brick')
-        capping(sd, top + 0.5, top)
-        n = max(1, int(sd.L // BAY))
-        w = sd.L / n
-        if sd.L > 10:
-            for k in range(0, n + 1, 3):
-                s = min(max(k * w, 0.35), sd.L - 0.35)
-                z0 = foot(sd.at(s)) if zw0 < 0 else zw0 - 0.6
-                pier(sd, s, 0.7, 0.15, z0, top + 0.2, 'brick')
-        if i in skip or sd.L < 3.0:
-            continue
-        for k in range(n):
-            m = (k + 0.5) * w
-            g = max(ground(*sd.at(m - 1.4)), ground(*sd.at(m + 1.4)))
-            for zf in floors:
-                z0, z1 = zf + 1.1, zf + 3.7
-                if z0 < g + 0.5 or z1 > top - 0.4 or z0 < zw0 + 0.3:
-                    continue
-                for c in (m - 0.85, m + 0.85):
-                    win(sd, c - 0.55, c + 0.55, z0, z1)
-        gl = ground(*sd.at(0)), ground(*sd.at(sd.L))       # a pale concrete foot
-        if zw0 < 0:
-            M.quad((*sd.at(0, 0.03), gl[0] - 0.5), (*sd.at(sd.L, 0.03), gl[1] - 0.5),
-                   (*sd.at(sd.L, 0.03), max(gl) + 0.6), (*sd.at(0, 0.03), max(gl) + 0.6), 'concrete')
-    flat(pts, top, 'roof')
-    return sides
-
-
-# ---- 2. the long brick bar and the wing ----------------------------------------------------------------
-# the bar's sides: 0 south, 1 east, 2 north above the wing, 3-5 north west of the wing, 6 the box's side
-BS = brick_walls(BAR, BAR_TOP, FLOORS, inner=(6,), from_z={2: WING_TOP})
-WS = brick_walls(WING, WING_TOP, FLOORS[:3], inner=(0,))
-sd = BS[0]                               # a door on the south front
-m = sd.L * 0.66
-gd = ground(*sd.at(m))
-M.quad((*sd.at(m - 1.6, 0.07), gd), (*sd.at(m + 1.6, 0.07), gd), (*sd.at(m + 1.6, 0.07), gd + 2.7),
-       (*sd.at(m - 1.6, 0.07), gd + 2.7), 'door')
-
-# ---- 3. the glass box with its dark blue fins, over the glass lobby ----------------------------------
-XS = [Side(BOX[i], BOX[(i + 1) % len(BOX)]) for i in range(len(BOX))]
-# sides: 0 south, 1 shared with the bar, 2 and 3 north, 4 west
-for i, sd in enumerate(XS):
-    if i == 1:
-        continue
-    if i == 4:                                         # the west face: glass behind the fins
-        curtain(sd, 0.0, sd.L, BOX_BASE, BAR_TOP)
-    else:                                              # brick, with big windows in threes
-        piece_wall(sd, lambda q: BOX_BASE - 0.6, BAR_TOP + 0.3, 'brick')
-        n = max(1, round(sd.L / 5.6))
-        w = sd.L / n
-        for k in range(n):
-            m = (k + 0.5) * w
-            for zf in FLOORS[1:]:
-                for c in (m - 1.55, m, m + 1.55):
-                    win(sd, c - 0.6, c + 0.6, zf + 0.9, zf + 3.9)
-        if sd.L > 10:
-            for k in range(n + 1):
-                s = min(max(k * w, 0.35), sd.L - 0.35)
-                pier(sd, s, 0.6, 0.12, BOX_BASE - 0.6, BAR_TOP + 0.2, 'brick')
-    capping(sd, BAR_TOP + 0.5, BAR_TOP, inner='coping' if i == 4 else 'brick')
-    M.quad((*sd.at(0, 0.14), BOX_BASE - 0.75), (*sd.at(sd.L, 0.14), BOX_BASE - 0.75),
-           (*sd.at(sd.L, 0.14), BOX_BASE - 0.35), (*sd.at(0, 0.14), BOX_BASE - 0.35), 'coping')
-flat(BOX, BAR_TOP, 'roof')
-flat(BOX, BOX_BASE - 0.75, 'soffit', down=True)
-
-
-def fins(side, s0, s1, every=1.5, depth=0.8, slant=0.45):
-    """Tall dark blue fins standing out from the glass, each turned a little."""
-    n = max(1, round((s1 - s0) / every))
-    z0, z1 = BOX_BASE - 0.75, BAR_TOP + 0.5
-    for k in range(n + 1):
-        s = s0 + (s1 - s0) * k / n
-        a, b = side.at(s, 0.08), side.at(s + slant, depth)
-        a2, b2 = side.at(s + 0.12, 0.08), side.at(s + slant + 0.12, depth)
-        wall(a, b, z0, z1, 'fin')
-        wall(b2, a2, z0, z1, 'fin')
-        wall(b, b2, z0, z1, 'fin')
-
-
-fins(XS[4], 0.5, XS[4].L - 0.5)                       # the west face
-
-# the lobby underneath, its glass set back from the south and west
-X0, Y0 = -39.7 + LOBBY_IN, -13.65 + LOBBY_IN
-LOBBY = [(X0, Y0), (BOX_X, Y0), (BOX_X, -0.4), (X0, -0.43)]
-for p, q in ((LOBBY[0], LOBBY[1]), (LOBBY[3], LOBBY[0])):
-    sd = Side(p, q)
-    g = min(ground(*sd.at(0)), ground(*sd.at(sd.L)))
-    M.quad((*sd.at(0), g - 0.5), (*sd.at(sd.L), g - 0.5), (*sd.at(sd.L), g + 0.4), (*sd.at(0), g + 0.4), 'concrete')
-    curtain(sd, 0.0, sd.L, g + 0.4, BOX_BASE - 0.6, pane=1.8, lines=False)
-sd = Side(LOBBY[0], LOBBY[1])
-gl = ground(*sd.at(sd.L * 0.45))
-M.quad((*sd.at(sd.L * 0.45 - 1.5, 0.08), gl), (*sd.at(sd.L * 0.45 + 1.5, 0.08), gl),
-       (*sd.at(sd.L * 0.45 + 1.5, 0.08), gl + 2.7), (*sd.at(sd.L * 0.45 - 1.5, 0.08), gl + 2.7), 'door')
-sd = Side((-39.73, -0.47), (X0, -0.43))               # the strip of north wall under the box
-g = ground(*sd.at(0))
-M.quad((*sd.at(LOBBY_IN), g - 0.5), (*sd.at(0), g - 0.5), (*sd.at(0), BOX_BASE - 0.6), (*sd.at(LOBBY_IN), BOX_BASE - 0.6), 'frame')
-for p in ((X0 - 1.6, Y0 - 1.6), (X0 - 1.6, -2.0), (-30.0, Y0 - 1.6)):   # slim columns under the box
-    M.box(p[0] - 0.22, p[0] + 0.22, p[1] - 0.22, p[1] + 0.22, ground(*p) - 0.3, BOX_BASE - 0.6, 'coping', skip=('B', 'T'))
-
-# ---- 4. the glass stair tower on the south front --------------------------------------------------
-sf = BS[0]
-s0, s1 = 0.4, 6.9
-a, b = sf.at(s0), sf.at(s1)
-A, B = sf.at(s0, 2.0), sf.at(s1, 2.0)
-for p, q in ((a, A), (A, B), (B, b)):
-    sd = Side(p, q)
-    g = min(ground(*sd.a), ground(*sd.b))
-    M.quad((*sd.at(0), g - 0.5), (*sd.at(sd.L), g - 0.5), (*sd.at(sd.L), g + 0.3), (*sd.at(0), g + 0.3), 'concrete')
-    curtain(sd, 0.0, sd.L, g + 0.3, BAR_TOP + 0.9, pane=1.3, lines=False)
-    band(sd.at(0), sd.at(sd.L), BAR_TOP + 0.9, BAR_TOP + 1.25, 0.08, 'coping', ends=False)
-M.quad((*a, BAR_TOP + 1.25), (*A, BAR_TOP + 1.25), (*B, BAR_TOP + 1.25), (*b, BAR_TOP + 1.25), 'coping')
-
-# ---- 5. on the roofs: the plant room, units and exhaust stacks ----------------------------------------
-M.box(8.0, 16.0, 1.5, 6.5, WING_TOP, 20.8, 'panel', skip=('B',))
-M.box(7.9, 16.1, 1.4, 6.6, 20.8, 21.0, 'coping', skip=('B',))
-
-
-def stack(cx, cy, z0, z1, r=0.4):
-    pts = [(cx + r * math.cos(2 * math.pi * j / 6), cy + r * math.sin(2 * math.pi * j / 6)) for j in range(6)]
-    for j in range(6):
-        wall(pts[j], pts[(j + 1) % 6], z0, z1, 'stack')
-    M.poly([(*p, z1) for p in pts], 'frame')
-
-
-for k in range(3):
-    stack(29.0 + k * 1.2, 4.0, WING_TOP, 22.8)
-for k in range(2):
-    stack(27.6 + k * 1.2, -2.5, BAR_TOP, 24.6)
-for x0, x1, y0, y1 in ((-14.0, -8.0, -9.0, -5.0), (20.0, 25.0, -10.0, -6.0), (40.0, 46.0, -9.5, -4.5)):
-    M.box(x0, x1, y0, y1, BAR_TOP, BAR_TOP + 1.8, 'panel', skip=('B',))
-
-# ---- 6. lamps along the south front ----------------------------------------------------------------
-for x in (-34.0, -8.0, 26.0, 48.0):
-    p = (x, -17.5)
-    g = ground(*p)
-    M.box(p[0] - 0.07, p[0] + 0.07, p[1] - 0.07, p[1] + 0.07, g - 0.3, g + 3.6, 'post', skip=('B',))
-    M.sphere((p[0], p[1], g + 3.85), 0.22, 'lamp')
-# ---- 5. into a Blender mesh, turned to the map: texture positions and painted light --------
-bm = bmesh.new()
-uvl = bm.loops.layers.uv.new('UVMap')
-keys = list(MATS)
-for pts, mat in M.faces:
-    vs = [bm.verts.new((*world(p.x, p.y), p.z)) for p in pts]
-    try:
-        f = bm.faces.new(vs)
-    except ValueError:
-        continue
-    f.material_index = keys.index(mat)
-bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.002)
-bm.normal_update()
-TILE = {'brick': (2.7, 2.88), 'stone': (3.0, 1.5), 'trim': (3.0, 3.0), 'slate': (2.4, 2.4),
-        'flat_roof': (6.0, 6.0), 'glass': (2.0, 2.0), 'iron': (2.0, 2.0), 'wood': (1.6, 1.6), 'siding': (2.4, 2.4)}
-for f in bm.faces:
-    tile = MATS[keys[f.material_index]][0]
-    if tile not in TILE:
-        for l in f.loops:
-            l[uvl].uv = (0.5, 0.5)
-        continue
-    tw, th = TILE[tile]
-    n = f.normal
-    if abs(n.z) > 0.97:
-        tx, ty = Vector((1, 0, 0)), Vector((0, 1, 0))
-    else:
-        tx = Z.cross(n).normalized()
-        ty = n.cross(tx).normalized()
-    for l in f.loops:
-        p = l.vert.co
-        l[uvl].uv = (p.dot(tx) / tw, p.dot(ty) / th)
-
-tree = BVHTree.FromBMesh(bm)
-col = bm.loops.layers.float_color.new('Col')
-DIRS = []
-for i in range(24):
-    zc = 1 - (i + 0.5) / 24
-    r = math.sqrt(1 - zc * zc)
-    ang = i * 2.39996
-    DIRS.append(Vector((r * math.cos(ang), r * math.sin(ang), zc)))
-HI = 16.0
-
-
-def occlusion(p, n):
-    t1 = (Z if abs(n.z) < 0.9 else Vector((1, 0, 0))).cross(n).normalized()
-    t2 = n.cross(t1)
-    hits = 0
-    for d in DIRS:
-        w = t1 * d.x + t2 * d.y + n * d.z
-        if w.z < -0.2 and p.z < ground(p.x, p.y) + 0.5:
-            hits += 1
-            continue
-        loc, *_ = tree.ray_cast(p + n * 0.05, w, 6.0)
-        if loc is not None:
-            hits += 1
-    return 1 - hits / len(DIRS)
-
-
-cache = {}
-for f in bm.faces:
-    kind = keys[f.material_index]
-    tile = MATS[kind][0]
-    for l in f.loops:
-        p = l.vert.co
-        if tile == 'lamp':
-            l[col] = (1, 1, 1, 1)
-            continue
-        key = (l.vert.index, tuple(round(x, 2) for x in f.normal))
-        if key not in cache:
-            cache[key] = occlusion(p, f.normal)
-        ao = cache[key]
-        h = min(max((p.z - ground(p.x, p.y)) / HI, 0), 1)   # height over the ground there
-        s = h * h * (3 - 2 * h)
-        if f.normal.z > 0.6:      # open to the sky: the roofs
-            s = max(s, 0.8)
-        light = Vector((0.66, 0.66, 0.84)).lerp(Vector((1.0, 0.95, 0.84)), s)
-        shade = Vector((0.42, 0.44, 0.66)).lerp(Vector((1, 1, 1)), ao ** 0.9)
-        c = Vector((light.x * shade.x, light.y * shade.y, light.z * shade.z))
-        wash = noise.noise(p / 9.0 + Vector((3.1, 0, 0)))
-        tone = 1 + 0.06 * noise.noise(p / 5.0 + Vector((0, 9.7, 0)))
-        c = Vector((c.x * (1 + 0.1 * wash), c.y, c.z * (1 - 0.1 * wash))) * tone
-        if tile in ('brick', 'stone') and p.z < ground(p.x, p.y) + 1.2 and f.normal.z < 0.5:   # damp at the foot of the walls
-            dd = min(max(1 - (p.z - ground(p.x, p.y)) / 1.2, 0), 1)
-            c = Vector((c.x * (1 - 0.2 * dd), c.y * (1 - 0.12 * dd), c.z * (1 - 0.2 * dd)))
-        if tile == 'glass':
-            c = Vector((1, 1, 1)) * (0.75 + 0.25 * ao)
-        l[col] = (min(c.x, 1), min(c.y, 1), min(c.z, 1), 1)
-
-me = bpy.data.meshes.new(STEM)
-bm.to_mesh(me)
-bm.free()
-for i, k in enumerate(keys):
-    tile, colour = MATS[k]
-    if tile == 'lamp':
-        m = bpy.data.materials.new(f'{STEM}_{i}_lamp')
-    else:
-        m = bpy.data.materials.new(f'{STEM}_{i}_paint_{tile}')
-    m.use_nodes = True
-    bsdf = m.node_tree.nodes['Principled BSDF']
-    bsdf.inputs['Base Color'].default_value = (*colour, 1)
-    bsdf.inputs['Roughness'].default_value = 0.9
-    me.materials.append(m)
-obj = bpy.data.objects.new(STEM, me)
-bpy.context.scene.collection.objects.link(obj)
-me.color_attributes.active_color = me.color_attributes['Col']
-me.calc_loop_triangles()
-by = {}
-for tri in me.loop_triangles:
-    k = keys[tri.material_index]
-    by[k] = by.get(k, 0) + 1
-print('BY MATERIAL', by)
-print('TRIS', len(me.loop_triangles), 'SIZE', tuple(round(v, 1) for v in obj.dimensions))
-
-# Keep the build script inside the .blend, as the other landmarks do.
-txt = bpy.data.texts.new(f'{STEM}_build.py')
-txt.write(open(__file__).read())
-bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND, compress=True)
-bpy.ops.object.select_all(action='DESELECT')
-obj.select_set(True)
-bpy.context.view_layer.objects.active = obj
-bpy.ops.export_scene.gltf(filepath=OUT_GLB, export_format='GLB', use_selection=True, export_yup=True,
-                          export_apply=True, export_normals=False, export_texcoords=True,
-                          export_vertex_color='NAME', export_vertex_color_name='Col', export_all_vertex_colors=False,
-                          export_image_format='JPEG', export_image_quality=86, export_materials='EXPORT')
+# ---- on the roofs: the plant room, and three silver flues in their rack ----------------------------------------
+u0, u1, v0, v1 = 9.4, 23.4, -7.6, N + 0.1      # it runs into the high roof
+K.box(B.ring(u0, u1, v0, v1), WING - 0.5, TOP - 0.3, 'panel', top='roof')
+for a, b, f in (((u0, v0), (u1, v0), 'n'), ((u0, v0), (u0, v1), 'w'), ((u1, v0), (u1, v1), 'e')):
+    B.side(a, b, f).band(TOP - 0.45, TOP - 0.25, 0.06, 'silver', ends=False)
+for u in (31.4, 33.4, 35.3):
+    B.post(u, -8.6, 0.52, WING - 0.5, 18.2, 'silver', 8)
+    pipe(B, u, -8.6, 0.4, 18.2, 23.2, 'silver', 8)
+for h in (17.6, 19.6):
+    for v in (-9.7, -7.6):
+        K.bar((*B.at(29.2, v), h), (*B.at(37.4, v), h), 0.22, 0.22, 'silver')
+for u in (29.2, 37.4):
+    for v in (-9.7, -7.6):
+        B.post(u, v, 0.13, WING - 0.5, 19.7, 'silver', 4)
+for u, v, w, d in ((-14.0, 7.0, 6.0, 4.0), (14.0, 6.0, 5.0, 4.0), (44.0, 7.0, 6.0, 5.0)):
+    B.unit(u, v, w, d, TOP - 0.5, TOP + 1.3, 'panel')
+K.save(os.path.abspath(__file__), OUT_BLEND, OUT_GLB)
