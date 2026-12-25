@@ -7,7 +7,7 @@ import { buildBuildings } from './buildings';
 import { loadJson, type MapData, type TransitData } from './data';
 import { GroundPainter } from './ground';
 import { buildDriveways, type Driveway, drivewayPlaces, drivewayStretches, fromSurvey } from './driveways';
-import { buildYardGround, buildYardPlants, doorTraced, joinRealWalks, plantsOffDriveways, REAL_YARDS, realDriveways, withRealPools, yardTraced } from './realYards';
+import { buildYardGround, buildYardPlants, doorTraced, joinRealWalks, plantsOffDriveways, REAL_YARDS, realDriveways, wallOrDoorAt, withRealPools, yardTraced } from './realYards';
 import { buildPlaygrounds, playgroundPieces, playgroundTest } from './playgrounds';
 import { buildSwimmingPools, poolTest, poolsOf, setPoolSeason } from './swimmingPools';
 import { buildFountains, fountainCircles, fountainsOf, setFountainSeason } from './fountains';
@@ -192,8 +192,9 @@ async function start(): Promise<void> {
   treesOffNewRoofs(bushData.bushes);
   // The driveways traced from photos: the survey's trees and bushes stand beside them.
   const tracedDriveways = realDriveways(REAL_YARDS, map.buildings, map.roads);
-  plantsOffDriveways(treeData.trees, tracedDriveways);
-  plantsOffDriveways(bushData.bushes, tracedDriveways, true);
+  const wallOrDoor = wallOrDoorAt(map.buildings, REAL_YARDS, map.roads);
+  plantsOffDriveways(treeData.trees, tracedDriveways, wallOrDoor);
+  plantsOffDriveways(bushData.bushes, tracedDriveways, wallOrDoor, true);
   bushesOffSpaces(bushData.bushes, map);
   bushesOffBridges(bushData.bushes, map.roads);
   // The trees on the campus's malls stand where the photos show them, and nothing grows on bare paving.

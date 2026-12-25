@@ -3,8 +3,8 @@ import { footprint, type HouseDoor } from './buildings';
 import { CURB_WIDTH } from './curbs';
 import type { FlatPoints, MapBuilding, MapPool, MapRoad } from './data';
 import { drivewayStretches, type Driveway, type DrivewaySurface } from './driveways';
-import { rayIntoStretch, stepsFoot, WALK_WIDTH, type FrontWalk, type GroundAt } from './frontWalks';
-import { distanceToRing, pointInRing } from './houseKit';
+import { flightSteps, rayIntoStretch, stepsFoot, WALK_WIDTH, type FrontWalk, type GroundAt } from './frontWalks';
+import { distanceToRing, frontDoor, pointInRing, streetFinder } from './houseKit';
 import { SpatialGrid, stretchGrid, type Stretch } from './lines';
 import { type Hedge, hedgeGeometry, leafyFinish, type ShrubMound, shrubMounds } from './parkPlanting';
 import { buildPaving, type Paving } from './parkSurfaces';
@@ -16,6 +16,7 @@ import { MILITARY_HILL } from './yards/militaryHill';
 import { MILITARY_HILL_WEST } from './yards/militaryHillWest';
 import { PIONEER_HILL } from './yards/pioneerHill';
 import { SUNNYSIDE_HILL_YARDS } from './yards/sunnysideHill';
+import { SUNNYSIDE_SOUTH } from './yards/sunnysideSouth';
 
 /**
  * The real yards: driveways, parking pads, front walks, patios and bare or gravelled ground, traced
@@ -53,7 +54,7 @@ export interface RealYards {
   pools?: readonly FlatPoints[];
 }
 
-export const REAL_YARDS: readonly RealYards[] = [PIONEER_HILL, MILITARY_HILL, MILITARY_HILL_WEST, COLLEGE_HILL, SUNNYSIDE_HILL_YARDS];
+export const REAL_YARDS: readonly RealYards[] = [PIONEER_HILL, MILITARY_HILL, MILITARY_HILL_WEST, COLLEGE_HILL, SUNNYSIDE_HILL_YARDS, SUNNYSIDE_SOUTH];
 
 /** The map's swimming pools, and those traced from the photos. */
 export function withRealPools(mapped: readonly MapPool[] = [], yards = REAL_YARDS): MapPool[] {
@@ -73,6 +74,7 @@ const FROM_GARAGE = 0.5;
 
 type Point = [number, number];
 type Ring = readonly (readonly [number, number])[];
+type DrivewayStretch = ReturnType<typeof drivewayStretches>[number];
 const pairs = (p: FlatPoints): Point[] => Array.from({ length: p.length / 2 }, (_, i) => [p[i * 2], p[i * 2 + 1]]);
 const reversed = (p: FlatPoints): FlatPoints => pairs(p).reverse().flat();
 export const middle = (ring: Ring): Point =>
@@ -213,8 +215,8 @@ export function joinRealWalks(
     let best: { i: number; walk: FrontWalk } | null = null;
     out.forEach((d, i) => {
       if (away(d) > TO_DOOR || d.onward || !traced(d.x, d.z) || (best && away(d) > away(best.walk))) return;
-      // With its flight of steps if the line leaves room for it, or else the plain block.
-      for (const door of [d, { ...d, room: 0 }]) {
+      // With its flight of steps: a line too close in for that is left as it is, and the steps come down onto it.
+      for (const door of flightSteps(d, groundAt) ? [d] : [d, { ...d, room: 0 }]) {
         const foot = stepsFoot(door, groundAt), way = joined(door, line, foot);
         if (!way) continue;
         best = { i, walk: { ...door, out: foot + STRAIGHT, onward: { p: way, w } } };
@@ -231,28 +233,55 @@ export function joinRealWalks(
 /** A trunk stands at least this far from a traced driveway's edge. */
 const TRUNK_OFF = 0.7;
 
+/** A trunk stands at least this far from a wall. */
+const TRUNK_OFF_WALL = 0.3;
+/** Nothing is moved to within this far to either side of a front door's middle, or this far out from it: its steps come down there. */
+const DOORWAY = 1.3, DOORSTEP = 4;
+
+/** Whether a tree moved to a spot would stand in a wall, or on the steps of a front door. */
+export function wallOrDoorAt(buildings: readonly MapBuilding[], yards: readonly RealYards[], roads: readonly MapRoad[]): (x: number, z: number) => boolean {
+  const near = outlinesNear(buildings, yards), street = streetFinder(roads.filter((r) => r.k === 'minor' || r.k === 'major').map((r) => r.p));
+  return (x, z) => near(x, z).some((ring) => {
+    if (pointInRing([x, z], ring) || distanceToRing([x, z], ring) < TRUNK_OFF_WALL) return true;
+    const door = frontDoor(ring, street(middle(ring)));
+    if (!door) return false;
+    const dx = x - door.x, dz = z - door.z, out = dx * door.nx + dz * door.nz;
+    return out > 0 && out < DOORSTEP && Math.abs(dx * door.nz - dz * door.nx) < DOORWAY;
+  });
+}
+
 /**
  * Moves the survey's trees (or bushes) standing on a traced driveway just off its nearer side: the
- * survey only knows the middle of a tree's crown, to the metre. Five numbers each: x, z, height, radius, evergreen.
+ * survey only knows the middle of a tree's crown, to the metre. If it would stand in a wall or at a front door there
+ * (`blocked`), it goes to the other side. Five numbers each: x, z, height, radius, evergreen.
  */
-export function plantsOffDriveways(plants: number[], ways: readonly Driveway[], bushes = false): void {
+export function plantsOffDriveways(plants: number[], ways: readonly Driveway[], blocked: (x: number, z: number) => boolean = () => false, bushes = false): void {
   const lines = ways.flatMap(drivewayStretches);
   const grid = stretchGrid(lines.map((s, owner) => ({ p: [s.x0, s.z0, s.x1, s.z1], half: s.width / 2 + 2, owner })), 10);
   for (let i = 0; i + 4 < plants.length; i += 5) {
     const off = bushes ? plants[i + 3] / 2 : TRUNK_OFF;
-    // Twice, as the first move can put it on the next driveway.
-    for (let go = 0; go < 2; go++) {
-      const on = grid.at(plants[i], plants[i + 1]).map((s) => {
-        const length = Math.hypot(s.x1 - s.x0, s.z1 - s.z0), ux = (s.x1 - s.x0) / length, uz = (s.z1 - s.z0) / length;
-        const dx = plants[i] - s.x0, dz = plants[i + 1] - s.z0, along = dx * ux + dz * uz, across = dz * ux - dx * uz;
-        const over = along > 0 && along < length ? lines[s.owner].width / 2 + off - Math.abs(across) : 0, side = across < 0 ? -1 : 1;
-        return { over, nx: -uz * side, nz: ux * side };
-      }).find((s) => s.over > 0);
-      if (!on) break;
-      plants[i] += on.nx * on.over;
-      plants[i + 1] += on.nz * on.over;
-    }
+    const from: Point = [plants[i], plants[i + 1]];
+    const spots = [1, -1].map((side) => movedOff(from, side, off, (x, z) => grid.at(x, z).map((s) => lines[s.owner])));
+    [plants[i], plants[i + 1]] = spots.find((p) => p === from || !blocked(...p)) ?? spots[0];
   }
+}
+
+/** A spot moved off the driveways it's on: to the nearer side of the first (`side` 1) or its further one (-1), then clear of any other. */
+function movedOff(from: Point, side: number, off: number, waysAt: (x: number, z: number) => readonly DrivewayStretch[]): Point {
+  let at = from;
+  // Twice, as the first move can put it on the next driveway.
+  for (let go = 0; go < 2; go++) {
+    const [x, z] = at, way = go === 0 ? side : 1;
+    const on = waysAt(x, z).map((s) => {
+      const length = Math.hypot(s.x1 - s.x0, s.z1 - s.z0), ux = (s.x1 - s.x0) / length, uz = (s.z1 - s.z0) / length;
+      const dx = x - s.x0, dz = z - s.z0, along = dx * ux + dz * uz, across = dz * ux - dx * uz;
+      const over = along > 0 && along < length ? s.width / 2 + off - Math.abs(across) : 0, to = (across < 0 ? -1 : 1) * way;
+      return { over, by: s.width / 2 + off - across * to, nx: -uz * to, nz: ux * to };
+    }).find((s) => s.over > 0);
+    if (!on) break;
+    at = [x + on.nx * on.by, z + on.nz * on.by];
+  }
+  return at;
 }
 
 /** The pads, patios, gravel, bark and bare earth, as one surface under the driveways and walks. */
