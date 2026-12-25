@@ -9,7 +9,7 @@
 # Estimates: how many garage openings there are, the back and east walls, and the sheds' doors.
 #
 # usage: python -I chevrolet.py <ground.json> <out.blend> <out.glb>
-#   ground.json from node tools/landmark-footprint.mjs "Chevrolet" --grid 3 --margin 62 --json
+#   ground.json from node tools/landmark-footprint.mjs "Chevrolet" --grid 3 --margin 48 --around --json
 # then: npx @gltf-transform/cli meshopt <out.glb> public/models/landmarks/chevrolet.glb
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -17,7 +17,7 @@ from slope_kit import *
 
 place(-249.46, 1662.49, 53.62)
 MATS = {
-    'wall': ('siding', rgb(232, 234, 234)),
+    'wall': ('siding', rgb(246, 248, 250)),
     'white': ('trim', rgb(248, 248, 246)),
     'pale': ('trim', rgb(222, 226, 228)),
     'rib': ('siding', rgb(204, 210, 214)),
@@ -26,8 +26,8 @@ MATS = {
     'fascia': ('trim', rgb(214, 218, 220)),
     'fascia2': ('trim', rgb(248, 248, 246)),
     'under': ('trim', rgb(196, 198, 196)),
-    'blue': ('trim', rgb(44, 128, 214)),
-    'blue2': ('trim', rgb(30, 98, 176)),
+    'blue': ('trim', rgb(64, 146, 232)),
+    'blue2': ('trim', rgb(40, 112, 194)),
     'letters': ('trim', rgb(255, 255, 255)),
     'letters2': ('trim', rgb(160, 180, 200)),
     'grey': ('trim', rgb(150, 156, 160)),
@@ -94,6 +94,11 @@ def metal(p, q, h, holes=(), foot=None, every=1.0):
     """A white metal wall with its ribs, up to a flat or sloping top."""
     sd = Side(p, q)
     base = min(ground(*sd.at(s, 0.5)) for s in (0, sd.L / 2, sd.L)) - 0.8 if foot is None else foot
+    peak = max((sd.L * k / 200 for k in range(201)), key=lambda s: h(*sd.at(s)))
+    if h(*sd.at(peak)) > max(h(*sd.at(0)), h(*sd.at(sd.L))) + 0.05:      # an end wall: a piece each side of the ridge
+        for a, b in ((0, peak), (peak, sd.L)):
+            metal(sd.at(a), sd.at(b), h, [(x[0] - a, x[1] - a, *x[2:]) for x in holes if a <= x[0] and x[1] <= b], base, every)
+        return sd
     slope_wall(sd, [(99, 'wall')], h, list(holes), foot=base, over=0.3)
     n = max(1, round(sd.L / every))
     for k in range(n):
