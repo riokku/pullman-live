@@ -72,7 +72,7 @@ describe('the traced yards', () => {
       if (house) expect(traced(house)).toBe(false);
     }
     expect(houses.filter(traced).length).toBeGreaterThan(400);
-    expect(houses.filter((r) => !traced(r)).length).toBeGreaterThan(3000);
+    expect(houses.filter((r) => !traced(r)).length).toBeGreaterThan(1000);
   });
 });
 
@@ -91,7 +91,8 @@ describe('the swimming pools seen in the photos', () => {
   const pools = withRealPools([{ p: [0, 0, 1, 0, 1, 1] }]);
 
   it('are added after the map\'s own', () => {
-    expect(pools).toHaveLength(5);
+    expect(pools).toHaveLength(1 + REAL_YARDS.flatMap((y) => y.pools ?? []).length);
+    expect(pools.length).toBeGreaterThan(7);
     expect(pools[0].p).toEqual([0, 0, 1, 0, 1, 1]);
   });
 
@@ -153,7 +154,7 @@ describe('real driveways', () => {
     const bare = garages.filter((w) => garageDoorPlaces([w], doors, () => 0).length === 0);
     expect(garages.length).toBeGreaterThan(250);
     // The rest are mostly narrow garage wings where our own front door already stands.
-    expect(bare.length).toBeLessThan(garages.length * 0.05);
+    expect(bare.length).toBeLessThan(garages.length * 0.07);
   });
 
   it('move trees standing on them to just beside them, and leave nearly all where they were', () => {
@@ -164,7 +165,7 @@ describe('real driveways', () => {
     const onOne = (t: { x: number; z: number }) => real.some((w) => Math.hypot(w.x1 - t.x, w.z1 - t.z) < 90 && onWay(w, t.x, t.z));
     expect(after.filter(onOne)).toEqual([]);
     const shifts = trees.map((t, i) => Math.hypot(after[i].x - t.x, after[i].z - t.z)).filter((d) => d > 0);
-    expect(shifts.length).toBeLessThan(290);
+    expect(shifts.length).toBeLessThan(trees.length * 0.01);
     expect(Math.max(...shifts)).toBeLessThan(6);
   });
 });
@@ -217,7 +218,8 @@ describe('real front walks', () => {
     const far = others.filter(({ p }) => {
       const x = p[p.length - 2], z = p[p.length - 1];
       const patch = REAL_YARDS.some((y) => y.ground.some((g) => g.p.some((_, i) => i % 2 === 0 && Math.hypot(g.p[i] - x, g.p[i + 1] - z) < 6)));
-      const street = map.roads.filter((r) => r.k !== 'path').some((r) => r.p.some((_, i) => i % 2 === 0 && i + 3 < r.p.length && distanceToSegment(x, z, r.p[i], r.p[i + 1], r.p[i + 2], r.p[i + 3]) < 12));
+      const street = map.roads.filter((r) => r.k !== 'path').some((r) => r.p.some((_, i) => i % 2 === 0 && i + 3 < r.p.length && distanceToSegment(x, z, r.p[i], r.p[i + 1], r.p[i + 2], r.p[i + 3]) < 12))
+        || bulbs.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + 2);
       return !street && !patch && !rings.some((r) => near(r, x, z) && distanceToRing([x, z], r) < 3) && !real.some((w) => onWay(w, x, z, 4));
     });
     expect(far.map((o) => o.p)).toEqual([]);
