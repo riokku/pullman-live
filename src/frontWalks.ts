@@ -98,10 +98,12 @@ export function frontWalkPlaces(
         }
       }
     }
+    // A traced house's steps may use the whole way to the curb, as they could along a walk placed by rule.
+    const most = out <= LONGEST && traced(x, z) ? LONGEST : MOST_ROOM;
     // No street ahead, or the step is right on it; else tucked just under the curb's back.
-    return { ...door, out: out > LONGEST || out <= STEP_DEPTH + STEP ? 0 : out + 0.05, room: Math.min(out, MOST_ROOM) };
+    return { ...door, out: out > LONGEST || out <= STEP_DEPTH + STEP ? 0 : out + 0.05, room: Math.min(out, most) };
   });
-  meetDriveways(walks, driveways);
+  meetDriveways(walks, driveways, traced);
 
   // File each step-and-walk in the grid squares its box touches, then check what's near them.
   const filed = new SpatialGrid<number>(CELL);
@@ -190,9 +192,10 @@ export function frontWalkPlaces(
 /**
  * Each walk that meets a driveway on its way to the curb (any part of its width) stops there,
  * running just onto the driveway, which carries on to the street. A walk that would meet one
- * right at its step has none.
+ * right at its step has none. At a traced house the driveway is where the photo shows it, often
+ * right under the front door: there a high door's flight of steps comes down onto it.
  */
-function meetDriveways(walks: (FrontWalk & { room: number })[], driveways: readonly Driveway[]): void {
+function meetDriveways(walks: (FrontWalk & { room: number })[], driveways: readonly Driveway[], traced: (x: number, z: number) => boolean): void {
   if (driveways.length === 0) return;
   const grid = new SpatialGrid<{ x0: number; z0: number; ux: number; uz: number; length: number; wide: number }>(CELL);
   for (const d of driveways.flatMap(drivewayStretches)) {
@@ -220,7 +223,7 @@ function meetDriveways(walks: (FrontWalk & { room: number })[], driveways: reado
         for (const s of near) {
           const ox = px - s.x0, oz = pz - s.z0, along = ox * s.ux + oz * s.uz;
           if (along < 0 || along > s.length || Math.abs(ox * -s.uz + oz * s.ux) > s.wide) continue;
-          w.room = Math.min(w.room, d);
+          if (!traced(w.x, w.z)) w.room = Math.min(w.room, d);
           w.out = d <= STEP_DEPTH + STEP ? 0 : Math.min(w.out, d + ONTO_DRIVEWAY);
           break meet;
         }

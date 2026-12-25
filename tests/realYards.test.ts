@@ -1,16 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { footprint, isStorybookHouse } from '../src/buildings';
+import { streetSides } from '../src/curbs';
 import type { MapBuilding, MapRoad } from '../src/data';
 import { type Driveway, drivewayPlaces, drivewayStretches, fromSurvey } from '../src/driveways';
 import { flightSteps, type FrontWalk, frontWalkPlaces, stepsFoot } from '../src/frontWalks';
 import { garageDoorPlaces, garageSpan } from '../src/garageDoors';
 import { distanceToRing, frontDoor, houseSlots, pointInRing, streetFinder } from '../src/houseKit';
 import { distanceToSegment } from '../src/lines';
-import { REAL_YARDS, bedShrubs, doorTraced, joinRealWalks, middle, plantsOffDriveways, realDriveways, withRealPools, yardTraced } from '../src/realYards';
+import { REAL_YARDS, bedShrubs, bushesOffPaving, doorTraced, joinRealWalks, middle, plantsOffDriveways, realDriveways, withRealPools, yardTraced } from '../src/realYards';
+import { bulbPlaces } from '../src/turningCircles';
 
 const read = (file: string) => JSON.parse(readFileSync(new URL(`../public/data/${file}`, import.meta.url), 'utf8'));
-const map = read('map.json') as { roads: MapRoad[]; buildings: MapBuilding[] };
+const map = read('map.json') as { roads: MapRoad[]; buildings: MapBuilding[]; turns: number[] };
 const treeNumbers = read('trees.json').trees as number[];
 const trees = fromSurvey(treeNumbers);
 const bushes = fromSurvey(read('bushes.json').bushes as number[]);
@@ -20,7 +22,8 @@ const houses = map.buildings.flatMap((b) => {
 });
 const rings = map.buildings.map((b) => footprint(b.p)).filter((r) => r.length > 2);
 const traced = yardTraced(REAL_YARDS);
-const real = realDriveways(REAL_YARDS, map.buildings, map.roads);
+const bulbs = bulbPlaces(map, streetSides(map));
+const real = realDriveways(REAL_YARDS, map.buildings, map.roads, bulbs);
 const rule = drivewayPlaces(map.buildings, map.roads, trees, bushes, [], { ways: real, traced });
 const streets = map.roads.filter((r) => r.k === 'minor' || r.k === 'major');
 const doors = (() => {
@@ -73,11 +76,22 @@ describe('the traced yards', () => {
   });
 });
 
+describe('Sunnyside Hill', () => {
+  const hill = REAL_YARDS.filter((y) => y.name.startsWith('Sunnyside Hill'));
+
+  it('has its northern half traced, and the houses south of there left to the rule', () => {
+    expect(hill).toHaveLength(1);
+    const isHill = yardTraced(hill), at = houses.filter(isHill).map(middle);
+    expect(at.length).toBeGreaterThan(700);
+    expect(Math.max(...at.map(([, z]) => z))).toBeLessThanOrEqual(1100);
+  });
+});
+
 describe('the swimming pools seen in the photos', () => {
   const pools = withRealPools([{ p: [0, 0, 1, 0, 1, 1] }]);
 
   it('are added after the map\'s own', () => {
-    expect(pools).toHaveLength(3);
+    expect(pools).toHaveLength(5);
     expect(pools[0].p).toEqual([0, 0, 1, 0, 1, 1]);
   });
 
@@ -93,9 +107,21 @@ describe('the swimming pools seen in the photos', () => {
 
 describe('real driveways', () => {
   it('give 1110 Indiana its curved drive and no garage door', () => {
-    const at1110 = [...real, ...rule].filter((w) => Math.hypot(w.x0 - 465, w.z0 + 720) < 9);
-    expect(at1110).toHaveLength(2);
+    const at1110 = [...real, ...rule].filter((w) => drivewayStretches(w).some((s) => Math.hypot(s.x0 - 465, s.z0 + 720) < 9));
+    expect(at1110).toHaveLength(1);
+    // One line from curb to curb, no bend sharper than 40 degrees: two halves meeting in a point leave a notch.
+    const turns = drivewayStretches(at1110[0]).map((s) => Math.atan2(s.z1 - s.z0, s.x1 - s.x0));
+    for (let i = 1; i < turns.length; i++) expect(Math.abs(Math.sin((turns[i] - turns[i - 1]) / 2))).toBeLessThan(Math.sin(Math.PI / 9));
     expect(garageDoorPlaces(at1110, doors, () => 0)).toEqual([]);
+  });
+
+  it('reach the curb of the round end of a street, and stop there', () => {
+    const near = real.flatMap((w) => bulbs.map((b) => ({ gap: Math.hypot(w.x1 - b.x, w.z1 - b.z) - b.r, w, b })))
+      .filter(({ gap, w, b }) => gap < 6 && Math.hypot(w.x0 - b.x, w.z0 - b.z) > b.r);
+    expect(near.length).toBeGreaterThan(30);
+    // Tucked a touch under the curb; one running in at a slant goes on until its further corner is there too.
+    const poking = near.filter(({ gap, w }) => gap < -(w.width ?? 0) / 2);
+    expect(poking).toEqual([]);
   });
 
   it('run no more than a step into any building', () => {
@@ -125,8 +151,9 @@ describe('real driveways', () => {
   it('get a garage door wherever the photo shows a garage, on nearly all of them', () => {
     const garages = real.filter((w) => w.garageWall);
     const bare = garages.filter((w) => garageDoorPlaces([w], doors, () => 0).length === 0);
-    expect(garages.length).toBeGreaterThan(80);
-    expect(bare.length).toBeLessThanOrEqual(3);
+    expect(garages.length).toBeGreaterThan(250);
+    // The rest are mostly narrow garage wings where our own front door already stands.
+    expect(bare.length).toBeLessThan(garages.length * 0.05);
   });
 
   it('move trees standing on them to just beside them, and leave nearly all where they were', () => {
@@ -137,22 +164,47 @@ describe('real driveways', () => {
     const onOne = (t: { x: number; z: number }) => real.some((w) => Math.hypot(w.x1 - t.x, w.z1 - t.z) < 90 && onWay(w, t.x, t.z));
     expect(after.filter(onOne)).toEqual([]);
     const shifts = trees.map((t, i) => Math.hypot(after[i].x - t.x, after[i].z - t.z)).filter((d) => d > 0);
-    expect(shifts.length).toBeLessThan(150);
+    expect(shifts.length).toBeLessThan(290);
     expect(Math.max(...shifts)).toBeLessThan(6);
+  });
+});
+
+describe('the survey\'s bushes', () => {
+  it('go from traced paving, but stay in gravel and on the grass', () => {
+    const square = (x: number) => [x, 0, x + 10, 0, x + 10, 10, x, 10];
+    const yards = [{ ...REAL_YARDS[0], ground: [{ p: square(0), s: 'asphalt' as const }, { p: square(20), s: 'gravel' as const }] }];
+    const [onAsphalt, inGravel, onGrass] = [5, 25, 45].map((x) => [x, 5, 1, 0.8, 0]);
+    const left = [...onAsphalt, ...inGravel, ...onGrass];
+    bushesOffPaving(left, yards);
+    expect(left).toEqual([...inGravel, ...onGrass]);
+  });
+
+  it('are nearly all kept', () => {
+    const before = read('bushes.json').bushes as number[], left = [...before];
+    bushesOffPaving(left, REAL_YARDS);
+    expect(left.length).toBeLessThan(before.length);
+    expect(left.length).toBeGreaterThan(before.length * 0.98);
   });
 });
 
 describe('real front walks', () => {
   const isTraced = doorTraced(REAL_YARDS, map.buildings);
   const ruled: FrontWalk[] = frontWalkPlaces(doors, map.buildings, map.roads, trees, bushes, [...real, ...rule], isTraced);
-  const { walks, others } = joinRealWalks(ruled, REAL_YARDS, map.roads, isTraced, () => 0);
+  const { walks, others } = joinRealWalks(ruled, REAL_YARDS, map.roads, bulbs, isTraced, () => 0);
 
   it('leave room for a flight of steps down from a high door, and start from its foot', () => {
     const high = ruled.map((w) => ({ ...w, floor: 1.8 }));
-    const joinedUp = joinRealWalks(high, REAL_YARDS, map.roads, isTraced, () => 0).walks.filter((w) => isTraced(w.x, w.z));
+    const joinedUp = joinRealWalks(high, REAL_YARDS, map.roads, bulbs, isTraced, () => 0).walks.filter((w) => isTraced(w.x, w.z));
     const flights = joinedUp.filter((w) => flightSteps(w, () => 0) > 0);
     expect(flights.length).toBeGreaterThan(joinedUp.length / 2);
     for (const w of joinedUp) if (w.onward) expect(w.out).toBeGreaterThan(stepsFoot(w, () => 0));
+  });
+
+  it('leave high doors their steps where a traced driveway runs right under them', () => {
+    const over = ruled.filter((w) => isTraced(w.x, w.z) && real.some((d) => Math.hypot(d.x0 - w.x, d.z0 - w.z) < 40 && onWay(d, w.x + w.nx, w.z + w.nz)));
+    expect(over.length).toBeGreaterThan(50);
+    const flights = over.filter((w) => flightSteps({ ...w, floor: 1.8 }, () => 0) > 0);
+    expect(flights.length).toBeGreaterThan(over.length * 0.7);
   });
 
   it('are each laid once: joined to a front door, or drawn by themselves', () => {
