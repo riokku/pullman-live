@@ -4,6 +4,7 @@
 //   With no name, picks the building with no name nearest that map point (most of downtown has none).
 //   --grid 5 prints only a 5 m height grid of the ground around it, for a ground guide in Blender.
 //   --margin 45 makes that grid reach 45 m past the outline (5 m normally), for a sign or steps out in front.
+//   --around makes it reach that far on every side, for sheds behind.
 //   --at x,z picks, when several buildings share the name ("Building B"), the one nearest that
 //   map point. Without it, a shared name lists each building's centre to choose from.
 //
@@ -108,8 +109,8 @@ async function groundUnder(points, cx, cz, fineStep) {
   if (fineStep > 0) {
     // Rows run south to north (Blender +Y), columns west to east, starting at (x0, y0) from the centre.
     const edge = Math.max(fineStep, Math.ceil(margin / fineStep) * fineStep);
-    const fx0 = Math.floor((x0 - cx) / fineStep) * fineStep - edge, fx1 = Math.ceil((x1 - cx) / fineStep) * fineStep + fineStep;
-    const fy0 = Math.floor((cz - z1) / fineStep) * fineStep - edge, fy1 = Math.ceil((cz - z0) / fineStep) * fineStep + fineStep;
+    const fx0 = Math.floor((x0 - cx) / fineStep) * fineStep - edge, fx1 = Math.ceil((x1 - cx) / fineStep) * fineStep + (args.includes('--around') ? edge : fineStep);
+    const fy0 = Math.floor((cz - z1) / fineStep) * fineStep - edge, fy1 = Math.ceil((cz - z0) / fineStep) * fineStep + (args.includes('--around') ? edge : fineStep);
     const rows = [];
     for (let by = fy0; by <= fy1; by += fineStep) {
       const row = [];
