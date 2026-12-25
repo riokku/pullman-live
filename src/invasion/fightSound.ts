@@ -35,6 +35,8 @@ export class FightSound {
 
   swish(big: boolean): void { this.noise(big ? 0.34 : 0.16, 500, big ? 2600 : 2100, big ? 0.3 : 0.2, 1.4); }
   dash(): void { this.noise(0.24, 2600, 500, 0.24, 1); this.tone('sine', 420, 980, 0.16, 0.09); }
+  jump(): void { this.tone('sine', 260, 640, 0.17, 0.2); this.noise(0.12, 700, 1900, 0.1, 1.2); }
+  touchdown(): void { this.tone('sine', 150, 70, 0.09, 0.2); this.noise(0.06, 700, 300, 0.14, 0.8); }
   bonk(heavy: boolean): void {
     this.tone('triangle', heavy ? 250 : 340, heavy ? 70 : 150, heavy ? 0.24 : 0.13, heavy ? 0.7 : 0.42);
     // The copper ring of the ladle.

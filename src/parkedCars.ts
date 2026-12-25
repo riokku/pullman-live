@@ -290,6 +290,8 @@ export class ParkedCars {
 
   private drawn(shape: THREE.BufferGeometry, material: THREE.Material, most: number): THREE.InstancedMesh {
     const mesh = new THREE.InstancedMesh(shape, material, most);
+    // (Its copies come and go as you look round, so a fight mustn't thin it: see invasion/nearby.ts.)
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(most * 3), 3);
     mesh.count = 0;
     mesh.frustumCulled = false;
