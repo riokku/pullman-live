@@ -409,7 +409,7 @@ src/            The map (runs in the browser)
   lines.ts, extrude.ts   Helpers for things laid along a line (offsets, nearby lookups, swept shapes)
   buildings.ts    Buildings, with pitched roofs on houses
   houseKit.ts     Storybook houses (and apartment buildings) built from their real outlines (Pioneer, Sunnyside, College and Military Hills, West Pullman, north of College Hill and beyond Bishop so far; see docs/decisions/0012-storybook-houses-built-in-code.md)
-  surveyedHouse.ts, houseSurvey.ts, houseRoofs/   The houses on College, Pioneer and Military Hills at their measured shapes, what is known of each, and their roofs, measured by tools/house-survey (see docs/decisions/0251-pioneer-and-military-hill-houses-measured.md)
+  surveyedHouse.ts, houseSurvey.ts   Houses at their measured shapes, and what is known of each; their roofs are in public/data/house-roofs.json, made by tools/house-survey (see docs/decisions/0257-west-side-roofs-measured.md)
   foundations.ts  The masonry bases the houses and apartment buildings stand on, and their basement windows and back doors (see docs/decisions/0197-hillside-foundations.md)
   houseTrim.ts    The solid window frames, doors, corner boards and gable timbers on the houses near the camera (see docs/decisions/0181-house-woodwork.md)
   railings.ts     The open railings on the apartment buildings' walkways, stairs and balconies (see docs/decisions/0184-apartment-railings.md)

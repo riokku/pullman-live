@@ -4,13 +4,19 @@ import { buildBuildings, footprint } from '../src/buildings';
 import type { MapBuilding, MapRoad } from '../src/data';
 import { garageCovers, garageDoorPlaces } from '../src/garageDoors';
 import { planRoof, type HouseSite, type Point } from '../src/houseKit';
-import { factSpots, houseSurvey, MEASURED_ROOFS, ROOF_KINDS, type HouseSurvey, type RoofPart } from '../src/houseSurvey';
+import { factSpots, houseSurvey, type MeasuredRoofs, ROOF_KINDS, useMeasuredRoofs, type HouseSurvey, type RoofPart } from '../src/houseSurvey';
 import { REAL_YARDS, realDriveways } from '../src/realYards';
 import { buildSurveyedHouse, roofShare, surveyedEaves } from '../src/surveyedHouse';
 import { Terrain } from '../src/terrain';
 import { decodeHeights, readGreyscalePng } from '../src/terrainCodec';
+import { linesByHill, packRoofs } from '../tools/house-survey/pack.mjs';
 
 const map = JSON.parse(readFileSync(new URL('../public/data/map.json', import.meta.url), 'utf8')) as { buildings: MapBuilding[]; roads: MapRoad[] };
+const roofs = JSON.parse(readFileSync(new URL('../public/data/house-roofs.json', import.meta.url), 'utf8')) as MeasuredRoofs;
+useMeasuredRoofs(roofs);
+const byHill: Record<string, string[]> = linesByHill();
+/** About how many houses each hill has. */
+const AT_LEAST: Record<string, number> = { 'college-hill': 440, 'pioneer-hill': 950, 'military-hill': 1800 };
 const rings = map.buildings.map((b) => footprint(b.p)).filter((ring) => ring.length > 2);
 const middle = (ring: Point[]): Point => [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length];
 const measured = rings.map((ring) => ({ ring, survey: houseSurvey(ring) })).filter((h): h is { ring: Point[]; survey: HouseSurvey } => h.survey !== null);
@@ -24,12 +30,13 @@ const site = (ring: Point[], over: Partial<HouseSite> = {}): HouseSite =>
 const heights = (positions: ArrayLike<number>): number[] => Array.from(positions).filter((_, i) => i % 3 === 1);
 
 describe('the house survey', () => {
-  it('finds one house on the map for each line of the survey', () => {
-    const lines = Object.values(MEASURED_ROOFS).map((text) => text.trim().split('\n').length);
-    expect(lines[0]).toBeGreaterThan(440);
-    expect(lines[1]).toBeGreaterThan(950);
-    expect(lines[2]).toBeGreaterThan(1800);
-    expect(measured).toHaveLength(lines[0] + lines[1] + lines[2]);
+  it('finds one house on the map for each house measured', () => {
+    for (const [hill, least] of Object.entries(AT_LEAST)) expect(byHill[hill]?.length, hill).toBeGreaterThan(least);
+    expect(measured).toHaveLength(Object.values(byHill).flat().length);
+  });
+
+  it("is packed from the hills' own files", () => {
+    expect(packRoofs(Object.values(byHill).flat())).toEqual(roofs);
   });
 
   it('finds one house for every fact written down', () => {

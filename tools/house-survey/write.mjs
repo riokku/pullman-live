@@ -1,7 +1,9 @@
-// Step 6: tidies the fitted roofs and writes the hill's file in src/houseRoofs, a line for each house.
-import { mkdirSync, writeFileSync } from 'node:fs';
+// Step 6: tidies the fitted roofs and writes the hill's file in roofs/, a line for each house: the middle of its corners
+// (x z), its roof's colour from an aerial photo, its roofs, its dormers, and its chimneys. A roof is its kind, u0 u1 w0 w1,
+// the height of its eaves and its rise; a chimney is u w and how far it stands out of the roof.
+import { writeFileSync } from 'node:fs';
 import { corrections } from './corrections.mjs';
-import { HILLS, ROOT, load, mainDirection, middle, pointInRing, save, median } from './shared.mjs';
+import { ROOFS, load, mainDirection, middle, pointInRing, save, median } from './shared.mjs';
 
 /** A roof part that fewer points than this fell on (to the square metre) is a guess from the parts beside it. */
 const THIN = 1.2;
@@ -121,22 +123,12 @@ function line(house, fit, colour) {
 }
 
 export function writeRoofs(hill) {
-  const { title, file } = HILLS[hill], fits = new Map(load(hill, 'fit.json').map((f) => [f.i, f])), colours = withoutBlueCast(load(hill, 'colours.json'));
+  const fits = new Map(load(hill, 'fit.json').map((f) => [f.i, f])), colours = withoutBlueCast(load(hill, 'colours.json'));
   const lines = corrections(hill, load(hill, 'houses.json').map((house) => line(house, fits.get(house.i), colours[house.i])));
   save(hill, 'lines.json', lines);
   const text = [...lines].sort((a, b) => a.at[0] - b.at[0] || a.at[1] - b.at[1])
     .map((l) => [l.at.join(' '), l.roof, l.roofs.join(','), l.dormers.join(','), l.chimneys.join(',')].join('|'));
-  mkdirSync(new URL('src/houseRoofs/', ROOT), { recursive: true });
-  writeFileSync(new URL(`src/houseRoofs/${file}`, ROOT), `/**
- * ${title}'s roofs, fitted to the USGS lidar survey of 2024 by tools/house-survey; not edited by hand.
- * A line for each house: the middle of its corners (x z), its roof's colour from an aerial photo, its roofs, its
- * dormers, and its chimneys. A roof is its kind, u0 u1 w0 w1, the height of its eaves and its rise; a chimney is
- * u w and how far it stands out of the roof. See ../houseSurvey.ts, which reads them.
- */
-export const ${HILLS[hill].outline}_ROOFS = \`
-${text.join('\n')}
-\`;
-`);
+  writeFileSync(new URL(`${hill}.txt`, ROOFS), `${text.join('\n')}\n`);
   const count = (what) => lines.reduce((sum, l) => sum + l[what].length, 0), kind = (k) => lines.reduce((sum, l) => sum + l.how.filter((h) => h === k).length, 0);
   console.log(`${lines.length} houses (${lines.filter((l) => !l.roofs.length).length} with only a colour), ${count('roofs')} roofs (${kind('guessed')} guessed, ${kind('filled')} filled in), ${count('dormers')} dormers, ${count('chimneys')} chimneys`);
 }

@@ -1,10 +1,3 @@
-/**
- * Pioneer Hill's roofs, fitted to the USGS lidar survey of 2024 by tools/house-survey; not edited by hand.
- * A line for each house: the middle of its corners (x z), its roof's colour from an aerial photo, its roofs, its
- * dormers, and its chimneys. A roof is its kind, u0 u1 w0 w1, the height of its eaves and its rise; a chimney is
- * u w and how far it stands out of the roof. See ../houseSurvey.ts, which reads them.
- */
-export const PIONEER_HILL_ROOFS = `
 -632.8 675.6|#e6e1d6|flat -5.5 5.5 -4.7 -2.7 2.8 0,flat -5.5 5.5 -2.7 4.7 3.9 0||
 -588.2 915.8|#b8b0b0|flat -10.1 10.1 -5.4 5.4 2.3 0||
 -560.3 663.1|#b0b0b0|gw -3.8 3.8 -3.3 3.3 2.3 1.6||
@@ -1018,4 +1011,3 @@ export const PIONEER_HILL_ROOFS = `
 848.4 1269.3|#808070|gu -8.7 8.7 -3 0.6 3 0.3,flat -8.7 8.7 0.6 3 2.9 0||
 900.1 1459.9|#a8b8c0|gw -6.2 10.4 -12.7 12.9 2.9 2.8||2.5 11.5 0.7
 964.1 1091|#707878|sw+ -5.9 -4 -3.6 -0.4 5.1 1.3,flat -4 3.4 -3.6 -0.4 4.5 0,sw+ 3.4 5.9 -3.6 -0.4 5.4 0.8,su+ -5.9 -4.4 -0.4 3.6 5.1 0.9,sw- -4.4 -0.2 -0.4 3.6 2.8 0.9,hip -0.2 5.9 -0.4 3.6 5.3 1.3||4.3 0 0.9
-`;
