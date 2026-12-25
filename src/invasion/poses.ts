@@ -106,8 +106,8 @@ export function cookPose(h: Hero, time: number, strides: number, speed: number):
       const u = clamp((h.t - s.lands * 0.55) / (s.until - s.lands * 0.55 + 0.1));
       return { pose: keys(h.t, ready(time), [[0, throughRight], [s.lands * 0.8, coiled, 'out'], [s.lands * 1.25, top, 'snap'], [s.until, top], [s.until + 0.12, throughLeft, 'over'], [s.end + 0.12, {}]]), quick: 60, spin: 4 * PI * (1 - (1 - u) ** 1.8) };
     }
-    case 'throw': return { pose: keys(h.t, ready(time), [[0, {}], [LID.releases * 0.65, lidBack, 'out'], [LID.releases * 0.8, lidBack], [LID.releases + 0.05, lidOut, 'snap'], [LID.end - 0.08, lidOut], [LID.end + 0.1, {}]]), quick: 60, spin: 0 };
-    case 'pour': return { pose: keys(h.t, ready(time), [[0, {}], [SOUP.releases * 0.7, scoop, 'out'], [SOUP.releases * 0.85, scoop], [SOUP.releases + 0.09, slosh, 'snap'], [SOUP.end - 0.14, slosh], [SOUP.end + 0.1, {}]]), quick: 55, spin: 0 };
+    case 'special': return { pose: keys(h.t, ready(time), [[0, {}], [LID.releases * 0.65, lidBack, 'out'], [LID.releases * 0.8, lidBack], [LID.releases + 0.05, lidOut, 'snap'], [LID.end - 0.08, lidOut], [LID.end + 0.1, {}]]), quick: 60, spin: 0 };
+    case 'area': return { pose: keys(h.t, ready(time), [[0, {}], [SOUP.releases * 0.7, scoop, 'out'], [SOUP.releases * 0.85, scoop], [SOUP.releases + 0.09, slosh, 'snap'], [SOUP.end - 0.14, slosh], [SOUP.end + 0.1, {}]]), quick: 55, spin: 0 };
     case 'dash': return { pose: plus(surf, { armL: [0, 0, 0.12 * sin(time * 40)], armR: [0, 0, 0.12 * cos(time * 40)] }), quick: 55, spin: 0 };
     case 'hurt': return { pose: flinch, quick: 45, spin: 0 };
     case 'down': return { pose: h.t < 0.25 ? flinch : sat(h.t), quick: 14, spin: 0 };

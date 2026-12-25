@@ -11,6 +11,8 @@ export class Lid {
   state: 'held' | 'out' | 'home' = 'held';
   x = 0;
   z = 0;
+  /** How high (metres): it climbs to meet one that floats. */
+  y = 0;
   vx = 0;
   vz = 0;
   /** Seconds until it can be thrown again, once it's back. */
@@ -23,7 +25,7 @@ export class Lid {
   get ready(): number { return this.state === 'held' ? 1 - this.recharging / LID.recharge : 0; }
 
   throw(x: number, z: number, heading: number, target: Foe | null): void {
-    Object.assign(this, { state: 'out', x, z, vx: Math.sin(heading) * LID.speed, vz: Math.cos(heading) * LID.speed, target, since: 0 });
+    Object.assign(this, { state: 'out', x, z, vx: Math.sin(heading) * LID.speed, vz: Math.cos(heading) * LID.speed, y: 0, target, since: 0 });
     this.struck.clear();
   }
 
@@ -43,6 +45,7 @@ export class Lid {
       this.vz += ((dz / far) * speed - this.vz) * ease;
       if (this.state === 'home' && far < CAUGHT + LID.home * dt) { this.state = 'held'; this.recharging = LID.recharge; return [{ kind: 'caught' }]; }
     }
+    this.y += ((this.target && this.state === 'out' ? this.target.y : 0) - this.y) * (1 - Math.exp(-dt * 12));
     this.x += this.vx * dt;
     this.z += this.vz * dt;
     const wall = this.state === 'out' ? walls(this.x, this.z, LID.r) : null;

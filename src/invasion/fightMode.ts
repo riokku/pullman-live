@@ -7,7 +7,7 @@ import { buildBales } from './bales';
 import { buildLid, SoupPicture } from './cookGear';
 import { FightEffects, type Ground } from './effects';
 import { buildFestival, type Festival } from './festival';
-import { type Arena, Fight, type FightEvent, type Foe, HEARTS, MOST_ON_PHONES, ROLL_LENGTH, ROLY, RUN_SPEED, SWINGS, type Walls, WAVES, type Wish } from './fight';
+import { type Arena, Fight, type FightEvent, type Foe, HEARTS, MOST_ON_PHONES, ROLL_LENGTH, ROLY, HEROES, type Walls, WAVES, type Wish } from './fight';
 import { FightCamera, type Sight } from './fightCamera';
 import { FightControls } from './fightControls';
 import { FightSound } from './fightSound';
@@ -323,7 +323,7 @@ export class FightMode {
   private happen(e: FightEvent): void {
     const { effects, sound, fight } = this, h = fight.hero, ground = this.place.ground;
     switch (e.kind) {
-      case 'swing': sound.swish(e.swing === 2); if (e.swing === 2) { effects.ring(h.x, h.z, SWINGS[2].reach + 0.4); effects.dust(h.x, h.z, 1, 8); } break;
+      case 'swing': sound.swish(e.swing === 2); if (e.swing === 2) { effects.ring(h.x, h.z, HEROES[h.kind].swings[2].reach + 0.4); effects.dust(h.x, h.z, 1, 8); } break;
       case 'dash': sound.dash(); if (h.y === 0) effects.dust(e.x, e.z, 0.7, 7); break;
       case 'jump': sound.jump(); effects.dust(e.x, e.z, 0.55, 5); break;
       case 'touchdown': sound.touchdown(); effects.dust(e.x, e.z, 0.6, 7); break;
@@ -462,7 +462,7 @@ export class FightMode {
   }
 
   private moveCook(dt: number): void {
-    const { rig } = this.cook, h = this.fight.hero, speed = Math.hypot(h.vx, h.vz) / RUN_SPEED;
+    const { rig } = this.cook, h = this.fight.hero, speed = Math.hypot(h.vx, h.vz) / HEROES[h.kind].run;
     this.strides += dt * Math.min(1.2, speed) * 13;
     const { pose, quick, spin } = cookPose(h, this.time, this.strides, speed);
     this.cook.pose = blend(this.cook.pose, pose, 1 - Math.exp(-dt * quick));
@@ -480,7 +480,7 @@ export class FightMode {
     const hop = h.y > 0 ? h.y : h.act === 'cheer' ? 0.14 * Math.abs(Math.sin(this.time * 6)) : h.act === 'dash' ? 0.03 : 0;
     rig.group.position.y += y - low + hop;
     rig.group.updateMatrixWorld(true);
-    if (h.act === 'swing' && h.t > SWINGS[h.swing].lands * 0.6 && h.t < SWINGS[h.swing].until + 0.05) {
+    if (h.act === 'swing' && h.t > HEROES[h.kind].swings[h.swing].lands * 0.6 && h.t < HEROES[h.kind].swings[h.swing].until + 0.05) {
       const tool = rig.bone.tool.matrixWorld;
       this.effects.swoosh.add(this.a.set(0, 0.27, 0.95).applyMatrix4(tool), this.b.set(0, 0.16, 0.45).applyMatrix4(tool), this.time);
     }
