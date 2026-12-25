@@ -57,8 +57,8 @@ It opens from its own private link, not the start screen, until Chris is happy w
 
 ## Order of work
 
-1. One hero, one enemy, one street: moving, dashing and hitting, until that alone is fun. **Chris plays it here.**
-2. The second hero, the other two enemies, chain reactions and power-ups. **Chris plays it here.**
+1. One hero, one enemy, one street: moving, dashing and hitting, until that alone is fun. **Chris plays it here.** Done; Chris likes it.
+2. The second hero, the other two enemies, chain reactions and power-ups. **Chris plays it here.** Under way, a piece at a time: the Cook's pot lid and soup are in.
 3. Sound, effects, phone controls and speed, then decide together what comes next.
 
 ## Left for later

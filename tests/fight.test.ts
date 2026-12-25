@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Arena, DASH, Fight, type Foe, type FightEvent, HEARTS, JUMP, MOST_ON_PHONES, NO_WISH, ROLY, SWINGS, WAVES, type Wish } from '../src/invasion/fight';
+import { type Arena, DASH, Fight, type Foe, type FightEvent, HEARTS, JUMP, MOST_ON_PHONES, NO_WISH, ROLY, SOUP, SWINGS, WAVES, type Wish } from '../src/invasion/fight';
+import { LID } from '../src/invasion/lid';
 import { seededRandom } from '../src/random';
 
 const STREET: Arena = { x: 100, z: 50, alongX: 1, alongZ: 0, halfLength: 20, halfWidth: 9 };
@@ -136,6 +137,55 @@ describe('the ladle', () => {
     expect(events.filter((e) => e.kind === 'crash' && e.into === 'foe').length).toBeGreaterThanOrEqual(2);
     expect(fight.bestChain).toBe(3);
     expect(fight.hero.hearts).toBe(HEARTS);
+  });
+});
+
+describe('the pot lid', () => {
+  it('hops from one to the next, hitting each once, then comes back to hand', () => {
+    const fight = newFight();
+    const foes = [put(fight, 5, 0), put(fight, 8, 3), put(fight, 11, -1)];
+    const events = run(fight, 2.5, (f) => ({ special: f.time < 0.1, aim: { x: f.hero.x + 5, z: f.hero.z } }));
+    expect(foes.map((f) => f.hearts)).toEqual(foes.map(() => ROLY.hearts - LID.damage));
+    expect(events.filter((e) => e.kind === 'ricochet').map((e) => e.kind === 'ricochet' && e.count)).toEqual([1, 2, 3]);
+    expect(kinds(events).filter((k) => k === 'caught')).toHaveLength(1);
+    expect(fight.lid.state).toBe('held');
+  });
+
+  it('comes back with nobody to hit, or off a wall, and needs a moment before the next throw', () => {
+    for (const walls of [() => null, (x: number) => (x > 104 ? { dx: 104 - x, dz: 0, nx: -1, nz: 0 } : null)]) {
+      const fight = new Fight(STREET, walls, seededRandom(1));
+      const events = run(fight, 1.6, (f) => ({ special: Math.floor(f.time * 20) % 2 === 0, moveX: 0.01, aim: { x: f.hero.x + 5, z: f.hero.z } }));
+      expect(kinds(events).filter((k) => k === 'throw')).toHaveLength(1);
+      expect(kinds(events)).toContain('caught');
+      expect(fight.ready.special).toBeLessThan(1);
+      run(fight, LID.recharge);
+      expect(fight.ready.special).toBe(1);
+    }
+  });
+});
+
+describe('the soup', () => {
+  it('sends everyone who treads in it skidding, into each other and off the puddle', () => {
+    const fight = newFight();
+    const near = put(fight, SOUP.ahead, 0.3), far = put(fight, SOUP.ahead + 4, 1.2, { hearts: 2 });
+    const events = run(fight, 2.4, (f) => ({ area: f.time < 0.1, aim: { x: f.hero.x + 5, z: f.hero.z } }));
+    expect(kinds(events)).toEqual(expect.arrayContaining(['pour', 'splat', 'skid']));
+    expect(near.hearts).toBeLessThan(ROLY.hearts);
+    expect(Math.hypot(near.x - 100 - SOUP.ahead, near.z - 50)).toBeGreaterThan(SOUP.r);
+    expect(far.act).not.toBe('skid');
+  });
+
+  it('catches one rolling at you, and dries up', () => {
+    const fight = newFight();
+    run(fight, SOUP.lands + 0.1, { area: true, aim: { x: 105, z: 50 } });
+    expect(fight.puddle).not.toBeNull();
+    const foe = put(fight, 8, 0, { act: 'roll' });
+    run(fight, 0.8);
+    expect(foe.act).not.toBe('roll');
+    expect(fight.hero.hearts).toBe(HEARTS);
+    run(fight, SOUP.lasts);
+    expect(fight.puddle).toBeNull();
+    expect(fight.ready.area).toBeLessThan(1);
   });
 });
 

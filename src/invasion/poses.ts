@@ -1,4 +1,5 @@
-import { DASH, type Foe, type Hero, JUMP, ROLY, SWINGS } from './fight';
+import { DASH, type Foe, type Hero, JUMP, ROLY, SOUP, SWINGS } from './fight';
+import { LID } from './lid';
 
 /**
  * Every move as poses at moments in time. A pose names a joint's turn in radians (x tips forward, y
@@ -75,6 +76,13 @@ const throughRight: Pose = { ...lungeLegs, hips: [0.12, -0.6, 0], spine: [0.2, -
 const coiled: Pose = { hips: [0.15, -0.9, 0], 'hips.at': [0, -0.06, 0], spine: [0.25, -0.4, 0], chest: [0.1, -0.5, 0], head: [-0.2, 1.1, 0], thighL: [-0.9, 0.35, 0.15], shinL: [1.3, 0, 0], thighR: [-0.4, -0.35, -0.15], shinR: [1.2, 0, 0], footR: [-0.4, 0, 0], armR: [-0.5, -1.1, 0.2], foreR: [-0.9, 0, 0], armL: [-0.7, 0.4, 0.3], foreL: [-1.3, 0, 0], 'eyes.size': [1, 0.6, 1] };
 const top: Pose = { hips: [0.04, 0, 0], 'hips.at': [0, 0.02, 0], spine: [0.08, 0.1, 0], chest: [0, 0.15, 0], head: [-0.05, 0.1, 0], thighL: [-0.45, 0.2, 0.28], shinL: [0.6, 0, 0], thighR: [0.25, -0.2, -0.35], shinR: [0.75, 0, 0], armR: [-1.0, 0.1, 1.15], foreR: [-0.1, 0, 0], handR: [0.75, 0, 0], armL: [-0.5, 0, -1.25], foreL: [-0.25, 0, 0], 'eyes.size': [1.1, 0.35, 1], 'jaw.size': [1.1, 1.6, 1], 'brows.at': [0, 0.008, 0] };
 
+/** The lid drawn right back across the body, then flicked out flat. */
+const lidBack: Pose = { ...lungeLegs, hips: [0.08, -0.6, 0], 'hips.at': [0, -0.04, 0], spine: [0.18, -0.35, 0], chest: [0.1, -0.7, 0], head: [-0.1, 1.45, 0], armL: [-1.25, -1.0, -0.05], foreL: [-1.5, -0.35, 0], armR: [0.45, 0, 0.75], foreR: [-0.7, 0, 0], 'eyes.size': [1, 0.7, 1], 'brows.at': [0, -0.006, 0.002] };
+const lidOut: Pose = { ...lungeLegs, hips: [0.14, 0.45, 0], spine: [0.24, 0.3, 0], chest: [0.05, 0.6, 0], head: [-0.2, -1.1, 0], armL: [-1.45, 0.55, -0.75], foreL: [-0.08, 0, 0], handL: [0, 0, -0.3], armR: [0.6, 0, 0.95], foreR: [-0.4, 0, 0], 'eyes.size': [1.1, 1.1, 1], 'jaw.size': [1.05, 1.45, 1], 'brows.at': [0, 0.008, 0] };
+/** A heaped ladleful brought up over the shoulder on tiptoe, then flung down the street. */
+const scoop: Pose = { hips: [-0.16, -0.25, 0], 'hips.at': [0, 0.05, 0], spine: [-0.22, -0.1, 0], chest: [-0.2, -0.25, 0], head: [0.2, 0.3, 0], thighL: [-0.5, 0.2, 0.1], shinL: [0.55, 0, 0], thighR: [0.3, -0.25, -0.1], shinR: [0.35, 0, 0], footR: [0.5, 0, 0], armR: [-2.7, 0, 0.25], foreR: [-1.25, 0, 0], handR: [-0.3, 0, 0], armL: [-1.2, 0, -0.75], foreL: [-0.5, 0, 0], 'eyes.size': [1.12, 1.12, 1], 'jaw.size': [1, 1.3, 1], 'brows.at': [0, 0.01, 0] };
+const slosh: Pose = { ...lungeLegs, hips: [0.3, 0.1, 0], spine: [0.38, 0.1, 0], chest: [0.2, 0.2, 0], head: [-0.6, -0.15, 0], armR: [-0.95, 0.1, 0.1], foreR: [-0.1, 0, 0], handR: [0.95, 0, 0], armL: [0.5, 0, -0.9], foreL: [-0.4, 0, 0], 'eyes.size': [1.1, 0.8, 1], 'jaw.size': [1.1, 1.6, 1] };
+
 /** Surfing sideways on a tea towel, delighted. */
 const surf: Pose = { hips: [0.05, 1.05, 0.1], 'hips.at': [0, -0.05, 0], spine: [0.15, -0.2, -0.12], chest: [0.05, -0.25, -0.1], head: [-0.1, -0.7, 0.05], thighL: [-1.05, 0.2, 0.3], shinL: [1.5, 0, 0], footL: [-0.4, 0, 0], thighR: [-0.75, -0.2, -0.45], shinR: [1.35, 0, 0], footR: [-0.5, 0, 0], armL: [-0.5, 0, -1.2], foreL: [-0.4, 0, 0], armR: [0.35, 0, 1.15], foreR: [-0.35, 0, 0], handR: [0.4, 0, 0], 'eyes.size': [1.12, 1.12, 1], 'jaw.size': [1.1, 1.5, 1], 'brows.at': [0, 0.01, 0] };
 /** Up off one foot with a knee and the free hand high, tucked at the top, then legs reaching for the street. */
@@ -98,6 +106,8 @@ export function cookPose(h: Hero, time: number, strides: number, speed: number):
       const u = clamp((h.t - s.lands * 0.55) / (s.until - s.lands * 0.55 + 0.1));
       return { pose: keys(h.t, ready(time), [[0, throughRight], [s.lands * 0.8, coiled, 'out'], [s.lands * 1.25, top, 'snap'], [s.until, top], [s.until + 0.12, throughLeft, 'over'], [s.end + 0.12, {}]]), quick: 60, spin: 4 * PI * (1 - (1 - u) ** 1.8) };
     }
+    case 'throw': return { pose: keys(h.t, ready(time), [[0, {}], [LID.releases * 0.65, lidBack, 'out'], [LID.releases * 0.8, lidBack], [LID.releases + 0.05, lidOut, 'snap'], [LID.end - 0.08, lidOut], [LID.end + 0.1, {}]]), quick: 60, spin: 0 };
+    case 'pour': return { pose: keys(h.t, ready(time), [[0, {}], [SOUP.releases * 0.7, scoop, 'out'], [SOUP.releases * 0.85, scoop], [SOUP.releases + 0.09, slosh, 'snap'], [SOUP.end - 0.14, slosh], [SOUP.end + 0.1, {}]]), quick: 55, spin: 0 };
     case 'dash': return { pose: plus(surf, { armL: [0, 0, 0.12 * sin(time * 40)], armR: [0, 0, 0.12 * cos(time * 40)] }), quick: 55, spin: 0 };
     case 'hurt': return { pose: flinch, quick: 45, spin: 0 };
     case 'down': return { pose: h.t < 0.25 ? flinch : sat(h.t), quick: 14, spin: 0 };
@@ -139,6 +149,8 @@ export function rolyPose(f: Foe, time: number): { pose: Pose; quick: number; tur
     case 'roll': return { pose: { ...balled, body: [0, 0, -f.rolled / 0.5], 'body.at': [0, -0.13 + 0.05 * abs(sin(f.rolled * 2)), 0], 'eyes.size': [1, 0.7, 1] }, quick: 200, turn: -PI / 2 };
     case 'dizzy': return { pose: { body: [0.1 * sin(t * 6), 0, 0.24 * sin(t * 5)], 'body.at': [0, -0.12 * smooth(0, 0.15, f.t) * (1 - smooth(f.lasts - 0.2, f.lasts, f.t)), 0], 'eyes.size': [1.05, 0.45 + 0.12 * sin(t * 9), 1], 'brows.at': [0, 0.04, 0], legL: [-0.9, 0, 0.3], legR: [-0.9, 0, -0.3], armL: [0, 0, 0.1], armR: [0, 0, -0.1], 'jaw.size': [0.7, 1.4, 1], sprout: [0.3 * sin(t * 5 - 1), 0, 0.4 * sin(t * 5 - 1)] }, quick: 14, turn: 0 };
     case 'stagger': { const k = exp(-f.t * 7) * cos(f.t * 26), back = exp(-f.t * 4); return { pose: { body: [-0.55 * back, 0.4 * f.side * back, 0.25 * k * f.side], 'body.size': [1 + 0.38 * k, 1 - 0.42 * k, 1 + 0.22 * k], armL: [-1.4 * back, 0, 0.9], armR: [-1.4 * back, 0, -0.9], 'eyes.size': [1.15, 0.3 + 0.7 * smooth(0.1, 0.4, f.t), 1], sprout: [0.7 * k, 0, 0.5 * k], 'jaw.size': [0.8, 1.6, 1], 'brows.at': [0, 0.04 * back, 0] }, quick: 200, turn: 0 }; }
+    // Flat on its back, feet pedalling, round and round.
+    case 'skid': return { pose: { ...alarmed, body: [-1.25 * smooth(0, 0.12, f.t), 0, 0.12 * sin(t * 9)], 'body.at': [0, -0.1, 0], legL: [0.8 * sin(t * 24), 0, 0.3], legR: [-0.8 * sin(t * 24), 0, -0.3], armL: [0, 0, 1.7 + 0.5 * sin(t * 21)], armR: [0, 0, -1.7 - 0.5 * sin(t * 21 + 1)], sprout: [0.4, 0, 0.5 * sin(t * 12)] }, quick: 35, turn: f.t * 13 * f.side };
     case 'flung': return { pose: { ...alarmed, body: [-f.t * 15, 0, 0], 'body.size': [1 - 0.15 * exp(-f.t * 6), 1 + 0.25 * exp(-f.t * 6), 1], armL: [-0.5, 0, 1.5 + 0.5 * sin(t * 30)], armR: [-0.5, 0, -1.5 - 0.5 * sin(t * 30 + 1)], legL: [0.6 * sin(t * 28), 0, 0], legR: [-0.6 * sin(t * 28), 0, 0], sprout: [0.5, 0, 0] }, quick: 200, turn: 0 };
     default: return { pose: Math.hypot(f.vx, f.vz) > 0.5 ? waddle(t) : rolyIdle(t), quick: 14, turn: 0 };
   }
