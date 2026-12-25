@@ -1,7 +1,9 @@
-// Step 6: tidies the fitted roofs and writes the hill's file in src/houseRoofs, a line for each house.
-import { mkdirSync, writeFileSync } from 'node:fs';
+// Step 6: tidies the fitted roofs and writes the hill's file in roofs/, a line for each house: the middle of its corners
+// (x z), its roof's colour from an aerial photo, its roofs, its dormers, and its chimneys. A roof is its kind, u0 u1 w0 w1,
+// the height of its eaves and its rise; a chimney is u w and how far it stands out of the roof.
+import { writeFileSync } from 'node:fs';
 import { corrections } from './corrections.mjs';
-import { HILLS, ROOT, load, mainDirection, middle, pointInRing, save, median } from './shared.mjs';
+import { ROOFS, load, mainDirection, middle, pointInRing, save, median } from './shared.mjs';
 
 /** A roof part that fewer points than this fell on (to the square metre) is a guess from the parts beside it. */
 const THIN = 1.2;
@@ -10,11 +12,14 @@ const LOWEST = 2.2;
 /** A small part standing this far over the main roof is a tree over a low one (metres, and square metres). */
 const TREE = { over: 2.2, largest: 30 };
 
+/** Lighter than this in the photo a roof really is white: a sheet of white felt or metal. Pale shingles in full sun come close (0–255). */
+const WHITE = 242;
+
 /** A photo's roof colour, warmed and evened a little for the storybook look. */
 export function paint([r, g, b]) {
   const light = 0.3 * r + 0.59 * g + 0.11 * b;
-  if (light > 205) return '#e6e1d6';
-  const tone = 100 + Math.min(1, Math.max(0, (light - 75) / 110)) * 82, strength = (0.8 * tone) / Math.max(light, 80);
+  if (light > WHITE) return '#e6e1d6';
+  const tone = 100 + Math.min(1, Math.max(0, (light - 75) / 110)) * 82 + Math.max(0, light - 185) * 0.35, strength = (0.8 * tone) / Math.max(light, 80);
   const warm = Math.max(-26, Math.min(20, (r - b + 2) * strength * 0.62 - 7)), green = g - (r + b) / 2 - 8;
   const tint = green > 4 ? (green - 4) * strength * 1.3 : green < -4 ? (green + 4) * strength : 0;
   const hex = (v) => Math.max(0, Math.min(255, Math.round(v / 8) * 8)).toString(16).padStart(2, '0');
@@ -64,6 +69,17 @@ function sensible(parts) {
   });
 }
 
+/** A mobile home by itself: narrow, long and low (metres, square metres). Its roof is all but flat in the lidar, 0.1 m higher along the middle; this much more shows. */
+const MOBILE = { narrowest: 3, widest: 5.6, shortest: 9, longer: 1.9, eaves: 4, largest: 130, rise: 0.3 };
+
+/** Gives a mobile home that was measured as flat its shallow curve, as a very low gable. */
+export function bowed(parts) {
+  const main = [...parts].sort((a, b) => size(b.rect).area - size(a.rect).area)[0], { du, dw, least } = size(main.rect), long = Math.max(du, dw);
+  const mobile = main.kind === 'flat' && least >= MOBILE.narrowest && least < MOBILE.widest && long >= MOBILE.shortest && long > least * MOBILE.longer && main.eaves < MOBILE.eaves &&
+    parts.reduce((sum, p) => sum + size(p.rect).area, 0) < MOBILE.largest;
+  return mobile ? parts.map((p) => (p === main ? { ...p, kind: du > dw ? 'gu' : 'gw', eaves: p.eaves - 0.1, rise: MOBILE.rise } : p)) : parts;
+}
+
 /** Low flat roofs for bits of the outline that no part covers: bays and little entries. Their height is a guess. */
 function uncovered(ring, parts) {
   const cell = 0.2, us = ring.map((p) => p[0]), ws = ring.map((p) => p[1]), open = new Set(), found = [];
@@ -100,7 +116,7 @@ function line(house, fit, colour) {
   const reach = fit.parts.reduce((sum, p) => sum + size(p.rect).area, 0);
   if (!house.blocks.length && reach > house.area * STICKS_OUT) return { ...start, roofs: [], dormers: [], chimneys: [], how: [] };
   const { dir, at } = fit, main = mainDirection(ring);
-  const parts = sensible(fit.parts);
+  const parts = bowed(sensible(fit.parts));
   parts.push(...uncovered(ring.map(([x, z]) => [(x - at[0]) * dir[0] + (z - at[1]) * dir[1], -(x - at[0]) * dir[1] + (z - at[1]) * dir[0]]), parts));
 
   const crest = Math.max(...parts.map((p) => p.eaves + p.rise));
@@ -121,22 +137,12 @@ function line(house, fit, colour) {
 }
 
 export function writeRoofs(hill) {
-  const { title, file } = HILLS[hill], fits = new Map(load(hill, 'fit.json').map((f) => [f.i, f])), colours = withoutBlueCast(load(hill, 'colours.json'));
+  const fits = new Map(load(hill, 'fit.json').map((f) => [f.i, f])), colours = withoutBlueCast(load(hill, 'colours.json'));
   const lines = corrections(hill, load(hill, 'houses.json').map((house) => line(house, fits.get(house.i), colours[house.i])));
   save(hill, 'lines.json', lines);
   const text = [...lines].sort((a, b) => a.at[0] - b.at[0] || a.at[1] - b.at[1])
     .map((l) => [l.at.join(' '), l.roof, l.roofs.join(','), l.dormers.join(','), l.chimneys.join(',')].join('|'));
-  mkdirSync(new URL('src/houseRoofs/', ROOT), { recursive: true });
-  writeFileSync(new URL(`src/houseRoofs/${file}`, ROOT), `/**
- * ${title}'s roofs, fitted to the USGS lidar survey of 2024 by tools/house-survey; not edited by hand.
- * A line for each house: the middle of its corners (x z), its roof's colour from an aerial photo, its roofs, its
- * dormers, and its chimneys. A roof is its kind, u0 u1 w0 w1, the height of its eaves and its rise; a chimney is
- * u w and how far it stands out of the roof. See ../houseSurvey.ts, which reads them.
- */
-export const ${HILLS[hill].outline}_ROOFS = \`
-${text.join('\n')}
-\`;
-`);
+  writeFileSync(new URL(`${hill}.txt`, ROOFS), `${text.join('\n')}\n`);
   const count = (what) => lines.reduce((sum, l) => sum + l[what].length, 0), kind = (k) => lines.reduce((sum, l) => sum + l.how.filter((h) => h === k).length, 0);
   console.log(`${lines.length} houses (${lines.filter((l) => !l.roofs.length).length} with only a colour), ${count('roofs')} roofs (${kind('guessed')} guessed, ${kind('filled')} filled in), ${count('dormers')} dormers, ${count('chimneys')} chimneys`);
 }

@@ -28,6 +28,8 @@ const TUCK = 0.08;
 const PORCH = { deepest: 3.4, largest: 48, lowest: 1.9, highest: 3.7, narrowest: 1.5 } as const;
 /** Porch posts stand about this far apart, this far in from the roof's edge, and this thick (metres, half). */
 const POSTS = { apart: 2.9, inset: 0.18, half: 0.09 } as const;
+/** A gable or hip flatter than this (metres up for each metre in) is a mobile home's: smooth sheet, not tiles, hardly past the walls. */
+const SHALLOW = { pitch: 0.17, overhang: 0.16 } as const;
 const DECK = linear('#a08464');
 const CHIMNEY_BRICK = linear('#a0523f');
 /** The paint on the siding tile, or the brick or plaster a house is really faced with. */
@@ -109,6 +111,9 @@ function pitch({ kind, u0, u1, w0, w1, rise }: RoofPart): number {
   const a = u1 - u0, b = w1 - w0;
   return kind === 'flat' ? 0 : rise / (kind === 'gu' ? b / 2 : kind === 'gw' ? a / 2 : kind === 'hip' ? Math.min(a, b) / 2 : kind[1] === 'u' ? a : b);
 }
+
+/** Whether a roof is a mobile home's shallow one, of sheet instead of tiles. */
+const isSheet = (block: Block) => !block.dormer && (block.kind === 'gu' || block.kind === 'gw' || block.kind === 'hip') && pitch(block) < SHALLOW.pitch;
 
 /** How high a roof is right over an outside wall, which may stand a little outside its measured edge, under the overhang. */
 function overEdge(block: Block, u: number, w: number): number {
@@ -310,12 +315,12 @@ export function buildSurveyedHouse(site: HouseSite, survey: HouseSurvey, level: 
     const cu = (u0 + u1) / 2, cw = (w0 + w1) / 2, hl = (turned ? w1 - w0 : u1 - u0) / 2, hs = (turned ? u1 - u0 : w1 - w0) / 2;
     const at = (l: number, s: number, y: number): V3 => (turned ? spot(cu + s, cw + l, y) : spot(cu + l, cw + s, y));
     const way = (l: number, s: number): V3 => (turned ? facing(s, l) : facing(l, s));
-    const overE = block.dormer ? 0.22 : EAVES_OVERHANG, overG = block.dormer ? 0.18 : GABLE_OVERHANG;
+    const sheet = isSheet(block), overE = sheet ? SHALLOW.overhang : block.dormer ? 0.22 : EAVES_OVERHANG, overG = sheet ? SHALLOW.overhang : block.dormer ? 0.18 : GABLE_OVERHANG;
     const roofLow = scale(roofPaint, 0.82), roofHigh = scale(roofPaint, 1.06, 0.03), board = scale(trim, 0.95), under = scale(trim, block.open ? 0.8 : 0.55);
     const top = low + rise;
     /** One face, from its corners as [l, s, y]; `edges` are the corners each painted board starts from. */
-    const face = (corners: [number, number, number][], steep: number, edges: number[], cover: 'shingle' | 'trim' = 'shingle') => {
-      const p = corners.map((c) => at(...c)), tones = p.map(([, y]) => (cover === 'trim' ? scale(roofPaint, 0.95) : y > low + 0.05 ? roofHigh : roofLow));
+    const face = (corners: [number, number, number][], steep: number, edges: number[], cover: 'shingle' | 'trim' = sheet ? 'trim' : 'shingle') => {
+      const p = corners.map((c) => at(...c)), tones = p.map(([, y]) => (kind === 'flat' ? scale(roofPaint, 0.95) : y > low + 0.05 ? roofHigh : sheet ? scale(roofPaint, 0.9) : roofLow));
       const uv = corners.map(([l, s, y]): Point => (cover === 'trim' ? [l, s] : [shift + (Math.abs(steep) === 2 ? s : l), (top - y) * slant]));
       for (let k = 1; k + 1 < p.length; k++) {
         mesh.tri(p[0], p[k], p[k + 1], [tones[0], tones[k], tones[k + 1]], cover, [uv[0], uv[k], uv[k + 1]], UP);
