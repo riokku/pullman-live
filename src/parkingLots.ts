@@ -31,6 +31,8 @@ export function lotSurface(area: MapArea): LotSurface {
 /** How far above the ground the lots float, and the lines just above them (metres). */
 const LOT_LIFT = 0.03;
 const LINE_LIFT = 0.045;
+/** The lanes laid as part of a lot, between the two. */
+const LANE_LIFT = 0.036;
 /** A parking space: how wide (between line middles) and how long its lines run out from the aisle (metres). */
 export const SPACE_WIDTH = 2.75;
 export const SPACE_LENGTH = 5;
@@ -265,19 +267,19 @@ export function spaceLineGeometry(lines: readonly SpaceLine[], terrain: Terrain)
   return geometry;
 }
 
-/** All the lots as one surface on the ground, grouped by surface (in `LOT_SURFACES` order), with texture coordinates in `TILE`s of the world. */
-export function lotGeometry(map: Pick<MapData, 'areas'>, terrain: Terrain): THREE.BufferGeometry {
+/** All the lots as one surface on the ground, grouped by surface (in `LOT_SURFACES` order, then the `lanes` laid as part of them), with texture coordinates in `TILE`s of the world. */
+export function lotGeometry(map: Pick<MapData, 'areas'>, terrain: Terrain, lanes: readonly FlatPoints[] = []): THREE.BufferGeometry {
   const positions: number[] = [], uvs: number[] = [], indices: number[] = [];
   const geometry = new THREE.BufferGeometry();
   const lots = map.areas.filter((a) => a.k === 'parking' && a.p.length >= 8);
-  for (const [m, surface] of LOT_SURFACES.entries()) {
+  const layers = [...LOT_SURFACES.map((surface) => ({ outlines: lots.filter((lot) => lotSurface(lot) === surface).map((lot) => lot.p), lift: LOT_LIFT })), { outlines: lanes, lift: LANE_LIFT }];
+  for (const [m, { outlines, lift }] of layers.entries()) {
     const groupStart = indices.length;
-    for (const lot of lots) {
-      if (lotSurface(lot) !== surface) continue;
-      const patch = groundPatch(terrain, lot.p);
+    for (const outline of outlines) {
+      const patch = groundPatch(terrain, outline);
       const start = positions.length / 3;
       for (let v = 0; v < patch.xs.length; v++) {
-        positions.push(patch.xs[v], patch.ys[v] + LOT_LIFT, patch.zs[v]);
+        positions.push(patch.xs[v], patch.ys[v] + lift, patch.zs[v]);
         uvs.push(patch.xs[v] / TILE, patch.zs[v] / TILE);
       }
       for (const t of patch.triangles) indices.push(start + t);
@@ -355,8 +357,10 @@ function wornLines(material: THREE.Material): void {
 
 /** How much of a ploughed lot stays under snow (0 to 1). */
 const SNOW_LEFT = 0.72;
+/** The lanes through it are driven barer. */
+const LANE_SNOW_LEFT = 0.36;
 
-function lotMaterial(surface: LotSurface, maxAnisotropy: number): THREE.MeshLambertMaterial {
+function lotMaterial(surface: LotSurface, maxAnisotropy: number, snowLeft = SNOW_LEFT): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   if (surface === 'asphalt') material.color.set(PALETTE.parking);
   else {
@@ -371,16 +375,23 @@ function lotMaterial(surface: LotSurface, maxAnisotropy: number): THREE.MeshLamb
   }
   // The latest change is painted first: the asphalt, then snow over it, then the brush strokes.
   paintedFinish(material);
-  shovelledSnow(material, SNOW_LEFT);
+  shovelledSnow(material, snowLeft);
   if (surface === 'asphalt') paintedLot(material);
   return material;
 }
 
-/** The parking lots and their painted spaces (`spaceLines`), ready to add to the scene. */
-export function buildParkingLots(map: Pick<MapData, 'roads' | 'areas'> & Partial<Pick<MapData, 'buildings'>>, terrain: Terrain, maxAnisotropy = 1, spaces: readonly SpaceLine[] = spaceLines(map)): THREE.Group {
+/** The lots' own asphalt, a hair over it so it doesn't flicker where the two overlap. */
+function laneMaterial(maxAnisotropy: number): THREE.MeshLambertMaterial {
+  const material = lotMaterial('asphalt', maxAnisotropy, LANE_SNOW_LEFT);
+  material.polygonOffsetFactor = material.polygonOffsetUnits = -1.5;
+  return material;
+}
+
+/** The parking lots, the `lanes` laid as part of them (`lanesOnLots.ts`) and their painted spaces (`spaceLines`), ready to add to the scene. */
+export function buildParkingLots(map: Pick<MapData, 'roads' | 'areas'> & Partial<Pick<MapData, 'buildings'>>, terrain: Terrain, maxAnisotropy = 1, spaces: readonly SpaceLine[] = spaceLines(map), lanes: readonly FlatPoints[] = []): THREE.Group {
   const group = new THREE.Group();
   group.name = 'parking-lots';
-  const lots = new THREE.Mesh(lotGeometry(map, terrain), LOT_SURFACES.map((s) => lotMaterial(s, maxAnisotropy)));
+  const lots = new THREE.Mesh(lotGeometry(map, terrain, lanes), [...LOT_SURFACES.map((s) => lotMaterial(s, maxAnisotropy)), laneMaterial(maxAnisotropy)]);
   lots.name = 'parking-lot-surfaces';
   const paint = new THREE.MeshLambertMaterial({ color: '#efece4', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   shovelledSnow(paint, SNOW_LEFT);

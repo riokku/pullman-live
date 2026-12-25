@@ -89,7 +89,7 @@ export function lotCurbLines(map: Pick<MapData, 'areas' | 'roads'> & Partial<Pic
   return runs;
 }
 
-function ringGrid(rings: readonly FlatPoints[]): SpatialGrid<FlatPoints> {
+export function ringGrid(rings: readonly FlatPoints[]): SpatialGrid<FlatPoints> {
   const grid = new SpatialGrid<FlatPoints>(50);
   for (const p of rings) {
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;

@@ -6,6 +6,7 @@ import { roadTopsOf, type RoadTops } from './drive/roadTops';
 import { PALETTE } from './palette';
 import { RibbonBuilder } from './ribbons';
 import { allMarkings } from './roadMarkings';
+import type { LanesOnLots } from './lanesOnLots';
 import type { CornerFinder } from './roundCorners';
 import { SNOW_UNIFORM, WINTER_UNIFORM } from './seasons';
 import { patchShader } from './shaderPatch';
@@ -30,7 +31,7 @@ export function roadLift(kind: MapRoad['k']): number {
  * Streets as painted asphalt on the ground (decision 0015), with their real paint
  * from OpenStreetMap: centre and lane lines, crosswalks and stop lines (`roadMarkings.ts`).
  */
-export function buildRoads(map: MapData, terrain: Terrain, bulbs: readonly Bulb[] = [], corners?: CornerFinder, concrete: readonly FlatPoints[] = []): THREE.Object3D {
+export function buildRoads(map: MapData, terrain: Terrain, bulbs: readonly Bulb[] = [], corners?: CornerFinder, concrete: readonly FlatPoints[] = [], onLots?: LanesOnLots): THREE.Object3D {
   const asphalt = new RibbonBuilder(terrain);
   const markings = new RibbonBuilder(terrain);
   const colours = {
@@ -51,7 +52,7 @@ export function buildRoads(map: MapData, terrain: Terrain, bulbs: readonly Bulb[
     seeds.set(road, asphalt.nextSeed);
     const colour = colours[road.k as keyof typeof colours], lift = roadLift(road.k);
     const circles = ends.get(road);
-    if (road.k === 'service' && concrete.length) for (const piece of offConcrete(road.p, concrete)) asphalt.add(piece, road.w, colour, lift, road.b === 1);
+    if (road.k === 'service') for (const piece of (onLots?.left.get(road) ?? [road.p]).flatMap((p) => offConcrete(p, concrete))) asphalt.add(piece, road.w, colour, lift, road.b === 1);
     else if (!circles) asphalt.add(road.p, road.w, colour, lift, road.b === 1);
     else for (const piece of outsideCircles(road.p, circles)) asphalt.add(piece, road.w, colour, lift, road.b === 1);
   }
@@ -61,7 +62,7 @@ export function buildRoads(map: MapData, terrain: Terrain, bulbs: readonly Bulb[
   for (const g of PAVED_GAPS) asphalt.addDisc(g.x, g.z, g.r, 1, 0, colours[g.kind], roadLift('service') - 0.01, false);
   const paint = { white: new THREE.Color(PALETTE.roadPaint), yellow: new THREE.Color(PALETTE.roadLine) };
   // Above every street, so a crosswalk shows where it runs into the street it crosses.
-  for (const m of allMarkings(map.roads, map.crossings ?? [], map.stops ?? [], corners)) markings.add(m.p, m.w, paint[m.colour], 0.38, m.bridge);
+  for (const m of allMarkings(map.roads, map.crossings ?? [], map.stops ?? [], corners)) markings.add(m.p, m.w, paint[m.colour], onLots && !m.bridge && onAll(m.p, onLots.covers) ? LOT_PAINT_LIFT : 0.38, m.bridge);
 
   const material = new THREE.MeshLambertMaterial({
     vertexColors: true,
@@ -98,6 +99,11 @@ export function buildRoads(map: MapData, terrain: Terrain, bulbs: readonly Bulb[
   group.add(surface, lines);
   return group;
 }
+
+/** Paint on a lane laid as part of a lot, which lies lower than the streets (metres above the ground). */
+const LOT_PAINT_LIFT = 0.09;
+
+const onAll = (p: FlatPoints, covers: LanesOnLots['covers']) => p.every((_, i) => i % 2 === 1 || covers(p[i], p[i + 1]));
 
 /** Paint lies this far above the asphalt under it (metres). */
 const PAINT_ABOVE = 0.05;
