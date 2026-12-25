@@ -17,7 +17,7 @@ export class BusStopMarks {
   private readonly people: THREE.Mesh[];
   private brought: Person | null = null;
 
-  constructor(route: BusRoute, private readonly terrain: Terrain) {
+  constructor(route: BusRoute, private readonly terrain: Terrain, private readonly footing: (x: number, z: number) => number) {
     this.group.name = 'bus-run';
     const ribbon = new RibbonBuilder(terrain);
     // As high over the ground as the live map's route lines, so the road never shows through.
@@ -52,7 +52,7 @@ export class BusStopMarks {
     this.people.forEach((person, i) => {
       const along = (i - (waiting - 1) / 2) * APART;
       const x = stop.waitX + alongX * along, z = stop.waitZ + alongZ * along;
-      person.position.set(x, this.terrain.heightAt(x, z), z);
+      person.position.set(x, this.footing(x, z), z);
       person.rotation.y = stop.heading + Math.PI / 2;
     });
   }

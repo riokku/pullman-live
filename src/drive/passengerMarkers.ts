@@ -67,7 +67,8 @@ export class PassengerMarkers {
   private showingDropOff = false;
   private brought: Person | null = null;
 
-  constructor(private readonly terrain: Terrain) {
+  /** `footing` is how high somebody stands at a spot: on the road as it's drawn, or the ground. */
+  constructor(private readonly terrain: Terrain, private readonly footing: (x: number, z: number) => number) {
     this.group.name = 'passengers';
     const beamGeometry = new THREE.CylinderGeometry(2.4, 2.4, 45, 20, 1, true).translate(0, 22.5, 0);
     for (let i = 0; i < WAITING; i++) {
@@ -108,7 +109,7 @@ export class PassengerMarkers {
       const y = this.terrain.heightAt(spot.x, spot.z);
       beam.position.set(spot.x, y, spot.z);
       (beam.material as THREE.MeshBasicMaterial).color.copy(dropOff ? DROP_OFF : hurried.has(spot) ? HURRY : PICK_UP);
-      this.people[i].position.set(spot.x + 2.5, y, spot.z);
+      this.people[i].position.set(spot.x + 2.5, this.footing(spot.x + 2.5, spot.z), spot.z);
     });
     this.arrowGlow.color.copy(dropOff ? DROP_OFF : PICK_UP);
   }

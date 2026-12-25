@@ -513,7 +513,7 @@ export class DriveMode {
     this.showMute();
     // Browsers only allow sound after a tap or key press.
     this.panel.addEventListener('pointerdown', () => this.sound.wake());
-    this.markers = new PassengerMarkers(terrain);
+    this.markers = new PassengerMarkers(terrain, (x, z) => this.standingAt(x, z));
     this.panel.querySelector('.drive-stop')!.addEventListener('click', () => this.stop());
     for (const pad of this.pad.querySelectorAll<HTMLButtonElement>('button')) {
       const key = pad.dataset.key as keyof Held;
@@ -680,7 +680,7 @@ export class DriveMode {
     this.run = new BusRun(this.busRoute, seededRandom(Date.now()));
     this.bestRun = new BestRun(this.busRoute);
     this.runResult = '';
-    this.stopMarks ??= new BusStopMarks(this.busRoute, this.terrain);
+    this.stopMarks ??= new BusStopMarks(this.busRoute, this.terrain, (x, z) => this.standingAt(x, z));
     if (!this.stopMarks.group.parent) this.scene.add(this.stopMarks.group);
     this.stopMarks.group.visible = true;
     this.stopMarks.show(this.run.target, this.run.waiting[this.run.next]);
@@ -1332,6 +1332,12 @@ export class DriveMode {
   /** The height of whatever the car drives on here: the top of the road as drawn (which floats a little above the land), or the land itself. */
   private groundAt(x: number, z: number): number {
     return this.roadTops?.at(x, z, this.height) ?? this.landAt(x, z);
+  }
+
+  /** Where somebody waiting for you stands: on top of the road as it's drawn, if there's one. */
+  private standingAt(x: number, z: number): number {
+    const land = this.terrain.heightAt(x, z);
+    return this.roadTops?.at(x, z, land + 1) ?? land;
   }
 
   /** The land here, or the slope of a bridge deck, without the road's strip on top. */
