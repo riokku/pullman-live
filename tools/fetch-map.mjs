@@ -118,6 +118,12 @@ const ROAD_KINDS = {
  * yards and utility sites; most say nothing about their type, so they're drawn as chain-link,
  * the commonest kind there (a fence that names another type is drawn as a plain fence).
  */
+// Buildings OpenStreetMap still maps that have been pulled down since, by OSM way id (decision 0261).
+// Drop one once OpenStreetMap does.
+const DEMOLISHED = new Map([
+  [917582774, 'a house beyond Bishop Boulevard: the aerial photo shows bare earth'],
+]);
+
 // Buildings standing today that OpenStreetMap doesn't map yet, outlined from WSU's campus map and
 // aerial photos (decision 0127). Drop one once OpenStreetMap maps it.
 const UNMAPPED_BUILDINGS = [
@@ -375,7 +381,7 @@ for (const el of osm.elements) {
     const p = toLocal(c.lat, c.lon);
     artworks.push({ x: round(p.x), z: round(p.z), ...artworkKind(tags) });
   }
-  if (tags.building) {
+  if (tags.building && !DEMOLISHED.has(el.id)) {
     const b = { p: flatPoints(el.geometry), h: round(buildingHeight(tags, footprintArea(el.geometry))), k: tags.building };
     if (tags.name) b.n = tags.name;
     if (tags['building:colour']) b.c = tags['building:colour'];
