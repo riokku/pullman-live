@@ -29,6 +29,8 @@ class Network {
   readonly preferred: number[][] = [];
   /** how busy the town is at each point, 0 to 1 (see `busyness.ts`) */
   busy = new Float32Array(0);
+  /** points from here on are on the loops round the islands: driven through, but nobody appears on one */
+  readonly loopsFrom: number;
 
   /** `lines`, each preferred `preference[i]` times as much as a line with 1 (all 1 if not given). `loops` are driven one way only, each from a point of a line round and back to it. */
   constructor(lines: readonly number[][], preference?: number[], loops: readonly number[][] = []) {
@@ -59,6 +61,7 @@ class Network {
         prev = n;
       }
     });
+    this.loopsFrom = this.next.length;
     for (const p of loops) {
       const home = node(p[0], p[1]);
       let prev = home;
@@ -285,7 +288,7 @@ class Wanderers {
     // Each starts at a different point in their stride (spread by the golden angle), so no two step together.
     this.steps = new Float32Array(count).map((_, i) => (i * 2.39996) % (Math.PI * 2));
     // Start everyone on a random line, spread out along it.
-    const linked = net.next.map((n, i) => (n.length ? i : -1)).filter((i) => i >= 0);
+    const linked = net.next.map((n, i) => (n.length && i < net.loopsFrom ? i : -1)).filter((i) => i >= 0);
     for (let i = 0; i < count; i++) {
       const from = linked[Math.floor(this.rand() * linked.length)];
       const to = net.next[from][Math.floor(this.rand() * net.next[from].length)];
@@ -469,7 +472,7 @@ class Wanderers {
     const xz = this.net.xz, busy = this.net.busy;
     this.nearby = [];
     let total = 0;
-    for (let n = 0; n < this.net.next.length; n++) {
+    for (let n = 0; n < this.net.loopsFrom; n++) {
       if (!this.net.next[n].length || Math.abs(xz[n * 2] - cx) > radius || Math.abs(xz[n * 2 + 1] - cz) > radius) continue;
       this.nearby.push(n);
       total += busy[n];

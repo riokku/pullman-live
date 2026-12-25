@@ -16,6 +16,8 @@ const SURFACES = {
   brick: ['#a56e60', 2],
   gravel: ['#84838a', 3],
   asphalt: ['#66656c', 0],
+  // The same warm grey as an asphalt driveway (`driveways.ts`), for the lots between houses.
+  driveAsphalt: ['#726c66', 0],
   chips: ['#a88f70', 3],
   bark: ['#79594a', 3],
   earth: ['#5d4433', 3],

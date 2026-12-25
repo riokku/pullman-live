@@ -279,9 +279,10 @@ export function bushesOffPaving(bushes: number[], yards: readonly RealYards[]): 
   }
 }
 
-/** The pads, patios, gravel, bark and bare earth, as one surface under the driveways and walks. */
-export function buildYardGround(terrain: Terrain, yards: readonly RealYards[] = REAL_YARDS): THREE.Mesh {
-  const mesh = buildPaving(yards.flatMap((y) => y.ground), terrain, false);
+/** The pads, patios, gravel, bark and bare earth, as one surface under the driveways and walks, over the `lanes` that are part of the lots (`lotLanes.ts`). */
+export function buildYardGround(terrain: Terrain, yards: readonly RealYards[] = REAL_YARDS, lanes: readonly Paving[] = []): THREE.Mesh {
+  const ground = yards.flatMap((y) => y.ground).map((g): Paving => (g.s === 'asphalt' ? { ...g, s: 'driveAsphalt' } : g));
+  const mesh = buildPaving([...lanes, ...ground], terrain, false);
   mesh.name = 'yard-ground';
   return mesh;
 }
