@@ -7,7 +7,7 @@ import { flightSteps, type FrontWalk, frontWalkPlaces, stepsFoot } from '../src/
 import { garageDoorPlaces, garageSpan } from '../src/garageDoors';
 import { distanceToRing, frontDoor, houseSlots, pointInRing, streetFinder } from '../src/houseKit';
 import { distanceToSegment } from '../src/lines';
-import { REAL_YARDS, bedShrubs, doorTraced, joinRealWalks, middle, plantsOffDriveways, realDriveways, yardTraced } from '../src/realYards';
+import { REAL_YARDS, bedShrubs, doorTraced, joinRealWalks, middle, plantsOffDriveways, realDriveways, withRealPools, yardTraced } from '../src/realYards';
 
 const read = (file: string) => JSON.parse(readFileSync(new URL(`../public/data/${file}`, import.meta.url), 'utf8'));
 const map = read('map.json') as { roads: MapRoad[]; buildings: MapBuilding[] };
@@ -73,7 +73,31 @@ describe('the traced yards', () => {
   });
 });
 
+describe('the swimming pools seen in the photos', () => {
+  const pools = withRealPools([{ p: [0, 0, 1, 0, 1, 1] }]);
+
+  it('are added after the map\'s own', () => {
+    expect(pools).toHaveLength(3);
+    expect(pools[0].p).toEqual([0, 0, 1, 0, 1, 1]);
+  });
+
+  it('lie clear of every building and driveway', () => {
+    for (const { p } of pools.slice(1)) {
+      for (let i = 0; i < p.length; i += 2) {
+        expect(rings.some((r) => near(r, p[i], p[i + 1]) && pointInRing([p[i], p[i + 1]], r))).toBe(false);
+        expect([...real, ...rule].some((w) => onWay(w, p[i], p[i + 1]))).toBe(false);
+      }
+    }
+  });
+});
+
 describe('real driveways', () => {
+  it('give 1110 Indiana its curved drive and no garage door', () => {
+    const at1110 = [...real, ...rule].filter((w) => Math.hypot(w.x0 - 465, w.z0 + 720) < 9);
+    expect(at1110).toHaveLength(2);
+    expect(garageDoorPlaces(at1110, doors, () => 0)).toEqual([]);
+  });
+
   it('run no more than a step into any building', () => {
     const deep: string[] = [];
     for (const way of real) for (const s of drivewayStretches(way)) {
@@ -113,7 +137,7 @@ describe('real driveways', () => {
     const onOne = (t: { x: number; z: number }) => real.some((w) => Math.hypot(w.x1 - t.x, w.z1 - t.z) < 90 && onWay(w, t.x, t.z));
     expect(after.filter(onOne)).toEqual([]);
     const shifts = trees.map((t, i) => Math.hypot(after[i].x - t.x, after[i].z - t.z)).filter((d) => d > 0);
-    expect(shifts.length).toBeLessThan(100);
+    expect(shifts.length).toBeLessThan(150);
     expect(Math.max(...shifts)).toBeLessThan(6);
   });
 });

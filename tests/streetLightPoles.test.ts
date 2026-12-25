@@ -56,6 +56,9 @@ describe('street light poles', () => {
     expect(Math.abs(first.pole!.x - 30)).toBeGreaterThanOrEqual(3);
     // A walk on the far side of the street doesn't move it.
     const across = { x: 30, z: -12, nx: 0, nz: 1 };
+    const [plain] = streetLightPlaces({ roads: [STREET], buildings: [] });
+    const [moved] = streetLightPlaces({ roads: [STREET], buildings: [] }, undefined, [], [], [{ x0: plain.x, z0: plain.z, x1: plain.x, z1: plain.z + 10, width: 3 }]);
+    expect(Math.abs(moved.x - plain.x)).toBeGreaterThan(1.5);
     const [still] = streetLightPlaces({ roads: [STREET], buildings: [] }, undefined, [], [across]);
     expect(still.pole!.x).toBeCloseTo(30);
   });
