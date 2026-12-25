@@ -21,5 +21,5 @@ Every traced block was drawn over Esri's aerial photo. College Hill's was correc
 - Garage doors on Military Hill are mostly judged from a wide concrete drive running square into a house: the photo from above can't show the door.
 - 1110 Indiana's drive is real, but trees hide where it meets the street, so its exact line is a guess. So is 1120's path.
 - No hedges were traced: none could be told from other shrubs.
-- Not traced: the trailer park west of Military Hill, the few houses west of it, and anything north of about NW Greyhound Way.
+- Not traced: the trailer park west of Military Hill, the few houses west of it, and the northernmost streets (more than 1,455 m north of the middle of our map).
 - About 120 surveyed trees now stand just beside a real driveway instead of on it.
