@@ -7,6 +7,10 @@ const CACHE = 'pullman-live-v1';
 // web page instead. Storing that in the file's place would break the site on every later visit.
 const isWebPage = (response) => (response.headers.get('content-type') || '').includes('text/html');
 
+// Models carry their version after a question mark (see src/modelVersions.ts), so that's part of what they're stored under.
+const keyOf = (url) => (url.pathname.startsWith('/models/') ? url.pathname + url.search : url.pathname);
+const isVersioned = (url) => url.pathname.startsWith('/assets/') || (url.pathname.startsWith('/models/') && url.searchParams.has('v'));
+
 self.addEventListener('install', () => self.skipWaiting());
 
 self.addEventListener('activate', (event) => {
@@ -26,7 +30,7 @@ self.addEventListener('message', (event) => {
     for (const href of urls) {
       const url = new URL(href, self.location.origin);
       if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) continue;
-      const key = url.pathname === '/' || url.pathname === '/index.html' ? '/' : url.pathname;
+      const key = url.pathname === '/' || url.pathname === '/index.html' ? '/' : keyOf(url);
       const stored = await cache.match(key, { ignoreVary: true });
       if (stored && (key === '/' || !isWebPage(stored))) continue;
       try {
@@ -40,7 +44,7 @@ self.addEventListener('message', (event) => {
   })());
 });
 
-// Forgets code from older versions of the site. Only once the town has finished loading, and only when the site
+// Forgets code and models from older versions of the site. Only once the town has finished loading, and only when the site
 // itself says which files its newest version has: without a connection there's no answer, and everything stays.
 async function clearOldVersions(cache, urls) {
   let newest;
@@ -59,9 +63,12 @@ async function clearOldVersions(cache, urls) {
     const stored = await cache.match(path, { ignoreVary: true });
     if (!newest.has(path) || !stored || isWebPage(stored)) return;
   }
+  const listsModels = [...newest].some((path) => path.startsWith('/models/'));
   for (const request of await cache.keys()) {
-    const path = new URL(request.url).pathname;
-    if (path.startsWith('/assets/') && !newest.has(path)) await cache.delete(request);
+    const url = new URL(request.url);
+    // (A list from before models had versions says nothing about them.)
+    const known = url.pathname.startsWith('/assets/') || (url.pathname.startsWith('/models/') && listsModels);
+    if (known && !newest.has(keyOf(url))) await cache.delete(request);
   }
 }
 
@@ -70,8 +77,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
-  // Built code has its version in the file name, so a stored copy is always right.
-  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/models/')) {
+  // Built code and models have their version in the address, so a stored copy is always right.
+  if (isVersioned(url)) {
     event.respondWith(storedFirst(request));
   } else {
     // The page itself, the map data and the app icons: fresh when online, the stored copy when not.

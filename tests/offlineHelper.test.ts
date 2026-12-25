@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { versioned } from '../src/modelVersions';
 
 /** Runs `public/sw.js` with a pretend browser: `site` answers its requests, `stored` is what it has kept. */
 function helper(site: (path: string) => Response, stored = new Map<string, Response>()) {
-  const pathOf = (request: string | { url: string }) => new URL(typeof request === 'string' ? request : request.url, 'https://town.test').pathname;
+  const pathOf = (request: string | { url: string }) => new URL(typeof request === 'string' ? request : request.url, 'https://town.test').href.slice('https://town.test'.length);
   const cache = {
     match: async (request: string | { url: string }) => stored.get(pathOf(request))?.clone(),
     put: async (request: string | { url: string }, response: Response) => { stored.set(pathOf(request), response); },
@@ -107,6 +108,37 @@ describe('the offline helper, clearing out old versions of the site', () => {
     const unlisted = helper((path) => (path === '/build-files.json' ? page() : code()), kept('/assets/old.js'));
     await unlisted.store(['/assets/new.js'], true);
     expect(unlisted.stored.has('/assets/old.js')).toBe(true);
+  });
+});
+
+describe('the offline helper and models that have been remade', () => {
+  const old = () => new Response('old hall'), fresh = () => new Response('new hall');
+
+  it('never gives new code an old model', async () => {
+    const sw = helper(fresh, new Map([['/models/hall.glb', old()], ['/models/hall.glb?v=1', old()]]));
+    expect(await sw.get('/models/hall.glb?v=2')).toBe('new hall');
+    expect(await sw.get('/models/hall.glb')).toBe('new hall');
+  });
+
+  it('keeps each version for opening offline, without asking for it again', async () => {
+    let asked = 0;
+    const sw = helper(() => { asked++; return fresh(); });
+    await sw.store(['/models/hall.glb?v=2']);
+    expect(await sw.get('/models/hall.glb?v=2')).toBe('new hall');
+    expect(asked).toBe(1);
+  });
+
+  it('forgets the old ones once the new version has loaded', async () => {
+    const files = ['/assets/new.js', '/models/hall.glb?v=2', '/models/shop.glb?v=5'];
+    const sw = helper((path) => (path === '/build-files.json' ? Response.json(files) : files.includes(path) ? fresh() : page()), new Map([['/models/hall.glb', old()], ['/models/hall.glb?v=1', old()], ['/models/shop.glb?v=5', old()]]));
+    await sw.store(['/assets/new.js', '/models/hall.glb?v=2'], true);
+    expect([...sw.stored.keys()].sort()).toEqual(['/assets/new.js', '/models/hall.glb?v=2', '/models/shop.glb?v=5']);
+  });
+
+  it('adds the version to a model and leaves everything else alone', () => {
+    const versions = { 'models/hall.glb': 'abc' };
+    expect(versioned('models/hall.glb', versions)).toBe('models/hall.glb?v=abc');
+    for (const url of ['data/map.json', 'blob:https://town.test/1', 'constructor']) expect(versioned(url, versions)).toBe(url);
   });
 });
 

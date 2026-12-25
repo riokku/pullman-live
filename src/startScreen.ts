@@ -55,8 +55,10 @@ export class StartScreen {
     if (this.open) this.focusFirst();
   }
 
-  show(): void {
+  /** Back to the two ways in, with something to say if a link didn't work. */
+  show(problem = ''): void {
     this.root.classList.remove('done');
+    if (this.loaded) { this.status.textContent = problem; this.status.hidden = !problem; }
     this.focusFirst();
   }
 
