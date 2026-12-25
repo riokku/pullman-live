@@ -132,6 +132,7 @@ import type { VehicleCircle } from './drive/traffic';
 import { passengerSpots } from './drive/places';
 import { HolidayDecorations, holidayPreview } from './holidays';
 import { connectedPads, PadReader } from './drive/gamepad';
+import type { FightMode } from './invasion/fightMode';
 import { modeForLink, StartScreen } from './startScreen';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
@@ -976,6 +977,45 @@ async function start(): Promise<void> {
     drive.surface = roadNow();
     if (!drive.start()) showMapMarks(true);
   };
+  // The fight being tried out (docs/combat-plan.md): only by its own link, and only downloaded then.
+  let fight: FightMode | null = null;
+  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, grass.mesh];
+  const setFightScene = (on: boolean) => {
+    for (const layer of hiddenForFight()) if (layer) layer.visible = !on;
+    showMapMarks(!on);
+    litterBins.visible = true;
+    // A golden afternoon at harvest time, whatever it's like outside.
+    timeControl.stage(on ? { time: new Date('2026-08-21T22:15:00Z'), season: 'summer', weather: 'clear' } : null);
+    sunShadows?.closeUp(on ? 40 : null);
+  };
+  const startFighting = async () => {
+    follower.stop();
+    hud.close();
+    // Closing a card tidies the address too.
+    history.replaceState(null, '', '#invasion');
+    try {
+      const { FightMode } = await import('./invasion/fightMode');
+      const trunks = new FurnitureIndex([...streetTrees.map(({ x, z }) => ({ x, z, r: 0.3 })), ...binSpots.map(({ x, z }) => ({ x, z, r: 0.35 }))]);
+      fight ??= await FightMode.load({
+        scene, camera, controls, canvas: renderer.domElement, ground: streetTop, phone: isTouchDevice,
+        sharpness: (share) => renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY.pixelRatio) * share),
+        walls: (x, z, r) => driveBuildings.push(x, z, r) ?? drive.furniture?.push(x, z, r) ?? trunks.push(x, z, r),
+      });
+    } catch (err) {
+      console.error('The fight could not load', err);
+      startScreen.show();
+      return;
+    }
+    if (location.hash !== '#invasion') return;
+    if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { fight });
+    fight.onStop = () => {
+      if (location.hash === '#invasion') history.replaceState(null, '', location.pathname + location.search);
+      setFightScene(false);
+      if (!leavingForLink) startScreen.show();
+    };
+    setFightScene(true);
+    fight.start();
+  };
   startScreen.onChoose = (mode) => {
     if (mode === 'drive') startDriving();
   };
@@ -995,13 +1035,25 @@ async function start(): Promise<void> {
     if (!leavingForLink) startScreen.show();
   };
   const openLink = () => {
+    if (location.hash === '#invasion') {
+      leavingForLink = true;
+      drive.stop();
+      leavingForLink = false;
+      startScreen.hide();
+      void startFighting();
+      return;
+    }
     if (location.hash === '#drive') {
+      leavingForLink = true;
+      fight?.stop();
+      leavingForLink = false;
       startScreen.hide();
       startDriving();
       return;
     }
     leavingForLink = true;
     drive.stop();
+    fight?.stop();
     leavingForLink = false;
     const shared = links.parse(location.hash);
     if (!shared) return;
@@ -1122,6 +1174,10 @@ async function start(): Promise<void> {
       drive.night = dayNight.night;
       drive.surface = roadNow();
       drive.update(dt);
+    } else if (fight?.active) {
+      fight.update(dt);
+      // Things that finish loading during a fight stay out of it too.
+      for (const layer of hiddenForFight()) if (layer) layer.visible = false;
     } else {
       if (startPad.read(connectedPads())?.actions.includes('start') && startScreen.open) startScreen.choose('drive');
       keyboard.update(dt);
@@ -1135,7 +1191,7 @@ async function start(): Promise<void> {
     groundBlocks.update(camera);
     parkedCars?.update(camera.position);
     bushes.foliage.update(camera.position);
-    grass.update(camera.position);
+    if (!fight?.active) grass.update(camera.position);
     houseTrim.update(camera.position);
     // The beds are planned once everything on the ground is in place and marked.
     if (!flowers.planned && frames > 2 && !afterFirstView.length && paved.done) flowers.plan(4, roomForFlowers, paved, garages);
@@ -1145,14 +1201,17 @@ async function start(): Promise<void> {
     locator.update(camera);
     weather.update(dt, controls.target, camera.position.distanceTo(controls.target));
     updateTreeWind(dt, weather.look);
-    sunShadows?.update(dt, controls.target, camera, dayNight, drive.active);
+    sunShadows?.update(dt, controls.target, camera, dayNight, drive.active || !!fight?.active);
     DETAIL_TIME.value += dt;
     const viewDistance = camera.position.distanceTo(controls.target);
     const hour = pullmanNow(dayNight.time).seconds / 3600;
     smoke.update(dt, viewDistance, smokingShare(seasons.season, seasons.snow, hour), weather.look);
-    ambient?.update(dt, hour, controls.target, viewDistance, dayNight.night);
-    birds?.update(dt, controls.target, viewDistance, 1 - dayNight.night);
-    holidays?.update(dayNight.time, dayNight.night, dt);
+    // The street's cleared for a fight: no traffic, passers-by or birds.
+    if (!fight?.active) {
+      ambient?.update(dt, hour, controls.target, viewDistance, dayNight.night);
+      birds?.update(dt, controls.target, viewDistance, 1 - dayNight.night);
+      holidays?.update(dayNight.time, dayNight.night, dt);
+    }
     renderer.render(scene, camera);
     if (++frames > 2 && afterFirstView.length) {
       afterFirstView.shift()!();

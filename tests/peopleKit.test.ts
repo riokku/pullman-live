@@ -79,16 +79,19 @@ describe('the townspeople', async () => {
     for (const { p, detail, shape } of shapes) {
       const limb = shape.getAttribute('limb'), give = shape.getAttribute('give'), kinds = new Set<number>();
       const joints = new Map<number, string>();
+      // Counted, as a check for each of a few hundred thousand points takes seconds.
+      let outOfRange = 0, astray = 0;
       for (let v = 0; v < limb.count; v++) {
         const w = limb.getW(v), kind = Math.floor(w + 0.001);
         kinds.add(kind);
-        for (const k of [0, 1, 2]) { expect(give.getComponent(v, k)).toBeGreaterThanOrEqual(0); expect(give.getComponent(v, k)).toBeLessThanOrEqual(1); }
+        for (const k of [0, 1, 2]) { const g = give.getComponent(v, k); if (!(g >= 0 && g <= 1)) outOfRange++; }
         if (kind === LIMB.body) continue;
         // One joint each, on its own side (left is +x, facing +z), at a sensible height.
         const joint = [limb.getX(v), limb.getY(v), limb.getZ(v), w].join();
-        expect(joints.get(kind) ?? joint).toBe(joint);
+        if ((joints.get(kind) ?? joint) !== joint) astray++;
         joints.set(kind, joint);
       }
+      expect([outOfRange, astray], `${p.name} ${detail}`).toEqual([0, 0]);
       // (Far off, a long skirt may hide the thighs.)
       for (const kind of detail === 'far' ? [0, 3, 4, 5, 6] : [0, 1, 2, 3, 4, 5, 6]) expect(kinds.has(kind), `${p.name} ${detail} ${kind}`).toBe(true);
       for (const [kind, joint] of joints) {
