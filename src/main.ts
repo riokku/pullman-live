@@ -6,13 +6,15 @@ import { toLocal } from './area';
 import { buildBuildings } from './buildings';
 import { loadJson, type MapData, type TransitData } from './data';
 import { GroundPainter } from './ground';
-import { buildDriveways, type Driveway, DRIVEWAY_WIDTH, drivewayPlaces, fromSurvey } from './driveways';
+import { buildDriveways, type Driveway, drivewayPlaces, drivewayStretches, fromSurvey } from './driveways';
+import { buildYardGround, buildYardPlants, doorTraced, joinRealWalks, plantsOffDriveways, REAL_YARDS, realDriveways, yardTraced } from './realYards';
 import { buildPlaygrounds, playgroundPieces, playgroundTest } from './playgrounds';
 import { buildSwimmingPools, poolTest, poolsOf, setPoolSeason } from './swimmingPools';
 import { buildFountains, fountainCircles, fountainsOf, setFountainSeason } from './fountains';
-import { buildFrontWalks, frontWalkPlaces, WALK_WIDTH } from './frontWalks';
+import { buildFrontWalks, frontWalkPlaces, walkStretches } from './frontWalks';
+import { lineStretches } from './lines';
 import { buildRetainingWalls, clearOfWays, retainingWallRuns, wallCircles } from './retainingWalls';
-import { buildGarageDoors, garageDoorPlaces, type GarageDoor } from './garageDoors';
+import { buildGarageDoors, garageCovers, garageDoorPlaces, type GarageDoor } from './garageDoors';
 import { PALETTE } from './palette';
 import { PlacePins } from './places';
 import { buildRoads } from './roads';
@@ -132,6 +134,7 @@ import type { VehicleCircle } from './drive/traffic';
 import { passengerSpots } from './drive/places';
 import { HolidayDecorations, holidayPreview } from './holidays';
 import { connectedPads, PadReader } from './drive/gamepad';
+import type { FightMode } from './invasion/fightMode';
 import { modeForLink, StartScreen } from './startScreen';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
@@ -187,6 +190,10 @@ async function start(): Promise<void> {
   treesOntoIslands(treeData.trees, map);
   treesOffNewRoofs(treeData.trees);
   treesOffNewRoofs(bushData.bushes);
+  // The driveways traced from photos: the survey's trees and bushes stand beside them.
+  const tracedDriveways = realDriveways(REAL_YARDS, map.buildings, map.roads);
+  plantsOffDriveways(treeData.trees, tracedDriveways);
+  plantsOffDriveways(bushData.bushes, tracedDriveways, true);
   bushesOffSpaces(bushData.bushes, map);
   bushesOffBridges(bushData.bushes, map.roads);
   // The trees on the campus's malls stand where the photos show them, and nothing grows on bare paving.
@@ -570,9 +577,15 @@ async function start(): Promise<void> {
       seasons.watch(clumps.setSeason);
     },
     () => {
-      // A driveway beside each storybook house, kept off the trees and bushes the survey found.
-      const places = drivewayPlaces(map.buildings, map.roads, [...fromSurvey(treeData.trees), ...streetTrees], fromSurvey(bushData.bushes), sides);
+      // The driveways and yards traced from photos, and beside each other storybook house a driveway kept off the trees and bushes the survey found.
+      const places = [...tracedDriveways, ...drivewayPlaces(map.buildings, map.roads, [...fromSurvey(treeData.trees), ...streetTrees], fromSurvey(bushData.bushes), sides, { ways: tracedDriveways, traced: yardTraced(REAL_YARDS) })];
       drivewaySpots = places;
+      const yardGround = buildYardGround(terrain);
+      yardGround.receiveShadow = QUALITY.sunShadows;
+      lay(yardGround);
+      const yardPlants = buildYardPlants(groundAt);
+      yardPlants.traverse((o) => { o.castShadow = o.receiveShadow = QUALITY.sunShadows; });
+      scene.add(yardPlants);
       const driveways = buildDriveways(places, terrain, renderer.capabilities.getMaxAnisotropy());
       driveways.receiveShadow = QUALITY.sunShadows;
       lay(driveways);
@@ -657,12 +670,16 @@ async function start(): Promise<void> {
       // or to the driveway where it meets one (placed in one frame, built in the next).
       const surveyTrees = Array.from({ length: Math.floor(treeData.trees.length / 5) }, (_, i) => ({ x: treeData.trees[i * 5], z: treeData.trees[i * 5 + 1] }));
       const surveyBushes = Array.from({ length: Math.floor(bushData.bushes.length / 5) }, (_, i) => ({ x: bushData.bushes[i * 5], z: bushData.bushes[i * 5 + 1], radius: bushData.bushes[i * 5 + 3] }));
-      const walks = frontWalkPlaces(buildings.frontDoors, map.buildings, map.roads, [...surveyTrees, ...streetTrees], surveyBushes, drivewaySpots);
-      afterFirstView.unshift(() => lay(buildFrontWalks(walks, terrain, renderer.capabilities.getMaxAnisotropy())));
+      const traced = doorTraced(REAL_YARDS, map.buildings);
+      const doors = buildings.frontDoors.filter((d) => !garages.some((g) => garageCovers(g, d)));
+      const ruled = frontWalkPlaces(doors, map.buildings, map.roads, [...surveyTrees, ...streetTrees], surveyBushes, drivewaySpots, traced);
+      const { walks, others } = joinRealWalks(ruled, REAL_YARDS, map.roads, traced, groundAt);
+      afterFirstView.unshift(() => lay(buildFrontWalks(walks, terrain, renderer.capabilities.getMaxAnisotropy(), others)));
       // Low stone retaining walls behind the sidewalks where the ground rises steeply, broken for the driveways and front walks.
       const clear = clearOfWays([
-        ...drivewaySpots.map((d) => ({ x0: d.x0, z0: d.z0, x1: d.x1, z1: d.z1, width: DRIVEWAY_WIDTH })),
-        ...walks.filter((w) => w.out > 0).map((w) => ({ x0: w.x, z0: w.z, x1: w.x + w.nx * w.out, z1: w.z + w.nz * w.out, width: WALK_WIDTH })),
+        ...drivewaySpots.flatMap(drivewayStretches),
+        ...walks.flatMap(walkStretches),
+        ...others.flatMap((w) => lineStretches(w.p, w.w)),
       ]);
       const wallRuns = retainingWallRuns(map, sides, terrain, (x, z) => clear(x, z) && !corners.at(x, z, 2.6) && driveBuildings.tallestAt(x, z) === 0);
       drive.furniture?.add(wallCircles(wallRuns));
@@ -976,6 +993,45 @@ async function start(): Promise<void> {
     drive.surface = roadNow();
     if (!drive.start()) showMapMarks(true);
   };
+  // The fight being tried out (docs/combat-plan.md): only by its own link, and only downloaded then.
+  let fight: FightMode | null = null;
+  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, grass.mesh];
+  const setFightScene = (on: boolean) => {
+    for (const layer of hiddenForFight()) if (layer) layer.visible = !on;
+    showMapMarks(!on);
+    litterBins.visible = true;
+    // A golden afternoon at harvest time, whatever it's like outside.
+    timeControl.stage(on ? { time: new Date('2026-08-21T22:15:00Z'), season: 'summer', weather: 'clear' } : null);
+    sunShadows?.closeUp(on ? 40 : null);
+  };
+  const startFighting = async () => {
+    follower.stop();
+    hud.close();
+    // Closing a card tidies the address too.
+    history.replaceState(null, '', '#invasion');
+    try {
+      const { FightMode } = await import('./invasion/fightMode');
+      const trunks = new FurnitureIndex([...streetTrees.map(({ x, z }) => ({ x, z, r: 0.3 })), ...binSpots.map(({ x, z }) => ({ x, z, r: 0.35 }))]);
+      fight ??= await FightMode.load({
+        scene, camera, controls, canvas: renderer.domElement, ground: streetTop, phone: isTouchDevice,
+        sharpness: (share) => renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY.pixelRatio) * share),
+        walls: (x, z, r) => driveBuildings.push(x, z, r) ?? drive.furniture?.push(x, z, r) ?? trunks.push(x, z, r),
+      });
+    } catch (err) {
+      console.error('The fight could not load', err);
+      startScreen.show();
+      return;
+    }
+    if (location.hash !== '#invasion') return;
+    if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { fight });
+    fight.onStop = () => {
+      if (location.hash === '#invasion') history.replaceState(null, '', location.pathname + location.search);
+      setFightScene(false);
+      if (!leavingForLink) startScreen.show();
+    };
+    setFightScene(true);
+    fight.start();
+  };
   startScreen.onChoose = (mode) => {
     if (mode === 'drive') startDriving();
   };
@@ -995,13 +1051,25 @@ async function start(): Promise<void> {
     if (!leavingForLink) startScreen.show();
   };
   const openLink = () => {
+    if (location.hash === '#invasion') {
+      leavingForLink = true;
+      drive.stop();
+      leavingForLink = false;
+      startScreen.hide();
+      void startFighting();
+      return;
+    }
     if (location.hash === '#drive') {
+      leavingForLink = true;
+      fight?.stop();
+      leavingForLink = false;
       startScreen.hide();
       startDriving();
       return;
     }
     leavingForLink = true;
     drive.stop();
+    fight?.stop();
     leavingForLink = false;
     const shared = links.parse(location.hash);
     if (!shared) return;
@@ -1122,6 +1190,10 @@ async function start(): Promise<void> {
       drive.night = dayNight.night;
       drive.surface = roadNow();
       drive.update(dt);
+    } else if (fight?.active) {
+      fight.update(dt);
+      // Things that finish loading during a fight stay out of it too.
+      for (const layer of hiddenForFight()) if (layer) layer.visible = false;
     } else {
       if (startPad.read(connectedPads())?.actions.includes('start') && startScreen.open) startScreen.choose('drive');
       keyboard.update(dt);
@@ -1135,7 +1207,7 @@ async function start(): Promise<void> {
     groundBlocks.update(camera);
     parkedCars?.update(camera.position);
     bushes.foliage.update(camera.position);
-    grass.update(camera.position);
+    if (!fight?.active) grass.update(camera.position);
     houseTrim.update(camera.position);
     // The beds are planned once everything on the ground is in place and marked.
     if (!flowers.planned && frames > 2 && !afterFirstView.length && paved.done) flowers.plan(4, roomForFlowers, paved, garages);
@@ -1145,14 +1217,17 @@ async function start(): Promise<void> {
     locator.update(camera);
     weather.update(dt, controls.target, camera.position.distanceTo(controls.target));
     updateTreeWind(dt, weather.look);
-    sunShadows?.update(dt, controls.target, camera, dayNight, drive.active);
+    sunShadows?.update(dt, controls.target, camera, dayNight, drive.active || !!fight?.active);
     DETAIL_TIME.value += dt;
     const viewDistance = camera.position.distanceTo(controls.target);
     const hour = pullmanNow(dayNight.time).seconds / 3600;
     smoke.update(dt, viewDistance, smokingShare(seasons.season, seasons.snow, hour), weather.look);
-    ambient?.update(dt, hour, controls.target, viewDistance, dayNight.night);
-    birds?.update(dt, controls.target, viewDistance, 1 - dayNight.night);
-    holidays?.update(dayNight.time, dayNight.night, dt);
+    // The street's cleared for a fight: no traffic, passers-by or birds.
+    if (!fight?.active) {
+      ambient?.update(dt, hour, controls.target, viewDistance, dayNight.night);
+      birds?.update(dt, controls.target, viewDistance, 1 - dayNight.night);
+      holidays?.update(dayNight.time, dayNight.night, dt);
+    }
     renderer.render(scene, camera);
     if (++frames > 2 && afterFirstView.length) {
       afterFirstView.shift()!();

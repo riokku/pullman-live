@@ -1,0 +1,154 @@
+import { describe, expect, it } from 'vitest';
+import { type Arena, DASH, Fight, type Foe, type FightEvent, HEARTS, MOST_ON_PHONES, NO_WISH, ROLY, SWINGS, WAVES, type Wish } from '../src/invasion/fight';
+import { seededRandom } from '../src/random';
+
+const STREET: Arena = { x: 100, z: 50, alongX: 1, alongZ: 0, halfLength: 20, halfWidth: 9 };
+const DT = 1 / 60;
+
+function newFight(most?: number): Fight { return new Fight(STREET, () => null, seededRandom(7), most); }
+/** Runs for a while, giving back everything that happened. */
+function run(fight: Fight, seconds: number, wish: Partial<Wish> | ((f: Fight) => Partial<Wish>) = {}): FightEvent[] {
+  const events: FightEvent[] = [];
+  for (let t = 0; t < seconds - 1e-9; t += DT) { fight.step(DT, { ...NO_WISH, ...(typeof wish === 'function' ? wish(fight) : wish) }); events.push(...fight.events); }
+  return events;
+}
+/** A Roly standing `dx`, `dz` from the hero, with no wave going on. */
+function put(fight: Fight, dx: number, dz: number, more: Partial<Foe> = {}): Foe {
+  const { x, z } = fight.hero;
+  const foe: Foe = { id: 900 + fight.foes.length, x: x + dx, z: z + dz, y: 0, vx: 0, vz: 0, vy: 0, heading: Math.atan2(-dx, -dz), hearts: ROLY.hearts, act: 'dizzy', t: 0, lasts: 99, side: 1, keeps: 3, rolled: 0, hitBy: 0, from: { x: 0, z: 0 }, to: { x: 0, z: 0 }, ...more };
+  fight.foes.push(foe);
+  return foe;
+}
+const kinds = (events: FightEvent[]) => events.map((e) => e.kind);
+
+describe('the dash', () => {
+  it('goes the way you push, and comes back quickly', () => {
+    const fight = newFight(), from = fight.hero.x;
+    run(fight, DASH.time, { moveX: 1, dash: true });
+    expect(fight.hero.x - from).toBeGreaterThan(DASH.speed * DASH.time * 0.85);
+    expect(fight.hero.dashes).toBe(DASH.charges - 1);
+    run(fight, DASH.recharge);
+    expect(fight.hero.dashes).toBe(DASH.charges);
+  });
+
+  it('cuts a swing short at once', () => {
+    const fight = newFight();
+    run(fight, DT * 2, { attack: true });
+    expect(fight.hero.act).toBe('swing');
+    run(fight, DT, { moveX: -1, dash: true });
+    expect(fight.hero.act).toBe('dash');
+  });
+
+  it('takes you safely through a Roly rolling at you', () => {
+    for (const dash of [true, false]) {
+      const fight = newFight();
+      put(fight, 1.8, 0, { act: 'roll' });
+      const events = run(fight, 0.3, { moveX: 1, dash });
+      expect(fight.hero.hearts).toBe(dash ? HEARTS : HEARTS - 1);
+      expect(kinds(events)).toContain(dash ? 'dodged' : 'hurt');
+    }
+  });
+});
+
+describe('the ladle', () => {
+  it('bursts a Roly in three swings, the third a spin', () => {
+    const fight = newFight();
+    const foe = put(fight, 0, 1.4);
+    const events = run(fight, 1.4, { attack: true });
+    expect(events.filter((e) => e.kind === 'swing').slice(0, 3).map((e) => e.kind === 'swing' && e.swing)).toEqual([0, 1, 2]);
+    expect(kinds(events)).toContain('burst');
+    expect(fight.foes).not.toContain(foe);
+  });
+
+  it('catches everyone all round with the spin, but only those in front with the first swing', () => {
+    const fight = newFight();
+    const front = put(fight, 0, 1.4, { hearts: 9 }), back = put(fight, 0, -1.6, { hearts: 9 });
+    run(fight, SWINGS[0].until, { attack: true, aim: { x: front.x, z: front.z } });
+    expect(front.hearts).toBe(8);
+    expect(back.hearts).toBe(9);
+    // (Held close, to be there for the spin.)
+    for (let i = 0; i < 90 && back.hearts === 9; i++) { front.x = back.x = fight.hero.x; front.z = fight.hero.z + 1.4; back.z = fight.hero.z - 1.6; run(fight, DT, { attack: true, aim: { x: front.x, z: front.z } }); }
+    expect(back.hearts).toBe(6);
+  });
+
+  it('counts a press made a moment early', () => {
+    const fight = newFight();
+    run(fight, DT, { attack: true });
+    run(fight, 0.1);
+    run(fight, DT, { attack: true });
+    const events = run(fight, 0.3);
+    expect(events).toContainEqual({ kind: 'swing', swing: 1 });
+  });
+
+  it('bats a rolling Roly back into the others, and they go down like bowling pins', () => {
+    const fight = newFight();
+    put(fight, 2.6, 0, { act: 'roll', heading: -Math.PI / 2 });
+    put(fight, 6, 0.2, { hearts: 2 });
+    put(fight, 8, 0, { hearts: 2 });
+    const events = run(fight, 1.8, (f) => ({ attack: f.time < 0.1, aim: { x: f.hero.x + 5, z: f.hero.z } }));
+    expect(events.some((e) => e.kind === 'hit' && e.returned)).toBe(true);
+    expect(events.filter((e) => e.kind === 'crash' && e.into === 'foe').length).toBeGreaterThanOrEqual(2);
+    expect(fight.bestChain).toBe(3);
+    expect(fight.hero.hearts).toBe(HEARTS);
+  });
+});
+
+describe('a Roly', () => {
+  it('always warns you before it rolls, and holds its line so you can step aside', () => {
+    const fight = newFight();
+    const foe = put(fight, 4, 0, { act: 'walk', t: 1 });
+    let events = run(fight, 0.1);
+    expect(kinds(events)).toContain('windup');
+    run(fight, ROLY.locks);
+    const line = foe.heading;
+    events = run(fight, ROLY.windup - ROLY.locks + 0.05, { moveZ: 1 });
+    expect(kinds(events)).toContain('roll');
+    expect(foe.heading).toBeCloseTo(line, 5);
+    run(fight, ROLY.rollFor, { moveZ: 1 });
+    expect(fight.hero.hearts).toBe(HEARTS);
+    expect(foe.act).toBe('dizzy');
+  });
+
+  it('knocks itself silly on a wall', () => {
+    const fight = new Fight(STREET, (x) => (x > 104 ? { dx: 104 - x, dz: 0, nx: -1, nz: 0 } : null), seededRandom(1));
+    const foe = put(fight, 2, 3, { act: 'roll', heading: Math.PI / 2 });
+    const events = run(fight, 0.4);
+    expect(kinds(events)).toContain('crash');
+    expect(foe.act).toBe('dizzy');
+    expect(foe.lasts).toBe(ROLY.bonked);
+  });
+});
+
+describe('the fight', () => {
+  it('is three waves, with nobody ever off the street and never too many out', () => {
+    const fight = newFight(MOST_ON_PHONES);
+    let most = 0;
+    // A player who runs at the nearest one, swinging, and can't be hurt.
+    const events = run(fight, 240, (f) => {
+      most = Math.max(most, f.foes.length);
+      f.hero.hearts = HEARTS;
+      for (const foe of f.foes) if (foe.act !== 'arrive') expect(Math.abs(foe.x - STREET.x)).toBeLessThanOrEqual(STREET.halfLength);
+      const near = f.foes.filter((o) => o.act !== 'arrive').sort((a, b) => Math.hypot(a.x - f.hero.x, a.z - f.hero.z) - Math.hypot(b.x - f.hero.x, b.z - f.hero.z))[0];
+      if (!near) return {};
+      const dx = near.x - f.hero.x, dz = near.z - f.hero.z, d = Math.hypot(dx, dz);
+      return { moveX: dx / d, moveZ: dz / d, attack: d < 3 };
+    });
+    expect(fight.won).toBe(true);
+    expect(events.filter((e) => e.kind === 'wave').length).toBe(WAVES.length);
+    expect(fight.burst).toBe(WAVES.reduce((n, w) => n + w.rolys, 0));
+    expect(most).toBeLessThanOrEqual(MOST_ON_PHONES);
+  });
+
+  it('has no game over: you are helped up and the same wave comes again', () => {
+    const fight = newFight();
+    run(fight, 3);
+    const wave = fight.wave;
+    fight.hero.hearts = 1;
+    put(fight, 1.2, 0, { act: 'roll' });
+    expect(kinds(run(fight, 0.2))).toContain('down');
+    const events = run(fight, 6);
+    expect(kinds(events)).toEqual(expect.arrayContaining(['up', 'wave']));
+    expect(fight.wave).toBe(wave);
+    expect(fight.hero.hearts).toBeGreaterThan(0);
+  });
+});

@@ -1,15 +1,17 @@
 /** The two ways into Pullman Live, kept apart (see `docs/decisions/0009-start-screen.md`). */
-export type Mode = 'map' | 'drive';
+export type Mode = 'map' | 'drive' | 'fight';
 
 /** Share links that open something on the map, so they go straight there rather than to the start screen. */
 const MAP_LINKS = ['#place=', '#building=', '#stop=', '#route=', '#bus=', '#tour'];
 
 /**
- * Which way in a link chooses for itself: `#drive` opens the driving game, a shared stop, bus,
+ * Which way in a link chooses for itself: `#drive` opens the driving game, `#invasion` the fight being tried out (it has no button here yet: see
+ * docs/combat-plan.md), a shared stop, bus,
  * route, place or the tour opens the live map, and anything else shows the start screen (null).
  */
 export function modeForLink(hash: string): Mode | null {
   if (hash === '#drive') return 'drive';
+  if (hash === '#invasion') return 'fight';
   if (MAP_LINKS.some((prefix) => hash === prefix || hash.startsWith(prefix))) return 'map';
   return null;
 }
