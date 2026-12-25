@@ -15,6 +15,7 @@ const BITS = {
   leaf: { size: 0.05, tall: 0.22, wide: 2.2, colours: colours('#6fae3a', '#9cc850', '#4c8f34'), float: true },
   soup: { size: 0.075, tall: 1, wide: 1, colours: colours('#ee7a22', '#f79a3c', '#d9591a') },
   veg: { size: 0.05, tall: 0.6, wide: 1.2, colours: colours('#ff9a24', '#6fae3a', '#8a2a14') },
+  petal: { size: 0.055, tall: 0.25, wide: 1.4, colours: colours('#e35fa4', '#ffc4de', '#a56cd6', '#fff0f7'), float: true },
   star: { size: 0.09, tall: 1, wide: 1, colours: colours('#ffd34d', '#fff0b0') },
 } satisfies Record<string, Bit>;
 export type BitKind = keyof typeof BITS;

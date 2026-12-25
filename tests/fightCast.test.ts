@@ -5,6 +5,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Fight, type Foe, type Hero, NO_WISH, ROLY, SWINGS } from '../src/invasion/fight';
 import { NearbyOnly } from '../src/invasion/nearby';
+import { spaced } from '../src/invasion/neighbours';
 import { cookPose, gloat, type Pose, rolyPose } from '../src/invasion/poses';
 import { castFrom, type Figure, Rig } from '../src/invasion/rig';
 import { modeForLink } from '../src/startScreen';
@@ -68,6 +69,16 @@ describe('the fighters', () => {
     expect(foot.y).toBeGreaterThan(0);
     expect(foot.y).toBeLessThan(0.3);
   });
+});
+
+it('lays the treats’ cards side by side, on the screen', () => {
+  expect(spaced([100, 600, 1100], 170, 1280)).toEqual([100, 600, 1100]);
+  for (const [middles, room] of [[[480, 500, 520], 1280], [[-300, 10, 40], 390], [[380, 420, 900], 390]] as const) {
+    const at = spaced(middles, 128, room);
+    for (let i = 1; i < at.length; i++) expect(at[i] - at[i - 1]).toBeGreaterThan(127);
+    expect(at[0]).toBeGreaterThanOrEqual(63);
+    expect(at[2]).toBeLessThanOrEqual(room - 63);
+  }
 });
 
 describe('drawing only what is near the fight', () => {

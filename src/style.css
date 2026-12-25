@@ -729,7 +729,7 @@ body:has(.card:not([hidden])) .time-control { display: none; }
 /* While driving, the map's own buttons and cards step aside (the data credits stay). */
 body.driving > :not(canvas, .drive-panel, .drive-pad, .drive-dial, .speech-bubble, .loading, .credits, script) { display: none !important; }
 /* The fight being tried out (docs/combat-plan.md): a board of hearts, a banner, comic words, and a thumbstick with big buttons on touch screens. */
-body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-pad, .fight-words, .fight-warnings, .fight-banner, .loading, .credits, script) { display: none !important; }
+body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-treats, .fight-pad, .fight-words, .fight-warnings, .fight-banner, .loading, .credits, script) { display: none !important; }
 .fight-board {
   position: fixed; top: max(12px, env(safe-area-inset-top)); left: 12px; display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 20px);
   padding: 9px 34px 12px; color: var(--cream); filter: drop-shadow(0 6px 9px rgb(4 10 18 / 0.5));
@@ -752,6 +752,10 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-pad, .fight-word
 .fight-banner span { white-space: pre-line; font-size: clamp(16px, 2.4vw, 21px); font-weight: 800; -webkit-text-stroke: 4px #4a1f0b; paint-order: stroke fill; }
 .fight-banner button { pointer-events: auto; margin-top: 8px; justify-self: center; font-size: 19px; }
 .fight-banner.is-new strong { animation: fight-banner 0.45s cubic-bezier(0.2, 1.7, 0.4, 1); }
+/* Clear of the neighbours' cards. */
+.fight-banner.is-offer { top: auto; bottom: 84px; }
+.fight-banner.is-offer strong { font-size: clamp(28px, 5vw, 46px); }
+@media (pointer: coarse), (max-width: 640px) { .fight-banner.is-offer { top: 66px; bottom: auto; } }
 @keyframes fight-banner { from { scale: 0.4; opacity: 0; } }
 .fight-words { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 .fight-words b {
@@ -777,6 +781,18 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-pad, .fight-word
 .fight-moves .is-ready { animation: fight-ready 0.35s cubic-bezier(0.2, 1.7, 0.4, 1); }
 @keyframes fight-ready { from { scale: 1.22; filter: brightness(1.7); } }
 .fight-moves kbd { position: absolute; right: -7px; bottom: -7px; z-index: 1; min-width: 27px; padding: 3px 0; border-radius: 8px; background: #fff3d6; color: #4a1f0b; border: 2px solid #5a250c; font: 800 16px/1 var(--title-font); text-align: center; }
+.fight-treats { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.fight-treats div {
+  position: absolute; translate: -50% -100%; width: 168px; padding: 9px 11px 11px; display: grid; justify-items: center; gap: 1px; text-align: center; border-radius: 14px; border: 3px solid #5a250c;
+  background: linear-gradient(#ffeec6, #f6d596); color: #4a1f0b; box-shadow: 0 5px 12px rgb(4 10 18 / 0.4); animation: fight-treat 0.35s cubic-bezier(0.2, 1.7, 0.4, 1);
+}
+.fight-treats div[hidden] { display: none; }
+@keyframes fight-treat { from { scale: 0.4; opacity: 0; } }
+.fight-treats svg { width: 40px; height: 40px; filter: drop-shadow(0 1px 1px rgb(90 37 12 / 0.55)); }
+.fight-treats strong { font: 800 17px/1.05 var(--title-font); }
+.fight-treats span { font-size: 14px; line-height: 1.2; font-weight: 600; }
+.fight-had { position: fixed; left: 22px; top: 76px; display: flex; gap: 8px; pointer-events: none; }
+.fight-had div { width: 46px; height: 46px; padding: 5px; border-radius: 50%; border: 3px solid #5a250c; background: radial-gradient(circle at 38% 28%, #a9683a, #6b3516 68%, #4a2009); box-shadow: 0 3px 7px rgb(4 10 18 / 0.45); animation: fight-treat 0.45s cubic-bezier(0.2, 1.7, 0.4, 1); }
 .fight-pad, .fight-pad[hidden] { display: none; }
 @media (pointer: coarse) {
   .fight-moves { display: none; }
@@ -801,13 +817,19 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-pad, .fight-word
   .fight-hearts { gap: 1px; }
   .fight-hearts svg { width: 17px; height: 16px; }
   .fight-wave { font-size: 14px; }
+  .fight-treats div { width: 120px; padding: 6px 7px 8px; }
+  .fight-treats svg { width: 30px; height: 30px; }
+  .fight-treats strong { font-size: 14px; }
+  .fight-treats span { font-size: 12.5px; }
+  .fight-had { left: 12px; top: 62px; }
+  .fight-had div { width: 36px; height: 36px; padding: 4px; }
   .fight-board button { min-height: 0; height: 30px; padding-block: 0; }
   .fight-board .fight-mute { width: 32px; padding: 0; }
   .fight-board .fight-leave { padding-inline: 10px; font-size: 14px; }
   .fight-words b { font-size: 24px; }
   .fight-words .big { font-size: 34px; }
 }
-@media (prefers-reduced-motion: reduce) { .fight-moves .is-ready { animation: none; } .fight-words b { animation-name: fight-word-still; } .fight-banner.is-new strong, .fight-board.is-hurt .fight-hearts { animation: none; } @keyframes fight-word-still { 90% { opacity: 1; } 100% { opacity: 0; } } }
+@media (prefers-reduced-motion: reduce) { .fight-moves .is-ready, .fight-treats div, .fight-had div { animation: none; } .fight-words b { animation-name: fight-word-still; } .fight-banner.is-new strong, .fight-board.is-hurt .fight-hearts { animation: none; } @keyframes fight-word-still { 90% { opacity: 1; } 100% { opacity: 0; } } }
 /* What passengers and people out walking say, in a bubble over them (see `speechBubble.ts`). */
 .speech-bubble {
   position: fixed; left: 0; top: 0; translate: -50% calc(-100% - 12px); z-index: 5; pointer-events: none;

@@ -32,6 +32,17 @@ export const SOUP = { ahead: 2.6, r: 2.5, releases: 0.18, lands: 0.34, end: 0.56
 /** How a skid slows, off the puddle and on it, and what's too slow to be a skid (m/s). */
 const SKID = { drag: 1.5, wet: 0.25, stops: 2.6 } as const;
 
+/** What a neighbour may give you between waves: sweet peas that tangle, coffee for quicker feet, a spring that sends them further. */
+export type GiftKind = 'peas' | 'espresso' | 'spring';
+export const GIFTS: readonly GiftKind[] = ['peas', 'espresso', 'spring'];
+/** One held out to you at a spot on the street, and which way (a unit vector) whoever's holding it stands. */
+export interface Gift { kind: GiftKind; x: number; z: number; nx: number; nz: number }
+/** How far off they're held out, how far apart, and how close you come to take one (metres). */
+const OFFER = { away: 4.4, apart: 2.5, take: 1.1 } as const;
+export const PEAS = { tangle: 1.7, spread: 1.7, spreads: 1.3 } as const;
+export const ESPRESSO = { charges: 3, recharge: 0.3, run: 1.16 } as const;
+export const SPRING = { speed: 1.35, up: 1.2 } as const;
+
 /** Roly, a runaway lentil. `windup` is the warning before it rolls at you: it stops following you at `locks`. */
 export const ROLY = { hearts: 3, r: 0.55, walk: 2.5, windup: 0.85, locks: 0.55, roll: 11.5, rollFor: 0.85, dizzy: 0.95, bonked: 1.7 } as const;
 /** How far a roll goes: as long as its mark on the street. */
@@ -65,6 +76,8 @@ export interface Foe {
   side: number; keeps: number;
   /** How far it has rolled, for turning it. */
   rolled: number;
+  /** Tied up in sweet peas, while it staggers. */
+  tangled: boolean;
   /** Which swing hit it last, so each hits once. */
   hitBy: number;
   from: { x: number; z: number }; to: { x: number; z: number };
@@ -102,6 +115,8 @@ export type FightEvent =
   | { kind: 'dodged'; over: boolean }
   | { kind: 'wave'; number: number }
   | { kind: 'cleared'; number: number }
+  | { kind: 'offer'; gifts: readonly Gift[] }
+  | { kind: 'gift'; gift: Gift }
   | { kind: 'down' }
   | { kind: 'up' }
   | { kind: 'won' };
@@ -132,6 +147,9 @@ export class Fight {
   foes: Foe[] = [];
   readonly lid = new Lid();
   puddle: Puddle | null = null;
+  /** What's being held out to you now, and what you've had. */
+  gifts: readonly Gift[] = [];
+  readonly had = new Set<GiftKind>();
   events: FightEvent[] = [];
   /** 0 to 2, or 3 once it's won. */
   wave = 0;
@@ -171,9 +189,12 @@ export class Fight {
   }
 
   /** How many are still to beat in this wave. */
+  private get charges(): number { return this.had.has('espresso') ? ESPRESSO.charges : DASH.charges; }
+  private get recharge(): number { return this.had.has('espresso') ? ESPRESSO.recharge : DASH.recharge; }
+  private get runs(): number { return RUN_SPEED * (this.had.has('espresso') ? ESPRESSO.run : 1); }
   get left(): number { return this.toCome + this.foes.length; }
   /** Whether a wave is on (not the moment before one, or after the last). */
-  get fighting(): boolean { return this.rest <= 0 && !this.won; }
+  get fighting(): boolean { return this.rest <= 0 && !this.won && !this.gifts.length; }
 
   /** How ready the lid and the soup are, from 0 to 1. */
   get ready(): { special: number; area: number } { return { special: this.lid.ready, area: 1 - this.soupIn / SOUP.recharge }; }
@@ -206,9 +227,9 @@ export class Fight {
     this.lidKey.read(wish.special, dt);
     this.soupKey.read(wish.area, dt);
     this.fall(dt);
-    if (h.dashes < DASH.charges) {
+    if (h.dashes < this.charges) {
       this.recharging -= dt;
-      if (this.recharging <= 0) { h.dashes++; this.recharging = DASH.recharge; }
+      if (this.recharging <= 0) { h.dashes++; this.recharging = this.recharge; }
     }
     if (h.act === 'down') {
       this.slide(h, dt, 6);
@@ -243,8 +264,8 @@ export class Fight {
       else {
         // (Steering is looser in the air, so a running jump keeps its speed.)
         const quick = 1 - Math.exp(-dt * (h.y > 0 ? 7 : pushed > 0.05 ? 18 : 22));
-        h.vx += (mx * RUN_SPEED - h.vx) * quick;
-        h.vz += (mz * RUN_SPEED - h.vz) * quick;
+        h.vx += (mx * this.runs - h.vx) * quick;
+        h.vz += (mz * this.runs - h.vz) * quick;
         if (pushed > 0.05) { h.heading = turn(h.heading, Math.atan2(mx, mz), dt * 16); h.act = 'free'; } else if (this.won) h.act = 'cheer';
       }
     }
@@ -258,7 +279,7 @@ export class Fight {
     if (pushed > 0.05) h.heading = Math.atan2(mx, mz);
     h.act = 'dash';
     h.t = 0;
-    if (h.dashes === DASH.charges) this.recharging = DASH.recharge;
+    if (h.dashes === this.charges) this.recharging = this.recharge;
     h.dashes--;
     h.safe = Math.max(h.safe, DASH.time + DASH.safe);
     this.dashKey.used();
@@ -411,7 +432,19 @@ export class Fight {
     this.events.push({ kind: 'hit', foe: f, heavy: heavy || returned || done, returned });
     if (returned) this.fling(f, nx, nz, 19, 4.5);
     else if (heavy || done) this.fling(f, nx, nz, heavy ? knock : 12.5, 6.2);
-    else { f.act = 'stagger'; f.t = 0; f.lasts = 0.42; f.vx = nx * knock; f.vz = nz * knock; }
+    else {
+      f.act = 'stagger'; f.t = 0; f.lasts = 0.42; f.vx = nx * knock; f.vz = nz * knock;
+      if ((f.tangled = this.had.has('peas'))) this.tangle(f);
+    }
+  }
+
+  /** Sweet peas shoot up round it, and catch hold of whoever's beside it. */
+  private tangle(f: Foe): void {
+    f.lasts = PEAS.tangle;
+    for (const o of this.foes) {
+      if (o === f || o.hearts <= 0 || (o.act !== 'walk' && o.act !== 'windup' && o.act !== 'dizzy') || Math.hypot(o.x - f.x, o.z - f.z) > PEAS.spread) continue;
+      o.act = 'stagger'; o.t = 0; o.lasts = PEAS.spreads; o.vx = o.vz = 0; o.tangled = true;
+    }
   }
 
   private hurt(fromX: number, fromZ: number): void {
@@ -437,7 +470,7 @@ export class Fight {
   /** A neighbour helps you up, and the wave starts again: there's no game over. */
   private getUp(): void {
     const h = this.hero;
-    h.act = 'free'; h.t = 0; h.hearts = HEARTS; h.safe = 1.5; h.dashes = DASH.charges;
+    h.act = 'free'; h.t = 0; h.hearts = HEARTS; h.safe = 1.5; h.dashes = this.charges;
     this.foes = [];
     this.puddle = null;
     this.lid.putBack();
@@ -524,8 +557,9 @@ export class Fight {
   private dazed(f: Foe, seconds: number): void { f.act = 'dizzy'; f.t = 0; f.lasts = seconds; }
 
   private fling(f: Foe, nx: number, nz: number, speed: number, up: number): void {
+    const sprung = this.had.has('spring');
     f.act = 'flung'; f.t = 0;
-    f.vx = nx * speed; f.vz = nz * speed; f.vy = up;
+    f.vx = nx * speed * (sprung ? SPRING.speed : 1); f.vz = nz * speed * (sprung ? SPRING.speed : 1); f.vy = up * (sprung ? SPRING.up : 1);
   }
 
   /** Through the air, knocking down whoever's in the way. */
@@ -551,7 +585,8 @@ export class Fight {
       this.events.push({ kind: 'crash', foe: o, into: 'foe' });
       // Each goes on a bit slower, off at an angle, like bowling pins.
       const nx = f.vx / speed * 0.6 + dx / d * 0.6, nz = f.vz / speed * 0.6 + dz / d * 0.6, n = Math.hypot(nx, nz) || 1;
-      this.fling(o, nx / n, nz / n, speed * 0.8, 5.2);
+      // (A spring's push isn't added again and again down the line.)
+      this.fling(o, nx / n, nz / n, (speed * 0.8) / (this.had.has('spring') ? SPRING.speed * 0.9 : 1), 5.2);
       f.vx *= 0.75; f.vz *= 0.75;
     }
   }
@@ -569,7 +604,7 @@ export class Fight {
       if (o === f || o.hearts <= 0 || o.act === 'arrive' || o.act === 'flung') continue;
       const dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz) || 0.001;
       if (d > 2.1) continue;
-      o.act = 'stagger'; o.t = 0; o.lasts = 0.5;
+      o.act = 'stagger'; o.t = 0; o.lasts = 0.5; o.tangled = false;
       o.vx = (dx / d) * 6; o.vz = (dz / d) * 6;
     }
   }
@@ -616,6 +651,7 @@ export class Fight {
   private direct(dt: number): void {
     this.windupGap -= dt;
     if (this.won || this.waiting || this.hero.act === 'down') return;
+    if (this.gifts.length) { this.choose(); return; }
     if (this.rest > 0) {
       this.rest -= dt;
       if (this.rest <= 0) { this.toCome = WAVES[this.wave].rolys; this.nextComes = 0; this.events.push({ kind: 'wave', number: this.wave + 1 }); }
@@ -630,13 +666,33 @@ export class Fight {
     if (this.wave >= WAVES.length) { this.won = true; this.events.push({ kind: 'won' }); return; }
     this.hero.hearts = Math.min(HEARTS, this.hero.hearts + 1);
     this.rest = BREATHER;
+    this.offer();
+  }
+
+  /** Neighbours hold out what you haven't had yet, side by side across the street. The next wave waits until you've picked. */
+  private offer(): void {
+    const a = this.arena, h = this.hero, along = (h.x - a.x) * a.alongX + (h.z - a.z) * a.alongZ, way = along > 0 ? -1 : 1, left = GIFTS.filter((kind) => !this.had.has(kind));
+    this.gifts = left.map((kind, i) => {
+      const across = (i - (left.length - 1) / 2) * OFFER.apart, l = along + way * OFFER.away;
+      return { kind, x: a.x + l * a.alongX - across * a.alongZ, z: a.z + l * a.alongZ + across * a.alongX, nx: way * a.alongX, nz: way * a.alongZ };
+    });
+    this.events.push({ kind: 'offer', gifts: this.gifts });
+  }
+
+  private choose(): void {
+    const h = this.hero, gift = this.gifts.find((g) => Math.hypot(g.x - h.x, g.z - h.z) < OFFER.take);
+    if (!gift) return;
+    this.had.add(gift.kind);
+    this.gifts = [];
+    h.dashes = this.charges;
+    this.events.push({ kind: 'gift', gift });
   }
 
   private arrive(): void {
     const a = this.arena, end = this.random() < 0.5 ? -1 : 1, across = (this.random() * 2 - 1) * Math.min(5, a.halfWidth - 2);
     const at = (along: number) => ({ x: a.x + along * a.alongX - across * a.alongZ, z: a.z + along * a.alongZ + across * a.alongX });
     const from = at(end * (a.halfLength + 2.6)), to = at(end * (a.halfLength - 2.2 - this.random() * 3));
-    this.foes.push({ id: this.nextId++, ...from, y: 0, vx: 0, vz: 0, vy: 0, heading: 0, hearts: ROLY.hearts, act: 'arrive', t: 0, lasts: 0.75, side: this.random() < 0.5 ? -1 : 1, keeps: 3 + this.random() * 1.8, rolled: 0, hitBy: 0, from, to });
+    this.foes.push({ id: this.nextId++, ...from, y: 0, vx: 0, vz: 0, vy: 0, heading: 0, hearts: ROLY.hearts, act: 'arrive', t: 0, lasts: 0.75, side: this.random() < 0.5 ? -1 : 1, keeps: 3 + this.random() * 1.8, tangled: false, rolled: 0, hitBy: 0, from, to });
   }
 }
 
