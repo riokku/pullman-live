@@ -1,6 +1,6 @@
-import { DASH, FARMER_SWINGS, type Hero, JUMP, RIPPLE, WHIRL } from './fight';
+import { DASH, FARMER_SWINGS, type Hero, JUMP, POWER, RIPPLE, WHIRL } from './fight';
 import { holding } from './hold';
-import { blend, clamp, keys, mix, plus, type Pose, smooth } from './poses';
+import { blend, clamp, keys, mix, plus, type Pose, smooth, straining, swell } from './poses';
 
 /**
  * The Farmer's moves, strong and heavy where the Cook is quick: a wind-up you can read, a blow with the
@@ -76,8 +76,25 @@ const leansOn: Pose = { ...slammed, hips: [0.42, 0, 0], 'hold.at': [-0.08, 0.57,
 /** Heaving it back up, legs first. */
 const heaves: Pose = { hips: [0.35, -0.15, 0], spine: [0.15, 0, 0], chest: [0, 0, 0], head: [-0.3, 0.1, 0], thighL: [-1.0, 0.32, 0.16], shinL: [1.0, 0, 0], thighR: [-0.05, -0.35, -0.2], shinR: [0.75, 0, 0], footR: [-0.1, 0, 0], 'hold.at': [-0.25, 0.75, 0.42], hold: [-0.45, -0.15, 0.25], grab: [0.6, 0, 0], 'eyes.size': [1, 0.75, 1], 'jaw.size': [1, 1.25, 1] };
 
+/* the home run */
+
+/** Wound up on the back foot like a batter, the bale swelling behind his shoulder. */
+const batter: Pose = { ...backRight, hips: [-0.04, -0.75, -0.06], spine: [0, -0.4, 0], chest: [-0.05, -0.55, -0.08], head: [-0.02, 1.45, 0.06], thighL: [-0.75, 0.5, 0.2], shinL: [1.0, 0, 0], 'hold.at': [-0.4, 1.12, -0.14], hold: [-0.75, -2.35, PI / 2], 'eyes.size': [1.05, 0.55, 1], 'jaw.size': [1.1, 0.8, 1], hat: [0.08, 0, 0] };
+const swollen = (pose: Pose, k: number): Pose => plus(pose, { 'bale.size': [k, k, k] });
+const BIGGEST = 1.55;
+function windingUp(h: Hero, time: number, strides: number, speed: number): Pose {
+  return swollen(plus(plus({ ...ready(time), ...batter }, straining(h, strides, speed)), breathe(time)), swell(h, FARMER_SWINGS[POWER], BIGGEST));
+}
+/** One great sweep, then hand to hat to watch them go. */
+function homeRun(h: Hero, time: number): Pose {
+  const s = FARMER_SWINGS[POWER], hits = s.lands - 0.012;
+  const watches: Pose = { ...carriedLeft, hips: [-0.08, 0.35, -0.04], spine: [-0.1, 0.1, 0], head: [-0.3, -0.45, 0], 'eyes.size': [1.12, 1.12, 1], 'brows.at': [0, 0.013, 0], 'jaw.size': [1.2, 1.7, 1], hat: [-0.22, 0, 0], 'hat.at': [0, 0.03, 0] };
+  return swollen(keys(h.t, ready(time), [[0, batter], [s.lands * 0.25, batter], [hits, acrossFromRight, 'in'], [s.until, throughLeft, 'line'], [s.until + 0.12, carriedLeft, 'out'], [s.next - 0.08, watches], [s.next, watches], [s.end + 0.1, {}]]), swell(h, s, BIGGEST));
+}
+
 function swinging(h: Hero, time: number): Pose {
   const s = FARMER_SWINGS[h.swing] ?? FARMER_SWINGS[0], home = ready(time), last = s.end + 0.1, hits = s.lands - 0.012;
+  if (h.swing === POWER) return homeRun(h, time);
   if (h.swing === 0) return keys(h.t, home, [[0, backRight], [s.lands * 0.4, backRight], [hits, acrossFromRight, 'in'], [s.until, throughLeft, 'line'], [s.next, carriedLeft, 'out'], [last, {}]]);
   if (h.swing === 1) return keys(h.t, home, [[0, carriedLeft], [s.lands * 0.4, carriedLeft], [hits, acrossFromLeft, 'in'], [s.until, throughRight, 'line'], [s.next, carriedRight, 'out'], [last, {}]]);
   const up = s.lands * 0.42;
@@ -146,6 +163,7 @@ export function farmerPose(h: Hero, time: number, strides: number, speed: number
   switch (h.act) {
     case 'special': return { ...as(rippling(h, time), h.t < 0.05 ? 70 : 400), hop: hopping(h.t) };
     case 'area': return { ...as(whirlwind(h, time), h.t < 0.05 ? 70 : 400), spin: whirled(h.t) };
+    case 'charge': return as(windingUp(h, time, strides, speed), 24);
     case 'swing': return as(swinging(h, time), h.t < 0.05 ? 70 : 400);
     case 'dash': return as(barge(h.t), 55);
     case 'hurt': return as(flinch(h.t), 45);

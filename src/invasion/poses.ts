@@ -1,4 +1,4 @@
-import { DASH, type Foe, type Hero, JUMP, ROLY, SOUP, SWINGS } from './fight';
+import { CHARGE, DASH, type Foe, type Hero, JUMP, POWER, ROLY, SOUP, SWINGS } from './fight';
 import { LID } from './lid';
 
 /**
@@ -76,6 +76,14 @@ const throughRight: Pose = { ...lungeLegs, hips: [0.12, -0.6, 0], spine: [0.2, -
 const coiled: Pose = { hips: [0.15, -0.9, 0], 'hips.at': [0, -0.06, 0], spine: [0.25, -0.4, 0], chest: [0.1, -0.5, 0], head: [-0.2, 1.1, 0], thighL: [-0.9, 0.35, 0.15], shinL: [1.3, 0, 0], thighR: [-0.4, -0.35, -0.15], shinR: [1.2, 0, 0], footR: [-0.4, 0, 0], armR: [-0.5, -1.1, 0.2], foreR: [-0.9, 0, 0], armL: [-0.7, 0.4, 0.3], foreL: [-1.3, 0, 0], 'eyes.size': [1, 0.6, 1] };
 const top: Pose = { hips: [0.04, 0, 0], 'hips.at': [0, 0.02, 0], spine: [0.08, 0.1, 0], chest: [0, 0.15, 0], head: [-0.05, 0.1, 0], thighL: [-0.45, 0.2, 0.28], shinL: [0.6, 0, 0], thighR: [0.25, -0.2, -0.35], shinR: [0.75, 0, 0], armR: [-1.0, 0.1, 1.15], foreR: [-0.1, 0, 0], handR: [0.75, 0, 0], armL: [-0.5, 0, -1.25], foreL: [-0.25, 0, 0], 'eyes.size': [1.1, 0.35, 1], 'jaw.size': [1.1, 1.6, 1], 'brows.at': [0, 0.008, 0] };
 
+/** How far a powered swing has swollen what it's swung with, winding up and until it's over. */
+export function swell(h: Hero, s: { until: number; next: number }, most: number): number {
+  if (h.act === 'charge') return 1 + (most - 1) * (0.75 * smooth(0, CHARGE.full, h.t) + 0.25 * smooth(CHARGE.full, CHARGE.full + 0.09, h.t)) + (h.t > CHARGE.full ? 0.05 * sin((h.t - CHARGE.full) * 16) : 0);
+  return h.act === 'swing' && h.swing === POWER ? mix(most, 1, smooth(s.until, s.next, h.t)) : 1;
+}
+/** Straining to hold it back: shaking harder the fuller it gets, and shuffling along if it's on the move. */
+export const straining = (h: Hero, strides: number, speed: number): Pose => { const k = 0.35 + 0.65 * smooth(0.1, CHARGE.full, h.t), s = sin(h.t * 62) * k, step = 0.55 * sin(strides * 1.6) * smooth(0.03, 0.25, speed); return { hips: [0, 0, 0.018 * s], chest: [0, 0.03 * s, 0], head: [0.02 * s, 0.03 * s, 0], thighL: [-step, 0, 0], thighR: [step, 0, 0], shinL: [0.35 * max(0, step), 0, 0], shinR: [0.35 * max(0, -step), 0, 0] }; };
+
 /** The lid drawn right back across the body, then flicked out flat. */
 const lidBack: Pose = { ...lungeLegs, hips: [0.08, -0.6, 0], 'hips.at': [0, -0.04, 0], spine: [0.18, -0.35, 0], chest: [0.1, -0.7, 0], head: [-0.1, 1.45, 0], armL: [-1.25, -1.0, -0.05], foreL: [-1.5, -0.35, 0], armR: [0.45, 0, 0.75], foreR: [-0.7, 0, 0], 'eyes.size': [1, 0.7, 1], 'brows.at': [0, -0.006, 0.002] };
 const lidOut: Pose = { ...lungeLegs, hips: [0.14, 0.45, 0], spine: [0.24, 0.3, 0], chest: [0.05, 0.6, 0], head: [-0.2, -1.1, 0], armL: [-1.45, 0.55, -0.75], foreL: [-0.08, 0, 0], handL: [0, 0, -0.3], armR: [0.6, 0, 0.95], foreR: [-0.4, 0, 0], 'eyes.size': [1.1, 1.1, 1], 'jaw.size': [1.05, 1.45, 1], 'brows.at': [0, 0.008, 0] };
@@ -98,8 +106,14 @@ const sat = (t: number): Pose => ({ hips: [-0.12, 0, 0.05 * sin(t * 3)], spine: 
 /** What the Cook looks like now, and how quickly to ease into it (higher is quicker). `strides` is how far through a stride, in radians, and `speed` from 0 to 1. */
 export function cookPose(h: Hero, time: number, strides: number, speed: number): { pose: Pose; quick: number; spin: number } {
   switch (h.act) {
+    case 'charge': return { pose: plus(plus({ ...ready(time), ...coiled, 'brows.at': [0, -0.012, 0.002], 'jaw.size': [1.1, 0.7, 1], 'tool.size': Array(3).fill(swell(h, SWINGS[POWER], 1.7)) as Three }, straining(h, strides, speed)), breathe(time)), quick: 26, spin: 0 };
     case 'swing': {
       const s = SWINGS[h.swing];
+      // Four times round with a giant ladle, then a wobble.
+      if (h.swing === POWER) {
+        const big = swell(h, s, 1.7), u = clamp((h.t - 0.03) / (s.until + 0.07)), wobble = 0.14 * sin((h.t - s.until) * 22) * smooth(s.until, s.until + 0.1, h.t);
+        return { pose: { ...keys(h.t, ready(time), [[0, coiled], [s.lands, top, 'snap'], [s.until, top], [s.until + 0.13, plus(throughLeft, { hips: [0, 0, wobble], head: [0, 0, wobble] }), 'over'], [s.next, plus(throughLeft, { hips: [0, 0, wobble], head: [0, 0, wobble] })], [s.end + 0.12, {}]]), 'tool.size': [big, big, big] }, quick: 60, spin: 8 * PI * (1 - (1 - u) ** 1.5) };
+      }
       if (h.swing === 0) return { pose: keys(h.t, ready(time), [[0, backRight], [s.lands * 0.6, backRight], [s.until, throughLeft, 'out'], [s.next, throughLeft], [s.end + 0.1, {}]]), quick: 60, spin: 0 };
       if (h.swing === 1) return { pose: keys(h.t, ready(time), [[0, throughLeft], [s.lands * 0.6, throughLeft], [s.until, throughRight, 'out'], [s.next, throughRight], [s.end + 0.1, {}]]), quick: 60, spin: 0 };
       // Twice round, fast at first, landing on the front foot.

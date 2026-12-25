@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Arena, DASH, DRIFT, ESPRESSO, Fight, type Foe, type FightEvent, type GiftKind, GIFTS, HEARTS, type HeroKind, inWave, lineUp, JUMP, MOST_ON_PHONES, NO_WISH, PEAS, RIPPLE, ROLY, SNAP, SOUP, SWINGS, type Walls, WAVES, WHIRL, type Wish } from '../src/invasion/fight';
+import { type Arena, CHARGE, DASH, DRIFT, ESPRESSO, Fight, type Foe, type FightEvent, type GiftKind, GIFTS, HEARTS, type HeroKind, HEROES, inWave, lineUp, JUMP, MOST_ON_PHONES, NO_WISH, PEAS, POWER, RIPPLE, ROLY, SNAP, SOUP, SWINGS, type Walls, WAVES, WHIRL, type Wish } from '../src/invasion/fight';
 import { LID } from '../src/invasion/lid';
 import { seededRandom } from '../src/random';
 
@@ -13,6 +13,8 @@ function run(fight: Fight, seconds: number, wish: Partial<Wish> | ((f: Fight) =>
   for (let t = 0; t < seconds - 1e-9; t += DT) { fight.step(DT, { ...NO_WISH, ...(typeof wish === 'function' ? wish(fight) : wish) }); events.push(...fight.events); }
   return events;
 }
+/** Clicking over and over. */
+const mashing = (f: Fight) => Math.round(f.time / DT) % 2 === 0;
 /** A Roly standing `dx`, `dz` from the hero, with no wave going on. */
 function put(fight: Fight, dx: number, dz: number, more: Partial<Foe> = {}): Foe {
   const { x, z } = fight.hero;
@@ -40,9 +42,9 @@ describe('asking for a swing', () => {
 
   it('remembers one made early in the last, longest swing, once', () => {
     const fight = newFight(undefined, 'farmer');
-    run(fight, 3, (f) => ({ attack: !(f.hero.act === 'swing' && f.hero.swing === 2) }));
-    while (!(fight.hero.act === 'swing' && fight.hero.swing === 2 && fight.hero.t < 0.05)) run(fight, DT, { attack: true });
-    run(fight, DT);
+    for (let i = 0; i < 200 && !(fight.hero.act === 'swing' && fight.hero.swing === 2); i++) run(fight, DT, { attack: mashing(fight) });
+    expect(fight.hero.swing).toBe(2);
+    run(fight, DT * 2);
     run(fight, DT, { attack: true });
     expect(swings(run(fight, 2))).toBe(1);
   });
@@ -55,6 +57,69 @@ describe('asking for a swing', () => {
       run(fight, DT, { attack: true });
       expect(swings(run(fight, 1, (f) => (f.hero.act === 'swing' && f.hero.swing === 0 && f.hero.t > DT * 3 && f.hero.t < DT * 5 ? out : {})))).toBe(then);
     }
+  });
+});
+
+describe('holding the button', () => {
+  const swung = (events: FightEvent[]) => events.flatMap((e) => (e.kind === 'swing' ? [e.swing] : []));
+  const winding = CHARGE.full + 0.6;
+
+  it('gives one swing for one click, however slowly it is let go', () => {
+    for (const kind of ['cook', 'farmer'] as const) for (const held of [DT, 0.1, 0.25, 0.6]) {
+      expect(swung(run(newFight(undefined, kind), 2, (f) => ({ attack: f.time < held }))), `${kind} ${held}`).toEqual([0]);
+    }
+  });
+
+  it('winds up after the first swing, says when it is full, and lets go of a powered one', () => {
+    for (const kind of ['cook', 'farmer'] as const) {
+      const fight = newFight(undefined, kind), events = run(fight, winding, { attack: true });
+      expect(swung(events)).toEqual([0]);
+      expect(kinds(events)).toEqual(['swing', 'charge', 'charged']);
+      expect(fight.hero.act).toBe('charge');
+      expect(swung(run(fight, 2, {}))).toEqual([POWER]);
+      expect(fight.hero.act).toBe('free');
+    }
+  });
+
+  it('keeps for as long as you like, and lets you walk with it, slowly', () => {
+    const fight = newFight(), from = fight.hero.x;
+    run(fight, winding, { attack: true });
+    const events = run(fight, 1, { attack: true, moveX: 1 });
+    expect(kinds(events).filter((k) => k !== 'wave')).toEqual([]);
+    expect(fight.hero.act).toBe('charge');
+    expect(fight.hero.x - from).toBeGreaterThan(1);
+    expect(Math.hypot(fight.hero.vx, fight.hero.vz)).toBeLessThan(HEROES.cook.run * 0.6);
+  });
+
+  it('is dropped for a dash, a jump or a knock', () => {
+    for (const out of [{ dash: true, moveX: 1 }, { jump: true }]) {
+      const fight = newFight();
+      run(fight, winding, { attack: true });
+      expect(swung(run(fight, 1.5, (f) => (f.time < winding + 0.05 ? out : {})))).toEqual([]);
+    }
+  });
+
+  it('spins the Cook wherever you steer, catching everyone she passes', () => {
+    const fight = newFight(), from = fight.hero.x;
+    run(fight, winding, { attack: true });
+    const foes = [put(fight, 0, -2.5, { hearts: 9 }), put(fight, 5, 1.5, { hearts: 9 })];
+    run(fight, 1, { moveX: 1 });
+    expect(fight.hero.x - from).toBeGreaterThan(3);
+    for (const foe of foes) expect(foe.hearts).toBeLessThan(9);
+  });
+
+  it("sends whoever is in front of the Farmer much further than his slam does, and misses those behind", () => {
+    const flew = (powered: boolean) => {
+      const fight = newFight(undefined, 'farmer');
+      if (powered) run(fight, winding, { attack: true, aim: { x: 150, z: 50 } });
+      else for (let i = 0; i < 200 && !(fight.hero.act === 'swing' && fight.hero.swing === 2); i++) run(fight, DT, { attack: mashing(fight), aim: { x: 150, z: 50 } });
+      const front = put(fight, 2.2, 0.4, { hearts: 99 }), behind = put(fight, -2.5, 0, { hearts: 99 });
+      let fastest = 0;
+      run(fight, 0.6, () => { fastest = Math.max(fastest, front.vx); return { aim: { x: 150, z: 50 } }; });
+      if (powered) expect(behind.hearts).toBe(99);
+      return fastest;
+    };
+    expect(flew(true)).toBeGreaterThan(flew(false) * 1.4);
   });
 });
 
@@ -139,7 +204,7 @@ describe('the ladle', () => {
   it('bursts a Roly in three swings, the third a spin', () => {
     const fight = newFight();
     const foe = put(fight, 0, 1.4);
-    const events = run(fight, 1.4, { attack: true });
+    const events = run(fight, 1.4, (f) => ({ attack: mashing(f) }));
     expect(events.filter((e) => e.kind === 'swing').slice(0, 3).map((e) => e.kind === 'swing' && e.swing)).toEqual([0, 1, 2]);
     expect(kinds(events)).toContain('burst');
     expect(fight.foes).not.toContain(foe);
@@ -152,7 +217,7 @@ describe('the ladle', () => {
     expect(front.hearts).toBe(8);
     expect(back.hearts).toBe(9);
     // (Held close, to be there for the spin.)
-    for (let i = 0; i < 90 && back.hearts === 9; i++) { front.x = back.x = fight.hero.x; front.z = fight.hero.z + 1.4; back.z = fight.hero.z - 1.6; run(fight, DT, { attack: true, aim: { x: front.x, z: front.z } }); }
+    for (let i = 0; i < 90 && back.hearts === 9; i++) { front.x = back.x = fight.hero.x; front.z = fight.hero.z + 1.4; back.z = fight.hero.z - 1.6; run(fight, DT, { attack: mashing(fight), aim: { x: front.x, z: front.z } }); }
     expect(back.hearts).toBe(6);
   });
 
@@ -430,7 +495,7 @@ describe('the fight', () => {
       const near = f.foes.filter((o) => o.act !== 'arrive').sort((a, b) => Math.hypot(a.x - f.hero.x, a.z - f.hero.z) - Math.hypot(b.x - f.hero.x, b.z - f.hero.z))[0];
       if (!near) { const gift = f.gifts[0]; return gift ? { moveX: gift.x - f.hero.x, moveZ: gift.z - f.hero.z } : {}; }
       const dx = near.x - f.hero.x, dz = near.z - f.hero.z, d = Math.hypot(dx, dz);
-      return { moveX: dx / d, moveZ: dz / d, attack: d < 3, special: Math.floor(f.time) % 2 === 0 };
+      return { moveX: dx / d, moveZ: dz / d, attack: d < 3 && mashing(f), special: Math.floor(f.time) % 2 === 0 };
     });
     expect(fight.won).toBe(true);
     expect(events.filter((e) => e.kind === 'wave').length).toBe(WAVES.length);
