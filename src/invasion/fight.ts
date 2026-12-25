@@ -8,6 +8,8 @@ import type { Push } from '../drive/obstacles';
 
 /** The hero's dash: always there at once, and nothing touches you in it. */
 export const DASH = { time: 0.2, speed: 23, safe: 0.07, charges: 2, recharge: 0.55, gap: 0.05 } as const;
+/** The hero's jump: how fast up, how hard down, and how high (metres) is high enough for a rolling Roly to pass under. */
+export const JUMP = { speed: 9.8, gravity: 30, clears: 0.55 } as const;
 export const RUN_SPEED = 6.6;
 export const HEARTS = 5;
 /** How long after being hurt nothing else can hurt you. */
@@ -69,11 +71,15 @@ export interface Hero {
   /** Which swing, while swinging. */
   swing: number;
   dashes: number; safe: number;
+  /** How high off the street, how fast upwards, and how long since the last landing. */
+  y: number; vy: number; landed: number;
 }
 
 export type FightEvent =
   | { kind: 'swing'; swing: number }
   | { kind: 'dash'; x: number; z: number }
+  | { kind: 'jump'; x: number; z: number }
+  | { kind: 'touchdown'; x: number; z: number }
   | { kind: 'hit'; foe: Foe; heavy: boolean; returned: boolean }
   | { kind: 'crash'; foe: Foe; into: 'foe' | 'wall' }
   | { kind: 'burst'; x: number; y: number; z: number; vx: number; vz: number; chain: number }
@@ -81,7 +87,7 @@ export type FightEvent =
   | { kind: 'windup'; foe: Foe }
   | { kind: 'roll'; foe: Foe }
   | { kind: 'hurt' }
-  | { kind: 'dodged' }
+  | { kind: 'dodged'; over: boolean }
   | { kind: 'wave'; number: number }
   | { kind: 'cleared'; number: number }
   | { kind: 'down' }
@@ -89,8 +95,8 @@ export type FightEvent =
   | { kind: 'won' };
 
 /** What the player's asking for this moment. `aim` is where they point, if they do. */
-export interface Wish { moveX: number; moveZ: number; aim: { x: number; z: number } | null; attack: boolean; dash: boolean }
-export const NO_WISH: Wish = { moveX: 0, moveZ: 0, aim: null, attack: false, dash: false };
+export interface Wish { moveX: number; moveZ: number; aim: { x: number; z: number } | null; attack: boolean; dash: boolean; jump: boolean }
+export const NO_WISH: Wish = { moveX: 0, moveZ: 0, aim: null, attack: false, dash: false, jump: false };
 
 /** The stretch of street: its middle, which way it runs (a unit vector), and how far it goes each way. */
 export interface Arena { x: number; z: number; alongX: number; alongZ: number; halfLength: number; halfWidth: number }
@@ -118,12 +124,16 @@ export class Fight {
   private swings = 0;
   private wantsAttack = 0;
   private wantsDash = 0;
+  private wantsJump = 0;
   private recharging = 0;
   private wasDashing = false;
+  private wasJumping = false;
+  /** Whether this jump has already cleared a Roly. */
+  private cleared = false;
   private lunge = 0;
 
   constructor(private readonly arena: Arena, private readonly walls: Walls, private readonly random: () => number, private readonly mostAtOnce = Infinity) {
-    this.hero = { x: arena.x, z: arena.z, vx: 0, vz: 0, heading: Math.atan2(arena.alongX, arena.alongZ), hearts: HEARTS, act: 'free', t: 0, swing: 0, dashes: DASH.charges, safe: 0 };
+    this.hero = { x: arena.x, z: arena.z, vx: 0, vz: 0, heading: Math.atan2(arena.alongX, arena.alongZ), hearts: HEARTS, act: 'free', t: 0, swing: 0, dashes: DASH.charges, safe: 0, y: 0, vy: 0, landed: 9 };
     this.rest = 1.6;
   }
 
@@ -156,6 +166,10 @@ export class Fight {
     if (wish.dash && !this.wasDashing) this.wantsDash = BUFFER;
     else this.wantsDash -= dt;
     this.wasDashing = wish.dash;
+    if (wish.jump && !this.wasJumping) this.wantsJump = BUFFER;
+    else this.wantsJump -= dt;
+    this.wasJumping = wish.jump;
+    this.fall(dt);
     if (h.dashes < DASH.charges) {
       this.recharging -= dt;
       if (this.recharging <= 0) { h.dashes++; this.recharging = DASH.recharge; }
@@ -167,6 +181,8 @@ export class Fight {
     }
     const pushed = Math.hypot(wish.moveX, wish.moveZ), mx = pushed > 1 ? wish.moveX / pushed : wish.moveX, mz = pushed > 1 ? wish.moveZ / pushed : wish.moveZ;
     if (this.wantsDash > 0 && h.dashes > 0 && !(h.act === 'dash' && h.t < DASH.time + DASH.gap) && h.act !== 'hurt') this.dash(mx, mz, pushed);
+    // Like the dash, a jump cuts a swing short. One asked for in a dash comes straight after it.
+    if (this.wantsJump > 0 && h.y === 0 && h.act !== 'hurt' && h.act !== 'dash') this.jump();
     if (h.act === 'dash') {
       if (h.t < DASH.time) {
         h.vx = Math.sin(h.heading) * DASH.speed;
@@ -183,7 +199,8 @@ export class Fight {
     if (h.act === 'free' || h.act === 'cheer') {
       if (this.wantsAttack > 0) this.swing(0, mx, mz, wish);
       else {
-        const quick = 1 - Math.exp(-dt * (pushed > 0.05 ? 18 : 22));
+        // (Steering is looser in the air, so a running jump keeps its speed.)
+        const quick = 1 - Math.exp(-dt * (h.y > 0 ? 7 : pushed > 0.05 ? 18 : 22));
         h.vx += (mx * RUN_SPEED - h.vx) * quick;
         h.vz += (mz * RUN_SPEED - h.vz) * quick;
         if (pushed > 0.05) { h.heading = turn(h.heading, Math.atan2(mx, mz), dt * 16); h.act = 'free'; } else if (this.won) h.act = 'cheer';
@@ -204,6 +221,29 @@ export class Fight {
     h.safe = Math.max(h.safe, DASH.time + DASH.safe);
     this.wantsDash = 0;
     this.events.push({ kind: 'dash', x: h.x, z: h.z });
+  }
+
+  private jump(): void {
+    const h = this.hero;
+    h.act = 'free';
+    h.t = 0;
+    h.vy = JUMP.speed;
+    this.wantsJump = this.wantsAttack = 0;
+    this.cleared = false;
+    this.events.push({ kind: 'jump', x: h.x, z: h.z });
+  }
+
+  /** Up and down again. A dash in mid-air flies level until it's done. */
+  private fall(dt: number): void {
+    const h = this.hero;
+    h.landed += dt;
+    if (h.y === 0 && h.vy === 0) return;
+    if (h.act === 'dash') { h.vy = 0; return; }
+    h.y += h.vy * dt;
+    h.vy -= JUMP.gravity * dt;
+    if (h.y > 0) return;
+    h.y = h.vy = h.landed = 0;
+    this.events.push({ kind: 'touchdown', x: h.x, z: h.z });
   }
 
   private swing(which: number, mx: number, mz: number, wish: Wish): void {
@@ -271,7 +311,11 @@ export class Fight {
   private hurt(fromX: number, fromZ: number): void {
     const h = this.hero;
     if (h.act === 'down' || this.won) return;
-    if (h.safe > 0) { if (h.act === 'dash') this.events.push({ kind: 'dodged' }); return; }
+    if (h.y > JUMP.clears) {
+      if (!this.cleared) { this.cleared = true; this.events.push({ kind: 'dodged', over: true }); }
+      return;
+    }
+    if (h.safe > 0) { if (h.act === 'dash') this.events.push({ kind: 'dodged', over: false }); return; }
     h.hearts--;
     const dx = h.x - fromX, dz = h.z - fromZ, d = Math.hypot(dx, dz) || 1;
     h.vx = (dx / d) * 9; h.vz = (dz / d) * 9;
@@ -445,7 +489,7 @@ export class Fight {
       }
       // You can't stand inside one either; it gives way.
       const h = this.hero, dx = a.x - h.x, dz = a.z - h.z, d = Math.hypot(dx, dz) || 0.001, over = ROLY.r + HERO_R - d;
-      if (over > 0 && h.act !== 'dash') { a.x += (dx / d) * over * ease; a.z += (dz / d) * over * ease; }
+      if (over > 0 && h.act !== 'dash' && h.y < JUMP.clears) { a.x += (dx / d) * over * ease; a.z += (dz / d) * over * ease; }
     }
   }
 

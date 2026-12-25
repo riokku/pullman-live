@@ -773,6 +773,7 @@ body.fighting > :not(canvas, .fight-board, .fight-pad, .fight-words, .fight-bann
     text-shadow: 0 2px 2px rgb(50 12 2 / 0.8); touch-action: none; user-select: none; -webkit-user-select: none;
   }
   .fight-pad [data-move='dash'] { right: 120px; bottom: calc(118px + env(safe-area-inset-bottom)); width: 84px; height: 84px; font-size: 20px; background: radial-gradient(circle at 38% 28%, #58b9bd, #1d747d 64%, #0f4a52); border-color: #0b3339; box-shadow: 0 5px 0 #082b30, 0 9px 14px rgb(4 10 18 / 0.45); }
+  .fight-pad [data-move='jump'] { right: 24px; bottom: calc(182px + env(safe-area-inset-bottom)); width: 84px; height: 84px; font-size: 20px; background: radial-gradient(circle at 38% 28%, #f6c552, #b97c14 64%, #75480a); border-color: #57350a; box-shadow: 0 5px 0 #432806, 0 9px 14px rgb(4 10 18 / 0.45); }
   .fight-pad button.is-down { translate: 0 4px; filter: brightness(1.2); }
 }
 @media (max-width: 640px), (max-height: 480px) {

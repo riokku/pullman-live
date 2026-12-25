@@ -1,4 +1,4 @@
-import { DASH, type Foe, type Hero, ROLY, SWINGS } from './fight';
+import { DASH, type Foe, type Hero, JUMP, ROLY, SWINGS } from './fight';
 
 /**
  * Every move as poses at moments in time. A pose names a joint's turn in radians (x tips forward, y
@@ -77,6 +77,12 @@ const top: Pose = { hips: [0.04, 0, 0], 'hips.at': [0, 0.02, 0], spine: [0.08, 0
 
 /** Surfing sideways on a tea towel, delighted. */
 const surf: Pose = { hips: [0.05, 1.05, 0.1], 'hips.at': [0, -0.05, 0], spine: [0.15, -0.2, -0.12], chest: [0.05, -0.25, -0.1], head: [-0.1, -0.7, 0.05], thighL: [-1.05, 0.2, 0.3], shinL: [1.5, 0, 0], footL: [-0.4, 0, 0], thighR: [-0.75, -0.2, -0.45], shinR: [1.35, 0, 0], footR: [-0.5, 0, 0], armL: [-0.5, 0, -1.2], foreL: [-0.4, 0, 0], armR: [0.35, 0, 1.15], foreR: [-0.35, 0, 0], handR: [0.4, 0, 0], 'eyes.size': [1.12, 1.12, 1], 'jaw.size': [1.1, 1.5, 1], 'brows.at': [0, 0.01, 0] };
+/** Up off one foot with a knee and the free hand high, tucked at the top, then legs reaching for the street. */
+const leap: Pose = { hips: [0.08, -0.15, 0], spine: [-0.06, 0, 0], chest: [-0.08, 0.1, 0], head: [-0.22, 0.05, 0], thighL: [-1.35, 0.1, 0.08], shinL: [1.35, 0, 0], footL: [0.3, 0, 0], thighR: [0.4, -0.1, -0.08], shinR: [0.3, 0, 0], footR: [0.7, 0, 0], armL: [-2.3, 0, -0.45], foreL: [-0.4, 0, 0], armR: [0.5, 0, 0.7], foreR: [-0.7, 0, 0], handR: [0.4, 0, 0], 'eyes.size': [1.1, 1.12, 1], 'jaw.size': [1.05, 1.4, 1], 'brows.at': [0, 0.01, 0] };
+const tuck: Pose = { hips: [0.2, 0, 0], spine: [0.2, 0, 0], chest: [0.08, 0, 0], head: [-0.25, 0, 0], thighL: [-1.45, 0.2, 0.12], shinL: [1.75, 0, 0], footL: [0.35, 0, 0], thighR: [-0.95, -0.2, -0.12], shinR: [1.7, 0, 0], footR: [0.4, 0, 0], armL: [-0.7, 0, -1.25], foreL: [-0.5, 0, 0], armR: [-0.4, 0, 1.2], foreR: [-0.5, 0, 0], handR: [0.4, 0, 0], 'eyes.size': [1.1, 1.12, 1], 'jaw.size': [1.1, 1.5, 1], 'brows.at': [0, 0.01, 0] };
+const reach: Pose = { hips: [0.04, 0, 0], spine: [0.1, 0, 0], head: [0.05, 0, 0], thighL: [-0.55, 0.1, 0.12], shinL: [0.45, 0, 0], thighR: [-0.1, -0.1, -0.12], shinR: [0.4, 0, 0], footR: [0.25, 0, 0], armL: [-1.2, 0, -1.35], foreL: [-0.3, 0, 0], armR: [-1.0, 0, 1.35], foreR: [-0.3, 0, 0], handR: [0.5, 0, 0], 'jaw.size': [1.05, 1.25, 1], 'brows.at': [0, 0.012, 0] };
+/** Knees bent to take the landing. */
+const crouch: Pose = { hips: [0.3, 0, 0], spine: [0.25, 0, 0], head: [-0.35, 0, 0], thighL: [-1.25, 0.25, 0.1], shinL: [1.6, 0, 0], footL: [-0.35, 0, 0], thighR: [-0.85, -0.25, -0.1], shinR: [1.5, 0, 0], footR: [-0.55, 0, 0], armL: [0.3, 0, -0.9], foreL: [-0.5, 0, 0], armR: [0.35, 0, 0.9], foreR: [-0.6, 0, 0] };
 const flinch: Pose = { hips: [-0.3, 0.2, 0], spine: [-0.3, 0, 0.1], chest: [-0.2, 0, 0], head: [0.35, -0.2, 0.15], armL: [-1.3, 0, -0.9], armR: [-1.2, 0, 0.9], foreL: [-0.4, 0, 0], foreR: [-0.5, 0, 0], thighL: [-0.9, 0.1, 0.1], shinL: [0.8, 0, 0], thighR: [-0.2, 0, -0.1], shinR: [0.6, 0, 0], 'eyes.size': [1.15, 0.25, 1], 'jaw.size': [0.8, 1.7, 1], 'brows.at': [0, 0.012, 0] };
 /** Sat down in the road with legs out, seeing stars. */
 const sat = (t: number): Pose => ({ hips: [-0.12, 0, 0.05 * sin(t * 3)], spine: [0.12, 0, 0.1 * sin(t * 3)], chest: [0.08, 0, 0.06 * sin(t * 3 - 0.5)], head: [0.08, 0.25 * sin(t * 3), 0.2 * sin(t * 3 - 1)], thighL: [-1.42, 0.35, 0.05], thighR: [-1.42, -0.35, -0.05], shinL: [0.12, 0, 0], shinR: [0.12, 0, 0], armL: [0.3, 0, -0.35], armR: [0.3, 0, 0.35], foreL: [-0.15, 0, 0], foreR: [-0.15, 0, 0], 'eyes.size': [1.1, 0.45 + 0.1 * sin(t * 5), 1], 'jaw.size': [0.8, 1.2, 1], 'brows.at': [0, 0.012, 0] });
@@ -96,7 +102,13 @@ export function cookPose(h: Hero, time: number, strides: number, speed: number):
     case 'hurt': return { pose: flinch, quick: 45, spin: 0 };
     case 'down': return { pose: h.t < 0.25 ? flinch : sat(h.t), quick: 14, spin: 0 };
     case 'cheer': return { pose: cheer(time), quick: 9, spin: 0 };
-    default: return { pose: speed < 0.06 ? ready(time) : blend(ready(time), running(strides), smooth(0, 0.45, speed)), quick: 22, spin: 0 };
+    default: {
+      if (h.y > 0 || h.vy > 0) { const v = h.vy / JUMP.speed; return { pose: v > 0 ? blend(tuck, leap, smooth(0.15, 0.75, v)) : blend(tuck, reach, smooth(0.1, 0.7, -v)), quick: 30, spin: 0 }; }
+      const pose = speed < 0.06 ? ready(time) : blend(ready(time), running(strides), smooth(0, 0.45, speed));
+      // A landing gives at the knees: deep on the spot, only a dip on the run.
+      const give = (1 - smooth(0.04, 0.2, h.landed)) * mix(0.8, 0.3, clamp(speed));
+      return { pose: give > 0 ? blend(pose, crouch, give) : pose, quick: give > 0 ? 45 : 22, spin: 0 };
+    }
   }
 }
 /** How much of the tea towel shows: out for the dash, whisked away after. */
