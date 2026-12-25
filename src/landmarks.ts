@@ -203,6 +203,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'SEL 2390', model: 'models/landmarks/sel_2390.glb', x: 912.53, z: -2164.05, rotationDegrees: 0 },
   { name: 'SEL 2350', model: 'models/landmarks/sel_2350.glb', x: 770.56, z: -2117.84, rotationDegrees: 0 },
   { name: 'SEL University', model: 'models/landmarks/sel_university.glb', x: 712.78, z: -2145.42, rotationDegrees: 0 },
+  { note: 'The white building south of SEL University', model: 'models/landmarks/hopkins_south.glb', x: 711.95, z: -2102.8, rotationDegrees: 0 },
   { name: 'One Building', model: 'models/landmarks/one_building.glb', x: 688.88, z: -1909.78, rotationDegrees: 0 },
   { name: 'SEL Event Center', model: 'models/landmarks/sel_event_center.glb', x: 750.48, z: -1815.87, rotationDegrees: 0 },
   { note: 'Dollar Tree and Pets Are People Too', model: 'models/landmarks/pets_dollar_tree.glb', x: -257.85, z: 1898.33, rotationDegrees: 0 },
