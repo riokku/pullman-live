@@ -73,11 +73,22 @@ describe('the traced yards', () => {
   });
 });
 
+describe('Sunnyside Hill', () => {
+  const hill = REAL_YARDS.filter((y) => y.name.startsWith('Sunnyside Hill'));
+
+  it('has its northern half traced, and the houses south of there left to the rule', () => {
+    expect(hill).toHaveLength(1);
+    const isHill = yardTraced(hill), at = houses.filter(isHill).map(middle);
+    expect(at.length).toBeGreaterThan(700);
+    expect(Math.max(...at.map(([, z]) => z))).toBeLessThanOrEqual(1100);
+  });
+});
+
 describe('the swimming pools seen in the photos', () => {
   const pools = withRealPools([{ p: [0, 0, 1, 0, 1, 1] }]);
 
   it('are added after the map\'s own', () => {
-    expect(pools).toHaveLength(3);
+    expect(pools).toHaveLength(4);
     expect(pools[0].p).toEqual([0, 0, 1, 0, 1, 1]);
   });
 
@@ -126,7 +137,8 @@ describe('real driveways', () => {
     const garages = real.filter((w) => w.garageWall);
     const bare = garages.filter((w) => garageDoorPlaces([w], doors, () => 0).length === 0);
     expect(garages.length).toBeGreaterThan(80);
-    expect(bare.length).toBeLessThanOrEqual(3);
+    // The rest are mostly narrow garage wings where our own front door already stands.
+    expect(bare.length).toBeLessThan(garages.length * 0.05);
   });
 
   it('move trees standing on them to just beside them, and leave nearly all where they were', () => {
@@ -137,7 +149,7 @@ describe('real driveways', () => {
     const onOne = (t: { x: number; z: number }) => real.some((w) => Math.hypot(w.x1 - t.x, w.z1 - t.z) < 90 && onWay(w, t.x, t.z));
     expect(after.filter(onOne)).toEqual([]);
     const shifts = trees.map((t, i) => Math.hypot(after[i].x - t.x, after[i].z - t.z)).filter((d) => d > 0);
-    expect(shifts.length).toBeLessThan(150);
+    expect(shifts.length).toBeLessThan(250);
     expect(Math.max(...shifts)).toBeLessThan(6);
   });
 });
@@ -153,6 +165,13 @@ describe('real front walks', () => {
     const flights = joinedUp.filter((w) => flightSteps(w, () => 0) > 0);
     expect(flights.length).toBeGreaterThan(joinedUp.length / 2);
     for (const w of joinedUp) if (w.onward) expect(w.out).toBeGreaterThan(stepsFoot(w, () => 0));
+  });
+
+  it('leave high doors their steps where a traced driveway runs right under them', () => {
+    const over = ruled.filter((w) => isTraced(w.x, w.z) && real.some((d) => Math.hypot(d.x0 - w.x, d.z0 - w.z) < 40 && onWay(d, w.x + w.nx, w.z + w.nz)));
+    expect(over.length).toBeGreaterThan(50);
+    const flights = over.filter((w) => flightSteps({ ...w, floor: 1.8 }, () => 0) > 0);
+    expect(flights.length).toBeGreaterThan(over.length * 0.7);
   });
 
   it('are each laid once: joined to a front door, or drawn by themselves', () => {

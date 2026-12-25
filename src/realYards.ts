@@ -15,6 +15,7 @@ import { COLLEGE_HILL } from './yards/collegeHill';
 import { MILITARY_HILL } from './yards/militaryHill';
 import { MILITARY_HILL_WEST } from './yards/militaryHillWest';
 import { PIONEER_HILL } from './yards/pioneerHill';
+import { SUNNYSIDE_HILL_YARDS } from './yards/sunnysideHill';
 
 /**
  * The real yards: driveways, parking pads, front walks, patios and bare or gravelled ground, traced
@@ -52,7 +53,7 @@ export interface RealYards {
   pools?: readonly FlatPoints[];
 }
 
-export const REAL_YARDS: readonly RealYards[] = [PIONEER_HILL, MILITARY_HILL, MILITARY_HILL_WEST, COLLEGE_HILL];
+export const REAL_YARDS: readonly RealYards[] = [PIONEER_HILL, MILITARY_HILL, MILITARY_HILL_WEST, COLLEGE_HILL, SUNNYSIDE_HILL_YARDS];
 
 /** The map's swimming pools, and those traced from the photos. */
 export function withRealPools(mapped: readonly MapPool[] = [], yards = REAL_YARDS): MapPool[] {
