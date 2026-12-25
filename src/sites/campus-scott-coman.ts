@@ -12,6 +12,8 @@ export const site: SiteFix = {
     walks: [
       { m: 'concrete', turn: 88, p: [989.8, -417.6, 997.2, -418, 998, -404, 998.4, -385.6, 994.6, -385.6, 994.2, -406.2, 989.8, -406.5] },
       { m: 'concrete', turn: -5, p: [1012, -395.4, 1026.2, -397.4, 1026.8, -393.8, 1022.5, -391.6, 1013.2, -389.8] },
+      // From the pavement round the turning circle to the foot of the steps.
+      { m: 'concrete', turn: -11, p: [1009.4, -384, 1012.5, -384.4, 1011.4, -380.4, 1007.8, -380.4] },
     ],
     // The steps up from the turning circle to the terrace, between their handrails; where they start is a guess.
     flights: [{ p: [1010.95, -383.85, 1011.95, -388.75], w: 3, rails: true }],
