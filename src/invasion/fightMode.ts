@@ -212,6 +212,12 @@ export class FightMode {
     this.choose();
   }
 
+  /** Gets the backdrop ready to be painted, which it is a couple of frames after the start. */
+  getReady(): Promise<void> { return this.backdrop.getReady(this.place.renderer, this.place.scene); }
+
+  /** The loading screen has lifted: the keys can choose a hero now. */
+  uncovered(): void { if (this.choosing) this.picker.focus(); }
+
   private startView(): void { this.view.reset(this.along, ...(this.place.phone ? [VIEW.downOnPhones, VIEW.offOnPhones] as const : [VIEW.down, VIEW.off] as const)); }
   /** The way along the street. */
   private get along(): number { return Math.atan2(this.arena.alongX, this.arena.alongZ); }

@@ -230,7 +230,7 @@ body:has(.loading:not(.done)) > :not(canvas, .loading, script) { visibility: hid
 .loading-box h1::after { content: ''; position: absolute; left: 7%; right: 7%; top: calc(100% - 22px); aspect-ratio: 760 / 96; background: url('./ui/bunting.webp') 0 0 / 100% 100%; pointer-events: none; }
 .loading-box p { margin: 0; }
 .loading-box .start-tagline { margin-top: 58px; font-size: 20px; font-weight: 700; color: #ffe2ac; text-shadow: 0 0 6px #14103a, 0 0 12px #14103a, 0 1px 3px #000; }
-/* While the town loads: only the sign, what's loading, and a bar with a lamp's glow running along it. The ways in keep their room, so the sign stays put. */
+/* While the town loads: only the sign, what's loading, and a bar that fills, with a lamp's glow running along it to show it's still going. The ways in keep their room, so the sign stays put. */
 .loading-box { position: relative; }
 .start-wait { position: absolute; left: 0; right: 0; margin-top: 70px; }
 .loading.loaded .start-wait { display: none; }
@@ -238,6 +238,7 @@ body:has(.loading:not(.done)) > :not(canvas, .loading, script) { visibility: hid
 .start-tagline, .start-choices { transition: opacity 0.5s; }
 .start-wait .loading-text { width: fit-content; margin: 0 auto; padding: 8px 18px 9px; font-size: 19px; font-weight: 600; }
 .loading-bar { position: relative; width: min(300px, 70%); height: 10px; margin: 18px auto 0; overflow: hidden; border-radius: 5px; background: rgb(3 14 34 / 0.7); box-shadow: 0 0 0 2px rgb(255 226 172 / 0.35); }
+.loading-bar::before { content: ''; position: absolute; inset: 0; border-radius: 5px; background: linear-gradient(#ffd08a, #f09a3a); transform: scaleX(var(--done, 0)); transform-origin: 0 50%; transition: transform 0.35s; }
 .loading-bar::after { content: ''; position: absolute; inset: 0 60% 0 0; border-radius: 5px; background: linear-gradient(90deg, transparent, #ffb84d 40%, #ffe2ac); animation: loading-glow 1.5s ease-in-out infinite; }
 .loading.failed .loading-bar { display: none; }
 @keyframes loading-glow { from { transform: translateX(-100%); } to { transform: translateX(250%); } }

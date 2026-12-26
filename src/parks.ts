@@ -161,9 +161,23 @@ export function clearOfParks(parks: readonly Park[] = PARKS): (x: number, z: num
     && !b.circles.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + r)));
 }
 
+/** The box round everything of a park's that a trunk could be in the way of, worked out once. */
+const trunkBoxes = new WeakMap<Park, { x0: number; x1: number; z0: number; z1: number }>();
+function nearPark(x: number, z: number, park: Park): boolean {
+  let box = trunkBoxes.get(park);
+  if (!box) {
+    const points = [...(park.basins ?? []).map((b) => b.p), ...(park.ponds ?? []), ...(park.things ?? []).flatMap((t) => (t.ring ? [t.ring] : []))].flat();
+    const round = (park.things ?? []).filter((t) => !t.ring).map((t) => ({ x: t.x, z: t.z, r: reachOf(t) + 0.3 }));
+    const xs = [...points.filter((_, i) => i % 2 === 0), ...round.flatMap((c) => [c.x - c.r, c.x + c.r])], zs = [...points.filter((_, i) => i % 2 === 1), ...round.flatMap((c) => [c.z - c.r, c.z + c.r])];
+    box = { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
+    trunkBoxes.set(park, box);
+  }
+  return x >= box.x0 && x <= box.x1 && z >= box.z0 && z <= box.z1;
+}
+
 /** Whether a tree's trunk stands clear of the parks' ponds, buildings and structures (the survey took some of them for trees). */
 export function trunkClearOfParks(x: number, z: number, parks: readonly Park[] = PARKS): boolean {
-  return parks.every((park) => ![...(park.basins ?? []).map((b) => b.p), ...(park.ponds ?? [])].some((p) => insideRing(x, z, p))
+  return parks.every((park) => !nearPark(x, z, park) || ![...(park.basins ?? []).map((b) => b.p), ...(park.ponds ?? [])].some((p) => insideRing(x, z, p))
     && !(park.things ?? []).some((t) => (t.ring ? insideRing(x, z, t.ring) : reachOf(t) >= 1 && Math.hypot(t.x - x, t.z - z) < reachOf(t) + 0.3)));
 }
 

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { patience } from '../comeIn';
 
 /** How far the painted walls reach above and below eye level (metres). */
 const ABOVE = 48, BELOW = 24;
@@ -31,6 +32,18 @@ export class Backdrop {
       this.walls.push({ target, yaw: wall.rotation.y });
     }
     this.eye.near = reach;
+  }
+
+  /**
+   * Gets the graphics card ready to paint the scene, all at once and off the main thread on most browsers.
+   * (Painting to a picture needs its own version of every surface's shader: left to `paint`, they're made one after another, which took 18 seconds.)
+   */
+  async getReady(renderer: THREE.WebGLRenderer, scene: THREE.Scene): Promise<void> {
+    const was = renderer.getRenderTarget();
+    renderer.setRenderTarget(this.walls[0].target);
+    const ready = renderer.compileAsync(scene, this.eye);
+    renderer.setRenderTarget(was);
+    await patience(ready.catch(() => undefined));
   }
 
   /** Paints what's in the scene now. `ready` is called with the camera before each wall. */

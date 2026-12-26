@@ -24,7 +24,8 @@ export function modeForLink(hash: string): Mode | null {
 export class StartScreen {
   private readonly root: HTMLElement;
   private readonly status: HTMLElement;
-  private loaded = false;
+  /** Whether the town is there to go into. */
+  loaded = false;
   /** Called with the choice. */
   onChoose: ((mode: Mode) => void) | null = null;
 
@@ -40,25 +41,45 @@ export class StartScreen {
     return !this.root.classList.contains('done');
   }
 
-  /** Picks a way in, as if its button had been pressed. Does nothing until the town has loaded. */
+  /** Says what's loading, and how much of it is done (0 to 1; leave it out where there's no telling). */
+  say(text: string, done = 0): void {
+    this.status.textContent = text;
+    this.root.style.setProperty('--done', String(done));
+  }
+
+  /** Covers the town again while what's been chosen gets ready: only the sign and what's loading, as at first. */
+  wait(text: string): void {
+    // (Straight on from the first loading, the bar carries on from where it was.)
+    const again = !this.open || this.root.classList.contains('loaded');
+    this.root.classList.remove('done', 'loaded');
+    this.status.hidden = false;
+    this.say(text, again ? 0 : 0.92);
+  }
+
+  /** Picks a way in, as if its button had been pressed. Does nothing until the town has loaded. Whoever's listening hides the screen once it's ready. */
   choose(mode: Mode): void {
-    if (!this.open || !this.loaded) return;
-    this.hide();
+    // (Nor while a choice already made is getting ready.)
+    if (!this.open || !this.root.classList.contains('loaded')) return;
     this.onChoose?.(mode);
   }
 
-  /** The town has loaded: show the two ways in (or, if a link has already gone in, have them ready for later). */
-  ready(): void {
+  /** The town has loaded: show the two ways in (or, if a link is about to go in, have them ready for later). */
+  ready(offer = true): void {
     this.loaded = true;
+    if (!offer) return;
     this.root.classList.add('loaded');
     this.status.hidden = true;
-    if (this.open) this.focusFirst();
+    this.focusFirst();
   }
 
   /** Back to the two ways in, with something to say if a link didn't work. */
   show(problem = ''): void {
     this.root.classList.remove('done');
-    if (this.loaded) { this.status.textContent = problem; this.status.hidden = !problem; }
+    if (this.loaded) {
+      this.root.classList.add('loaded');
+      this.status.textContent = problem;
+      this.status.hidden = !problem;
+    }
     this.focusFirst();
   }
 
