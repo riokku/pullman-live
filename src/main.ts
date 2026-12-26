@@ -1290,7 +1290,6 @@ async function start(): Promise<void> {
         holidays?.lightLandmarks(landmarks.roofs, buildings.mesh);
       }
       scene.add(blockMeshes(buildings.mesh, blocks));
-      ahead.finish();
     }),
   ]).then(() => { allHere = true; });
 

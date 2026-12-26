@@ -4,6 +4,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { footprint, type BuildingLayer } from './buildings';
 import type { MapBuilding } from './data';
 import { landmarkBuildings, LANDMARKS } from './landmarks';
+import { lengthen } from './longList';
 import { type AtlasBand, atlasUv, LAMP, PAINTED, paintAtlas, showPaintedSurfaces, stackBands } from './paintedAtlas';
 import { SHEET_URL, SWATCH_BASE, swatchOf } from './paintedSheet';
 import type { Terrain } from './terrain';
@@ -241,30 +242,18 @@ export interface LandmarkPart {
 export function appendTriangles(layer: BuildingLayer, parts: LandmarkPart[]): void {
   if (parts.length === 0) return;
   const old = layer.mesh.geometry;
-  const oldPositions = old.getAttribute('position').array as Float32Array;
-  const oldColours = old.getAttribute('color').array as Float32Array;
-  const oldNormals = old.getAttribute('normal')?.array as Float32Array | undefined;
-  const oldWindowless = old.getAttribute('windowless')?.array as Float32Array | undefined;
-  const oldPainted = old.getAttribute('painted')?.array as Float32Array | undefined;
-  const oldPaintedUv = old.getAttribute('paintedUv')?.array as Float32Array | undefined;
-  const added = parts.reduce((sum, p) => sum + p.positions.length, 0);
+  const before = old.getAttribute('position').array.length, after = before + parts.reduce((sum, p) => sum + p.positions.length, 0);
+  // (One at a time, taking over the old one's room: they're too big to have all of them twice.)
+  const longer = (name: string, each: number): Float32Array<ArrayBuffer> => {
+    const was = old.getAttribute(name)?.array as Float32Array<ArrayBuffer> | undefined, length = (after / 3) * each;
+    return was ? lengthen(was, length) : new Float32Array(length);
+  };
+  const hadNormals = old.hasAttribute('normal');
+  const positions = longer('position', 3), colours = longer('color', 3), normals = longer('normal', 3);
+  const windowless = longer('windowless', 1), painted = longer('painted', 1), paintedUv = longer('paintedUv', 2);
+  const owners = lengthen(layer.triangleOwner as Uint32Array<ArrayBuffer>, after / 9);
 
-  const positions = new Float32Array(oldPositions.length + added);
-  const colours = new Float32Array(oldColours.length + added);
-  const normals = new Float32Array(oldPositions.length + added);
-  const windowless = new Float32Array((oldPositions.length + added) / 3);
-  if (oldWindowless) windowless.set(oldWindowless);
-  const painted = new Float32Array((oldPositions.length + added) / 3);
-  const paintedUv = new Float32Array(((oldPositions.length + added) / 3) * 2);
-  if (oldPainted) painted.set(oldPainted);
-  if (oldPaintedUv) paintedUv.set(oldPaintedUv);
-  positions.set(oldPositions);
-  colours.set(oldColours);
-  if (oldNormals) normals.set(oldNormals);
-  const owners = new Uint32Array((oldPositions.length + added) / 9);
-  owners.set(layer.triangleOwner);
-
-  let at = oldPositions.length;
+  let at = before;
   for (const part of parts) {
     positions.set(part.positions, at);
     colours.set(part.colours, at);
@@ -277,7 +266,7 @@ export function appendTriangles(layer: BuildingLayer, parts: LandmarkPart[]): vo
     layer.ranges[part.index] = { start, count };
     at += part.positions.length;
   }
-  faceNormals(positions, normals, oldNormals ? oldPositions.length : 0);
+  faceNormals(positions, normals, hadNormals ? before : 0);
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));

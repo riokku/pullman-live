@@ -7,7 +7,7 @@ export interface Pass { passed: keyof Passed; value: unknown }
 /** What the page sends a helper: a job to do, and its line to the helper it shares work with. */
 export type Order = { job: JobName; facts: Facts; line?: MessagePort } | Pass;
 /** What a helper sends back. */
-export type Answer = { ready: true } | { name: string; result: unknown } | { failed: string };
+export type Answer = { ready: true } | { finished: JobName } | { name: string; result: unknown } | { failed: string };
 
 const answer = (it: Answer) => postMessage(it, { transfer: handedOver(it) });
 const waiting = new Waiting<Passed>();
@@ -25,5 +25,5 @@ addEventListener('message', ({ data }: MessageEvent<Order>) => {
     tell: (name, result) => answer({ name, result }),
     pass: (passed, value) => { const it: Pass = { passed, value }; line?.postMessage(it, handedOver(it)); },
     passed: (name) => waiting.get(name),
-  }).catch((err: unknown) => answer({ failed: String(err) }));
+  }).then(() => answer({ finished: job })).catch((err: unknown) => answer({ failed: String(err) }));
 });

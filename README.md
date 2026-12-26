@@ -506,6 +506,7 @@ src/            The map (runs in the browser)
   gatherings.ts, groupLife.ts   Friends out together: circles chatting and frisbee pairs
   carKit.ts       The storybook cars (the traffic and the ones you drive), built in code (vehicleKit.ts holds the shapes the cars and the bus share; see docs/decisions/0026-storybook-cars-built-in-code.md)
   peopleKit.ts    The townspeople, sculpted by tools/people/, and their walk (see docs/decisions/0246-sculpted-townspeople.md; peopleDetail.ts: close-up and far-off people)
+  ahead/          Helpers that work out the biggest shapes beside the page, so the first load is shorter (see docs/decisions/0271-helpers-build-the-town.md)
   keyboardMap.ts  Keyboard controls
   startScreen.ts  The start screen: Live map or Driving game (comeIn.ts: keeps the loading screen up until what you chose is ready)
   invasion/       The fight on Main Street (#invasion): rules, characters, moves, effects, sound
