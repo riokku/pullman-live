@@ -122,6 +122,8 @@ function footprintArea(ring: readonly (readonly [number, number])[]): number {
 /** Whether a garage door stands where this door or window is. */
 export function garageCovers(g: GarageDoor, at: { x: number; z: number; nx: number; nz: number }): boolean {
   const nx = Math.sin(g.heading), nz = Math.cos(g.heading), dx = at.x - g.x, dz = at.z - g.z;
+  // Nearly every one is nowhere near: quickly ruled out.
+  if (Math.abs(dx) + Math.abs(dz) > g.width + 1) return false;
   return at.nx * nx + at.nz * nz > 0.99 && Math.abs(dx * nx + dz * nz) < 0.1 && Math.abs(dx * nz - dz * nx) < g.width / 2;
 }
 

@@ -143,6 +143,7 @@ import { HolidayDecorations, holidayPreview } from './holidays';
 import { connectedPads, PadReader } from './drive/gamepad';
 import type { FightMode } from './invasion/fightMode';
 import { modeForLink, StartScreen } from './startScreen';
+import { comeIn, nextFrame, patience } from './comeIn';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -153,14 +154,12 @@ const QUALITY = isTouchDevice
   ? { terrainEvery: 3, texture: 2048, trees: 8000, foliage: 0.5, grass: { reach: 18, across: 20 }, houseTrim: { reach: 80, boards: 9000 }, flowers: { plants: 2500, slices: 1200 }, parkPlants: 0.5, brush: 3000, bushes: 10000, lampMap: 1024, parkedCars: { share: 0.5, close: 30, simple: 110 }, pixelRatio: 1.5, sunShadows: false }
   : { terrainEvery: 2, texture: 4096, trees: 30000, foliage: 1, grass: { reach: 34, across: 24 }, houseTrim: { reach: 110, boards: 16000 }, flowers: { plants: 6000, slices: 3000 }, parkPlants: 1, brush: 14000, bushes: 60000, lampMap: 2048, parkedCars: { share: 1, close: 50, simple: 200 }, pixelRatio: 2, sunShadows: true };
 
-const loadingText = document.getElementById('loading-text')!;
 THREE.DefaultLoadingManager.setURLModifier((url) => versioned(url));
 
-const say = (text: string) => { loadingText.textContent = text; };
+// The start screen: shown first (what is loading, then the two ways in), and again whenever someone leaves the map or the game.
+const startScreen = new StartScreen(document.getElementById('loading')!);
 
 async function start(): Promise<void> {
-  // The start screen: shown first (what is loading, then the two ways in), and again whenever someone leaves the map or the game.
-  const startScreen = new StartScreen(document.getElementById('loading')!);
   const canvas = document.getElementById('scene') as HTMLCanvasElement;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   setSamples(renderer.getContext().getParameter(renderer.getContext().SAMPLES) as number);
@@ -178,7 +177,7 @@ async function start(): Promise<void> {
   sun.position.set(-0.45, 1, 0.55).multiplyScalar(1000); // from the south-west, matching the painted shadows
   scene.add(sun);
 
-  say('Loading the hills…');
+  startScreen.say('Loading the hills…', 0.02);
   const [terrain, map, transit, treeData, bushData, streetAges, houseRoofs] = await Promise.all([
     Terrain.load(QUALITY.terrainEvery),
     loadJson<MapData>('data/map.json'),
@@ -191,6 +190,10 @@ async function start(): Promise<void> {
   useMeasuredRoofs(houseRoofs);
   // Put the buildings that were measured right, before anything reads their outlines.
   fixBuildings(map.buildings);
+  // What else has to be downloaded comes in while the town is built.
+  const landmarksComing = import('./landmarkModels').then(async (kit) => ({ kit, models: await kit.loadLandmarkModels(map.buildings) }));
+  const treesComing = loadTreeModels();
+  for (const coming of [landmarksComing, treesComing, loadPeople(), ...(location.hash === '#invasion' ? [import('./invasion/rig').then((rig) => rig.loadCast())] : [])]) coming.catch(() => { /* Dealt with where it's used. */ });
   // Fill in what the unlabelled buildings really are, before anything reads their tags.
   fillSurveyedTags(map.buildings);
   // The parks' walks, ponds and playgrounds put right after current photos.
@@ -227,12 +230,12 @@ async function start(): Promise<void> {
   levelBridgeApproaches(map.roads, terrain);
   levelPonds(map, terrain);
 
-  say('Laying out streets and parks…');
+  startScreen.say('Laying out streets and parks…', 0.1);
   await nextFrame();
   const ground = new GroundPainter(terrain, Math.min(QUALITY.texture, renderer.capabilities.maxTextureSize), QUALITY.sunShadows);
   ground.paint(map, sides);
 
-  say('Planting trees…');
+  startScreen.say('Planting trees…', 0.12);
   await nextFrame();
   const setting = treeSetting(map, terrain);
   const groundAt = (x: number, z: number) => terrain.heightAt(x, z);
@@ -372,12 +375,12 @@ async function start(): Promise<void> {
   paintHills(terrainMesh.material as THREE.MeshLambertMaterial);
   seasons.watch((season, snow) => setGrassFlowers(snow ? 0 : FLOWERS[season], DORMANT[season]));
   // The trees' Blender models in place of the simple shapes, once they've downloaded.
-  const treesShaped = loadTreeModels().then((models) => {
+  const treesShaped = treesComing.then((models) => {
     reshapeTrees(forest, models, QUALITY.foliage);
     seasons.apply(seasons.season, seasons.snow);
   }).catch((err: unknown) => console.error("The trees' models could not load; keeping the simple shapes", err));
 
-  say('Raising buildings…');
+  startScreen.say('Raising buildings…', 0.3);
   await nextFrame();
   // The streets as they're drawn: joined up where one stretch meets the next at an angle.
   // (The lanes and driveways on the lots traced between houses are laid as part of them, further down.)
@@ -520,9 +523,9 @@ async function start(): Promise<void> {
   lightScale.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y / 2;
   weather.pixelScale = smoke.pixelScale = lightScale.value;
 
-  // Things that can wait until the map is showing are added one per frame
-  // afterwards, so the first view comes sooner (most of all on phones).
-  const afterFirstView: (() => void)[] = [];
+  // The rest of the town, a piece at a time so the loading screen can show how it's going. Nobody's let
+  // in until it's all there (decision 0270).
+  const pieces: (() => void | Promise<void>)[] = [];
   let streetNames: THREE.Mesh | null = null;
   let ambient: AmbientLife | null = null;
   /** The parking spaces' lines, once worked out: the parked cars stand between them. */
@@ -534,11 +537,7 @@ async function start(): Promise<void> {
   let landmarkRoofs: Map<number, number> | null = null;
   /** Where the driveways are, once placed: the front walks join them. */
   let drivewaySpots: Driveway[] = [];
-  afterFirstView.push(
-    // Makes tapping buildings quick. The landmark models rebuild it when they arrive.
-    () => { if (!buildings.mesh.geometry.boundsTree) buildings.mesh.geometry.computeBoundsTree(); },
-    () => places.standOnRoofs(buildings.mesh),
-    () => { void buildStreetNames(map, terrain).then((names) => { streetNames = names; scene.add(names); }); },
+  pieces.push(
     () => {
       // The buses' wheels on the streets as they're drawn, a little above the land.
       const asphalt = roads.getObjectByName('asphalt');
@@ -661,7 +660,7 @@ async function start(): Promise<void> {
       const life = ambient;
       // Cars and people cross the bridges on their decks.
       life.useBridges(bridges);
-      loadTrafficLooks().then((looks) => life.dressCars(looks))
+      await loadTrafficLooks().then((looks) => life.dressCars(looks))
         .catch((err: unknown) => console.error('The traffic car models could not load; keeping the simple shapes', err));
     },
     async () => {
@@ -691,14 +690,14 @@ async function start(): Promise<void> {
     },
     () => {
       // A front step at each storybook house's door, and a walk from it out to the street where there's a clear run,
-      // or to the driveway where it meets one (placed in one frame, built in the next).
+      // or to the driveway where it meets one (placed first, then built).
       const surveyTrees = Array.from({ length: Math.floor(treeData.trees.length / 5) }, (_, i) => ({ x: treeData.trees[i * 5], z: treeData.trees[i * 5 + 1] }));
       const surveyBushes = Array.from({ length: Math.floor(bushData.bushes.length / 5) }, (_, i) => ({ x: bushData.bushes[i * 5], z: bushData.bushes[i * 5 + 1], radius: bushData.bushes[i * 5 + 3] }));
       const traced = doorTraced(REAL_YARDS, map.buildings);
       const doors = buildings.frontDoors.filter((d) => !garages.some((g) => garageCovers(g, d)));
       const ruled = frontWalkPlaces(doors, map.buildings, map.roads, [...surveyTrees, ...streetTrees], surveyBushes, drivewaySpots, traced);
       const { walks, others } = joinRealWalks(ruled, REAL_YARDS, map.roads, bulbs, traced, groundAt);
-      afterFirstView.unshift(() => lay(buildFrontWalks(walks, terrain, renderer.capabilities.getMaxAnisotropy(), others)));
+      pieces.unshift(() => lay(buildFrontWalks(walks, terrain, renderer.capabilities.getMaxAnisotropy(), others)));
       // Low stone retaining walls behind the sidewalks where the ground rises steeply, broken for the driveways and front walks.
       const clear = clearOfWays([
         ...drivewaySpots.flatMap(drivewayStretches),
@@ -707,7 +706,7 @@ async function start(): Promise<void> {
       ]);
       const wallRuns = retainingWallRuns(map, sides, terrain, (x, z) => clear(x, z) && !corners.at(x, z, 2.6) && driveBuildings.tallestAt(x, z) === 0);
       drive.furniture?.add(wallCircles(wallRuns));
-      afterFirstView.unshift(() => {
+      pieces.unshift(() => {
         const retainingWalls = buildRetainingWalls(wallRuns, renderer.capabilities.getMaxAnisotropy());
         retainingWalls.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
         scene.add(retainingWalls);
@@ -759,7 +758,7 @@ async function start(): Promise<void> {
   // The storybook bus in its two designs, in place of the simple shapes, once they're painted.
   const busPaint = isTouchDevice ? 1024 : 2048;
   const cougarPainting = paintWrap(busPaint);
-  Promise.all([loadBusModel('cougar'), loadBusModel('hills'), cougarPainting])
+  const busesPainted = Promise.all([loadBusModel('cougar'), loadBusModel('hills'), cougarPainting])
     .then(([cougar, hills, wrap]) => buses.useModel({ cougar: { ...cougar, wrap }, hills: { ...hills, wrap: paintHillsBus(busPaint) } }))
     .catch((err: unknown) => console.error("The bus model could not load; keeping the simple shapes", err));
 
@@ -1009,17 +1008,19 @@ async function start(): Promise<void> {
     // Drive mode draws the litter bins itself, so they can be knocked over.
     litterBins.visible = shown;
   };
-  const startDriving = () => {
-    follower.stop();
-    hud.close();
+  const startDriving = () => goIn('Starting the car…', () => {
     showMapMarks(false);
     drive.scenery = sceneryForDriving();
     drive.surface = roadNow();
-    if (!drive.start()) showMapMarks(true);
-  };
+    if (drive.start()) return true;
+    showMapMarks(true);
+    startScreen.show();
+    return false;
+  });
   // The fight being tried out (docs/combat-plan.md): only by its own link, and only downloaded then.
   let fight: FightMode | null = null;
-  let treesHere = false;
+  /** Whether all of the town is there: on a very poor connection you're let in before the last of it is. */
+  let allHere = false;
   const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, grass.mesh, streetNames];
   const setFightScene = (on: boolean) => {
     for (const layer of hiddenForFight()) if (layer) layer.visible = !on;
@@ -1029,9 +1030,7 @@ async function start(): Promise<void> {
     timeControl.stage(on ? { time: new Date('2026-08-21T22:15:00Z'), season: 'summer', weather: 'clear' } : null);
     sunShadows?.closeUp(on ? 40 : null);
   };
-  const startFighting = async () => {
-    follower.stop();
-    hud.close();
+  const startFighting = () => goIn('Setting up Main Street…', async () => {
     // Closing a card tidies the address too.
     history.replaceState(null, '', '#invasion');
     try {
@@ -1041,7 +1040,7 @@ async function start(): Promise<void> {
         scene, camera, controls, canvas: renderer.domElement, ground: streetTop, phone: isTouchDevice, renderer,
         sight: (from, to) => driveBuildings.clearSight(from, to, (x, z) => terrain.heightAt(x, z)),
         readyFor: (from) => groundBlocks.update(from),
-        settled: () => !afterFirstView.length && treesHere && !!streetNames,
+        settled: () => allHere,
         sharpness: (share) => renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY.pixelRatio) * share),
         walls: (x, z, r) => {
           const front = driveBuildings.push(x, z, r), post = front ? null : drive.furniture?.push(x, z, r) ?? trunks.push(x, z, r);
@@ -1051,9 +1050,13 @@ async function start(): Promise<void> {
     } catch (err) {
       console.error('The fight could not load', err);
       startScreen.show('Sorry, the fight could not load. Please refresh the page to try again.');
-      return;
+      return false;
     }
-    if (location.hash !== '#invasion') return;
+    if (location.hash !== '#invasion') {
+      // Gone somewhere else meanwhile: another link shows itself.
+      if (!modeForLink(location.hash)) startScreen.show();
+      return false;
+    }
     if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { fight });
     fight.onStop = () => {
       if (location.hash === '#invasion') history.replaceState(null, '', location.pathname + location.search);
@@ -1062,9 +1065,12 @@ async function start(): Promise<void> {
     };
     setFightScene(true);
     fight.start();
-  };
+    await fight.getReady();
+    return true;
+  }, () => fight?.uncovered());
   startScreen.onChoose = (mode) => {
-    if (mode === 'drive') startDriving();
+    if (mode === 'drive') void startDriving();
+    else startScreen.hide();
   };
   const backToStart = () => {
     follower.stop();
@@ -1086,7 +1092,6 @@ async function start(): Promise<void> {
       leavingForLink = true;
       drive.stop();
       leavingForLink = false;
-      startScreen.hide();
       void startFighting();
       return;
     }
@@ -1094,14 +1099,14 @@ async function start(): Promise<void> {
       leavingForLink = true;
       fight?.stop();
       leavingForLink = false;
-      startScreen.hide();
-      startDriving();
+      void startDriving();
       return;
     }
     leavingForLink = true;
     drive.stop();
     fight?.stop();
     leavingForLink = false;
+    if (modeForLink(location.hash)) startScreen.hide();
     const shared = links.parse(location.hash);
     if (!shared) return;
     if (shared.kind === 'tour') { tour.start(); return; }
@@ -1137,7 +1142,8 @@ async function start(): Promise<void> {
     sharedBusTimer = window.setInterval(look, 1000);
     look();
   };
-  addEventListener('hashchange', openLink);
+  // (Until the town has loaded there's nowhere to go: the link's looked at then.)
+  addEventListener('hashchange', () => { if (startScreen.loaded) openLink(); });
 
   // "Near me": only asks for your location when tapped, and keeps it on this device.
   const locator = new Locator(terrain);
@@ -1208,11 +1214,11 @@ async function start(): Promise<void> {
   const timer = new THREE.Timer();
   timer.connect(document);
   const offset = new THREE.Vector3();
-  let frames = 0;
   // Everything for the first view is in place, with all its numbers.
   for (const piece of [terrainMesh, countryside, curbs, walls, bridgeMesh, ...firstLaid]) groundBlocks.add(piece);
   settled = true;
-  renderer.setAnimationLoop(() => {
+  /** Draws the town as it is this moment, and moves everything on. */
+  const frame = () => {
     timer.update();
     const dt = Math.min(timer.getDelta(), 0.1);
     trafficLights.update(performance.now() / 1000);
@@ -1226,7 +1232,6 @@ async function start(): Promise<void> {
       // Things that finish loading during a fight stay out of it too.
       for (const layer of hiddenForFight()) if (layer) layer.visible = false;
     } else {
-      if (startPad.read(connectedPads())?.actions.includes('start') && startScreen.open) startScreen.choose('drive');
       keyboard.update(dt);
       follower.beforeControls(dt);
       controls.update();
@@ -1240,8 +1245,6 @@ async function start(): Promise<void> {
     bushes.foliage.update(camera.position);
     if (!fight?.active) grass.update(camera.position);
     houseTrim.update(camera.position);
-    // The beds are planned once everything on the ground is in place and marked.
-    if (!flowers.planned && frames > 2 && !afterFirstView.length && paved.done) flowers.plan(4, roomForFlowers, paved, garages);
     flowers.update();
     places.update(camera);
     planLayer.update(camera);
@@ -1260,44 +1263,104 @@ async function start(): Promise<void> {
       holidays?.update(dayNight.time, dayNight.night, dt);
     }
     renderer.render(scene, camera);
-    if (++frames > 2 && afterFirstView.length) {
-      afterFirstView.shift()!();
-      lampLight.shineOn(scene);
-    }
-  });
+  };
 
   if (import.meta.env.DEV) {
     // Lets automated screenshots move the camera while developing.
     Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive, water, smoke, grass, paved, townTiles, groundBlocks, forest, houseTrim, flowers, buses } });
   }
-  // Prepare the scene's shaders before lifting the loading screen, so the
-  // first moments on the map don't stutter (on most browsers this happens
-  // off the main thread).
-  say('Almost there…');
-  lampLight.shineOn(scene);
   // Buses come and go: each one that joins the map catches the lamplight too.
   buses.onNewBus = (bus) => lampLight.shineOn(bus);
-  // On a slow connection the trees' models can arrive after all this: their near crowns need the lamplight too.
-  void treesShaped.then(() => { lampLight.shineOn(forest.group); treesHere = true; });
-  await renderer.compileAsync(scene, camera).catch(() => undefined);
-  // A shared link (or #drive) goes straight where it points; otherwise the start screen offers the way in.
-  if (modeForLink(location.hash)) {
-    startScreen.hide();
-    startScreen.ready();
-    openLink();
-  } else {
-    startScreen.ready();
+
+  // Everything that arrives rather than being built here: each is dealt with as it comes, however late.
+  const arriving = Promise.all([
+    treesShaped.then(() => lampLight.shineOn(forest.group)),
+    busesPainted,
+    buildStreetNames(map, terrain).then((names) => { streetNames = names; scene.add(names); }).catch((err: unknown) => console.error('The street names could not be painted', err)),
+    landmarksComing
+      .then(({ kit, models }) => kit.addLandmarks(buildings, map.buildings, terrain, models))
+      .then((roofs) => { landmarkRoofs = roofs; holidays?.lightLandmarks(roofs, buildings.mesh); })
+      .catch((err: unknown) => {
+        console.error('Landmarks could not load', err);
+        // Makes tapping buildings quick (the landmarks do it for themselves).
+        buildings.mesh.geometry.computeBoundsTree();
+      })
+      .then(() => {
+        places.standOnRoofs(buildings.mesh);
+        // The buildings' shapes are settled now: from here on, draw only the blocks of them in view.
+        scene.add(drawInBlocks(buildings));
+      }),
+  ]).then(() => { allHere = true; });
+
+  // The graphics card can be getting on with what's there so far, meanwhile.
+  lampLight.shineOn(scene);
+  const goingTo = modeForLink(location.hash);
+  if (goingTo === 'drive') drive.addBeam();
+  renderer.compile(scene, camera);
+  if (goingTo === 'fight') {
+    // The fight also paints the town onto its backdrop, and painting onto a picture takes shaders of its own.
+    const picture = new THREE.WebGLRenderTarget(1, 1);
+    renderer.setRenderTarget(picture);
+    renderer.compile(scene, camera);
+    renderer.setRenderTarget(null);
+    picture.dispose();
   }
 
-  // Hand-made landmark models load once the map is showing, so they never hold it up.
-  import('./landmarkModels')
-    .then(({ addLandmarks }) => addLandmarks(buildings, map.buildings, terrain))
-    .then((roofs) => { landmarkRoofs = roofs; holidays?.lightLandmarks(roofs, buildings.mesh); places.standOnRoofs(buildings.mesh); })
-    .catch((err: unknown) => console.error('Landmarks could not load', err))
-    // The buildings' shapes are settled now: from here on, draw only the blocks of them in view.
-    .then(() => { scene.add(drawInBlocks(buildings)); })
-    .finally(() => { void treesShaped.then(() => keepForOffline(true)); });
+  const many = pieces.length;
+  startScreen.say('Paving paths and parking lots…', 0.55);
+  await nextFrame();
+  while (pieces.length) {
+    try { await patience(pieces.shift()!()); } catch (err) { console.error('Part of the town could not be built', err); }
+    startScreen.say(pieces.length > many / 2 ? 'Paving paths and parking lots…' : 'Filling the parks and yards…', 0.55 + 0.25 * Math.max(0, 1 - pieces.length / many));
+    await nextFrame();
+  }
+  startScreen.say('Adding the finishing touches…', 0.8);
+  await nextFrame();
+  await patience(arriving);
+  // The flower beds are planned once everything on the ground is in place and marked, and no grass grows before then either.
+  while (!paved.work(AT_ONCE)) await nextFrame();
+  while (!flowers.planned) { flowers.plan(AT_ONCE, roomForFlowers, paved, garages); await nextFrame(); }
+  lampLight.shineOn(scene);
+
+  // From here on the town is drawn every frame, except while something is being got ready behind the
+  // loading screen. (Nor behind the start screen, which hides it: that keeps the buttons quick.)
+  let held = true;
+  renderer.setAnimationLoop(() => {
+    if (held) return;
+    if (!startScreen.open) frame();
+    else if (startPad.read(connectedPads())?.actions.includes('start')) startScreen.choose('drive');
+  });
+  /** Gets the graphics card ready for what's in the scene (off the main thread on most browsers), then draws it a few times: the first times are the slow ones. */
+  const warmUp = async () => {
+    // (Not for ever: if the graphics card gives up part way, it never says it's done.)
+    await patience(renderer.compileAsync(scene, camera).catch(() => undefined));
+    for (let i = 0; i < WARM_FRAMES; i++) { frame(); await nextFrame(); }
+  };
+  /** Goes into a game: the loading screen stays up until it can really be played. `prepare` gives false if there's no going in after all. */
+  const goIn = (words: string, prepare: () => unknown, uncovered?: () => void) => comeIn(startScreen, words, async () => {
+    follower.stop();
+    hud.close();
+    held = true;
+    try {
+      if ((await prepare()) === false) return false;
+      await warmUp();
+      return drive.active || !!fight?.active;
+    } finally { held = false; }
+  }, uncovered);
+
+  startScreen.say('Almost there…', 0.9);
+  await nextFrame();
+  // (The games warm up for themselves: they light the town differently.)
+  if (goingTo !== 'drive' && goingTo !== 'fight') await warmUp();
+  held = false;
+  // A shared link (or #drive) goes straight where it points; otherwise the start screen offers the way in.
+  startScreen.ready(!modeForLink(location.hash));
+  if (modeForLink(location.hash)) openLink();
+  void arriving.then(() => keepForOffline(true));
 }
+
+/** How long to build for between looks at the loading screen (milliseconds), and how many times to draw behind it before it lifts. */
+const AT_ONCE = 60, WARM_FRAMES = 4;
 
 /** Keeps the view over the map and the camera above the ground. */
 function keepCameraInTown(controls: MapControls, camera: THREE.PerspectiveCamera, terrain: Terrain, offset: THREE.Vector3): void {
@@ -1316,10 +1379,6 @@ function keepCameraInTown(controls: MapControls, camera: THREE.PerspectiveCamera
   if (camera.position.y < floor) camera.position.y = floor;
 }
 
-function nextFrame(): Promise<void> {
-  return new Promise((resolve) => requestAnimationFrame(() => resolve()));
-}
-
 /** Hands the offline helper the list of files this visit has loaded, so they're there next time without a connection. */
 function keepForOffline(finished: boolean): void {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
@@ -1334,7 +1393,7 @@ performance.setResourceTimingBufferSize(2000);
 
 start().catch((err: unknown) => {
   console.error(err);
-  say('Sorry, the map could not load. Please refresh to try again.');
+  startScreen.say('Sorry, the map could not load. Please refresh to try again.');
   document.getElementById('loading')!.classList.add('failed');
 });
 

@@ -19,7 +19,7 @@ as an app that opens without a connection.
 
 ## Using the map
 
-- **Start screen:** every visit opens on a start screen with two ways in, kept apart: **Live map** (buses, arrivals, trip planning, shops and places) and **Driving game**. While the town loads, only a loading message shows; then each way in appears with its own button. **☰** (Menu) on the title sign, or stopping the game, goes back to it. Shared links (a stop, bus, route, place or the tour) skip it and open the map, and `#drive` opens the game. See `docs/decisions/0009-start-screen.md` and `docs/decisions/0207-start-when-ready.md`.
+- **Start screen:** every visit opens on a start screen with two ways in, kept apart: **Live map** (buses, arrivals, trip planning, shops and places) and **Driving game**. While the town loads, only a loading message and a bar show; each way in appears with its own button once the whole town is there and can be used without stuttering, and going into a game shows the same screen until that is ready too. **☰** (Menu) on the title sign, or stopping the game, goes back to it. Shared links (a stop, bus, route, place or the tour) skip it and open the map, and `#drive` opens the game. See `docs/decisions/0009-start-screen.md`, `docs/decisions/0207-start-when-ready.md` and `docs/decisions/0270-nobody-in-until-its-all-there.md`.
 - **Mouse or finger:** drag to move, scroll or pinch to zoom, right-drag or two fingers to turn. With a mouse, point at a shop or stop to see whether it's open or when the next bus comes.
 - **Keyboard:** arrow keys or W A S D move, + and − zoom, Q and E turn, R and F tilt,
   `/` searches, L opens the arrivals list, M opens My stops, P plans a trip, N finds the stops near you, B switches the bus route lines on or off, Esc closes a card (or, with no card open, stops following a bus) and ? shows all the keys.
@@ -507,7 +507,7 @@ src/            The map (runs in the browser)
   carKit.ts       The storybook cars (the traffic and the ones you drive), built in code (vehicleKit.ts holds the shapes the cars and the bus share; see docs/decisions/0026-storybook-cars-built-in-code.md)
   peopleKit.ts    The townspeople, sculpted by tools/people/, and their walk (see docs/decisions/0246-sculpted-townspeople.md; peopleDetail.ts: close-up and far-off people)
   keyboardMap.ts  Keyboard controls
-  startScreen.ts  The start screen: Live map or Driving game
+  startScreen.ts  The start screen: Live map or Driving game (comeIn.ts: keeps the loading screen up until what you chose is ready)
   invasion/       The fight on Main Street (#invasion): rules, characters, moves, effects, sound
   style.css       How the menus, cards and popups look (ui/ holds their pictures, drawn by tools/menu-art/; see docs/decisions/0182-storybook-menus.md)
   icons.ts        The small painted icons: which symbol in the words each one stands in for

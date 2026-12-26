@@ -131,7 +131,10 @@ export function postBoxSpots(map: Pick<MapData, 'roads' | 'buildings'> & Partial
 
 /** A test for whether a bush of `radius` at (x, z) would grow over a hydrant or post box (keeping half a metre clear round each). */
 export function clearOfStreetThings(spots: readonly StreetSpot[]): (x: number, z: number, radius: number) => boolean {
-  return (x, z, radius) => spots.every((s) => Math.hypot(s.x - x, s.z - z) >= radius + POST_BOX_RADIUS + 0.5);
+  return (x, z, radius) => {
+    const clear = radius + POST_BOX_RADIUS + 0.5;
+    return spots.every((s) => Math.abs(s.x - x) >= clear || Math.hypot(s.x - x, s.z - z) >= clear);
+  };
 }
 
 /** How big each is, for the car to bump in drive mode (metres). */

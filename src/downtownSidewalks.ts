@@ -62,10 +62,16 @@ export function sidewalkStretches(roads: readonly MapRoad[], buildings: readonly
   return stretches;
 }
 
+/** Whether a road comes anywhere near this part of Main Street, from west to east. */
+function nearSpan(p: readonly number[]): boolean {
+  const xs = p.filter((_, i) => i % 2 === 0);
+  return Math.min(...xs) < SIDEWALK_SPAN.toX + 60 && Math.max(...xs) > SIDEWALK_SPAN.fromX - 60;
+}
+
 function workOutStretches(roads: readonly MapRoad[], buildings: readonly MapBuilding[]): SidewalkPoint[][] {
   const main = roads.filter((r) => r.n === MAIN && r.k !== 'path');
   // Other streets cut the sidewalk; alleys and driveways (service roads) don't.
-  const crossing = roads.filter((r) => r.n !== MAIN && (r.k === 'major' || r.k === 'minor'));
+  const crossing = roads.filter((r) => r.n !== MAIN && (r.k === 'major' || r.k === 'minor') && nearSpan(r.p));
   const nearby = buildings.filter(({ p }) => {
     for (let i = 0; i < p.length; i += 2) if (p[i] > SIDEWALK_SPAN.fromX - 20 && p[i] < SIDEWALK_SPAN.toX + 20) return true;
     return false;
@@ -150,10 +156,23 @@ export function unfolded(points: readonly SidewalkPoint[]): SidewalkPoint[] {
 
 /** How far out from the curb's face (along nx, nz) the first shop wall is, if one is near enough. */
 export function shopfrontDistance(buildings: readonly MapBuilding[], x: number, z: number, nx: number, nz: number, furthest = FURTHEST_SHOP): number | null {
+  const near = buildings.filter(({ p }) => within(p, x, z, furthest + 1));
   for (let d = 0; d <= furthest; d += 0.25) {
-    if (buildings.some(({ p }) => inside(p, x + nx * d, z + nz * d))) return d;
+    if (near.some(({ p }) => inside(p, x + nx * d, z + nz * d))) return d;
   }
   return null;
+}
+
+/** Whether the box round an outline comes this close to a point. */
+function within(p: readonly number[], x: number, z: number, reach: number): boolean {
+  let west = Infinity, east = -Infinity, north = Infinity, south = -Infinity;
+  for (let i = 0; i < p.length; i += 2) {
+    west = Math.min(west, p[i]);
+    east = Math.max(east, p[i]);
+    north = Math.min(north, p[i + 1]);
+    south = Math.max(south, p[i + 1]);
+  }
+  return x > west - reach && x < east + reach && z > north - reach && z < south + reach;
 }
 
 /** Whether a point is inside an outline (x, z pairs). */

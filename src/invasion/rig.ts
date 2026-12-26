@@ -10,7 +10,15 @@ interface BoneAt { name: string; parent: number; at: Three }
 /** One character's shape and skeleton, shared by every one of them out on the street. */
 export interface Figure { name: string; geometry: THREE.BufferGeometry; bones: BoneAt[] }
 
-export async function loadCast(): Promise<Map<string, Figure>> {
+let cast: Promise<Map<string, Figure>> | null = null;
+
+/** Downloads the characters, once: ask early and they'll be there when the fight is. (If it fails, asking again tries again.) */
+export function loadCast(): Promise<Map<string, Figure>> {
+  cast ??= downloadCast().catch((err: unknown) => { cast = null; throw err; });
+  return cast;
+}
+
+async function downloadCast(): Promise<Map<string, Figure>> {
   const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
     import('three/examples/jsm/loaders/GLTFLoader.js'),
     import('three/examples/jsm/libs/meshopt_decoder.module.js'),

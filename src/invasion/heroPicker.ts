@@ -48,8 +48,11 @@ export class HeroPicker {
     this.element.hidden = false;
     this.padWas = { across: 0, press: true, stop: true };
     this.look(this.over);
-    this.buttons[this.over].focus({ preventScroll: true });
+    this.focus();
   }
+
+  /** Puts the keys on whoever's being looked at (they can't be while the loading screen covers the cards). */
+  focus(): void { this.buttons[this.over].focus({ preventScroll: true }); }
 
   close(): void { this.element.hidden = true; }
 

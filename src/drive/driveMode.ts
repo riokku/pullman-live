@@ -252,8 +252,6 @@ export class DriveMode {
   /** What the weather has done to the road (set each frame): snow and rain make it slippery. */
   surface: Surface = DRY;
   private readonly lights = new Headlights();
-  /** Whether the headlight beam has been put in the scene yet (it then stays, dark, so materials don't rebuild). */
-  private beamAdded = false;
   /** How far the car's nose and tail reach from its middle (metres), for placing its lamps. */
   private ends = { front: 2.2, back: 2.2 };
   /** Where the car's lamps are, for their glow: the model's own, or at the stand-in's nose and tail. */
@@ -528,6 +526,9 @@ export class DriveMode {
     addEventListener('blur', () => this.releaseAll());
   }
 
+  /** The headlights' beam lights the whole scene, so every surface's shader is different with it there: see `main.ts`, which adds it early for a link straight into the game. Once it's there it stays, dark. */
+  addBeam(): void { this.scene.add(this.lights.beam, this.lights.beam.target); }
+
   /** Puts a car on the street nearest the middle of the view, facing along it. */
   start(): boolean {
     if (this.active) return true;
@@ -543,10 +544,7 @@ export class DriveMode {
     this.controls.enabled = false;
     this.controls.autoRotate = false;
     this.scene.add(this.mesh, this.wheelRig, this.markers.group, this.skids.mesh, this.scuffs.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.sparks.mesh, this.lights.lamps, this.streaks.mesh);
-    if (!this.beamAdded) {
-      this.scene.add(this.lights.beam, this.lights.beam.target);
-      this.beamAdded = true;
-    }
+    this.addBeam();
     this.usualFov = this.camera.fov;
     this.showModel(this.carInfo.kind);
     this.sound.useCar(this.carInfo.kind, this.carInfo.handling.topSpeed);

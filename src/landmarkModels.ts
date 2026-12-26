@@ -1,4 +1,3 @@
-// Loaded only once the map is showing (see main.ts), so the model loader never delays the first view.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -9,24 +8,31 @@ import { atlasUv, LAMP, PAINTED, paintAtlas, showPaintedSurfaces, stackBands } f
 import { SHEET_URL, SWATCH_BASE, swatchOf } from './paintedSheet';
 import type { Terrain } from './terrain';
 
+/** The landmarks' models as downloaded, in the order of `LANDMARKS`; null for one whose building isn't on the map. */
+export type LandmarkModels = (THREE.Group | null)[];
+
+/** Downloads the landmarks' models. Start it early: they can arrive while the rest of the town is built. */
+export function loadLandmarkModels(buildings: MapBuilding[]): Promise<LandmarkModels> {
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const replaced = landmarkBuildings(buildings);
+  return Promise.all(LANDMARKS.map(async (landmark, i) => (replaced[i] < 0 ? null : (await loader.loadAsync(landmark.model)).scene)));
+}
+
 /**
- * Loads the landmark models and adds them to the buildings mesh, standing in for the blocks
+ * Adds the landmark models to the buildings mesh, standing in for the blocks
  * `buildBuildings` left out. Joining them to that mesh keeps the town one draw call, and tapping
  * and highlighting a landmark work exactly as they do for any other building.
  */
-export async function addLandmarks(layer: BuildingLayer, buildings: MapBuilding[], terrain: Terrain): Promise<Map<number, number>> {
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+export async function addLandmarks(layer: BuildingLayer, buildings: MapBuilding[], terrain: Terrain, models: LandmarkModels): Promise<Map<number, number>> {
   const replaced = landmarkBuildings(buildings);
-  const parts = await Promise.all(LANDMARKS.map(async (landmark, i): Promise<LandmarkPart | null> => {
-    const index = replaced[i];
-    if (index < 0) return null;
-    const gltf = await loader.loadAsync(landmark.model);
-    const model = gltf.scene;
+  const parts = LANDMARKS.map((landmark, i): LandmarkPart | null => {
+    const index = replaced[i], model = models[i];
+    if (index < 0 || !model) return null;
     model.position.set(landmark.x, lowestGround(buildings[index].p, terrain), landmark.z);
     model.rotation.y = -THREE.MathUtils.degToRad(landmark.rotationDegrees);
     model.updateMatrixWorld(true);
     return { index, ...flattenModel(model) };
-  }));
+  });
   // All at once: each addition copies the whole town's buildings, so one copy instead of one per landmark.
   const placed = parts.filter((p): p is LandmarkPart & FlatModel => p !== null);
   const atlas = placePictures(placed);

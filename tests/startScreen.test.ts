@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { comeIn, patience } from '../src/comeIn';
 import { modeForLink, StartScreen, type Mode } from '../src/startScreen';
 
 describe('modeForLink', () => {
@@ -24,19 +25,20 @@ describe('StartScreen', () => {
   function page() {
     const classes = new Set<string>();
     const presses: Partial<Record<Mode, () => void>> = {};
-    const status = { hidden: false };
+    const status = { hidden: false, textContent: '' }, done: Record<string, string> = {};
     const buttons = (['map', 'drive'] as const).map((mode) => ({
       dataset: { mode }, focus: () => {}, addEventListener: (_: string, press: () => void) => { presses[mode] = press; },
     }));
     const root = {
-      classList: { add: (c: string) => classes.add(c), remove: (c: string) => classes.delete(c), contains: (c: string) => classes.has(c) },
+      style: { setProperty: (name: string, value: string) => { done[name] = value; } },
+      classList: { add: (c: string) => classes.add(c), remove: (...gone: string[]) => gone.forEach((c) => classes.delete(c)), contains: (c: string) => classes.has(c) },
       querySelector: (selector: string) => (selector === '#loading-text' ? status : buttons[0]),
       querySelectorAll: () => buttons,
     };
     const screen = new StartScreen(root as unknown as HTMLElement);
     const chosen: Mode[] = [];
     screen.onChoose = (mode) => chosen.push(mode);
-    return { screen, chosen, classes, presses, status };
+    return { screen, chosen, classes, presses, status, done };
   }
 
   it('ignores a press while the town loads, and does not act on it later', () => {
@@ -56,7 +58,28 @@ describe('StartScreen', () => {
     expect(status.hidden).toBe(true);
     presses.drive!();
     expect(chosen).toEqual(['drive']);
-    expect(screen.open).toBe(false);
+  });
+
+  it('covers the town while the game gets ready, and a second press does nothing', () => {
+    const { screen, chosen, classes, status } = page();
+    screen.ready();
+    screen.choose('drive');
+    screen.wait('Starting the car…');
+    expect(screen.open).toBe(true);
+    expect(classes.has('loaded')).toBe(false);
+    expect(status).toEqual({ hidden: false, textContent: 'Starting the car…' });
+    screen.choose('map');
+    expect(chosen).toEqual(['drive']);
+  });
+
+  it('shows how much is done, and carries on from there for a link that goes straight into a game', () => {
+    const { screen, classes, done } = page();
+    screen.say('Planting trees…', 0.3);
+    expect(done['--done']).toBe('0.3');
+    screen.ready(false);
+    expect(classes.has('loaded')).toBe(false);
+    screen.wait('Starting the car…');
+    expect(Number(done['--done'])).toBeGreaterThan(0.8);
   });
 
   it('comes back with both ways in still ready', () => {
@@ -67,5 +90,49 @@ describe('StartScreen', () => {
     expect(classes.has('loaded')).toBe(true);
     screen.choose('map');
     expect(chosen).toEqual(['drive', 'map']);
+  });
+});
+
+describe('comeIn', () => {
+  /** Writes down what the loading screen is told. */
+  const page = () => { const told: string[] = []; return { told, wait: (text: string) => { told.push(text); }, hide: () => { told.push('hide'); } }; };
+  beforeEach(() => { vi.stubGlobal('requestAnimationFrame', (then: () => void) => setTimeout(then, 0)); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('lifts the loading screen only once everything is there', async () => {
+    const screen = page();
+    let there = (_: boolean) => {};
+    const going = comeIn(screen, 'Starting the car…', () => new Promise((resolve) => { there = resolve; }), () => screen.told.push('uncovered'));
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(screen.told).toEqual(['Starting the car…']);
+    there(true);
+    await going;
+    expect(screen.told).toEqual(['Starting the car…', 'hide', 'uncovered']);
+  });
+
+  it('leaves things alone if there was no going in after all', async () => {
+    const screen = page();
+    await comeIn(screen, 'Starting the car…', () => Promise.resolve(false));
+    expect(screen.told).toEqual(['Starting the car…']);
+  });
+
+  it('shows only the last thing asked for', async () => {
+    const screen = page();
+    let there = (_: boolean) => {};
+    const first = comeIn(screen, 'Starting the car…', () => new Promise((resolve) => { there = resolve; }));
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    const second = comeIn(screen, 'Setting up Main Street…', () => Promise.resolve(true));
+    there(true);
+    await Promise.all([first, second]);
+    expect(screen.told).toEqual(['Starting the car…', 'Setting up Main Street…', 'hide']);
+  });
+});
+
+describe('patience', () => {
+  it('waits for what comes, but not for ever', async () => {
+    let came = false;
+    await patience(new Promise<void>((resolve) => setTimeout(() => { came = true; resolve(); }, 10)), 1000);
+    expect(came).toBe(true);
+    await patience(new Promise(() => {}), 10);
   });
 });
