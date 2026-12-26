@@ -11,12 +11,26 @@ export async function patience(coming: void | Promise<unknown>, longest = LONGES
   clearTimeout(timer);
 }
 
+/** Those waiting for their turn in the browser's queue. (One line for the whole visit, so it can't be tidied away with someone waiting.) */
+const inLine: (() => void)[] = [];
+let queue: MessageChannel | null = null;
+
+/** Calls `then` after everything already in the browser's queue. */
+function turn(then: () => void): void {
+  if (!queue) {
+    queue = new MessageChannel();
+    queue.port1.onmessage = () => inLine.shift()?.();
+  }
+  inLine.push(then);
+  queue.port2.postMessage(null);
+}
+
 /** The next time the screen is drawn; or, in a tab that's out of sight (where that never comes), shortly. */
 export function nextFrame(): Promise<void> {
   return new Promise((resolve) => {
     const timer = setTimeout(done, 100);
     // (And then its turn in the queue, so what's come in from the network and the helpers is dealt with first.)
-    function done(): void { clearTimeout(timer); const { port1, port2 } = new MessageChannel(); port1.onmessage = () => { port1.close(); resolve(); }; port2.postMessage(null); }
+    function done(): void { clearTimeout(timer); turn(resolve); }
     requestAnimationFrame(done);
   });
 }
