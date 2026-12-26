@@ -2,34 +2,36 @@ import * as THREE from 'three';
 import { versioned } from './modelVersions';
 import { setSamples } from './softCover';
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
-import { acceleratedRaycast, computeBoundsTree } from 'three-mesh-bvh';
+import { acceleratedRaycast } from 'three-mesh-bvh';
 import { toLocal } from './area';
-import { buildBuildings } from './buildings';
-import { loadJson, type MapData, type MapRoad, type TransitData } from './data';
+import { loadJson, type MapData, type TransitData } from './data';
 import { GroundPainter } from './ground';
-import { buildDriveways, type Driveway, drivewayPlaces, drivewayStretches, fromSurvey } from './driveways';
-import { buildYardGround, buildYardPlants, bushesOffPaving, doorTraced, joinRealWalks, plantsOffDriveways, REAL_YARDS, realDriveways, wallOrDoorAt, withRealPools, yardTraced } from './realYards';
+import { type Driveway, drivewayMesh, drivewayStretches, fromSurvey } from './driveways';
+import { bushesOffPaving, plantsOffDriveways, REAL_YARDS, realDriveways, wallOrDoorAt, withRealPools, yardGroundMesh, yardPlantMeshes } from './realYards';
 import { buildPlaygrounds, playgroundPieces, playgroundTest } from './playgrounds';
 import { buildSwimmingPools, poolTest, poolsOf, setPoolSeason } from './swimmingPools';
 import { buildFountains, fountainCircles, fountainsOf, setFountainSeason } from './fountains';
-import { buildFrontWalks, frontWalkPlaces, walkStretches } from './frontWalks';
+import { frontWalkMeshes, walkStretches } from './frontWalks';
 import { lineStretches } from './lines';
 import { buildRetainingWalls, clearOfWays, retainingWallRuns, wallCircles } from './retainingWalls';
-import { buildGarageDoors, garageCovers, garageDoorPlaces, type GarageDoor } from './garageDoors';
+import { buildGarageDoors, type GarageDoor } from './garageDoors';
 import { PALETTE } from './palette';
+import { measureAll } from './bounds';
 import { PlacePins } from './places';
 import { type MeasuredRoofs, useMeasuredRoofs } from './houseSurvey';
-import { buildRoads } from './roads';
+import { loadLandmarkFiles } from './landmarkFiles';
+import { HeadStart } from './ahead/headStart';
+import { unpack } from './ahead/packing';
+import { buildingsToCome, theirShape } from './ahead/buildingsToCome';
+import { roadMeshes } from './roads';
 import { roadTopsOf } from './drive/roadTops';
-import { buildTrails } from './trails';
+import { trailMesh } from './trails';
 import { buildOutdoorStairs } from './outdoorStairs';
 import { buildRailTracks } from './railTracks';
 import { buildSportsFields } from './sportsFields';
-import { buildWheatFields, paintWheat, setWheatSeason } from './wheatFields';
-import { buildLotCurbs } from './lotCurbs';
-import { buildParkingLots, type SpaceLine, spaceLines } from './parkingLots';
-import { SLANTED_ROWS } from './parkingSlants';
-import { forgetStreetStrips } from './ribbons';
+import { paintWheat, setWheatSeason, wheatFieldMesh } from './wheatFields';
+import { lotCurbMeshes } from './lotCurbs';
+import { parkingLotMeshes, type SpaceLine } from './parkingLots';
 import { bridgeSpans, buildBridgeLanterns, buildBridges, withRoadBridges } from './bridges';
 import { buildBridgePieces, lanternGlass, LANTERN_HEIGHT } from './bridgeKit';
 import { bushesOffBridges, hasBalustrade, WALK_KERB, walksOn } from './bridgeWalks';
@@ -82,8 +84,6 @@ import { buildStreetLightPoles, streetLightPlaces, trunksOf } from './streetLigh
 import { signalPoles, TrafficLights } from './trafficLights';
 import { buildGatesAndBollards, clearOfBarriers } from './gatesAndBollards';
 import { buildStopSigns, STOP_SIGN_RADIUS, stopSignSpots } from './stopSigns';
-import { lanesOnLots, walkOffLanes } from './lanesOnLots';
-import { lanePaving, lotLanes, lotMouths } from './lotLanes';
 import { plantCircleIslands } from './circleIslands';
 import { bushesOffStreets, treesOffStreets } from './streetTrunks';
 import { bulbPlaces, buildMiniIslands, miniRoundabouts } from './turningCircles';
@@ -108,14 +108,13 @@ import { setMirroredBank } from './waterPaint';
 import { clearOfCircles, HouseFlowers } from './houseFlowers';
 import { HouseTrimLayer } from './houseTrim';
 import { buildRailings } from './railings';
-import { drawInBlocks } from './buildingBlocks';
+import { blockMeshes } from './buildingBlocks';
 import { GroundBlocks } from './groundBlocks';
 import { TownTiles } from './townTiles';
 import { bushSpots, plantBushes, type BushData } from './bushes';
-import { buildCurbs, streetSides } from './curbs';
-import { buildCrossingIslands, CROSSING_ISLANDS, inPavedGap } from './crossingIslands';
-import { joinStreets } from './streetJoins';
-import { buildNeighbourhoodSidewalks, sidewalkLines } from './neighbourhoodSidewalks';
+import { curbMesh, streetSides } from './curbs';
+import { buildCrossingIslands, CROSSING_ISLANDS } from './crossingIslands';
+import { neighbourhoodSidewalkMesh } from './neighbourhoodSidewalks';
 import { buildWalls } from './walls';
 import { buildDogParksAndBenches, dogParkAndBenchCircles, dogRuns, inDogPark, parkBenchSpots } from './dogParksAndBenches';
 import { pullmanNow } from './transit/schedule';
@@ -127,7 +126,7 @@ import { fixBuildings } from './buildingFixes';
 import { fillSurveyedTags } from './buildingSurvey';
 import { buildCampusGrounds, campusCircles, campusGlobes, campusTrees, campusWalks, plantCampus } from './campusGrounds';
 import { buildCampusPaving, onCampusPaving, pathsOffPaving } from './campusPaving';
-import { addSiteFixes, buildSiteFixes, bushesOffSpaces, campusPlaces, dropFalseTrees, lawnPaint, markEvergreens, plantedIslands, siteAisles, siteCurbLines, SITE_FIXES, siteIslands, treesOffNewRoofs, treesOntoIslands } from './siteFixes';
+import { addSiteFixes, buildSiteFixes, bushesOffSpaces, campusPlaces, dropFalseTrees, lawnPaint, markEvergreens, plantedIslands, SITE_FIXES, siteIslands, treesOffNewRoofs, treesOntoIslands } from './siteFixes';
 import { buildBedGrass, plantLotBeds } from './lotBeds';
 import { buildParks, clearOfParks, fixParks, levelPonds, parkCircles, parkFloodlights, PARKS, realPieces, trunkClearOfParks } from './parks';
 import { busRouteFrom, onBusRoute } from './drive/busRun';
@@ -145,7 +144,6 @@ import type { FightMode } from './invasion/fightMode';
 import { modeForLink, StartScreen } from './startScreen';
 import { comeIn, nextFrame, patience } from './comeIn';
 
-THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
 /** Phones and tablets get a lighter scene so it stays smooth. */
@@ -158,6 +156,9 @@ THREE.DefaultLoadingManager.setURLModifier((url) => versioned(url));
 
 // The start screen: shown first (what is loading, then the two ways in), and again whenever someone leaves the map or the game.
 const startScreen = new StartScreen(document.getElementById('loading')!);
+
+// Helpers that work out the biggest shapes beside the page (decision 0271): they read their code while the map downloads.
+const ahead = new HeadStart();
 
 async function start(): Promise<void> {
   const canvas = document.getElementById('scene') as HTMLCanvasElement;
@@ -191,7 +192,7 @@ async function start(): Promise<void> {
   // Put the buildings that were measured right, before anything reads their outlines.
   fixBuildings(map.buildings);
   // What else has to be downloaded comes in while the town is built.
-  const landmarksComing = import('./landmarkModels').then(async (kit) => ({ kit, models: await kit.loadLandmarkModels(map.buildings) }));
+  const landmarksComing = loadLandmarkFiles(map.buildings);
   const treesComing = loadTreeModels();
   for (const coming of [landmarksComing, treesComing, loadPeople(), ...(location.hash === '#invasion' ? [import('./invasion/rig').then((rig) => rig.loadCast())] : [])]) coming.catch(() => { /* Dealt with where it's used. */ });
   // Fill in what the unlabelled buildings really are, before anything reads their tags.
@@ -200,17 +201,37 @@ async function start(): Promise<void> {
   fixParks(map);
   // The paved forecourts and lots round the shops that the map leaves out, traced by hand.
   addSiteFixes(map);
+  const sides = streetSides(map);
+  // The round bulbs at the ends of the dead-end streets OpenStreetMap marks with a turning circle.
+  const bulbs = bulbPlaces(map, sides);
+  // The driveways traced from photos: the survey's trees and bushes stand beside them.
+  const tracedDriveways = realDriveways(REAL_YARDS, map.buildings, map.roads, bulbs);
+  // Build the streets' embankments back up at each end of every bridge, before anything is placed on the ground.
+  levelBridgeApproaches(map.roads, terrain);
+  levelPonds(map, terrain);
+
+  // Where things stand downtown. The street trees are young, too new for the survey.
+  const groundAt = (x: number, z: number) => terrain.heightAt(x, z);
+  const streetTrees = streetTreePlaces(map.roads);
+  const lampSpots = lampPlaces(map.roads, streetTrees);
+  const benchSpots = benchPlaces(sidewalkStretches(map.roads, map.buildings), streetTrees, lampSpots);
+  // Black hoop bike racks beside every other bench, most with a bike locked to them.
+  // And the rows of hoops OpenStreetMap maps across town, mostly on campus.
+  const hoopSpots = [...hoopPlaces(benchSpots, map.buildings, streetTrees, lampSpots), ...mappedHoops(map)];
+  const binSpots = binPlaces(lampSpots, [...streetTrees, ...benchSpots]);
+  const bulbOutSpots = [...bulbOutPlaces(map.roads, map.buildings), ...plantingStripPlaces(map.roads)];
+
+  // The helpers can start on the map: it's all put right.
+  await ahead.start();
+  ahead.begin({ terrain: terrain.numbers, map, sides, bulbs, tracedDriveways, streetTrees, houseRoofs, bulbOuts: bulbOutSpots, transit: { routes: transit.routes, trips: transit.trips, shapes: transit.shapes } });
+  void landmarksComing.catch((err: unknown) => { console.error('Landmarks could not load', err); return null; }).then((files) => ahead.pass('files', files, ['approaches']));
+
   // The surveyed trees that would stand among the parked cars go onto the planted island beside them.
   dropFalseTrees(treeData.trees);
   markEvergreens(treeData.trees);
   treesOntoIslands(treeData.trees, map);
   treesOffNewRoofs(treeData.trees);
   treesOffNewRoofs(bushData.bushes);
-  const sides = streetSides(map);
-  // The round bulbs at the ends of the dead-end streets OpenStreetMap marks with a turning circle.
-  const bulbs = bulbPlaces(map, sides);
-  // The driveways traced from photos: the survey's trees and bushes stand beside them.
-  const tracedDriveways = realDriveways(REAL_YARDS, map.buildings, map.roads, bulbs);
   const wallOrDoor = wallOrDoorAt(map.buildings, REAL_YARDS, map.roads);
   plantCircleIslands(treeData.trees, bushData.bushes);
   treesOffStreets(treeData.trees, map, sides, bulbs, plantedIslands());
@@ -226,9 +247,8 @@ async function start(): Promise<void> {
   // Low shrubs and clumps of grass in the lots' bark beds, where the photos show them.
   const bedGrass = plantLotBeds(SITE_FIXES, bushData, treeData.trees);
 
-  // Build the streets' embankments back up at each end of every bridge, before anything is placed on the ground.
-  levelBridgeApproaches(map.roads, terrain);
-  levelPonds(map, terrain);
+  const posts = [...trunksOf(treeData.trees), ...streetTrees, ...lampSpots, ...benchSpots, ...hoopSpots, ...binSpots];
+  ahead.pass('plants', { trees: treeData.trees, bushes: bushData.bushes, posts }, ['approaches', 'ground']);
 
   startScreen.say('Laying out streets and parks…', 0.1);
   await nextFrame();
@@ -238,9 +258,7 @@ async function start(): Promise<void> {
   startScreen.say('Planting trees…', 0.12);
   await nextFrame();
   const setting = treeSetting(map, terrain);
-  const groundAt = (x: number, z: number) => terrain.heightAt(x, z);
-  // Downtown's young street trees, too new for the survey, planted with the rest: maples, in their grates.
-  const streetTrees = streetTreePlaces(map.roads);
+  // Downtown's young street trees are planted with the rest: maples, in their grates.
   const planted = new Set(streetTreeSpots(streetTrees, groundAt));
   const surveyed = treeSpots(treeData, groundAt).filter((t) => trunkClearOfParks(t.x, t.z));
   const onPlantedIsland = plantedIslands();
@@ -249,22 +267,16 @@ async function start(): Promise<void> {
   const forest = plantTrees([...surveyed, ...planted], (t) => (planted.has(t) ? 'maple' : treeKind(t, setting, t.shade)), ground, QUALITY.trees, alwaysKept);
   scene.add(forest.group, buildTreeGrates(streetTrees, groundAt));
   // Downtown's lamp posts, with their banners and hanging baskets, between the street trees.
-  const lampSpots = lampPlaces(map.roads, streetTrees);
   const lamps = buildLampPosts(lampSpots, groundAt);
   scene.add(lamps.group);
   // Downtown's dark benches, their backs to the shopfronts, facing the street.
-  const benchSpots = benchPlaces(sidewalkStretches(map.roads, map.buildings), streetTrees, lampSpots);
   const benches = buildBenches(benchSpots, groundAt);
   benches.castShadow = benches.receiveShadow = QUALITY.sunShadows;
   scene.add(benches);
-  // Black hoop bike racks beside every other bench, most with a bike locked to them.
-  // And the rows of hoops OpenStreetMap maps across town, mostly on campus.
-  const hoopSpots = [...hoopPlaces(benchSpots, map.buildings, streetTrees, lampSpots), ...mappedHoops(map)];
   const bikeRacks = buildBikeRacks(hoopSpots, groundAt);
   bikeRacks.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
   scene.add(bikeRacks);
   // Tall black litter bins beside every other lamp post.
-  const binSpots = binPlaces(lampSpots, [...streetTrees, ...benchSpots]);
   const litterBins = buildLitterBins(binSpots, groundAt);
   litterBins.castShadow = litterBins.receiveShadow = QUALITY.sunShadows;
   scene.add(litterBins);
@@ -289,7 +301,6 @@ async function start(): Promise<void> {
   lay(sideWalks);
   // The bulb-outs at downtown Main's corners: brick, a planting bed, and stripes on the street beside them.
   // With them, east of Pine, the long planted strip out in the north parking lane.
-  const bulbOutSpots = [...bulbOutPlaces(map.roads, map.buildings), ...plantingStripPlaces(map.roads)];
   const bulbOuts = buildBulbOuts(bulbOutSpots, groundAt, renderer.capabilities.getMaxAnisotropy());
   bulbOuts.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; o.castShadow = QUALITY.sunShadows && o.name === 'bulb-out-beds'; });
   lay(bulbOuts);
@@ -306,7 +317,7 @@ async function start(): Promise<void> {
   highStreetPlaza.receiveShadow = QUALITY.sunShadows;
   lay(highStreetPlaza);
   // The street corners' curves, kept off the buildings, trees and everything standing downtown.
-  const { corners } = townCorners(map, sides, bulbs, bulbOutSpots, [...trunksOf(treeData.trees), ...streetTrees, ...lampSpots, ...benchSpots, ...hoopSpots, ...binSpots]);
+  const { corners } = townCorners(map, sides, bulbs, bulbOutSpots, posts);
   // The bus stop signs that stand in the street, or right on its edge, go back behind the curb.
   stopsBehindCurbs(transit, map.roads, corners);
   /** Something beside a street, stepped back behind the curb where it would stand on a rounded corner. */
@@ -338,15 +349,16 @@ async function start(): Promise<void> {
   const postBoxes = postBoxSpots(map).map(behindCorner);
   const art = artSpots(map);
   const artRings = artCircles(art);
-  const clearOfArt = (x: number, z: number, r: number) => artRings.every((c) => Math.hypot(x - c.x, z - c.z) > c.r + r);
+  const clearOfArt = (x: number, z: number, r: number) => artRings.every((c) => Math.abs(x - c.x) > c.r + r || Math.hypot(x - c.x, z - c.z) > c.r + r);
   const stopSigns = stopSignSpots(map).map(behindCorner);
   const clearOfHydrantsAndBoxes = clearOfStreetThings([...hydrants, ...postBoxes, ...stopSigns, ...hoopSpots]);
   // The gates, bollards and barriers OpenStreetMap marks on roads and paths, across the way they're on.
   const gates = buildGatesAndBollards(map, groundAt);
   const clearOfGates = clearOfBarriers(gates.circles);
   const clearOfParkThings = clearOfParks();
+  const parkSpots = [...fountainSpots, ...picnicSpots, ...dogParkAndBenchSpots];
   const bushes = plantBushes(bushSpots(bushData, (x, z) => terrain.heightAt(x, z))
-    .filter((b) => !corners.at(b.x, b.z, b.radius * 0.7) && !inPlayground(b.x, b.z) && !onPoolDeck(b.x, b.z, b.radius) && clearOfHydrantsAndBoxes(b.x, b.z, b.radius) && clearOfGates(b.x, b.z, b.radius) && clearOfParkThings(b.x, b.z, b.radius) && !inDogPark(b.x, b.z, map.dogParks ?? []) && [...fountainSpots, ...picnicSpots, ...dogParkAndBenchSpots].every((f) => Math.hypot(f.x - b.x, f.z - b.z) > f.r + b.radius + 0.3) && clearOfArt(b.x, b.z, b.radius)), ground, QUALITY.bushes, QUALITY.foliage);
+    .filter((b) => !corners.at(b.x, b.z, b.radius * 0.7) && !inPlayground(b.x, b.z) && !onPoolDeck(b.x, b.z, b.radius) && clearOfHydrantsAndBoxes(b.x, b.z, b.radius) && clearOfGates(b.x, b.z, b.radius) && clearOfParkThings(b.x, b.z, b.radius) && !inDogPark(b.x, b.z, map.dogParks ?? []) && parkSpots.every((f) => Math.abs(f.x - b.x) > f.r + b.radius + 0.3 || Math.hypot(f.x - b.x, f.z - b.z) > f.r + b.radius + 0.3) && clearOfArt(b.x, b.z, b.radius)), ground, QUALITY.bushes, QUALITY.foliage);
   // The willow brush by the water gets its leaves near the camera along with the bushes.
   bushes.foliage.cover(water.brush.crowns, water.brushSprays.shape, water.brushSprays.material, true);
   scene.add(bushes.group, bushes.foliage.group);
@@ -382,14 +394,9 @@ async function start(): Promise<void> {
 
   startScreen.say('Raising buildings…', 0.3);
   await nextFrame();
-  // The streets as they're drawn: joined up where one stretch meets the next at an angle.
-  // (The lanes and driveways on the lots traced between houses are laid as part of them, further down.)
-  const onLots = lotLanes(REAL_YARDS, map.roads, tracedDriveways);
-  const joined = joinStreets(map.roads);
-  const drawn = joined.map((road, i): MapRoad => (onLots.roads.has(map.roads[i]) ? { ...road, k: 'path' } : road));
-  // The lanes across the shops' and campus's lots are laid as part of the lots, too.
-  const lotAisles = lanesOnLots(drawn, map.areas);
-  const roads = buildRoads({ ...map, roads: drawn }, terrain, bulbs, corners, SITE_FIXES.flatMap((f) => f.concreteDrives ?? []), lotAisles);
+  // The streets, and the curbs and sidewalks along them.
+  const laid = await ahead.get('streets');
+  const roads = roadMeshes({ asphalt: unpack(laid.asphalt), markings: unpack(laid.markings) });
   roads.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
   lay(roads);
   // The mini roundabouts' little raised islands.
@@ -405,14 +412,13 @@ async function start(): Promise<void> {
   crossingIslands.traverse((o) => { o.castShadow = o.receiveShadow = QUALITY.sunShadows; });
   lay(crossingIslands);
   // Curbs where streets have sidewalks, and the walls, fences and hedges on the map.
-  const curbs = buildCurbs({ roads: drawn }, terrain, sides, bulbs, inPavedGap, { corners, streetTop });
+  const curbs = curbMesh(unpack(laid.curbs));
   const walls = buildWalls({ barriers: [...(map.barriers ?? []), ...runs.map((run) => run.fence)] }, terrain);
-  forgetStreetStrips();
   curbs.receiveShadow = QUALITY.sunShadows;
   walls.traverse((o) => { o.castShadow = o.receiveShadow = QUALITY.sunShadows && o.name !== 'fence-mesh'; });
   scene.add(curbs, walls);
   // The sidewalks around town, as concrete slabs behind the curbs and along the mapped sidewalk paths.
-  const townSidewalks = buildNeighbourhoodSidewalks(sidewalkLines(drawn, sides, bulbs, corners).flatMap(({ p, w }) => walkOffLanes(p, lotAisles.covers).map((piece) => ({ p: piece, w }))), terrain, renderer.capabilities.getMaxAnisotropy());
+  const townSidewalks = neighbourhoodSidewalkMesh(unpack(laid.sidewalks), renderer.capabilities.getMaxAnisotropy());
   townSidewalks.receiveShadow = QUALITY.sunShadows;
   lay(townSidewalks);
   // The storybook bridge parts (see `bridgeKit.ts`) laid along every bridge.
@@ -421,7 +427,9 @@ async function start(): Promise<void> {
   bridgeMesh.castShadow = bridgeMesh.receiveShadow = QUALITY.sunShadows;
   const lanterns = buildBridgeLanterns(bridges, lanternGlass(), LANTERN_HEIGHT);
   scene.add(bridgeMesh, lanterns.mesh);
-  const buildings = buildBuildings(map.buildings, terrain, map.roads, map.places, tracedDriveways);
+  // The buildings: what the rest of the town needs to know of them first, and their shapes when they come.
+  const homes = await ahead.get('homes');
+  const buildings = buildingsToCome(homes);
   scene.add(buildings.mesh);
 
   // Real day and night: the sun follows Pullman's clock, and windows and street lights glow after dark.
@@ -543,23 +551,20 @@ async function start(): Promise<void> {
       const asphalt = roads.getObjectByName('asphalt');
       if (asphalt instanceof THREE.Mesh) buses.rideOn(roadTopsOf(asphalt.geometry));
     },
-    () => {
+    async () => {
       // The wheat fields, with their strips following the hillsides.
-      const wheat = buildWheatFields(map, terrain, (watcher) => seasons.watch(watcher));
+      const wheat = wheatFieldMesh(unpack(await ahead.get('wheat')), (watcher) => seasons.watch(watcher));
       wheat.receiveShadow = QUALITY.sunShadows;
       scene.add(wheat);
       groundBlocks.add(wheat);
     },
-    () => {
+    async () => {
       // The paths and trails, laid as crisp strips of asphalt, concrete, gravel or dirt.
-      // (Not over the campus's own paving, which is laid in its true shapes below.)
-      const paths = { ...map, roads: pathsOffPaving(map.roads, onCampusPaving(campusWalks(campus))) };
-      const beside = paths.roads.flatMap((road) => (road.k === 'path' && !road.b && !road.st ? walkOffLanes(road.p, lotAisles.covers, road.w / 2).map((p) => ({ ...road, p })) : [road]));
-      const trails = buildTrails({ roads: beside }, terrain, renderer.capabilities.getMaxAnisotropy());
+      const trails = trailMesh(unpack(await ahead.get('trails')), renderer.capabilities.getMaxAnisotropy());
       trails.receiveShadow = QUALITY.sunShadows;
       lay(trails);
       // The outdoor steps, built as concrete stairs stepping up the ground, with handrails where mapped.
-      const stairs = buildOutdoorStairs(paths, (x, z) => terrain.heightAt(x, z));
+      const stairs = buildOutdoorStairs({ ...map, roads: pathsOffPaving(map.roads, onCampusPaving(campusWalks(campus))) }, (x, z) => terrain.heightAt(x, z));
       stairs.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
       lay(stairs);
     },
@@ -584,11 +589,12 @@ async function start(): Promise<void> {
       fields.receiveShadow = QUALITY.sunShadows;
       lay(fields);
     },
-    () => {
+    async () => {
       // The parking lots, with white lines for the spaces along their aisles.
-      paintedSpaces = spaceLines(map, siteAisles(), siteIslands(), SLANTED_ROWS);
-      const lots = buildParkingLots(map, terrain, renderer.capabilities.getMaxAnisotropy(), paintedSpaces, lotAisles.paving);
-      lots.add(buildLotCurbs(map, terrain, siteCurbLines()));
+      const shapes = await ahead.get('lots');
+      paintedSpaces = shapes.spaces;
+      const lots = parkingLotMeshes({ lots: unpack(shapes.lots), lines: unpack(shapes.lines) }, renderer.capabilities.getMaxAnisotropy());
+      lots.add(lotCurbMeshes(shapes.curbs.map(unpack)));
       lots.traverse((o) => { o.receiveShadow = QUALITY.sunShadows; });
       lay(lots);
       // The curbed islands in the shops' lots and the curbs along their edges, traced by hand.
@@ -599,21 +605,21 @@ async function start(): Promise<void> {
       scene.add(clumps.group);
       seasons.watch(clumps.setSeason);
     },
-    () => {
-      // The driveways and yards traced from photos, and beside each other storybook house a driveway kept off the trees and bushes the survey found.
-      const places = [...tracedDriveways, ...drivewayPlaces(map.buildings, map.roads, [...fromSurvey(treeData.trees), ...streetTrees], fromSurvey(bushData.bushes), sides, { ways: tracedDriveways, traced: yardTraced(REAL_YARDS) })];
-      drivewaySpots = places;
-      const yardGround = buildYardGround(terrain, REAL_YARDS, [...lanePaving(onLots), ...lotMouths(REAL_YARDS, map.roads, bulbs)]);
+    async () => {
+      // The driveways and yards traced from photos, and a driveway beside each other storybook house.
+      const [yards, approaches] = await Promise.all([ahead.get('yards'), ahead.get('approaches')]);
+      drivewaySpots = [...tracedDriveways, ...approaches.driveways];
+      const yardGround = yardGroundMesh(unpack(yards.ground));
       yardGround.receiveShadow = QUALITY.sunShadows;
       lay(yardGround);
-      const yardPlants = buildYardPlants(groundAt);
+      const yardPlants = yardPlantMeshes(yards.plants.map(unpack));
       yardPlants.traverse((o) => { o.castShadow = o.receiveShadow = QUALITY.sunShadows; });
       scene.add(yardPlants);
-      const driveways = buildDriveways(places.filter((d) => !onLots.driveways.has(d)), terrain, renderer.capabilities.getMaxAnisotropy());
+      const driveways = drivewayMesh(unpack(approaches.drivewayShape), renderer.capabilities.getMaxAnisotropy());
       driveways.receiveShadow = QUALITY.sunShadows;
       lay(driveways);
       // A garage door where a driveway runs straight up to a wide front wall.
-      garages = garageDoorPlaces(places, buildings.frontDoors, groundAt);
+      garages = homes.garages;
       const garageDoors = buildGarageDoors(garages);
       houseTrim.makeRoomFor(garages);
       garageDoors.receiveShadow = QUALITY.sunShadows;
@@ -688,16 +694,11 @@ async function start(): Promise<void> {
       scene.add(birds.mesh);
       if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { birds });
     },
-    () => {
+    async () => {
       // A front step at each storybook house's door, and a walk from it out to the street where there's a clear run,
-      // or to the driveway where it meets one (placed first, then built).
-      const surveyTrees = Array.from({ length: Math.floor(treeData.trees.length / 5) }, (_, i) => ({ x: treeData.trees[i * 5], z: treeData.trees[i * 5 + 1] }));
-      const surveyBushes = Array.from({ length: Math.floor(bushData.bushes.length / 5) }, (_, i) => ({ x: bushData.bushes[i * 5], z: bushData.bushes[i * 5 + 1], radius: bushData.bushes[i * 5 + 3] }));
-      const traced = doorTraced(REAL_YARDS, map.buildings);
-      const doors = buildings.frontDoors.filter((d) => !garages.some((g) => garageCovers(g, d)));
-      const ruled = frontWalkPlaces(doors, map.buildings, map.roads, [...surveyTrees, ...streetTrees], surveyBushes, drivewaySpots, traced);
-      const { walks, others } = joinRealWalks(ruled, REAL_YARDS, map.roads, bulbs, traced, groundAt);
-      pieces.unshift(() => lay(buildFrontWalks(walks, terrain, renderer.capabilities.getMaxAnisotropy(), others)));
+      // or to the driveway where it meets one.
+      const { walks, others, walkShapes } = await ahead.get('approaches');
+      pieces.unshift(() => lay(frontWalkMeshes({ walks: unpack(walkShapes.walks), steps: walkShapes.steps.map(unpack), railings: walkShapes.railings }, renderer.capabilities.getMaxAnisotropy())));
       // Low stone retaining walls behind the sidewalks where the ground rises steeply, broken for the driveways and front walks.
       const clear = clearOfWays([
         ...drivewaySpots.flatMap(drivewayStretches),
@@ -729,7 +730,7 @@ async function start(): Promise<void> {
   scene.add(places.mesh);
 
   // Buses and their route lines go over the road bridges on the deck.
-  const buses = new BusLayer(transit, withRoadBridges(terrain, bridges));
+  const buses = new BusLayer(transit, withRoadBridges(terrain, bridges), (await ahead.get('routes')).map(({ route, shape }) => ({ route, geometry: unpack(shape) })));
   scene.add(buses.group);
 
   // Start looking over downtown toward the WSU campus.
@@ -1277,19 +1278,20 @@ async function start(): Promise<void> {
     treesShaped.then(() => lampLight.shineOn(forest.group)),
     busesPainted,
     buildStreetNames(map, terrain).then((names) => { streetNames = names; scene.add(names); }).catch((err: unknown) => console.error('The street names could not be painted', err)),
-    landmarksComing
-      .then(({ kit, models }) => kit.addLandmarks(buildings, map.buildings, terrain, models))
-      .then((roofs) => { landmarkRoofs = roofs; holidays?.lightLandmarks(roofs, buildings.mesh); })
-      .catch((err: unknown) => {
-        console.error('Landmarks could not load', err);
-        // Makes tapping buildings quick (the landmarks do it for themselves).
-        buildings.mesh.geometry.computeBoundsTree();
-      })
-      .then(() => {
-        places.standOnRoofs(buildings.mesh);
-        // The buildings' shapes are settled now: from here on, draw only the blocks of them in view.
-        scene.add(drawInBlocks(buildings));
-      }),
+    ahead.get('buildings').then(async (result) => {
+      // The buildings' shapes at last, the landmarks among them, already sorted into blocks: only those in view are drawn.
+      theirShape(buildings, result);
+      places.standOnRoofs(buildings.mesh);
+      const { landmarks, blocks } = result;
+      if (landmarks) {
+        const { finishLandmarks } = await import('./landmarkModels');
+        await finishLandmarks(buildings.mesh.material as THREE.Material, landmarks).catch((err: unknown) => console.error('The buildings could not be painted', err));
+        landmarkRoofs = landmarks.roofs;
+        holidays?.lightLandmarks(landmarks.roofs, buildings.mesh);
+      }
+      scene.add(blockMeshes(buildings.mesh, blocks));
+      ahead.finish();
+    }),
   ]).then(() => { allHere = true; });
 
   // The graphics card can be getting on with what's there so far, meanwhile.
@@ -1332,6 +1334,7 @@ async function start(): Promise<void> {
   });
   /** Gets the graphics card ready for what's in the scene (off the main thread on most browsers), then draws it a few times: the first times are the slow ones. */
   const warmUp = async () => {
+    measureAll(scene);
     // (Not for ever: if the graphics card gives up part way, it never says it's done.)
     await patience(renderer.compileAsync(scene, camera).catch(() => undefined));
     for (let i = 0; i < WARM_FRAMES; i++) { frame(); await nextFrame(); }

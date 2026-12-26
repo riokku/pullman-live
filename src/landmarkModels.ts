@@ -4,18 +4,51 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { footprint, type BuildingLayer } from './buildings';
 import type { MapBuilding } from './data';
 import { landmarkBuildings, LANDMARKS } from './landmarks';
-import { atlasUv, LAMP, PAINTED, paintAtlas, showPaintedSurfaces, stackBands } from './paintedAtlas';
+import { type AtlasBand, atlasUv, LAMP, PAINTED, paintAtlas, showPaintedSurfaces, stackBands } from './paintedAtlas';
 import { SHEET_URL, SWATCH_BASE, swatchOf } from './paintedSheet';
 import type { Terrain } from './terrain';
 
-/** The landmarks' models as downloaded, in the order of `LANDMARKS`; null for one whose building isn't on the map. */
-export type LandmarkModels = (THREE.Group | null)[];
+/** The landmarks' model files, in the order of `LANDMARKS`; null for one whose building isn't on the map. */
+export type LandmarkFiles = (ArrayBuffer | null)[];
 
-/** Downloads the landmarks' models. Start it early: they can arrive while the rest of the town is built. */
-export function loadLandmarkModels(buildings: MapBuilding[]): Promise<LandmarkModels> {
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const replaced = landmarkBuildings(buildings);
-  return Promise.all(LANDMARKS.map(async (landmark, i) => (replaced[i] < 0 ? null : (await loader.loadAsync(landmark.model)).scene)));
+/** The landmarks' models, placed on the map and ready to join the buildings. */
+export interface PlacedLandmarks {
+  parts: (Required<LandmarkPart> & { painted: Float32Array })[];
+  /** Where each one's roof edge is, by building, for the December string lights. */
+  roofs: Map<number, number>;
+  /** The painted landmarks' pictures and their places in the atlas. */
+  pictures: { pictures: CanvasImageSource[]; height: number; bands: AtlasBand[] } | null;
+}
+
+/** What the buildings need to be drawn with, once the landmarks are in. */
+export interface LandmarkFinish extends Omit<PlacedLandmarks, 'parts'> {
+  /** Whether anything's painted with the shared sheet, or at all. */
+  usesSheet: boolean;
+  painted: boolean;
+}
+
+/** Reads the landmarks' models and places them on the map. Like `joinLandmarks`, it draws nothing, so a helper can do it (see `ahead/`). */
+export async function placeLandmarks(buildings: MapBuilding[], terrain: Terrain, files: LandmarkFiles): Promise<PlacedLandmarks> {
+  const replaced = landmarkBuildings(buildings), loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const models = await Promise.all(files.map(async (file) => (file ? (await loader.parseAsync(file, '')).scene : null)));
+  const placed = LANDMARKS.flatMap((landmark, i) => {
+    const index = replaced[i], model = models[i];
+    if (index < 0 || !model) return [];
+    model.position.set(landmark.x, lowestGround(buildings[index].p, terrain), landmark.z);
+    model.rotation.y = -THREE.MathUtils.degToRad(landmark.rotationDegrees);
+    model.updateMatrixWorld(true);
+    return [{ index, ...flattenModel(model) }];
+  });
+  const pictures = placePictures(placed), roofs = new Map<number, number>();
+  for (const part of placed) {
+    const roof = roofEdge(part.positions, footprint(buildings[part.index].p));
+    if (roof !== null) roofs.set(part.index, roof);
+  }
+  const parts = placed.map((p) => ({
+    index: p.index, positions: new Float32Array(p.positions), colours: new Float32Array(p.colours),
+    windowless: new Float32Array(p.windowless), painted: new Float32Array(p.painted), paintedUv: new Float32Array(p.paintedUv),
+  }));
+  return { parts, roofs, pictures };
 }
 
 /**
@@ -23,33 +56,19 @@ export function loadLandmarkModels(buildings: MapBuilding[]): Promise<LandmarkMo
  * `buildBuildings` left out. Joining them to that mesh keeps the town one draw call, and tapping
  * and highlighting a landmark work exactly as they do for any other building.
  */
-export async function addLandmarks(layer: BuildingLayer, buildings: MapBuilding[], terrain: Terrain, models: LandmarkModels): Promise<Map<number, number>> {
-  const replaced = landmarkBuildings(buildings);
-  const parts = LANDMARKS.map((landmark, i): LandmarkPart | null => {
-    const index = replaced[i], model = models[i];
-    if (index < 0 || !model) return null;
-    model.position.set(landmark.x, lowestGround(buildings[index].p, terrain), landmark.z);
-    model.rotation.y = -THREE.MathUtils.degToRad(landmark.rotationDegrees);
-    model.updateMatrixWorld(true);
-    return { index, ...flattenModel(model) };
-  });
-  // All at once: each addition copies the whole town's buildings, so one copy instead of one per landmark.
-  const placed = parts.filter((p): p is LandmarkPart & FlatModel => p !== null);
-  const atlas = placePictures(placed);
+export function joinLandmarks(layer: BuildingLayer, { parts, roofs, pictures }: PlacedLandmarks): LandmarkFinish {
   // The storybook houses (houseKit.ts) are painted with the sheet too.
-  const sheet = layer.usesSheet || placed.some((part) => part.painted.some((mark) => mark >= SWATCH_BASE)) ? await loadSheet() : null;
-  appendTriangles(layer, placed);
-  if (atlas || sheet || placed.some((part) => part.painted.includes(LAMP))) {
-    showPaintedSurfaces(layer.mesh.material as THREE.Material, atlas ?? new THREE.Texture(), sheet ?? new THREE.Texture());
-  }
-  layer.mesh.geometry.computeBoundsTree();
-  // Where each model's roof edge is, for the December string lights.
-  const roofs = new Map<number, number>();
-  for (const part of placed) {
-    const roof = roofEdge(part.positions, footprint(buildings[part.index].p));
-    if (roof !== null) roofs.set(part.index, roof);
-  }
-  return roofs;
+  const usesSheet = layer.usesSheet || parts.some((part) => part.painted.some((mark) => mark >= SWATCH_BASE));
+  // All at once: each addition copies the whole town's buildings, so one copy instead of one per landmark.
+  appendTriangles(layer, parts);
+  return { roofs, pictures, usesSheet, painted: pictures !== null || usesSheet || parts.some((part) => part.painted.includes(LAMP)) };
+}
+
+/** Puts the painted landmarks' pictures and the shared sheet on the buildings. */
+export async function finishLandmarks(material: THREE.Material, { pictures, usesSheet, painted }: LandmarkFinish): Promise<void> {
+  if (!painted) return;
+  const sheet = usesSheet ? await loadSheet() : new THREE.Texture();
+  showPaintedSurfaces(material, pictures ? paintAtlas(pictures.pictures, pictures.height, pictures.bands) : new THREE.Texture(), sheet);
 }
 
 /** The shared painted sheet (paintedSheet.ts). Its tiles are brightness, not colour, so it is read as plain numbers. */
@@ -139,10 +158,10 @@ interface FlatModel {
 }
 
 /**
- * Copies the hand-painted landmarks' pictures into one shared atlas (a picture used by several
+ * Finds the hand-painted landmarks' pictures places in one shared atlas (a picture used by several
  * models only once), and moves each model's picture positions into its band. Null if none is painted.
  */
-function placePictures(models: FlatModel[]): THREE.Texture | null {
+function placePictures(models: FlatModel[]): LandmarkFinish['pictures'] {
   const pictures = [...new Set(models.map((m) => m.picture).filter((p): p is CanvasImageSource => p !== null))];
   if (pictures.length === 0) return null;
   const { height, bands } = stackBands(pictures.map(pictureSize));
@@ -153,7 +172,7 @@ function placePictures(models: FlatModel[]): THREE.Texture | null {
       [model.paintedUv[i], model.paintedUv[i + 1]] = atlasUv(model.paintedUv[i], model.paintedUv[i + 1], band);
     }
   }
-  return paintAtlas(pictures, height, bands);
+  return { pictures, height, bands };
 }
 
 function pictureSize(picture: CanvasImageSource): { width: number; height: number } {

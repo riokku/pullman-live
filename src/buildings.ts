@@ -45,13 +45,20 @@ export interface HouseDoor extends FrontDoor {
 
 const UP = new THREE.Vector3(0, 1, 0);
 
+export function buildingMaterial(): THREE.Material {
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  paintedFinish(material);
+  return material;
+}
+
 /**
  * Extrudes every building footprint into a simple block sitting on the hills.
  * Small houses get pitched (gable) roofs, and the houses in the storybook
  * neighbourhoods are built as storybook houses (see houseKit.ts). All buildings
  * share one mesh; once the landmarks are in, it's drawn a block at a time (see buildingBlocks.ts).
+ * `share` is which of them to build, where helpers do some each (see `joinShares`).
  */
-export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads: readonly MapRoad[] = [], places: readonly MapPlace[] = [], driveways: readonly Driveway[] = []): BuildingLayer {
+export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads: readonly MapRoad[] = [], places: readonly MapPlace[] = [], driveways: readonly Driveway[] = [], share = { from: 0, to: buildings.length }): BuildingLayer {
   const pins = placesInside(buildings, places);
   const shops = new Set(pins.keys());
   const addressStreet = addressFinder(roads);
@@ -104,8 +111,8 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
     ranges.push({ start: startTriangle, count: owners.length - startTriangle });
   };
 
-  buildings.forEach((building, index) => {
-    owner = index;
+  buildings.slice(share.from, share.to).forEach((building, i) => {
+    const index = owner = share.from + i;
     const startTriangle = owners.length;
     const ring = footprint(building.p);
     // Landmarks get their hand-made model later (see landmarkModels.ts) instead of a block.
@@ -240,11 +247,31 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
   geometry.setAttribute('painted', new THREE.Float32BufferAttribute(painted, 1));
   geometry.setAttribute('paintedUv', new THREE.Float32BufferAttribute(paintedUv, 2));
   geometry.computeVertexNormals();
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  paintedFinish(material);
-  const mesh = new THREE.Mesh(geometry, material);
+  const mesh = new THREE.Mesh(geometry, buildingMaterial());
   mesh.name = 'buildings';
   return { mesh, triangleOwner: new Uint32Array(owners), ranges, usesSheet: painted.some((mark) => mark > 0), frontDoors, chimneys, trims, railings };
+}
+
+/** Puts one share of the buildings after another: the same as building them all at once. */
+export function joinShares(first: BuildingLayer, next: Omit<BuildingLayer, 'mesh'> & { geometry: THREE.BufferGeometry }): BuildingLayer {
+  const one = first.mesh.geometry, both = new THREE.BufferGeometry(), before = first.triangleOwner.length;
+  for (const [name, { array, itemSize }] of Object.entries(one.attributes)) {
+    const all = new Float32Array(array.length + next.geometry.getAttribute(name).array.length);
+    all.set(array);
+    all.set(next.geometry.getAttribute(name).array, array.length);
+    both.setAttribute(name, new THREE.BufferAttribute(all, itemSize));
+  }
+  first.mesh.geometry = both;
+  const triangleOwner = new Uint32Array(before + next.triangleOwner.length);
+  triangleOwner.set(first.triangleOwner);
+  triangleOwner.set(next.triangleOwner, before);
+  return {
+    mesh: first.mesh, triangleOwner,
+    ranges: [...first.ranges, ...next.ranges.map(({ start, count }) => ({ start: start + before, count }))],
+    usesSheet: first.usesSheet || next.usesSheet,
+    frontDoors: [...first.frontDoors, ...next.frontDoors], chimneys: [...first.chimneys, ...next.chimneys],
+    trims: [...first.trims, ...next.trims], railings: [...first.railings, ...next.railings],
+  };
 }
 
 /**

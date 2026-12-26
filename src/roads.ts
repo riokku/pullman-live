@@ -31,7 +31,15 @@ export function roadLift(kind: MapRoad['k']): number {
  * Streets as painted asphalt on the ground (decision 0015), with their real paint
  * from OpenStreetMap: centre and lane lines, crosswalks and stop lines (`roadMarkings.ts`).
  */
-export function buildRoads(map: MapData, terrain: Terrain, bulbs: readonly Bulb[] = [], corners?: CornerFinder, concrete: readonly FlatPoints[] = [], onLots?: LanesOnLots): THREE.Object3D {
+export function buildRoads(...args: Parameters<typeof roadShapes>): THREE.Object3D {
+  return roadMeshes(roadShapes(...args));
+}
+
+/** The streets' surface and the paint on it. */
+export interface RoadShapes { asphalt: THREE.BufferGeometry; markings: THREE.BufferGeometry }
+
+/** Works out the streets' shapes. */
+export function roadShapes(map: Pick<MapData, 'roads' | 'crossings' | 'stops'>, terrain: Terrain, bulbs: readonly Bulb[] = [], corners?: CornerFinder, concrete: readonly FlatPoints[] = [], onLots?: LanesOnLots): RoadShapes {
   const asphalt = new RibbonBuilder(terrain);
   const markings = new RibbonBuilder(terrain);
   const colours = {
@@ -64,6 +72,23 @@ export function buildRoads(map: MapData, terrain: Terrain, bulbs: readonly Bulb[
   // Above every street, so a crosswalk shows where it runs into the street it crosses.
   for (const m of allMarkings(map.roads, map.crossings ?? [], map.stops ?? [], corners)) markings.add(m.p, m.w, paint[m.colour], onLots && !m.bridge && onAll(m.p, onLots.covers) ? LOT_PAINT_LIFT : 0.38, m.bridge);
 
+  const surface = asphalt.geometry(), tops = roadTopsOf(surface);
+  if (corners) {
+    // The rounded corners, lying on the streets as drawn.
+    layCorners(asphalt, corners, (i) => {
+      const road = map.roads[i];
+      return { road, colour: colours[road.k as keyof typeof colours], seed: seeds.get(road) ?? 0, lift: roadLift(road.k) };
+    }, tops, terrain);
+    asphalt.geometry(surface);
+    tops.follow(surface);
+  }
+  const lines = markings.geometry();
+  layOn(tops, lines);
+  return { asphalt: surface, markings: lines };
+}
+
+/** The streets, ready to add to the scene. */
+export function roadMeshes({ asphalt, markings }: RoadShapes): THREE.Object3D {
   const material = new THREE.MeshLambertMaterial({
     vertexColors: true,
     polygonOffset: true,
@@ -80,21 +105,10 @@ export function buildRoads(map: MapData, terrain: Terrain, bulbs: readonly Bulb[
   wornPaint(paintMaterial);
   const group = new THREE.Group();
   group.name = 'roads';
-  const surface = asphalt.build(material);
+  const surface = new THREE.Mesh(asphalt, material);
   // Drive mode's wheels roll on this (see `drive/roadTops.ts`).
   surface.name = 'asphalt';
-  const tops = roadTopsOf(surface.geometry);
-  if (corners) {
-    // The rounded corners, lying on the streets as drawn.
-    layCorners(asphalt, corners, (i) => {
-      const road = map.roads[i];
-      return { road, colour: colours[road.k as keyof typeof colours], seed: seeds.get(road) ?? 0, lift: roadLift(road.k) };
-    }, tops, terrain);
-    asphalt.geometry(surface.geometry);
-    tops.follow(surface.geometry);
-  }
-  const lines = markings.build(paintMaterial);
-  layOn(tops, lines.geometry);
+  const lines = new THREE.Mesh(markings, paintMaterial);
   lines.name = 'road-markings';
   group.add(surface, lines);
   return group;

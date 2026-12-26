@@ -7,7 +7,7 @@ import { flightSteps, rayIntoStretch, stepsFoot, WALK_WIDTH, type FrontWalk, typ
 import { distanceToRing, frontDoor, pointInRing, streetFinder } from './houseKit';
 import { SpatialGrid, stretchGrid, type Stretch } from './lines';
 import { type Hedge, hedgeGeometry, leafyFinish, type ShrubMound, shrubMounds } from './parkPlanting';
-import { buildPaving, type Paving } from './parkSurfaces';
+import { type Paving, pavingGeometry, pavingMesh } from './parkSurfaces';
 import { hashString, seededRandom } from './random';
 import { densify } from './ribbons';
 import type { Terrain } from './terrain';
@@ -318,8 +318,18 @@ export function bushesOffPaving(bushes: number[], yards: readonly RealYards[]): 
 
 /** The pads, patios, gravel, bark and bare earth, as one surface under the driveways and walks, over the `lanes` that are part of the lots (`lotLanes.ts`). */
 export function buildYardGround(terrain: Terrain, yards: readonly RealYards[] = REAL_YARDS, lanes: readonly Paving[] = []): THREE.Mesh {
+  return yardGroundMesh(yardGroundGeometry(terrain, yards, lanes));
+}
+
+/** Works out the shape of the ground laid in the yards. */
+export function yardGroundGeometry(terrain: Terrain, yards: readonly RealYards[], lanes: readonly Paving[]): THREE.BufferGeometry {
   const ground = yards.flatMap((y) => y.ground).map((g): Paving => (g.s === 'asphalt' ? { ...g, s: 'driveAsphalt' } : g));
-  const mesh = buildPaving([...lanes, ...ground], terrain, false);
+  return pavingGeometry([...lanes, ...ground], terrain, false);
+}
+
+/** The same, ready to add to the scene. */
+export function yardGroundMesh(geometry: THREE.BufferGeometry): THREE.Mesh {
+  const mesh = pavingMesh(geometry, false);
   mesh.name = 'yard-ground';
   return mesh;
 }
@@ -344,10 +354,20 @@ export function bedShrubs(yards: readonly RealYards[]): ShrubMound[] {
 
 /** The hedges, and the shrubs in the beds. */
 export function buildYardPlants(groundAt: (x: number, z: number) => number, yards: readonly RealYards[] = REAL_YARDS): THREE.Group {
+  return yardPlantMeshes(yardPlantShapes(groundAt, yards));
+}
+
+/** Works out their shapes. */
+export function yardPlantShapes(groundAt: (x: number, z: number) => number, yards: readonly RealYards[]): THREE.BufferGeometry[] {
+  return [hedgeGeometry(yards.flatMap((y) => y.hedges), groundAt), shrubMounds(bedShrubs(yards), groundAt)];
+}
+
+/** The same, ready to add to the scene. */
+export function yardPlantMeshes(shapes: readonly THREE.BufferGeometry[]): THREE.Group {
   const green = new THREE.MeshLambertMaterial({ vertexColors: true });
   leafyFinish(green);
   const group = new THREE.Group();
   group.name = 'yard-plants';
-  group.add(new THREE.Mesh(hedgeGeometry(yards.flatMap((y) => y.hedges), groundAt), green), new THREE.Mesh(shrubMounds(bedShrubs(yards), groundAt), green));
+  group.add(...shapes.map((shape) => new THREE.Mesh(shape, green)));
   return group;
 }

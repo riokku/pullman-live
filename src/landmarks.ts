@@ -431,10 +431,12 @@ export function landmarkBuildings(buildings: readonly MapBuilding[], landmarks: 
     if (filed) filed.push(i);
     else byName.set(name, [i]);
   });
+  // (Each worked out once, not once for every landmark.)
+  const centres: ([number, number] | undefined)[] = [];
   return landmarks.map((landmark) => {
     let best = -1, bestDistance = LANDMARK_MATCH_DISTANCE;
     for (const i of byName.get(landmark.name ?? '') ?? []) {
-      const [x, z] = outlineCentre(buildings[i].p);
+      const [x, z] = centres[i] ??= outlineCentre(buildings[i].p);
       const distance = Math.hypot(x - landmark.x, z - landmark.z);
       if (distance <= bestDistance) [best, bestDistance] = [i, distance];
     }

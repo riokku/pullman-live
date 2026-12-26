@@ -117,6 +117,11 @@ function pavingMaterial(over: boolean): THREE.MeshLambertMaterial {
 
 /** The paving as one mesh, cut along the ground's own folds. */
 export function buildPaving(shapes: readonly Paving[], terrain: Terrain, over: boolean): THREE.Mesh {
+  return pavingMesh(pavingGeometry(shapes, terrain, over), over);
+}
+
+/** Works out the paving's shape. */
+export function pavingGeometry(shapes: readonly Paving[], terrain: Terrain, over: boolean): THREE.BufferGeometry {
   const positions: number[] = [], colours: number[] = [], spots: number[] = [], indices: number[] = [];
   for (const { p, s, turn = 0 } of shapes) {
     const [hex, pattern] = SURFACES[s], colour = new THREE.Color(hex), cos = Math.cos(turn), sin = Math.sin(turn);
@@ -141,6 +146,11 @@ export function buildPaving(shapes: readonly Paving[], terrain: Terrain, over: b
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
   geometry.setAttribute('paving', new THREE.Float32BufferAttribute(spots, 3));
   geometry.setIndex(indices);
+  return geometry;
+}
+
+/** Paving from its shape, ready to add to the scene. */
+export function pavingMesh(geometry: THREE.BufferGeometry, over: boolean): THREE.Mesh {
   const mesh = new THREE.Mesh(geometry, pavingMaterial(over));
   mesh.name = over ? 'park-paving-over' : 'park-paving-under';
   // After the ground (and over the walks, for the upper layer). What stands on it is drawn later still (see `buildParks`):

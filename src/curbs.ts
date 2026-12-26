@@ -144,7 +144,19 @@ function breakCurb(places: readonly CurbPlace[], broken: (place: CurbPlace, with
  * ground between streets is really road (`crossingIslands.ts`). At a rounded corner they're broken
  * where its curve starts, and a curved curb joins them.
  */
-export function buildCurbs(map: Pick<MapData, 'roads'>, terrain: Terrain, sides: readonly (StreetSides | null)[], bulbs: readonly Bulb[] = [], pavedOver: (x: number, z: number) => boolean = () => false, round?: { corners: CornerFinder; streetTop: (x: number, z: number) => number }): THREE.Mesh {
+export function buildCurbs(...args: Parameters<typeof curbGeometry>): THREE.Mesh {
+  return curbMesh(curbGeometry(...args));
+}
+
+/** The curbs, ready to add to the scene. */
+export function curbMesh(geometry: THREE.BufferGeometry): THREE.Mesh {
+  const mesh = new THREE.Mesh(geometry, curbMaterial());
+  mesh.name = 'curbs';
+  return mesh;
+}
+
+/** Works out the curbs' shape. */
+export function curbGeometry(map: Pick<MapData, 'roads'>, terrain: Terrain, sides: readonly (StreetSides | null)[], bulbs: readonly Bulb[] = [], pavedOver: (x: number, z: number) => boolean = () => false, round?: { corners: CornerFinder; streetTop: (x: number, z: number) => number }): THREE.BufferGeometry {
   const streets = stretchGrid(map.roads.flatMap((r, owner) => (r.k === 'path' ? [] : [{ p: r.p, half: r.w / 2, owner }])));
   // Inside another street's surface (not just touching its edge, as where one stretch of a street meets the next),
   // or its own where it comes round in a loop to meet itself, or inside a sharp bend.
@@ -211,7 +223,7 @@ export function buildCurbs(map: Pick<MapData, 'roads'>, terrain: Terrain, sides:
     }
     sweep.add(sections, CURB_SINK, CLOSE_ENDS_FROM);
   }
-  return sweep.build(curbMaterial(), 'curbs');
+  return sweep.geometry();
 }
 
 /** A curb's painted concrete. */

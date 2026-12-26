@@ -254,8 +254,12 @@ function trailMaterial(surface: TrailSurface, maxAnisotropy: number): THREE.Mesh
 
 /** The trails, ready to add to the scene: one surface, with a material for each of `TRAIL_SURFACES`. */
 export function buildTrails(map: Pick<MapData, 'roads'>, terrain: Terrain, maxAnisotropy = 1): THREE.Mesh {
-  const materials = TRAIL_SURFACES.map((surface) => trailMaterial(surface, maxAnisotropy));
-  const mesh = new THREE.Mesh(trailGeometry(trailsOf(map), terrain), materials);
+  return trailMesh(trailGeometry(trailsOf(map), terrain), maxAnisotropy);
+}
+
+/** The same, from their shape. */
+export function trailMesh(geometry: THREE.BufferGeometry, maxAnisotropy: number): THREE.Mesh {
+  const mesh = new THREE.Mesh(geometry, TRAIL_SURFACES.map((surface) => trailMaterial(surface, maxAnisotropy)));
   mesh.name = 'trails';
   return mesh;
 }

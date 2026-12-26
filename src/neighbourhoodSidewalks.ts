@@ -175,7 +175,12 @@ export function slabMaterial(maxAnisotropy = 1): THREE.MeshLambertMaterial {
 
 /** The sidewalks around town, ready to add to the scene. */
 export function buildNeighbourhoodSidewalks(lines: readonly SidewalkLine[], terrain: Terrain, maxAnisotropy = 1): THREE.Mesh {
-  const mesh = new THREE.Mesh(sidewalkGeometry(lines, terrain), slabMaterial(maxAnisotropy));
+  return neighbourhoodSidewalkMesh(sidewalkGeometry(lines, terrain), maxAnisotropy);
+}
+
+/** The same, from their shape. */
+export function neighbourhoodSidewalkMesh(geometry: THREE.BufferGeometry, maxAnisotropy: number): THREE.Mesh {
+  const mesh = new THREE.Mesh(geometry, slabMaterial(maxAnisotropy));
   mesh.name = 'neighbourhood-sidewalks';
   return mesh;
 }
