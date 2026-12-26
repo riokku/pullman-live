@@ -11,6 +11,7 @@ import { houseSurvey } from './houseSurvey';
 import type { Driveway } from './driveways';
 import { buildSurveyedHouse, surveyedEaves } from './surveyedHouse';
 import { landmarkBuildings } from './landmarks';
+import { lengthen, letGo, LongList } from './longList';
 import { BUILDING_COLOURS, ROOF_COLOURS, buildingFamily } from './palette';
 import { hashString } from './random';
 import type { Railing } from './railings';
@@ -45,24 +46,32 @@ export interface HouseDoor extends FrontDoor {
 
 const UP = new THREE.Vector3(0, 1, 0);
 
+export function buildingMaterial(): THREE.Material {
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  paintedFinish(material);
+  return material;
+}
+
 /**
  * Extrudes every building footprint into a simple block sitting on the hills.
  * Small houses get pitched (gable) roofs, and the houses in the storybook
  * neighbourhoods are built as storybook houses (see houseKit.ts). All buildings
  * share one mesh; once the landmarks are in, it's drawn a block at a time (see buildingBlocks.ts).
+ * `share` is which of them to build, where helpers do some each (see `joinShares`).
  */
-export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads: readonly MapRoad[] = [], places: readonly MapPlace[] = [], driveways: readonly Driveway[] = []): BuildingLayer {
+export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads: readonly MapRoad[] = [], places: readonly MapPlace[] = [], driveways: readonly Driveway[] = [], share = { from: 0, to: buildings.length }): BuildingLayer {
   const pins = placesInside(buildings, places);
   const shops = new Set(pins.keys());
   const addressStreet = addressFinder(roads);
-  const positions: number[] = [];
-  const colours: number[] = [];
-  const windowless: number[] = [];
-  const painted: number[] = [];
-  const paintedUv: number[] = [];
+  const positions = new LongList(Float32Array);
+  const colours = new LongList(Float32Array);
+  const windowless = new LongList(Float32Array);
+  const painted = new LongList(Float32Array);
+  const paintedUv = new LongList(Float32Array);
   const garages = driveways.filter((way) => way.garageWall).map(({ x0, z0, width }) => ({ x: x0, z: z0, width: width ?? 0 }));
   const nearestStreet = streetFinder(roads.filter((r) => r.k === 'minor' || r.k === 'major').map((r) => r.p));
-  const owners: number[] = [];
+  const owners = new LongList(Uint32Array);
+  let usesSheet = false;
   const frontDoors: HouseDoor[] = [];
   const chimneys: ChimneyTop[] = [];
   const trims: HouseTrim[] = [];
@@ -83,29 +92,30 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
     const verts = flip ? [p, r, q] : [p, q, r];
     const cols = flip ? [colourP, colourR, colourQ] : [colourP, colourQ, colourR];
     for (let i = 0; i < 3; i++) {
-      positions.push(verts[i].x, verts[i].y, verts[i].z);
-      colours.push(cols[i].r, cols[i].g, cols[i].b);
-      windowless.push(0);
-      painted.push(0);
-      paintedUv.push(0, 0);
+      positions.add(verts[i].x); positions.add(verts[i].y); positions.add(verts[i].z);
+      colours.add(cols[i].r); colours.add(cols[i].g); colours.add(cols[i].b);
+      windowless.add(0);
+      painted.add(0);
+      paintedUv.add(0); paintedUv.add(0);
     }
-    owners.push(owner);
+    owners.add(owner);
   };
 
   /** Adds a building built by one of the kits (painted with the shared sheet, with its own windows). */
   const addPainted = (built: HouseMesh) => {
     const startTriangle = owners.length;
-    positions.push(...built.positions);
-    colours.push(...built.colours);
-    painted.push(...built.painted);
-    paintedUv.push(...built.paintedUv);
-    for (let i = 0; i < built.painted.length; i++) windowless.push(1);
-    for (let i = 0; i < built.painted.length; i += 3) owners.push(owner);
+    positions.addAll(built.positions);
+    colours.addAll(built.colours);
+    painted.addAll(built.painted);
+    paintedUv.addAll(built.paintedUv);
+    usesSheet ||= built.painted.some((mark) => mark > 0);
+    for (let i = 0; i < built.painted.length; i++) windowless.add(1);
+    for (let i = 0; i < built.painted.length; i += 3) owners.add(owner);
     ranges.push({ start: startTriangle, count: owners.length - startTriangle });
   };
 
-  buildings.forEach((building, index) => {
-    owner = index;
+  buildings.slice(share.from, share.to).forEach((building, i) => {
+    const index = owner = share.from + i;
     const startTriangle = owners.length;
     const ring = footprint(building.p);
     // Landmarks get their hand-made model later (see landmarkModels.ts) instead of a block.
@@ -233,18 +243,40 @@ export function buildBuildings(buildings: MapBuilding[], terrain: Terrain, roads
   });
 
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions.take(), 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(colours.take(), 3));
   // Storybook houses have their own painted windows, so no made-up lit windows (dayNight.ts) on them.
-  geometry.setAttribute('windowless', new THREE.Float32BufferAttribute(windowless, 1));
-  geometry.setAttribute('painted', new THREE.Float32BufferAttribute(painted, 1));
-  geometry.setAttribute('paintedUv', new THREE.Float32BufferAttribute(paintedUv, 2));
+  geometry.setAttribute('windowless', new THREE.BufferAttribute(windowless.take(), 1));
+  geometry.setAttribute('painted', new THREE.BufferAttribute(painted.take(), 1));
+  geometry.setAttribute('paintedUv', new THREE.BufferAttribute(paintedUv.take(), 2));
   geometry.computeVertexNormals();
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  paintedFinish(material);
-  const mesh = new THREE.Mesh(geometry, material);
+  const mesh = new THREE.Mesh(geometry, buildingMaterial());
   mesh.name = 'buildings';
-  return { mesh, triangleOwner: new Uint32Array(owners), ranges, usesSheet: painted.some((mark) => mark > 0), frontDoors, chimneys, trims, railings };
+  return { mesh, triangleOwner: owners.take(), ranges, usesSheet, frontDoors, chimneys, trims, railings };
+}
+
+/** Puts one share of the buildings after another: the same as building them all at once. */
+export function joinShares(first: BuildingLayer, next: Omit<BuildingLayer, 'mesh'> & { geometry: THREE.BufferGeometry }): BuildingLayer {
+  const one = first.mesh.geometry, both = new THREE.BufferGeometry(), before = first.triangleOwner.length;
+  for (const [name, { array, itemSize }] of Object.entries(one.attributes)) {
+    const more = next.geometry.getAttribute(name).array as Float32Array<ArrayBuffer>, { length } = array;
+    const all = lengthen(array as Float32Array<ArrayBuffer>, length + more.length);
+    all.set(more, length);
+    both.setAttribute(name, new THREE.BufferAttribute(all, itemSize));
+    // (One at a time, giving back room as it goes: they're too big to have all of them twice.)
+    letGo(more);
+  }
+  first.mesh.geometry = both;
+  const triangleOwner = new Uint32Array(before + next.triangleOwner.length);
+  triangleOwner.set(first.triangleOwner);
+  triangleOwner.set(next.triangleOwner, before);
+  return {
+    mesh: first.mesh, triangleOwner,
+    ranges: [...first.ranges, ...next.ranges.map(({ start, count }) => ({ start: start + before, count }))],
+    usesSheet: first.usesSheet || next.usesSheet,
+    frontDoors: [...first.frontDoors, ...next.frontDoors], chimneys: [...first.chimneys, ...next.chimneys],
+    trims: [...first.trims, ...next.trims], railings: [...first.railings, ...next.railings],
+  };
 }
 
 /**

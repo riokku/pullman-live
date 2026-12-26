@@ -480,8 +480,12 @@ function surfaceMaterial(surface: DrivewaySurface, maxAnisotropy: number): THREE
 
 /** The driveways, ready to add to the scene: one surface, with a material for concrete, asphalt and gravel. */
 export function buildDriveways(driveways: readonly Driveway[], terrain: Terrain, maxAnisotropy = 1): THREE.Mesh {
-  const materials = SURFACES.map((surface) => surfaceMaterial(surface, maxAnisotropy));
-  const mesh = new THREE.Mesh(drivewayGeometry(driveways, terrain), materials);
+  return drivewayMesh(drivewayGeometry(driveways, terrain), maxAnisotropy);
+}
+
+/** The same, from their shape. */
+export function drivewayMesh(geometry: THREE.BufferGeometry, maxAnisotropy: number): THREE.Mesh {
+  const mesh = new THREE.Mesh(geometry, SURFACES.map((surface) => surfaceMaterial(surface, maxAnisotropy)));
   mesh.name = 'driveways';
   return mesh;
 }

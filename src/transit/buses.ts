@@ -239,6 +239,28 @@ class Trail {
 const STOP_COLOUR = new THREE.Color('#2f6fd6');
 const ALERT_STOP_COLOUR = new THREE.Color('#f0a020');
 
+/** Works out the shape of each route's coloured line. */
+export function routeLines(data: Pick<TransitData, 'routes' | 'trips' | 'shapes'>, terrain: Terrain): { route: string; geometry: THREE.BufferGeometry }[] {
+  const shapesByRoute = new Map<string, Set<string>>();
+  for (const t of data.trips) {
+    if (!shapesByRoute.has(t.route)) shapesByRoute.set(t.route, new Set());
+    shapesByRoute.get(t.route)!.add(t.shape);
+  }
+  let lift = 0.5;
+  return data.routes.flatMap((route) => {
+    const shapes = shapesByRoute.get(route.id);
+    if (!shapes) return [];
+    const ribbons = new RibbonBuilder(terrain);
+    const colour = new THREE.Color(route.color);
+    for (const id of shapes) {
+      const shape = data.shapes[id];
+      if (shape) ribbons.add(shape.p, 2.4, colour, lift);
+    }
+    lift += 0.04; // so overlapping routes don't flicker
+    return [{ route: route.id, geometry: ribbons.geometry() }];
+  });
+}
+
 /** Bus routes drawn on the streets, bus stops, and the buses themselves (live when possible). */
 export class BusLayer {
   readonly group = new THREE.Group();
@@ -282,7 +304,8 @@ export class BusLayer {
   private busLooks: BusLooks | null = null;
   private roadTops: RoadTops | null = null;
 
-  constructor(data: TransitData, terrain: Terrain) {
+  /** `lines`: the routes' lines, if they've been worked out already (see `routeLines`). */
+  constructor(data: TransitData, terrain: Terrain, lines = routeLines(data, terrain)) {
     this.data = data;
     this.terrain = terrain;
     this.schedule = new Schedule(data);
@@ -291,7 +314,7 @@ export class BusLayer {
     for (const r of data.routes) this.routeById.set(r.id, r);
     data.trips.forEach((t, i) => this.tripById.set(t.id, i));
     this.group.name = 'buses';
-    this.buildRouteLines();
+    this.drawRouteLines(lines);
     this.stopMesh = this.buildStops();
     this.stopDetails = new THREE.InstancedMesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), this.data.stops.length);
     this.stopDetails.name = 'stop-details';
@@ -594,30 +617,15 @@ export class BusLayer {
     return o ?? undefined;
   }
 
-  private buildRouteLines(): void {
-    const shapesByRoute = new Map<string, Set<string>>();
-    for (const t of this.data.trips) {
-      if (!shapesByRoute.has(t.route)) shapesByRoute.set(t.route, new Set());
-      shapesByRoute.get(t.route)!.add(t.shape);
-    }
-    let lift = 0.5;
-    for (const route of this.data.routes) {
-      const shapes = shapesByRoute.get(route.id);
-      if (!shapes) continue;
-      const ribbons = new RibbonBuilder(this.terrain);
-      const colour = new THREE.Color(route.color);
-      for (const id of shapes) {
-        const shape = this.data.shapes[id];
-        if (shape) ribbons.add(shape.p, 2.4, colour, lift);
-      }
-      lift += 0.04; // so overlapping routes don't flicker
-      const mesh = ribbons.build(new THREE.MeshBasicMaterial({
+  private drawRouteLines(lines: ReturnType<typeof routeLines>): void {
+    for (const { route, geometry } of lines) {
+      const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
         vertexColors: true, transparent: true, opacity: 0.92, depthWrite: false,
         polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
       }));
-      mesh.name = `route:${route.id}`;
+      mesh.name = `route:${route}`;
       mesh.renderOrder = 1;
-      this.routeMeshes.set(route.id, mesh);
+      this.routeMeshes.set(route, mesh);
       this.routeLineRoot.add(mesh);
     }
   }

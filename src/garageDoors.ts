@@ -127,8 +127,13 @@ export function garageCovers(g: GarageDoor, at: { x: number; z: number; nx: numb
   return at.nx * nx + at.nz * nz > 0.99 && Math.abs(dx * nx + dz * nz) < 0.1 && Math.abs(dx * nz - dz * nx) < g.width / 2;
 }
 
+/** No house is wider than this (metres). */
+const WIDEST_HOUSE = 150;
+
 /** Whether a front door is on one of an outline's walls. */
 function onOutline(door: HouseDoor, ring: readonly (readonly [number, number])[]): boolean {
+  // Nearly every one is nowhere near: quickly ruled out.
+  if (Math.abs(door.x - ring[0][0]) > WIDEST_HOUSE || Math.abs(door.z - ring[0][1]) > WIDEST_HOUSE) return false;
   return ring.some(([x0, z0], i) => {
     const [x1, z1] = ring[(i + 1) % ring.length];
     return distanceToSegment(door.x, door.z, x0, z0, x1, z1) < 0.05;

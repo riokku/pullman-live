@@ -213,9 +213,14 @@ export function wheatFieldMaterial(): THREE.MeshLambertMaterial {
 
 /** The wheat fields, ready to add to the scene. `watch` is the seasons' watch: the fields' colour follows it. */
 export function buildWheatFields(map: Pick<MapData, 'areas'>, terrain: Terrain, watch: (watcher: (season: Season, snow: boolean) => void) => void): THREE.Mesh {
+  return wheatFieldMesh(wheatFieldGeometry(map, terrain), watch);
+}
+
+/** The same, from their shape. */
+export function wheatFieldMesh(geometry: THREE.BufferGeometry, watch: (watcher: (season: Season, snow: boolean) => void) => void): THREE.Mesh {
   const material = wheatFieldMaterial();
   watch((season, snow) => material.color.set(fieldColour(season, snow)));
-  const mesh = new THREE.Mesh(wheatFieldGeometry(map, terrain), material);
+  const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'wheat-fields';
   return mesh;
 }

@@ -104,14 +104,18 @@ export class ConcreteSweep {
   }
 
   build(material: THREE.Material, name: string): THREE.Mesh {
+    const mesh = new THREE.Mesh(this.geometry(), material);
+    mesh.name = name;
+    return mesh;
+  }
+
+  geometry(): THREE.BufferGeometry {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
     geometry.setAttribute('aCast', new THREE.Float32BufferAttribute(this.casts, 3));
     geometry.setIndex(this.index);
     geometry.computeVertexNormals();
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.name = name;
-    return mesh;
+    return geometry;
   }
 }
 

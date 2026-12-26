@@ -120,7 +120,24 @@ function thinned(run: readonly EdgePoint[]): EdgePoint[] {
 }
 
 /** The curbs, ready to add to the scene. */
-export function buildLotCurbs(map: Parameters<typeof lotCurbLines>[0], terrain: Terrain, traced: readonly FlatPoints[] = []): THREE.Group {
+export function buildLotCurbs(...args: Parameters<typeof lotCurbShapes>): THREE.Group {
+  return lotCurbMeshes(lotCurbShapes(...args));
+}
+
+/** The lots' curbs, ready to add to the scene. */
+export function lotCurbMeshes(blocks: readonly THREE.BufferGeometry[]): THREE.Group {
+  const group = new THREE.Group(), material = curbMaterial();
+  group.name = 'lot-curbs';
+  for (const block of blocks) {
+    const mesh = new THREE.Mesh(block, material);
+    mesh.name = 'lot-curbs';
+    group.add(mesh);
+  }
+  return group;
+}
+
+/** Works out the lots' curbs, a shape for each block of the town. */
+export function lotCurbShapes(map: Parameters<typeof lotCurbLines>[0], terrain: Terrain, traced: readonly FlatPoints[] = []): THREE.BufferGeometry[] {
   const blocks = new Map<string, ConcreteSweep>();
   for (const run of lotCurbLines(map, traced)) {
     const key = `${Math.floor(run[0].x / BLOCK)},${Math.floor(run[0].z / BLOCK)}`;
@@ -133,8 +150,5 @@ export function buildLotCurbs(map: Parameters<typeof lotCurbLines>[0], terrain: 
       return [[x, lot - SINK.front, z], [x, top, z], [bx, top, bz], [bx, land - SINK.back, bz]];
     }), SINK);
   }
-  const group = new THREE.Group(), material = curbMaterial();
-  group.name = 'lot-curbs';
-  for (const sweep of blocks.values()) group.add(sweep.build(material, 'lot-curbs'));
-  return group;
+  return [...blocks.values()].map((sweep) => sweep.geometry());
 }

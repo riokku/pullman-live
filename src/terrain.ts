@@ -11,6 +11,8 @@ import { decodeHeights, readGreyscalePng } from './terrainCodec';
 /** How far the countryside reaches past the map's edge (metres); fog hides its end. */
 const COUNTRYSIDE_REACH = 7000;
 
+export interface TerrainNumbers { info: TerrainInfo; every: number; grid: Float32Array }
+
 export class Terrain {
   readonly info: TerrainInfo;
   /** Height samples of the mesh grid (meters above base). */
@@ -21,18 +23,23 @@ export class Terrain {
   readonly rows: number;
   readonly step: number;
 
-  private constructor(info: TerrainInfo, full: Uint16Array, every: number) {
+  private constructor(info: TerrainInfo, full: Uint16Array | null, private readonly every: number, grid?: Float32Array) {
     this.info = info;
     this.step = info.spacing * every;
     this.cols = Math.floor((info.cols - 1) / every) + 1;
     this.rows = Math.floor((info.rows - 1) / every) + 1;
-    this.grid = new Float32Array(this.cols * this.rows);
+    this.grid = grid ?? new Float32Array(this.cols * this.rows);
+    if (!full) return;
     for (let r = 0; r < this.rows; r++) {
       for (let c = 0; c < this.cols; c++) {
         this.grid[r * this.cols + c] = full[r * every * info.cols + c * every] / 100;
       }
     }
   }
+
+  /** This ground as plain numbers, to hand to a helper (see `ahead/`), and back again. */
+  get numbers(): TerrainNumbers { return { info: this.info, every: this.every, grid: this.grid }; }
+  static of({ info, every, grid }: TerrainNumbers): Terrain { return new Terrain(info, null, every, grid); }
 
   /** Loads the height grid, keeping every `every`-th sample for the mesh. */
   static async load(every: number): Promise<Terrain> {

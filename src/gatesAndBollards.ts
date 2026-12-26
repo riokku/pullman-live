@@ -241,5 +241,6 @@ export function buildGatesAndBollards(map: Pick<MapData, 'roadBarriers'>, ground
 
 /** A test for whether a bush of `radius` at (x, z) would grow over a gate, bollard or barrier (keeping a little clear round each). */
 export function clearOfBarriers(circles: readonly BarrierCircle[]): (x: number, z: number, radius: number) => boolean {
-  return (x, z, radius) => circles.every((c) => Math.hypot(c.x - x, c.z - z) >= radius + c.r + 0.3);
+  // (Nearly all are nowhere near: quickly ruled out.)
+  return (x, z, radius) => circles.every((c) => Math.abs(c.x - x) >= radius + c.r + 0.3 || Math.hypot(c.x - x, c.z - z) >= radius + c.r + 0.3);
 }

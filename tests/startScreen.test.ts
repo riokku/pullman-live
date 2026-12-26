@@ -101,11 +101,11 @@ describe('comeIn', () => {
 
   it('lifts the loading screen only once everything is there', async () => {
     const screen = page();
-    let there = (_: boolean) => {};
+    let there: ((_: boolean) => void) | undefined;
     const going = comeIn(screen, 'Starting the car…', () => new Promise((resolve) => { there = resolve; }), () => screen.told.push('uncovered'));
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    await vi.waitFor(() => expect(there).toBeDefined(), 10_000);
     expect(screen.told).toEqual(['Starting the car…']);
-    there(true);
+    there!(true);
     await going;
     expect(screen.told).toEqual(['Starting the car…', 'hide', 'uncovered']);
   });
@@ -118,11 +118,11 @@ describe('comeIn', () => {
 
   it('shows only the last thing asked for', async () => {
     const screen = page();
-    let there = (_: boolean) => {};
+    let there: ((_: boolean) => void) | undefined;
     const first = comeIn(screen, 'Starting the car…', () => new Promise((resolve) => { there = resolve; }));
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    await vi.waitFor(() => expect(there).toBeDefined(), 10_000);
     const second = comeIn(screen, 'Setting up Main Street…', () => Promise.resolve(true));
-    there(true);
+    there!(true);
     await Promise.all([first, second]);
     expect(screen.told).toEqual(['Starting the car…', 'Setting up Main Street…', 'hide']);
   });

@@ -456,6 +456,20 @@ function inBlocks(walks: readonly FrontWalk[]): FrontWalk[][] {
 export function buildFrontWalks(
   walks: readonly FrontWalk[], terrain: Terrain, maxAnisotropy = 1, others: readonly { p: FlatPoints; w: number }[] = [],
 ): THREE.Group {
+  return frontWalkMeshes(frontWalkShapes(walks, terrain, others), maxAnisotropy);
+}
+
+/** The walks' surface, the steps (a shape for each square of the town) and the flights' railings. */
+export interface FrontWalkShapes { walks: THREE.BufferGeometry; steps: THREE.BufferGeometry[]; railings: Railing[] }
+
+/** Works out the front steps' and walks' shapes. */
+export function frontWalkShapes(walks: readonly FrontWalk[], terrain: Terrain, others: readonly { p: FlatPoints; w: number }[] = []): FrontWalkShapes {
+  const groundAt = (x: number, z: number) => terrain.heightAt(x, z);
+  return { walks: walkGeometry(walks, terrain, others), steps: inBlocks(walks).map((block) => stepGeometry(block, groundAt)), railings: flightRailings(walks, groundAt) };
+}
+
+/** The front steps and walks from their shapes, ready to add to the scene. */
+export function frontWalkMeshes(shapes: FrontWalkShapes, maxAnisotropy: number): THREE.Group {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 64;
   paintWalkSlab(canvas.getContext('2d')!, 64);
@@ -466,16 +480,15 @@ export function buildFrontWalks(
   const walkMaterial = new THREE.MeshLambertMaterial({ map: texture });
   paintedFinish(walkMaterial);
   shovelledSnow(walkMaterial, 0.5);
-  const walkMesh = new THREE.Mesh(walkGeometry(walks, terrain, others), walkMaterial);
+  const walkMesh = new THREE.Mesh(shapes.walks, walkMaterial);
   walkMesh.name = 'front-walks';
   walkMesh.receiveShadow = true;
 
   const stepMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
   paintedFinish(stepMaterial);
   shovelledSnow(stepMaterial, 0.5);
-  const groundAt = (x: number, z: number) => terrain.heightAt(x, z);
-  const steps = inBlocks(walks).map((block) => {
-    const mesh = new THREE.Mesh(stepGeometry(block, groundAt), stepMaterial);
+  const steps = shapes.steps.map((block) => {
+    const mesh = new THREE.Mesh(block, stepMaterial);
     mesh.name = 'front-steps';
     mesh.castShadow = mesh.receiveShadow = true;
     return mesh;
@@ -483,6 +496,6 @@ export function buildFrontWalks(
 
   const group = new THREE.Group();
   group.name = 'front-walks-and-steps';
-  group.add(walkMesh, ...steps, buildRailings(flightRailings(walks, groundAt)));
+  group.add(walkMesh, ...steps, buildRailings(shapes.railings));
   return group;
 }
