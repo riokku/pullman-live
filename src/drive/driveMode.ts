@@ -3,7 +3,7 @@ import type { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import type { Terrain } from '../terrain';
 import { bump, DRIFT_SPEED, easeSteer, glide, mph, scrubbing, stepCar, type CarInput, type CarState, MOST_SPIN, slideAt, spinFromKnock } from './car';
 import { grounded, stepAir, type Air } from './air';
-import type { Pull } from './cheeseStack';
+import type { Pull } from './loadStack';
 import { SkidMarks } from './skidMarks';
 import { Puffs } from './puffs';
 import { blinkLit, Headlights, nextSignal, NO_SIGNAL, standInLamps, type LampSpots, type TurnSignal } from './headlights';
@@ -22,8 +22,9 @@ import { BestLap, DOWNTOWN, gapWords, lapWords, TimeTrial, type TrialEvent } fro
 import { TrialGates } from './trialGates';
 import { BestRun, BusRun, CLEAR_WAY, lateWords, onBusRoute, timeOfDay, type BusRoute, type RunEvent } from './busRun';
 import { BusStopMarks } from './busStops';
-import { CheeseLoad } from './cheeseLoad';
-import { BestErrand, ERRANDS, ErrandRun, stars, thanks, TINS, wayThere, type Errand, type ErrandEvent } from './errands';
+import { cheesePile, TruckLoad } from './truckLoad';
+import { furniturePile } from './furniture';
+import { BestErrand, ERRANDS, ErrandRun, stars, wayThere, type Errand, type ErrandEvent } from './errands';
 import type { MapRoad } from '../data';
 import type { ShapeLine } from '../transit/track';
 import { keptAfter, meet, PROPS } from './smashables';
@@ -57,12 +58,15 @@ import type { FurnitureIndex } from './streetFurniture';
 const BUS_BRAKE = 0.53;
 /** The arrow floats this much higher over the bus than over a car (metres). */
 const ARROW_OVER_BUS = 1.6;
-/** ...and this much higher over a stack of cheese. */
-const ARROW_OVER_LOAD = 0.9;
+/** ...and this much higher over a load of cheese or furniture. */
+const ARROW_OVER_LOAD = 1.1;
 /** An errand's line on the road. */
 const ERRAND_LINE = '#f0b43c';
-/** This many people wait for the cheese. */
-const PICNICKERS = 4;
+/** This many people wait at the end of an errand. */
+const WAITERS = 4;
+/** Standing on a hill pulls a load back by gravity's share of the slope (m/s²), measured over this far each way (metres). */
+const GRAVITY = 9.8;
+const SLOPE_OVER = 1.5;
 /** The chase camera sits this far behind the car and this high above it. */
 const CAMERA_BACK = 13;
 const CAMERA_UP = 5.5;
@@ -220,7 +224,7 @@ const GAMES: Game[] = ['fares', 'errands', 'free', 'trial', 'bus'];
 /** Each game's button, shown while you're playing one of the others. */
 const GAME_BUTTONS: Record<Game, { words: string; title: string }> = {
   fares: { words: '🚕 Take fares', title: 'Pick up passengers against the clock' },
-  errands: { words: '🧀 Cheese run', title: `Take a stack of cheese from ${ERRANDS[0].from.name} to ${ERRANDS[0].to.name} without tipping it over` },
+  errands: { words: '📦 Errands', title: 'Short jobs around Pullman, each with something to look after on the way' },
   free: { words: '🌳 Free drive', title: 'No clock, no passengers: just cruise and smash' },
   trial: { words: '🏁 Time trial', title: `One lap of the ${DOWNTOWN.name.toLowerCase()} against the clock, through the gates in order` },
   bus: { words: '🚌 Drive a bus', title: 'Drive a real bus route: stop at every stop, on time and smoothly' },
@@ -444,8 +448,12 @@ export class DriveMode {
   /** The errand under way, if that's the game, with the best score so far, its load and the marks on the road. */
   private errand: ErrandRun | null = null;
   private bestErrand: BestErrand | null = null;
-  private cheese: CheeseLoad | null = null;
+  private load: TruckLoad | null = null;
   private errandMarks: BusStopMarks | null = null;
+  /** The errand picked in the menu, and what's been built for each one so far. */
+  private errandPicked: Errand = ERRANDS[0];
+  private readonly errandSets = new Map<Errand, { load: TruckLoad; marks: BusStopMarks }>();
+  private readonly errandButtons: HTMLElement;
   private errandResult = '';
   /** The hardest knock the vehicle took this frame (0 to 1): bus passengers feel it. */
   private knocked = 0;
@@ -498,6 +506,8 @@ export class DriveMode {
       <div class="drive-menu" id="drive-menu">
       <div class="drive-cars" role="group" aria-label="Pick a car">${CARS.map((c, i) =>
         `<button type="button" data-car="${c.kind}" title="${c.name}: ${c.about} (key ${i + 1})"><span aria-hidden="true">${c.emoji}</span>${c.name}</button>`).join('')}</div>
+      <div class="drive-cars drive-errands" role="group" aria-label="Which errand" hidden>${ERRANDS.map((e) =>
+        `<button type="button" data-errand="${e.id}" title="${e.brief}"><span aria-hidden="true">${e.emoji}</span>${e.name}</button>`).join('')}</div>
       <div class="drive-modes">${'<button type="button" class="drive-mode"></button>'.repeat(GAMES.length - 1)}</div>
       <div class="drive-ends"><button type="button" class="drive-stop">Stop driving</button><button type="button" class="drive-mute"></button></div>
       <div class="drive-hint">W A S D or arrow keys · <span></span> · H to honk · M for sound · Q for this menu · Esc to stop</div>
@@ -523,6 +533,10 @@ export class DriveMode {
     this.carButtons = this.panel.querySelector('.drive-cars')!;
     for (const button of this.carButtons.querySelectorAll<HTMLButtonElement>('button')) {
       button.addEventListener('click', () => this.pickCar(button.dataset.car as CarKind));
+    }
+    this.errandButtons = this.panel.querySelector('.drive-errands')!;
+    for (const button of this.errandButtons.querySelectorAll<HTMLButtonElement>('button')) {
+      button.addEventListener('click', () => this.pickErrand(button.dataset.errand!));
     }
     this.hint = this.panel.querySelector('.drive-hint')!;
     this.showCarButtons();
@@ -600,7 +614,7 @@ export class DriveMode {
     if (this.gates) this.scene.remove(this.gates.group);
     if (this.stopMarks) this.scene.remove(this.stopMarks.group);
     if (this.errandMarks) this.scene.remove(this.errandMarks.group);
-    if (this.cheese) this.scene.remove(this.cheese.mesh);
+    if (this.load) this.scene.remove(this.load.group);
     this.skids.clear();
     this.scuffs.clear();
     this.puffs.clear();
@@ -668,10 +682,11 @@ export class DriveMode {
 
   /** Switches to another game (taking fares, free drive or a timed run), starting afresh. */
   private play(game: Game): void {
-    if (game === this.game || !this.canChangeGame()) return;
+    // Another errand is still the errands game.
+    if ((game === this.game && game !== 'errands') || !this.canChangeGame()) return;
     this.game = game;
     // The bus game comes with its bus and an errand with its own car; the others go back to the car you picked.
-    const car = game === 'bus' ? BUS : game === 'errands' ? carOf(ERRANDS[0].car) : carOf(readChoice());
+    const car = game === 'bus' ? BUS : game === 'errands' ? carOf(this.errandPicked.car) : carOf(readChoice());
     if (this.carInfo !== car) this.useCar(car);
     this.quiet();
     this.newRound();
@@ -717,23 +732,28 @@ export class DriveMode {
 
   /** For an errand: the vehicle waiting with its load on, the way there drawn on the road and people waiting at the other end. */
   private startErrand(): void {
-    const way = this.game === 'errands' ? this.wayFor(ERRANDS[0]) : null;
+    if (this.load) this.scene.remove(this.load.group);
+    if (this.errandMarks) this.scene.remove(this.errandMarks.group);
+    const errand = this.errandPicked, way = this.game === 'errands' ? this.wayFor(errand) : null;
     if (!way) {
-      this.errand = this.bestErrand = null;
-      if (this.errandMarks) this.errandMarks.group.visible = false;
-      if (this.cheese) this.cheese.mesh.visible = false;
+      this.errand = this.bestErrand = this.load = this.errandMarks = null;
       return;
     }
-    const run = this.errand = new ErrandRun(ERRANDS[0], way);
-    this.bestErrand = new BestErrand(run.errand);
+    const run = this.errand = new ErrandRun(errand, way);
+    this.bestErrand = new BestErrand(errand);
     this.errandResult = '';
     this.markers.raise = ARROW_OVER_LOAD;
-    this.errandMarks ??= new BusStopMarks({ line: way, colour: ERRAND_LINE }, this.terrain, (x, z) => this.standingAt(x, z));
-    this.cheese ??= new CheeseLoad(TINS);
-    this.scene.add(this.errandMarks.group, this.cheese.mesh);
-    this.errandMarks.group.visible = this.cheese.mesh.visible = true;
-    this.errandMarks.show({ ...run.end, waitX: run.errand.crowd.x, waitZ: run.errand.crowd.z }, PICNICKERS);
-    this.cheese.reset();
+    let set = this.errandSets.get(errand);
+    if (!set) {
+      const pile = errand.id === 'move-in' ? furniturePile() : cheesePile(errand.load.full);
+      set = { load: new TruckLoad(pile), marks: new BusStopMarks({ line: way, colour: ERRAND_LINE }, this.terrain, (x, z) => this.standingAt(x, z)) };
+      this.errandSets.set(errand, set);
+    }
+    this.load = set.load;
+    this.errandMarks = set.marks;
+    this.scene.add(this.errandMarks.group, this.load.group);
+    this.errandMarks.show({ ...run.end, waitX: errand.crowd.x, waitZ: errand.crowd.z }, WAITERS);
+    this.load.reset();
     this.putCarAt(run.start);
   }
 
@@ -1039,30 +1059,44 @@ export class DriveMode {
   private runErrand(dt: number, pull: Pull): void {
     const run = this.errand;
     if (!run) { setIconText(this.job, ''); return; }
-    const event = run.update(dt, this.car, pull);
+    const event = run.update(dt, this.car, run.errand.hilly ? { ...pull, along: pull.along + GRAVITY * this.slopeAhead() } : pull);
     if (event) this.errandEvent(run, event);
-    this.cheese?.update(dt, this.mesh, run.stack, (x, z) => this.groundAt(x, z));
+    this.load?.update(dt, this.mesh, run.stack, (x, z) => this.groundAt(x, z));
     const lead = run.lead;
     this.markers.point(this.mesh.position, this.camera.position, lead ? { name: 'way', ...lead } : null, this.clock);
     setIconText(this.job, this.errandWords(run));
   }
 
+  /** How steeply the ground climbs the way the vehicle is facing (0.1 is 10%). */
+  private slopeAhead(): number {
+    const { x, z, heading } = this.car, dx = Math.sin(heading) * SLOPE_OVER, dz = Math.cos(heading) * SLOPE_OVER;
+    return (this.groundAt(x + dx, z + dz) - this.groundAt(x - dx, z - dz)) / (2 * SLOPE_OVER);
+  }
+
+  /** Another errand from the menu: a fresh go at it, in its own vehicle. */
+  private pickErrand(id: string): void {
+    const errand = ERRANDS.find((e) => e.id === id);
+    if (!errand || !this.canChangeGame()) return;
+    this.errandPicked = errand;
+    this.play('errands');
+  }
+
   private errandEvent(run: ErrandRun, event: ErrandEvent): void {
     if (event.kind === 'fell') {
       const { speed, heading } = this.car;
-      this.cheese?.drop(this.mesh, run.stack, Math.sin(heading) * speed, Math.cos(heading) * speed);
+      this.load?.drop(this.mesh, run.stack, Math.sin(heading) * speed, Math.cos(heading) * speed);
       this.sound.clatter();
       this.rumble(0.25, 90);
-      this.news = event.left ? `🧀 There goes one! ${tinWords(event.left)} left` : '🧀 That was the last tin! Take the bad news to the picnic';
+      this.news = `${run.errand.emoji} ${run.errand.lost(event.left)}`;
       this.newsUntil = this.clock + 2.5;
       return;
     }
     const before = this.bestErrand?.best ?? null;
     const newBest = !!this.bestErrand?.record(event.score);
     const best = newBest ? ' · 🏆 New best!' : before === null ? '' : ` · Best: ${before}`;
-    this.errandResult = `${stars(event.score, run.most)} ${tinWords(event.tins)} delivered${event.quick ? ` · +${event.quick} for being quick` : ''} · ${event.score} points${best}`;
+    this.errandResult = `${stars(event.score, run.most)} ${run.errand.things(event.left)} delivered${event.quick ? ` · +${event.quick} for being quick` : ''} · ${event.score} points${best}`;
     const { x, z } = run.errand.crowd;
-    const line = thanks(event.tins);
+    const line = run.errand.thanks(event.left);
     this.streetBubble.say('👵', line, this.clock, x, this.standingAt(x, z) + BUBBLE_OVER_WALKER, z);
     this.sound.babble(line.split(/\s+/).length, 1.2, 0.06);
     this.again.textContent = 'Drive again';
@@ -1080,7 +1114,7 @@ export class DriveMode {
     }
     if (this.clock < this.newsUntil) return this.news;
     if (run.toGo < STOP_RADIUS * 3) return `${run.errand.emoji} ${run.errand.to.name}: pull up in the yellow light`;
-    if (run.stack.wobble > 0.7) return '🧀 Careful, it\'s wobbling!';
+    if (run.stack.wobble > 0.7) return `${run.errand.emoji} Careful, it\'s wobbling!`;
     return `${run.errand.emoji} To ${run.errand.to.name} · ${distanceWords(run.toGo)}`;
   }
 
@@ -1181,8 +1215,8 @@ export class DriveMode {
     this.clockShown.querySelector('span')!.textContent = trial ? lapWords(trial.time) : errand ? clockWords(Math.floor(errand.time)) : run ? timeOfDay(run.clock) : clockWords(timeLeft);
     this.clockShown.classList.toggle('is-low', !trial && started && timeLeft <= LOW_TIME);
     this.clockShown.classList.toggle('is-waiting', trial ? !trial.running : errand ? !errand.started || errand.finished : run ? !run.started || run.finished : !started);
-    setIconText(this.cashShown, errand ? `🧀 ${errand.stack.tins}` : run ? `★ ${run.score}` : `$${earned}`);
-    this.cashShown.title = errand ? 'Tins of cheese left' : run ? `Points, out of ${run.most}` : 'Fares and tips';
+    setIconText(this.cashShown, errand ? `${errand.errand.emoji} ${errand.stack.left}` : run ? `★ ${run.score}` : `$${earned}`);
+    this.cashShown.title = errand ? 'How much is left in the back' : run ? `Points, out of ${run.most}` : 'Fares and tips';
   }
 
   /** Says so, once, when a passenger in a hurry has waited too long for the rush bonus. */
@@ -2121,7 +2155,7 @@ export class DriveMode {
 
   /** The games there are: the bus only with a route to drive. */
   private games(): Game[] {
-    return GAMES.filter((game) => (game === 'bus' ? !!this.busRoute : game === 'errands' ? !!this.wayFor(ERRANDS[0]) : true));
+    return GAMES.filter((game) => (game === 'bus' ? !!this.busRoute : game === 'errands' ? !!this.wayFor(this.errandPicked) : true));
   }
 
   /** You can change car whenever you can change game, but the bus game is always in the bus and an errand in its own car. */
@@ -2185,6 +2219,7 @@ export class DriveMode {
     if (space) space.textContent = this.game === 'bus' ? 'Space to stop hard' : 'Space to drift';
     const noCars = !this.canPickCar(), hidden = !this.canChangeGame();
     if (this.carButtons.hidden !== noCars) this.carButtons.hidden = noCars;
+    this.errandButtons.hidden = hidden || this.game !== 'errands';
     const modes = this.modeButtons[0].parentElement!;
     if (modes.hidden !== hidden) modes.hidden = hidden;
     const others = this.games().filter((game) => game !== this.game);
@@ -2199,6 +2234,9 @@ export class DriveMode {
     });
     for (const button of this.carButtons.querySelectorAll<HTMLButtonElement>('button')) {
       button.setAttribute('aria-pressed', String(button.dataset.car === this.carInfo.kind));
+    }
+    for (const button of this.errandButtons.querySelectorAll<HTMLButtonElement>('button')) {
+      button.setAttribute('aria-pressed', String(button.dataset.errand === this.errandPicked.id));
     }
   }
 
@@ -2222,10 +2260,6 @@ function saveChoice(kind: CarKind): void {
   } catch {
     // Private browsing or full storage: the choice lasts until the page closes.
   }
-}
-
-function tinWords(n: number): string {
-  return `${n} ${n === 1 ? 'tin' : 'tins'}`;
 }
 
 function passengers(n: number): string {
