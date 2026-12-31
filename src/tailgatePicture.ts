@@ -2,16 +2,14 @@ import * as THREE from 'three';
 import type { ParkingSpace } from './parkedCars';
 import { FOOTBALL_CALLS } from './drive/chatter';
 import { merged, painted } from './drive/scenery';
+import { box, CREAM, CRIMSON, GRAY, lettering, NUMBER_ROWS, NUMBERS, painter, Parts, tube } from './gameDayKit';
 import { GroupLife } from './groupLife';
 import { bendJoints, buildPeople, CHILD, gestureArms, peopleFinish, townspeople, walkCycle } from './peopleKit';
 import { NearAndFar } from './peopleDetail';
 import { seededRandom } from './random';
-import { patchShader } from './shaderPatch';
 import { bearing, BOARDS_APART, cornhole, type Doing, ELBOW, gameStretches, GRILL, handAt, type Held, heldBy, type Kind, KINDS, SPEAKER, type Stretch, tailgaters } from './tailgateLife';
 import { paintByInstance } from './trafficCars';
 
-/** Crimson and gray, with a little cream. Plain lettering, no logos. */
-export const CRIMSON = ['#a6192e', '#8c1527', '#bd2239'], GRAY = ['#7d8186', '#a3a7ab'], CREAM = '#f6ecd8';
 const CANOPY = 2.7, CANOPY_HIGH = 2.15, HALF = CANOPY / 2;
 /** Which way people's feet are off the ground, as elsewhere in town. */
 const LIFT = 0.04;
@@ -19,9 +17,6 @@ const LIFT = 0.04;
 const LIVELY_WITHIN = 130;
 const PUFFS = 9;
 type P3 = [number, number, number];
-/** What the letters say: a row each on their sheet. */
-const WORDS = ['COUGS', 'GO COUGS!', 'PULLMAN', '27', '12', '8', '44', '61'];
-const NUMBERS = 3;
 
 /** One of the townspeople as a tailgater: their shape's number, right hand at rest, shoulders, neck, front and back. */
 interface Look { shape: number; hand: P3; shoulder: P3; hips: number; front: number; back: number; bib: boolean; child: boolean; sits: boolean; free: boolean }
@@ -144,7 +139,7 @@ export class Tailgates {
     const cell = new Float32Array(this.guests.length * 2);
     this.guests.forEach((g, i) => {
       cell[i * 2] = g.words;
-      cell[i * 2 + 1] = NUMBERS + (i % (WORDS.length - NUMBERS));
+      cell[i * 2 + 1] = NUMBERS + (i % NUMBER_ROWS);
       for (const k of [0, 1]) this.letters.setColorAt(i * 2 + k, c.set(g.shirt < 3 ? CREAM : CRIMSON[0]));
     });
     this.letters.geometry.setAttribute('cell', new THREE.InstancedBufferAttribute(cell, 1));
@@ -255,27 +250,6 @@ function measure(shape: THREE.BufferGeometry, index: number, height: number): Om
   return { shape: index, hand: hand.map((v) => v / Math.max(1, n)) as P3, shoulder, hips, front, back, child: height < CHILD, sits: !skirt, free: shoulder[1] - low > shoulder[1] * 0.4 };
 }
 
-/** Marks which corners take their instance's colour. */
-function takes(shape: THREE.BufferGeometry, paint: boolean): THREE.BufferGeometry {
-  return shape.setAttribute('paint', new THREE.BufferAttribute(new Float32Array(shape.getAttribute('position').count).fill(paint ? 1 : 0), 1));
-}
-
-function painter(): THREE.MeshLambertMaterial {
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
-  paintByInstance(material);
-  return material;
-}
-
-/** Collects painted parts: `own` keeps a colour, `dyed` takes the instance's. */
-class Parts {
-  private readonly parts: THREE.BufferGeometry[] = [];
-  own(shape: THREE.BufferGeometry, colour: string): this { this.parts.push(takes(painted(shape, colour), false)); return this; }
-  dyed(shape: THREE.BufferGeometry, shade = '#ffffff'): this { this.parts.push(takes(painted(shape, shade), true)); return this; }
-  done(): THREE.BufferGeometry { return merged(this.parts); }
-}
-const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
-const tube = (top: number, bottom: number, h: number, sides: number, x: number, y: number, z: number) => new THREE.CylinderGeometry(top, bottom, h, sides).translate(x, y, z);
-
 /** A pop-up canopy hung with pennants, over a table of food and a cool box. */
 function tentShape(): THREE.BufferGeometry {
   const p = new Parts(), r = HALF * Math.SQRT2 * 1.04;
@@ -374,7 +348,7 @@ function scarfShape(): THREE.BufferGeometry {
 }
 
 /** A football 32 cm long, flying along +z, with its laces. */
-function footballShape(): THREE.BufferGeometry {
+export function footballShape(): THREE.BufferGeometry {
   const ball = new THREE.SphereGeometry(0.16, 10, 8).rotateX(Math.PI / 2), at = ball.getAttribute('position');
   for (let i = 0; i < at.count; i++) { const k = 1 - Math.abs(at.getZ(i)) / 0.16; at.setXY(i, at.getX(i) * (0.45 + 0.25 * k), at.getY(i) * (0.45 + 0.25 * k)); }
   const parts = [painted(ball, '#8a4a2a'), painted(box(0.016, 0.012, 0.12, 0, 0.1, 0), CREAM)];
@@ -387,24 +361,4 @@ function chestShape(): THREE.BufferGeometry {
   const patch = new THREE.PlaneGeometry(0.28, 0.15, 6, 1), at = patch.getAttribute('position');
   for (let i = 0; i < at.count; i++) at.setZ(i, -1.6 * at.getX(i) ** 2);
   return patch;
-}
-
-/** Plain block letters, coloured by their instance, showing its `cell`th row of `WORDS`. */
-let sheet: THREE.CanvasTexture | null = null;
-function lettering(): THREE.Material {
-  if (!sheet) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 256; canvas.height = 64 * WORDS.length;
-    const pen = canvas.getContext('2d')!;
-    pen.fillStyle = '#fff'; pen.textAlign = 'center'; pen.textBaseline = 'middle';
-    WORDS.forEach((word, i) => { pen.font = `900 ${/\d/.test(word) ? 62 : word.length > 7 ? 42 : 52}px Georgia, serif`; pen.fillText(word, 128, 64 * i + 34, 250); });
-    sheet = new THREE.CanvasTexture(canvas);
-    sheet.colorSpace = THREE.SRGBColorSpace;
-  }
-  const material = new THREE.MeshLambertMaterial({ map: sheet, alphaTest: 0.4, polygonOffset: true, polygonOffsetFactor: -2 });
-  patchShader(material, 'shirt-letters', (shader) => {
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float cell;')
-      .replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv = vec2(uv.x, 1.0 - (cell + 1.0 - uv.y) / ${WORDS.length.toFixed(1)});`);
-  });
-  return material;
 }
