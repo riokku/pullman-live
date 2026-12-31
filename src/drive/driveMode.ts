@@ -1145,6 +1145,9 @@ export class DriveMode {
     this.errandResult = `${stars(event.score, run.most)} ${run.errand.things(event.left)} ${run.care instanceof Queue ? '' : 'delivered'}${event.quick ? ` · +${event.quick} for being quick` : ''} · ${event.score} points${best}`;
     const { x, z } = run.errand.crowd;
     const line = run.errand.thanks(event.left);
+    // The thank-you has the street's ear: no passer-by talks over it.
+    this.caller = -1;
+    this.greetedAt = this.shoutedAt = this.clock;
     this.streetBubble.say(run.errand.face, line, this.clock, x, this.standingAt(x, z) + BUBBLE_OVER_WALKER, z);
     this.sound.babble(line.split(/\s+/).length, 1.2, 0.06);
     this.again.textContent = 'Drive again';
