@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { comeIn, patience } from '../src/comeIn';
 import { modeForLink, StartScreen, type Mode } from '../src/startScreen';
@@ -21,12 +22,12 @@ describe('modeForLink', () => {
 });
 
 describe('StartScreen', () => {
-  /** Just enough of the page for the start screen: its classes, the loading message and the two ways in. */
+  /** Just enough of the page for the start screen: its classes, the loading message and the three ways in. */
   function page() {
     const classes = new Set<string>();
     const presses: Partial<Record<Mode, () => void>> = {};
     const status = { hidden: false, textContent: '' }, done: Record<string, string> = {};
-    const buttons = (['map', 'drive'] as const).map((mode) => ({
+    const buttons = (['map', 'drive', 'fight'] as const).map((mode) => ({
       dataset: { mode }, focus: () => {}, addEventListener: (_: string, press: () => void) => { presses[mode] = press; },
     }));
     const root = {
@@ -40,6 +41,18 @@ describe('StartScreen', () => {
     screen.onChoose = (mode) => chosen.push(mode);
     return { screen, chosen, classes, presses, status, done };
   }
+
+  it('has a button for the map, the driving game and the fight', () => {
+    const page = readFileSync('index.html', 'utf8');
+    expect([...page.matchAll(/data-mode="(\w+)"/g)].map((m) => m[1])).toEqual(['map', 'drive', 'fight']);
+  });
+
+  it('goes to the fight on its press', () => {
+    const { screen, chosen, presses } = page();
+    screen.ready();
+    presses.fight!();
+    expect(chosen).toEqual(['fight']);
+  });
 
   it('ignores a press while the town loads, and does not act on it later', () => {
     const { screen, chosen, presses } = page();

@@ -11,6 +11,10 @@ import { SHEET_GRID, SHEET_GUTTER, SHEET_SIZE, SWATCHES } from '../../src/painte
 import { PLACE_CATEGORIES } from '../../src/palette.ts';
 import { buildBus, buildDrivenBus } from '../../src/transit/busModel.ts';
 import { paintWrap, wearWrap } from '../../src/transit/busWrap.ts';
+import { castFrom, Rig } from '../../src/invasion/rig.ts';
+import { cookPose, rolyPose } from '../../src/invasion/poses.ts';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { iconSheet } from './icons.mjs';
 
 /** Drawn at twice their size on the page, so they stay sharp on phones. */
@@ -252,6 +256,26 @@ function standOnStones(model, w, length, turn, y, lampSide) {
   for (let i = 0; i < 9; i++) block(27, 15, 60, pick(stones), w / 2 + (i - 4) * 26, 10, 22, { round: 6, scale: 130, turn: between(-0.04, 0.04) });
 }
 
+/** The Cook, ladle up, with two lentils either side (src/invasion), on the same stones as the bus and the taxi. */
+async function fighters(w) {
+  const cast = castFrom((await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/models/invasion/cast.glb')).scene);
+  const stand = (name, pose, x, y, tall, turn, z = 60) => {
+    const rig = new Rig(cast.get(name));
+    rig.pose(pose);
+    rig.group.scale.setScalar(tall);
+    rig.group.position.set(x, y, z); rig.group.rotation.set(0.12, turn, 0);
+    scene.add(rig.group);
+  };
+  const roly = (act, t, id) => rolyPose({ act, t, id, lasts: 0.8, kind: 'roly', heading: 0, vx: 0, vz: 0, rolled: 0, tangled: false }, 0.4).pose;
+  stand('cook', cookPose({ kind: 'cook', act: 'cheer', t: 0.3, swing: 0, vx: 0, vz: 0, y: 0, vy: 0, landed: 9, hearts: 5, safe: 0 }, 0.35, 0, 0).pose, w / 2, 14, 68, 0.25, 120);
+  stand('roly', roly('walk', 0.3, 1), w / 2 - 78, 19, 62, 0.55, 90);
+  stand('roly', roly('walk', 0.5, 2), w / 2 + 80, 19, 56, -0.6, 90);
+  const light = new THREE.PointLight('#ffe2b0', 28000, 420, 1.7);
+  light.position.set(w / 2 + 60, 160, 330);
+  scene.add(light);
+  for (let i = 0; i < 9; i++) block(27, 15, 60, pick(stones), w / 2 + (i - 4) * 26, 10, 22, { round: 6, scale: 130, turn: between(-0.04, 0.04) });
+}
+
 /** The bus you drive, in its cougar painting (src/transit/busWrap.ts). */
 async function cougarBus(w) {
   const painting = await paintWrap(2048), model = new THREE.Group();
@@ -387,6 +411,7 @@ const pieces = {
   'home-title': () => draw(800, 220, gameDay(() => title(800, 220), { woodAcross: crimsonWood }), 0.25),
   'home-flowers': () => draw(96, 66, gameDay(() => leaves(48, 33, 73, 46, 110)), 1.2),
   'home-bus': () => draw(260, 150, gameDay(() => cougarBus(260))),
+  'home-fight': () => draw(260, 150, gameDay(() => fighters(260))),
 };
 
 const art = {};

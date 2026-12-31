@@ -45,7 +45,7 @@ One stretch of Main Street, both heroes, the first three enemies and three waves
 - three power-ups, with a choice of one after each of the first two waves: Nan's sweet peas tangle enemies, the barista's espresso speeds up your dash, and the mechanic's spring makes knocked enemies bounce further;
 - keyboard and mouse, game controller, and a thumbstick with big buttons on phones. On a keyboard, Space jumps and Shift dashes (Chris's choice).
 
-It opens from its own private link, not the start screen, until Chris is happy with it.
+It's on the start screen as **Food fight** (decision 0278). The `#invasion` link still goes straight there.
 
 ## What "polished" means here
 
