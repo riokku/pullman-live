@@ -5,6 +5,7 @@ import { pointOn } from './busRun';
 import type { CarKind } from './cars';
 import { seededRandom } from '../random';
 import { LoadStack, type Pull, type Standing } from './loadStack';
+import { MARKS, SchoolBell } from './schoolBell';
 import { Queue, SMILES, type OnTheWay } from './queue';
 
 /**
@@ -40,6 +41,8 @@ export interface Errand {
   face: string;
   /** Said when the next one is about to go. */
   careful: string;
+  /** How it went, with `n` left at the end; "3 things delivered" if it isn't said. */
+  result?: (n: number) => string;
   /** Words for `n` things brought, for when you've just lost one, and for the people waiting when you bring that many. */
   things: (n: number) => string;
   lost: (left: number) => string;
@@ -65,6 +68,9 @@ const tins = (n: number) => `${n} ${n === 1 ? 'tin' : 'tins'}`;
 export const CHEESE_STANDS: Standing = { full: 10, holds: 7, holdsMore: 0.25, alongCounts: 0.5 };
 export const FURNITURE = ['sofa', 'big box', 'little box', 'beanbag', 'houseplant'];
 export const FURNITURE_STANDS: Standing = { full: FURNITURE.length, holds: 9, holdsMore: 0.8, alongCounts: 1.05 };
+
+/** The bell goes this long after you set off for class (seconds). */
+export const BELL_RINGS = 125;
 
 export const ERRANDS: readonly Errand[] = [
   {
@@ -125,12 +131,34 @@ export const ERRANDS: readonly Errand[] = [
     face: '🧑‍🌾',
     careful: 'The driver behind is losing patience: pull off the road!',
     things: (n) => `${n} ${n === 1 ? 'smile' : 'smiles'} left`,
+    result: (n) => `${n} ${n === 1 ? 'smile' : 'smiles'} left`,
     lost: (left) => (left ? 'Honk! Pull off the road to let them by' : 'Honk! Nobody behind you is smiling now'),
     thanks: (left) => {
       if (left === SMILES) return 'Not one honk! They\'re still waving back there.';
       if (left >= 7) return 'Home before the rain, and still friends with the neighbors!';
       if (left >= 4) return 'I could hear the honking from here. Come and have some pie.';
       return left ? 'Was that parade all for you?' : 'Next year, let\'s bring it in at midnight.';
+    },
+  },
+  {
+    id: 'class', emoji: '📚', name: 'Late for class', car: 'taxi',
+    from: { name: 'the apartments on Merman Drive', x: 1331.6, z: -1037.2 },
+    to: { name: 'Bryan Hall', x: 805.9, z: -82.2 },
+    crowd: { x: 798.5, z: -70 },
+    par: BELL_RINGS,
+    brief: 'A student on Merman Drive has slept in! Get them across to Bryan Hall before the bell. Any way you like, the line is just one.',
+    full: MARKS,
+    care: () => new SchoolBell(BELL_RINGS),
+    counts: '🔔',
+    face: '🎒',
+    careful: 'The bell\'s about to ring!',
+    result: (n) => (n === MARKS ? 'Just in time!' : n ? 'A bit late' : 'Class is over'),
+    things: (n) => `${n} ${n === 1 ? 'mark' : 'marks'} for turning up`,
+    lost: (left) => (left === MARKS - 1 ? 'There\'s the bell! Every second counts now' : left ? `Late! ${left} ${left === 1 ? 'mark' : 'marks'} left` : 'Too late for any marks. Get them there anyway'),
+    thanks: (left) => {
+      if (left === MARKS) return 'You made it! Quick, there\'s a seat at the back!';
+      if (left >= 5) return 'Tiptoe in. Maybe the professor won\'t notice.';
+      return left ? 'You missed the good part. Here, copy my notes.' : 'We\'re all coming OUT. Lunch?';
     },
   },
 ];

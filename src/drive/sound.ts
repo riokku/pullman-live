@@ -508,6 +508,14 @@ export class DriveSound {
     this.envelope(source, t, length, loudness, filter);
   }
 
+  /** The tower clock strikes the hour: four slow notes, ringing on. */
+  bells(): void {
+    [659, 523, 587, 392].forEach((pitch, i) => {
+      // A bell's own overtones, dying away one after another.
+      for (const [times, loud, length] of [[1, 0.2, 2.4], [2.4, 0.07, 1.4], [0.5, 0.12, 2.8], [4.1, 0.03, 0.6]]) this.notes([pitch * times], 0, i * 0.55, loud, length);
+    });
+  }
+
   /** A tin of cheese hits the road: a dull clank and two smaller ones as it bounces. */
   clatter(): void {
     const ctx = this.ctx;

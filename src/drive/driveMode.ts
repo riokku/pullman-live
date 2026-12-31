@@ -26,6 +26,7 @@ import { cheesePile, TruckLoad } from './truckLoad';
 import { furniturePile } from './furniture';
 import { LoadStack } from './loadStack';
 import { Queue, type WaitingCar } from './queue';
+import { SchoolBell } from './schoolBell';
 import { QueueCars } from './queueCars';
 import { BestErrand, ERRANDS, ErrandRun, stars, wayThere, type Errand, type ErrandEvent } from './errands';
 import type { MapRoad } from '../data';
@@ -755,8 +756,9 @@ export class DriveMode {
     this.markers.raise = ARROW_OVER_LOAD;
     let set = this.errandSets.get(errand);
     if (!set) {
+      // The student rides in the car: nothing to draw but the way there.
       const queue = run.care instanceof Queue ? new QueueCars(way, (x, z) => this.groundAt(x, z)) : null;
-      const load = queue ? null : new TruckLoad(errand.id === 'move-in' ? furniturePile() : cheesePile(errand.full));
+      const load = !(run.care instanceof LoadStack) ? null : new TruckLoad(errand.id === 'move-in' ? furniturePile() : cheesePile(errand.full));
       set = { load, queue, marks: new BusStopMarks({ line: way, colour: ERRAND_LINE }, this.terrain, (x, z) => this.standingAt(x, z)) };
       this.errandSets.set(errand, set);
     }
@@ -1084,6 +1086,7 @@ export class DriveMode {
     if (event) this.errandEvent(run, event);
     if (run.care instanceof LoadStack) this.load?.update(dt, this.mesh, run.care, (x, z) => this.groundAt(x, z));
     if (run.care instanceof Queue) this.runQueue(dt, run.care);
+    if (run.care instanceof SchoolBell && run.started && !run.finished) this.passengerSays(run.care.remark());
     const lead = run.lead;
     this.markers.point(this.mesh.position, this.camera.position, lead ? { name: 'way', ...lead } : null, this.clock);
     setIconText(this.job, this.errandWords(run));
@@ -1099,6 +1102,12 @@ export class DriveMode {
       this.sound.pickUp();
     }
     this.waved = queue.waved;
+  }
+
+  private passengerSays(line: string | null): void {
+    if (!line) return;
+    this.riderBubble.say(this.errandPicked.face, line, this.clock, this.mesh.position.x, this.mesh.position.y + BUBBLE_OVER_CAR, this.mesh.position.z);
+    this.sound.babble(line.split(/\s+/).length, 1.25);
   }
 
   /** Whoever ran out of patience leans on the horn; the car right behind you, which you can see, speaks for the line. */
@@ -1134,7 +1143,8 @@ export class DriveMode {
         this.sound.clatter();
       }
       if (run.care instanceof Queue) this.honkBehind(run.care);
-      this.rumble(0.25, 90);
+      if (!(run.care instanceof SchoolBell)) this.rumble(0.25, 90);
+      else if (event.left === run.errand.full - 1) this.sound.bells();
       this.news = `${run.errand.emoji} ${run.errand.lost(event.left)}`;
       this.newsUntil = this.clock + 2.5;
       return;
@@ -1142,7 +1152,7 @@ export class DriveMode {
     const before = this.bestErrand?.best ?? null;
     const newBest = !!this.bestErrand?.record(event.score);
     const best = newBest ? ' · 🏆 New best!' : before === null ? '' : ` · Best: ${before}`;
-    this.errandResult = `${stars(event.score, run.most)} ${run.errand.things(event.left)} ${run.care instanceof Queue ? '' : 'delivered'}${event.quick ? ` · +${event.quick} for being quick` : ''} · ${event.score} points${best}`;
+    this.errandResult = `${stars(event.score, run.most)} ${run.errand.result?.(event.left) ?? `${run.errand.things(event.left)} delivered`}${event.quick ? ` · +${event.quick} for being quick` : ''} · ${event.score} points${best}`;
     const { x, z } = run.errand.crowd;
     const line = run.errand.thanks(event.left);
     // The thank-you has the street's ear: no passer-by talks over it.
@@ -1153,7 +1163,9 @@ export class DriveMode {
     this.again.textContent = 'Drive again';
     this.again.classList.remove('is-restart');
     this.showCarButtons();
-    if (newBest) this.sound.newBest();
+    // Just in time: the bell goes as they run in.
+    if (run.care instanceof SchoolBell && !run.care.rung) this.sound.bells();
+    else if (newBest) this.sound.newBest();
     else this.sound.dropOff();
   }
 
@@ -1258,13 +1270,15 @@ export class DriveMode {
   private showScore(): void {
     const { timeLeft, earned, started } = this.round;
     // Free drive has no clock; a timed run's clock counts up, and there's no money in either. The bus earns points.
-    const noClock = this.game === 'free', noCash = this.game === 'free' || this.game === 'trial';
-    const run = this.run, errand = this.errand;
+    const noClock = this.game === 'free', run = this.run, errand = this.errand;
+    const bell = errand?.care instanceof SchoolBell ? errand.care : null;
+    // Racing the bell, the clock counts down to it, and there's nothing to lose until it rings.
+    const noCash = this.game === 'free' || this.game === 'trial' || (!!bell && !bell.rung);
     if (this.clockShown.hidden !== noClock) this.clockShown.hidden = noClock;
     if (this.cashShown.hidden !== noCash) this.cashShown.hidden = noCash;
     const trial = this.trial;
-    this.clockShown.querySelector('span')!.textContent = trial ? lapWords(trial.time) : errand ? clockWords(Math.floor(errand.time)) : run ? timeOfDay(run.clock) : clockWords(timeLeft);
-    this.clockShown.classList.toggle('is-low', !trial && started && timeLeft <= LOW_TIME);
+    this.clockShown.querySelector('span')!.textContent = trial ? lapWords(trial.time) : bell ? clockWords(Math.max(0, bell.toRing)) : errand ? clockWords(Math.floor(errand.time)) : run ? timeOfDay(run.clock) : clockWords(timeLeft);
+    this.clockShown.classList.toggle('is-low', bell ? bell.toRing <= LOW_TIME : !trial && started && timeLeft <= LOW_TIME);
     this.clockShown.classList.toggle('is-waiting', trial ? !trial.running : errand ? !errand.started || errand.finished : run ? !run.started || run.finished : !started);
     setIconText(this.cashShown, errand ? `${errand.errand.counts ?? errand.errand.emoji} ${errand.care.left}` : run ? `★ ${run.score}` : `$${earned}`);
     this.cashShown.title = errand ? errand.errand.things(errand.care.left) : run ? `Points, out of ${run.most}` : 'Fares and tips';
@@ -1951,7 +1965,8 @@ export class DriveMode {
 
   /** Shows whoever's riding in the car (each new passenger a different walker), or nobody. */
   private carryPassenger(): void {
-    const riding = this.shift?.riding ?? null;
+    const errand = this.errand, late = errand?.care instanceof SchoolBell && !errand.finished;
+    const riding = this.shift?.riding ?? (late ? errand : null);
     if (riding && riding !== this.ridingNow) this.passengersCarried++;
     this.ridingNow = riding;
     this.riders.carry(riding ? this.passengersCarried : null);
