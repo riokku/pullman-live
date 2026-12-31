@@ -24,6 +24,9 @@ import { BestRun, BusRun, CLEAR_WAY, lateWords, onBusRoute, timeOfDay, type BusR
 import { BusStopMarks } from './busStops';
 import { cheesePile, TruckLoad } from './truckLoad';
 import { furniturePile } from './furniture';
+import { LoadStack } from './loadStack';
+import { Queue, type WaitingCar } from './queue';
+import { QueueCars } from './queueCars';
 import { BestErrand, ERRANDS, ErrandRun, stars, wayThere, type Errand, type ErrandEvent } from './errands';
 import type { MapRoad } from '../data';
 import type { ShapeLine } from '../transit/track';
@@ -62,6 +65,11 @@ const ARROW_OVER_BUS = 1.6;
 const ARROW_OVER_LOAD = 1.1;
 /** An errand's line on the road. */
 const ERRAND_LINE = '#f0b43c';
+/** What drivers stuck behind a tractor say. */
+const BEHIND_A_TRACTOR = [
+  'Any day now!', 'I have a class at nine!', 'My ice cream is melting!', 'Can you scoot over a bit?', 'I could walk faster than this!',
+  'Nice tractor. Nice SLOW tractor.', 'I\'ve counted every lentil in that field!', 'Are we in a parade?',
+];
 /** This many people wait at the end of an errand. */
 const WAITERS = 4;
 /** Standing on a hill pulls a load back by gravity's share of the slope (m/s²), measured over this far each way (metres). */
@@ -449,10 +457,14 @@ export class DriveMode {
   private errand: ErrandRun | null = null;
   private bestErrand: BestErrand | null = null;
   private load: TruckLoad | null = null;
+  private queueCars: QueueCars | null = null;
+  private waved = 0;
+  /** The driver behind the tractor who's grumbling, and what they said. */
+  private grumbler: { car: WaitingCar; line: string } | null = null;
   private errandMarks: BusStopMarks | null = null;
   /** The errand picked in the menu, and what's been built for each one so far. */
   private errandPicked: Errand = ERRANDS[0];
-  private readonly errandSets = new Map<Errand, { load: TruckLoad; marks: BusStopMarks }>();
+  private readonly errandSets = new Map<Errand, { load: TruckLoad | null; queue: QueueCars | null; marks: BusStopMarks }>();
   private readonly errandButtons: HTMLElement;
   private errandResult = '';
   /** The hardest knock the vehicle took this frame (0 to 1): bus passengers feel it. */
@@ -613,8 +625,7 @@ export class DriveMode {
     this.lights.off();
     if (this.gates) this.scene.remove(this.gates.group);
     if (this.stopMarks) this.scene.remove(this.stopMarks.group);
-    if (this.errandMarks) this.scene.remove(this.errandMarks.group);
-    if (this.load) this.scene.remove(this.load.group);
+    this.packUpErrand();
     this.skids.clear();
     this.scuffs.clear();
     this.puffs.clear();
@@ -732,11 +743,10 @@ export class DriveMode {
 
   /** For an errand: the vehicle waiting with its load on, the way there drawn on the road and people waiting at the other end. */
   private startErrand(): void {
-    if (this.load) this.scene.remove(this.load.group);
-    if (this.errandMarks) this.scene.remove(this.errandMarks.group);
+    this.packUpErrand();
     const errand = this.errandPicked, way = this.game === 'errands' ? this.wayFor(errand) : null;
     if (!way) {
-      this.errand = this.bestErrand = this.load = this.errandMarks = null;
+      this.errand = this.bestErrand = null;
       return;
     }
     const run = this.errand = new ErrandRun(errand, way);
@@ -745,16 +755,27 @@ export class DriveMode {
     this.markers.raise = ARROW_OVER_LOAD;
     let set = this.errandSets.get(errand);
     if (!set) {
-      const pile = errand.id === 'move-in' ? furniturePile() : cheesePile(errand.load.full);
-      set = { load: new TruckLoad(pile), marks: new BusStopMarks({ line: way, colour: ERRAND_LINE }, this.terrain, (x, z) => this.standingAt(x, z)) };
+      const queue = run.care instanceof Queue ? new QueueCars(way, (x, z) => this.groundAt(x, z)) : null;
+      const load = queue ? null : new TruckLoad(errand.id === 'move-in' ? furniturePile() : cheesePile(errand.full));
+      set = { load, queue, marks: new BusStopMarks({ line: way, colour: ERRAND_LINE }, this.terrain, (x, z) => this.standingAt(x, z)) };
       this.errandSets.set(errand, set);
     }
     this.load = set.load;
+    this.queueCars = set.queue;
     this.errandMarks = set.marks;
-    this.scene.add(this.errandMarks.group, this.load.group);
+    this.waved = 0;
+    this.scene.add(this.errandMarks.group);
+    if (this.load) this.scene.add(this.load.group);
+    if (this.queueCars) this.scene.add(this.queueCars.group);
     this.errandMarks.show({ ...run.end, waitX: errand.crowd.x, waitZ: errand.crowd.z }, WAITERS);
-    this.load.reset();
+    this.load?.reset();
     this.putCarAt(run.start);
+  }
+
+  /** Takes an errand's load, cars and marks off the map. */
+  private packUpErrand(): void {
+    for (const part of [this.load, this.queueCars, this.errandMarks]) if (part) this.scene.remove(part.group);
+    this.load = this.queueCars = this.errandMarks = null;
   }
 
   private wayFor(errand: Errand): ShapeLine | null {
@@ -1061,10 +1082,34 @@ export class DriveMode {
     if (!run) { setIconText(this.job, ''); return; }
     const event = run.update(dt, this.car, run.errand.hilly ? { ...pull, along: pull.along + GRAVITY * this.slopeAhead() } : pull);
     if (event) this.errandEvent(run, event);
-    this.load?.update(dt, this.mesh, run.stack, (x, z) => this.groundAt(x, z));
+    if (run.care instanceof LoadStack) this.load?.update(dt, this.mesh, run.care, (x, z) => this.groundAt(x, z));
+    if (run.care instanceof Queue) this.runQueue(dt, run.care);
     const lead = run.lead;
     this.markers.point(this.mesh.position, this.camera.position, lead ? { name: 'way', ...lead } : null, this.clock);
     setIconText(this.job, this.errandWords(run));
+  }
+
+  /** The cars behind the tractor, and a wave from whoever you let by. */
+  private runQueue(dt: number, queue: Queue): void {
+    this.queueCars?.update(this.errand?.finished ? 0 : dt, queue);
+    if (queue.waved > this.waved && !this.errand?.finished) {
+      const behind = queue.waiting.length;
+      this.news = `👋 Thanks! ${behind ? `${behind} still behind you` : 'The road\'s clear behind you'}`;
+      this.newsUntil = this.clock + 2;
+      this.sound.pickUp();
+    }
+    this.waved = queue.waved;
+  }
+
+  /** Whoever ran out of patience leans on the horn; the car right behind you, which you can see, speaks for the line. */
+  private honkBehind(queue: Queue): void {
+    const car = queue.waiting[0], at = car && this.queueCars?.place(car);
+    if (!car || !at) return;
+    this.sound.honk(0.9 + ((queue.honked ?? car).id % 4) * 0.12, honkLoudness(Math.hypot(at.x - this.car.x, at.z - this.car.z)), true);
+    const line = BEHIND_A_TRACTOR[(queue.left + car.id) % BEHIND_A_TRACTOR.length];
+    this.caller = -1;
+    this.grumbler = { car, line };
+    this.streetBubble.say('😠', line, this.clock, at.x, this.groundAt(at.x, at.z) + BUBBLE_OVER_WALKER, at.z);
   }
 
   /** How steeply the ground climbs the way the vehicle is facing (0.1 is 10%). */
@@ -1082,10 +1127,13 @@ export class DriveMode {
   }
 
   private errandEvent(run: ErrandRun, event: ErrandEvent): void {
-    if (event.kind === 'fell') {
+    if (event.kind === 'lost') {
       const { speed, heading } = this.car;
-      this.load?.drop(this.mesh, run.stack, Math.sin(heading) * speed, Math.cos(heading) * speed);
-      this.sound.clatter();
+      if (run.care instanceof LoadStack) {
+        this.load?.drop(this.mesh, run.care, Math.sin(heading) * speed, Math.cos(heading) * speed);
+        this.sound.clatter();
+      }
+      if (run.care instanceof Queue) this.honkBehind(run.care);
       this.rumble(0.25, 90);
       this.news = `${run.errand.emoji} ${run.errand.lost(event.left)}`;
       this.newsUntil = this.clock + 2.5;
@@ -1094,10 +1142,10 @@ export class DriveMode {
     const before = this.bestErrand?.best ?? null;
     const newBest = !!this.bestErrand?.record(event.score);
     const best = newBest ? ' · 🏆 New best!' : before === null ? '' : ` · Best: ${before}`;
-    this.errandResult = `${stars(event.score, run.most)} ${run.errand.things(event.left)} delivered${event.quick ? ` · +${event.quick} for being quick` : ''} · ${event.score} points${best}`;
+    this.errandResult = `${stars(event.score, run.most)} ${run.errand.things(event.left)} ${run.care instanceof Queue ? '' : 'delivered'}${event.quick ? ` · +${event.quick} for being quick` : ''} · ${event.score} points${best}`;
     const { x, z } = run.errand.crowd;
     const line = run.errand.thanks(event.left);
-    this.streetBubble.say('👵', line, this.clock, x, this.standingAt(x, z) + BUBBLE_OVER_WALKER, z);
+    this.streetBubble.say(run.errand.face, line, this.clock, x, this.standingAt(x, z) + BUBBLE_OVER_WALKER, z);
     this.sound.babble(line.split(/\s+/).length, 1.2, 0.06);
     this.again.textContent = 'Drive again';
     this.again.classList.remove('is-restart');
@@ -1114,7 +1162,7 @@ export class DriveMode {
     }
     if (this.clock < this.newsUntil) return this.news;
     if (run.toGo < STOP_RADIUS * 3) return `${run.errand.emoji} ${run.errand.to.name}: pull up in the yellow light`;
-    if (run.stack.wobble > 0.7) return `${run.errand.emoji} Careful, it\'s wobbling!`;
+    if (run.care.wobble > 0.7) return `${run.errand.emoji} ${run.errand.careful}`;
     return `${run.errand.emoji} To ${run.errand.to.name} · ${distanceWords(run.toGo)}`;
   }
 
@@ -1215,8 +1263,8 @@ export class DriveMode {
     this.clockShown.querySelector('span')!.textContent = trial ? lapWords(trial.time) : errand ? clockWords(Math.floor(errand.time)) : run ? timeOfDay(run.clock) : clockWords(timeLeft);
     this.clockShown.classList.toggle('is-low', !trial && started && timeLeft <= LOW_TIME);
     this.clockShown.classList.toggle('is-waiting', trial ? !trial.running : errand ? !errand.started || errand.finished : run ? !run.started || run.finished : !started);
-    setIconText(this.cashShown, errand ? `${errand.errand.emoji} ${errand.stack.left}` : run ? `★ ${run.score}` : `$${earned}`);
-    this.cashShown.title = errand ? 'How much is left in the back' : run ? `Points, out of ${run.most}` : 'Fares and tips';
+    setIconText(this.cashShown, errand ? `${errand.errand.counts ?? errand.errand.emoji} ${errand.care.left}` : run ? `★ ${run.score}` : `$${earned}`);
+    this.cashShown.title = errand ? errand.errand.things(errand.care.left) : run ? `Points, out of ${run.most}` : 'Fares and tips';
   }
 
   /** Says so, once, when a passenger in a hurry has waited too long for the rush bonus. */
@@ -1291,7 +1339,7 @@ export class DriveMode {
     if (low) car = this.smashSnowmen(this.smashThrough(car));
     const bigTree = this.festive?.()?.tree ?? null;
     let hitBigTree = false;
-    const traffic = this.traffic?.(car.x, car.z, 30) ?? [];
+    const traffic = [...this.traffic?.(car.x, car.z, 30) ?? [], ...this.queueCars?.near(car.x, car.z, 30) ?? []];
     const { bodyRadius, strength } = this.carInfo;
     let hit: Push | null = null;
     let tree: Thing | null = null;
@@ -1851,7 +1899,11 @@ export class DriveMode {
     const people = this.reactive?.()?.peopleSpots;
     const o = this.caller * 5;
     if (people && this.caller >= 0 && people[o + 4] > 0) this.streetBubble.update(this.clock, this.camera, people[o], people[o + 1] + BUBBLE_OVER_WALKER, people[o + 2]);
-    else this.streetBubble.update(this.clock, this.camera);
+    else {
+      const { grumbler } = this, at = grumbler && grumbler.line === this.streetBubble.line ? this.queueCars?.place(grumbler.car) : null;
+      if (at) this.streetBubble.update(this.clock, this.camera, at.x, this.groundAt(at.x, at.z) + BUBBLE_OVER_WALKER, at.z);
+      else this.streetBubble.update(this.clock, this.camera);
+    }
     this.overhear(people);
   }
 
@@ -2097,7 +2149,7 @@ export class DriveMode {
     this.cameraLook = dt === undefined ? settled(heading) : lookAfter(this.cameraLook, heading, dt);
     const round = trailing(this.cameraSwing), ahead = trailing(this.cameraLook);
     // Look forwards when reversing too (but not when just bounced back off something).
-    const follow = this.carInfo.camera ?? { back: CAMERA_BACK, up: CAMERA_UP };
+    const follow = this.errand?.errand.camera ?? this.carInfo.camera ?? { back: CAMERA_BACK, up: CAMERA_UP };
     const back = this.car.speed < -0.5 && this.held.brake ? -follow.back : follow.back;
     const cx = x - Math.sin(round) * back, cz = z - Math.cos(round) * back;
     // In the air the camera only rises part of the way with the car, so you see it leave the ground.
