@@ -29,6 +29,9 @@ import { Queue, type WaitingCar } from './queue';
 import { SchoolBell } from './schoolBell';
 import { QueueCars } from './queueCars';
 import { BestErrand, ERRANDS, ErrandRun, stars, wayThere, type Errand, type ErrandEvent } from './errands';
+import { GLINTS_WITHIN, LENTILS, Scrapbook, type GoldenLentil } from './goldenLentils';
+import { LentilGlints } from './lentilGlints';
+import { ScrapbookPages } from './scrapbookPages';
 import type { MapRoad } from '../data';
 import type { ShapeLine } from '../transit/track';
 import { keptAfter, meet, PROPS } from './smashables';
@@ -234,10 +237,11 @@ const GAMES: Game[] = ['fares', 'errands', 'free', 'trial', 'bus'];
 const GAME_BUTTONS: Record<Game, { words: string; title: string }> = {
   fares: { words: '🚕 Take fares', title: 'Pick up passengers against the clock' },
   errands: { words: '📦 Errands', title: 'Short jobs around Pullman, each with something to look after on the way' },
-  free: { words: '🌳 Free drive', title: 'No clock, no passengers: just cruise and smash' },
+  free: { words: '🌳 Free drive', title: 'No clock, no passengers: just cruise, smash and hunt for golden lentils' },
   trial: { words: '🏁 Time trial', title: `One lap of the ${DOWNTOWN.name.toLowerCase()} against the clock, through the gates in order` },
   bus: { words: '🚌 Drive a bus', title: 'Drive a real bus route: stop at every stop, on time and smoothly' },
 };
+const LENTIL_GOLD = new THREE.Color('#ffc145');
 const PAD_HINT = '🎮 Stick or D-pad steer · RT/R2 go · LT/L2 brake · B/○ drift · X/□ horn · Y/△ next game · LB/L1 car · View/Create stop';
 /** Pulling the brake trigger past this, while steering past this, at speed, drifts (as Brake + steer does on the keyboard). */
 const PAD_BRAKE_DRIFT = 0.5;
@@ -468,6 +472,11 @@ export class DriveMode {
   private readonly errandSets = new Map<Errand, { load: TruckLoad | null; queue: QueueCars | null; marks: BusStopMarks }>();
   private readonly errandButtons: HTMLElement;
   private errandResult = '';
+  /** The golden lentils hidden around town, which ones you've found, and the book their stories go in. */
+  private readonly scrapbook = new Scrapbook();
+  private readonly pages = new ScrapbookPages(this.scrapbook);
+  private readonly glints = new LentilGlints((x, z) => this.standingAt(x, z));
+  private readonly bookButton: HTMLButtonElement;
   /** The hardest knock the vehicle took this frame (0 to 1): bus passengers feel it. */
   private knocked = 0;
   /** The timed run under way, if that's the game, with this car's best lap and the gates on the road. */
@@ -522,7 +531,7 @@ export class DriveMode {
       <div class="drive-cars drive-errands" role="group" aria-label="Which errand" hidden>${ERRANDS.map((e) =>
         `<button type="button" data-errand="${e.id}" title="${e.brief}"><span aria-hidden="true">${e.emoji}</span>${e.name}</button>`).join('')}</div>
       <div class="drive-modes">${'<button type="button" class="drive-mode"></button>'.repeat(GAMES.length - 1)}</div>
-      <div class="drive-ends"><button type="button" class="drive-stop">Stop driving</button><button type="button" class="drive-mute"></button></div>
+      <div class="drive-ends"><button type="button" class="drive-stop">Stop driving</button><button type="button" class="drive-mode drive-book" title="The golden lentils you've found, and hints for the rest"></button><button type="button" class="drive-mute"></button></div>
       <div class="drive-hint">W A S D or arrow keys · <span></span> · H to honk · M for sound · Q for this menu · Esc to stop</div>
       </div>`;
     paintIcons(this.panel);
@@ -541,7 +550,11 @@ export class DriveMode {
     this.cashShown = this.panel.querySelector('.drive-cash')!;
     this.again = this.panel.querySelector('.drive-again')!;
     this.again.addEventListener('click', () => this.newRound());
-    this.modeButtons = [...this.panel.querySelectorAll<HTMLButtonElement>('.drive-mode')];
+    this.bookButton = this.panel.querySelector('.drive-book')!;
+    this.bookButton.addEventListener('click', () => { this.releaseAll(); this.sound.engine(0, 0); this.sound.screech(0); this.pages.show(); });
+    this.pages.onClose = () => this.showBook();
+    this.showBook();
+    this.modeButtons = [...this.panel.querySelectorAll<HTMLButtonElement>('.drive-modes .drive-mode')];
     for (const button of this.modeButtons) button.addEventListener('click', () => this.play(button.dataset.game as Game));
     this.carButtons = this.panel.querySelector('.drive-cars')!;
     for (const button of this.carButtons.querySelectorAll<HTMLButtonElement>('button')) {
@@ -597,7 +610,7 @@ export class DriveMode {
     this.active = true;
     this.controls.enabled = false;
     this.controls.autoRotate = false;
-    this.scene.add(this.mesh, this.wheelRig, this.markers.group, this.skids.mesh, this.scuffs.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.sparks.mesh, this.lights.lamps, this.streaks.mesh);
+    this.scene.add(this.mesh, this.wheelRig, this.markers.group, this.skids.mesh, this.scuffs.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.sparks.mesh, this.lights.lamps, this.streaks.mesh, this.glints.group);
     this.addBeam();
     this.usualFov = this.camera.fov;
     this.showModel(this.carInfo.kind);
@@ -620,13 +633,15 @@ export class DriveMode {
     if (!this.active) return;
     this.active = false;
     this.releaseAll();
-    this.scene.remove(this.mesh, this.wheelRig, this.markers.group, this.skids.mesh, this.scuffs.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.sparks.mesh, this.lights.lamps, this.streaks.mesh);
+    this.scene.remove(this.mesh, this.wheelRig, this.markers.group, this.skids.mesh, this.scuffs.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.sparks.mesh, this.lights.lamps, this.streaks.mesh, this.glints.group);
     this.streaks.clear();
     this.pops.reset();
     this.lights.off();
     if (this.gates) this.scene.remove(this.gates.group);
     if (this.stopMarks) this.scene.remove(this.stopMarks.group);
     this.packUpErrand();
+    this.pages.close();
+    this.pages.hush();
     this.skids.clear();
     this.scuffs.clear();
     this.puffs.clear();
@@ -804,6 +819,11 @@ export class DriveMode {
   /** Called every frame while driving, in place of the map controls. */
   update(dt: number): void {
     if (!this.active) return;
+    if (this.pages.open) {
+      // The town waits while you read. Any button on a controller shuts the book.
+      if (this.pads.read(connectedPads())?.actions.length) this.pages.close();
+      return;
+    }
     const pad = this.padNow = this.readPad();
     if (!this.active) return;
     // Keys win when both are in use; otherwise the controller drives.
@@ -900,6 +920,7 @@ export class DriveMode {
     this.clock += dt;
     if (this.round.tick(dt)) this.timeUp();
     this.tickLastSeconds();
+    this.lookForLentils(dt);
     if (this.game === 'free') this.freeDrive();
     else if (this.game === 'trial') this.runTrial(dt, was.x, was.z);
     else if (this.game === 'bus') this.runBus(dt, moves);
@@ -943,7 +964,38 @@ export class DriveMode {
   /** Free drive: keeps the tally of your top speed and shows it (or a tip, while one's up). */
   private freeDrive(): void {
     this.tally.speed(this.car.speed);
-    setIconText(this.job, this.clock < this.newsUntil ? this.news : this.tally.words());
+    const glinting = this.scrapbook.near(this.car.x, this.car.z, GLINTS_WITHIN);
+    setIconText(this.job, this.clock < this.newsUntil ? this.news : glinting ? '🟡 Something golden is glinting close by…' : this.tally.words());
+  }
+
+  /** Turns the golden lentils, and picks one up when you drive up to it. */
+  private lookForLentils(dt: number): void {
+    this.glints.update(this.clock, this.car.x, this.car.z, this.scrapbook);
+    this.pages.update(dt);
+    const lentil = this.scrapbook.pickUp(this.car.x, this.car.z);
+    if (lentil) this.foundLentil(lentil);
+  }
+
+  /** A burst of gold and a new page: the story straight away in free drive, and saved for later when you're busy with another game. */
+  private foundLentil(lentil: GoldenLentil): void {
+    const y = this.standingAt(lentil.x, lentil.z) + 1.3;
+    for (let i = 0; i < 24; i++) {
+      const way = (i / 24) * Math.PI * 2, out = 2 + (i % 4);
+      this.debris.add({ x: lentil.x, y, z: lentil.z, vx: Math.sin(way) * out, vy: 4 + (i % 5), vz: Math.cos(way) * out, size: 0.16, life: 1.6, colour: LENTIL_GOLD });
+    }
+    if (this.scrapbook.full) this.sound.newBest(); else this.sound.dropOff();
+    this.rumble(0.4);
+    this.showBook();
+    if (this.game === 'free') this.pages.tell(lentil);
+    else {
+      this.news = `🟡 A golden lentil! Its story is in your scrapbook (${this.scrapbook.found} of ${LENTILS.length})`;
+      this.newsUntil = this.clock + 4;
+    }
+  }
+
+  /** How full the scrapbook is, on its button. */
+  private showBook(): void {
+    setIconText(this.bookButton, `📚 Scrapbook ${this.scrapbook.found}/${LENTILS.length}`);
   }
 
   /** A timed run: the countdown, each gate and the finish, the arrow to the next gate and what the panel says. */
@@ -2205,6 +2257,14 @@ export class DriveMode {
 
   private key(e: KeyboardEvent, down: boolean): void {
     if (!this.active || e.ctrlKey || e.metaKey || e.altKey) return;
+    // With the scrapbook open, Escape shuts it and the other keys belong to the page.
+    if (this.pages.open) {
+      if (e.key !== 'Escape') return;
+      if (down) this.pages.close();
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
     if (down) this.sound.wake();
     if (e.key === 'Escape') {
       if (down) this.stop();
