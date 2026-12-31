@@ -44,6 +44,7 @@ import type { Startle } from './dodge';
 import { paintIcons, setIconText } from '../icons';
 import { SpeechBubble } from './speechBubble';
 import { FreeDriveTally } from './freeDrive';
+import { lagBehind, lookAfter, settled, swingAfter, trailing } from './chaseCamera';
 import { connectedPads, PadReader, type PadState } from './gamepad';
 import type { FurnitureIndex } from './streetFurniture';
 
@@ -220,6 +221,8 @@ const PAD_STEER_DRIFT = 0.3;
 const CAMERA_RISES = 0.35;
 /** The chase camera looks this share of the way from the car's nose to where it's actually going in a drift. */
 const CAMERA_FOLLOWS_SLIDE = 0.5;
+/** The chase camera closes the gap to its spot this fast (share per second), so it hangs back a little at speed. */
+const CAMERA_CATCHES_UP = 5;
 
 interface Held { gas: boolean; brake: boolean; left: boolean; right: boolean; handbrake: boolean }
 
@@ -378,6 +381,9 @@ export class DriveMode {
   private clock = 0;
   private readonly look = new THREE.Vector3();
   private readonly spot = new THREE.Vector3();
+  /** The camera trailing round behind the car, and which way it looks, catching up after it turns. */
+  private cameraSwing = settled(0);
+  private cameraLook = settled(0);
   private readonly sightFrom = new THREE.Vector3();
   /** A little camera shake after a bump, fading out. */
   private shake = 0;
@@ -558,7 +564,7 @@ export class DriveMode {
     document.body.classList.add('driving');
     this.placeCar();
     // Start the camera right behind the car rather than swooping in from the map view.
-    this.chase(1);
+    this.chase();
     return true;
   }
 
@@ -695,7 +701,7 @@ export class DriveMode {
     this.steerNow = 0;
     if (this.active) {
       this.placeCar();
-      this.chase(1);
+      this.chase();
     }
   }
 
@@ -707,10 +713,12 @@ export class DriveMode {
     // Keys win when both are in use; otherwise the controller drives.
     const keySteer = (this.held.right ? 1 : 0) - (this.held.left ? 1 : 0);
     const wanted = keySteer !== 0 ? keySteer : pad?.steer ?? 0;
-    const steer = this.steerNow = easeSteer(this.steerNow, wanted, dt);
     // Brake and steer together at speed: a drift, as if pulling the handbrake.
     const brakeHeld = this.held.brake || (pad?.pedal ?? 0) < -PAD_BRAKE_DRIFT;
     const brakeDrift = brakeHeld && Math.abs(wanted) > PAD_STEER_DRIFT && this.car.speed > BRAKE_DRIFT_SPEED;
+    const handbrake = this.held.handbrake || brakeDrift || !!pad?.drift;
+    const drifts = handbrake && !this.run && this.car.speed > DRIFT_SPEED;
+    const steer = this.steerNow = easeSteer(this.steerNow, wanted, dt, this.car.speed, this.carInfo.handling, drifts);
     const keyPedal = (this.held.gas ? 1 : 0) - (this.held.brake ? 1 : 0);
     const pedal = keyPedal !== 0 ? keyPedal : pad?.pedal ?? 0;
     // On the start line, the car waits for the countdown.
@@ -719,7 +727,7 @@ export class DriveMode {
     const input: CarInput = waiting ? { pedal: 0, steer } : this.run ? this.busInput(this.run, pedal, steer, this.held.handbrake || !!pad?.drift) : {
       pedal: brakeDrift ? Math.max(0, pedal) : pedal,
       steer,
-      handbrake: this.held.handbrake || brakeDrift || !!pad?.drift,
+      handbrake,
     };
     const was = this.car;
     this.knocked = 0;
@@ -776,7 +784,7 @@ export class DriveMode {
     this.widenView(dt);
     // The rest of the map (detail, traffic, shadows) centres on the view's target, so keep it on the car.
     this.controls.target.copy(this.mesh.position);
-    this.chase(1 - Math.exp(-dt * 5));
+    this.chase(dt);
     this.speedo.textContent = String(mph(this.car.speed));
     if (this.foldsAway && Math.abs(this.car.speed) > PULLED_AWAY) this.showMenu(false);
     this.dial.update(this.car.speed, gearAt(this.car.speed, ENGINES[this.carInfo.kind], this.carInfo.handling.topSpeed));
@@ -1937,28 +1945,37 @@ export class DriveMode {
     this.camera.updateProjectionMatrix();
   }
 
-  /** Moves the chase camera `amount` of the way towards its spot behind the car. */
-  private chase(amount: number): void {
+  /**
+   * Moves the chase camera on by `dt` seconds towards its spot behind the car, trailing round
+   * after it in a turn (see `chaseCamera.ts`); with no `dt`, stands it right there.
+   */
+  private chase(dt?: number): void {
     const { x, z } = this.car;
     // In a drift, look partly along the way the car is sliding, so the view doesn't whip round with the nose.
     const heading = this.car.heading - (this.car.drift ?? 0) * CAMERA_FOLLOWS_SLIDE;
-    const fx = Math.sin(heading), fz = Math.cos(heading);
+    this.cameraSwing = dt === undefined ? settled(heading) : swingAfter(this.cameraSwing, heading, dt);
+    this.cameraLook = dt === undefined ? settled(heading) : lookAfter(this.cameraLook, heading, dt);
+    const round = trailing(this.cameraSwing), ahead = trailing(this.cameraLook);
     // Look forwards when reversing too (but not when just bounced back off something).
     const follow = this.carInfo.camera ?? { back: CAMERA_BACK, up: CAMERA_UP };
     const back = this.car.speed < -0.5 && this.held.brake ? -follow.back : follow.back;
-    const cx = x - fx * back, cz = z - fz * back;
+    const cx = x - Math.sin(round) * back, cz = z - Math.cos(round) * back;
     // In the air the camera only rises part of the way with the car, so you see it leave the ground.
     const ground = this.air.flying ? this.groundAt(x, z) : this.mesh.position.y;
     const base = ground + (this.mesh.position.y - ground) * CAMERA_RISES;
     const cy = Math.max(base + follow.up, this.terrain.heightAt(cx, cz) + 2);
-    this.camera.position.lerp(this.spot.set(cx, cy, cz), amount);
+    const from = this.camera.position, was = this.spot;
+    const near = (now: number, before: number, at: number) =>
+      dt === undefined ? now : now - lagBehind(before - at, now - before, CAMERA_CATCHES_UP, dt);
+    from.set(near(cx, was.x, from.x), near(cy, was.y, from.y), near(cz, was.z, from.z));
+    this.spot.set(cx, cy, cz);
     this.keepInSight();
     if (this.shake > 0) {
       const jolt = this.shake * 0.35;
       this.camera.position.x += (Math.random() - 0.5) * jolt;
       this.camera.position.y += (Math.random() - 0.5) * jolt;
     }
-    this.look.set(x + fx * 6, this.mesh.position.y + 1.2, z + fz * 6);
+    this.look.set(x + Math.sin(ahead) * 6, this.mesh.position.y + 1.2, z + Math.cos(ahead) * 6);
     this.camera.lookAt(this.look);
   }
 
