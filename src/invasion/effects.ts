@@ -19,6 +19,7 @@ const BITS = {
   pea: { size: 0.06, tall: 0.8, wide: 1, colours: colours('#8fd43a', '#c4ec6a', '#5f9e24') },
   thistle: { size: 0.03, tall: 3.4, wide: 1, colours: colours('#c45ad8', '#e79af0', '#8a3fb0', '#f3d9fa'), float: true },
   stone: { size: 0.07, tall: 0.8, wide: 1.2, colours: colours('#5b5a60', '#77747a', '#a8926a') },
+  crumb: { size: 0.1, tall: 0.9, wide: 1.1, colours: colours('#ffd257', '#fcc548', '#e0452f', '#ffe79a') },
   star: { size: 0.09, tall: 1, wide: 1, colours: colours('#ffd34d', '#fff0b0') },
 } satisfies Record<string, Bit>;
 export type BitKind = keyof typeof BITS;
@@ -38,7 +39,7 @@ export class FightEffects {
   private readonly bits: THREE.InstancedMesh;
   private readonly flying: Flying[] = [];
   private readonly stars: { sprite: THREE.Sprite; age: number; size: number }[] = [];
-  private readonly rings: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; age: number; x: number; z: number; size: number }[] = [];
+  private readonly rings: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; age: number; x: number; z: number; size: number; up: number }[] = [];
   private readonly lanes: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; owner: number }[] = [];
   /** Behind the ladle, and behind the flying lid. */
   readonly swoosh = new Swoosh([1, 0.66, 0.24], [0.9, 0.2, 0.03]);
@@ -50,7 +51,8 @@ export class FightEffects {
   private readonly at = new THREE.Vector3();
   private readonly size = new THREE.Vector3();
 
-  constructor(private readonly ground: Ground, private readonly random: () => number) {
+  /** `surface` is the top of whatever stands on the ground there. */
+  constructor(private readonly ground: Ground, private readonly random: () => number, private readonly surface: Ground = ground) {
     this.group.name = 'fight-effects';
     this.bits = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshLambertMaterial(), MOST_BITS);
     this.bits.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MOST_BITS * 3), 3);
@@ -69,9 +71,9 @@ export class FightEffects {
       shape.setIndex(strip(RING_SIDES + 1));
       const mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color: '#ffc774', transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
       mesh.frustumCulled = mesh.visible = false;
-      this.rings.push({ mesh, age: 9, x: 0, z: 0, size: 1 });
+      this.rings.push({ mesh, age: 9, x: 0, z: 0, size: 1, up: 0 });
     }
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 6; i++) {
       const shape = new THREE.BufferGeometry(), uv = new Float32Array((LANE_STEPS + 1) * 4);
       for (let k = 0; k <= LANE_STEPS; k++) uv.set([0, k / LANE_STEPS, 1, k / LANE_STEPS], k * 4);
       shape.setAttribute('position', new THREE.BufferAttribute(new Float32Array((LANE_STEPS + 1) * 6), 3));
@@ -97,7 +99,7 @@ export class FightEffects {
 
   /** A ring of dust rolling out. */
   dust(x: number, z: number, size: number, count = 10, colour: THREE.ColorRepresentation = '#fbefd6'): void {
-    const y = this.ground(x, z);
+    const y = this.surface(x, z);
     for (let i = 0; i < Math.min(count, MOST_PUFFS / 4); i++) {
       const a = (i / count) * Math.PI * 2 + this.random(), v = size * (2.2 + 1.6 * this.random());
       this.puffs.add({ x: x + Math.cos(a) * size * 0.2, y: y + 0.12, z: z + Math.sin(a) * size * 0.2, vx: Math.cos(a) * v, vy: 0.5 + this.random() * 0.7, vz: Math.sin(a) * v, size: size * (0.2 + 0.24 * this.random()), life: 0.35 + 0.3 * this.random(), colour });
@@ -115,7 +117,7 @@ export class FightEffects {
   /** A pale ring racing out along the street. */
   ring(x: number, z: number, size: number): void {
     const r = this.rings.reduce((a, b) => (b.age > a.age ? b : a));
-    Object.assign(r, { age: 0, x, z, size });
+    Object.assign(r, { age: 0, x, z, size, up: this.surface(x, z) - this.ground(x, z) });
   }
 
   /** Marks where a Roly's about to roll, or a Snap to spit (`spread`: how much wider for each metre), filling up as it gets ready (`fill` 0 to 1). Call every frame; `null` takes it away. */
@@ -156,7 +158,7 @@ export class FightEffects {
       const out = r.size * (0.25 + 0.75 * (1 - (1 - u) ** 3)), inside = out - r.size * 0.2 * (1 - u) - 0.02, p = r.mesh.geometry.getAttribute('position');
       for (let k = 0; k <= RING_SIDES; k++) for (const [side, far] of [inside, out].entries()) {
         const a = (k / RING_SIDES) * Math.PI * 2, x = r.x + Math.cos(a) * far, z = r.z + Math.sin(a) * far;
-        p.setXYZ(k * 2 + side, x, this.ground(x, z) + 0.09, z);
+        p.setXYZ(k * 2 + side, x, this.ground(x, z) + r.up + 0.09, z);
       }
       p.needsUpdate = true;
       r.mesh.material.opacity = 0.75 * (1 - u) ** 1.2;
@@ -172,7 +174,7 @@ export class FightEffects {
       const slow = Math.exp(-dt * (b.bit.float ? 3 : 0.5));
       b.vx *= slow; b.vz *= slow; b.vy = b.vy * (b.bit.float ? slow : 1) - (b.bit.float ? 3.5 : 15) * dt;
       b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
-      const floor = this.ground(b.x, b.z) + b.size * b.bit.tall * 0.5;
+      const floor = this.surface(b.x, b.z) + b.size * b.bit.tall * 0.5;
       if (b.y < floor) { b.y = floor; if (b.vy < -1.2 && !b.bit.float) { b.vy *= -0.42; b.vx *= 0.65; b.vz *= 0.65; } else { b.vy = 0; b.vx *= 0.8; b.vz *= 0.8; } } else b.spin += dt * 13;
       const s = b.size * (1 - smooth(b.life - 0.25, b.life, b.age));
       this.matrix.compose(this.at.set(b.x, b.y, b.z), this.turn.setFromEuler(this.euler.set(b.spin, b.spin * 0.7, b.spin * 0.4)), this.size.set(s, s * b.bit.tall, s * b.bit.wide));

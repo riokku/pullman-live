@@ -484,7 +484,7 @@ describe('the fight', () => {
     expect(kinds(run(fight, 2))).toContain('wave');
   });
 
-  it.each(['cook', 'farmer'] as const)('is three waves, with nobody ever off the street and never too many out (%s)', (hero) => {
+  it.each(['cook', 'farmer'] as const)('is a few waves, with nobody ever off the street and never too many out (%s)', (hero) => {
     const fight = newFight(MOST_ON_PHONES, hero);
     let most = 0;
     // A player who runs at the nearest one, swinging, and can't be hurt.

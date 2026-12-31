@@ -1,6 +1,6 @@
 # Combat plan: the harvest invades Pullman
 
-**Status:** draft for Chris to approve. Nothing is built yet.
+**Status:** being built, one step at a time (see Order of work).
 
 **In one line:** the harvest has walked off the fields and into town, and the neighbours bat it back out. Smooth, polished, funny and beautiful.
 
@@ -10,11 +10,11 @@
 - Two heroes first: the Cook and the Farmer. Mostly fighting on foot.
 - Sweeping area attacks and quick, flowing movement, in the spirit of Hades, with our own characters, moves and look.
 - A camera the player turns, tilts and zooms, as in Fable or World of Warcraft, starting behind the hero (Chris's change after playing step one; it was high and fixed). About 12 to 15 small enemies at once, fewer on phones that slow down.
-- Easy to enjoy, with an optional harder mode later.
+- Easy to enjoy, but not a walkover: Chris asked for it to be a bit harder after step two (decision 0272). An optional harder mode may come later.
 - Neighbours hand you silly power-ups between fights.
 - Physical comedy and short speech bubbles. No recorded voices yet.
 - No harsh game over: a lost block is overgrown with giant vines until you win it back.
-- Main Street comes first. The live map and driving game stay as they are.
+- Main Street came first. Then Monroe Street, a steep hill, and Harvest Hill, a wheat field's top (Chris asked for more varied places, with changes in height and things about in them). The live map and driving game stay as they are.
 
 ## Moves
 
@@ -60,6 +60,7 @@ It opens from its own private link, not the start screen, until Chris is happy w
 
 1. One hero, one enemy, one street: moving, dashing and hitting, until that alone is fun. **Chris plays it here.** Done; Chris likes it.
 2. The second hero, the other two enemies, chain reactions and power-ups. **Chris plays it here.** All in: the Cook's pot lid and soup, the neighbours' power-ups, the Farmer, Snap and Drift, and chain reactions with the street (decision 0266).
+   Then, at Chris's asking: three places to fight, slopes, things to climb, cheese wheels and four tougher waves (decision 0272). **Chris plays it here.**
 3. Sound, effects, phone controls and speed, then decide together what comes next.
 
 ## Left for later

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Ground } from './effects';
-import { type Pea, RIPPLE, WHIRL } from './fight';
+import { type Pea, PEA_HIGH, RIPPLE, WHIRL } from './fight';
 import { clamp, smooth } from './poses';
 
 /** What Snap, Drift and the Farmer add to the street: peas in the air, a mark where a thistle's coming down, the slam's ripple and the hay whirlwind. */
@@ -28,7 +28,7 @@ export class PeaPicture {
   }
 
   /** How high a pea flies when it's gone this far: from the mouth, in a flat arc. */
-  static height(p: Pea): number { return p.back ? 0.85 : 0.85 + 0.12 * sin(p.gone * 0.35); }
+  static height(p: Pea): number { return (p.y ?? PEA_HIGH) + (p.back ? 0 : 0.12 * sin(p.gone * 0.35)); }
 
   update(peas: readonly Pea[]): void {
     const n = Math.min(peas.length, MOST_PEAS);
@@ -53,7 +53,8 @@ export class LandingMarks {
   readonly group = new THREE.Group();
   private readonly marks: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; owner: number }[] = [];
 
-  constructor(private readonly ground: Ground, many: number) {
+  /** `surface` is the top of whatever stands on the ground there. */
+  constructor(private readonly ground: Ground, many: number, private readonly surface: Ground = ground) {
     for (let i = 0; i < many; i++) { const mesh = unseen(new THREE.Mesh(sheet(ACROSS, ROUND), markMaterial())); this.marks.push({ mesh, owner: 0 }); this.group.add(mesh); }
   }
 
@@ -66,8 +67,8 @@ export class LandingMarks {
     mark.owner = owner;
     mark.mesh.visible = true;
     mark.mesh.material.uniforms.uFill.value = at.fill;
-    const p = mark.mesh.geometry.getAttribute('position');
-    for (let i = 0; i <= ACROSS; i++) for (let k = 0; k <= ROUND; k++) { const a = (k / ROUND) * PI * 2, r = (i / ACROSS) * at.r, x = at.x + cos(a) * r, z = at.z + sin(a) * r; p.setXYZ(i * (ROUND + 1) + k, x, this.ground(x, z) + 0.055, z); }
+    const p = mark.mesh.geometry.getAttribute('position'), up = this.surface(at.x, at.z) - this.ground(at.x, at.z);
+    for (let i = 0; i <= ACROSS; i++) for (let k = 0; k <= ROUND; k++) { const a = (k / ROUND) * PI * 2, r = (i / ACROSS) * at.r, x = at.x + cos(a) * r, z = at.z + sin(a) * r; p.setXYZ(i * (ROUND + 1) + k, x, this.ground(x, z) + up + 0.055, z); }
     p.needsUpdate = true;
   }
 
