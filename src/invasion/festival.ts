@@ -9,13 +9,15 @@ import type { Arena } from './fight';
  * Main Street got up for a lentil festival, which is what the lentils have come to spoil: chalk
  * pictures and straw on the road, and bunting and little lights along both kerbs.
  * On Monroe Street it's derby day instead: a chalked track from START to FINISH, down the hill.
+ * On the lawn at Bryan Hall it's the student clubs' fair: bunting in crimson and gray, and the grass left be.
  */
-export type Occasion = 'lentils' | 'derby';
+export type Occasion = 'lentils' | 'derby' | 'fair';
 /** How much of the road is chalked, and how far out the poles stand (metres each side). */
-const ROAD: Record<Occasion, number> = { lentils: 5.7, derby: 3.4 }, POLES: Record<Occasion, number> = { lentils: 6.75, derby: 5.9 };
+const ROAD: Record<Occasion, number> = { lentils: 5.7, derby: 3.4, fair: 0 }, POLES: Record<Occasion, number> = { lentils: 6.75, derby: 5.9, fair: 8.9 };
 const ROAD_HALF = ROAD.lentils;
 const POLE_HEIGHT = 3.5, POLE_EVERY = 13;
 const FLAGS = ['#e2433a', '#ffc23a', '#2f9aa0', '#fff3dc', '#7fb23f'];
+const FAIR = ['#a6192e', '#fff3dc', '#7d8186'];
 const CHALK = ['#fff6e0', '#ffd257', '#ff9a5c', '#8fd6d2', '#f2a0b5', '#b9dc7a'];
 
 /** `heroAway` is how far the hero is from the camera: what hangs between the two is seen through. */
@@ -26,9 +28,10 @@ export function buildFestival(arena: Arena, ground: Ground, phone: boolean, occa
   group.name = 'festival';
   const spot = (l: number, w: number) => ({ x: arena.x + l * arena.alongX - w * arena.alongZ, z: arena.z + l * arena.alongZ + w * arena.alongX });
   const poles = [-1, 1].flatMap((side) => [-1.5, -0.5, 0.5, 1.5].map((i) => ({ ...spot(i * POLE_EVERY, side * POLES[occasion]), r: 0.12, l: i * POLE_EVERY, side })));
-  const heroAway = { value: 9 }, posts = standing(poles, ground), upright = [posts, ...hung(poles, ground)];
+  const heroAway = { value: 9 }, posts = standing(poles, ground), upright = [posts, ...hung(poles, ground, occasion === 'fair' ? FAIR : FLAGS)];
   for (const o of upright) seeThrough((o as THREE.Mesh).material as THREE.Material, heroAway);
-  group.add(road(arena, ground, spot, phone, random, occasion), ...upright);
+  if (ROAD[occasion]) group.add(road(arena, ground, spot, phone, random, occasion));
+  group.add(...upright);
   group.traverse((o) => { o.raycast = () => {}; });
   const struck = new Map<number, number>(), tilt = new THREE.Matrix4(), foot = new THREE.Matrix4(), back = new THREE.Matrix4();
   return {
@@ -207,7 +210,7 @@ function standing(poles: { x: number; z: number }[], ground: Ground): THREE.Inst
 }
 
 /** The string from pole to pole: flags, and a warm bulb between each. */
-function hung(poles: { x: number; z: number; l: number; side: number }[], ground: Ground): THREE.Object3D[] {
+function hung(poles: { x: number; z: number; l: number; side: number }[], ground: Ground, colours: readonly string[]): THREE.Object3D[] {
   const flags: THREE.Matrix4[] = [], bulbs: THREE.Matrix4[] = [], cord: THREE.Vector3[] = [], up = new THREE.Vector3(0, 1, 0);
   const join = (a: (typeof poles)[number], b: (typeof poles)[number]) => {
     const from = new THREE.Vector3(a.x, ground(a.x, a.z) + POLE_HEIGHT, a.z), to = new THREE.Vector3(b.x, ground(b.x, b.z) + POLE_HEIGHT, b.z), long = from.distanceTo(to), count = Math.round(long / 0.62), sag = 0.055 * long;
@@ -229,7 +232,7 @@ function hung(poles: { x: number; z: number; l: number; side: number }[], ground
   flag.setAttribute('position', new THREE.Float32BufferAttribute([-0.21, 0, 0, 0.21, 0, 0, 0, -0.46, 0.05], 3));
   flag.computeVertexNormals();
   const flagMesh = new THREE.InstancedMesh(flag, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), flags.length), bulbMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.05, 6, 5), new THREE.MeshBasicMaterial({ color: '#ffe6a3' }), bulbs.length), c = new THREE.Color();
-  flags.forEach((m, i) => { flagMesh.setMatrixAt(i, m); flagMesh.setColorAt(i, c.set(FLAGS[i % 5])); });
+  flags.forEach((m, i) => { flagMesh.setMatrixAt(i, m); flagMesh.setColorAt(i, c.set(colours[i % colours.length])); });
   bulbs.forEach((m, i) => bulbMesh.setMatrixAt(i, m));
   flagMesh.castShadow = true;
   flagMesh.frustumCulled = bulbMesh.frustumCulled = false;
