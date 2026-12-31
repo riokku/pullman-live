@@ -1,8 +1,8 @@
 /**
- * What stands about on the street to climb, hide behind and be knocked into: hay, crates and wagons.
+ * What stands about on the street to climb, hide behind and be knocked into: hay, crates, wagons and market stalls.
  * Only shapes and rules, no drawing (that's in props.ts). Heights are above the ground there.
  */
-export type BlockKind = 'hay' | 'crates' | 'wagon';
+export type BlockKind = 'hay' | 'crates' | 'wagon' | 'stall';
 /** One box you can stand on. A stack is two, one higher than the other, sharing a `pile`: hay bursts all together. */
 export interface Block {
   kind: BlockKind; pile: number;
@@ -19,7 +19,12 @@ export const STEPS: Record<BlockKind, readonly { at: number; long: number; wide:
   hay: [{ at: 0, long: 1.5, wide: 0.74, top: 0.72 }, { at: 0.75, long: 0.75, wide: 0.74, top: 1.42 }],
   crates: [{ at: 0, long: 1.12, wide: 0.55, top: 0.66 }, { at: -0.56, long: 0.55, wide: 0.55, top: 1.3 }],
   wagon: [{ at: 0, long: 1.95, wide: 1, top: 1 }],
+  // (Its awning's on springs.)
+  stall: [{ at: 0, long: 1.15, wide: 0.85, top: 1.2 }],
 };
+
+/** Come down on a stall's awning and up you go again, this fast (m/s): high enough to land as a cannonball. An enemy goes up too. */
+export const AWNING = { hero: 14, foe: 10 } as const;
 
 /** Someone coming down on an edge is let up onto it from this far below (metres). */
 export const LEDGE = 0.35;
