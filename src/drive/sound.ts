@@ -508,6 +508,16 @@ export class DriveSound {
     this.envelope(source, t, length, loudness, filter);
   }
 
+  /** A tin of cheese hits the road: a dull clank and two smaller ones as it bounces. */
+  clatter(): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    for (const [after, loud] of [[0, 1], [0.13, 0.5], [0.22, 0.25]]) {
+      this.noiseBurst(ctx, ctx.currentTime + after, 'bandpass', 1500, 0.05, 0.16 * loud);
+      this.notes([620 + after * 700, 930], 0, after, 0.09, 0.07 * loud);
+    }
+  }
+
   /** Two rising notes: someone got in. */
   pickUp(): void {
     this.notes([659, 880], 0.09);

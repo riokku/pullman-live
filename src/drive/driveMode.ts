@@ -3,6 +3,7 @@ import type { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import type { Terrain } from '../terrain';
 import { bump, DRIFT_SPEED, easeSteer, glide, mph, scrubbing, stepCar, type CarInput, type CarState, MOST_SPIN, slideAt, spinFromKnock } from './car';
 import { grounded, stepAir, type Air } from './air';
+import type { Pull } from './cheeseStack';
 import { SkidMarks } from './skidMarks';
 import { Puffs } from './puffs';
 import { blinkLit, Headlights, nextSignal, NO_SIGNAL, standInLamps, type LampSpots, type TurnSignal } from './headlights';
@@ -21,6 +22,10 @@ import { BestLap, DOWNTOWN, gapWords, lapWords, TimeTrial, type TrialEvent } fro
 import { TrialGates } from './trialGates';
 import { BestRun, BusRun, CLEAR_WAY, lateWords, onBusRoute, timeOfDay, type BusRoute, type RunEvent } from './busRun';
 import { BusStopMarks } from './busStops';
+import { CheeseLoad } from './cheeseLoad';
+import { BestErrand, ERRANDS, ErrandRun, stars, thanks, TINS, wayThere, type Errand, type ErrandEvent } from './errands';
+import type { MapRoad } from '../data';
+import type { ShapeLine } from '../transit/track';
 import { keptAfter, meet, PROPS } from './smashables';
 import { BUS, carOf, CARS, type CarInfo, type CarKind } from './cars';
 import { carParts, carShape, type CarParts } from './carShapes';
@@ -52,6 +57,12 @@ import type { FurnitureIndex } from './streetFurniture';
 const BUS_BRAKE = 0.53;
 /** The arrow floats this much higher over the bus than over a car (metres). */
 const ARROW_OVER_BUS = 1.6;
+/** ...and this much higher over a stack of cheese. */
+const ARROW_OVER_LOAD = 0.9;
+/** An errand's line on the road. */
+const ERRAND_LINE = '#f0b43c';
+/** This many people wait for the cheese. */
+const PICNICKERS = 4;
 /** The chase camera sits this far behind the car and this high above it. */
 const CAMERA_BACK = 13;
 const CAMERA_UP = 5.5;
@@ -203,12 +214,13 @@ const SNOW_LUMPS = 14;
 const KEPT_AFTER_SNOWMAN = 0.93;
 const SNOW = '#f4f7fb';
 /** What the hint line says once you drive with a controller. */
-/** The games to play: taking fares against the clock, free drive, a timed run round a loop, or driving a bus on its route. */
-type Game = 'fares' | 'free' | 'trial' | 'bus';
-const GAMES: Game[] = ['fares', 'free', 'trial', 'bus'];
+/** The games to play: taking fares against the clock, errands, free drive, a timed run round a loop, or driving a bus on its route. */
+type Game = 'fares' | 'errands' | 'free' | 'trial' | 'bus';
+const GAMES: Game[] = ['fares', 'errands', 'free', 'trial', 'bus'];
 /** Each game's button, shown while you're playing one of the others. */
 const GAME_BUTTONS: Record<Game, { words: string; title: string }> = {
   fares: { words: '🚕 Take fares', title: 'Pick up passengers against the clock' },
+  errands: { words: '🧀 Cheese run', title: `Take a stack of cheese from ${ERRANDS[0].from.name} to ${ERRANDS[0].to.name} without tipping it over` },
   free: { words: '🌳 Free drive', title: 'No clock, no passengers: just cruise and smash' },
   trial: { words: '🏁 Time trial', title: `One lap of the ${DOWNTOWN.name.toLowerCase()} against the clock, through the gates in order` },
   bus: { words: '🚌 Drive a bus', title: 'Drive a real bus route: stop at every stop, on time and smoothly' },
@@ -426,6 +438,15 @@ export class DriveMode {
   private bestRun: BestRun | null = null;
   private stopMarks: BusStopMarks | null = null;
   private runResult = '';
+  /** Every street on the map (set before driving starts), to find an errand's way by, and the ways found so far. */
+  streets: readonly MapRoad[] = [];
+  private readonly ways = new Map<Errand, ShapeLine | null>();
+  /** The errand under way, if that's the game, with the best score so far, its load and the marks on the road. */
+  private errand: ErrandRun | null = null;
+  private bestErrand: BestErrand | null = null;
+  private cheese: CheeseLoad | null = null;
+  private errandMarks: BusStopMarks | null = null;
+  private errandResult = '';
   /** The hardest knock the vehicle took this frame (0 to 1): bus passengers feel it. */
   private knocked = 0;
   /** The timed run under way, if that's the game, with this car's best lap and the gates on the road. */
@@ -578,6 +599,8 @@ export class DriveMode {
     this.lights.off();
     if (this.gates) this.scene.remove(this.gates.group);
     if (this.stopMarks) this.scene.remove(this.stopMarks.group);
+    if (this.errandMarks) this.scene.remove(this.errandMarks.group);
+    if (this.cheese) this.scene.remove(this.cheese.mesh);
     this.skids.clear();
     this.scuffs.clear();
     this.puffs.clear();
@@ -616,6 +639,7 @@ export class DriveMode {
     this.shift = this.places.length && this.game === 'fares' ? new Shift(this.places, seededRandom(Date.now())) : null;
     this.startTrial();
     this.startRun();
+    this.startErrand();
     this.tally = new FreeDriveTally();
     this.round = new Round();
     this.damage.repair();
@@ -630,7 +654,7 @@ export class DriveMode {
     const road = surfaceTip(this.surface);
     if (road) tips.push(road);
     // Touch screens have no space bar: tell them how to drift.
-    if (this.game !== 'bus' && matchMedia('(pointer: coarse)').matches) tips.push('💨 Hold Brake while steering to drift');
+    if (this.game !== 'bus' && this.game !== 'errands' && matchMedia('(pointer: coarse)').matches) tips.push('💨 Hold Brake while steering to drift');
     if (tips.length) {
       this.news = tips.join(' · ');
       this.newsUntil = this.clock + 5;
@@ -646,9 +670,9 @@ export class DriveMode {
   private play(game: Game): void {
     if (game === this.game || !this.canChangeGame()) return;
     this.game = game;
-    // The bus game comes with its bus; the others go back to the car you picked.
-    if (game === 'bus') this.useCar(BUS);
-    else if (this.carInfo === BUS) this.useCar(carOf(readChoice()));
+    // The bus game comes with its bus and an errand with its own car; the others go back to the car you picked.
+    const car = game === 'bus' ? BUS : game === 'errands' ? carOf(ERRANDS[0].car) : carOf(readChoice());
+    if (this.carInfo !== car) this.useCar(car);
     this.quiet();
     this.newRound();
   }
@@ -691,6 +715,35 @@ export class DriveMode {
     this.putCarAt(this.busRoute.stops[0]);
   }
 
+  /** For an errand: the vehicle waiting with its load on, the way there drawn on the road and people waiting at the other end. */
+  private startErrand(): void {
+    const way = this.game === 'errands' ? this.wayFor(ERRANDS[0]) : null;
+    if (!way) {
+      this.errand = this.bestErrand = null;
+      if (this.errandMarks) this.errandMarks.group.visible = false;
+      if (this.cheese) this.cheese.mesh.visible = false;
+      return;
+    }
+    const run = this.errand = new ErrandRun(ERRANDS[0], way);
+    this.bestErrand = new BestErrand(run.errand);
+    this.errandResult = '';
+    this.markers.raise = ARROW_OVER_LOAD;
+    this.errandMarks ??= new BusStopMarks({ line: way, colour: ERRAND_LINE }, this.terrain, (x, z) => this.standingAt(x, z));
+    this.cheese ??= new CheeseLoad(TINS);
+    this.scene.add(this.errandMarks.group, this.cheese.mesh);
+    this.errandMarks.group.visible = this.cheese.mesh.visible = true;
+    this.errandMarks.show({ ...run.end, waitX: run.errand.crowd.x, waitZ: run.errand.crowd.z }, PICNICKERS);
+    this.cheese.reset();
+    this.putCarAt(run.start);
+  }
+
+  private wayFor(errand: Errand): ShapeLine | null {
+    if (this.streets.length === 0) return null;
+    let way = this.ways.get(errand);
+    if (way === undefined) this.ways.set(errand, way = wayThere(this.streets, errand));
+    return way;
+  }
+
   /** Stands the car at a spot, facing `heading`, with the camera behind it. */
   private putCarAt({ x, z, heading }: { x: number; z: number; heading: number }): void {
     this.car = { x, z, heading, speed: 0 };
@@ -723,7 +776,8 @@ export class DriveMode {
     const pedal = keyPedal !== 0 ? keyPedal : pad?.pedal ?? 0;
     // On the start line, the car waits for the countdown.
     const waiting = !!this.trial && this.trial.countdown > 0;
-    if (this.run && !this.run.started && pedal > 0) this.pullAway(this.run);
+    const setsOff = this.run ?? this.errand;
+    if (setsOff && !setsOff.started && pedal > 0) this.pullAway(setsOff);
     const input: CarInput = waiting ? { pedal: 0, steer } : this.run ? this.busInput(this.run, pedal, steer, this.held.handbrake || !!pad?.drift) : {
       pedal: brakeDrift ? Math.max(0, pedal) : pedal,
       steer,
@@ -734,6 +788,8 @@ export class DriveMode {
     // In the air the pedals do nothing and steering only twists the car.
     const onRoad = this.roads.onRoad(this.car.x, this.car.z) || (!!this.run && onBusRoute(this.run.route, this.car.x, this.car.z));
     const next = this.air.flying ? glide(this.car, steer, dt) : stepCar(this.car, input, dt, onRoad, this.carInfo.handling, this.surface.grip);
+    const turned = Math.atan2(Math.sin(next.heading - was.heading), Math.cos(next.heading - was.heading));
+    const pull = dt > 0 ? { side: (turned * next.speed) / dt, along: (next.speed - was.speed) / dt } : { side: 0, along: 0 };
     const moves = dt > 0 ? {
       slowing: (Math.abs(was.speed) - Math.abs(next.speed)) / dt,
       cornering: Math.abs(Math.sin(next.heading - was.heading) * next.speed) / dt,
@@ -804,6 +860,7 @@ export class DriveMode {
     if (this.game === 'free') this.freeDrive();
     else if (this.game === 'trial') this.runTrial(dt, was.x, was.z);
     else if (this.game === 'bus') this.runBus(dt, moves);
+    else if (this.game === 'errands') this.runErrand(dt, { ...pull, knock: this.knocked });
     else if (!this.round.over) this.runShift();
     this.showScore();
   }
@@ -912,9 +969,9 @@ export class DriveMode {
     return { pedal: pedal < 0 && this.car.speed > 0.3 ? pedal * BUS_BRAKE : pedal, steer };
   }
 
-  /** The bus leaves its first stop: the clock starts, and you can restart but not change game. */
-  private pullAway(run: BusRun): void {
-    run.start();
+  /** The bus leaves its first stop, or you set off on an errand: the clock starts, and you can restart but not change game. */
+  private pullAway(run: BusRun | ErrandRun): void {
+    run.started = true;
     this.sound.pickUp();
     this.newsUntil = this.clock;
     this.again.textContent = '↺ Restart';
@@ -976,6 +1033,55 @@ export class DriveMode {
     const close = Math.hypot(stop.x - this.car.x, stop.z - this.car.z) < STOP_RADIUS * 3;
     if (close) return `🚏 ${stop.name}: stop in the yellow light`;
     return `🚏 ${stop.name} · due ${timeOfDay(stop.due)} · ${distanceWords(run.toGo)}`;
+  }
+
+  /** An errand: the load and how it's riding, the arrow along the way and what the panel says. */
+  private runErrand(dt: number, pull: Pull): void {
+    const run = this.errand;
+    if (!run) { setIconText(this.job, ''); return; }
+    const event = run.update(dt, this.car, pull);
+    if (event) this.errandEvent(run, event);
+    this.cheese?.update(dt, this.mesh, run.stack, (x, z) => this.groundAt(x, z));
+    const lead = run.lead;
+    this.markers.point(this.mesh.position, this.camera.position, lead ? { name: 'way', ...lead } : null, this.clock);
+    setIconText(this.job, this.errandWords(run));
+  }
+
+  private errandEvent(run: ErrandRun, event: ErrandEvent): void {
+    if (event.kind === 'fell') {
+      const { speed, heading } = this.car;
+      this.cheese?.drop(this.mesh, run.stack, Math.sin(heading) * speed, Math.cos(heading) * speed);
+      this.sound.clatter();
+      this.rumble(0.25, 90);
+      this.news = event.left ? `🧀 There goes one! ${tinWords(event.left)} left` : '🧀 That was the last tin! Take the bad news to the picnic';
+      this.newsUntil = this.clock + 2.5;
+      return;
+    }
+    const before = this.bestErrand?.best ?? null;
+    const newBest = !!this.bestErrand?.record(event.score);
+    const best = newBest ? ' · 🏆 New best!' : before === null ? '' : ` · Best: ${before}`;
+    this.errandResult = `${stars(event.score, run.most)} ${tinWords(event.tins)} delivered${event.quick ? ` · +${event.quick} for being quick` : ''} · ${event.score} points${best}`;
+    const { x, z } = run.errand.crowd;
+    const line = thanks(event.tins);
+    this.streetBubble.say('👵', line, this.clock, x, this.standingAt(x, z) + BUBBLE_OVER_WALKER, z);
+    this.sound.babble(line.split(/\s+/).length, 1.2, 0.06);
+    this.again.textContent = 'Drive again';
+    this.again.classList.remove('is-restart');
+    this.showCarButtons();
+    if (newBest) this.sound.newBest();
+    else this.sound.dropOff();
+  }
+
+  private errandWords(run: ErrandRun): string {
+    if (run.finished) return this.errandResult;
+    if (!run.started) {
+      const best = this.bestErrand?.best ?? null;
+      return `${run.errand.emoji} ${run.errand.brief}${best === null ? '' : ` · 🏆 Best: ${best}`}`;
+    }
+    if (this.clock < this.newsUntil) return this.news;
+    if (run.toGo < STOP_RADIUS * 3) return `${run.errand.emoji} ${run.errand.to.name}: pull up in the yellow light`;
+    if (run.stack.wobble > 0.7) return '🧀 Careful, it\'s wobbling!';
+    return `${run.errand.emoji} To ${run.errand.to.name} · ${distanceWords(run.toGo)}`;
   }
 
   /** Picks up and drops off passengers, and keeps the beams, arrow and message up to date. */
@@ -1067,16 +1173,16 @@ export class DriveMode {
   private showScore(): void {
     const { timeLeft, earned, started } = this.round;
     // Free drive has no clock; a timed run's clock counts up, and there's no money in either. The bus earns points.
-    const noClock = this.game === 'free', noCash = this.game !== 'fares' && this.game !== 'bus';
-    const run = this.run;
+    const noClock = this.game === 'free', noCash = this.game === 'free' || this.game === 'trial';
+    const run = this.run, errand = this.errand;
     if (this.clockShown.hidden !== noClock) this.clockShown.hidden = noClock;
     if (this.cashShown.hidden !== noCash) this.cashShown.hidden = noCash;
     const trial = this.trial;
-    this.clockShown.querySelector('span')!.textContent = trial ? lapWords(trial.time) : run ? timeOfDay(run.clock) : clockWords(timeLeft);
+    this.clockShown.querySelector('span')!.textContent = trial ? lapWords(trial.time) : errand ? clockWords(Math.floor(errand.time)) : run ? timeOfDay(run.clock) : clockWords(timeLeft);
     this.clockShown.classList.toggle('is-low', !trial && started && timeLeft <= LOW_TIME);
-    this.clockShown.classList.toggle('is-waiting', trial ? !trial.running : run ? !run.started || run.finished : !started);
-    setIconText(this.cashShown, run ? `★ ${run.score}` : `$${earned}`);
-    this.cashShown.title = run ? `Points, out of ${run.most}` : 'Fares and tips';
+    this.clockShown.classList.toggle('is-waiting', trial ? !trial.running : errand ? !errand.started || errand.finished : run ? !run.started || run.finished : !started);
+    setIconText(this.cashShown, errand ? `🧀 ${errand.stack.tins}` : run ? `★ ${run.score}` : `$${earned}`);
+    this.cashShown.title = errand ? 'Tins of cheese left' : run ? `Points, out of ${run.most}` : 'Fares and tips';
   }
 
   /** Says so, once, when a passenger in a hurry has waited too long for the rush bonus. */
@@ -2015,12 +2121,12 @@ export class DriveMode {
 
   /** The games there are: the bus only with a route to drive. */
   private games(): Game[] {
-    return GAMES.filter((game) => game !== 'bus' || this.busRoute);
+    return GAMES.filter((game) => (game === 'bus' ? !!this.busRoute : game === 'errands' ? !!this.wayFor(ERRANDS[0]) : true));
   }
 
-  /** You can change car whenever you can change game, but the bus game is always in the bus. */
+  /** You can change car whenever you can change game, but the bus game is always in the bus and an errand in its own car. */
   private canPickCar(): boolean {
-    return this.game !== 'bus' && this.canChangeGame();
+    return this.game !== 'bus' && this.game !== 'errands' && this.canChangeGame();
   }
 
   /**
@@ -2031,6 +2137,7 @@ export class DriveMode {
     if (this.game === 'free') return true;
     if (this.trial) return !this.trial.running;
     if (this.run) return !this.run.started || this.run.finished;
+    if (this.errand) return !this.errand.started || this.errand.finished;
     return !this.round.started || this.round.over;
   }
 
@@ -2115,6 +2222,10 @@ function saveChoice(kind: CarKind): void {
   } catch {
     // Private browsing or full storage: the choice lasts until the page closes.
   }
+}
+
+function tinWords(n: number): string {
+  return `${n} ${n === 1 ? 'tin' : 'tins'}`;
 }
 
 function passengers(n: number): string {

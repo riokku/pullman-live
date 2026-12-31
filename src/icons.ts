@@ -14,6 +14,7 @@ export const ICONS = {
   tree: '🌳', flag: '🏁', controller: '🎮', dust: '💨', trophy: '🏆', party: '🎉', bolt: '⚡', suitcase: '🧳',
   jump: '🛫', smash: '💥', alarm: '⏰', hourglass: '⌛', stopwatch: '⏱', sound: '🔊', muted: '🔇', bell: '🔔',
   snow: '❄', rain: '☂🌧', cloud: '☁', fog: '≋', moon: '☾', sun: '☀', star: '★', emptyStar: '☆',
+  cheese: '🧀',
 } as const;
 
 export type IconName = keyof typeof ICONS;

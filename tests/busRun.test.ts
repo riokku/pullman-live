@@ -17,7 +17,7 @@ const straight: BusRoute = {
   stops: [0, 500, 1000].map((at, i) => ({ name: `Stop ${i}`, x: at, z: 2, waitX: at, waitZ: 5, heading: Math.PI / 2, at, due: 36000 + i * 60 })),
 };
 const at = (x: number, more: Partial<BusMoves> = {}): BusMoves => ({ x, z: 2, heading: Math.PI / 2, speed: 10, slowing: 0, cornering: 0, knock: 0, ...more });
-const going = () => { const run = new BusRun(straight, () => 0.5); run.start(); return run; };
+const going = () => { const run = new BusRun(straight, () => 0.5); run.started = true; return run; };
 
 describe('the route from the timetable', () => {
   it('is the first Campus Route trip of the day: a loop with its real stops, start and end times', () => {
@@ -51,7 +51,7 @@ describe('a bus trip', () => {
     const run = new BusRun(straight, () => 0.5);
     run.update(5, at(0));
     expect(run.clock).toBe(36000);
-    run.start();
+    run.started = true;
     run.update(5, at(10));
     expect(run.clock).toBe(36010);
   });
@@ -122,7 +122,7 @@ function drive(cruise: number) {
   const events: RunEvent[] = [];
   let car: CarState = { x: campus.stops[0].x, z: campus.stops[0].z, heading: campus.stops[0].heading, speed: 0 };
   let steer = 0;
-  run.start();
+  run.started = true;
   const dt = 1 / 30;
   for (let t = 0; t < 1500 && !run.finished; t += dt) {
     const aim = (ahead: number) => {

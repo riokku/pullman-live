@@ -938,7 +938,7 @@ async function start(): Promise<void> {
     const { left, right } = walksOn(road, map.roads);
     return Math.max(left, right);
   }, 0.29 + WALK_KERB);
-  const driveBuildings = new BuildingIndex(map.buildings);
+  const driveBuildings = new BuildingIndex(map.buildings, map.roads);
   // Where a flower bed can go: clear of the trees, bushes, buildings and swimming pools' decks.
   const roomForFlowers = clearOfCircles([
     ...[...fromSurvey(treeData.trees), ...streetTrees].map(({ x, z }) => ({ x, z, r: 0.6 })),
@@ -949,6 +949,7 @@ async function start(): Promise<void> {
   drive.lightScale = lightScale.value;
   drive.places = passengerSpots(map, driveRoads, driveBuildings);
   drive.busRoute = busRouteFrom(transit);
+  drive.streets = map.roads;
   // The bus you drive wears the same painting as the town's.
   drive.busPainting = cougarPainting;
   drive.onNewPaint = (paint) => lampLight.shineOnPaint(paint);

@@ -78,6 +78,7 @@ const PAINT = {
   sun() { line(AMBER, 10, 'M50 5v12M50 83v12M5 50h12M83 50h12M18 18l9 9M73 73l9 9M82 18l-9 9M27 73l-9 9'); dot(GOLD, 50, 50, 25); dot('#ffe08a', 44, 44, 11); },
   star() { fill(GOLD, STAR); fill('#ffe08a', 'M50 6v41L22.5 90.5l5.7-30.8L5.5 38.2l31-4.2z'); },
   emptyStar() { fill(BROWN, STAR); g.save(); g.translate(50, 53); g.scale(0.66, 0.66); g.translate(-50, -52); fill(CREAM, STAR); g.restore(); },
+  cheese() { fill(GOLD, 'M4 60L62 18q30 4 34 32v34H4z'); fill('#ffe08a', 'M4 60L62 18q30 4 34 32z'); fill(AMBER, 'M4 60h92v5H4z'); dot(AMBER, 27, 75, 7, 6); dot(AMBER, 56, 78, 5); dot(AMBER, 78, 73, 7, 6); dot(AMBER, 62, 40, 9, 5); },
 };
 
 const blank = (width, height = width) => {
