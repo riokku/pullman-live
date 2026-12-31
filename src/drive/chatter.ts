@@ -417,6 +417,18 @@ export class Chatter {
   }
 }
 
+/** What people say to the Cook or the Farmer when one walks by or waves. */
+export const HELLOS: Readonly<Record<'cook' | 'farmer', readonly string[]>> = {
+  cook: [
+    'Hey, it\'s the Cook!', 'Something smells good!', 'What\'s for dinner?', 'Is that lentil soup?', 'Best apron in Pullman!',
+    'Save me a bowl!', 'Go Cougs!', 'Got any Cougar Gold for that?',
+  ],
+  farmer: [
+    'Howdy, neighbor!', 'How\'s the wheat looking?', 'Think it\'ll rain?', 'That\'s a lot of hay!', 'Good harvest this year?',
+    'Say hi to the cows!', 'Go Cougs!', 'Nice hat!',
+  ],
+};
+
 /** People out walking: at most one shout this often (seconds)... */
 export const SHOUT_EVERY = 6;
 /** ...and one friendly greeting this often. */

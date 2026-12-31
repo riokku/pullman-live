@@ -5,6 +5,7 @@ import { CLIMB, type CrowdKind, DRIFT, type Foe, FOES, type FoeKind, lineUp, typ
 import { BARGE, CHARGE, HEROES, type HeroKind, KITCHEN, LADDER, POWER, RIPPLE, type Swing, THUMP, WHEAT, WHIRL } from './heroes';
 import { LID, Lid } from './lid';
 import { RUN_UP, Runaway, type RunawayKind } from './runaway';
+import { Clock, CLOCK } from './clock';
 import { Wheel, WHEEL } from './wheel';
 
 export * from './foes';
@@ -12,6 +13,7 @@ export * from './blocks';
 export * from './heroes';
 export * from './wheel';
 export * from './runaway';
+export * from './clock';
 export * from './boss';
 
 /**
@@ -94,6 +96,8 @@ export type FightEvent =
   | { kind: 'bounced'; x: number; z: number; hero: boolean }
   | { kind: 'runaway-coming'; what: RunawayKind }
   | { kind: 'runaway'; what: RunawayKind }
+  | { kind: 'ticking' }
+  | { kind: 'strikes' }
   | { kind: 'burst'; of: FoeKind; x: number; y: number; z: number; vx: number; vz: number; chain: number }
   | { kind: 'land'; x: number; z: number }
   | { kind: 'throw' }
@@ -137,13 +141,13 @@ export const NO_WISH: Wish = { moveX: 0, moveZ: 0, aim: null, attack: false, das
 /** The stretch of street: its middle, which way it runs (a unit vector), and how far it goes each way. */
 export interface Arena { x: number; z: number; alongX: number; alongZ: number; halfLength: number; halfWidth: number; /** Bales down the sides as well as the ends, in place of shop fronts. */ baled?: boolean; /** They come over the sides, too. */ open?: boolean }
 /** What makes one place different from another: its slopes, what stands about in it, and who comes. */
-export interface Site { /** How high the ground is. */ ground?: (x: number, z: number) => number; blocks?: Block[]; wheels?: Wheel[]; waves?: readonly Wave[]; runaway?: RunawayKind; /** Whether Old Palouse comes after the last wave. */ boss?: boolean }
+export interface Site { /** How high the ground is. */ ground?: (x: number, z: number) => number; blocks?: Block[]; wheels?: Wheel[]; waves?: readonly Wave[]; runaway?: RunawayKind; /** How far beyond the far end a clock tower stands (metres), if there is one. */ tower?: number; /** Whether Old Palouse comes after the last wave. */ boss?: boolean }
 /** On a slope: how much further someone's knocked and how much faster a Roly goes for each metre down per metre along, and the least and most that can come to. */
 export const SLOPE = { knock: 1.9, roll: 1.7, least: 0.68, most: 1.45 } as const;
 /** Keeps a circle out of walls, lamp posts and trees: null where it's clear. */
 export type Walls = (x: number, z: number, r: number) => (Push & { on?: Thing }) | null;
 /** What someone sent flying can run into on the street. */
-export type Thing = 'shop' | 'post' | 'hay' | 'crate';
+export type Thing = 'shop' | 'post' | 'tree' | 'hay' | 'crate';
 /** Whatever stopped someone: which way off it, and what it was. */
 interface Stop { nx: number; nz: number; on: Thing; block?: Block; wheel?: Wheel }
 /** A stack of hay that's burst is out of the way this long (seconds). */
@@ -199,6 +203,7 @@ export class Fight {
   readonly wheels: Wheel[];
   readonly waves: readonly Wave[];
   readonly runaway: Runaway | null;
+  readonly clock: Clock | null;
   readonly boss: Boss | null;
   /** From 0, or as many as there are once they're all beaten. */
   wave = 0;
@@ -253,6 +258,8 @@ export class Fight {
     this.wheels = site.wheels ?? [];
     this.waves = site.waves ?? WAVES;
     this.runaway = site.runaway ? new Runaway(site.runaway, random) : null;
+    const { halfLength: l, halfWidth: w } = arena, off = l + (site.tower ?? 0);
+    this.clock = site.tower === undefined ? null : new Clock({ x: arena.x + arena.alongX * off, z: arena.z + arena.alongZ * off }, site.tower, Math.hypot(l + off, w), random);
     this.boss = site.boss ? new Boss() : null;
     this.hero = { kind, x: arena.x, z: arena.z, vx: 0, vz: 0, heading: Math.atan2(arena.alongX, arena.alongZ), hearts: HEROES[kind].hearts, act: 'free', t: 0, swing: 0, dashes: DASH.charges, safe: 0, y: 0, vy: 0, landed: 9, floor: 0 };
     this.rest = 1.6;
@@ -303,6 +310,7 @@ export class Fight {
     this.stepBlocks(dt);
     this.stepWheels(dt);
     this.stepRunaway(dt);
+    this.stepClock(dt);
     this.foes = this.foes.filter((f) => f.hearts > -100);
     this.keepApart(dt);
     this.direct(dt);
@@ -856,6 +864,7 @@ export class Fight {
     for (const b of this.blocks) b.gone = 0;
     for (const w of this.wheels) w.putBack();
     this.runaway?.putBack();
+    this.clock?.putBack();
     this.boss?.leave();
     this.toCome = [];
     this.rest = BREATHER * 0.7;
@@ -1004,7 +1013,7 @@ export class Fight {
     if (block) { this.joltHero(block, f); this.joltFoes(block, f); }
     if (block && on === 'hay') { for (const b of this.blocks) if (b.pile === block.pile) b.gone = STACKED_AGAIN; }
     if (on === 'hay' && this.burstHay.some((b) => Math.hypot(b.x - f.x, b.z - f.z) < 2)) return;
-    const near = on === 'shop' || on === 'crate' ? [] : this.foes.filter((o) => o !== f && o.hearts > 0 && !loose(o) && o.y < 1.2 && Math.hypot(o.x - f.x, o.z - f.z) < (on === 'hay' ? HAY.r : RINGS.r));
+    const near = on === 'shop' || on === 'crate' || on === 'tree' ? [] : this.foes.filter((o) => o !== f && o.hearts > 0 && !loose(o) && o.y < 1.2 && Math.hypot(o.x - f.x, o.z - f.z) < (on === 'hay' ? HAY.r : RINGS.r));
     if (on === 'hay' && !block) this.burstHay.push({ x: f.x, z: f.z, left: HAY.again });
     for (const o of near) {
       const dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz) || 0.001;
@@ -1105,6 +1114,23 @@ export class Fight {
     this.hurt(h.x - Math.cos(r.heading) * side, h.z + Math.sin(r.heading) * side, h.y);
     // Clear of its wheels, however steady you are.
     if (h.hearts < had) { h.vx = Math.cos(r.heading) * side * 12; h.vz = -Math.sin(r.heading) * side * 12; if (h.act !== 'down') { h.act = 'hurt'; h.t = 0; } }
+  }
+
+  /** The clock tower: from the second wave on, now and then. */
+  private stepClock(dt: number): void {
+    const c = this.clock, h = this.hero;
+    if (!c) return;
+    if (c.state === 'waiting') {
+      if (this.wave > 0 && this.fighting && h.act !== 'down' && (c.next -= dt) <= 0) { c.tick(); this.events.push({ kind: 'ticking' }); }
+      return;
+    }
+    if (c.step(dt)) this.events.push({ kind: 'strikes' });
+    for (const f of this.foes) {
+      if (f.hearts <= 0 || f.y > CLOCK.high || f.act === 'arrive' || f.act === 'climb' || !c.passes(f.x, f.z)) continue;
+      const dx = f.x - c.tower.x, dz = f.z - c.tower.z, d = Math.hypot(dx, dz) || 1;
+      this.blow(f, dx / d, dz / d, f.kind === 'palouse' ? CLOCK.boss : CLOCK.damage, CLOCK.knock, true);
+    }
+    if (c.passes(h.x, h.z)) this.hurt(c.tower.x, c.tower.z);
   }
 
   private sendRunaway(r: Runaway): void {

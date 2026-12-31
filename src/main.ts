@@ -138,6 +138,8 @@ import { RoadIndex } from './drive/roads';
 import { BuildingIndex, vehicleCircles } from './drive/obstacles';
 import type { VehicleCircle } from './drive/traffic';
 import { passengerSpots } from './drive/places';
+import { GameDay } from './gameDayPicture';
+import { STADIUM, TAILGATE_WITHIN } from './gameDay';
 import { HolidayDecorations, holidayPreview } from './holidays';
 import { connectedPads, PadReader } from './drive/gamepad';
 import type { FightMode } from './invasion/fightMode';
@@ -541,6 +543,10 @@ async function start(): Promise<void> {
   let parkedCars: ParkedCars | null = null;
   let birds: Birds | null = null;
   let holidays: HolidayDecorations | null = null;
+  // Football game days at Martin Stadium: on real home games, or whenever the button's pressed.
+  const gameDay = new GameDay(groundAt, isTouchDevice);
+  scene.add(gameDay.group);
+  gameDay.onTailgates = (spots) => drive.furniture?.add(spots.map(({ x, z }) => ({ x, z, r: 1.3 })), () => gameDay.on);
   /** Each landmark model's roof-edge height by building, once the models have loaded. */
   let landmarkRoofs: Map<number, number> | null = null;
   /** Where the driveways are, once placed: the front walks join them. */
@@ -680,12 +686,14 @@ async function start(): Promise<void> {
         ...(drive.places ?? []).map(({ x, z }) => ({ x, z, r: 2.5 })),
       ], siteIslands(), map.roads);
       const unbuilt = (x: number, z: number) => driveBuildings.tallestAt(x, z) === 0 && !drive.furniture?.push(x, z, PARKED_WIDTH / 2);
-      const cars = parkCars(parkingSpaces(paintedSpaces),
-        (x, z, inX, inZ) => clear(x, z, inX, inZ) && [-1.3, 0, 1.3].every((d) => unbuilt(x + inX * d, z + inZ * d)), QUALITY.parkedCars.share);
+      const spaces = parkingSpaces(paintedSpaces), open = (x: number, z: number, inX: number, inZ: number) => clear(x, z, inX, inZ) && [-1.3, 0, 1.3].every((d) => unbuilt(x + inX * d, z + inZ * d));
+      const cars = parkCars(spaces, open, QUALITY.parkedCars.share);
+      const nearStadium = spaces.filter((s) => Math.hypot(s.x - STADIUM.x, s.z - STADIUM.z) < TAILGATE_WITHIN && open(s.x, s.z, s.inX, s.inZ));
       parkedCars = new ParkedCars(cars, groundAt, looks, QUALITY.parkedCars, carFinish);
       lampLight.shineOn(parkedCars.group);
       scene.add(parkedCars.group);
       drive.furniture?.add(cars.flatMap((c) => vehicleCircles(c.x, c.z, c.heading, PARKED_LENGTH, PARKED_WIDTH)));
+      gameDay.lotsReady(nearStadium, cars);
       if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { parkedCars, cars });
     },
     () => {
@@ -898,6 +906,17 @@ async function start(): Promise<void> {
   // Dragging the map during the tour stops the slow circling, so it doesn't fight you.
   controls.addEventListener('start', () => { controls.autoRotate = false; });
   document.getElementById('tour-button')!.addEventListener('click', () => tour.start());
+  const gameButton = document.getElementById('game-day-button')!;
+  gameDay.onChange = () => {
+    gameButton.setAttribute('aria-pressed', String(gameDay.on));
+    gameButton.title = gameDay.game ? `Today: Washington State against ${gameDay.game.against}, at home` : 'Fill Martin Stadium with fans, whatever the date';
+  };
+  gameDay.onChange();
+  paintIcons(gameButton);
+  gameButton.addEventListener('click', () => {
+    gameDay.toggle();
+    if (gameDay.on) hud.onFlyTo?.(STADIUM.x, STADIUM.z, 260);
+  });
 
   // Keyboard: move the map with keys, plus a list of every stop's arrivals for screen readers.
   const openArrivals = () => hud.openArrivalsList();
@@ -1023,7 +1042,7 @@ async function start(): Promise<void> {
   let fight: FightMode | null = null;
   /** Whether all of the town is there: on a very poor connection you're let in before the last of it is. */
   let allHere = false;
-  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, grass.mesh, streetNames];
+  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, grass.mesh, streetNames];
   const setFightScene = (on: boolean) => {
     for (const layer of hiddenForFight()) if (layer) layer.visible = !on;
     showMapMarks(!on);
@@ -1264,6 +1283,7 @@ async function start(): Promise<void> {
       ambient?.update(dt, hour, controls.target, viewDistance, dayNight.night);
       birds?.update(dt, controls.target, viewDistance, 1 - dayNight.night);
       holidays?.update(dayNight.time, dayNight.night, dt);
+      gameDay.update(dayNight.time);
     }
     renderer.render(scene, camera);
   };
@@ -1290,6 +1310,7 @@ async function start(): Promise<void> {
         await finishLandmarks(buildings.mesh.material as THREE.Material, landmarks).catch((err: unknown) => console.error('The buildings could not be painted', err));
         landmarkRoofs = landmarks.roofs;
         holidays?.lightLandmarks(landmarks.roofs, buildings.mesh);
+        gameDay.stadiumReady(buildings.mesh);
       }
       scene.add(blockMeshes(buildings.mesh, blocks));
     }),

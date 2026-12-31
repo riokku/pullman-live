@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { HEROES, CANNONBALL, Fight, type Foe, type FightEvent, inWave, JUMP, NO_WISH, placeBlock, pushOffBlock, ROLY, RUNAWAYS, type Site, SNAP, topUnder, WAVES, Wheel, WHEEL, type Wish } from '../src/invasion/fight';
+import { HEROES, CANNONBALL, CLOCK, Fight, type Foe, type FightEvent, inWave, JUMP, NO_WISH, placeBlock, pushOffBlock, ROLY, RUNAWAYS, type Site, SNAP, topUnder, WAVES, Wheel, WHEEL, type Wish } from '../src/invasion/fight';
 import { furnish, PLACES, spotIn } from '../src/invasion/places';
+import { readFileSync } from 'node:fs';
+import { trunksOf } from '../src/streetLightPoles';
 import { seededRandom } from '../src/random';
 
 const STREET = { x: 100, z: 50, alongX: 1, alongZ: 0, halfLength: 20, halfWidth: 9 };
@@ -266,6 +268,62 @@ describe('a cheese wheel', () => {
   });
 });
 
+it('knows every real tree on Bryan Hall’s lawn', () => {
+  const { trees } = JSON.parse(readFileSync('public/data/trees.json', 'utf8')) as { trees: number[] }, { arena: a, trees: known } = PLACES.campus;
+  const inside = trunksOf(trees).filter(({ x, z }) => { const dx = x - a.x, dz = z - a.z; return Math.abs(dx * a.alongX + dz * a.alongZ) < a.halfLength && Math.abs(-dx * a.alongZ + dz * a.alongX) < a.halfWidth; });
+  expect(inside).toHaveLength(known!.length);
+  for (const [l, w] of known!) { const at = spotIn(a, l, w); expect(inside.some((t) => Math.hypot(t.x - at.x, t.z - at.z) < 0.2)).toBe(true); }
+});
+
+describe('the clock tower', () => {
+  /** A fight with the clock about to start ticking, the tower 9 metres past the far end. */
+  const below = (site: Site = {}, hero: 'cook' | 'farmer' = 'cook') => {
+    const fight = newFight({ tower: 9, ...site }, hero);
+    fight.wave = 1; (fight as unknown as { rest: number }).rest = 0; fight.clock!.next = 0.05;
+    return fight;
+  };
+  const count = (events: FightEvent[], kind: string) => kinds(events).filter((k) => k === kind).length;
+  /** Whether a ring is nearly at the hero. */
+  const nearly = (f: Fight) => f.clock!.rings.some(({ r }) => { const gap = Math.hypot(f.hero.x - f.clock!.tower.x, f.hero.z - f.clock!.tower.z) - r; return gap > 0 && gap < 3; });
+
+  it('ticks, then strikes three, and is quiet for a while', () => {
+    const fight = below(), early = run(fight, CLOCK.warns), then = run(fight, 9);
+    expect(count(early, 'ticking')).toBe(1);
+    expect(count(early, 'strikes')).toBe(0);
+    expect(count(then, 'strikes')).toBe(CLOCK.strokes);
+    expect(count(then, 'hurt')).toBeGreaterThan(0);
+    expect(fight.clock!.state).toBe('waiting');
+    expect(fight.clock!.next).toBeGreaterThan(8);
+  });
+
+  it.each(['cook', 'farmer'] as const)('can be jumped every time (%s)', (hero) => {
+    const events = run(below({}, hero), 12, (f) => ({ jump: nearly(f) && Math.round(f.time / DT) % 2 === 0 }));
+    expect(count(events, 'strikes')).toBe(CLOCK.strokes);
+    expect(count(events, 'hurt')).toBe(0);
+    expect(count(events, 'dodged')).toBe(CLOCK.strokes);
+  });
+
+  it('does nothing to you up on something', () => {
+    const fight = below({ blocks: wagon(0) });
+    climb(fight);
+    expect(count(run(fight, 12), 'hurt')).toBe(0);
+  });
+
+  it('bowls over whoever’s on the ground, away from the tower, and passes under a Drift', () => {
+    const fight = below(), foe = put(fight, 8, 3), drift = put(fight, 4, -4, { kind: 'drift', y: 2.2 });
+    const thrown = () => { run(fight, DT); return foe.hearts < ROLY.hearts; };
+    for (let t = 0; t < 8 && !thrown(); t += DT);
+    expect(foe.vx).toBeLessThan(-5);
+    expect(drift.hearts).toBe(ROLY.hearts);
+  });
+
+  it('never strikes in the first wave', () => {
+    const fight = newFight({ tower: 9 });
+    (fight as unknown as { rest: number }).rest = 0;
+    expect(count(run(fight, 40), 'ticking')).toBe(0);
+  });
+});
+
 describe.each(Object.values(PLACES))('$name', (place) => {
   it('gets harder wave by wave, and brings in one new kind at a time', () => {
     const { waves } = place;
@@ -286,8 +344,16 @@ describe.each(Object.values(PLACES))('$name', (place) => {
     for (const w of wheels) { expect(inside(w.x, w.z, 1)).toBe(true); expect(Math.hypot(w.x - start.x, w.z - start.z)).toBeGreaterThan(3); }
   });
 
+  it('stands nothing in its trees, and leaves you clear of them', () => {
+    const { blocks, wheels } = furnish(place), a = place.arena;
+    for (const t of (place.trees ?? []).map(([l, w]) => spotIn(a, l, w))) {
+      for (const b of blocks) expect(pushOffBlock(b, t.x, t.z, 1.6)).toBeNull();
+      for (const s of [...wheels, spotIn(a, 0, 0)]) expect(Math.hypot(s.x - t.x, s.z - t.z)).toBeGreaterThan(2);
+    }
+  });
+
   it.each(['cook', 'farmer'] as const)('can be won, with nobody ever stuck in anything (%s)', (hero) => {
-    const site = furnish(place), a = place.arena, fight = new Fight(a, () => null, seededRandom(4), undefined, hero, { ...site, waves: place.waves, runaway: place.runaway, ground: (x, z) => 0.15 * ((x - a.x) * a.alongX + (z - a.z) * a.alongZ) });
+    const site = furnish(place), a = place.arena, fight = new Fight(a, () => null, seededRandom(4), undefined, hero, { ...site, waves: place.waves, runaway: place.runaway, tower: place.tower, ground: (x, z) => 0.15 * ((x - a.x) * a.alongX + (z - a.z) * a.alongZ) });
     let stuck = 0;
     for (let t = 0; t < 300 && !fight.won; t += DT) {
       const h = fight.hero, foe = fight.foes.filter((f) => f.act !== 'arrive').sort((p, q) => Math.hypot(p.x - h.x, p.z - h.z) - Math.hypot(q.x - h.x, q.z - h.z))[0], to = fight.gifts[0] ?? foe;

@@ -38,6 +38,6 @@ export class FreeDriveTally {
     if (this.bestAir) parts.push(`🛫 best jump ${this.bestAir.toFixed(1)} s`);
     const top = mph(this.topSpeed);
     if (top >= 5) parts.push(`🏁 top speed ${top} mph`);
-    return parts.length ? `🌳 Free drive · ${parts.join(' · ')}` : '🌳 Free drive: no clock, no passengers. Cruise around town and smash things';
+    return parts.length ? `🌳 Free drive · ${parts.join(' · ')}` : '🌳 Free drive: no clock, no passengers. Cruise around town, smash things and look for golden lentils';
   }
 }

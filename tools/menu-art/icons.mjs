@@ -79,6 +79,13 @@ const PAINT = {
   star() { fill(GOLD, STAR); fill('#ffe08a', 'M50 6v41L22.5 90.5l5.7-30.8L5.5 38.2l31-4.2z'); },
   emptyStar() { fill(BROWN, STAR); g.save(); g.translate(50, 53); g.scale(0.66, 0.66); g.translate(-50, -52); fill(CREAM, STAR); g.restore(); },
   cheese() { fill(GOLD, 'M4 60L62 18q30 4 34 32v34H4z'); fill('#ffe08a', 'M4 60L62 18q30 4 34 32z'); fill(AMBER, 'M4 60h92v5H4z'); dot(AMBER, 27, 75, 7, 6); dot(AMBER, 56, 78, 5); dot(AMBER, 78, 73, 7, 6); dot(AMBER, 62, 40, 9, 5); },
+  smile() { face(); dot(DARK, 35, 43, 5.5); dot(DARK, 65, 43, 5.5); line(DARK, 7, 'M29 59q21 24 42 0'); },
+  wheat() { line(LEAF, 7, 'M50 96V40'); fill(GOLD, 'M50 4q11 12 0 26q-11-14 0-26z'); for (const y of [30, 46, 62]) fill(GOLD, `M49 ${y + 14}q-22 0-25-20 22-1 25 20zM51 ${y + 14}q22 0 25-20-22-1-25 20z`); },
+  books() { fill(BRICK, 'M12 68h72v20H12z'); fill(CREAM, 'M78 73h8v10h-8z'); fill(TEAL, 'M20 47h70v21H20z'); fill(CREAM, 'M16 52h8v11h-8z'); fill(GOLD, 'M14 27h66v20H14z'); fill(CREAM, 'M74 32h8v10h-8z'); line(DARK, 4, 'M28 27V47M34 27V47M74 47V68M26 68V88'); },
+  cook() { person(CREAM); fill(BRICK, 'M30 72h40v23H30z'); eyes(50); line(DARK, 4, 'M42 59q8 6 16 0'); fill(CREAM, 'M27 38q-17-3-13-17Q19 8 33 12q17-15 34 0 14-4 19 9 4 14-13 17z'); fill(STONE, 'M27 32h46v9H27z'); },
+  lentil() { dot(AMBER, 50, 50, 43, 36); dot(GOLD, 48, 46, 37, 29); g.globalAlpha = 0.85; line(CREAM, 7, 'M24 42q8-15 25-17'); g.globalAlpha = 1; },
+  sofa() { fill(TEAL, 'M14 28q0-8 8-8h56q8 0 8 8v24H14z'); line(DARK, 4, 'M50 22V50'); fill('#7cc4bd', 'M18 48h64v18H18z'); line(DARK, 4, 'M50 48V66'); fill(TEAL, 'M4 46q0-9 9-9t9 9v18h56V46q0-9 9-9t9 9v34H4z'); fill(BROWN, 'M14 80h9v9h-9zM77 80h9v9h-9z'); },
+  parcel() { fill('#d2a15f', 'M10 30h80v56H10z'); fill('#e8c288', 'M10 30L22 14h56l12 16z'); fill(CREAM, 'M42 30L44 14h12l2 16v22l-5-4-3 4-3-4-5 4z'); },
 };
 
 const blank = (width, height = width) => {
