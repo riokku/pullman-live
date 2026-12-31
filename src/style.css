@@ -718,6 +718,32 @@ body:has(.card:not([hidden])) .time-control { display: none; }
   font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
 }
 .drive-pad, .drive-pad[hidden] { display: none; }
+/* The golden lentils' scrapbook, and the card with a story you've just found (see `scrapbookPages.ts`): paper on the plaster. */
+.scrapbook, .lentil-card {
+  position: fixed; left: 50%; translate: -50% 0; z-index: 6; color: var(--ink); box-shadow: var(--shadow);
+  border: solid transparent; border-width: 0 12px 15px; border-image: url('./ui/frame.webp') 0 96 72 / 0 48px 36px / 0 8px 5px round stretch;
+  background: linear-gradient(transparent 55%, rgb(120 66 26 / 0.2)), var(--plaster) url('./ui/plaster.webp') 0 0 / 256px; background-clip: padding-box;
+}
+:is(.scrapbook, .lentil-card)[hidden] { display: none; }
+:is(.scrapbook, .lentil-card) :is(h2, h3, p) { margin: 0; }
+:is(.scrapbook, .lentil-card) h2 { font: 700 21px/1.15 var(--title-font); }
+:is(.scrapbook, .lentil-card) p { font-size: 15px; line-height: 1.38; }
+.lentil-card { left: 16px; translate: none; bottom: calc(34px + env(safe-area-inset-bottom)); width: min(390px, calc(100vw - 32px)); padding: 12px 16px 14px; display: grid; gap: 7px; justify-items: start; animation: speech-pop 0.2s ease-out; }
+.lentil-card .lentil-count { font-weight: 700; font-size: 14px; }
+.scrapbook {
+  top: max(20px, env(safe-area-inset-top)); bottom: calc(20px + env(safe-area-inset-bottom)); width: min(780px, calc(100vw - 32px)); height: fit-content; max-height: calc(100dvh - 40px); margin-block: auto;
+  padding: 16px 18px 14px; display: flex; flex-direction: column; gap: 10px;
+}
+.scrapbook ol { list-style: none; margin: 0; padding: 2px 6px 2px 2px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 10px; overflow-y: auto; min-height: 0; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+.scrapbook li { padding: 10px 12px; border-radius: 12px 15px 11px 16px / 15px 11px 16px 12px; border: 2px dashed var(--edge); }
+.scrapbook li.is-found { border: 2px solid #dc9f3c; background: var(--plaster-light); }
+.scrapbook li:not(.is-found) { color: var(--muted); }
+.scrapbook h3 { font: 700 17px/1.2 var(--title-font); margin-bottom: 4px; }
+.scrapbook-ends { display: flex; flex-wrap: wrap; gap: 8px; }
+:is(.scrapbook, .lentil-card) .drive-mode { font-size: 15px; min-height: 38px; padding-inline: 12px; }
+@media (prefers-reduced-motion: reduce) { .lentil-card { animation: none; } }
+/* On a phone the story sits over the pedals. */
+@media (pointer: coarse) { .lentil-card { left: 16px; bottom: calc(126px + env(safe-area-inset-bottom)); width: min(390px, calc(100vw - 136px)); padding: 9px 12px 10px; } .lentil-card p { font-size: 14px; line-height: 1.3; } }
 /* The speed dial in the bottom corner (see `speedDial.ts`). */
 .drive-dial {
   position: fixed; right: 16px; bottom: calc(34px + env(safe-area-inset-bottom)); width: 132px; height: 132px;
@@ -742,7 +768,7 @@ body:has(.card:not([hidden])) .time-control { display: none; }
 .drive-dial-needle { fill: #ff8a4c; stroke: #7d2d10; stroke-width: 0.8; stroke-linejoin: round; }
 .drive-dial-hub { fill: url(#dial-brass); stroke: #4a2509; stroke-width: 0.8; }
 /* While driving, the map's own buttons and cards step aside (the data credits stay). */
-body.driving > :not(canvas, .drive-panel, .drive-pad, .drive-dial, .speech-bubble, .loading, .credits, script) { display: none !important; }
+body.driving > :not(canvas, .drive-panel, .drive-pad, .drive-dial, .speech-bubble, .scrapbook, .lentil-card, .loading, .credits, script) { display: none !important; }
 /* The fight (docs/combat-plan.md): a board of hearts, a banner, comic words, and a thumbstick with big buttons on touch screens. */
 body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-treats, .fight-pad, .fight-words, .fight-warnings, .fight-banner, .fight-boss, .fight-heroes, .loading, .credits, script) { display: none !important; }
 .fight-board {
@@ -926,6 +952,9 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
   .drive-cars button { flex: none; }
   /* The errands wrap instead: there are few, and you'd miss one off the side. */
   .drive-errands { flex-wrap: wrap; overflow: visible; padding-bottom: 0; margin-bottom: 0; }
+  .drive-ends { gap: 5px; }
+  .drive-ends button { white-space: nowrap; font-size: 13px; padding-inline: 3px; }
+  .drive-ends .drive-mute { font-size: 19px; padding-inline: 0; }
 }
 @media (pointer: coarse) {
   .drive-pad button:active { translate: 0 2px; filter: brightness(1.15); }
