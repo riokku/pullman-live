@@ -6,15 +6,15 @@ import { easeSteer, stepCar, type CarState } from '../src/drive/car';
 import { carOf } from '../src/drive/cars';
 import { furniturePile } from '../src/drive/furniture';
 import { LoadStack } from '../src/drive/loadStack';
-import { BestErrand, ERRANDS, ErrandRun, FURNITURE, LOAD_POINTS, MOST_QUICK, stars, wayThere, type Errand } from '../src/drive/errands';
+import { BestErrand, CHEESE_STANDS, ERRANDS, ErrandRun, FURNITURE, FURNITURE_STANDS, LOAD_POINTS, MOST_QUICK, stars, wayThere, type Errand } from '../src/drive/errands';
 import { RoadIndex } from '../src/drive/roads';
 
 const DT = 1 / 60;
 const map = JSON.parse(readFileSync('public/data/map.json', 'utf8')) as MapData;
 const STILL = { side: 0, along: 0, knock: 0 };
 
-const [CHEESE, MOVE_IN] = ERRANDS, TINS = CHEESE.load.full;
-const cheese = (left?: number) => new LoadStack(CHEESE.load, left);
+const [CHEESE, MOVE_IN] = ERRANDS, TINS = CHEESE_STANDS.full;
+const cheese = (left?: number) => new LoadStack(CHEESE_STANDS, left);
 
 describe('the stack of cheese', () => {
   /** Pulls a fresh stack sideways for `seconds`, then lets it settle; says how many fell. */
@@ -77,7 +77,7 @@ describe('the stack of cheese', () => {
 describe('the furniture', () => {
   /** Pulls away flat out for `seconds` up a street this steep; says how much is left once it has settled. */
   const setOff = (slope: number, seconds: number) => {
-    const { acceleration } = carOf(MOVE_IN.car).handling, stack = new LoadStack(MOVE_IN.load);
+    const { acceleration } = carOf(MOVE_IN.car).handling, stack = new LoadStack(FURNITURE_STANDS);
     for (let t = 0; t < 6; t += DT) stack.update(DT, { side: 0, along: (t < seconds ? acceleration : 0) + 9.8 * slope, knock: 0 });
     return stack.left;
   };
@@ -156,12 +156,12 @@ describe('the errands', () => {
   it('reward a careful drive with cheese, and a reckless one with crumbs', () => {
     const careful = driven(8, 5), reckless = driven(22, 12);
     expect(careful.finished && reckless.finished).toBe(true);
-    expect(careful.stack.left).toBeGreaterThanOrEqual(8);
-    expect(reckless.stack.left).toBeLessThanOrEqual(2);
+    expect(careful.care.left).toBeGreaterThanOrEqual(8);
+    expect(reckless.care.left).toBeLessThanOrEqual(2);
     expect(careful.score).toBeGreaterThan(reckless.score);
-    expect(driven(8, 5, MOVE_IN).stack.left).toBe(FURNITURE.length);
+    expect(driven(8, 5, MOVE_IN).care.left).toBe(FURNITURE.length);
     // Without the hills (this drive is on the level), only the houseplant goes.
-    expect(driven(22, 12, MOVE_IN).stack.left).toBeLessThan(FURNITURE.length);
+    expect(driven(22, 12, MOVE_IN).care.left).toBeLessThan(FURNITURE.length);
   });
 
   it('pay for tins and for being quick, and wait for you to stop', () => {
@@ -181,7 +181,7 @@ describe('the errands', () => {
   it('pay nothing for bringing nothing quickly', () => {
     const run = new ErrandRun(ERRANDS[0], { p: [0, 0, 0, 300], d: [0, 300] });
     run.started = true;
-    run.stack.left = 0;
+    run.care.left = 0;
     expect(run.update(0.5, { x: 0, z: 299, speed: 0 }, STILL)).toEqual({ kind: 'arrived', left: 0, quick: 0, score: 0 });
   });
 
@@ -206,8 +206,8 @@ describe('the errands', () => {
 
   it('give one to three stars, and have something to say however much is left', () => {
     expect([0, 45, 90, 150].map((score) => stars(score, 150))).toEqual(['☆☆☆', '★☆☆', '★★☆', '★★★']);
-    for (const { id, load, thanks, things, lost } of ERRANDS) {
-      const said = Array.from({ length: load.full + 1 }, (_, left) => [thanks(left), things(left), left < load.full ? lost(left) : 'all aboard']);
+    for (const { id, full, thanks, things, lost } of ERRANDS) {
+      const said = Array.from({ length: full + 1 }, (_, left) => [thanks(left), things(left), left < full ? lost(left) : 'all aboard']);
       for (const words of said.flat()) expect(words, id).toMatch(/^(?!.*undefined).{5,}$/);
       expect(things(1), id).not.toMatch(/s$/);
     }

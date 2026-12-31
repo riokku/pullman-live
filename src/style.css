@@ -924,6 +924,8 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
   .drive-job { font-size: 14px; line-height: 1.2; }
   .drive-cars { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 6px; margin-bottom: -6px; }
   .drive-cars button { flex: none; }
+  /* The errands wrap instead: there are few, and you'd miss one off the side. */
+  .drive-errands { flex-wrap: wrap; overflow: visible; padding-bottom: 0; margin-bottom: 0; }
 }
 @media (pointer: coarse) {
   .drive-pad button:active { translate: 0 2px; filter: brightness(1.15); }
