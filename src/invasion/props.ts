@@ -27,6 +27,7 @@ export class Props {
   private readonly lean = new THREE.Quaternion();
   private readonly spin = new THREE.Quaternion();
   private hayMoved = true;
+  private readonly awnings: { mesh: THREE.Mesh; x: number; z: number; y: number; since: number }[] = [];
 
   constructor(blocks: readonly Block[], wheels: readonly Wheel[], private readonly ground: Ground, shadePaint: THREE.Material, random: () => number) {
     this.group.name = 'fight-props';
@@ -49,6 +50,12 @@ export class Props {
       wagons.forEach((block, i) => mesh.setMatrixAt(i, this.lying(block, 0, 0, 0, 0)));
       this.group.add(mesh);
     }
+    for (const block of of('stall')) {
+      const paint = new THREE.MeshLambertMaterial({ vertexColors: true }), stand = new THREE.Mesh(stallShape(), paint), awning = new THREE.Mesh(awningShape(), paint), place = this.lying(block, 0, 0, 0, 0);
+      stand.applyMatrix4(place); awning.applyMatrix4(place.clone().multiply(new THREE.Matrix4().makeTranslation(0, block.top, 0)));
+      this.awnings.push({ mesh: awning, x: block.x, z: block.z, y: awning.position.y, since: 9 });
+      this.group.add(stand, awning);
+    }
     if (wheels.length) {
       const shape = cheeseShape(), paint = [new THREE.MeshLambertMaterial({ vertexColors: true }), new THREE.MeshLambertMaterial({ map: cheesePicture(random) })], flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
       for (let i = 0; i < wheels.length; i++) { const wheel = new THREE.Mesh(shape, paint), shade = new THREE.Mesh(flat, shadePaint); this.wheels.push(wheel); this.shades.push(shade); this.group.add(wheel, shade); }
@@ -68,6 +75,10 @@ export class Props {
     const side = new THREE.Vector3().crossVectors(n, u);
     return new THREE.Matrix4().makeBasis(side, n, u).setPosition(b.x, foot, b.z).multiply(new THREE.Matrix4().makeTranslation(across, up, along)).multiply(new THREE.Matrix4().makeRotationY(turn));
   }
+
+  /** Someone's come down on an awning: it dips and quivers. */
+  boing(x: number, z: number): void { for (const a of this.awnings) if (Math.hypot(a.x - x, a.z - z) < 1.7) a.since = 0; }
+  quiver(dt: number): void { for (const a of this.awnings) if (a.since < 2) { a.since += dt; a.mesh.position.y = a.y - 0.26 * Math.exp(-a.since * 4.5) * Math.cos(a.since * 26); } }
 
   update(blocks: readonly Block[], wheels: readonly Wheel[]): void {
     const gone = blocks.some((b) => b.kind === 'hay' && b.gone > 0);
@@ -101,7 +112,7 @@ export class Props {
 const UP = new THREE.Vector3(0, 1, 0), ACROSS = new THREE.Vector3(1, 0, 0);
 
 /** Paints a shape one colour, lighter and warmer on top and cooler underneath, the way the town's painted. */
-function painted(shape: THREE.BufferGeometry, colour: string, low = -Infinity, high = Infinity): THREE.BufferGeometry {
+export function painted(shape: THREE.BufferGeometry, colour: string, low = -Infinity, high = Infinity): THREE.BufferGeometry {
   const g = shape.index ? shape.toNonIndexed() : shape, p = g.getAttribute('position'), n = g.getAttribute('normal'), out = new Float32Array(p.count * 3), c = new THREE.Color(), base = new THREE.Color(colour), warm = new THREE.Color('#fff0c4'), cool = new THREE.Color('#3b3358');
   g.computeBoundingBox();
   const y0 = Math.max(low, g.boundingBox!.min.y), y1 = Math.min(high, g.boundingBox!.max.y);
@@ -151,7 +162,7 @@ function cratePicture(random: () => number): THREE.CanvasTexture {
 }
 
 /** A flat hay wagon: a boarded deck on a red frame, four chunky spoked wheels and a drawbar. Its long side is along z. */
-function wagonShape(random: () => number): THREE.BufferGeometry {
+export function wagonShape(random: () => number, wheels = true): THREE.BufferGeometry {
   const [{ long, wide, top }] = STEPS.wagon, parts: THREE.BufferGeometry[] = [];
   const add = (g: THREE.BufferGeometry, colour: string, low?: number, high?: number) => { const p = painted(g, colour, low, high); p.deleteAttribute('uv'); parts.push(p); };
   const box = (w: number, h: number, d: number, x: number, y: number, z: number, colour: string) => add(new RoundedBoxGeometry(w, h, d, 2, Math.min(0.03, h * 0.3)).translate(x, y, z), colour);
@@ -160,15 +171,48 @@ function wagonShape(random: () => number): THREE.BufferGeometry {
   for (const x of [-0.62, 0.62]) box(0.14, 0.17, long * 2 - 0.1, x, top - 0.175, 0, '#b3392b');
   for (const z of [-1.2, 1.2]) box(1.72, 0.14, 0.16, 0, 0.46, z, '#6e3a22');
   for (const z of [-1.2, 1.2]) for (const x of [-0.5, 0.5]) box(0.14, 0.32, 0.14, x, 0.64, z, '#8a4a2a');
-  for (const z of [-1.2, 1.2]) for (const x of [-0.88, 0.88]) {
-    add(new THREE.TorusGeometry(0.39, 0.065, 8, 22).rotateY(Math.PI / 2).translate(x, 0.455, z), '#7a4526', 0, 0.9);
-    add(new THREE.CylinderGeometry(0.1, 0.1, 0.17, 10).rotateZ(Math.PI / 2).translate(x, 0.455, z), '#f0b63c');
-    for (let k = 0; k < 4; k++) add(new THREE.BoxGeometry(0.055, 0.74, 0.06).rotateX((k * Math.PI) / 4 + 0.2).translate(x, 0.455, z), '#d6503a', 0, 0.9);
-  }
+  if (wheels) for (const z of [-1.2, 1.2]) for (const x of [-0.88, 0.88]) parts.push(wagonWheel().translate(x, 0.455, z));
   box(0.1, 0.1, 0.55, 0, 0.42, long + 0.2, '#6e3a22');
   // Wisps of hay left on the boards.
   for (let i = 0; i < 46; i++) add(new THREE.BoxGeometry(0.02, 0.014, 0.16 + random() * 0.2).rotateY(random() * 7).translate((random() - 0.5) * wide * 1.8, top + 0.008, (random() - 0.5) * long * 1.9), ['#f2c14a', '#ffe08a', '#d99a2b'][i % 3]);
   return mergeGeometries(parts);
+}
+
+/** One of its wheels, about its own middle: a wooden rim, red spokes and a brass hub. */
+export function wagonWheel(): THREE.BufferGeometry {
+  const parts = [painted(new THREE.TorusGeometry(0.39, 0.065, 8, 22).rotateY(Math.PI / 2), '#7a4526'), painted(new THREE.CylinderGeometry(0.1, 0.1, 0.17, 10).rotateZ(Math.PI / 2), '#f0b63c')];
+  for (let k = 0; k < 4; k++) parts.push(painted(new THREE.BoxGeometry(0.055, 0.74, 0.06).rotateX((k * Math.PI) / 4 + 0.2), '#d6503a'));
+  for (const p of parts) p.deleteAttribute('uv');
+  return mergeGeometries(parts);
+}
+
+/** A little market stall for the festival: a counter of lentils and jars between four posts, a barrel spring at each corner. The awning is `awningShape`. */
+function stallShape(): THREE.BufferGeometry {
+  const [{ long, wide, top }] = STEPS.stall, parts: THREE.BufferGeometry[] = [], add = (g: THREE.BufferGeometry, colour: string) => { const p = painted(g, colour); p.deleteAttribute('uv'); parts.push(p); };
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, colour: string) => add(new RoundedBoxGeometry(w, h, d, 2, Math.min(0.03, h * 0.3)).translate(x, y, z), colour);
+  box(wide * 1.7, 0.5, long * 1.75, 0, 0.27, 0, '#c98d4c'); box(wide * 1.86, 0.07, long * 1.9, 0, 0.55, 0, '#8a4a2a');
+  for (let i = 0; i < 5; i++) for (const x of [-1, 1]) box(0.03, 0.4, 0.3, x * wide * 0.86, 0.28, (i - 2) * 0.39, i % 2 ? '#fff0cf' : '#d6452f');
+  for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    box(0.08, 0.5, 0.08, x * (wide - 0.1), 0.78, z * (long - 0.1), '#8a4a2a');
+    for (let k = 0; k < 3; k++) add(new THREE.TorusGeometry(0.075, 0.02, 6, 12).rotateX(Math.PI / 2 + 0.15).translate(x * (wide - 0.1), top - 0.2 + k * 0.05, z * (long - 0.1)), '#d9dde2');
+  }
+  for (const [i, colour] of ['#a3a044', '#e08a4a', '#7fb23f', '#ffd257'].entries()) { const z = (i - 1.5) * 0.5; add(new THREE.CylinderGeometry(0.2, 0.15, 0.13, 12).translate(0.3, 0.64, z), '#b97c40'); add(new THREE.SphereGeometry(0.17, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.6, 1).translate(0.3, 0.7, z), colour); add(new THREE.CylinderGeometry(0.07, 0.07, 0.2, 10).translate(-0.35, 0.68, z), colour); }
+  return mergeGeometries(parts);
+}
+
+/** Its striped awning, tight as a drum with a scalloped edge, about the height it stands at. */
+function awningShape(): THREE.BufferGeometry {
+  const [{ long, wide }] = STEPS.stall, stripes = 8, parts: THREE.BufferGeometry[] = [], each = (long * 2 + 0.16) / stripes;
+  for (let i = 0; i < stripes; i++) {
+    const colour = i % 2 ? '#fff3dc' : '#e2433a', z = (i - (stripes - 1) / 2) * each, sheet = new THREE.BoxGeometry(wide * 2 + 0.16, 0.05, each, 10, 1, 1).translate(0, 0, z), p = sheet.getAttribute('position');
+    // (Highest in the middle.)
+    for (let k = 0; k < p.count; k++) p.setY(k, p.getY(k) + 0.1 * (1 - (p.getX(k) / (wide + 0.08)) ** 2) * (1 - (p.getZ(k) / (long + 0.08)) ** 2) - 0.1);
+    sheet.computeVertexNormals();
+    parts.push(painted(sheet, colour));
+    for (const x of [-1, 1]) parts.push(painted(new THREE.CylinderGeometry(each / 2, each / 2, 0.035, 14).rotateZ(Math.PI / 2).translate(x * (wide + 0.08), -0.13, z), colour));
+  }
+  for (const p of parts) p.deleteAttribute('uv');
+  return mergeGeometries(parts.map((p) => (p.index ? p.toNonIndexed() : p)));
 }
 
 const THICK = 0.27;

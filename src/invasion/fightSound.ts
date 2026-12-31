@@ -96,6 +96,14 @@ export class FightSound {
   hay(): void { this.noise(0.35, 700, 220, 0.8, 0.6); this.noise(0.5, 3400, 1700, 0.2, 1.2, 0.04); this.tone('sine', 160, 60, 0.2, 0.5); }
   /** A cheese wheel sent off: a rubbery thump, then a long rumble. */
   wheel(): void { this.tone('sine', 230, 90, 0.2, 0.5); this.tone('triangle', 330, 480, 0.12, 0.2, 0.04); this.noise(1.6, 180, 420, 0.42, 1.1, 0.06); }
+  /** Off an awning: a long, silly spring. */
+  bounce(): void { this.tone('sine', 180, 760, 0.18, 0.4); this.tone('sine', 700, 330, 0.24, 0.2, 0.16); this.tone('triangle', 420, 560, 0.16, 0.1, 0.36); }
+  /** Something's coming through: a handbell for the wagon, a two-note horn for the combine; then its rumble. */
+  comingThrough(horn: boolean): void {
+    if (horn) for (const at of [0, 0.42]) { this.tone('sawtooth', 233, null, 0.34, 0.16, at); this.tone('square', 294, null, 0.34, 0.07, at); }
+    else for (let i = 0; i < 6; i++) { this.tone('sine', 1568, null, 0.3, 0.2, i * 0.13); this.tone('sine', 1568 * 2.7, null, 0.12, 0.06, i * 0.13); }
+  }
+  rumble(seconds: number): void { this.noise(seconds, 110, 240, 0.6, 0.9); this.noise(seconds, 420, 700, 0.22, 2); }
   thud(): void { this.tone('sine', 130, 55, 0.16, 0.35); }
   hurt(): void { this.tone('square', 420, 130, 0.28, 0.12); this.tone('triangle', 210, 80, 0.3, 0.5); }
   down(): void { [494, 440, 392, 294].forEach((hz, i) => this.tone('triangle', hz, i === 3 ? 230 : null, i === 3 ? 0.7 : 0.17, 0.24, i * 0.17)); }
