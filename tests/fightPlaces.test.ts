@@ -142,6 +142,51 @@ describe('slopes', () => {
   });
 });
 
+describe('a Snap', () => {
+  const crates = () => placeBlock('crates', 0, 107, 50, 0);
+  const snap: Partial<Foe> = { kind: 'snap', act: 'walk', hearts: SNAP.hearts, keeps: 7, rests: 0 };
+
+  it('climbs the top step of something near, and spits down at you from there', () => {
+    const fight = newFight({ blocks: crates() }), foe = put(fight, 8.5, 2.5, { ...snap }), hearts = fight.hero.hearts, events = run(fight, 0.7);
+    expect(kinds(events)).toContain('climb');
+    expect([foe.y, foe.act, foe.perch]).toEqual([1.3, 'walk', 0]);
+    expect(kinds(run(fight, 3))).toContain('spit');
+    expect(foe.y).toBe(1.3);
+    expect(fight.hero.hearts).toBeLessThan(hearts);
+  });
+
+  it('leaves it alone when you are close to it, or another is up there', () => {
+    const close = newFight({ blocks: crates() });
+    close.hero.x = 105;
+    put(close, 8.5, 2.5, { ...snap });
+    expect(kinds(run(close, 0.3))).not.toContain('climb');
+    const two = newFight({ blocks: crates() });
+    put(two, 8.5, 2.5, { ...snap }); put(two, 8.5, -2.5, { ...snap });
+    expect(kinds(run(two, 1)).filter((k) => k === 'climb')).toHaveLength(1);
+  });
+
+  it('comes down when hay bursts under it, and when crates are rammed', () => {
+    for (const kind of ['hay', 'crates'] as const) {
+      const fight = newFight({ blocks: placeBlock(kind, 0, 107, 50, 0) });
+      const foe = put(fight, 8.5, 2.5, { ...snap, hearts: 5 });
+      run(fight, 0.7);
+      expect(foe.y).toBeGreaterThan(1);
+      put(fight, 3, 0, { act: 'roll', heading: Math.PI / 2 });
+      expect(kinds(run(fight, 1.2)), kind).toContain('toppled');
+      expect(foe.y).toBeLessThan(0.5);
+    }
+  });
+});
+
+describe('a Roly on a hill', () => {
+  it('goes round uphill of you before it charges, and just comes at you on the flat', () => {
+    // Up is towards -x; it starts below.
+    const rolls = (site: Site) => { const fight = newFight(site), foe = put(fight, 4.5, 0.6, { act: 'walk', id: 901 }); let at = NaN; run(fight, 6, (f) => { if (f.foes[0]?.act === 'windup' && Number.isNaN(at)) at = f.foes[0].x - f.hero.x; return {}; }); void foe; return at; };
+    expect(rolls({ ground: (x) => -0.2 * x })).toBeLessThan(0);
+    expect(rolls({})).toBeGreaterThan(0);
+  });
+});
+
 describe('a cheese wheel', () => {
   it('is sent off by a bonk, bowls them over, breaks at the end, and comes back', () => {
     const wheel = new Wheel({ x: 101.5, z: 50 }, 0), fight = newFight({ wheels: [wheel] }), foes = [put(fight, 6, 0.2), put(fight, 10, -0.3)];
@@ -190,7 +235,7 @@ describe.each(Object.values(PLACES))('$name', (place) => {
       h.hearts = HEARTS;
       const dx = to ? to.x - h.x : 0, dz = to ? to.z - h.z : 0, round = Math.floor(t) % 4 === 0;
       fight.step(DT, { ...NO_WISH, moveX: round ? dz : dx, moveZ: round ? -dx : dz, attack: !!foe && Math.hypot(dx, dz) < 3 && Math.round(t / DT) % 2 === 0, jump: Math.floor(t * 2) % 9 === 0 });
-      for (const f of fight.foes) if (f.act === 'walk' && f.kind !== 'drift') for (const b of fight.blocks) if (pushOffBlock(b, f.x, f.z, 0.1)) stuck++;
+      for (const f of fight.foes) if (f.act === 'walk' && f.kind !== 'drift') for (const b of fight.blocks) if (f.y < b.top - 0.4 && pushOffBlock(b, f.x, f.z, 0.1)) stuck++;
       for (const g of fight.gifts) if (topUnder(fight.blocks, g.x, g.z)) stuck++;
       if (!Number.isFinite(h.x + h.y + h.z)) throw new Error('lost the hero');
     }

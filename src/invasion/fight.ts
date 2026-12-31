@@ -1,6 +1,6 @@
 import type { Push } from '../drive/obstacles';
 import { type Block, LEDGE, pushOffBlock, topUnder } from './blocks';
-import { DRIFT, type Foe, FOES, type FoeKind, lineUp, type Pea, PEA, PEA_HIGH, PRESSING, ROLY, SNAP, type Wave, WAVES } from './foes';
+import { CLIMB, DRIFT, type Foe, FOES, type FoeKind, lineUp, type Pea, PEA, PEA_HIGH, PRESSING, ROLY, SNAP, UPHILL, type Wave, WAVES } from './foes';
 import { BARGE, CHARGE, HEROES, type HeroKind, KITCHEN, LADDER, POWER, RIPPLE, type Swing, THUMP, WHEAT, WHIRL } from './heroes';
 import { LID, Lid } from './lid';
 import { Wheel, WHEEL } from './wheel';
@@ -103,6 +103,8 @@ export type FightEvent =
   | { kind: 'wheat'; x: number; z: number }
   | { kind: 'barge'; foe: Foe }
   | { kind: 'windup'; foe: Foe }
+  | { kind: 'climb'; foe: Foe }
+  | { kind: 'toppled'; foe: Foe }
   | { kind: 'roll'; foe: Foe }
   | { kind: 'spit'; foe: Foe }
   | { kind: 'batted'; x: number; z: number }
@@ -801,7 +803,7 @@ export class Fight {
 
   private spit(f: Foe): void {
     const way = f.heading + (f.rolled - (SNAP.peas - 1) / 2) * SNAP.fan * f.side;
-    this.peas.push({ x: f.x + Math.sin(way) * 0.6, z: f.z + Math.cos(way) * 0.6, vx: Math.sin(way) * PEA.speed, vz: Math.cos(way) * PEA.speed, gone: 0, back: false, y: PEA_HIGH, climb: this.hero.floor / Math.max(1.5, Math.hypot(this.hero.x - f.x, this.hero.z - f.z)) });
+    this.peas.push({ x: f.x + Math.sin(way) * 0.6, z: f.z + Math.cos(way) * 0.6, vx: Math.sin(way) * PEA.speed, vz: Math.cos(way) * PEA.speed, gone: 0, back: false, y: f.y + PEA_HIGH, climb: (this.hero.floor - f.y) / Math.max(1.5, Math.hypot(this.hero.x - f.x, this.hero.z - f.z)) });
     f.rolled++;
     this.events.push({ kind: 'spit', foe: f });
   }
@@ -826,15 +828,24 @@ export class Fight {
         return;
       }
       case 'walk': {
+        if (f.kind === 'snap' && this.upThere(f, dt, far, toHero)) break;
         const want = h.act === 'down' ? 4 : f.keeps, near = (far - want) / 1.2;
-        const inward = Math.max(-0.7, Math.min(1, near)), round = f.side * (1 - Math.min(1, Math.abs(near)) * 0.75);
+        const inward = Math.max(-0.7, Math.min(1, near)), steep = f.kind === 'roly' ? this.fromUphill(f) : null, round = steep === null ? f.side * (1 - Math.min(1, Math.abs(near)) * 0.75) : Math.max(-1, Math.min(1, steep * 1.6));
         const wx = (dx / far) * inward + (dz / far) * round, wz = (dz / far) * inward - (dx / far) * round, ease = 1 - Math.exp(-dt * 7);
-        const speed = FOES[f.kind].walk * (far > f.keeps + 3.5 ? 1.7 : 1);
+        const speed = FOES[f.kind].walk * (far > f.keeps + 3.5 ? 1.7 : steep !== null && Math.abs(steep) > UPHILL.behind ? UPHILL.hurry : 1);
         if (f.kind === 'drift') f.y += (DRIFT.floats - f.y) * (1 - Math.exp(-dt * 3.5));
         f.vx += (wx * speed - f.vx) * ease; f.vz += (wz * speed - f.vz) * ease;
         f.heading = turn(f.heading, toHero, dt * 8);
-        if (this.mayWindUp(f, far)) { f.act = 'windup'; f.t = 0; f.rolled = 0; this.windupGap = (0.35 + 0.4 * this.random()) * (PRESSING[Math.min(this.wave, PRESSING.length - 1)]); this.events.push({ kind: 'windup', foe: f }); }
+        if ((steep === null || Math.abs(steep) < UPHILL.behind || f.t > UPHILL.patience) && this.mayWindUp(f, far)) this.windUpFoe(f);
         break;
+      }
+      case 'climb': {
+        const u = Math.min(1, f.t / f.lasts), up = f.onto ?? 0;
+        f.x = f.from.x + (f.to.x - f.from.x) * u; f.z = f.from.z + (f.to.z - f.from.z) * u;
+        f.y = up * u + 4 * 0.8 * u * (1 - u);
+        f.heading = turn(f.heading, toHero, dt * 6);
+        if (u >= 1) { f.y = up; f.act = 'walk'; f.t = 0.5; }
+        return;
       }
       case 'windup': {
         const is = FOES[f.kind];
@@ -888,6 +899,7 @@ export class Fight {
       case 'flung': this.fly(f, dt); if (f.hearts <= -100) return; break;
     }
     f.x += f.vx * dt; f.z += f.vz * dt;
+    this.keepUp(f, dt);
     const wall = this.contain(f, FOES[f.kind].r);
     if (!wall) return;
     if (f.act === 'roll') { this.events.push({ kind: 'crash', foe: f, into: 'wall' }); this.setOff(f, wall); if (wall.wheel) return; f.vx = wall.nx * 3; f.vz = wall.nz * 3; this.dazed(f, ROLY.bonked); }
@@ -907,7 +919,7 @@ export class Fight {
   /** The street joins in: posts ring, bales burst, and shop fronts give like a mattress. */
   private setOff(f: Foe, { on, block, wheel }: Stop): void {
     if (wheel) { const speed = Math.hypot(f.vx, f.vz) || 1; this.sendWheel(wheel, f.vx / speed, f.vz / speed, WHEEL.push); return; }
-    if (block) this.joltHero(block, f);
+    if (block) { this.joltHero(block, f); this.joltFoes(block, f); }
     if (block && on === 'hay') { for (const b of this.blocks) if (b.pile === block.pile) b.gone = STACKED_AGAIN; }
     if (on === 'hay' && this.burstHay.some((b) => Math.hypot(b.x - f.x, b.z - f.z) < 2)) return;
     const near = on === 'shop' || on === 'crate' ? [] : this.foes.filter((o) => o !== f && o.hearts > 0 && !loose(o) && o.y < 1.2 && Math.hypot(o.x - f.x, o.z - f.z) < (on === 'hay' ? HAY.r : RINGS.r));
@@ -928,6 +940,12 @@ export class Fight {
     h.act = 'hurt'; h.t = 0;
     h.vx = (f.vx / speed) * 7; h.vz = (f.vz / speed) * 7; h.vy = 5.5;
     this.events.push({ kind: 'shaken' });
+  }
+
+  /** Anyone else up there is knocked off the far side. */
+  private joltFoes(block: Block, by: Foe): void {
+    const speed = Math.hypot(by.vx, by.vz) || 1;
+    for (const o of this.foes) if (o.perch === block.pile && o !== by && o.hearts > 0) { this.events.push({ kind: 'toppled', foe: o }); this.blow(o, by.vx / speed, by.vz / speed, 1, 7, true); }
   }
 
   private stepBlocks(dt: number): void {
@@ -988,6 +1006,58 @@ export class Fight {
     f.vx = nx * BOING.speed; f.vz = nz * BOING.speed; f.vy = BOING.up; f.t = 0;
     return true;
   }
+
+  private windUpFoe(f: Foe): void {
+    f.act = 'windup'; f.t = f.rolled = 0;
+    this.windupGap = (0.35 + 0.4 * this.random()) * PRESSING[Math.min(this.wave, PRESSING.length - 1)];
+    this.events.push({ kind: 'windup', foe: f });
+  }
+
+  /** On a hill, how far round you a Roly has to go to be straight uphill of you (radians, whichever way's shorter). Null on the flat, and for one in three, that can't be bothered. */
+  private fromUphill(f: Foe): number | null {
+    const h = this.hero, down = this.down(h.x, h.z);
+    if (f.id % 3 === 0 || Math.hypot(down.x, down.z) < UPHILL.steep) return null;
+    return between(Math.atan2(-down.x, -down.z), Math.atan2(f.x - h.x, f.z - h.z));
+  }
+
+  /** A Snap and the things about it: up on one it stays put and spits; near a free one it climbs. True if that's all it's doing now. */
+  private upThere(f: Foe, dt: number, far: number, toHero: number): boolean {
+    f.rests = (f.rests ?? CLIMB.every * (0.3 + 0.7 * this.random())) - dt;
+    if (f.y > 0 && f.perch !== undefined) {
+      f.vx = f.vz = 0;
+      f.heading = turn(f.heading, toHero, dt * 8);
+      if (this.mayWindUp(f, far)) this.windUpFoe(f);
+      return true;
+    }
+    if (f.rests > 0 || far < CLIMB.close || this.hero.act === 'down') return false;
+    f.rests = 0.5;
+    let best: Block | null = null, least: number = CLIMB.within;
+    for (const b of this.blocks) {
+      const away = Math.hypot(b.x - f.x, b.z - f.z), fromHero = Math.hypot(b.x - this.hero.x, b.z - this.hero.z);
+      // (Only the top step of one that nobody's on.)
+      if (away > least || b.gone > 0 || fromHero < CLIMB.close || fromHero > CLIMB.far || this.blocks.some((o) => o.pile === b.pile && o.top > b.top) || this.foes.some((o) => o.perch === b.pile)) continue;
+      least = away; best = b;
+    }
+    if (!best) return false;
+    f.act = 'climb'; f.t = f.vx = f.vz = 0; f.lasts = CLIMB.hop; f.perch = best.pile; f.onto = best.top;
+    f.from = { x: f.x, z: f.z }; f.to = { x: best.x, z: best.z };
+    this.events.push({ kind: 'climb', foe: f });
+    return true;
+  }
+
+  /** What it's standing on has gone, or been left behind: down it comes. */
+  private keepUp(f: Foe, dt: number): void {
+    if (f.kind !== 'snap' || f.act === 'climb' || f.act === 'arrive' || f.act === 'whirled' || f.act === 'flung') { if (f.act === 'flung' || f.act === 'whirled') this.leave(f); return; }
+    if (f.y <= 0) return;
+    const under = topUnder(this.blocks, f.x, f.z, f.y + 0.05);
+    if (under >= f.y) return;
+    f.y = Math.max(under, f.y - 7 * dt);
+    if (f.perch === undefined) return;
+    this.leave(f);
+    this.dazed(f, CLIMB.dizzy);
+    this.events.push({ kind: 'toppled', foe: f });
+  }
+  private leave(f: Foe): void { if (f.perch !== undefined) { f.perch = undefined; f.rests = CLIMB.every; } }
 
   private attack(f: Foe): void {
     f.t = 0;
@@ -1110,10 +1180,10 @@ export class Fight {
     const ease = Math.min(1, dt * 12);
     for (let i = 0; i < this.foes.length; i++) {
       const a = this.foes[i];
-      if (loose(a)) continue;
+      if (loose(a) || a.perch !== undefined) continue;
       for (let j = i + 1; j < this.foes.length; j++) {
         const b = this.foes[j];
-        if (loose(b)) continue;
+        if (loose(b) || b.perch !== undefined) continue;
         const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 0.001, over = ROLY.r * 2 + 0.3 - d;
         if (over <= 0) continue;
         const k = (over / 2 / d) * ease;
@@ -1192,7 +1262,7 @@ export class Fight {
 }
 
 /** On its way somewhere, and not to be nudged aside. */
-const loose = (f: Foe) => f.act === 'arrive' || f.act === 'flung' || f.act === 'roll' || f.act === 'dive' || f.act === 'stuck' || f.act === 'whirled' || f.act === 'skid';
+const loose = (f: Foe) => f.act === 'arrive' || f.act === 'climb' || f.act === 'flung' || f.act === 'roll' || f.act === 'dive' || f.act === 'stuck' || f.act === 'whirled' || f.act === 'skid';
 
 /** The turn from one heading to another, the short way round. */
 export function between(from: number, to: number): number {

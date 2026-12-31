@@ -585,6 +585,8 @@ export class FightMode {
       }
       case 'skid': sound.skid(); effects.spray('soup', e.foe.x, ground(e.foe.x, e.foe.z) + 0.15, e.foe.z, 6, 3); if (e.foe.id % 2) this.word('Wheee!', e.foe.x, 2, e.foe.z, 'small'); break;
       case 'windup': sound.windup(); break;
+      case 'climb': sound.jump(); effects.dust(e.foe.x, e.foe.z, 0.6, 6); this.word('Hup!', e.foe.x, 2.2, e.foe.z, 'small'); break;
+      case 'toppled': sound.barge(); effects.spray('leaf', e.foe.x, ground(e.foe.x, e.foe.z) + e.foe.y + 0.6, e.foe.z, 8, 3.5); this.word('Timber!', e.foe.x, 2.6, e.foe.z); break;
       case 'roll': sound.roll(); effects.dust(e.foe.x, e.foe.z, 0.9, 9); break;
       case 'spit': sound.spit(); effects.spray('leaf', e.foe.x + Math.sin(e.foe.heading) * 0.6, ground(e.foe.x, e.foe.z) + 0.85, e.foe.z + Math.cos(e.foe.heading) * 0.6, 2, 2); break;
       case 'batted': sound.batted(); effects.star(e.x, ground(e.x, e.z) + 0.9, e.z, 0.9); this.still = Math.max(this.still, STILL.light); this.word('Thwack!', e.x, 1.9, e.z); break;
@@ -630,7 +632,7 @@ export class FightMode {
     const { waves } = this.fight, now = waves[wave], before = waves.slice(0, wave), fresh = (kind: FoeKind) => now[kind] > 0 && !before.some((w) => w[kind] > 0);
     if (fresh('drift')) return 'Drifts dive at you. Step aside, then bonk!';
     if (fresh('snap')) return 'Snaps spit peas. Bat them back!';
-    return wave === 0 ? 'Here they come, over the bales!' : wave === waves.length - 1 ? 'The last of them, all at once!' : 'More of them!';
+    return wave === 0 ? 'Here they come, over the bales!' : wave === waves.length - 1 ? 'The last of them, all at once!' : this.stage.place.kind === 'hill' ? 'Watch uphill: that’s where they charge from!' : 'Snaps climb. Knock what they’re stood on!';
   }
 
   /** A shop front, a post or a bale that someone's been sent into. */
@@ -808,7 +810,7 @@ export class FightMode {
       body.rig.group.position.set(f.x, y + f.y, f.z);
       body.rig.group.rotation.y = f.heading + turn;
       body.rig.flash.value = f.act === 'windup' ? Math.max(0, 0.3 * Math.sin(f.t * 30) * smooth(is.locks, is.windup, f.t)) : Math.max(0, body.rig.flash.value - dt * 9);
-      this.shadow(body.shade, f.x, f.z, f.kind === 'roly' ? 1.15 : 0.95, f.y);
+      this.shadow(body.shade, f.x, f.z, f.kind === 'roly' ? 1.15 : 0.95, f.perch === undefined || f.act === 'climb' ? f.y : 0, f.perch === undefined || f.act === 'climb' ? 0 : f.y);
       if ((f.act === 'dizzy' || f.act === 'stuck') && f.t > 0.1) circle(f.x, y + f.y + 1.35, f.z, 0.4);
       if (f.kind === 'drift') this.marks.set(f.id, f.act === 'windup' || f.act === 'dive' ? { ...f.to, r: DRIFT.bump, fill: ((f.act === 'dive' ? DRIFT.windup : 0) + f.t) / (DRIFT.windup + DRIFT.dive) } : null);
       else if (f.kind === 'snap') effects.lane(f.id, f.act === 'windup' || (f.act === 'spit' && f.rolled < SNAP.peas) ? { x: f.x, z: f.z, heading: f.heading, length: PEA.reach * 0.8, spread: SNAP.fan * 1.1, fill: f.act === 'spit' ? 1.1 : f.t / SNAP.windup } : null);
