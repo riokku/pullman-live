@@ -312,18 +312,7 @@ export class FightMode {
 
   private poseOf(h: Hero, speed: number): { pose: Pose; quick: number; spin: number; hop?: number } { return (h.kind === 'cook' ? cookPose : farmerPose)(h, this.time, this.strides, speed); }
 
-  /** Puts a figure on the street: whatever the knees do, the lower foot (or the seat of the trousers) is on the ground. */
-  private stand({ rig }: Body, x: number, z: number, heading: number, up: number, seated = false): void {
-    const y = this.place.ground(x, z);
-    rig.group.position.set(x, y, z);
-    rig.group.rotation.y = heading;
-    rig.group.updateMatrixWorld(true);
-    let low = Infinity;
-    for (const foot of [rig.bone.footL, rig.bone.footR]) for (const z of [-0.06, 0.17]) low = Math.min(low, this.a.set(0, -0.1, z).applyMatrix4(foot.matrixWorld).y);
-    if (seated) low = Math.min(low, this.a.set(0, -0.12, -0.05).applyMatrix4(rig.bone.hips.matrixWorld).y);
-    rig.group.position.y += y - low + up;
-    rig.group.updateMatrixWorld(true);
-  }
+  private stand({ rig }: Body, x: number, z: number, heading: number, up: number, seated = false): void { rig.stand(x, this.place.ground(x, z), z, heading, up, seated); }
 
   /** A fresh fight from the first wave. */
   again(): void {

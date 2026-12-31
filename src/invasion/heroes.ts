@@ -4,6 +4,15 @@ export type HeroKind = 'cook' | 'farmer';
 /** One of the three swings, or the powered one after them (`POWER`): when it lands, when the next may follow, when it's over; how far and how wide it reaches; and what it does. */
 export interface Swing { lands: number; until: number; next: number; end: number; reach: number; arc: number; damage: number; knock: number; heavy: boolean; /** How freely you can steer it, as a share of a run. */ steer?: number }
 /** Clicks go round the first three swings; the fourth is the powered one, for holding the button until it's full (seconds), shuffling about at a share of a run. */
+const LAST = 'pullman.fight.hero';
+/** Who you were last, in a fight or out for a walk, if this browser remembers. */
+export function lastHero(): HeroKind {
+  try { return localStorage.getItem(LAST) === 'farmer' ? 'farmer' : 'cook'; } catch { return 'cook'; }
+}
+export function rememberHero(kind: HeroKind): void {
+  try { localStorage.setItem(LAST, kind); } catch { /* private browsing: just for this visit */ }
+}
+
 export const LADDER = 3, POWER = 3;
 export const CHARGE = { full: 0.7, walk: 0.45 } as const;
 /** The Cook's ladle. */
