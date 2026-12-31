@@ -958,7 +958,7 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
 /* The small painted icons in words and buttons (see `icons.ts`): one sheet, eight across and six down, sized by the words around them. */
 .icon {
   display: inline-block; flex: none; width: 1.35em; height: 1.35em; margin: -0.2em 0.1em -0.2em 0; vertical-align: -0.12em;
-  background: url('./ui/icons.webp') calc(var(--column) * 100% / 7) calc(var(--row) * 100% / 5) / 800% 600% no-repeat;
+  background: url('./ui/icons.webp') calc(var(--column) * 100% / 7) calc(var(--row) * 100% / 6) / 800% 700% no-repeat;
 }
 .speech-bubble-face .icon, .drive-cars .icon, .stop-list .saved-star .icon, .route-stops .saved-star .icon { display: block; margin: 0; }
 .stop-list .saved-star, .route-stops .saved-star { vertical-align: -0.3em; }

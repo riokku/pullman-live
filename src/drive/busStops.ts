@@ -4,20 +4,23 @@ import { RibbonBuilder } from '../ribbons';
 import type { Terrain } from '../terrain';
 import type { BusRoute, RunStop } from './busRun';
 
+/** Somewhere to pull up, facing `heading`, and the middle of the people waiting there. */
+export type PullUp = Pick<RunStop, 'x' | 'z' | 'waitX' | 'waitZ' | 'heading'>;
+
 /** At most this many people wait at a stop. */
 const MOST_WAITING = 4;
 /** They stand this far apart (metres). */
 const APART = 1.1;
 const NEXT_STOP = new THREE.Color('#ffd23f');
 
-/** What you see while driving a bus: the route's line on the road, a beam where to pull up, and people waiting there. */
+/** What you see while driving a bus or on an errand: the way's line on the road, a beam where to pull up, and people waiting there. */
 export class BusStopMarks {
   readonly group = new THREE.Group();
   private readonly beam: THREE.Mesh;
   private readonly people: THREE.Mesh[];
   private brought: Person | null = null;
 
-  constructor(route: BusRoute, private readonly terrain: Terrain, private readonly footing: (x: number, z: number) => number) {
+  constructor(route: Pick<BusRoute, 'line' | 'colour'>, private readonly terrain: Terrain, private readonly footing: (x: number, z: number) => number) {
     this.group.name = 'bus-run';
     const ribbon = new RibbonBuilder(terrain);
     // As high over the ground as the live map's route lines, so the road never shows through.
@@ -39,7 +42,7 @@ export class BusStopMarks {
   }
 
   /** Marks `stop` as the next one, with `waiting` people at it (nothing at all without a stop). */
-  show(stop: RunStop | null, waiting: number): void {
+  show(stop: PullUp | null, waiting: number): void {
     this.beam.visible = !!stop;
     // (Plain figures, until the townspeople have downloaded.)
     const looks = townspeople();

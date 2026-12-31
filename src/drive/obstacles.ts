@@ -1,4 +1,4 @@
-import type { FlatPoints } from '../data';
+import type { FlatPoints, MapRoad } from '../data';
 
 /** How far to move a car to get it clear of something, and which way that something faces. */
 export interface Push {
@@ -13,6 +13,14 @@ export interface Push {
 export interface Circle { x: number; z: number; r: number }
 
 const CELL = 40;
+
+/** A stretch of street that runs under a building, from a to b. */
+interface Passage { ax: number; az: number; bx: number; bz: number; half: number }
+
+/** A street under a building has this much headroom (metres): the camera ducks below it. */
+const HEADROOM = 3.9;
+/** A passage reaches this far out past the building at each end (metres), so nothing catches the car on its way in. */
+const WAY_IN = 3;
 
 interface Outline { p: FlatPoints; h: number; minX: number; minZ: number; maxX: number; maxZ: number }
 
@@ -29,8 +37,10 @@ const SIGHT_STEP = 0.5;
  */
 export class BuildingIndex {
   private readonly grid = new Map<string, Outline[]>();
+  private readonly passages: Passage[] = [];
 
-  constructor(buildings: readonly { p: FlatPoints; h?: number }[]) {
+  /** @param roads the streets, to find any that run under a building (College Mall goes under the Owen library) */
+  constructor(buildings: readonly { p: FlatPoints; h?: number }[], roads: readonly MapRoad[] = []) {
     for (const { p, h } of buildings) {
       if (p.length < 8) continue;
       const outline: Outline = { p, h: h ?? USUAL_HEIGHT, minX: Infinity, minZ: Infinity, maxX: -Infinity, maxZ: -Infinity };
@@ -47,6 +57,34 @@ export class BuildingIndex {
         }
       }
     }
+    // Public streets only: a lane or a parking aisle drawn under a building's edge is as likely a slip of the map's pen.
+    for (const road of roads) if (road.k === 'major' || road.k === 'minor') this.findPassages(road);
+  }
+
+  private findPassages({ p, w }: MapRoad): void {
+    for (let i = 2; i < p.length; i += 2) {
+      const ax = p[i - 2], az = p[i - 1], length = Math.hypot(p[i] - ax, p[i + 1] - az);
+      const ux = (p[i] - ax) / length, uz = (p[i + 1] - az) / length;
+      let from = -1;
+      for (let d = 0; d <= length + 1; d++) {
+        const under = d <= length && this.tallestAt(ax + ux * d, az + uz * d) > 0;
+        if (under && from < 0) from = d;
+        if (under || from < 0) continue;
+        this.passages.push({ ax: ax + ux * (from - WAY_IN), az: az + uz * (from - WAY_IN), bx: ax + ux * (d + WAY_IN), bz: az + uz * (d + WAY_IN), half: w / 2 });
+        from = -1;
+      }
+    }
+  }
+
+  /** How far (x, z) is out from the middle of the passage it's in, and which way; null if it isn't in one. */
+  private inPassage(x: number, z: number): { out: number; nx: number; nz: number; half: number } | null {
+    for (const { ax, az, bx, bz, half } of this.passages) {
+      const dx = bx - ax, dz = bz - az, t = ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz);
+      if (t < 0 || t > 1) continue;
+      const ox = x - ax - dx * t, oz = z - az - dz * t, out = Math.hypot(ox, oz);
+      if (out <= half) return { out, nx: out ? ox / out : 0, nz: out ? oz / out : 0, half };
+    }
+    return null;
   }
 
   /** How tall the building standing at (x, z) is, to the top of its roof (0 if there's none). */
@@ -75,7 +113,9 @@ export class BuildingIndex {
       const t = i / steps;
       const x = from.x + (to.x - from.x) * t, z = from.z + (to.z - from.z) * t;
       const tall = this.tallestAt(x, z);
-      if (tall > 0 && from.y + (to.y - from.y) * t < groundAt(x, z) + tall) return (i - 1) / steps;
+      if (tall === 0) continue;
+      const up = from.y + (to.y - from.y) * t - groundAt(x, z);
+      if (up < tall && !(up < HEADROOM && this.inPassage(x, z))) return (i - 1) / steps;
     }
     return 1;
   }
@@ -85,6 +125,12 @@ export class BuildingIndex {
    * it back out (to just touching the nearest wall), or null if it's clear.
    */
   push(x: number, z: number, radius: number): Push | null {
+    // Under a building, only the passage's sides are in the way.
+    const passage = this.inPassage(x, z);
+    if (passage) {
+      const over = passage.out + radius - passage.half;
+      return over > 0 ? { dx: -passage.nx * over, dz: -passage.nz * over, nx: -passage.nx, nz: -passage.nz } : null;
+    }
     let best: Push | null = null;
     let bestDepth = 0;
     const seen = new Set<Outline>();

@@ -1,0 +1,185 @@
+import type { MapRoad } from '../data';
+import { StreetGraph } from '../plan/streets';
+import { closest, type ShapeLine } from '../transit/track';
+import { pointOn } from './busRun';
+import type { CarKind } from './cars';
+import { CheeseStack, type Pull } from './cheeseStack';
+
+/**
+ * Errands: short driving jobs with a story, each something people in Pullman really do. The vehicle
+ * is loaded and waiting; follow the line on the road and pull up at the other end. These are the
+ * rules; drive mode draws them. The places are real; the jobs and the people are made up.
+ */
+
+export interface Errand {
+  id: string;
+  emoji: string;
+  name: string;
+  car: CarKind;
+  /** Where the vehicle waits and where to pull up: on the street, at a corner or bend of its line. */
+  from: { name: string; x: number; z: number };
+  to: { name: string; x: number; z: number };
+  /** The middle of the people waiting for it. */
+  crowd: { x: number; z: number };
+  /** Getting there quicker than this (seconds) earns a point for each second saved, up to `MOST_QUICK`. */
+  par: number;
+  /** What to do, on the board before you set off. */
+  brief: string;
+}
+
+/** The stack you set off with, and what each tin is worth when you arrive. */
+export const TINS = 10;
+export const POINTS_A_TIN = 10;
+/** The most points for being quick: a careful driver beats a reckless one. */
+export const MOST_QUICK = 50;
+
+export const ERRANDS: readonly Errand[] = [
+  {
+    id: 'cheese', emoji: '🧀', name: 'Cheese run', car: 'pickup',
+    from: { name: "Ferdinand's", x: 1709, z: -221.8 },
+    to: { name: 'Pine Street Plaza', x: -150, z: 157 },
+    crowd: { x: -146, z: 148.4 },
+    par: 260,
+    brief: `Take ${TINS} tins of cheese from Ferdinand's down to the picnic at Pine Street Plaza. Gently round the corners!`,
+  },
+];
+
+/** Pull up this near the end (metres), slower than this (m/s). */
+export const ARRIVE_WITHIN = 11;
+const PULLED_UP = 1.5;
+/** You're on the way within this far of its line (metres). */
+const ON_THE_WAY = 30;
+/** The arrow points this far ahead along the line (metres), so it leads you round the corners. */
+const LEADS_BY = 45;
+
+/** The way there by street, for a car: no footpaths or parking-lot aisles, and the right way up one-way streets. */
+export function wayThere(roads: readonly MapRoad[], { from, to }: Pick<Errand, 'from' | 'to'>): ShapeLine | null {
+  const streets = new StreetGraph(roads.filter((r) => r.k !== 'path' && !r.a), true);
+  const found = streets.walkFrom(from.x, from.z, 20_000).routeTo(to.x, to.z);
+  if (!Number.isFinite(found.metres)) return null;
+  const p: number[] = [], d: number[] = [];
+  for (let i = 0; i < found.points.length; i += 2) {
+    const x = found.points[i], z = found.points[i + 1], n = d.length;
+    const step = n ? Math.hypot(x - p[n * 2 - 2], z - p[n * 2 - 1]) : 0;
+    // The line starts and ends on a corner of the street: don't count it twice.
+    if (n && step < 0.01) continue;
+    p.push(x, z);
+    d.push(n ? d[n - 1] + step : 0);
+  }
+  return { p, d };
+}
+
+export type ErrandEvent = { kind: 'fell'; left: number } | { kind: 'arrived'; tins: number; quick: number; score: number };
+
+/** One go at an errand, from waiting with the load on to pulling up at the other end. */
+export class ErrandRun {
+  started = false;
+  finished = false;
+  /** Seconds since setting off. */
+  time = 0;
+  /** How far along the line you are (metres). */
+  progress = 0;
+  score = 0;
+  readonly stack = new CheeseStack(TINS);
+
+  constructor(readonly errand: Errand, readonly way: ShapeLine) {}
+
+  /** The way's whole length (metres). */
+  get length(): number {
+    return this.way.d[this.way.d.length - 1];
+  }
+
+  /** Where the vehicle waits, facing the way it'll go. */
+  get start(): { x: number; z: number; heading: number } {
+    return pointOn(this.way, 0);
+  }
+
+  get end(): { x: number; z: number; heading: number } {
+    return pointOn(this.way, this.length);
+  }
+
+  /** Metres still to go. */
+  get toGo(): number {
+    return this.finished ? 0 : Math.max(0, this.length - this.progress);
+  }
+
+  /** The most points there are to win. */
+  get most(): number {
+    return TINS * POINTS_A_TIN + MOST_QUICK;
+  }
+
+  /** Where the arrow points. */
+  get lead(): { x: number; z: number } | null {
+    return this.finished ? null : pointOn(this.way, Math.min(this.length, this.progress + LEADS_BY));
+  }
+
+  update(dt: number, car: { x: number; z: number; speed: number }, pull: Pull): ErrandEvent | null {
+    if (!this.started || this.finished) return null;
+    this.time += dt;
+    // Near where you were; or, if you went another way, wherever you've come back to it further on.
+    const near = closest(this.way, car.x, car.z, this.progress - 60, this.progress + 60);
+    const found = near && near.offset < ON_THE_WAY ? near : closest(this.way, car.x, car.z, this.progress - 60, Infinity);
+    if (found && found.offset < ON_THE_WAY) this.progress = found.distance;
+    if (this.stack.update(dt, pull)) return { kind: 'fell', left: this.stack.tins };
+    const { x, z } = this.end;
+    if (Math.abs(car.speed) > PULLED_UP || Math.hypot(x - car.x, z - car.z) > ARRIVE_WITHIN) return null;
+    this.finished = true;
+    const { tins } = this.stack;
+    // Nothing left to bring: no points for bringing it quickly.
+    const quick = tins === 0 ? 0 : Math.round(Math.min(MOST_QUICK, Math.max(0, this.errand.par - this.time)));
+    this.score = tins * POINTS_A_TIN + quick;
+    return { kind: 'arrived', tins, quick, score: this.score };
+  }
+}
+
+/** What the people waiting say when you pull up with `tins` left. */
+export function thanks(tins: number): string {
+  if (tins === TINS) return 'Every last tin! You drive like my grandma. That\'s a compliment!';
+  if (tins >= 7) return 'Look at all that cheese! The picnic is saved!';
+  if (tins >= 4) return 'Just enough to go round. Were the corners that bad?';
+  if (tins >= 1) return `${tins === 1 ? 'One tin' : `${tins} tins`}? We\'ll slice it thin.`;
+  return 'So... it\'s a cracker picnic, then.';
+}
+
+/** The best score on an errand, kept in this browser only (never sent anywhere). */
+export class BestErrand {
+  best: number | null = null;
+  private readonly key: string;
+
+  constructor(errand: Errand, private readonly storage: Pick<Storage, 'getItem' | 'setItem'> | null = browserStorage()) {
+    this.key = `pullman-live:errand:${errand.id}`;
+    try {
+      const saved = Number(storage?.getItem(this.key) ?? NaN);
+      if (Number.isInteger(saved) && saved > 0) this.best = saved;
+    } catch {
+      // Storage blocked: start without a best.
+    }
+  }
+
+  /** Keeps `score` if it's the best yet; says whether it was. */
+  record(score: number): boolean {
+    if (score <= (this.best ?? 0)) return false;
+    this.best = score;
+    try {
+      this.storage?.setItem(this.key, String(score));
+    } catch {
+      // Private browsing or full storage: the best lasts until the page closes.
+    }
+    return true;
+  }
+}
+
+function browserStorage(): Storage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** One, two or three stars for a score: ★★☆. */
+export function stars(score: number, most: number): string {
+  const share = score / most;
+  const n = share >= 0.85 ? 3 : share >= 0.6 ? 2 : share >= 0.3 ? 1 : 0;
+  return '★'.repeat(n) + '☆'.repeat(3 - n);
+}
