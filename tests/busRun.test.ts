@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { TransitData } from '../src/data';
 import { BestRun, BusRun, busRouteFrom, lateWords, onBusRoute, pointOn, timeOfDay, timePoints, type BusMoves, type BusRoute, type RunEvent } from '../src/drive/busRun';
-import { stepCar, type CarState } from '../src/drive/car';
+import { easeSteer, stepCar, type CarState } from '../src/drive/car';
 import { flattenCar, CAR_MODELS } from '../src/drive/carModels';
 import { BUS, CARS } from '../src/drive/cars';
 import { takeWheels } from '../src/drive/wheels';
@@ -121,6 +121,7 @@ function drive(cruise: number) {
   const run = new BusRun(campus, () => 0.5);
   const events: RunEvent[] = [];
   let car: CarState = { x: campus.stops[0].x, z: campus.stops[0].z, heading: campus.stops[0].heading, speed: 0 };
+  let steer = 0;
   run.start();
   const dt = 1 / 30;
   for (let t = 0; t < 1500 && !run.finished; t += dt) {
@@ -134,7 +135,8 @@ function drive(cruise: number) {
     const bend = Math.max(...[8, 16, 24].map((d) => Math.abs(Math.sin((aim(d).heading - car.heading) / 2))));
     const want = Math.min(cruise, Math.max(4, cruise + 1 - bend * 14), 1.2 + Math.sqrt(2 * 2.5 * Math.max(0, run.toGo - 1)));
     const pedal = run.held ? 0 : run.toGo < 3 ? (car.speed > 0.3 ? -0.53 : 0) : car.speed > want + 0.5 ? -0.53 : car.speed < Math.max(2, want) ? 1 : 0;
-    const next = stepCar(car, { pedal, steer: Math.max(-1, Math.min(1, -turn * 2.5)) }, dt, true, BUS.handling);
+    steer = easeSteer(steer, Math.max(-1, Math.min(1, -turn * 2.5)), dt, car.speed, BUS.handling);
+    const next = stepCar(car, { pedal, steer }, dt, true, BUS.handling);
     if (run.held) next.speed = 0;
     const event = run.update(dt, {
       ...next, knock: 0, slowing: (car.speed - next.speed) / dt,

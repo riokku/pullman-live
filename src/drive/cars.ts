@@ -30,6 +30,11 @@ export interface Handling {
    * two thirds of the way there): 0 turns the moment you steer. Its weight to get turning.
    */
   steerLag: number;
+  /**
+   * How quickly the wheel goes over when you hold a key (full locks per second, when crawling;
+   * slower at speed: see `easeSteer`): lower takes a gentler, longer push on the steering.
+   */
+  steerSpeed: number;
 }
 
 /** How hard a car smashes through small trees and street things. */
@@ -62,33 +67,33 @@ export interface CarInfo {
   weight: number;
 }
 
-/** The cars, in the order the picker shows them. The taxi drives like the original car. */
+/** The cars, in the order the picker shows them. */
 export const CARS: readonly CarInfo[] = [
   {
     kind: 'taxi', name: 'Taxi', emoji: '🚕', about: 'all-rounder',
     // Stops from 30 mph in about 7 m.
-    handling: { topSpeed: 24.5, offRoadTopSpeed: 9, acceleration: 9, turnRate: 2.1, cornering: 1.1, braking: 12.8, steerLag: 0.05 },
+    handling: { topSpeed: 24.5, offRoadTopSpeed: 9, acceleration: 9, turnRate: 2.1, cornering: 0.92, braking: 12.8, steerLag: 0.05, steerSpeed: 5 },
     strength: { breakAt: 1, slowing: 1, bigTrees: false },
     bodyRadius: 1.15, bodyOffset: 1.3, weight: 1,
   },
   {
     kind: 'hatchback', name: 'Hatchback', emoji: '🚗', about: 'quick and nimble, but light',
     // About 6 m.
-    handling: { topSpeed: 26.5, offRoadTopSpeed: 8, acceleration: 11.5, turnRate: 2.5, cornering: 1.25, braking: 15, steerLag: 0 },
+    handling: { topSpeed: 26.5, offRoadTopSpeed: 8, acceleration: 11.5, turnRate: 2.5, cornering: 1.06, braking: 15, steerLag: 0, steerSpeed: 6 },
     strength: { breakAt: 1.4, slowing: 1.3, bigTrees: false },
     bodyRadius: 1, bodyOffset: 1, weight: 0.8,
   },
   {
     kind: 'pickup', name: 'Pickup', emoji: '🛻', about: 'heavy, smashes through more, fine on grass',
     // About 8.5 m.
-    handling: { topSpeed: 23, offRoadTopSpeed: 13, acceleration: 7.5, turnRate: 1.85, cornering: 0.95, braking: 10.6, steerLag: 0.18 },
+    handling: { topSpeed: 23, offRoadTopSpeed: 13, acceleration: 7.5, turnRate: 1.85, cornering: 0.82, braking: 10.6, steerLag: 0.18, steerSpeed: 5 },
     strength: { breakAt: 0.6, slowing: 0.5, bigTrees: false },
     bodyRadius: 1.25, bodyOffset: 1.5, weight: 1.4,
   },
   {
     kind: 'tractor', name: 'Tractor', emoji: '🚜', about: 'slow, but flattens almost anything',
     // The softest brakes: about 6.5 m from its top speed of 25 mph.
-    handling: { topSpeed: 11, offRoadTopSpeed: 10, acceleration: 6, turnRate: 1.9, cornering: 0.6, braking: 9, steerLag: 0.22 },
+    handling: { topSpeed: 11, offRoadTopSpeed: 10, acceleration: 6, turnRate: 1.9, cornering: 0.55, braking: 9, steerLag: 0.22, steerSpeed: 5.5 },
     strength: { breakAt: 0.2, slowing: 0.1, bigTrees: true },
     bodyRadius: 1.3, bodyOffset: 1.1, weight: 2,
   },
@@ -103,7 +108,7 @@ export const TAXI = CARS[0];
 export const BUS: CarInfo = {
   kind: 'bus', name: 'Bus', emoji: '🚌', about: 'long and heavy: brake early, corner gently',
   // Full braking is an emergency stop; the brake pedal alone does about half (`BUS_BRAKE` in `driveMode.ts`).
-  handling: { topSpeed: 15.5, offRoadTopSpeed: 7, acceleration: 4.5, turnRate: 0.95, cornering: 0.55, braking: 7.5, steerLag: 0.2 },
+  handling: { topSpeed: 15.5, offRoadTopSpeed: 7, acceleration: 4.5, turnRate: 1.05, cornering: 0.55, braking: 7.5, steerLag: 0.2, steerSpeed: 7 },
   strength: { breakAt: 0.5, slowing: 0.4, bigTrees: false },
   bodyRadius: 1.4, bodyOffset: 3.9, bodyBetween: [1.3, -1.3], weight: 4,
   camera: { back: 19, up: 8 },
