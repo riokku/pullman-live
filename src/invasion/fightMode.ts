@@ -8,7 +8,7 @@ import { buildLid, SoupPicture } from './cookGear';
 import { type BitKind, FightEffects, type Ground } from './effects';
 import { Dusk } from './dusk';
 import { buildFestival, type Festival } from './festival';
-import { type Arena, DRIFT, Fight, type FightEvent, type Foe, type FoeKind, FOES, CHARGE, HEARTS, type Hero, type HeroKind, HAY, HEROES, KITCHEN, MOST_ON_PHONES, PEA, POWER, RINGS, RIPPLE, ROLL_LENGTH, ROLY, SNAP, type Thing, THUMP, type Toss, type Walls, WAVES, WHEAT, wheatHalf, WHIRL, type Wish } from './fight';
+import { CANNONBALL, DRIFT, Fight, type FightEvent, type Foe, type FoeKind, FOES, CHARGE, HEARTS, type Hero, type HeroKind, HAY, HEROES, KITCHEN, MOST_ON_PHONES, PEA, POWER, RINGS, RIPPLE, ROLL_LENGTH, ROLY, SNAP, type Thing, THUMP, topUnder, type Toss, type Walls, WHEAT, wheatHalf, WHIRL, type Wish } from './fight';
 import { FightCamera, type Sight } from './fightCamera';
 import { countDown, FightControls } from './fightControls';
 import { FightSound } from './fightSound';
@@ -20,11 +20,11 @@ import { KitchenPicture } from './kitchenPicture';
 import { blend, clamp, cookPose, mix, type Pose, smooth, towelShown } from './poses';
 import { NearbyOnly } from './nearby';
 import { Neighbours, TREATS } from './neighbours';
+import { furnish, type Place, type PlaceKind, PLACES } from './places';
+import { Props } from './props';
 import { type Figure, loadCast, Rig } from './rig';
+import { buildStandingWheat } from './standingWheat';
 import { WheatPicture } from './wheatPicture';
-
-/** Where the fight is: Main Street between Kamiaken and Pine, with a strip of pavement either side. */
-export const MAIN_STREET: Arena = { x: -183, z: 154.4, alongX: 0.9975, alongZ: 0.0706, halfLength: 21, halfWidth: 7.7 };
 
 /** How the camera starts: behind the hero, so far down and so far off. From there it's the player's (see fightCamera.ts). */
 const VIEW = { down: 0.4, off: 9, downOnPhones: 0.5, offOnPhones: 12, angle: 50, angleOnPhones: 56 };
@@ -48,6 +48,8 @@ const NEARBY = 75, EYE = 4, DOTS = 2048, DOTS_ON_PHONES = 1024;
 /** What a fight needs from the map. */
 export interface FightPlace { scene: THREE.Scene; camera: THREE.PerspectiveCamera; controls: MapControls; canvas: HTMLCanvasElement; ground: Ground; walls: Walls; phone: boolean; renderer: THREE.WebGLRenderer; /** How much of a line of sight is clear of buildings. */ sight: Sight; /** Gets the town ready to be drawn from somewhere else. */ readyFor: (camera: THREE.Camera) => void; /** Whether the town has finished arriving. */ settled: () => boolean; /** Draws with this share of the usual dots across. */ sharpness: (share: number) => void }
 
+/** Everything put up for one place, and taken down again for another. */
+interface Stage { place: Place; group: THREE.Group; festival: Festival | null; bales: Bales; props: Props }
 /** A character out on the street, easing from pose to pose. */
 interface Body { name: string; rig: Rig; pose: Pose; shade: THREE.Mesh; act: string }
 
@@ -91,8 +93,7 @@ export class FightMode {
   private readonly moves: HTMLElement;
   private readonly neighbours: Neighbours;
   private readonly daze: THREE.InstancedMesh;
-  private readonly festival: Festival;
-  private readonly bales: Bales;
+  private stage: Stage;
   private readonly shadeShape = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   private readonly shadePaint: THREE.MeshBasicMaterial;
   private readonly board: HTMLElement;
@@ -111,7 +112,7 @@ export class FightMode {
   private sharp = 1;
   private typical = 1 / 60;
   private sinceSharp = 0;
-  private readonly nearby: NearbyOnly;
+  private nearby: NearbyOnly;
   private thinTimer = 0;
   private readonly look = new THREE.Vector3();
   private readonly lead = new THREE.Vector3();
@@ -120,32 +121,33 @@ export class FightMode {
   private readonly b = new THREE.Vector3();
   private readonly matrix = new THREE.Matrix4();
 
-  constructor(private readonly place: FightPlace, private readonly cast: Map<string, Figure>, private readonly arena: Arena = MAIN_STREET) {
+  constructor(private readonly place: FightPlace, private readonly cast: Map<string, Figure>) {
     this.group.name = 'fight';
+    const { arena } = PLACES[this.picker.place];
     this.nearby = new NearbyOnly(place.scene, arena.x, arena.z, NEARBY);
     this.backdrop = new Backdrop(arena.x, place.ground(arena.x, arena.z) + EYE, arena.z, NEARBY, place.phone ? DOTS_ON_PHONES : DOTS);
     this.shadePaint = new THREE.MeshBasicMaterial({ map: softDot(), color: '#1c1430', transparent: true, opacity: 0.5, depthWrite: false });
-    this.effects = new FightEffects(place.ground, this.random);
+    this.effects = new FightEffects(place.ground, this.random, this.surface);
     this.heroes = { cook: this.body('cook'), farmer: this.body('farmer') };
     this.towel = buildTowel();
     this.lid = buildLid(cast.get('cook')!);
     this.lidShade = new THREE.Mesh(this.shadeShape, this.shadePaint);
     this.soup = new SoupPicture(place.ground);
     this.peas = new PeaPicture(place.ground, this.shadePaint);
-    this.marks = new LandingMarks(place.ground, 3);
+    this.marks = new LandingMarks(place.ground, 5, this.surface);
     this.ripple = new RipplePicture(place.ground);
     this.twister = new WhirlPicture(place.ground, place.phone, this.random);
-    this.kitchen = new KitchenPicture(place.ground, place.phone, this.random);
+    this.kitchen = new KitchenPicture(this.surface, place.phone, this.random);
     this.wheat = new WheatPicture(place.ground, place.phone, this.random);
     this.dusk = new Dusk(place.scene, this.backdrop.paints);
     this.neighbours = new Neighbours(place.ground, this.effects);
     this.daze = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.075), new THREE.MeshBasicMaterial({ color: '#ffd34d' }), 48);
     this.daze.frustumCulled = false;
-    this.festival = buildFestival(arena, place.ground, place.phone);
-    this.bales = buildBales(arena, place.ground, seededRandom(5));
-    this.group.add(this.backdrop.group, this.festival.group, this.towel, this.lid, this.lidShade, this.soup.group, this.peas.group, this.marks.group, this.ripple.mesh, this.twister.group, this.kitchen.group, this.wheat.group, this.neighbours.group, this.daze, this.effects.group, this.bales.mesh);
+    this.group.add(this.backdrop.group, this.towel, this.lid, this.lidShade, this.soup.group, this.peas.group, this.marks.group, this.ripple.mesh, this.twister.group, this.kitchen.group, this.wheat.group, this.neighbours.group, this.daze, this.effects.group);
+    this.stage = this.build(this.picker.place);
     this.controls = new FightControls(place.canvas, () => this.active && !this.choosing);
     this.picker.onPick = (kind) => { this.sound.wake(); this.kind = kind; this.choosing = false; this.startView(); this.again(); };
+    this.picker.onPlace = (kind) => this.goTo(kind);
     this.picker.onLeave = () => this.stop();
     this.controls.onTurn = (round, down) => this.view.turn(round, down);
     this.controls.onZoom = (times) => this.view.zoom(times);
@@ -171,12 +173,45 @@ export class FightMode {
     this.warnings = document.createElement('div');
     this.warnings.className = 'fight-warnings';
     this.warnings.setAttribute('aria-hidden', 'true');
-    this.warnings.innerHTML = '<i></i>'.repeat(Math.max(...WAVES.map((w) => w.attackers)));
+    this.warnings.innerHTML = '<i></i>'.repeat(Math.max(...Object.values(PLACES).flatMap((p) => p.waves.map((w) => w.attackers))));
     this.moves = document.createElement('div');
     this.moves.className = 'fight-moves';
     this.moves.setAttribute('aria-hidden', 'true');
     this.moves.hidden = true;
     document.body.append(this.board, this.moves, this.neighbours.had, this.neighbours.cards, this.words, this.warnings, this.banner, this.picker.element);
+  }
+
+  private get arena(): Place['arena'] { return this.stage.place.arena; }
+
+  /** The top of whatever's there: the street, or something stood on it. */
+  private readonly surface: Ground = (x, z) => this.place.ground(x, z) + (this.fight ? topUnder(this.fight.blocks, x, z) : 0);
+
+  /** Puts up the bales, the trimmings and everything that stands about. */
+  private build(kind: PlaceKind): Stage {
+    const place = PLACES[kind], { ground, phone } = this.place, group = new THREE.Group(), { blocks, wheels } = furnish(place);
+    const festival = kind === 'field' ? null : buildFestival(place.arena, ground, phone, kind === 'hill' ? 'derby' : 'lentils'), bales = buildBales(place.arena, ground, seededRandom(5)), props = new Props(blocks, wheels, ground, this.shadePaint, seededRandom(9));
+    group.add(bales.mesh, props.group);
+    if (festival) group.add(festival.group);
+    if (place.arena.open) group.add(buildStandingWheat(place.arena, ground, phone, seededRandom(31)));
+    this.group.add(group);
+    return { place, group, festival, bales, props };
+  }
+
+  /** Off to fight somewhere else in town, while you're still choosing. */
+  private goTo(kind: PlaceKind): void {
+    if (kind === this.stage.place.kind) return;
+    const old = this.stage;
+    this.group.remove(old.group);
+    old.props.dispose();
+    old.group.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments) { o.geometry.dispose(); for (const m of [o.material].flat() as THREE.MeshLambertMaterial[]) if (m !== (this.shadePaint as THREE.Material)) { m.map?.dispose(); m.dispose(); } } });
+    this.stage = this.build(kind);
+    const { x, z } = this.arena;
+    this.nearby.restore();
+    this.nearby = new NearbyOnly(this.place.scene, x, z, NEARBY);
+    this.backdrop.moveTo(x, this.place.ground(x, z) + EYE, z);
+    this.frames = 0;
+    this.painted = false;
+    this.lineUp();
   }
 
   /** Who's fighting. */
@@ -224,6 +259,11 @@ export class FightMode {
 
   /** Everyone you could be, side by side in front of you. */
   private choose(): void {
+    this.lineUp();
+    this.picker.open();
+  }
+
+  private lineUp(): void {
     this.fresh();
     this.choosing = true;
     this.board.hidden = this.controls.pad.hidden = this.moves.hidden = this.banner.hidden = true;
@@ -232,7 +272,6 @@ export class FightMode {
     this.view.reset(this.along + Math.PI, 0.1, tall ? 6.4 : 4.6);
     this.showLineUp(0);
     this.aimCamera(Infinity);
-    this.picker.open();
   }
 
   /** The heroes breathing, and whoever's being looked at doing a little dance. */
@@ -274,7 +313,7 @@ export class FightMode {
     this.moves.innerHTML = (['special', 'area', 'magic'] as const).map((move, i) => `<div data-move="${move}">${pictures[move]}<kbd>${'RFT'[i]}</kbd></div>`).join('');
     this.controls.nameMoves(names);
     this.view.behind(this.fight.hero.heading);
-    this.say('Main Street', this.place.phone ? `Left thumb to run, right thumb to look round\nBonk (hold for a big one)\nJump · Dash · ${Object.values(names).join(' · ')}` : `W A S D to run · click to bonk, hold for a big one · Space to jump · Shift to dash\n${keys}\nHold the right mouse button to look round · scroll to zoom`, Infinity);
+    this.say(this.stage.place.name, this.place.phone ? `Left thumb to run, right thumb to look round\nBonk (hold for a big one)\nJump · Dash · ${Object.values(names).join(' · ')}` : `W A S D to run · click to bonk, hold for a big one · Space to jump · Shift to dash\n${keys}\nJump up on hay, crates and wagons, and off them on to a crowd · bonk a cheese wheel to send it rolling\nHold the right mouse button to look round · scroll to zoom`, Infinity);
     this.showBoard();
     this.draw(0);
     this.aimCamera(Infinity);
@@ -282,7 +321,7 @@ export class FightMode {
 
   /** Everything put back as it was before anyone came over the bales. */
   private fresh(): void {
-    this.fight = new Fight(this.arena, (x, z, r) => this.place.walls(x, z, r) ?? this.poles(x, z, r), this.random, this.place.phone ? MOST_ON_PHONES : Infinity, this.kind);
+    this.fight = new Fight(this.arena, (x, z, r) => this.place.walls(x, z, r) ?? this.poles(x, z, r), this.random, this.place.phone ? MOST_ON_PHONES : Infinity, this.kind, { ground: this.place.ground, waves: this.stage.place.waves, ...furnish(this.stage.place) });
     for (const id of [...this.bodies.keys()]) this.putAway(id);
     this.effects.clear();
     this.marks.clear();
@@ -301,13 +340,14 @@ export class FightMode {
     this.dusk.lift();
     this.hadMagic = true;
     this.peas.update([]);
-    this.bales.update([]);
+    this.stage.bales.update([]);
+    this.stage.props.update(this.fight.blocks, this.fight.wheels);
     this.daze.visible = false;
   }
 
   /** Out of the bunting's poles. */
   private poles(x: number, z: number, r: number): ReturnType<Walls> {
-    for (const p of this.festival.poles) {
+    for (const p of this.stage.festival?.poles ?? []) {
       const dx = x - p.x, dz = z - p.z, far = Math.hypot(dx, dz), deep = r + p.r - far;
       if (deep > 0) {
         const nx = far > 1e-6 ? dx / far : 1, nz = far > 1e-6 ? dz / far : 0;
@@ -468,9 +508,11 @@ export class FightMode {
         sound.swish(e.swing === 2); if (e.swing === 2 && h.kind === 'cook') { effects.ring(h.x, h.z, HEROES[h.kind].swings[2].reach + 0.4); effects.dust(h.x, h.z, 1, 8); } break;
       case 'charge': sound.charge(); break;
       case 'charged': sound.charged(); this.me.rig.flash.value = 0.55; effects.ring(h.x, h.z, 1.7); effects.star(h.x, ground(h.x, h.z) + 2.5, h.z, 0.9); break;
-      case 'dash': sound.dash(); if (h.y === 0) { effects.dust(e.x, e.z, h.kind === 'farmer' ? 1.1 : 0.7, 7); if (h.kind === 'farmer') effects.spray('straw', e.x, ground(e.x, e.z) + 0.7, e.z, 8, 2.5); } break;
+      case 'dash': sound.dash(); if (h.y === h.floor) { effects.dust(e.x, e.z, h.kind === 'farmer' ? 1.1 : 0.7, 7); if (h.kind === 'farmer') effects.spray('straw', e.x, ground(e.x, e.z) + 0.7, e.z, 8, 2.5); } break;
       case 'jump': sound.jump(); effects.dust(e.x, e.z, 0.55, 5); break;
-      case 'touchdown': if (h.kind === 'farmer') { sound.thud(); effects.dust(e.x, e.z, 1, 10); effects.ring(e.x, e.z, THUMP.r); this.shake = Math.max(this.shake, 0.3); } else { sound.touchdown(); effects.dust(e.x, e.z, 0.6, 7); } break;
+      case 'touchdown':
+        if (e.hard) { sound.slam(); effects.dust(e.x, e.z, 1.5, 16, '#e9d3ab'); effects.ring(e.x, e.z, CANNONBALL.r); effects.spray('straw', e.x, this.surface(e.x, e.z) + 0.2, e.z, 16, 5.5); this.shake = Math.max(this.shake, 0.8); this.word('Cannonball!', e.x, 2.6, e.z, 'big'); break; }
+        if (h.kind === 'farmer') { sound.thud(); effects.dust(e.x, e.z, 1, 10); effects.ring(e.x, e.z, THUMP.r); this.shake = Math.max(this.shake, 0.3); } else { sound.touchdown(); effects.dust(e.x, e.z, 0.6, 7); } break;
       case 'slam': sound.slam(); this.shake = 1; this.still = Math.max(this.still, STILL.heavy); effects.dust(e.x, e.z, 1.5, 16, '#e9d3ab'); effects.spray('stone', e.x, ground(e.x, e.z) + 0.1, e.z, this.place.phone ? 14 : 26, 6.5); effects.spray('straw', e.x, ground(e.x, e.z) + 0.3, e.z, 22, 6); this.word('Whomp!', e.x, 2, e.z, 'big'); break;
       case 'whirl': sound.whirl(); effects.dust(e.x, e.z, 1.2, 12, '#ead2a0'); this.word('Yeehaw!', h.x, 2.5, h.z); break;
       case 'whirl-burst': { const y = ground(e.x, e.z) + 1.6; sound.whirlBurst(); effects.ring(e.x, e.z, 4); effects.spray('straw', e.x, y, e.z, this.place.phone ? 50 : 90, 9); effects.dust(e.x, e.z, 2, 16, '#ead2a0'); this.shake = Math.max(this.shake, 0.7); if (e.caught > 2) this.word(`${e.caught} up in the air!`, e.x, 3, e.z, 'big'); break; }
@@ -503,6 +545,9 @@ export class FightMode {
         this.shake = Math.max(this.shake, 0.35);
         break;
       }
+      case 'wheel': sound.wheel(); effects.dust(e.x, e.z, 1.1, 10); effects.star(e.x, ground(e.x, e.z) + 1, e.z, 1.3); this.shake = Math.max(this.shake, 0.4); this.word('Cheese!', e.x, 2.3, e.z, 'big'); break;
+      case 'wheel-broke': sound.hay(); effects.spray('crumb', e.x, ground(e.x, e.z) + 0.7, e.z, this.place.phone ? 22 : 40, 6.5); effects.dust(e.x, e.z, 1.3, 12, '#ffe39a'); this.word('Splat!', e.x, 1.9, e.z); break;
+      case 'shaken': sound.barge(); effects.dust(h.x, h.z, 1, 10); this.shake = Math.max(this.shake, 0.5); this.word('Whoa!', h.x, 2.6, h.z); break;
       case 'street': this.streetJoinsIn(e.on, e.x, e.z, e.caught); break;
       case 'burst': {
         const y = ground(e.x, e.z) + e.y;
@@ -559,8 +604,8 @@ export class FightMode {
         break;
       case 'down': sound.down(); this.say('Sat down!', 'A neighbour’s on the way to help you up', 2.6); break;
       case 'up': for (const id of [...this.bodies.keys()]) this.putAway(id); this.effects.clear(); this.soup.clear(); this.say('Up you get!', 'Same again, and this time bonk them first', 2); break;
-      case 'wave': sound.wave(); this.say(`Wave ${e.number} of ${WAVES.length}`, ['Here they come, over the bales!', 'Snaps spit peas. Bat them back!', 'Drifts dive at you. Step aside, then bonk!'][e.number - 1] ?? '', 2); break;
-      case 'cleared': this.slow = SLOW_FOR; this.still = STILL.last; if (e.number < WAVES.length) sound.cleared(); break;
+      case 'wave': sound.wave(); this.say(`Wave ${e.number} of ${fight.waves.length}`, this.warning(e.number - 1), 2); break;
+      case 'cleared': this.slow = SLOW_FOR; this.still = STILL.last; if (e.number < fight.waves.length) sound.cleared(); break;
       case 'offer':
         sound.offer();
         this.neighbours.offer(e.gifts);
@@ -580,13 +625,22 @@ export class FightMode {
     this.showBoard();
   }
 
+  /** What to watch for in a wave: whoever's new. */
+  private warning(wave: number): string {
+    const { waves } = this.fight, now = waves[wave], before = waves.slice(0, wave), fresh = (kind: FoeKind) => now[kind] > 0 && !before.some((w) => w[kind] > 0);
+    if (fresh('drift')) return 'Drifts dive at you. Step aside, then bonk!';
+    if (fresh('snap')) return 'Snaps spit peas. Bat them back!';
+    return wave === 0 ? 'Here they come, over the bales!' : wave === waves.length - 1 ? 'The last of them, all at once!' : 'More of them!';
+  }
+
   /** A shop front, a post or a bale that someone's been sent into. */
   private streetJoinsIn(on: Thing, x: number, z: number, caught: number): void {
     const { effects, sound } = this, y = this.place.ground(x, z), phone = this.place.phone;
     if (on === 'shop') { sound.boing(); effects.dust(x, z, 0.8, 7); this.word('Boing!', x, 2.3, z); return; }
+    if (on === 'crate') { sound.thud(); effects.dust(x, z, 0.8, 7); effects.star(x, y + 0.9, z, 0.9); this.word('Clonk!', x, 2.2, z); return; }
     if (on === 'post') {
       sound.ring();
-      this.festival.strike(x, z);
+      this.stage.festival?.strike(x, z);
       effects.ring(x, z, RINGS.r); effects.ring(x, z, RINGS.r * 0.6);
       effects.star(x, y + 1.6, z, 1.2);
       this.word(caught ? 'Ding-dong!' : 'Ding!', x, 2.6, z, caught > 1 ? 'big' : '');
@@ -601,7 +655,7 @@ export class FightMode {
 
   private sayWon(): void {
     const { time, burst, bestChain } = this.fight, seconds = Math.round(time);
-    this.say('Main Street’s safe!', `${burst} bonked in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} · longest chain ${bestChain}`, Infinity);
+    this.say(this.stage.place.safe, `${burst} bonked in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} · longest chain ${bestChain}`, Infinity);
     const again = document.createElement('button');
     again.type = 'button';
     again.className = 'drive-again';
@@ -610,7 +664,7 @@ export class FightMode {
     const other = document.createElement('button');
     other.type = 'button';
     other.className = 'drive-again';
-    other.textContent = 'Change hero';
+    other.textContent = 'Change hero or place';
     other.addEventListener('click', () => this.choose());
     const row = document.createElement('div');
     row.append(again, other);
@@ -655,7 +709,7 @@ export class FightMode {
     this.bow = this.fight.won ? Math.min(1, this.bow + dt * 2.2) : 0;
     const round = Math.atan2(Math.sin(this.view.facing + Math.PI - h.heading), Math.cos(this.view.facing + Math.PI - h.heading));
     rig.pose({ ...this.me.pose, ...this.swaying(dt), ...(farmer || this.fight.lid.state === 'held' ? {} : { 'shield.size': [0.01, 0.01, 0.01] }) });
-    const hop = h.y > 0 ? h.y : h.act === 'cheer' ? 0.14 * Math.abs(Math.sin(this.time * 6)) : h.act === 'dash' && !farmer ? 0.03 : leap;
+    const hop = h.y > h.floor ? h.y : h.floor + (h.act === 'cheer' ? 0.14 * Math.abs(Math.sin(this.time * 6)) : h.act === 'dash' && !farmer ? 0.03 : leap);
     this.stand(this.me, h.x, h.z, h.heading + spin + round * smooth(0, 1, this.bow), hop, h.act === 'down' && h.t > 0.2);
     if (h.act === 'charge' && dt > 0) {
       // Dust drawn up round the feet as it fills, then what's swung twinkles until it's let go.
@@ -714,8 +768,10 @@ export class FightMode {
     const { fight, effects, time } = this, h = fight.hero, ground = this.place.ground;
     if (dt === 0) { this.moveHero(0); this.flyLid(0); }
     this.soup.update(dt, fight.puddle?.t ?? null);
-    this.bales.update(fight.burstHay);
-    this.festival.update(dt);
+    this.stage.bales.update(fight.burstHay);
+    this.stage.props.update(fight.blocks, fight.wheels);
+    this.stage.festival?.update(dt);
+    if (dt > 0) for (const w of fight.wheels) if (w.state === 'rolling') effects.dust(w.x - Math.sin(w.heading) * 0.5, w.z - Math.cos(w.heading) * 0.5, 0.55, 2);
     this.peas.update(fight.peas);
     this.ripple.update(fight.ripple);
     this.twister.update(fight.whirl);
@@ -729,20 +785,20 @@ export class FightMode {
     flash.value = Math.max(0, flash.value - dt * 9);
     // Blinking while nothing can touch you after a knock.
     this.me.rig.group.visible = !(h.safe > 0.15 && h.act !== 'dash' && h.act !== 'down' && h.act !== 'hurt' && Math.sin(time * 34) > 0.35);
-    this.shadow(this.me.shade, h.x, h.z, 0.95, h.y);
+    this.shadow(this.me.shade, h.x, h.z, 0.95, h.y - h.floor, h.floor);
     const towel = this.kind === 'cook' ? towelShown(h) : 0;
     this.towel.visible = towel > 0.01;
     this.towel.position.set(h.x, ground(h.x, h.z) + 0.06 + h.y, h.z);
     this.towel.rotation.y = h.heading;
     this.towel.scale.set(towel, 1, towel);
-    if (h.act === 'dash' && h.y === 0 && dt > 0) effects.dust(h.x - Math.sin(h.heading) * 0.4, h.z - Math.cos(h.heading) * 0.4, 0.4, 2);
+    if (h.act === 'dash' && h.y === h.floor && dt > 0) effects.dust(h.x - Math.sin(h.heading) * 0.4, h.z - Math.cos(h.heading) * 0.4, 0.4, 2);
 
     const here = new Set<number>();
     let stars = 0;
     const circle = (x: number, y: number, z: number, r: number) => {
       for (let i = 0; i < 3 && stars < this.daze.instanceMatrix.count; i++) { const a = time * 5 + i * 2.09; this.daze.setMatrixAt(stars++, this.matrix.makeRotationY(time * 7).setPosition(x + Math.cos(a) * r, y + 0.05 * Math.sin(a * 2), z + Math.sin(a) * r)); }
     };
-    if (h.act === 'down' && h.t > 0.3) circle(h.x, ground(h.x, h.z) + 1.35, h.z, 0.36);
+    if (h.act === 'down' && h.t > 0.3) circle(h.x, ground(h.x, h.z) + h.floor + 1.35, h.z, 0.36);
     for (const f of fight.foes) {
       here.add(f.id);
       const body = this.bodyOf(f), { pose: now, quick, turn } = foeLook(f, time, h.act === 'down'), y = ground(f.x, f.z), is = FOES[f.kind];
@@ -753,10 +809,10 @@ export class FightMode {
       body.rig.group.rotation.y = f.heading + turn;
       body.rig.flash.value = f.act === 'windup' ? Math.max(0, 0.3 * Math.sin(f.t * 30) * smooth(is.locks, is.windup, f.t)) : Math.max(0, body.rig.flash.value - dt * 9);
       this.shadow(body.shade, f.x, f.z, f.kind === 'roly' ? 1.15 : 0.95, f.y);
-      if ((f.act === 'dizzy' || f.act === 'stuck') && f.t > 0.1) circle(f.x, y + 1.35, f.z, 0.4);
+      if ((f.act === 'dizzy' || f.act === 'stuck') && f.t > 0.1) circle(f.x, y + f.y + 1.35, f.z, 0.4);
       if (f.kind === 'drift') this.marks.set(f.id, f.act === 'windup' || f.act === 'dive' ? { ...f.to, r: DRIFT.bump, fill: ((f.act === 'dive' ? DRIFT.windup : 0) + f.t) / (DRIFT.windup + DRIFT.dive) } : null);
       else if (f.kind === 'snap') effects.lane(f.id, f.act === 'windup' || (f.act === 'spit' && f.rolled < SNAP.peas) ? { x: f.x, z: f.z, heading: f.heading, length: PEA.reach * 0.8, spread: SNAP.fan * 1.1, fill: f.act === 'spit' ? 1.1 : f.t / SNAP.windup } : null);
-      else if (f.act === 'windup' || f.act === 'roll') effects.lane(f.id, { x: f.x, z: f.z, heading: f.heading, length: f.act === 'roll' ? Math.max(0.1, ROLL_LENGTH - f.t * ROLY.roll) : ROLL_LENGTH, fill: f.act === 'roll' ? 1.1 : f.t / ROLY.windup });
+      else if (f.act === 'windup' || f.act === 'roll') effects.lane(f.id, { x: f.x, z: f.z, heading: f.heading, length: f.act === 'roll' ? Math.max(0.1, ROLL_LENGTH - f.t * ROLY.roll) * (f.pace ?? 1) : ROLL_LENGTH * (f.pace ?? 1), fill: f.act === 'roll' ? 1.1 : f.t / ROLY.windup });
       else effects.lane(f.id, null);
       if (f.act === 'roll' && dt > 0) effects.dust(f.x - Math.sin(f.heading) * 0.5, f.z - Math.cos(f.heading) * 0.5, 0.45, 2);
     }
@@ -767,9 +823,9 @@ export class FightMode {
   }
 
   /** A soft patch of shade under someone, smaller the higher they are, lying with the slope. */
-  private shadow(shade: THREE.Mesh, x: number, z: number, size: number, up: number): void {
+  private shadow(shade: THREE.Mesh, x: number, z: number, size: number, up: number, floor = 0): void {
     const ground = this.place.ground, y = ground(x, z), k = size / (1 + up * 0.5), d = 0.4;
-    shade.position.set(x, y + 0.045, z);
+    shade.position.set(x, y + floor + 0.045, z);
     shade.scale.set(k, 1, k);
     this.a.set(ground(x - d, z) - ground(x + d, z), 2 * d, ground(x, z - d) - ground(x, z + d)).normalize();
     shade.quaternion.setFromUnitVectors(this.b.set(0, 1, 0), this.a);
@@ -783,7 +839,7 @@ export class FightMode {
     const lean = n ? 0.15 / n : 0, ease = 1 - Math.exp(-dt * 9);
     this.lead.lerp(this.a.set(clamp(x * lean, -1.2, 1.2), 0, clamp(z * lean, -1.2, 1.2)), 1 - Math.exp(-dt * 2.2));
     // (It rises only a little with a jump, so you see how high you are.)
-    this.look.lerp(this.a.set(h.x + this.lead.x, ground(h.x, h.z) + 1.25 + h.y * 0.25, h.z + this.lead.z), ease);
+    this.look.lerp(this.a.set(h.x + this.lead.x, ground(h.x, h.z) + 1.25 + h.floor + (h.y - h.floor) * 0.25, h.z + this.lead.z), ease);
     const tall = camera.aspect < 1, crowd = this.fight.won ? 0.6 : 1 + 0.15 * smooth(4, 11, n);
     this.zoom = mix(this.zoom, crowd, 1 - Math.exp(-dt * 2));
     camera.fov = tall ? VIEW.angleOnPhones : VIEW.angle;
@@ -791,7 +847,7 @@ export class FightMode {
     const at = this.view.place(this.look, this.zoom, sight, dt);
     camera.position.set(at.x, Math.max(at.y, ground(at.x, at.z) + 0.35), at.z);
     camera.lookAt(this.look);
-    this.festival.heroAway.value = camera.position.distanceTo(this.look);
+    if (this.stage.festival) this.stage.festival.heroAway.value = camera.position.distanceTo(this.look);
     if (this.shake > 0.01) { const k = this.shake * 0.11 * clamp(this.view.off / 14, 0.4), t = performance.now() * 0.05; camera.position.x += Math.sin(t * 1.3) * k; camera.position.y += Math.cos(t * 1.7) * k; camera.position.z += Math.sin(t * 1.1 + 2) * k; }
     camera.updateMatrixWorld();
     // The sun's shadows and everything drawn near the view go by this.
@@ -808,7 +864,7 @@ export class FightMode {
       hearts.setAttribute('aria-label', `${hero.hearts} of ${HEARTS} hearts`);
       hearts.innerHTML = Array.from({ length: HEARTS }, (_, i) => `<svg viewBox="0 0 24 22" class="${i < hero.hearts ? '' : 'is-gone'}"><path d="M12 20.500C5 15.500 1.800 11.800 1.900 7.300 2 3.600 4.600 1.500 7.300 1.600c2.100.1 3.800 1.300 4.700 3.200 1-1.900 2.700-3.200 4.800-3.200 2.800 0 5.300 2.200 5.300 5.800 0 4.500-3.300 8.200-10.100 13.100z"/><path class="shine" d="M5.200 7.500c0-1.700.9-2.900 2.200-3.100"/></svg>`).join('');
     }
-    const line = won ? 'All clear!' : `Wave ${wave + 1} of ${WAVES.length}${this.fight.fighting && left ? ` · ${left} to go` : ''}`;
+    const line = won ? 'All clear!' : `Wave ${wave + 1} of ${this.fight.waves.length}${this.fight.fighting && left ? ` · ${left} to go` : ''}`;
     if (count.textContent !== line) count.textContent = line;
     const mute = this.board.querySelector<HTMLButtonElement>('.fight-mute')!, says = this.sound.muted ? 'Turn sound on' : 'Turn sound off';
     if (mute.title !== says) { mute.title = says; mute.setAttribute('aria-label', says); mute.innerHTML = `<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.500h3l4-3.500v12l-4-3.500H3z" fill="currentColor"/>${this.sound.muted ? '<path d="m13 7.500 4.500 5m0-5-4.500 5"/>' : '<path d="M13 7.200q2 2.800 0 5.600M15.500 5q3.600 5 0 10"/>'}</svg>`; }
@@ -844,7 +900,7 @@ export class FightMode {
 
   /** A comic-strip word over the street, gone in a moment. */
   private word(text: string, x: number, up: number, z: number, size = ''): void {
-    this.a.set(x, this.place.ground(x, z) + up, z).project(this.place.camera);
+    this.a.set(x, this.surface(x, z) + up, z).project(this.place.camera);
     if (this.a.z > 1) return;
     const tall = this.place.camera.aspect < 1, edge = tall ? 24 : 8;
     // Inside the screen, and on a phone clear of the buttons.

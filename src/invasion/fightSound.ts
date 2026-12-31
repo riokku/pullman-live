@@ -94,6 +94,8 @@ export class FightSound {
   boing(): void { this.tone('sine', 140, 520, 0.12, 0.45); this.tone('sine', 480, 210, 0.3, 0.3, 0.11); this.tone('triangle', 260, 420, 0.14, 0.12, 0.32); }
   ring(): void { for (const [hz, loud] of [[660, 0.34], [1320 * 1.19, 0.14], [660 * 4.1, 0.07]] as const) this.tone('sine', hz, null, 1.3, loud); this.noise(0.03, 4000, 2200, 0.3, 1); }
   hay(): void { this.noise(0.35, 700, 220, 0.8, 0.6); this.noise(0.5, 3400, 1700, 0.2, 1.2, 0.04); this.tone('sine', 160, 60, 0.2, 0.5); }
+  /** A cheese wheel sent off: a rubbery thump, then a long rumble. */
+  wheel(): void { this.tone('sine', 230, 90, 0.2, 0.5); this.tone('triangle', 330, 480, 0.12, 0.2, 0.04); this.noise(1.6, 180, 420, 0.42, 1.1, 0.06); }
   thud(): void { this.tone('sine', 130, 55, 0.16, 0.35); }
   hurt(): void { this.tone('square', 420, 130, 0.28, 0.12); this.tone('triangle', 210, 80, 0.3, 0.5); }
   down(): void { [494, 440, 392, 294].forEach((hz, i) => this.tone('triangle', hz, i === 3 ? 230 : null, i === 3 ? 0.7 : 0.17, 0.24, i * 0.17)); }

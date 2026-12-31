@@ -29,24 +29,34 @@ export interface Foe {
   hitBy: number;
   /** Where it's jumping or diving from and to. */
   from: { x: number; z: number }; to: { x: number; z: number };
+  /** How fast it's about to roll, for the slope it's on: 1 on the flat, more downhill. */
+  pace?: number;
+  /** How high up it's diving to, for someone standing on something (metres). */
+  onto?: number;
 }
 /** A pea on its way: `back` once you've batted it. */
-export interface Pea { x: number; z: number; vx: number; vz: number; gone: number; back: boolean }
+export interface Pea { x: number; z: number; vx: number; vz: number; gone: number; back: boolean; /** How high it is (metres; `PEA_HIGH` unless it says), and how much it climbs for each metre it goes. */ y?: number; climb?: number }
+/** How high a pea leaves the mouth (metres). */
+export const PEA_HIGH = 0.85;
 
 /** How many of each come in a wave, how many are out at once, and how many may be about to attack together. The first of a new kind comes first, to be met. */
 export interface Wave { roly: number; snap: number; drift: number; most: number; attackers: number }
+/** Main Street's. The last is everyone at once. */
 export const WAVES: readonly Wave[] = [
-  { roly: 5, snap: 0, drift: 0, most: 4, attackers: 1 },
-  { roly: 7, snap: 4, drift: 0, most: 7, attackers: 2 },
-  { roly: 10, snap: 4, drift: 6, most: 12, attackers: 3 },
+  { roly: 6, snap: 0, drift: 0, most: 5, attackers: 2 },
+  { roly: 8, snap: 5, drift: 0, most: 8, attackers: 3 },
+  { roly: 10, snap: 5, drift: 6, most: 12, attackers: 4 },
+  { roly: 13, snap: 7, drift: 8, most: 14, attackers: 5 },
 ];
+/** The pause between one starting to attack and the next, as a share of the first wave's: they press harder as it goes on. */
+export const PRESSING = [1, 0.85, 0.7, 0.55] as const;
 /** On phones, no more than this many out at once. */
 export const MOST_ON_PHONES = 9;
 export const inWave = (w: Wave) => w.roly + w.snap + w.drift;
 
 /** The order a wave comes in: new faces first, then all mixed up. */
-export function lineUp(wave: number, random: () => number): FoeKind[] {
-  const w = WAVES[wave], before = WAVES.slice(0, wave), line: FoeKind[] = [], first: FoeKind[] = [];
+export function lineUp(wave: number, random: () => number, waves: readonly Wave[] = WAVES): FoeKind[] {
+  const w = waves[wave], before = waves.slice(0, wave), line: FoeKind[] = [], first: FoeKind[] = [];
   for (const kind of Object.keys(FOES) as FoeKind[]) for (let i = 0; i < w[kind]; i++) (i === 0 && kind !== 'roly' && !before.some((b) => b[kind]) ? first : line).push(kind);
   for (let i = line.length - 1; i > 0; i--) { const k = Math.floor(random() * (i + 1)); [line[i], line[k]] = [line[k], line[i]]; }
   return [...first, ...line];

@@ -1031,7 +1031,7 @@ async function start(): Promise<void> {
     timeControl.stage(on ? { time: new Date('2026-08-21T22:15:00Z'), season: 'summer', weather: 'clear' } : null);
     sunShadows?.closeUp(on ? 40 : null);
   };
-  const startFighting = () => goIn('Setting up Main Street…', async () => {
+  const startFighting = () => goIn('Setting up the fight…', async () => {
     // Closing a card tidies the address too.
     history.replaceState(null, '', '#invasion');
     try {
