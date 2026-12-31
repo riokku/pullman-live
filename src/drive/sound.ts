@@ -272,6 +272,21 @@ export class DriveSound {
     this.windGain!.gain.setTargetAtTime(windLoudness(speed) * WIND_VOLUME, t, 0.1);
   }
 
+  /** Turns the engine off (the next `engine` starts it again). */
+  engineOff(): void {
+    const t = this.ctx?.currentTime ?? 0;
+    this.engineGain?.gain.setTargetAtTime(0, t, 0.15);
+    this.windGain?.gain.setTargetAtTime(0, t, 0.1);
+    this.hiss(0);
+    this.screech(0);
+    this.scrape(0);
+  }
+
+  /** A car door: a soft clunk. */
+  door(): void {
+    this.bump(0.25);
+  }
+
   /** Every frame: tyres hissing through water, louder for a wetter road and a faster car (`amount` 0 to 1). */
   hiss(amount: number): void {
     const ctx = this.ctx;

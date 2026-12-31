@@ -704,6 +704,8 @@ body:has(.card:not([hidden])) .time-control { display: none; }
   font: inherit; font-size: 14px; font-weight: 700;
   cursor: pointer;
 }
+.drive-door { justify-self: start; }
+.drive-door[hidden] { display: none; }
 .drive-mode:hover { filter: brightness(1.15); }
 .drive-modes { display: flex; flex-wrap: wrap; gap: 6px; }
 .drive-modes[hidden] { display: none; }

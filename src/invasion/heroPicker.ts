@@ -1,5 +1,6 @@
 import { connectedPads, stick } from '../drive/gamepad';
 import type { HeroKind } from './fight';
+import { lastHero, rememberHero } from './heroes';
 import { PLACE_KINDS, type PlaceKind, PLACES } from './places';
 
 /** What each hero's card says. */
@@ -8,13 +9,13 @@ const CARDS: Record<HeroKind, { name: string; is: string; moves: string }> = {
   farmer: { name: 'The Farmer', is: 'Slow, strong and sturdy', moves: 'Street slam · Hay whirlwind · Amber waves' },
 };
 const KINDS = Object.keys(CARDS) as HeroKind[];
-const LAST = 'pullman.fight.hero', LAST_PLACE = 'pullman.fight.place';
+const LAST_PLACE = 'pullman.fight.place';
 
 /** "Who's it to be?": where to fight along the top, and the heroes standing there, each over their own card. Works with a finger, a mouse, the keys or a controller. */
 export class HeroPicker {
   readonly element = document.createElement('div');
   /** Who's being looked at, and does a little dance. */
-  over: HeroKind = remembered();
+  over: HeroKind = lastHero();
   onPick: ((kind: HeroKind) => void) | null = null;
   /** Where you'll fight. */
   place: PlaceKind = rememberedPlace();
@@ -111,14 +112,11 @@ export class HeroPicker {
 
   private pick(kind: HeroKind): void {
     this.look(kind);
-    try { localStorage.setItem(LAST, kind); } catch { /* private browsing: just for this visit */ }
+    rememberHero(kind);
     this.onPick?.(kind);
   }
 }
 
-function remembered(): HeroKind {
-  try { return localStorage.getItem(LAST) === 'farmer' ? 'farmer' : 'cook'; } catch { return 'cook'; }
-}
 function rememberedPlace(): PlaceKind {
   try { const last = localStorage.getItem(LAST_PLACE) as PlaceKind | null; return last && PLACE_KINDS.includes(last) ? last : 'main'; } catch { return 'main'; }
 }
