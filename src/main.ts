@@ -154,7 +154,7 @@ const QUALITY = isTouchDevice
 
 THREE.DefaultLoadingManager.setURLModifier((url) => versioned(url));
 
-// The start screen: shown first (what is loading, then the two ways in), and again whenever someone leaves the map or the game.
+// The start screen: shown first (what is loading, then the three ways in), and again whenever someone leaves the map or a game.
 const startScreen = new StartScreen(document.getElementById('loading')!);
 
 // Helpers that work out the biggest shapes beside the page (decision 0271): they read their code while the map downloads.
@@ -1018,7 +1018,7 @@ async function start(): Promise<void> {
     startScreen.show();
     return false;
   });
-  // The fight being tried out (docs/combat-plan.md): only by its own link, and only downloaded then.
+  // The fight (docs/combat-plan.md): from the start screen or the #invasion link, and only downloaded then.
   let fight: FightMode | null = null;
   /** Whether all of the town is there: on a very poor connection you're let in before the last of it is. */
   let allHere = false;
@@ -1071,6 +1071,7 @@ async function start(): Promise<void> {
   }, () => fight?.uncovered());
   startScreen.onChoose = (mode) => {
     if (mode === 'drive') void startDriving();
+    else if (mode === 'fight') void startFighting();
     else startScreen.hide();
   };
   const backToStart = () => {

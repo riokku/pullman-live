@@ -1,13 +1,11 @@
-/** The two ways into Pullman Live, kept apart (see `docs/decisions/0009-start-screen.md`). */
+/** The three ways into Pullman Live, kept apart (see decisions 0009 and 0278). */
 export type Mode = 'map' | 'drive' | 'fight';
 
 /** Share links that open something on the map, so they go straight there rather than to the start screen. */
 const MAP_LINKS = ['#place=', '#building=', '#stop=', '#route=', '#bus=', '#tour'];
 
 /**
- * Which way in a link chooses for itself: `#drive` opens the driving game, `#invasion` the fight being tried out (it has no button here yet: see
- * docs/combat-plan.md), a shared stop, bus,
- * route, place or the tour opens the live map, and anything else shows the start screen (null).
+ * Which way in a link chooses for itself: `#drive` opens the driving game, `#invasion` the fight, a shared stop, bus, route, place or the tour opens the live map, and anything else shows the start screen (null).
  */
 export function modeForLink(hash: string): Mode | null {
   if (hash === '#drive') return 'drive';
@@ -18,8 +16,8 @@ export function modeForLink(hash: string): Mode | null {
 
 /**
  * The screen everyone sees first: only the sign and what's loading, until the town is ready to play
- * in; then the live map and the driving game, each with its button. It comes back whenever someone
- * leaves either one.
+ * in; then the live map, the driving game and the fight, each with its button. It comes back whenever
+ * someone leaves one.
  */
 export class StartScreen {
   private readonly root: HTMLElement;
@@ -63,7 +61,7 @@ export class StartScreen {
     this.onChoose?.(mode);
   }
 
-  /** The town has loaded: show the two ways in (or, if a link is about to go in, have them ready for later). */
+  /** The town has loaded: show the ways in (or, if a link is about to go in, have them ready for later). */
   ready(offer = true): void {
     this.loaded = true;
     if (!offer) return;
@@ -72,7 +70,7 @@ export class StartScreen {
     this.focusFirst();
   }
 
-  /** Back to the two ways in, with something to say if a link didn't work. */
+  /** Back to the ways in, with something to say if a link didn't work. */
   show(problem = ''): void {
     this.root.classList.remove('done');
     if (this.loaded) {

@@ -221,7 +221,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .loading.done { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity 0.6s, visibility 0s 0.6s; }
 /* The map's own buttons wait until you go in. */
 body:has(.loading:not(.done)) > :not(canvas, .loading, script) { visibility: hidden; }
-.loading-box { text-align: center; width: min(960px, 100%); color: var(--cream); }
+.loading-box { text-align: center; width: min(1240px, 100%); color: var(--cream); }
 /* The sign hangs from somewhere above the top of the screen. */
 .loading-box h1 { position: relative; margin: 0 auto; width: min(760px, 100%); font-size: 0; }
 .loading-box h1::before { content: ''; position: absolute; left: 13%; right: 13%; bottom: 84%; height: 100vh; background: url('./ui/chain.webp') 0 100% / 20px repeat-y, url('./ui/chain.webp') 100% 100% / 20px repeat-y; }
@@ -242,7 +242,7 @@ body:has(.loading:not(.done)) > :not(canvas, .loading, script) { visibility: hid
 .loading-bar::after { content: ''; position: absolute; inset: 0 60% 0 0; border-radius: 5px; background: linear-gradient(90deg, transparent, #ffb84d 40%, #ffe2ac); animation: loading-glow 1.5s ease-in-out infinite; }
 .loading.failed .loading-bar { display: none; }
 @keyframes loading-glow { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
-.start-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 214px; margin: 106px 38px 34px; }
+.start-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 118px; margin: 106px 44px 34px; }
 .start-choice {
   position: relative; display: grid; justify-items: center; align-content: start; gap: 2px; padding: 22px 16px 34px; font: inherit; cursor: pointer; transition: translate 0.16s, filter 0.16s;
   border-image-source: url('./ui/home-frame.webp');
@@ -264,17 +264,31 @@ body:has(.loading:not(.done)) > :not(canvas, .loading, script) { visibility: hid
 /* What to press: the whole house is the button, and this plank says so. */
 .start-go { margin-top: 10px; padding: 7px 22px 9px; font: 800 20px/1.1 var(--title-font); white-space: nowrap; }
 .start-choice:active .start-go { translate: 0 1.5px; }
+/* Three little houses abreast need room; any narrower and they stand one above another. */
+@media (max-width: 1180px) and (min-width: 761px) {
+  .start-choices { gap: 86px; margin-inline: 34px; }
+  .start-choice { padding-inline: 6px; }
+  .start-choice::after { inset-inline: -40px; background-size: 62px, 58px; }
+  .start-name { font-size: 25px; }
+  .start-what { font-size: 15px; }
+}
+@media (max-width: 960px) and (min-width: 761px) {
+  .start-choices { gap: 66px; margin-inline: 20px; }
+  .start-name { font-size: 23px; }
+  .start-go { padding-inline: 12px; font-size: 17px; }
+}
+/* On a phone all three fit without scrolling, or nearly. */
 @media (max-width: 760px) {
-  .start-choices { grid-template-columns: minmax(0, 340px); justify-content: center; gap: 92px; margin: 80px 26px 18px; }
-  .start-choice { grid-template-columns: 132px 1fr; justify-items: start; text-align: left; column-gap: 12px; padding: 20px 6px 28px 4px; }
-  .start-choice::before { --roof: 74px; left: -24px; right: -24px; }
+  .start-choices { grid-template-columns: minmax(0, 340px); justify-content: center; gap: 56px; margin: 58px 26px 12px; }
+  .start-choice { grid-template-columns: 112px 1fr; justify-items: start; text-align: left; column-gap: 12px; padding: 13px 4px 13px; }
+  .start-choice::before { --roof: 50px; left: -20px; right: -20px; }
   .start-choice::after {
-    inset: auto -34px -18px; height: 44px; background-size: 62px, 58px;
+    inset: auto -30px -14px; height: 36px; background-size: 50px, 46px;
   }
   .start-picture { grid-row: span 2; align-self: center; }
-  .start-name { margin: 0; font-size: 25px; align-self: end; }
-  .start-what { font-size: 15px; }
-  .start-go { grid-column: 1 / -1; justify-self: center; margin-top: 7px; padding: 5px 16px 7px; font-size: 18px; }
+  .start-name { margin: 0; font-size: 23px; align-self: end; }
+  .start-what { font-size: 14px; }
+  .start-go { grid-column: 1 / -1; justify-self: center; margin-top: 5px; padding: 5px 16px 7px; font-size: 16px; }
   .loading::before { background-position: 13% 50%; }
   .loading-box h1::after { left: 4%; right: 4%; top: calc(100% - 10px); }
   /* The pennants grow with the sign, so the words under them move down to match. */
@@ -285,7 +299,7 @@ body:has(.loading:not(.done)) > :not(canvas, .loading, script) { visibility: hid
   .loading-box h1 { width: min(480px, 100%); }
   .loading-box h1::after { top: calc(100% - 14px); }
   .loading-box .start-tagline { margin-top: 38px; }
-  .start-choices { margin: 84px 60px 26px; }
+  .start-choices { margin: 84px 44px 26px; }
   .start-choice { padding: 14px 12px 28px; }
   .start-choice::before { --roof: 88px; }
   .start-picture { max-width: 150px; }
@@ -293,8 +307,8 @@ body:has(.loading:not(.done)) > :not(canvas, .loading, script) { visibility: hid
 }
 /* Small phones, then phones held sideways. */
 @media (max-width: 380px) {
-  .start-choices { margin: 72px 20px 22px; gap: 80px; }
-  .start-choice { grid-template-columns: 96px 1fr; column-gap: 10px; padding: 14px 2px 24px; }
+  .start-choices { margin-inline: 20px; }
+  .start-choice { grid-template-columns: 92px 1fr; column-gap: 10px; padding-inline: 2px; }
   .start-name { font-size: 22px; }
 }
 @media (max-height: 480px) and (min-width: 561px) {
@@ -303,14 +317,14 @@ body:has(.loading:not(.done)) > :not(canvas, .loading, script) { visibility: hid
   .loading-box h1::after { display: none; }
   .start-wait { margin-top: 20px; }
   .loading-box .start-tagline { margin: 0; font-size: 15px; }
-  .start-choices { grid-template-columns: 1fr 1fr; gap: 90px; margin: 66px 56px 18px; }
-  .start-choice { grid-template-columns: 104px 1fr; justify-items: start; text-align: left; column-gap: 10px; padding: 14px 4px 28px; }
+  .start-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 50px; margin: 66px 26px 18px; }
+  .start-choice { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; padding: 8px 5px 24px; }
   .start-choice::before { --roof: 60px; left: -22px; right: -22px; }
   .start-choice::after { display: none; }
-  .start-picture { grid-row: span 2; align-self: center; }
-  .start-name { margin: 0; font-size: 21px; align-self: end; }
-  .start-what { font-size: 14px; }
-  .start-go { grid-column: 1 / -1; justify-self: center; margin-top: 4px; padding: 3px 22px 5px; font-size: 16px; }
+  .start-picture { grid-row: auto; max-width: 100px; }
+  .start-name { margin: 0; font-size: 20px; }
+  .start-what { font-size: 12.5px; }
+  .start-go { justify-self: center; margin-top: 4px; padding: 3px 10px 5px; font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .start-choice, .start-tagline, .start-choices { transition: none; }
@@ -729,7 +743,7 @@ body:has(.card:not([hidden])) .time-control { display: none; }
 .drive-dial-hub { fill: url(#dial-brass); stroke: #4a2509; stroke-width: 0.8; }
 /* While driving, the map's own buttons and cards step aside (the data credits stay). */
 body.driving > :not(canvas, .drive-panel, .drive-pad, .drive-dial, .speech-bubble, .loading, .credits, script) { display: none !important; }
-/* The fight being tried out (docs/combat-plan.md): a board of hearts, a banner, comic words, and a thumbstick with big buttons on touch screens. */
+/* The fight (docs/combat-plan.md): a board of hearts, a banner, comic words, and a thumbstick with big buttons on touch screens. */
 body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-treats, .fight-pad, .fight-words, .fight-warnings, .fight-banner, .fight-boss, .fight-heroes, .loading, .credits, script) { display: none !important; }
 .fight-board {
   position: fixed; top: max(12px, env(safe-area-inset-top)); left: 12px; display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 20px);
