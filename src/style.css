@@ -68,7 +68,7 @@ button { -webkit-tap-highlight-color: transparent; }
 /* Pale and amber wood take dark lettering. */
 :is(.season-row button, .day-switch button, .save-stop, .swap, .action-pill.secondary, .home-button, .drive-toggle, .search-box input) { --wood: var(--pale); color: var(--ink); text-shadow: none; }
 :is(.alerts-pill, .routes button[aria-pressed='true']:not(.route-lines-toggle), .place-filter button[aria-pressed='true'], .time-pill.previewing,
-  .bus-alert.is-ringing, .drive-again, .start-go, .drive-cars button[aria-pressed='true'], .season-row button[aria-pressed='true'], .day-switch button[aria-pressed='true'], .save-stop[aria-pressed='true']) {
+  .bus-alert.is-ringing, .drive-again, .start-go, .drive-cars button[aria-pressed='true'], .action-pill[aria-pressed='true'], .season-row button[aria-pressed='true'], .day-switch button[aria-pressed='true'], .save-stop[aria-pressed='true']) {
   --wood: var(--amber); color: var(--ink); text-shadow: none; box-shadow: 0 0 20px 2px rgb(255 170 60 / 0.42), 0 4px 9px rgb(4 10 18 / 0.45);
 }
 :is(.drive-stop, .drive-pad [data-key='brake']) { --wood: var(--red); }
