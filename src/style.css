@@ -851,8 +851,8 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
 .fight-heroes[hidden] { display: none; }
 .fight-heroes strong { font: 800 clamp(34px, 6vw, 58px)/1 var(--title-font); -webkit-text-stroke: 9px #6b2c10; paint-order: stroke fill; color: #ffd35e; text-shadow: 0 3px 14px rgb(30 10 2 / 0.75); }
 .fight-heroes header { display: grid; gap: 14px; justify-items: center; width: 100%; text-align: center; }
-.fight-heroes .fight-places { gap: 10px; }
-.fight-heroes .fight-places button { width: min(210px, calc((100vw - 48px) / 3)); min-width: 0; padding: 7px 6px 8px; border-width: 3px; border-radius: 13px; box-shadow: 0 3px 0 #35150a, 0 6px 11px rgb(4 10 18 / 0.4); }
+.fight-heroes .fight-places { gap: 10px; flex-wrap: wrap; max-width: 880px; }
+.fight-heroes .fight-places button { width: clamp(150px, calc((100vw - 60px) / 4), 210px); min-width: 0; padding: 7px 6px 8px; border-width: 3px; border-radius: 13px; box-shadow: 0 3px 0 #35150a, 0 6px 11px rgb(4 10 18 / 0.4); }
 .fight-heroes .fight-places b { font-size: clamp(15px, 2.4vw, 19px); }
 .fight-heroes .fight-places span { font-size: 13px; line-height: 1.15; }
 .fight-heroes .fight-places .is-here { border-color: #ffb02e; outline: 3px solid #6b2c10; background: linear-gradient(#fff8dd, #ffd98a); }

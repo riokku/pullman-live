@@ -1,8 +1,9 @@
 import type { RunawayKind } from './runaway';
 import { type Arena, type Block, type BlockKind, placeBlock, type Wave, WAVES, Wheel } from './fight';
 
+export type { Arena };
 /** Where you can fight. Each is a real spot in town, with its own slopes, things about it and mix of enemies. */
-export type PlaceKind = 'main' | 'hill' | 'field';
+export type PlaceKind = 'main' | 'hill' | 'field' | 'campus';
 export interface Place {
   kind: PlaceKind;
   /** On its card, in the first hint, and once it's won. */
@@ -11,9 +12,13 @@ export interface Place {
   /** What stands about: where along and across it (metres), and how far its long side is turned from along (radians). */
   blocks: readonly [kind: BlockKind, along: number, across: number, turn: number][];
   wheels: readonly [along: number, across: number][];
+  /** Real trees growing in it, to run round (and send people into). */
+  trees?: readonly [along: number, across: number][];
   waves: readonly Wave[];
   /** What comes right through now and then. */
   runaway?: RunawayKind;
+  /** How far beyond the far end of it a clock tower stands (metres): when it strikes, jump. */
+  tower?: number;
 }
 
 const { PI } = Math;
@@ -53,6 +58,22 @@ export const PLACES: Record<PlaceKind, Place> = {
       { roly: 7, snap: 4, drift: 3, most: 8, attackers: 2 },
       { roly: 9, snap: 5, drift: 6, most: 11, attackers: 3 },
       { roly: 11, snap: 6, drift: 8, most: 13, attackers: 4 },
+    ],
+  },
+  // The lawn on Bryan Hall's west side, square on to the clock tower and climbing two metres to its door, with the stands of a student clubs' fair out.
+  campus: {
+    kind: 'campus', tower: 9, name: 'Bryan Hall', is: 'Jump when the clock strikes', safe: 'Bryan Hall’s safe!',
+    arena: { x: 853, z: -42.7, alongX: 0.9984, alongZ: 0.0566, halfLength: 20, halfWidth: 9.5, baled: true },
+    blocks: [['stall', -12, -6.2, 0.05], ['stall', -3.6, -6.4, -0.06], ['stall', 5.2, -6.2, 0.08], ['crates', 0.6, 5.6, PI + 0.2], ['stall', -9.4, 6.2, PI + 0.06], ['hay', 13.6, -4.4, 0.2]],
+    wheels: [[-15.4, 2.2], [14.6, 1.6]],
+    // The great tree on the lawn.
+    trees: [[7.3, 5.3]],
+    // More Snaps, up on the stands out of the clock's way.
+    waves: [
+      { roly: 6, snap: 1, drift: 0, most: 5, attackers: 2 },
+      { roly: 8, snap: 5, drift: 0, most: 9, attackers: 3 },
+      { roly: 10, snap: 7, drift: 3, most: 11, attackers: 4 },
+      { roly: 13, snap: 9, drift: 5, most: 13, attackers: 5 },
     ],
   },
 };

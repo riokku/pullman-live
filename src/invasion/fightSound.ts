@@ -103,6 +103,9 @@ export class FightSound {
     if (horn) for (const at of [0, 0.42]) { this.tone('sawtooth', 233, null, 0.34, 0.16, at); this.tone('square', 294, null, 0.34, 0.07, at); }
     else for (let i = 0; i < 6; i++) { this.tone('sine', 1568, null, 0.3, 0.2, i * 0.13); this.tone('sine', 1568 * 2.7, null, 0.12, 0.06, i * 0.13); }
   }
+  /** The Bryan Hall clock: ticking, then a great bell. */
+  ticking(seconds: number): void { for (let t = 0, i = 0; t < seconds; t += 0.5, i++) { this.tone('square', i % 2 ? 880 : 1175, null, 0.05, 0.16, t); this.noise(0.03, 3200, 2400, 0.3, 2, t); } }
+  bong(): void { for (const [hz, long, loud] of [[131, 2.6, 0.5], [262, 2, 0.3], [313, 1.6, 0.18], [392, 1.2, 0.12], [786, 0.6, 0.07]] as const) this.tone('sine', hz, null, long, loud); this.noise(0.05, 1800, 700, 0.4, 0.9); }
   rumble(seconds: number): void { this.noise(seconds, 110, 240, 0.6, 0.9); this.noise(seconds, 420, 700, 0.22, 2); }
   /** Old Palouse: a great grumble, a footfall, a gasp and a sneeze. */
   grumble(): void { this.tone('sawtooth', 92, 58, 1.1, 0.24); this.tone('sawtooth', 138, 80, 1, 0.12, 0.05); this.noise(1.1, 240, 130, 0.5, 1.2); }
