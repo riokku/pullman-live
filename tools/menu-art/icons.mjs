@@ -79,6 +79,8 @@ const PAINT = {
   star() { fill(GOLD, STAR); fill('#ffe08a', 'M50 6v41L22.5 90.5l5.7-30.8L5.5 38.2l31-4.2z'); },
   emptyStar() { fill(BROWN, STAR); g.save(); g.translate(50, 53); g.scale(0.66, 0.66); g.translate(-50, -52); fill(CREAM, STAR); g.restore(); },
   cheese() { fill(GOLD, 'M4 60L62 18q30 4 34 32v34H4z'); fill('#ffe08a', 'M4 60L62 18q30 4 34 32z'); fill(AMBER, 'M4 60h92v5H4z'); dot(AMBER, 27, 75, 7, 6); dot(AMBER, 56, 78, 5); dot(AMBER, 78, 73, 7, 6); dot(AMBER, 62, 40, 9, 5); },
+  sofa() { fill(TEAL, 'M14 28q0-8 8-8h56q8 0 8 8v24H14z'); line(DARK, 4, 'M50 22V50'); fill('#7cc4bd', 'M18 48h64v18H18z'); line(DARK, 4, 'M50 48V66'); fill(TEAL, 'M4 46q0-9 9-9t9 9v18h56V46q0-9 9-9t9 9v34H4z'); fill(BROWN, 'M14 80h9v9h-9zM77 80h9v9h-9z'); },
+  parcel() { fill('#d2a15f', 'M10 30h80v56H10z'); fill('#e8c288', 'M10 30L22 14h56l12 16z'); fill(CREAM, 'M42 30L44 14h12l2 16v22l-5-4-3 4-3-4-5 4z'); },
 };
 
 const blank = (width, height = width) => {

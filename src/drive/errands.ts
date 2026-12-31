@@ -3,7 +3,7 @@ import { StreetGraph } from '../plan/streets';
 import { closest, type ShapeLine } from '../transit/track';
 import { pointOn } from './busRun';
 import type { CarKind } from './cars';
-import { CheeseStack, type Pull } from './cheeseStack';
+import { LoadStack, type Pull, type Standing } from './loadStack';
 
 /**
  * Errands: short driving jobs with a story, each something people in Pullman really do. The vehicle
@@ -25,13 +25,23 @@ export interface Errand {
   par: number;
   /** What to do, on the board before you set off. */
   brief: string;
+  /** What's in the back, and how it stands. A full load is worth `LOAD_POINTS`, shared out equally. */
+  load: Standing;
+  /** Steep streets tip the load too. */
+  hilly?: boolean;
+  /** Words for `n` things in the load, for when it has just lost one, and for the people waiting when you bring that many. */
+  things: (n: number) => string;
+  lost: (left: number) => string;
+  thanks: (left: number) => string;
 }
 
-/** The stack you set off with, and what each tin is worth when you arrive. */
-export const TINS = 10;
-export const POINTS_A_TIN = 10;
+export const LOAD_POINTS = 100;
 /** The most points for being quick: a careful driver beats a reckless one. */
 export const MOST_QUICK = 50;
+
+const tins = (n: number) => `${n} ${n === 1 ? 'tin' : 'tins'}`;
+/** The furniture, bottom of the stack first: the houseplant goes first. */
+export const FURNITURE = ['sofa', 'big box', 'little box', 'beanbag', 'houseplant'];
 
 export const ERRANDS: readonly Errand[] = [
   {
@@ -40,7 +50,37 @@ export const ERRANDS: readonly Errand[] = [
     to: { name: 'Pine Street Plaza', x: -150, z: 157 },
     crowd: { x: -146, z: 148.4 },
     par: 260,
-    brief: `Take ${TINS} tins of cheese from Ferdinand's down to the picnic at Pine Street Plaza. Gently round the corners!`,
+    brief: 'Take 10 tins of cheese from Ferdinand\'s down to the picnic at Pine Street Plaza. Gently round the corners!',
+    // The cab stops the tins tipping forwards.
+    load: { full: 10, holds: 7, holdsMore: 0.25, alongCounts: 0.5 },
+    things: tins,
+    lost: (left) => (left ? `There goes one! ${tins(left)} left` : 'That was the last tin! Take the bad news to the picnic'),
+    thanks: (left) => {
+      if (left === 10) return 'Every last tin! You drive like my grandma. That\'s a compliment!';
+      if (left >= 7) return 'Look at all that cheese! The picnic is saved!';
+      if (left >= 4) return 'Just enough to go round. Were the corners that bad?';
+      return left ? `${left === 1 ? 'One tin' : tins(left)}? We\'ll slice it thin.` : 'So... it\'s a cracker picnic, then.';
+    },
+  },
+  {
+    id: 'move-in', emoji: '🛋️', name: 'Move-in day', car: 'pickup',
+    from: { name: 'downtown', x: -156.7, z: 5.2 },
+    to: { name: 'C Street', x: 767.6, z: -493.9 },
+    crowd: { x: 761, z: -497 },
+    par: 180,
+    brief: 'Haul a sofa and everything on it from downtown up College Hill to C Street. Steep streets and hard starts tip it off the back!',
+    load: { full: FURNITURE.length, holds: 9, holdsMore: 0.8, alongCounts: 1.05 },
+    hilly: true,
+    things: (n) => `${n} ${n === 1 ? 'thing' : 'things'}`,
+    lost: (left) => `There goes the ${FURNITURE[left]}!${left === 1 ? ' Hang on to the sofa' : left ? '' : ' That was everything'}`,
+    thanks: (left) => [
+      'It\'s fine. I\'ll sleep on the floor. All year.',
+      'The sofa made it! Who needs anything else?',
+      'A sofa and a box. That\'s basically a home!',
+      'Nearly everything! Pizza\'s on me.',
+      'I\'ll miss that houseplant. Come in, sit down!',
+      'Even the houseplant! Want to help next August too?',
+    ][left],
   },
 ];
 
@@ -69,7 +109,7 @@ export function wayThere(roads: readonly MapRoad[], { from, to }: Pick<Errand, '
   return { p, d };
 }
 
-export type ErrandEvent = { kind: 'fell'; left: number } | { kind: 'arrived'; tins: number; quick: number; score: number };
+export type ErrandEvent = { kind: 'fell'; left: number } | { kind: 'arrived'; left: number; quick: number; score: number };
 
 /** One go at an errand, from waiting with the load on to pulling up at the other end. */
 export class ErrandRun {
@@ -80,9 +120,11 @@ export class ErrandRun {
   /** How far along the line you are (metres). */
   progress = 0;
   score = 0;
-  readonly stack = new CheeseStack(TINS);
+  readonly stack: LoadStack;
 
-  constructor(readonly errand: Errand, readonly way: ShapeLine) {}
+  constructor(readonly errand: Errand, readonly way: ShapeLine) {
+    this.stack = new LoadStack(errand.load);
+  }
 
   /** The way's whole length (metres). */
   get length(): number {
@@ -105,7 +147,7 @@ export class ErrandRun {
 
   /** The most points there are to win. */
   get most(): number {
-    return TINS * POINTS_A_TIN + MOST_QUICK;
+    return LOAD_POINTS + MOST_QUICK;
   }
 
   /** Where the arrow points. */
@@ -120,25 +162,16 @@ export class ErrandRun {
     const near = closest(this.way, car.x, car.z, this.progress - 60, this.progress + 60);
     const found = near && near.offset < ON_THE_WAY ? near : closest(this.way, car.x, car.z, this.progress - 60, Infinity);
     if (found && found.offset < ON_THE_WAY) this.progress = found.distance;
-    if (this.stack.update(dt, pull)) return { kind: 'fell', left: this.stack.tins };
+    if (this.stack.update(dt, pull)) return { kind: 'fell', left: this.stack.left };
     const { x, z } = this.end;
     if (Math.abs(car.speed) > PULLED_UP || Math.hypot(x - car.x, z - car.z) > ARRIVE_WITHIN) return null;
     this.finished = true;
-    const { tins } = this.stack;
+    const { left } = this.stack;
     // Nothing left to bring: no points for bringing it quickly.
-    const quick = tins === 0 ? 0 : Math.round(Math.min(MOST_QUICK, Math.max(0, this.errand.par - this.time)));
-    this.score = tins * POINTS_A_TIN + quick;
-    return { kind: 'arrived', tins, quick, score: this.score };
+    const quick = left === 0 ? 0 : Math.round(Math.min(MOST_QUICK, Math.max(0, this.errand.par - this.time)));
+    this.score = Math.round((left / this.errand.load.full) * LOAD_POINTS) + quick;
+    return { kind: 'arrived', left, quick, score: this.score };
   }
-}
-
-/** What the people waiting say when you pull up with `tins` left. */
-export function thanks(tins: number): string {
-  if (tins === TINS) return 'Every last tin! You drive like my grandma. That\'s a compliment!';
-  if (tins >= 7) return 'Look at all that cheese! The picnic is saved!';
-  if (tins >= 4) return 'Just enough to go round. Were the corners that bad?';
-  if (tins >= 1) return `${tins === 1 ? 'One tin' : `${tins} tins`}? We\'ll slice it thin.`;
-  return 'So... it\'s a cracker picnic, then.';
 }
 
 /** The best score on an errand, kept in this browser only (never sent anywhere). */

@@ -4,20 +4,24 @@ import type { MapData } from '../src/data';
 import { pointOn } from '../src/drive/busRun';
 import { easeSteer, stepCar, type CarState } from '../src/drive/car';
 import { carOf } from '../src/drive/cars';
-import { CheeseStack } from '../src/drive/cheeseStack';
-import { BestErrand, ERRANDS, ErrandRun, MOST_QUICK, POINTS_A_TIN, stars, thanks, TINS, wayThere } from '../src/drive/errands';
+import { furniturePile } from '../src/drive/furniture';
+import { LoadStack } from '../src/drive/loadStack';
+import { BestErrand, ERRANDS, ErrandRun, FURNITURE, LOAD_POINTS, MOST_QUICK, stars, wayThere, type Errand } from '../src/drive/errands';
 import { RoadIndex } from '../src/drive/roads';
 
 const DT = 1 / 60;
 const map = JSON.parse(readFileSync('public/data/map.json', 'utf8')) as MapData;
 const STILL = { side: 0, along: 0, knock: 0 };
 
+const [CHEESE, MOVE_IN] = ERRANDS, TINS = CHEESE.load.full;
+const cheese = (left?: number) => new LoadStack(CHEESE.load, left);
+
 describe('the stack of cheese', () => {
   /** Pulls a fresh stack sideways for `seconds`, then lets it settle; says how many fell. */
   const pulled = (side: number, seconds: number) => {
-    const stack = new CheeseStack(TINS);
+    const stack = cheese();
     for (let t = 0; t < 6; t += DT) stack.update(DT, { side: t < seconds ? side : 0, along: 0, knock: 0 });
-    return TINS - stack.tins;
+    return TINS - stack.left;
   };
 
   it('stands still, and shrugs off a quick nudge of the wheel', () => {
@@ -33,40 +37,61 @@ describe('the stack of cheese', () => {
   });
 
   it('leans away from the way it is pulled', () => {
-    const stack = new CheeseStack(TINS);
+    const stack = cheese();
     for (let t = 0; t < 1; t += DT) stack.update(DT, { side: 3, along: 0, knock: 0 });
     expect(stack.side.pos).toBeLessThan(-1);
   });
 
   it('is steadier the shorter it is', () => {
-    expect(new CheeseStack(3, TINS).holds).toBeGreaterThan(new CheeseStack(TINS).holds);
+    expect(cheese(3).holds).toBeGreaterThan(cheese().holds);
   });
 
   it('stands up to full braking, but not to a hard knock', () => {
     const { braking } = carOf('pickup').handling;
-    const stack = new CheeseStack(TINS);
+    const stack = cheese();
     for (let t = 0; t < 2.2; t += DT) stack.update(DT, { side: 0, along: -braking, knock: 0 });
-    expect(stack.tins).toBe(TINS);
-    const hit = new CheeseStack(TINS);
+    expect(stack.left).toBe(TINS);
+    const hit = cheese();
     hit.update(DT, { ...STILL, knock: 0.9 });
     for (let t = 0; t < 3; t += DT) hit.update(DT, STILL);
-    expect(hit.tins).toBeLessThan(TINS);
+    expect(hit.left).toBeLessThan(TINS);
   });
 
   it('loses the same however many frames are drawn a second', () => {
     const lost = (fps: number) => {
-      const stack = new CheeseStack(TINS);
+      const stack = cheese();
       for (let i = 0; i < fps * 2.5; i++) stack.update(1 / fps, { side: 8, along: 0, knock: 0 });
-      return stack.tins;
+      return stack.left;
     };
     expect(Math.abs(lost(30) - lost(120))).toBeLessThanOrEqual(1);
   });
 
   it('never goes below none', () => {
-    const stack = new CheeseStack(1);
+    const stack = cheese(1);
     for (let t = 0; t < 20; t += DT) stack.update(DT, { side: 12, along: 0, knock: 0.5 });
-    expect(stack.tins).toBe(0);
+    expect(stack.left).toBe(0);
     expect(stack.wobble).toBe(0);
+  });
+});
+
+describe('the furniture', () => {
+  /** Pulls away flat out for `seconds` up a street this steep; says how much is left once it has settled. */
+  const setOff = (slope: number, seconds: number) => {
+    const { acceleration } = carOf(MOVE_IN.car).handling, stack = new LoadStack(MOVE_IN.load);
+    for (let t = 0; t < 6; t += DT) stack.update(DT, { side: 0, along: (t < seconds ? acceleration : 0) + 9.8 * slope, knock: 0 });
+    return stack.left;
+  };
+
+  it('rides up the steepest street on College Hill, but not flat out from a standstill, as you could on the level', () => {
+    expect(setOff(0.17, 0)).toBe(FURNITURE.length);
+    expect(setOff(0, 3)).toBe(FURNITURE.length);
+    expect(setOff(0.12, 2)).toBeLessThan(FURNITURE.length);
+  });
+
+  it('comes off from the top: the houseplant first and the sofa last', () => {
+    expect(MOVE_IN.lost(FURNITURE.length - 1)).toContain('houseplant');
+    expect(MOVE_IN.lost(0)).toContain('sofa');
+    expect(furniturePile().pieces).toHaveLength(FURNITURE.length);
   });
 });
 
@@ -105,8 +130,8 @@ describe('the errands', () => {
   });
 
   /** Drives an errand on the keys, at `fast` along the streets and `slow` round the corners (m/s). */
-  const driven = (fast: number, slow: number) => {
-    const errand = ERRANDS[0], run = new ErrandRun(errand, wayThere(map.roads, errand)!), info = carOf(errand.car);
+  const driven = (fast: number, slow: number, errand: Errand = CHEESE) => {
+    const run = new ErrandRun(errand, wayThere(map.roads, errand)!), info = carOf(errand.car);
     run.started = true;
     let car: CarState = { ...run.start, speed: 0 }, steer = 0;
     const pressed: number[] = Array(10).fill(0);
@@ -131,9 +156,12 @@ describe('the errands', () => {
   it('reward a careful drive with cheese, and a reckless one with crumbs', () => {
     const careful = driven(8, 5), reckless = driven(22, 12);
     expect(careful.finished && reckless.finished).toBe(true);
-    expect(careful.stack.tins).toBeGreaterThanOrEqual(8);
-    expect(reckless.stack.tins).toBeLessThanOrEqual(2);
+    expect(careful.stack.left).toBeGreaterThanOrEqual(8);
+    expect(reckless.stack.left).toBeLessThanOrEqual(2);
     expect(careful.score).toBeGreaterThan(reckless.score);
+    expect(driven(8, 5, MOVE_IN).stack.left).toBe(FURNITURE.length);
+    // Without the hills (this drive is on the level), only the houseplant goes.
+    expect(driven(22, 12, MOVE_IN).stack.left).toBeLessThan(FURNITURE.length);
   });
 
   it('pay for tins and for being quick, and wait for you to stop', () => {
@@ -145,7 +173,7 @@ describe('the errands', () => {
     expect(run.finished).toBe(false);
     expect(run.toGo).toBeLessThan(10);
     const event = run.update(0.5, { x: 0, z: 297, speed: 0 }, STILL);
-    expect(event).toEqual({ kind: 'arrived', tins: TINS, quick: MOST_QUICK, score: TINS * POINTS_A_TIN + MOST_QUICK });
+    expect(event).toEqual({ kind: 'arrived', left: TINS, quick: MOST_QUICK, score: LOAD_POINTS + MOST_QUICK });
     expect(run.score).toBe(run.most);
     expect(run.lead).toBeNull();
   });
@@ -153,8 +181,8 @@ describe('the errands', () => {
   it('pay nothing for bringing nothing quickly', () => {
     const run = new ErrandRun(ERRANDS[0], { p: [0, 0, 0, 300], d: [0, 300] });
     run.started = true;
-    run.stack.tins = 0;
-    expect(run.update(0.5, { x: 0, z: 299, speed: 0 }, STILL)).toEqual({ kind: 'arrived', tins: 0, quick: 0, score: 0 });
+    run.stack.left = 0;
+    expect(run.update(0.5, { x: 0, z: 299, speed: 0 }, STILL)).toEqual({ kind: 'arrived', left: 0, quick: 0, score: 0 });
   });
 
   it('find you again when you take a short cut', () => {
@@ -176,8 +204,12 @@ describe('the errands', () => {
     expect(new BestErrand(ERRANDS[0], storage).best).toBeNull();
   });
 
-  it('give one to three stars, and something to say for any number of tins', () => {
+  it('give one to three stars, and have something to say however much is left', () => {
     expect([0, 45, 90, 150].map((score) => stars(score, 150))).toEqual(['☆☆☆', '★☆☆', '★★☆', '★★★']);
-    for (let tins = 0; tins <= TINS; tins++) expect(thanks(tins).length).toBeGreaterThan(10);
+    for (const { id, load, thanks, things, lost } of ERRANDS) {
+      const said = Array.from({ length: load.full + 1 }, (_, left) => [thanks(left), things(left), left < load.full ? lost(left) : 'all aboard']);
+      for (const words of said.flat()) expect(words, id).toMatch(/^(?!.*undefined).{5,}$/);
+      expect(things(1), id).not.toMatch(/s$/);
+    }
   });
 });
