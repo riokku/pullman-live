@@ -8,7 +8,7 @@ import { buildLid, SoupPicture } from './cookGear';
 import { type BitKind, FightEffects, type Ground } from './effects';
 import { Dusk } from './dusk';
 import { buildFestival, type Festival } from './festival';
-import { CANNONBALL, DRIFT, Fight, type FightEvent, type Foe, type FoeKind, FOES, CHARGE, HEARTS, type Hero, type HeroKind, HAY, HEROES, KITCHEN, MOST_ON_PHONES, PEA, POWER, RINGS, RIPPLE, ROLL_LENGTH, ROLY, SNAP, type Thing, THUMP, topUnder, type Toss, type Walls, WHEAT, wheatHalf, WHIRL, type Wish } from './fight';
+import { CANNONBALL, DRIFT, Fight, type FightEvent, type Foe, type FoeKind, FOES, CHARGE, type Hero, type HeroKind, HAY, HEROES, KITCHEN, MOST_ON_PHONES, PEA, POWER, RINGS, RIPPLE, ROLL_LENGTH, ROLY, SNAP, type Thing, THUMP, topUnder, type Toss, type Walls, WHEAT, wheatHalf, WHIRL, type Wish } from './fight';
 import { FightCamera, type Sight } from './fightCamera';
 import { countDown, FightControls } from './fightControls';
 import { FightSound } from './fightSound';
@@ -585,6 +585,8 @@ export class FightMode {
       }
       case 'skid': sound.skid(); effects.spray('soup', e.foe.x, ground(e.foe.x, e.foe.z) + 0.15, e.foe.z, 6, 3); if (e.foe.id % 2) this.word('Wheee!', e.foe.x, 2, e.foe.z, 'small'); break;
       case 'windup': sound.windup(); break;
+      case 'climb': sound.jump(); effects.dust(e.foe.x, e.foe.z, 0.6, 6); this.word('Hup!', e.foe.x, 2.2, e.foe.z, 'small'); break;
+      case 'toppled': sound.barge(); effects.spray('leaf', e.foe.x, ground(e.foe.x, e.foe.z) + e.foe.y + 0.6, e.foe.z, 8, 3.5); this.word('Timber!', e.foe.x, 2.6, e.foe.z); break;
       case 'roll': sound.roll(); effects.dust(e.foe.x, e.foe.z, 0.9, 9); break;
       case 'spit': sound.spit(); effects.spray('leaf', e.foe.x + Math.sin(e.foe.heading) * 0.6, ground(e.foe.x, e.foe.z) + 0.85, e.foe.z + Math.cos(e.foe.heading) * 0.6, 2, 2); break;
       case 'batted': sound.batted(); effects.star(e.x, ground(e.x, e.z) + 0.9, e.z, 0.9); this.still = Math.max(this.still, STILL.light); this.word('Thwack!', e.x, 1.9, e.z); break;
@@ -597,7 +599,7 @@ export class FightMode {
         this.shake = 0.9;
         effects.star(h.x, ground(h.x, h.z) + 1.7 + h.y, h.z, 1.1);
         sound.hurt();
-        this.word('Oof!', h.x, 2.3, h.z);
+        this.word(e.steady ? 'Hmph!' : 'Oof!', h.x, 2.3, h.z);
         this.board.classList.remove('is-hurt');
         void this.board.offsetWidth;
         this.board.classList.add('is-hurt');
@@ -630,7 +632,7 @@ export class FightMode {
     const { waves } = this.fight, now = waves[wave], before = waves.slice(0, wave), fresh = (kind: FoeKind) => now[kind] > 0 && !before.some((w) => w[kind] > 0);
     if (fresh('drift')) return 'Drifts dive at you. Step aside, then bonk!';
     if (fresh('snap')) return 'Snaps spit peas. Bat them back!';
-    return wave === 0 ? 'Here they come, over the bales!' : wave === waves.length - 1 ? 'The last of them, all at once!' : 'More of them!';
+    return wave === 0 ? 'Here they come, over the bales!' : wave === waves.length - 1 ? 'The last of them, all at once!' : this.stage.place.kind === 'hill' ? 'Watch uphill: that’s where they charge from!' : 'Snaps climb. Knock what they’re stood on!';
   }
 
   /** A shop front, a post or a bale that someone's been sent into. */
@@ -808,7 +810,7 @@ export class FightMode {
       body.rig.group.position.set(f.x, y + f.y, f.z);
       body.rig.group.rotation.y = f.heading + turn;
       body.rig.flash.value = f.act === 'windup' ? Math.max(0, 0.3 * Math.sin(f.t * 30) * smooth(is.locks, is.windup, f.t)) : Math.max(0, body.rig.flash.value - dt * 9);
-      this.shadow(body.shade, f.x, f.z, f.kind === 'roly' ? 1.15 : 0.95, f.y);
+      this.shadow(body.shade, f.x, f.z, f.kind === 'roly' ? 1.15 : 0.95, f.perch === undefined || f.act === 'climb' ? f.y : 0, f.perch === undefined || f.act === 'climb' ? 0 : f.y);
       if ((f.act === 'dizzy' || f.act === 'stuck') && f.t > 0.1) circle(f.x, y + f.y + 1.35, f.z, 0.4);
       if (f.kind === 'drift') this.marks.set(f.id, f.act === 'windup' || f.act === 'dive' ? { ...f.to, r: DRIFT.bump, fill: ((f.act === 'dive' ? DRIFT.windup : 0) + f.t) / (DRIFT.windup + DRIFT.dive) } : null);
       else if (f.kind === 'snap') effects.lane(f.id, f.act === 'windup' || (f.act === 'spit' && f.rolled < SNAP.peas) ? { x: f.x, z: f.z, heading: f.heading, length: PEA.reach * 0.8, spread: SNAP.fan * 1.1, fill: f.act === 'spit' ? 1.1 : f.t / SNAP.windup } : null);
@@ -857,12 +859,12 @@ export class FightMode {
   /* what's written on the screen */
 
   private showBoard(): void {
-    const { hero, wave, left, won } = this.fight, hearts = this.board.querySelector<HTMLElement>('.fight-hearts')!, count = this.board.querySelector<HTMLElement>('.fight-wave')!;
-    const picture = `${hero.hearts}`;
+    const { hero, wave, left, won, mostHearts } = this.fight, hearts = this.board.querySelector<HTMLElement>('.fight-hearts')!, count = this.board.querySelector<HTMLElement>('.fight-wave')!;
+    const picture = `${hero.hearts}/${mostHearts}`;
     if (hearts.dataset.shown !== picture) {
       hearts.dataset.shown = picture;
-      hearts.setAttribute('aria-label', `${hero.hearts} of ${HEARTS} hearts`);
-      hearts.innerHTML = Array.from({ length: HEARTS }, (_, i) => `<svg viewBox="0 0 24 22" class="${i < hero.hearts ? '' : 'is-gone'}"><path d="M12 20.500C5 15.500 1.800 11.800 1.900 7.300 2 3.600 4.600 1.500 7.300 1.600c2.100.1 3.800 1.300 4.700 3.200 1-1.900 2.700-3.200 4.800-3.200 2.800 0 5.300 2.200 5.300 5.800 0 4.500-3.300 8.200-10.100 13.100z"/><path class="shine" d="M5.200 7.500c0-1.700.9-2.900 2.200-3.100"/></svg>`).join('');
+      hearts.setAttribute('aria-label', `${hero.hearts} of ${mostHearts} hearts`);
+      hearts.innerHTML = Array.from({ length: mostHearts }, (_, i) => `<svg viewBox="0 0 24 22" class="${i < hero.hearts ? '' : 'is-gone'}"><path d="M12 20.500C5 15.500 1.800 11.800 1.900 7.300 2 3.600 4.600 1.500 7.300 1.600c2.100.1 3.800 1.300 4.700 3.200 1-1.900 2.700-3.200 4.800-3.200 2.800 0 5.300 2.200 5.300 5.800 0 4.500-3.300 8.200-10.100 13.100z"/><path class="shine" d="M5.200 7.500c0-1.700.9-2.900 2.200-3.100"/></svg>`).join('');
     }
     const line = won ? 'All clear!' : `Wave ${wave + 1} of ${this.fight.waves.length}${this.fight.fighting && left ? ` · ${left} to go` : ''}`;
     if (count.textContent !== line) count.textContent = line;

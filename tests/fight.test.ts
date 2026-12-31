@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { type Arena, CHARGE, DASH, DRIFT, ESPRESSO, Fight, type Foe, type FightEvent, type GiftKind, GIFTS, HEARTS, type HeroKind, HEROES, inWave, lineUp, JUMP, KITCHEN, MOST_ON_PHONES, NO_WISH, PEAS, POWER, RIPPLE, ROLY, SNAP, SOUP, SWINGS, type Walls, WAVES, WHEAT, WHIRL, type Wish } from '../src/invasion/fight';
+import { type Arena, CHARGE, DASH, DRIFT, ESPRESSO, Fight, type Foe, type FightEvent, type GiftKind, GIFTS, type HeroKind, HEROES, inWave, lineUp, JUMP, KITCHEN, MOST_ON_PHONES, NO_WISH, PEAS, POWER, RIPPLE, ROLY, SNAP, SOUP, SWINGS, type Walls, WAVES, WHEAT, WHIRL, type Wish } from '../src/invasion/fight';
 import { LID } from '../src/invasion/lid';
 import { seededRandom } from '../src/random';
 
 const STREET: Arena = { x: 100, z: 50, alongX: 1, alongZ: 0, halfLength: 20, halfWidth: 9 };
+const HEARTS = HEROES.cook.hearts;
 const DT = 1 / 60;
 
 function newFight(most?: number, hero?: HeroKind): Fight { return new Fight(STREET, () => null, seededRandom(7), most, hero); }
@@ -23,6 +24,40 @@ function put(fight: Fight, dx: number, dz: number, more: Partial<Foe> = {}): Foe
   return foe;
 }
 const kinds = (events: FightEvent[]) => events.map((e) => e.kind);
+
+describe('the Farmer’s sturdiness', () => {
+  /** Hit by a rolling Roly just as they swing. */
+  const hitMidSwing = (kind: HeroKind) => {
+    const fight = newFight(undefined, kind);
+    run(fight, DT * 2, (f) => ({ attack: f.time < DT / 2 }));
+    expect(fight.hero.act).toBe('swing');
+    const x = fight.hero.x;
+    put(fight, -0.9, 0, { act: 'roll', heading: Math.PI / 2, hitBy: 1 });
+    return { fight, x, events: run(fight, DT * 2) };
+  };
+
+  it('carries a swing through a knock, though it still costs a heart', () => {
+    const { fight, x, events } = hitMidSwing('farmer');
+    expect(events).toContainEqual({ kind: 'hurt', steady: true });
+    expect(fight.hero).toMatchObject({ act: 'swing', hearts: HEROES.farmer.hearts - 1 });
+    expect(Math.abs(fight.hero.x - x)).toBeLessThan(0.3);
+  });
+
+  it('is not the Cook’s', () => {
+    const { fight, events } = hitMidSwing('cook');
+    expect(events).toContainEqual({ kind: 'hurt', steady: false });
+    expect(fight.hero).toMatchObject({ act: 'hurt', hearts: HEROES.cook.hearts - 1 });
+  });
+
+  it('comes with a heart more, back in full after sitting down', () => {
+    const fight = newFight(undefined, 'farmer');
+    expect(fight.hero.hearts).toBe(HEROES.cook.hearts + 1);
+    fight.hero.hearts = 1;
+    put(fight, -0.9, 0, { act: 'roll', heading: Math.PI / 2 });
+    expect(kinds(run(fight, 3.2))).toEqual(expect.arrayContaining(['down', 'up']));
+    expect(fight.hero.hearts).toBe(HEROES.farmer.hearts);
+  });
+});
 
 describe('asking for a swing', () => {
   const swings = (events: FightEvent[]) => events.filter((e) => e.kind === 'swing').length;

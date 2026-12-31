@@ -7,13 +7,17 @@ export const ROLY = { hearts: 3, r: 0.55, walk: 2.5, windup: 0.85, locks: 0.55, 
 export const ROLL_LENGTH = ROLY.roll * ROLY.rollFor;
 /** Snap, a pea pod. It keeps its distance and spits `peas` at you, `apart` seconds between them, each a little to one side of the last. */
 export const SNAP = { hearts: 2, r: 0.5, walk: 2.3, windup: 0.9, locks: 0.62, from: 3.2, near: 11.5, peas: 3, apart: 0.15, fan: 0.13, spit: 0.45 } as const;
+/** A Snap climbs up on something within `within` metres to spit from there, `every` seconds apart at least, `hop` seconds going up, and never `close` to you. It tumbles down `dizzy` for a while if that goes from under it. */
+export const CLIMB = { within: 6, every: 4, hop: 0.5, close: 3.5, far: 11, dizzy: 1.8 } as const;
+/** On ground at least this steep (metres down for each along) Rolys go round uphill of you before they charge: within `behind` of straight up from you (radians), or once they've tried for `patience` seconds. */
+export const UPHILL = { steep: 0.09, behind: 0.8, patience: 3.5, hurry: 1.35 } as const;
 /** A pea in the air: `home` is how fast it goes once you've batted it back. */
 export const PEA = { speed: 10, home: 19, reach: 13, r: 0.24, damage: 2 } as const;
 /** Drift, a thistle. It hangs `floats` metres up, out of the ladle's reach, then dives where you stood at `locks`, lands with a bump `bump` metres wide, and is stuck by the nose. */
 export const DRIFT = { hearts: 2, r: 0.5, walk: 2.6, windup: 0.7, locks: 0.45, from: 0, near: 6, floats: 2.2, dive: 0.36, bump: 1.2, stuck: 1.4 } as const;
 export const FOES = { roly: ROLY, snap: SNAP, drift: DRIFT } as const;
 
-export type FoeAct = 'arrive' | 'walk' | 'windup' | 'roll' | 'spit' | 'dive' | 'stuck' | 'dizzy' | 'stagger' | 'skid' | 'whirled' | 'flung';
+export type FoeAct = 'arrive' | 'walk' | 'climb' | 'windup' | 'roll' | 'spit' | 'dive' | 'stuck' | 'dizzy' | 'stagger' | 'skid' | 'whirled' | 'flung';
 export interface Foe {
   id: number; kind: FoeKind; x: number; z: number; y: number; vx: number; vz: number; vy: number;
   heading: number; hearts: number; act: FoeAct; t: number;
@@ -31,8 +35,12 @@ export interface Foe {
   from: { x: number; z: number }; to: { x: number; z: number };
   /** How fast it's about to roll, for the slope it's on: 1 on the flat, more downhill. */
   pace?: number;
-  /** How high up it's diving to, for someone standing on something (metres). */
+  /** How high up it's diving to, for someone standing on something, or climbing to (metres). */
   onto?: number;
+  /** Which pile it's up on, or climbing. */
+  perch?: number;
+  /** How long before it may climb again (seconds). */
+  rests?: number;
 }
 /** A pea on its way: `back` once you've batted it. */
 export interface Pea { x: number; z: number; vx: number; vz: number; gone: number; back: boolean; /** How high it is (metres; `PEA_HIGH` unless it says), and how much it climbs for each metre it goes. */ y?: number; climb?: number }
