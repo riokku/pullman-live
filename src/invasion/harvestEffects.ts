@@ -109,7 +109,8 @@ const SIDES = 72, ROWS = 8, WIDE = 1.5, TALL = 0.42;
 export class RipplePicture {
   readonly mesh = unseen(new THREE.Mesh(sheet(ROWS, SIDES), new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })));
 
-  constructor(private readonly ground: Ground) {
+  /** `reach` is how far it goes, `tall` how high, and `warns` paints it the orange of everything that's coming for you. */
+  constructor(private readonly ground: Ground, private readonly reach: number = RIPPLE.reach, private readonly tall: number = TALL, private readonly warns = false) {
     this.mesh.geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array((ROWS + 1) * (SIDES + 1) * 3), 3));
     this.mesh.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array((ROWS + 1) * (SIDES + 1) * 4), 4));
   }
@@ -117,7 +118,7 @@ export class RipplePicture {
   update(w: { x: number; z: number; r: number } | null): void {
     this.mesh.visible = !!w;
     if (!w) return;
-    const shape = this.mesh.geometry, p = shape.getAttribute('position'), n = shape.getAttribute('normal'), c = shape.getAttribute('color'), left = 1 - smooth(0.6, 1, w.r / RIPPLE.reach), tall = TALL * left * smooth(0, 1.2, w.r);
+    const shape = this.mesh.geometry, p = shape.getAttribute('position'), n = shape.getAttribute('normal'), c = shape.getAttribute('color'), left = 1 - smooth(this.warns ? 0.85 : 0.6, 1, w.r / this.reach), tall = this.tall * left * smooth(0, 1.2, w.r);
     for (let i = 0; i <= ROWS; i++) {
       const u = i / ROWS, hump = sin(u * PI), up = hump * hump * tall, lean = (-2 * sin(u * PI) * cos(u * PI) * PI * tall) / WIDE;
       for (let k = 0; k <= SIDES; k++) {
@@ -126,7 +127,8 @@ export class RipplePicture {
         n.setXYZ(j, (cos(a) * lean) / long, 1 / long, (sin(a) * lean) / long);
         // Asphalt, warm with dust where it's cracked along the top.
         const crack = hump ** 4 * (0.55 + 0.45 * sin(a * 23 + sin(a * 7) * 3));
-        c.setXYZW(j, 0.13 + 0.75 * crack, 0.12 + 0.5 * crack, 0.13 + 0.2 * crack, clamp(hump * 2.2) * left);
+        if (this.warns) c.setXYZW(j, 0.95 + 0.4 * crack, 0.3 + 0.55 * crack, 0.05 + 0.2 * crack, clamp(hump * 2.4) * left);
+        else c.setXYZW(j, 0.13 + 0.75 * crack, 0.12 + 0.5 * crack, 0.13 + 0.2 * crack, clamp(hump * 2.2) * left);
       }
     }
     p.needsUpdate = n.needsUpdate = c.needsUpdate = true;

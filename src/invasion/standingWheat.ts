@@ -27,7 +27,7 @@ export function buildStandingWheat(arena: Arena, ground: Ground, phone: boolean,
 }
 
 /** Nine stalks fanning out a little, each with a plump nodding ear, dark at the foot and gold at the top. */
-function tuftShape(random: () => number): THREE.BufferGeometry {
+export function tuftShape(random: () => number): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [], foot = new THREE.Color('#9a6f28'), stem = new THREE.Color('#e3b652'), ears = ['#f2bf4c', '#e8a93a', '#ffd97a'].map((s) => new THREE.Color(s));
   for (let i = 0; i < 9; i++) {
     const tall = 0.8 + random() * 0.35, turn = random() * 7, lean = 0.06 + random() * 0.2, x = (random() - 0.5) * 0.55, z = (random() - 0.5) * 0.55;

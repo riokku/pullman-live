@@ -104,6 +104,12 @@ export class FightSound {
     else for (let i = 0; i < 6; i++) { this.tone('sine', 1568, null, 0.3, 0.2, i * 0.13); this.tone('sine', 1568 * 2.7, null, 0.12, 0.06, i * 0.13); }
   }
   rumble(seconds: number): void { this.noise(seconds, 110, 240, 0.6, 0.9); this.noise(seconds, 420, 700, 0.22, 2); }
+  /** Old Palouse: a great grumble, a footfall, a gasp and a sneeze. */
+  grumble(): void { this.tone('sawtooth', 92, 58, 1.1, 0.24); this.tone('sawtooth', 138, 80, 1, 0.12, 0.05); this.noise(1.1, 240, 130, 0.5, 1.2); }
+  footfall(): void { this.tone('sine', 82, 40, 0.2, 0.4); this.noise(0.12, 260, 120, 0.2, 0.8); }
+  gasp(): void { this.tone('triangle', 160, 330, 0.3, 0.22); this.tone('triangle', 190, 470, 0.4, 0.26, 0.45); }
+  sneeze(): void { this.noise(0.4, 2600, 500, 0.8, 0.7); this.tone('sawtooth', 420, 90, 0.35, 0.22); }
+  heave(): void { this.tone('sine', 90, 260, 0.9, 0.22); this.tone('triangle', 60, 180, 0.9, 0.16); }
   thud(): void { this.tone('sine', 130, 55, 0.16, 0.35); }
   hurt(): void { this.tone('square', 420, 130, 0.28, 0.12); this.tone('triangle', 210, 80, 0.3, 0.5); }
   down(): void { [494, 440, 392, 294].forEach((hz, i) => this.tone('triangle', hz, i === 3 ? 230 : null, i === 3 ? 0.7 : 0.17, 0.24, i * 0.17)); }
