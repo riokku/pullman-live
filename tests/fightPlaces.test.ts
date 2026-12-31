@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HEROES, CANNONBALL, Fight, type Foe, type FightEvent, inWave, JUMP, NO_WISH, placeBlock, pushOffBlock, ROLY, type Site, SNAP, topUnder, WAVES, Wheel, WHEEL, type Wish } from '../src/invasion/fight';
+import { HEROES, CANNONBALL, Fight, type Foe, type FightEvent, inWave, JUMP, NO_WISH, placeBlock, pushOffBlock, ROLY, RUNAWAYS, type Site, SNAP, topUnder, WAVES, Wheel, WHEEL, type Wish } from '../src/invasion/fight';
 import { furnish, PLACES, spotIn } from '../src/invasion/places';
 import { seededRandom } from '../src/random';
 
@@ -38,7 +38,7 @@ describe('things to climb', () => {
   });
 
   it('can all be reached by a jump, a step at a time', () => {
-    for (const kind of ['hay', 'crates', 'wagon'] as const) {
+    for (const kind of ['hay', 'crates', 'wagon', 'stall'] as const) {
       const tops = placeBlock(kind, 0, 0, 0, 0).map((b) => b.top), highest = JUMP.speed ** 2 / (2 * JUMP.gravity);
       tops.forEach((top, i) => expect(top - (tops[i - 1] ?? 0)).toBeLessThan(highest - 0.3));
     }
@@ -187,6 +187,65 @@ describe('a Roly on a hill', () => {
   });
 });
 
+describe('a stall', () => {
+  it('bounces you high enough to come down as a cannonball', () => {
+    const fight = newFight({ blocks: placeBlock('stall', 0, 103.4, 50, 0) });
+    let highest = 0;
+    const events = run(fight, 2.6, (f) => { highest = Math.max(highest, f.hero.y); return { moveX: 1, jump: f.time < 0.05 }; });
+    expect(kinds(events)).toContain('bounced');
+    expect(highest).toBeGreaterThan(3.5);
+    expect(events).toContainEqual(expect.objectContaining({ kind: 'touchdown', hard: true }));
+  });
+});
+
+describe('something coming right through', () => {
+  /** In the second wave, with the horn about to go. */
+  const about = (runaway: 'wagon' | 'combine', more: Site = {}) => {
+    const fight = newFight({ runaway, waves: [WAVES[0], WAVES[0]], ...more });
+    fight.wave = 1; (fight as unknown as { rest: number }).rest = 0; fight.runaway!.next = 0.05;
+    return fight;
+  };
+
+  it('warns first, then bowls over everyone in its way, you too', () => {
+    const fight = about('wagon'), foe = put(fight, 5, 0), aside = put(fight, 5, 5);
+    const first = run(fight, RUNAWAYS.wagon.warns);
+    expect(kinds(first)).toContain('runaway-coming');
+    expect(kinds(first)).not.toContain('hurt');
+    const then = run(fight, 5);
+    expect(kinds(then)).toEqual(expect.arrayContaining(['runaway', 'hurt']));
+    expect(kinds(then).filter((k) => k === 'hurt')).toHaveLength(1);
+    expect(foe.hearts).toBeLessThanOrEqual(0);
+    expect(aside.hearts).toBe(ROLY.hearts);
+    expect(fight.runaway!.state).toBe('waiting');
+  });
+
+  it.each(['wagon', 'combine'] as const)('can be walked clear of in time (%s)', (kind) => {
+    for (const hero of ['cook', 'farmer'] as const) {
+      const fight = new Fight(STREET, () => null, seededRandom(7), undefined, hero, { runaway: kind });
+      fight.wave = 1; (fight as unknown as { rest: number }).rest = 0; fight.runaway!.next = 0.05;
+      // (Half a second to notice.)
+      const events = run(fight, 12, (f) => ({ moveZ: f.time > 0.6 && f.runaway!.state !== 'waiting' ? 1 : 0 }));
+      expect(kinds(events)).toContain('runaway');
+      expect(kinds(events)).not.toContain('hurt');
+    }
+  });
+
+  it('bursts hay, but keeps clear of what it can’t go through', () => {
+    const hay = about('combine', { blocks: placeBlock('hay', 0, 108, 50, 0) });
+    run(hay, 9);
+    expect(hay.runaway!.met.size).toBeGreaterThan(0);
+    const crates = about('combine', { blocks: placeBlock('crates', 0, 108, 50, 0) });
+    run(crates, 0.2);
+    expect(Math.abs(crates.runaway!.from.z - 50)).toBeGreaterThan(RUNAWAYS.combine.wide);
+  });
+
+  it('never comes in the first wave', () => {
+    const fight = newFight({ runaway: 'wagon' });
+    (fight as unknown as { rest: number }).rest = 0;
+    expect(kinds(run(fight, 40))).not.toContain('runaway-coming');
+  });
+});
+
 describe('a cheese wheel', () => {
   it('is sent off by a bonk, bowls them over, breaks at the end, and comes back', () => {
     const wheel = new Wheel({ x: 101.5, z: 50 }, 0), fight = newFight({ wheels: [wheel] }), foes = [put(fight, 6, 0.2), put(fight, 10, -0.3)];
@@ -228,7 +287,7 @@ describe.each(Object.values(PLACES))('$name', (place) => {
   });
 
   it.each(['cook', 'farmer'] as const)('can be won, with nobody ever stuck in anything (%s)', (hero) => {
-    const site = furnish(place), a = place.arena, fight = new Fight(a, () => null, seededRandom(4), undefined, hero, { ...site, waves: place.waves, ground: (x, z) => 0.15 * ((x - a.x) * a.alongX + (z - a.z) * a.alongZ) });
+    const site = furnish(place), a = place.arena, fight = new Fight(a, () => null, seededRandom(4), undefined, hero, { ...site, waves: place.waves, runaway: place.runaway, ground: (x, z) => 0.15 * ((x - a.x) * a.alongX + (z - a.z) * a.alongZ) });
     let stuck = 0;
     for (let t = 0; t < 300 && !fight.won; t += DT) {
       const h = fight.hero, foe = fight.foes.filter((f) => f.act !== 'arrive').sort((p, q) => Math.hypot(p.x - h.x, p.z - h.z) - Math.hypot(q.x - h.x, q.z - h.z))[0], to = fight.gifts[0] ?? foe;

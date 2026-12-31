@@ -1,14 +1,16 @@
 import type { Push } from '../drive/obstacles';
-import { type Block, LEDGE, pushOffBlock, topUnder } from './blocks';
+import { AWNING, type Block, LEDGE, pushOffBlock, topUnder } from './blocks';
 import { CLIMB, DRIFT, type Foe, FOES, type FoeKind, lineUp, type Pea, PEA, PEA_HIGH, PRESSING, ROLY, SNAP, UPHILL, type Wave, WAVES } from './foes';
 import { BARGE, CHARGE, HEROES, type HeroKind, KITCHEN, LADDER, POWER, RIPPLE, type Swing, THUMP, WHEAT, WHIRL } from './heroes';
 import { LID, Lid } from './lid';
+import { RUN_UP, Runaway, type RunawayKind } from './runaway';
 import { Wheel, WHEEL } from './wheel';
 
 export * from './foes';
 export * from './blocks';
 export * from './heroes';
 export * from './wheel';
+export * from './runaway';
 
 /**
  * The fight's rules (see docs/combat-plan.md): the Cook against the harvest on one stretch of street.
@@ -87,6 +89,9 @@ export type FightEvent =
   | { kind: 'wheel'; x: number; z: number }
   | { kind: 'wheel-broke'; x: number; z: number }
   | { kind: 'shaken' }
+  | { kind: 'bounced'; x: number; z: number; hero: boolean }
+  | { kind: 'runaway-coming'; what: RunawayKind }
+  | { kind: 'runaway'; what: RunawayKind }
   | { kind: 'burst'; of: FoeKind; x: number; y: number; z: number; vx: number; vz: number; chain: number }
   | { kind: 'land'; x: number; z: number }
   | { kind: 'throw' }
@@ -128,7 +133,7 @@ export const NO_WISH: Wish = { moveX: 0, moveZ: 0, aim: null, attack: false, das
 /** The stretch of street: its middle, which way it runs (a unit vector), and how far it goes each way. */
 export interface Arena { x: number; z: number; alongX: number; alongZ: number; halfLength: number; halfWidth: number; /** Bales down the sides as well as the ends, in place of shop fronts. */ baled?: boolean; /** They come over the sides, too. */ open?: boolean }
 /** What makes one place different from another: its slopes, what stands about in it, and who comes. */
-export interface Site { /** How high the ground is. */ ground?: (x: number, z: number) => number; blocks?: Block[]; wheels?: Wheel[]; waves?: readonly Wave[] }
+export interface Site { /** How high the ground is. */ ground?: (x: number, z: number) => number; blocks?: Block[]; wheels?: Wheel[]; waves?: readonly Wave[]; runaway?: RunawayKind }
 /** On a slope: how much further someone's knocked and how much faster a Roly goes for each metre down per metre along, and the least and most that can come to. */
 export const SLOPE = { knock: 1.9, roll: 1.7, least: 0.68, most: 1.45 } as const;
 /** Keeps a circle out of walls, lamp posts and trees: null where it's clear. */
@@ -189,6 +194,7 @@ export class Fight {
   readonly blocks: Block[];
   readonly wheels: Wheel[];
   readonly waves: readonly Wave[];
+  readonly runaway: Runaway | null;
   /** From 0, or as many as there are once it's won. */
   wave = 0;
   won = false;
@@ -241,6 +247,7 @@ export class Fight {
     this.blocks = site.blocks ?? [];
     this.wheels = site.wheels ?? [];
     this.waves = site.waves ?? WAVES;
+    this.runaway = site.runaway ? new Runaway(site.runaway, random) : null;
     this.hero = { kind, x: arena.x, z: arena.z, vx: 0, vz: 0, heading: Math.atan2(arena.alongX, arena.alongZ), hearts: HEROES[kind].hearts, act: 'free', t: 0, swing: 0, dashes: DASH.charges, safe: 0, y: 0, vy: 0, landed: 9, floor: 0 };
     this.rest = 1.6;
   }
@@ -286,6 +293,7 @@ export class Fight {
     this.burstHay = this.burstHay.filter((b) => b.left > 0);
     this.stepBlocks(dt);
     this.stepWheels(dt);
+    this.stepRunaway(dt);
     this.foes = this.foes.filter((f) => f.hearts > -100);
     this.keepApart(dt);
     this.direct(dt);
@@ -387,18 +395,30 @@ export class Fight {
     const h = this.hero;
     h.landed += dt;
     h.floor = topUnder(this.blocks, h.x, h.z, h.y + LEDGE);
+    if (h.y <= h.floor && h.vy <= 0 && h.act !== 'dash' && h.act !== 'down' && this.springy(h.x, h.z, h.floor)) { this.bounce(); return; }
     if (this.standing) { this.peak = h.y; return; }
     if (h.act === 'dash') { h.vy = 0; return; }
     h.y += h.vy * dt;
     h.vy -= JUMP.gravity * dt;
     this.peak = Math.max(this.peak, h.y);
     if (h.vy > 0 || h.y > h.floor) return;
+    if (h.act !== 'down' && this.springy(h.x, h.z, h.floor)) { this.bounce(); return; }
     const hard = this.peak - h.floor >= CANNONBALL.from;
     h.y = this.peak = h.floor;
     h.vy = h.landed = 0;
     this.events.push({ kind: 'touchdown', x: h.x, z: h.z, hard });
     if (hard) this.cannonball();
     else if (h.kind === 'farmer') this.shove(h.x, h.z, THUMP.r, THUMP.shove);
+  }
+
+  private springy(x: number, z: number, floor: number): boolean { return floor > 0 && this.blocks.some((b) => b.kind === 'stall' && b.top === floor && !!pushOffBlock(b, x, z, 0.13)); }
+  /** Off an awning, and up again. */
+  private bounce(): void {
+    const h = this.hero;
+    h.y = this.peak = h.floor;
+    h.vy = AWNING.hero;
+    this.cleared = false;
+    this.events.push({ kind: 'bounced', x: h.x, z: h.z, hero: true });
   }
 
   /** Down on top of them from something high. */
@@ -775,6 +795,7 @@ export class Fight {
     this.lid.putBack();
     for (const b of this.blocks) b.gone = 0;
     for (const w of this.wheels) w.putBack();
+    this.runaway?.putBack();
     this.toCome = [];
     this.rest = BREATHER * 0.7;
     this.events.push({ kind: 'up' });
@@ -982,6 +1003,58 @@ export class Fight {
     }
   }
 
+  /** What comes right through: from the second wave on, now and then, at wherever you are when the horn goes. */
+  private stepRunaway(dt: number): void {
+    const r = this.runaway, h = this.hero;
+    if (!r) return;
+    if (r.state === 'waiting') {
+      if (this.wave > 0 && this.fighting && h.act !== 'down' && (r.next -= dt) <= 0) this.sendRunaway(r);
+      return;
+    }
+    const was = r.state, before = r.gone;
+    r.step(dt);
+    if (was === 'warning') { if (r.state === 'crossing') this.events.push({ kind: 'runaway', what: r.kind }); return; }
+    // Out through the bales at each end.
+    for (const at of [RUN_UP, r.length - RUN_UP]) if (before + r.is.long < at && r.gone + r.is.long >= at) {
+      const s = Math.sin(r.heading), c = Math.cos(r.heading), x = r.from.x + s * at, z = r.from.z + c * at;
+      for (let w = -r.is.wide; w <= r.is.wide + 0.01; w += r.is.wide) this.burstHay.push({ x: x + c * w, z: z - s * w, left: HAY.again + 1 });
+      this.events.push({ kind: 'street', on: 'hay', x, z, caught: 0 });
+    }
+    for (const b of this.blocks) if (b.kind === 'hay' && b.gone <= 0 && [-1, 0, 1].some((k) => r.touches(b.x + b.alongX * b.long * k, b.z + b.alongZ * b.long * k, b.wide * 0.7))) {
+      for (const o of this.blocks) if (o.pile === b.pile) o.gone = STACKED_AGAIN;
+      this.events.push({ kind: 'street', on: 'hay', x: b.x, z: b.z, caught: 0 });
+    }
+    for (const w of this.wheels) if (w.state === 'waiting' && r.touches(w.x, w.z, 0.5)) this.sendWheel(w, Math.sin(r.heading), Math.cos(r.heading), WHEEL.fastest);
+    /** Off to whichever side they're on, and along with it. */
+    const off = (x: number, z: number) => { const side = Math.sign(r.beside(x, z).aside) || 1, a = r.heading + side * 0.9; return { nx: Math.sin(a), nz: Math.cos(a), side }; };
+    for (const f of this.foes) {
+      if (r.met.has(f) || f.hearts <= 0 || f.act === 'arrive' || f.act === 'climb' || f.y > r.is.top || !r.touches(f.x, f.z, FOES[f.kind].r)) continue;
+      r.met.add(f);
+      const { nx, nz } = off(f.x, f.z);
+      this.blow(f, nx, nz, r.is.damage, r.is.knock, true);
+    }
+    // (A little forgiving at the edges.)
+    if (r.met.has(h) || !r.touches(h.x, h.z, HERO_R - 0.15)) return;
+    r.met.add(h);
+    if (h.y > r.is.top) { this.events.push({ kind: 'dodged', over: true }); return; }
+    const { side } = off(h.x, h.z), had = h.hearts;
+    this.hurt(h.x - Math.cos(r.heading) * side, h.z + Math.sin(r.heading) * side, h.y);
+    // Clear of its wheels, however steady you are.
+    if (h.hearts < had) { h.vx = Math.cos(r.heading) * side * 12; h.vz = -Math.sin(r.heading) * side * 12; if (h.act !== 'down') { h.act = 'hurt'; h.t = 0; } }
+  }
+
+  private sendRunaway(r: Runaway): void {
+    const a = this.arena, h = this.hero, widest = a.halfWidth - r.is.wide - 0.6, at = -(h.x - a.x) * a.alongZ + (h.z - a.z) * a.alongX;
+    // Clear of anything it can't go through (hay's no trouble).
+    const free = (w: number) => this.blocks.every((b) => b.kind === 'hay' || Math.abs(-(b.x - a.x) * a.alongZ + (b.z - a.z) * a.alongX - w) > r.is.wide + Math.abs(b.long * (b.alongX * -a.alongZ + b.alongZ * a.alongX)) + Math.abs(b.wide * (b.alongX * a.alongX + b.alongZ * a.alongZ)) + 0.15);
+    const lanes = Array.from({ length: 41 }, (_, i) => (i / 20 - 1) * widest).filter(free).sort((p, q) => Math.abs(p - at) - Math.abs(q - at));
+    if (!lanes.length) { r.putBack(); return; }
+    // A wagon only runs downhill; a combine comes from either end.
+    const way = r.kind === 'wagon' || this.random() < 0.5 ? 1 : -1, l = -way * (a.halfLength + RUN_UP), w = lanes[0];
+    r.warn({ x: a.x + l * a.alongX - w * a.alongZ, z: a.z + l * a.alongZ + w * a.alongX }, Math.atan2(way * a.alongX, way * a.alongZ), 2 * (a.halfLength + RUN_UP));
+    this.events.push({ kind: 'runaway-coming', what: r.kind });
+  }
+
   /** Which way is down, as far as it drops for each metre. */
   private down(x: number, z: number): { x: number; z: number } {
     const g = this.ground, d = 0.9;
@@ -1091,7 +1164,9 @@ export class Fight {
     if (on > 0 && f.y <= on) {
       if (f.hearts <= 0) { this.pop(f); return; }
       const off = this.blockAt(f.x, f.z, 0.1, 0);
-      f.y = on; f.vy = 4.5;
+      const spring = this.springy(f.x, f.z, on);
+      f.y = on; f.vy = spring ? AWNING.foe : 4.5;
+      if (spring) this.events.push({ kind: 'bounced', x: f.x, z: f.z, hero: false });
       if (off) { f.vx = off.nx * 4.5; f.vz = off.nz * 4.5; }
       this.events.push({ kind: 'land', x: f.x, z: f.z });
       return;

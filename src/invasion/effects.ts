@@ -30,7 +30,7 @@ const STAR_LIFE = 0.2, RING_LIFE = 0.42;
 const RING_SIDES = 48;
 /** The swoosh behind the ladle: how many moments it's drawn through, and how long it lingers (seconds). */
 const TRAIL = 72, LINGERS = 0.15;
-const LANE_STEPS = 16;
+const LANE_STEPS = 48;
 
 /** Everything that flies, flashes and swooshes in a fight. */
 export class FightEffects {
@@ -73,7 +73,7 @@ export class FightEffects {
       mesh.frustumCulled = mesh.visible = false;
       this.rings.push({ mesh, age: 9, x: 0, z: 0, size: 1, up: 0 });
     }
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 7; i++) {
       const shape = new THREE.BufferGeometry(), uv = new Float32Array((LANE_STEPS + 1) * 4);
       for (let k = 0; k <= LANE_STEPS; k++) uv.set([0, k / LANE_STEPS, 1, k / LANE_STEPS], k * 4);
       shape.setAttribute('position', new THREE.BufferAttribute(new Float32Array((LANE_STEPS + 1) * 6), 3));
@@ -121,7 +121,7 @@ export class FightEffects {
   }
 
   /** Marks where a Roly's about to roll, or a Snap to spit (`spread`: how much wider for each metre), filling up as it gets ready (`fill` 0 to 1). Call every frame; `null` takes it away. */
-  lane(owner: number, mark: { x: number; z: number; heading: number; length: number; fill: number; spread?: number } | null): void {
+  lane(owner: number, mark: { x: number; z: number; heading: number; length: number; fill: number; spread?: number; /** Half its width, where it isn't the usual. */ half?: number } | null): void {
     let lane = this.lanes.find((l) => l.owner === owner);
     if (!mark) { if (lane) { lane.owner = 0; lane.mesh.visible = false; } return; }
     lane ??= this.lanes.find((l) => !l.owner);
@@ -131,8 +131,8 @@ export class FightEffects {
     lane.mesh.material.uniforms.uFill.value = mark.fill;
     const p = lane.mesh.geometry.getAttribute('position'), dx = Math.sin(mark.heading), dz = Math.cos(mark.heading);
     for (let k = 0; k <= LANE_STEPS; k++) for (const side of [0, 1]) {
-      const d = (k / LANE_STEPS) * mark.length, half = mark.spread ? 0.3 + d * mark.spread : 0.62, w = side ? half : -half, x = mark.x + dx * d + dz * w, z = mark.z + dz * d - dx * w;
-      p.setXYZ(k * 2 + side, x, this.ground(x, z) + 0.05, z);
+      const d = (k / LANE_STEPS) * mark.length, half = mark.spread ? 0.3 + d * mark.spread : mark.half ?? 0.62, w = side ? half : -half, x = mark.x + dx * d + dz * w, z = mark.z + dz * d - dx * w;
+      p.setXYZ(k * 2 + side, x, this.ground(x, z) + (mark.half ? 0.14 : 0.05), z);
     }
     p.needsUpdate = true;
   }
@@ -255,7 +255,7 @@ function curve(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Ve
 /** A brushed strip of warning paint: pale to begin with, filling with orange from the Roly outwards. */
 function laneMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uFill: { value: 0 } },
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, side: THREE.DoubleSide, uniforms: { uFill: { value: 0 } },
     vertexShader: 'varying vec2 vUv;\nvoid main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `varying vec2 vUv;
 uniform float uFill;

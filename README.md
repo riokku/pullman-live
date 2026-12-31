@@ -69,6 +69,7 @@ as an app that opens without a connection.
   Choose where to fight: Main Street, steep Monroe Street on derby day, or the top of a wheat field. Enemies roll and fly further downhill; hay, crates and wagons can be climbed and jumped off on to a crowd; and giant cheese wheels bowl enemies over when you bonk them. Each place has four waves of its own (decision 0272).
   The Farmer is slower than the Cook but sturdier: six hearts to the Cook's five, and a hit in the middle of a swing doesn't stop them (decision 0273).
   Enemies use the place, too: on a slope, Rolys circle round uphill of you before they charge, and Snaps climb hay, crates and wagons to spit from up there. Knock something into what they're standing on and down they come (decision 0274).
+  Each place has something of its own: striped market stalls to bounce off on Main Street, a runaway hay wagon on Monroe Street, and a combine harvester crossing Harvest Hill. The last two sound a warning first, and bowl over enemies as well as you (decision 0276).
 - **Route lines:** the **Route lines** button at the start of the route buttons hides the coloured bus route lines (or press B). Buses and stops stay, and tapping a route's button still shows that one route's line. The map remembers the choice on that device.
 - **Screen readers:** the first control on the page skips to a list of every stop and its next buses.
 - **Install:** "Install app" in Chrome or Edge, or "Add to Home Screen" on a phone. After one
