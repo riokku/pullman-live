@@ -43,7 +43,9 @@ export const WHEAT = { lands: 0.42, end: 1, from: 1.2, speed: 11, reach: 12.5, w
 export const BARGE = { damage: 1, knock: 10, r: 0.75 } as const;
 export const THUMP = { r: 1.9, shove: 6 } as const;
 
-export const HEROES: Record<HeroKind, { swings: readonly Swing[]; run: number }> = {
-  cook: { swings: SWINGS, run: 6.6 },
-  farmer: { swings: FARMER_SWINGS, run: 6.1 },
+/** `steady`: a knock in the middle of a swing or a big move still costs a heart, but doesn't stop it. */
+export const HEROES: Record<HeroKind, { swings: readonly Swing[]; run: number; hearts: number; steady: boolean }> = {
+  cook: { swings: SWINGS, run: 6.6, hearts: 5, steady: false },
+  // Slower to get out of the way, so tougher.
+  farmer: { swings: FARMER_SWINGS, run: 6.1, hearts: 6, steady: true },
 };

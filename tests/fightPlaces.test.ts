@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { CANNONBALL, Fight, type Foe, type FightEvent, HEARTS, inWave, JUMP, NO_WISH, placeBlock, pushOffBlock, ROLY, type Site, SNAP, topUnder, WAVES, Wheel, WHEEL, type Wish } from '../src/invasion/fight';
+import { HEROES, CANNONBALL, Fight, type Foe, type FightEvent, inWave, JUMP, NO_WISH, placeBlock, pushOffBlock, ROLY, type Site, SNAP, topUnder, WAVES, Wheel, WHEEL, type Wish } from '../src/invasion/fight';
 import { furnish, PLACES, spotIn } from '../src/invasion/places';
 import { seededRandom } from '../src/random';
 
 const STREET = { x: 100, z: 50, alongX: 1, alongZ: 0, halfLength: 20, halfWidth: 9 };
+const HEARTS = HEROES.cook.hearts;
 const DT = 1 / 60;
 const newFight = (site: Site = {}, hero: 'cook' | 'farmer' = 'cook') => new Fight(STREET, () => null, seededRandom(7), undefined, hero, site);
 function run(fight: Fight, seconds: number, wish: Partial<Wish> | ((f: Fight) => Partial<Wish>) = {}): FightEvent[] {

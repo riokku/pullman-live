@@ -22,7 +22,6 @@ export const DASH = { time: 0.14, speed: 16.5, safe: 0.13, charges: 2, recharge:
 export const JUMP = { speed: 9.8, gravity: 30, clears: 0.55 } as const;
 /** Landing from this far up (metres, further than a jump from the street) bowls over everyone within `r`: jump off something. */
 export const CANNONBALL = { from: 1.95, r: 2.5, damage: 1, knock: 10 } as const;
-export const HEARTS = 5;
 /** How long after being hurt nothing else can hurt you. */
 const MERCY = 1.1;
 /** A press this long before it can be answered still counts. */
@@ -110,7 +109,7 @@ export type FightEvent =
   | { kind: 'splat-pea'; x: number; z: number }
   | { kind: 'dive'; foe: Foe }
   | { kind: 'bump'; foe: Foe }
-  | { kind: 'hurt' }
+  | { kind: 'hurt'; /** Carried straight on swinging. */ steady: boolean }
   | { kind: 'dodged'; over: boolean }
   | { kind: 'wave'; number: number }
   | { kind: 'cleared'; number: number }
@@ -240,7 +239,7 @@ export class Fight {
     this.blocks = site.blocks ?? [];
     this.wheels = site.wheels ?? [];
     this.waves = site.waves ?? WAVES;
-    this.hero = { kind, x: arena.x, z: arena.z, vx: 0, vz: 0, heading: Math.atan2(arena.alongX, arena.alongZ), hearts: HEARTS, act: 'free', t: 0, swing: 0, dashes: DASH.charges, safe: 0, y: 0, vy: 0, landed: 9, floor: 0 };
+    this.hero = { kind, x: arena.x, z: arena.z, vx: 0, vz: 0, heading: Math.atan2(arena.alongX, arena.alongZ), hearts: HEROES[kind].hearts, act: 'free', t: 0, swing: 0, dashes: DASH.charges, safe: 0, y: 0, vy: 0, landed: 9, floor: 0 };
     this.rest = 1.6;
   }
 
@@ -248,6 +247,7 @@ export class Fight {
   private get charges(): number { return this.had.has('espresso') ? ESPRESSO.charges : DASH.charges; }
   private get recharge(): number { return this.had.has('espresso') ? ESPRESSO.recharge : DASH.recharge; }
   private get runs(): number { return HEROES[this.hero.kind].run * (this.had.has('espresso') ? ESPRESSO.run : 1); }
+  get mostHearts(): number { return HEROES[this.hero.kind].hearts; }
   /** Feet on something. */
   private get standing(): boolean { return this.hero.y === this.hero.floor && this.hero.vy === 0; }
   get left(): number { return this.toCome.length + this.foes.length; }
@@ -751,12 +751,14 @@ export class Fight {
     }
     if (h.safe > 0) { if (h.act === 'dash') this.events.push({ kind: 'dodged', over: false }); return; }
     h.hearts--;
+    h.safe = MERCY;
+    const steady = HEROES[h.kind].steady && h.hearts > 0 && (h.act === 'swing' || h.act === 'special' || h.act === 'area');
+    this.events.push({ kind: 'hurt', steady });
+    if (steady) return;
     const dx = h.x - fromX, dz = h.z - fromZ, d = Math.hypot(dx, dz) || 1;
     h.vx = (dx / d) * 9; h.vz = (dz / d) * 9;
     h.heading = Math.atan2(-dx, -dz);
     h.t = 0;
-    h.safe = MERCY;
-    this.events.push({ kind: 'hurt' });
     if (h.hearts > 0) { h.act = 'hurt'; return; }
     h.act = 'down';
     this.events.push({ kind: 'down' });
@@ -765,7 +767,7 @@ export class Fight {
   /** A neighbour helps you up, and the wave starts again: there's no game over. */
   private getUp(): void {
     const h = this.hero;
-    h.act = 'free'; h.t = 0; h.hearts = HEARTS; h.safe = 1.5; h.dashes = this.charges;
+    h.act = 'free'; h.t = 0; h.hearts = this.mostHearts; h.safe = 1.5; h.dashes = this.charges;
     this.foes = this.peas = this.burstHay = [];
     this.puddle = this.ripple = this.whirl = this.kitchen = this.wheat = null;
     this.lid.putBack();
@@ -1141,7 +1143,7 @@ export class Fight {
     this.events.push({ kind: 'cleared', number: this.wave + 1 });
     this.wave++;
     if (this.wave >= this.waves.length) { this.won = true; this.events.push({ kind: 'won' }); return; }
-    this.hero.hearts = Math.min(HEARTS, this.hero.hearts + 1);
+    this.hero.hearts = Math.min(this.mostHearts, this.hero.hearts + 1);
     this.rest = BREATHER;
     this.offer();
   }
