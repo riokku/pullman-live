@@ -1,5 +1,9 @@
-/** Who comes over the bales (see docs/combat-plan.md). */
-export type FoeKind = 'roly' | 'snap' | 'drift';
+import { PALOUSE } from './boss';
+
+/** Who comes over the bales in the waves, and Old Palouse, the boss, who comes last (see docs/combat-plan.md). */
+export type CrowdKind = 'roly' | 'snap' | 'drift';
+export type FoeKind = CrowdKind | 'palouse';
+export const CROWD: readonly CrowdKind[] = ['roly', 'snap', 'drift'];
 
 /** Roly, a runaway lentil. `windup` is the warning before it rolls at you: it stops following you at `locks`. */
 export const ROLY = { hearts: 3, r: 0.55, walk: 2.5, windup: 0.85, locks: 0.55, from: 0, near: 6.5, roll: 11.5, rollFor: 0.85, dizzy: 0.95, bonked: 1.7 } as const;
@@ -15,9 +19,13 @@ export const UPHILL = { steep: 0.09, behind: 0.8, patience: 3.5, hurry: 1.35 } a
 export const PEA = { speed: 10, home: 19, reach: 13, r: 0.24, damage: 2 } as const;
 /** Drift, a thistle. It hangs `floats` metres up, out of the ladle's reach, then dives where you stood at `locks`, lands with a bump `bump` metres wide, and is stuck by the nose. */
 export const DRIFT = { hearts: 2, r: 0.5, walk: 2.6, windup: 0.7, locks: 0.45, from: 0, near: 6, floats: 2.2, dive: 0.36, bump: 1.2, stuck: 1.4 } as const;
-export const FOES = { roly: ROLY, snap: SNAP, drift: DRIFT } as const;
+export const FOES = { roly: ROLY, snap: SNAP, drift: DRIFT, palouse: PALOUSE } as const;
+/** How much further out than a Roly's its edge is (metres). */
+export const stout = (kind: FoeKind) => Math.max(0, FOES[kind].r - ROLY.r);
 
-export type FoeAct = 'arrive' | 'walk' | 'climb' | 'windup' | 'roll' | 'spit' | 'dive' | 'stuck' | 'dizzy' | 'stagger' | 'skid' | 'whirled' | 'flung';
+export type FoeAct = 'arrive' | 'walk' | 'climb' | 'windup' | 'roll' | 'spit' | 'dive' | 'stuck' | 'dizzy' | 'stagger' | 'skid' | 'whirled' | 'flung'
+  // Only Old Palouse's (see boss.ts).
+  | 'roar' | 'stomp' | 'flop' | 'sneeze' | 'beaten';
 export interface Foe {
   id: number; kind: FoeKind; x: number; z: number; y: number; vx: number; vz: number; vy: number;
   heading: number; hearts: number; act: FoeAct; t: number;
@@ -63,9 +71,9 @@ export const MOST_ON_PHONES = 9;
 export const inWave = (w: Wave) => w.roly + w.snap + w.drift;
 
 /** The order a wave comes in: new faces first, then all mixed up. */
-export function lineUp(wave: number, random: () => number, waves: readonly Wave[] = WAVES): FoeKind[] {
-  const w = waves[wave], before = waves.slice(0, wave), line: FoeKind[] = [], first: FoeKind[] = [];
-  for (const kind of Object.keys(FOES) as FoeKind[]) for (let i = 0; i < w[kind]; i++) (i === 0 && kind !== 'roly' && !before.some((b) => b[kind]) ? first : line).push(kind);
+export function lineUp(wave: number, random: () => number, waves: readonly Wave[] = WAVES): CrowdKind[] {
+  const w = waves[wave], before = waves.slice(0, wave), line: CrowdKind[] = [], first: CrowdKind[] = [];
+  for (const kind of CROWD) for (let i = 0; i < w[kind]; i++) (i === 0 && kind !== 'roly' && !before.some((b) => b[kind]) ? first : line).push(kind);
   for (let i = line.length - 1; i > 0; i--) { const k = Math.floor(random() * (i + 1)); [line[i], line[k]] = [line[k], line[i]]; }
   return [...first, ...line];
 }

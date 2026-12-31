@@ -35,7 +35,7 @@
 - **Roly**, a runaway lentil: rolls at you in crowds. Bat it into the others.
 - **Snap**, a pea pod: spits peas from far off. Knock them back.
 - **Drift**, a thistle: floats, then dives. Swat it as it drops.
-- **Old Palouse**, a wheat hill: the boss. Comes after the trial.
+- **Old Palouse**, a wheat hill: the boss. He stomps, belly flops and sneezes Rolys (decision 0277).
 
 ## The trial
 
@@ -61,8 +61,9 @@ It opens from its own private link, not the start screen, until Chris is happy w
 1. One hero, one enemy, one street: moving, dashing and hitting, until that alone is fun. **Chris plays it here.** Done; Chris likes it.
 2. The second hero, the other two enemies, chain reactions and power-ups. **Chris plays it here.** All in: the Cook's pot lid and soup, the neighbours' power-ups, the Farmer, Snap and Drift, and chain reactions with the street (decision 0266).
    Then, at Chris's asking: three places to fight, slopes, things to climb, cheese wheels and four tougher waves (decision 0272). **Chris plays it here.**
-3. Sound, effects, phone controls and speed, then decide together what comes next.
+3. Sound, effects, phone controls and speed, then decide together what comes next. Done.
+4. Three places to fight, tougher waves, a sturdier Farmer, enemies that use the place, something special in each, and the boss (decisions 0272 to 0277). In.
 
 ## Left for later
 
-The big finishes, the boss, driving between fights, unlocking townspeople, harder mode, campus and music.
+The big finishes, driving between fights, unlocking townspeople, harder mode, campus and music.

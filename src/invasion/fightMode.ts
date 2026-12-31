@@ -3,12 +3,13 @@ import type { MapControls } from 'three/addons/controls/MapControls.js';
 import { loadPeople } from '../peopleKit';
 import { seededRandom } from '../random';
 import { Backdrop } from './backdrop';
+import { BossPicture } from './bossPicture';
 import { type Bales, buildBales } from './bales';
 import { buildLid, SoupPicture } from './cookGear';
 import { type BitKind, FightEffects, type Ground } from './effects';
 import { Dusk } from './dusk';
 import { buildFestival, type Festival } from './festival';
-import { CANNONBALL, DRIFT, Fight, type FightEvent, type Foe, type FoeKind, FOES, CHARGE, type Hero, type HeroKind, HAY, HEROES, KITCHEN, MOST_ON_PHONES, PEA, POWER, RINGS, RIPPLE, RUNAWAYS, ROLL_LENGTH, ROLY, SNAP, type Thing, THUMP, topUnder, type Toss, type Walls, WHEAT, wheatHalf, WHIRL, type Wish } from './fight';
+import { type BossEvent, CANNONBALL, DRIFT, Fight, type FightEvent, type Foe, type CrowdKind, FLOP, type FoeKind, FOES, CHARGE, type Hero, type HeroKind, HAY, HEROES, KITCHEN, MOST_ON_PHONES, PEA, POWER, RINGS, RIPPLE, RUNAWAYS, ROLL_LENGTH, ROLY, SNAP, type Thing, THUMP, topUnder, type Toss, type Walls, WHEAT, wheatHalf, WHIRL, type Wish } from './fight';
 import { FightCamera, type Sight } from './fightCamera';
 import { countDown, FightControls } from './fightControls';
 import { FightSound } from './fightSound';
@@ -77,13 +78,18 @@ export class FightMode {
   private kind: HeroKind = 'cook';
   private readonly bodies = new Map<number, Body>();
   /** Foes waiting to be used again. */
-  private readonly spare: Record<FoeKind, Body[]> = { roly: [], snap: [], drift: [] };
+  private readonly spare: Record<CrowdKind, Body[]> = { roly: [], snap: [], drift: [] };
   private readonly peas: PeaPicture;
   private readonly marks: LandingMarks;
   private readonly ripple: RipplePicture;
   private readonly twister: WhirlPicture;
   private readonly kitchen: KitchenPicture;
   private readonly wheat: WheatPicture;
+  private readonly boss: BossPicture;
+  /** How much of Old Palouse is left, along the top. */
+  private readonly bossBar: HTMLElement;
+  /** Which of his steps was heard last. */
+  private bossSteps = 0;
   private readonly dusk: Dusk;
   /** Whether the spell was ready a moment ago. */
   private hadMagic = true;
@@ -97,6 +103,7 @@ export class FightMode {
   private stage: Stage;
   private readonly shadeShape = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   private readonly shadePaint: THREE.MeshBasicMaterial;
+  private readonly bossShade: THREE.Mesh;
   private readonly board: HTMLElement;
   private readonly words: HTMLElement;
   private readonly banner: HTMLElement;
@@ -132,19 +139,22 @@ export class FightMode {
     this.heroes = { cook: this.body('cook'), farmer: this.body('farmer') };
     this.towel = buildTowel();
     this.lid = buildLid(cast.get('cook')!);
+    this.bossShade = new THREE.Mesh(this.shadeShape, this.shadePaint);
+    this.bossShade.visible = false;
     this.lidShade = new THREE.Mesh(this.shadeShape, this.shadePaint);
     this.soup = new SoupPicture(place.ground);
     this.peas = new PeaPicture(place.ground, this.shadePaint);
-    this.marks = new LandingMarks(place.ground, 5, this.surface);
+    this.marks = new LandingMarks(place.ground, 6, this.surface);
     this.ripple = new RipplePicture(place.ground);
     this.twister = new WhirlPicture(place.ground, place.phone, this.random);
     this.kitchen = new KitchenPicture(this.surface, place.phone, this.random);
     this.wheat = new WheatPicture(place.ground, place.phone, this.random);
+    this.boss = new BossPicture(place.ground, place.phone, seededRandom(12));
     this.dusk = new Dusk(place.scene, this.backdrop.paints);
     this.neighbours = new Neighbours(place.ground, this.effects);
     this.daze = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.075), new THREE.MeshBasicMaterial({ color: '#ffd34d' }), 48);
     this.daze.frustumCulled = false;
-    this.group.add(this.backdrop.group, this.towel, this.lid, this.lidShade, this.soup.group, this.peas.group, this.marks.group, this.ripple.mesh, this.twister.group, this.kitchen.group, this.wheat.group, this.neighbours.group, this.daze, this.effects.group);
+    this.group.add(this.backdrop.group, this.towel, this.lid, this.lidShade, this.bossShade, this.soup.group, this.peas.group, this.marks.group, this.ripple.mesh, this.twister.group, this.kitchen.group, this.wheat.group, this.boss.group, this.neighbours.group, this.daze, this.effects.group);
     this.stage = this.build(this.picker.place);
     this.controls = new FightControls(place.canvas, () => this.active && !this.choosing);
     this.picker.onPick = (kind) => { this.sound.wake(); this.kind = kind; this.choosing = false; this.startView(); this.again(); };
@@ -179,7 +189,15 @@ export class FightMode {
     this.moves.className = 'fight-moves';
     this.moves.setAttribute('aria-hidden', 'true');
     this.moves.hidden = true;
-    document.body.append(this.board, this.moves, this.neighbours.had, this.neighbours.cards, this.words, this.warnings, this.banner, this.picker.element);
+    this.bossBar = document.createElement('div');
+    this.bossBar.className = 'fight-boss';
+    this.bossBar.hidden = true;
+    this.bossBar.setAttribute('role', 'meter');
+    this.bossBar.setAttribute('aria-label', 'Old Palouse');
+    this.bossBar.setAttribute('aria-valuemin', '0');
+    this.bossBar.setAttribute('aria-valuemax', '100');
+    this.bossBar.innerHTML = '<strong>Old Palouse</strong><div><i></i></div>';
+    document.body.append(this.bossBar, this.board, this.moves, this.neighbours.had, this.neighbours.cards, this.words, this.warnings, this.banner, this.picker.element);
   }
 
   private get arena(): Place['arena'] { return this.stage.place.arena; }
@@ -247,6 +265,7 @@ export class FightMode {
     // The spells are got ready now, so the first of each doesn't hold a frame up.
     this.place.renderer.compile(this.kitchen.group, camera, scene);
     this.place.renderer.compile(this.wheat.group, camera, scene);
+    this.place.renderer.compile(this.boss.group, camera, scene);
     document.body.classList.add('fighting');
     this.choose();
   }
@@ -325,7 +344,7 @@ export class FightMode {
 
   /** Everything put back as it was before anyone came over the bales. */
   private fresh(): void {
-    this.fight = new Fight(this.arena, (x, z, r) => this.place.walls(x, z, r) ?? this.poles(x, z, r), this.random, this.place.phone ? MOST_ON_PHONES : Infinity, this.kind, { ground: this.place.ground, waves: this.stage.place.waves, runaway: this.stage.place.runaway, ...furnish(this.stage.place) });
+    this.fight = new Fight(this.arena, (x, z, r) => this.place.walls(x, z, r) ?? this.poles(x, z, r), this.random, this.place.phone ? MOST_ON_PHONES : Infinity, this.kind, { ground: this.place.ground, waves: this.stage.place.waves, runaway: this.stage.place.runaway, boss: true, ...furnish(this.stage.place) });
     for (const id of [...this.bodies.keys()]) this.putAway(id);
     this.effects.clear();
     this.marks.clear();
@@ -341,6 +360,8 @@ export class FightMode {
     this.twister.update(null);
     this.kitchen.clear();
     this.wheat.clear();
+    this.boss.update(null, 0, 0);
+    this.bossBar.hidden = true;
     this.dusk.lift();
     this.hadMagic = true;
     this.peas.update([]);
@@ -368,7 +389,7 @@ export class FightMode {
     const { camera, controls, scene } = this.place;
     scene.remove(this.group);
     document.body.classList.remove('fighting');
-    this.board.hidden = this.controls.pad.hidden = this.moves.hidden = this.banner.hidden = true;
+    this.board.hidden = this.controls.pad.hidden = this.moves.hidden = this.banner.hidden = this.bossBar.hidden = true;
     this.words.replaceChildren();
     this.picker.close();
     this.choosing = false;
@@ -540,6 +561,7 @@ export class FightMode {
         const f = e.foe, y = ground(f.x, f.z) + f.y + 0.75, x = mix(h.x, f.x, 0.95), z = mix(h.z, f.z, 0.95);
         effects.star(x, y + 0.35, z, e.returned ? 1.9 : e.heavy ? 1.3 : 0.85);
         effects.spray(CHAFF[f.kind], f.x, y, f.z, e.heavy ? 14 : 7, e.heavy ? 5 : 3.6);
+        if (f.kind === 'palouse') { this.bossHit(f, e.heavy); break; }
         this.bodyOf(f).rig.flash.value = 0.9;
         if (f.tangled && f.act === 'stagger') { sound.tangle(); effects.spray('petal', f.x, y, f.z, 7, 3); }
         sound.bonk(e.heavy);
@@ -565,7 +587,11 @@ export class FightMode {
       case 'runaway-coming': sound.comingThrough(e.what === 'combine'); this.word(e.what === 'combine' ? 'Harvest coming through!' : 'Runaway wagon!', h.x, 3, h.z, 'big'); break;
       case 'runaway': sound.rumble(fight.runaway!.length / RUNAWAYS[e.what].speed); this.shake = Math.max(this.shake, 0.5); break;
       case 'street': this.streetJoinsIn(e.on, e.x, e.z, e.caught); break;
+      case 'boss-lands': case 'boss-stomps': case 'boss-flops': case 'boss-sneezes': case 'boss-winds': case 'boss-riled': case 'boss-beaten': this.bossDoes(e); break;
+      // (Round to face him: he's not to be missed.)
+      case 'boss': { const { to } = fight.boss!.foe!; this.view.behind(Math.atan2(to.x - h.x, to.z - h.z)); } sound.grumble(); this.say('Old Palouse!', this.place.phone ? 'Jump his rings and step out from under him.\nWhen he’s flat on his front, bonk him!' : 'That hill’s got up! Jump his rings, step out from under him,\nand when he’s flat on his front, bonk him!', 4.5); break;
       case 'burst': {
+        if (e.of === 'palouse') { this.bossBursts(e.x, e.z); break; }
         const y = ground(e.x, e.z) + e.y;
         effects.spray(e.of === 'roly' ? 'lentil' : CHAFF[e.of], e.x, y, e.z, this.place.phone ? 22 : 40, 6, e.vx * 0.5, e.vz * 0.5);
         if (e.of === 'roly') effects.spray('straw', e.x, y, e.z, 14, 5.5);
@@ -621,9 +647,9 @@ export class FightMode {
         this.board.classList.add('is-hurt');
         break;
       case 'down': sound.down(); this.say('Sat down!', 'A neighbour’s on the way to help you up', 2.6); break;
-      case 'up': for (const id of [...this.bodies.keys()]) this.putAway(id); this.effects.clear(); this.soup.clear(); this.say('Up you get!', 'Same again, and this time bonk them first', 2); break;
+      case 'up': if (fight.boss?.beaten) break; for (const id of [...this.bodies.keys()]) this.putAway(id); this.effects.clear(); this.soup.clear(); this.say('Up you get!', 'Same again, and this time bonk them first', 2); break;
       case 'wave': sound.wave(); this.say(`Wave ${e.number} of ${fight.waves.length}`, this.warning(e.number - 1), 2); break;
-      case 'cleared': this.slow = SLOW_FOR; this.still = STILL.last; if (e.number < fight.waves.length) sound.cleared(); break;
+      case 'cleared': this.slow = SLOW_FOR; this.still = STILL.last; if (e.number < fight.waves.length || fight.bossTime) sound.cleared(); if (fight.bossTime) this.say('What’s that rumbling?', 'All your hearts are back. You’ll need them!', 2.4); break;
       case 'offer':
         sound.offer();
         this.neighbours.offer(e.gifts);
@@ -643,12 +669,65 @@ export class FightMode {
     this.showBoard();
   }
 
+  /** A bonk on Old Palouse, on whichever side of him you are. */
+  private bossHit(f: Foe, heavy: boolean): void {
+    const { effects } = this, h = this.fight.hero, a = Math.atan2(h.x - f.x, h.z - f.z), out = FOES.palouse.r * 0.95, x = f.x + Math.sin(a) * out, z = f.z + Math.cos(a) * out, y = this.place.ground(x, z) + Math.max(1.1, h.y + 1.1), down = f.act === 'stuck';
+    this.boss.flash = heavy || down ? 1 : 0.6;
+    effects.star(x, y, z, heavy || down ? 1.7 : 1);
+    effects.spray('straw', x, y, z, heavy ? 18 : 9, heavy ? 6 : 4);
+    if (heavy) effects.spray('husk', x, y, z, 8, 5);
+    this.sound.bonk(heavy);
+    this.still = Math.max(this.still, heavy ? STILL.heavy * 0.7 : STILL.light);
+    this.shake = Math.max(this.shake, heavy ? 0.6 : 0.2);
+    if (down && heavy) this.word('Wallop!', x, 2.6, z, 'big'); else if (heavy) this.word(['Bonk!', 'Clonk!', 'Bop!'][Math.floor(this.random() * 3)], x, 2.8, z);
+  }
+
+  private bossDoes(e: BossEvent): void {
+    const { effects, sound } = this, { x, z, heading } = e.foe, y = this.place.ground(x, z), phone = this.place.phone;
+    switch (e.kind) {
+      case 'boss-lands': sound.slam(); this.shake = 1.4; effects.ring(x, z, 6); effects.dust(x, z, 2.6, 16, '#ead2a0'); effects.spray('straw', x, y + 0.4, z, phone ? 40 : 80, 8); this.word('BOOM!', x, 4, z, 'big'); break;
+      case 'boss-winds':
+        if (e.move === 'stomp') { sound.windup(); this.word('Jump!', x, 4, z); } else if (e.move === 'flop') { sound.heave(); this.word('Hup…', x, 4, z); } else { sound.gasp(); this.word('Ah… ah…', x, 4, z); }
+        break;
+      case 'boss-stomps': sound.slam(); this.shake = 1; effects.dust(x, z, 2, 14, '#ead2a0'); effects.spray('stone', x, y + 0.2, z, phone ? 12 : 24, 6); this.word('Stomp!', x, 3.9, z, 'big'); break;
+      case 'boss-flops': sound.slam(); sound.boing(); this.shake = 1.4; this.still = Math.max(this.still, STILL.heavy); effects.ring(x, z, FLOP.r + 0.6); effects.dust(x, z, 2.6, 16, '#ead2a0'); effects.spray('straw', x, y + 0.4, z, phone ? 40 : 80, 8); this.word('Now! Bonk him!', x, 3, z, 'big'); break;
+      case 'boss-sneezes': { const nx = Math.sin(heading), nz = Math.cos(heading); sound.sneeze(); this.shake = 0.7; effects.spray('husk', x + nx * 1.8, y + this.boss.up, z + nz * 1.8, phone ? 20 : 40, 6, nx * 8, nz * 8); effects.dust(x + nx * 2.4, z + nz * 2.4, 1.6, 12, '#f0d79a'); this.word('CHOO!', x, 4, z, 'big'); break; }
+      case 'boss-riled': sound.grumble(); this.still = Math.max(this.still, STILL.last); this.shake = 1; effects.spray('straw', x, y + 2.4, z, phone ? 30 : 60, 7); this.say(this.fight.boss!.temper > 1 ? 'He’s furious!' : 'He’s cross now!', this.fight.boss!.temper > 1 ? 'Three stomps in a row' : 'Two stomps in a row', 1.9); break;
+      case 'boss-beaten': sound.whirlBurst(); this.slow = SLOW_FOR * 1.6; this.still = STILL.last * 1.5; this.shake = 1; effects.star(x, y + 2, z, 3); this.word('Oh… bother.', x, 4, z, 'big'); break;
+    }
+  }
+
+  /** The end of him: a great golden heap of harvest. */
+  private bossBursts(x: number, z: number): void {
+    const { effects, sound, place: { phone } } = this, y = this.place.ground(x, z) + 1;
+    for (const [bit, many] of [['straw', 110], ['husk', 50], ['lentil', 50], ['petal', 30]] as const) effects.spray(bit, x, y, z, phone ? many / 2 : many, 9.5);
+    effects.dust(x, z, 3, 16, '#f0d79a'); effects.ring(x, z, 7); effects.ring(x, z, 4); effects.star(x, y + 0.6, z, 3.4);
+    sound.hay(); sound.burst(6);
+    this.shake = 1.4;
+    this.word('FWOOMP!', x, 3, z, 'big');
+  }
+
+  /** Old Palouse himself, where he's about to land, his footsteps, and how much of him's left. */
+  private drawBoss(dt: number): void {
+    const { boss } = this.fight, f = boss?.foe, bar = this.bossBar;
+    this.boss.update(boss, this.time, dt);
+    const landing = !!f && ((f.act === 'windup' && boss!.move === 'flop') || f.act === 'flop');
+    this.marks.set(BOSS_MARK, landing ? { ...f.to, r: FLOP.r, fill: (f.act === 'flop' ? boss!.winds + f.t : f.t) / (boss!.winds + FLOP.air) } : null);
+    bar.hidden = !f || f.act === 'arrive' || this.fight.won;
+    if (!f || !boss) return;
+    const left = Math.round(boss.left * 100);
+    if (bar.getAttribute('aria-valuenow') !== String(left)) { bar.setAttribute('aria-valuenow', String(left)); bar.style.setProperty('--left', `${left}%`); }
+    const steps = Math.floor((f.rolled * 2.6) / Math.PI);
+    if (f.act === 'walk' && steps !== this.bossSteps && dt > 0) { this.sound.footfall(); { const side = steps % 2 ? 0.7 : -0.7; this.effects.dust(f.x + Math.cos(f.heading) * side, f.z - Math.sin(f.heading) * side, 0.9, 6, '#ead2a0'); } this.shake = Math.max(this.shake, 0.22); }
+    this.bossSteps = steps;
+  }
+
   /** What to watch for in a wave: whoever's new. */
   private warning(wave: number): string {
-    const { waves } = this.fight, now = waves[wave], before = waves.slice(0, wave), fresh = (kind: FoeKind) => now[kind] > 0 && !before.some((w) => w[kind] > 0);
+    const { waves } = this.fight, now = waves[wave], before = waves.slice(0, wave), fresh = (kind: CrowdKind) => now[kind] > 0 && !before.some((w) => w[kind] > 0);
     if (fresh('drift')) return 'Drifts dive at you. Step aside, then bonk!';
     if (fresh('snap')) return 'Snaps spit peas. Bat them back!';
-    return wave === 0 ? 'Here they come, over the bales!' : wave === waves.length - 1 ? 'The last of them, all at once!' : this.stage.place.kind === 'hill' ? 'Watch uphill: that’s where they charge from!' : 'Snaps climb. Knock what they’re stood on!';
+    return wave === 0 ? 'Here they come, over the bales!' : wave === waves.length - 1 ? 'Everyone at once!' : this.stage.place.kind === 'hill' ? 'Watch uphill: that’s where they charge from!' : 'Snaps climb. Knock what they’re stood on!';
   }
 
   /** A shop front, a post or a bale that someone's been sent into. */
@@ -700,7 +779,7 @@ export class FightMode {
   private bodyOf(f: Foe): Body {
     let body = this.bodies.get(f.id);
     if (!body) {
-      body = this.spare[f.kind].pop() ?? this.body(f.kind);
+      body = this.spare[f.kind as CrowdKind].pop() ?? this.body(f.kind);
       body.pose = {};
       body.rig.flash.value = 0;
       body.rig.group.visible = body.shade.visible = true;
@@ -716,7 +795,7 @@ export class FightMode {
     this.effects.lane(id, null);
     this.marks.set(id, null);
     this.bodies.delete(id);
-    this.spare[body.name as FoeKind].push(body);
+    this.spare[body.name as CrowdKind].push(body);
   }
 
   private moveHero(dt: number): void {
@@ -791,6 +870,7 @@ export class FightMode {
     this.stage.festival?.update(dt);
     this.stage.props.quiver(dt);
     this.drawRunaway(dt);
+    this.drawBoss(dt);
     if (dt > 0) for (const w of fight.wheels) if (w.state === 'rolling') effects.dust(w.x - Math.sin(w.heading) * 0.5, w.z - Math.cos(w.heading) * 0.5, 0.55, 2);
     this.peas.update(fight.peas);
     this.ripple.update(fight.ripple);
@@ -819,7 +899,11 @@ export class FightMode {
       for (let i = 0; i < 3 && stars < this.daze.instanceMatrix.count; i++) { const a = time * 5 + i * 2.09; this.daze.setMatrixAt(stars++, this.matrix.makeRotationY(time * 7).setPosition(x + Math.cos(a) * r, y + 0.05 * Math.sin(a * 2), z + Math.sin(a) * r)); }
     };
     if (h.act === 'down' && h.t > 0.3) circle(h.x, ground(h.x, h.z) + h.floor + 1.35, h.z, 0.36);
+    const big = fight.boss?.foe;
+    this.bossShade.visible = !!big && big.hearts > -100;
+    if (big) { this.shadow(this.bossShade, big.x, big.z, 4.4, big.y, 0.09); if (big.act === 'stuck' && big.t > 0.15) circle(big.x + Math.sin(big.heading) * 1.4, ground(big.x, big.z) + 2.3, big.z + Math.cos(big.heading) * 1.4, 0.7); }
     for (const f of fight.foes) {
+      if (f.kind === 'palouse') continue;
       here.add(f.id);
       const body = this.bodyOf(f), { pose: now, quick, turn } = foeLook(f, time, h.act === 'down'), y = ground(f.x, f.z), is = FOES[f.kind];
       body.pose = quick >= 200 || body.act === '' ? now : blend(body.pose, now, 1 - Math.exp(-dt * quick));
@@ -874,7 +958,7 @@ export class FightMode {
     this.lead.lerp(this.a.set(clamp(x * lean, -1.2, 1.2), 0, clamp(z * lean, -1.2, 1.2)), 1 - Math.exp(-dt * 2.2));
     // (It rises only a little with a jump, so you see how high you are.)
     this.look.lerp(this.a.set(h.x + this.lead.x, ground(h.x, h.z) + 1.25 + h.floor + (h.y - h.floor) * 0.25, h.z + this.lead.z), ease);
-    const tall = camera.aspect < 1, crowd = this.fight.won ? 0.6 : 1 + 0.15 * smooth(4, 11, n);
+    const tall = camera.aspect < 1, crowd = this.fight.won ? 0.6 : (1 + 0.15 * smooth(4, 11, n)) * (this.fight.boss?.foe ? 1.22 : 1);
     this.zoom = mix(this.zoom, crowd, 1 - Math.exp(-dt * 2));
     camera.fov = tall ? VIEW.angleOnPhones : VIEW.angle;
     camera.updateProjectionMatrix();
@@ -898,7 +982,7 @@ export class FightMode {
       hearts.setAttribute('aria-label', `${hero.hearts} of ${mostHearts} hearts`);
       hearts.innerHTML = Array.from({ length: mostHearts }, (_, i) => `<svg viewBox="0 0 24 22" class="${i < hero.hearts ? '' : 'is-gone'}"><path d="M12 20.500C5 15.500 1.800 11.800 1.900 7.300 2 3.600 4.600 1.500 7.300 1.600c2.100.1 3.800 1.300 4.700 3.200 1-1.900 2.700-3.200 4.800-3.200 2.800 0 5.300 2.200 5.300 5.800 0 4.500-3.300 8.200-10.100 13.100z"/><path class="shine" d="M5.200 7.500c0-1.700.9-2.900 2.200-3.100"/></svg>`).join('');
     }
-    const line = won ? 'All clear!' : `Wave ${wave + 1} of ${this.fight.waves.length}${this.fight.fighting && left ? ` · ${left} to go` : ''}`;
+    const line = won ? 'All clear!' : this.fight.bossTime ? 'The last one!' : `Wave ${wave + 1} of ${this.fight.waves.length}${this.fight.fighting && left ? ` · ${left} to go` : ''}`;
     if (count.textContent !== line) count.textContent = line;
     const mute = this.board.querySelector<HTMLButtonElement>('.fight-mute')!, says = this.sound.muted ? 'Turn sound on' : 'Turn sound off';
     if (mute.title !== says) { mute.title = says; mute.setAttribute('aria-label', says); mute.innerHTML = `<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.500h3l4-3.500v12l-4-3.500H3z" fill="currentColor"/>${this.sound.muted ? '<path d="m13 7.500 4.500 5m0-5-4.500 5"/>' : '<path d="M13 7.200q2 2.800 0 5.600M15.500 5q3.600 5 0 10"/>'}</svg>`; }
@@ -956,10 +1040,10 @@ export class FightMode {
 /** What's special about each place, for the first hint. */
 const HINTS: Record<PlaceKind, string> = { main: 'Bounce off the striped stalls', hill: 'Watch for the runaway wagon', field: 'Keep clear of the combine' };
 /** Whose mark on the ground is the runaway's (enemies count up from 1). */
-const RUNAWAY_MARK = -1;
+const RUNAWAY_MARK = -1, BOSS_MARK = -2;
 
 /** What comes off each when it's hit. */
-const CHAFF: Record<FoeKind, BitKind> = { roly: 'husk', snap: 'pea', drift: 'thistle' };
+const CHAFF: Record<FoeKind, BitKind> = { palouse: 'straw', roly: 'husk', snap: 'pea', drift: 'thistle' };
 
 const SLAM_PICTURE = '<svg viewBox="0 0 48 48"><path d="M6 35c5-9 9 3 14-3s7 5 12-1 7 3 10 4" fill="none" stroke="#ffe0a0" stroke-width="3.500" stroke-linecap="round"/><path d="M11 42c4-5 8 2 13-1s8 2 13 0" fill="none" stroke="#c98a3e" stroke-width="3" stroke-linecap="round"/><g transform="rotate(-32 24 18)"><rect x="22" y="14" width="4.500" height="24" rx="2" fill="#8a5a2c"/><rect x="11" y="5" width="26" height="14" rx="3" fill="#f2c14a"/><path d="M13 9.500h22M13 14h22" stroke="#d99a2b" stroke-width="1.800"/><path d="M18.500 5v14M29.500 5v14" stroke="#b3202f" stroke-width="2.400"/></g></svg>';
 const WHIRL_PICTURE = '<svg viewBox="0 0 48 48"><g fill="none" stroke-linecap="round"><path d="M8 11c8 5 24 5 32 0" stroke="#ffe08a" stroke-width="5.500"/><path d="M12 20c7 4 18 4 25-1" stroke="#f2c14a" stroke-width="5"/><path d="M17 28.500c5 3 12 3 17-.500" stroke="#e0a236" stroke-width="4.600"/><path d="M21 36c3 2 7 2 9 0" stroke="#c98a22" stroke-width="4.200"/><path d="M24 42.500h3" stroke="#a86c18" stroke-width="3.800"/><path d="m5 21 5 3m31 6-5 3M8 35l5-1" stroke="#fff0b8" stroke-width="2"/></g></svg>';
