@@ -94,17 +94,19 @@ import { artCircles, artSpots, buildPublicArt } from './publicArt';
 import { buildPicnicTablesAndFirePits, firePitsOf, picnicCircles, tableSpots } from './picnicTablesAndFirePits';
 import { buildHydrantsAndPostBoxes, clearOfStreetThings, HYDRANT_RADIUS, hydrantSpots, POST_BOX_RADIUS, postBoxSpots } from './hydrantsAndPostBoxes';
 import { TimeControl } from './timeControl';
+import { frostOn } from './frost';
 import { Seasons, seasonFor } from './seasons';
 import { DORMANT, FLOWERS, paintGrass } from './paintedGrass';
 import { GrassTufts } from './grassTufts';
 import { wildGround } from './wildGround';
 import { NO_SHAPE, WildFlowers, wildFlowerSpots } from './wildFlowers';
+import { StrawClumps, strawClumpSpots } from './strawClumps';
 import { PavedGround } from './pavedGround';
 import { hollowness, paintHills } from './paintedHills';
 import { SunShadows } from './sunShadows';
 import { buildStreetNames } from './streetNames';
 import { AmbientLife } from './ambient';
-import { loadPeople } from './peopleKit';
+import { loadPeople, wrapUp, wrapUpFor } from './peopleKit';
 import { clearSpaces, PARKED_LENGTH, PARKED_WIDTH, parkCars, ParkedCars, parkingSpaces } from './parkedCars';
 import { carFinish, loadTrafficLooks } from './trafficCars';
 import { Birds, DETAIL_TIME } from './details';
@@ -383,6 +385,8 @@ async function start(): Promise<void> {
   scene.add(townTiles.group);
   const seasons = new Seasons([...forest.kinds, water.brush, ...bushes.kinds], terrainMesh.material as THREE.MeshLambertMaterial, countryside.material as THREE.MeshLambertMaterial);
   seasons.apply(seasonFor(new Date()), false);
+  // (What people wear in the cold downloads along with everything else, if it's cold now; see where it's used.)
+  wrapUp(wrapUpFor(seasons.season, seasons.snow)).catch(() => {});
   seasons.watch(lamps.setSeason);
   // The countryside past the edge of the map painted as wheat fields, like the mapped ones (built after the first view).
   paintWheat(countryside.material as THREE.MeshLambertMaterial, 'countryside');
@@ -400,11 +404,18 @@ async function start(): Promise<void> {
   terrainMesh.geometry.setAttribute('aHollow', new THREE.BufferAttribute(
     hollowness(Array.from({ length: terrainHeights.count }, (_, i) => terrainHeights.getY(i)), terrain.cols, terrain.rows), 1));
   paintHills(terrainMesh.material as THREE.MeshLambertMaterial);
+  // Frost over the grass, the countryside and the roofs when it's freezing (the grass tufts share the ground's).
+  frostOn(terrainMesh.material as THREE.Material, 0.6);
+  frostOn(countryside.material as THREE.Material, 0.4);
   seasons.watch((season, snow) => setGrassFlowers(snow ? 0 : FLOWERS[season], DORMANT[season], season));
   const wildFlowers = new WildFlowers(wildFlowerSpots(wild, groundAt, QUALITY.parkPlants));
   // (Planted before the blocks are measured round them.)
   seasons.watch((season, snow) => wildFlowers.setSeason(season, snow));
   for (const { mesh, spots } of wildFlowers.kinds) townTiles.add(mesh, spots, () => NO_SHAPE);
+  // In winter, the dried bunchgrass still standing there, above the snow.
+  const straw = new StrawClumps(strawClumpSpots(wild, groundAt, QUALITY.parkPlants));
+  townTiles.add(straw.mesh, straw.spots, () => NO_SHAPE, QUALITY.smallThings);
+  seasons.watch((season, snow) => straw.setSeason(season, snow));
   // The trees' Blender models in place of the simple shapes, once they've downloaded.
   const treesShaped = treesComing.then((models) => {
     reshapeTrees(forest, models, QUALITY.foliage);
@@ -517,6 +528,7 @@ async function start(): Promise<void> {
     ...buildings.frontDoors.map((d) => ({ x: d.x + d.nx, z: d.z + d.nz, ...DOOR_POOL })),
   ], terrain, QUALITY.lampMap, groundAt), terrain);
   dayNight.addWindows(buildings.mesh.material as THREE.MeshLambertMaterial);
+  frostOn(buildings.mesh.material as THREE.Material, 0.48, true);
   // Pullman's real weather: grey skies, fog, and rain or snow falling where you're looking.
   const weather = new WeatherEffects(dayNight, isTouchDevice ? 3500 : 9000);
   scene.add(weather.points);
@@ -592,6 +604,7 @@ async function start(): Promise<void> {
     async () => {
       // The wheat fields, with their strips following the hillsides.
       const wheat = wheatFieldMesh(unpack(await ahead.get('wheat')), (watcher) => seasons.watch(watcher));
+      frostOn(wheat.material as THREE.Material, 0.4);
       wheat.receiveShadow = QUALITY.sunShadows;
       scene.add(wheat);
       groundBlocks.add(wheat);
@@ -700,6 +713,10 @@ async function start(): Promise<void> {
       ambient = new AmbientLife(map, terrain, isTouchDevice);
       ambient.lightScale = lightScale.value;
       scene.add(ambient.group);
+      // They put on coats, hats and mittens when it's cold.
+      seasons.watch((season, snow) => {
+        wrapUp(wrapUpFor(season, snow)).catch((err: unknown) => console.error('The winter clothes could not load; people wear what they have', err)).finally(() => ambient?.changeClothes());
+      });
       // Then the car models in place of the simple boxes, once they've downloaded.
       const life = ambient;
       // Cars and people cross the bridges on their decks.
@@ -1353,7 +1370,7 @@ async function start(): Promise<void> {
 
   if (import.meta.env.DEV) {
     // Lets automated screenshots move the camera while developing.
-    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive, ornaments, water, smoke, grass, paved, townTiles, groundBlocks, forest, houseTrim, flowers, buses } });
+    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive, ornaments, water, smoke, grass, paved, townTiles, groundBlocks, forest, houseTrim, flowers, buses, get ambient() { return ambient; } } });
   }
   // Buses come and go: each one that joins the map catches the lamplight too.
   buses.onNewBus = (bus) => lampLight.shineOn(bus);

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { MapArea } from '../src/data';
 import { fieldColour } from '../src/seasons';
 import type { Terrain } from '../src/terrain';
-import { FALLOW, isCropField, paintWheat, ringArea, setWheatSeason, steepness, WHEAT_FALLOW, wheatFieldGeometry, wheatShaderCode } from '../src/wheatFields';
+import { BARE_IN_WINTER, FALLOW, fallowFrom, isCropField, paintWheat, ringArea, setWheatSeason, steepness, WHEAT_FALLOW, WHEAT_SHOOTS, WHEAT_SNOW, wheatFieldGeometry, wheatShaderCode } from '../src/wheatFields';
 
 type Shader = Parameters<THREE.Material['onBeforeCompile']>[0];
 
@@ -92,6 +92,20 @@ describe('the seasons', () => {
     setWheatSeason('winter', true);
     expect(WHEAT_FALLOW.value).toBe(0);
     setWheatSeason('summer', false);
+  });
+
+  it('has the winter wheat up in winter only, in some of the tilled fields but not all', () => {
+    setWheatSeason('winter', false);
+    expect([WHEAT_SHOOTS.value, WHEAT_SNOW.value]).toEqual([1, 0]);
+    setWheatSeason('winter', true);
+    expect([WHEAT_SHOOTS.value, WHEAT_SNOW.value]).toEqual([1, 1]);
+    setWheatSeason('summer', false);
+    expect([WHEAT_SHOOTS.value, WHEAT_SNOW.value]).toEqual([0, 0]);
+    const turns = Array.from({ length: 1000 }, (_, seed) => fallowFrom(seed));
+    const sown = turns.filter((t) => t >= BARE_IN_WINTER && t <= FALLOW.winter).length, bare = turns.filter((t) => t < BARE_IN_WINTER).length;
+    expect(sown).toBeGreaterThan(300);
+    expect(bare).toBeGreaterThan(80);
+    expect(1000 - sown - bare).toBeGreaterThan(300);
   });
 
   it('colours the fields like the countryside: green, gold, stubble, grey-brown, white under snow', () => {

@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import type { DayNight } from './dayNight';
+import { FROST, frostFor } from './frost';
 import { seededRandom } from './random';
 import { fetchWeather, type Weather } from './weather';
 import { WATER_LIGHT } from './waterLight';
 
 /** What the map shows: the real weather, or a preview picked in the time panel. */
-export type WeatherChoice = 'live' | 'clear' | 'cloudy' | 'rain' | 'snow' | 'fog';
+export type WeatherChoice = 'live' | 'clear' | 'cloudy' | 'rain' | 'snow' | 'fog' | 'frost';
 
 export const WEATHER_CHOICES: { choice: WeatherChoice; label: string }[] = [
   { choice: 'live', label: 'Real' },
@@ -14,17 +15,19 @@ export const WEATHER_CHOICES: { choice: WeatherChoice; label: string }[] = [
   { choice: 'rain', label: 'Rain' },
   { choice: 'snow', label: 'Snow' },
   { choice: 'fog', label: 'Fog' },
+  { choice: 'frost', label: 'Frost' },
 ];
 
-type Look = Pick<Weather, 'cloudCover' | 'precipitation' | 'intensity' | 'fog' | 'windKmh' | 'windFromDeg'>;
+type Look = Pick<Weather, 'cloudCover' | 'precipitation' | 'intensity' | 'fog' | 'windKmh' | 'windFromDeg' | 'temperatureC'>;
 
 /** The previews blow from the south-west, Pullman's usual wind. */
 const PREVIEWS: Record<Exclude<WeatherChoice, 'live'>, Look> = {
-  clear: { cloudCover: 0, precipitation: null, intensity: 0, fog: 0, windKmh: 8, windFromDeg: 225 },
-  cloudy: { cloudCover: 1, precipitation: null, intensity: 0, fog: 0, windKmh: 16, windFromDeg: 225 },
-  rain: { cloudCover: 1, precipitation: 'rain', intensity: 0.65, fog: 0.15, windKmh: 24, windFromDeg: 225 },
-  snow: { cloudCover: 0.9, precipitation: 'snow', intensity: 0.65, fog: 0.25, windKmh: 12, windFromDeg: 225 },
-  fog: { cloudCover: 0.6, precipitation: null, intensity: 0, fog: 0.85, windKmh: 2, windFromDeg: 225 },
+  clear: { cloudCover: 0, precipitation: null, intensity: 0, fog: 0, windKmh: 8, windFromDeg: 225, temperatureC: 15 },
+  cloudy: { cloudCover: 1, precipitation: null, intensity: 0, fog: 0, windKmh: 16, windFromDeg: 225, temperatureC: 10 },
+  rain: { cloudCover: 1, precipitation: 'rain', intensity: 0.65, fog: 0.15, windKmh: 24, windFromDeg: 225, temperatureC: 8 },
+  snow: { cloudCover: 0.9, precipitation: 'snow', intensity: 0.65, fog: 0.25, windKmh: 12, windFromDeg: 225, temperatureC: -3 },
+  fog: { cloudCover: 0.6, precipitation: null, intensity: 0, fog: 0.85, windKmh: 2, windFromDeg: 225, temperatureC: 5 },
+  frost: { cloudCover: 0.1, precipitation: null, intensity: 0, fog: 0.08, windKmh: 2, windFromDeg: 225, temperatureC: -7 },
 };
 
 /** How often to ask for new weather. The station reports about once an hour. */
@@ -144,6 +147,8 @@ export class WeatherEffects {
     const before = this.dayNight.cloudiness + this.dayNight.haze;
     this.dayNight.cloudiness += (look.cloudCover - this.dayNight.cloudiness) * ease;
     this.dayNight.haze += (look.fog - this.dayNight.haze) * ease;
+    FROST.value += (frostFor(look) - FROST.value) * ease;
+    if (FROST.value < 0.001) FROST.value = 0;
     if (Math.abs(this.dayNight.cloudiness + this.dayNight.haze - before) > 0.0005) this.dayNight.update();
     const u = this.uniforms;
     const wanted = look.precipitation ? look.intensity : 0;

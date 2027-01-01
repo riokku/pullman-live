@@ -1,7 +1,7 @@
 // The body, hair and clothes the townspeople share, so they look like one family.
 import { ball, bump, both, box, blend, clamp, cut, drum, ell, folds, grow, hex, limb, mirror, mix, Model, noise, plane, ring, shell, smooth, strand, su, turned } from './clay.mjs';
 
-const { sin, cos, abs, hypot, atan2, PI, max, min } = Math;
+const { sin, cos, abs, hypot, atan2, PI, max, min, sqrt } = Math;
 const L = (p) => [-p[0], p[1], p[2]];
 
 /** Where the joints are, for a build: `wide` shoulders and `belly`. */
@@ -13,7 +13,9 @@ const joints = (o) => {
   };
 };
 
-export function person(o) {
+/** `wear` (if given) changes what they have on before they're sculpted (see `winter.mjs`). `o.coat` is how thick a coat they have on over their shape (metres), and `o.quilted` stitches it in rows. `o.gloves` go over the cuffs, unless they're `o.mittens`, tucked in. */
+export function person(o, wear) {
+  if (wear) o = wear(o);
   const m = new Model(), J = joints(o), s = o.wide ?? 1, belly = o.belly ?? 0, skin = hex(o.skin), blush = blend(skin, hex('#d8553f'), 0.32), warm = blend(skin, hex('#b8482f'), 0.2);
   m.bone('root', null, [0, 0, 0]).bone('hips', 'root', [0, 0.72, 0], [0, 0.8, 0]).bone('spine', 'hips', [0, 0.86, 0], [0, 0.98, 0]).bone('chest', 'spine', [0, 1.02, 0], [0, 1.15, 0])
     .bone('neck', 'chest', [0, 1.2, -0.005], [0, 1.27, 0]).bone('head', 'neck', [0, 1.29, 0], [0, 1.6, 0]).bone('eyes', 'head', [0, 1.437, 0.15]).bone('brows', 'head', [0, 1.49, 0.15]).bone('jaw', 'head', [0, 1.36, 0.14])
@@ -75,23 +77,25 @@ export function person(o) {
   o.style?.(m, { head, face, o });
 
   /* top */
-  const chest = su(0.07, ell([0, 1.06, -0.004], [0.166 * s, 0.158, 0.122 * mix(1, s, 0.8)]), ell([0, 0.9, 0.006 + belly * 0.5], [0.146 * s + belly * 0.5, 0.15, 0.116 + belly]), ell([0, 0.795, 0.002 + belly * 0.3], [0.146 * mix(1, s, 0.8) + belly * 0.3, 0.085, 0.113 + belly * 0.7]), mirror(ell([0.115 * s, 1.135, -0.006], [0.085, 0.06, 0.082])));
+  const coat = o.coat ?? 0, chest = grow(su(0.07, ell([0, 1.06, -0.004], [0.166 * s, 0.158, 0.122 * mix(1, s, 0.8)]), ell([0, 0.9, 0.006 + belly * 0.5], [0.146 * s + belly * 0.5, 0.15, 0.116 + belly]), ell([0, 0.795, 0.002 + belly * 0.3], [0.146 * mix(1, s, 0.8) + belly * 0.3, 0.085, 0.113 + belly * 0.7]), mirror(ell([0.115 * s, 1.135, -0.006], [0.085, 0.06, 0.082]))), coat);
   const cuffAt = o.sleeve ?? 0.92, cuff = cuffAt > 1 ? J.elbow.map((v, i) => mix(v, J.wrist[i], cuffAt - 1)) : J.elbow.map((v, i) => mix(J.shoulder[i], v, cuffAt));
   const sleeve = cuffAt > 1 ? su(0.03, limb(J.shoulder, J.elbow, 0.07 * mix(1, s, 0.7), 0.058 * mix(1, s, 0.6)), limb(J.elbow, cuff, 0.058 * mix(1, s, 0.6), 0.05 * mix(1, s, 0.5))) : limb(J.shoulder, cuff, 0.07 * mix(1, s, 0.7), 0.06 * mix(1, s, 0.6));
   // Sleeves stop inside their cuffs, and short ones are wider there.
   const along = J[cuffAt > 1 ? 'wrist' : 'elbow'].map((v, i) => v - J[cuffAt > 1 ? 'elbow' : 'shoulder'][i]), far = hypot(...along), band = cuffAt > 1 ? 0.05 * mix(1, s, 0.6) : mix(0.07 * mix(1, s, 0.7), 0.06 * mix(1, s, 0.6), 0.9);
   const arm = cut(0.006, sleeve, plane(cuff.map((v, i) => v + (along[i] / far) * 0.006), along.map((v) => -v / far)));
   const crease = (x, y, z) => { const ax = abs(x), e = hypot(ax - J.elbow[0], y - J.elbow[1]), k = smooth(0.12, 0.02, e); return 0.0055 * k * sin((ax * 0.7 - y * 0.75) * 190) + 0.004 * smooth(0.9, 0.8, y) * smooth(0.25, 0.2, ax) * sin(y * 150 + x * 16 + z * 10); };
+  // A down coat is stitched across in rows that puff out between the seams.
+  const rows = (y) => abs(sin((y - 0.71) * 36)), quilted = (x, y, z) => (o.quilted ? 0.016 * (0.6 - sqrt(rows(y))) : 0) + folds(13, 0.01)(x, y, z);
   const neckHole = turned(drum([0, 1.23, 0.0], 0.066 * mix(1, s, 0.5), 0.05, 0.02), [0, 1.23, 0], [0.28, 0, 0]);
-  const top = cut(0.012, bump(su(0.045, chest, mirror(arm)), (x, y, z) => crease(x, y, z) + folds(13, 0.016)(x, y, z)), neckHole);
+  const top = cut(0.012, bump(su(0.045, chest, grow(mirror(arm), coat * 0.75)), (x, y, z) => (coat ? quilted(x, y, z) : crease(x, y, z) + folds(13, 0.016)(x, y, z))), neckHole);
   const topPaint = typeof o.top === 'function' ? o.top : hex(o.top);
   const armBones = ['chest', 'spine', 'hips', 'armL', 'armR', 'foreL', 'foreR'];
-  m.part(top, { lo: [-0.52, 0.68, -0.25], hi: [0.52, 1.27, 0.3], h: o.fine ? 0.0062 : 0.0085, keep: o.fine ? 0.7 : 0.42, bones: armBones, crisp: 5, body: chest, gloss: 0.06, tint: o.tint ? o.top : null, paint: (x, y, z, n) => (typeof topPaint === 'function' ? topPaint(x, y, z, n) : topPaint) });
+  m.part(top, { lo: [-0.52, 0.68, -0.25], hi: [0.52, 1.27, 0.3], h: o.fine ? 0.0062 : 0.0085, keep: o.fine ? 0.7 : 0.42, bones: armBones, crisp: 5, body: chest, gloss: 0.06, tint: o.tint ? o.top : null, paint: (x, y, z, n) => (typeof topPaint === 'function' ? topPaint(x, y, z, n) : o.quilted ? blend(topPaint, [0, 0, 0], 0.5 * smooth(0.3, 0.05, rows(y))) : topPaint) });
   const trim = o.trim ?? o.top, dir = [J.wrist[0] - J.elbow[0], J.wrist[1] - J.elbow[1], J.wrist[2] - J.elbow[2]], tilt = atan2(dir[0], -dir[1]);
   if (typeof trim === 'string') {
     const t = blend(hex(trim), [0, 0, 0], 0.1), rib = (x, y, z) => blend(t, [0, 0, 0], 0.16 * (0.5 + 0.5 * sin(atan2(z, abs(x) - cuff[0]) * 22)));
-    m.part(mirror(turned(ring(cuff, band, band, 0.013, 0.021), cuff, [0, 0, cuffAt > 1 ? tilt : atan2(J.elbow[0] - J.shoulder[0], J.shoulder[1] - J.elbow[1])])), { lo: [-0.52, cuff[1] - 0.09, -0.1], hi: [0.52, cuff[1] + 0.09, 0.13], h: 0.006, keep: 0.5, paint: rib, bones: ['armL', 'armR', 'foreL', 'foreR'], gloss: 0.05, tint: o.tint && !o.edged ? o.top : null });
-    if (!o.tucked) m.part(ring([0, 0.735, 0.002 + belly * 0.25], 0.152 * mix(1, s, 0.75) + belly * 0.35, 0.121 + belly * 0.7, 0.0175, 0.028), { lo: [-0.26, 0.69, -0.2], hi: [0.26, 0.78, 0.26], h: 0.0066, keep: 0.45, paint: (x, y, z) => blend(t, [0, 0, 0], 0.16 * (0.5 + 0.5 * sin(atan2(z, x) * 46))), bones: ['hips'], gloss: 0.05, tint: o.tint ? o.top : null });
+    m.part(mirror(turned(ring(cuff, band + coat * 0.6, band + coat * 0.6, 0.013, 0.021), cuff, [0, 0, cuffAt > 1 ? tilt : atan2(J.elbow[0] - J.shoulder[0], J.shoulder[1] - J.elbow[1])])), { lo: [-0.52, cuff[1] - 0.09, -0.1], hi: [0.52, cuff[1] + 0.09, 0.13], h: 0.006, keep: 0.5, paint: rib, bones: ['armL', 'armR', 'foreL', 'foreR'], gloss: 0.05, tint: o.tint && !o.edged ? o.top : null });
+    if (!o.tucked) m.part(ring([0, 0.735, 0.002 + belly * 0.25], 0.152 * mix(1, s, 0.75) + belly * 0.35 + coat * 0.8, 0.121 + belly * 0.7 + coat * 0.8, 0.0175, 0.028), { lo: [-0.26, 0.69, -0.2], hi: [0.26, 0.78, 0.26], h: 0.0066, keep: 0.45, paint: (x, y, z) => blend(t, [0, 0, 0], 0.16 * (0.5 + 0.5 * sin(atan2(z, x) * 46))), bones: ['hips'], gloss: 0.05, tint: o.tint ? o.top : null });
   }
 
   /* arms and fists, curled round whatever they hold */
@@ -105,7 +109,7 @@ export function person(o) {
   const hands = su(0.02, fore, fist()), openHands = su(0.02, fore, palm());
   const reach = cuffAt > 1 ? 0.2 : 0.12;
   const hand = (side, f, extra) => m.part(side > 0 ? f : (x, y, z) => f(-x, y, z), { lo: side > 0 ? [reach, 0.6, -0.1] : [-0.58, 0.6, -0.1], hi: side > 0 ? [0.58, cuffAt > 1 ? 1.02 : 1.2, 0.18] : [-reach, cuffAt > 1 ? 1.02 : 1.2, 0.18], h: 0.0058, keep: 0.5, bones: side > 0 ? ['foreL', 'handL', 'armL'] : ['foreR', 'handR', 'armR'], crisp: 7, gloss: 0.3, paint: (x, y, z) => blend(skin, warm, 0.6 * smooth(0.05, 0.0, abs(y - H[1] - 0.01)) * smooth(0.06, 0.09, z)), ...extra });
-  if (o.gloves) { hand(1, hands, {}); hand(-1, hands, {}); const g = hex(o.gloves), glove = su(0.02, grow(fist(), 0.005), limb(J.wrist.map((v, i) => mix(v, J.elbow[i], 0.28)), J.wrist, 0.05, 0.041)); for (const q of [1, -1]) hand(q, glove, { paint: (x, y, z) => blend(g, [0, 0, 0], 0.12 * noise(x * 60, y * 60, z * 60)), gloss: 0.12 }); }
+  if (o.gloves) { hand(1, hands, {}); hand(-1, hands, {}); const g = hex(o.gloves), glove = su(0.02, grow(fist(), 0.005), limb(J.wrist.map((v, i) => mix(v, J.elbow[i], o.mittens ? 0.1 : 0.28)), J.wrist, o.mittens ? 0.038 : 0.05, 0.041)); for (const q of [1, -1]) hand(q, glove, { paint: (x, y, z) => blend(g, [0, 0, 0], 0.12 * noise(x * 60, y * 60, z * 60)), gloss: 0.12 }); }
   else { hand(-1, (o.open ?? '').includes('R') ? openHands : hands); if (!o.mitt) hand(1, (o.open ?? '').includes('L') ? openHands : hands); }
   if (o.mitt) {
     hand(1, fore);
