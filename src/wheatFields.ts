@@ -193,7 +193,8 @@ vec3 wheatPaint(vec3 c, vec2 p, float h, float seed, vec2 way, float steep) {
   float lum = dot(c, vec3(0.299, 0.587, 0.114));
   // Some fields lie fallow: bare brown soil, as bright as the season (painted in fallowSoil, below).
   float turn = wheatHash(vec2(seed, 3.1));
-  float fallow = step(turn, uWheatFallow);
+  // (None under snow: a field whose number is exactly 0 stayed brown on a white hill.)
+  float fallow = step(turn, uWheatFallow) * (1.0 - uWheatSnow);
   float sown = step(${BARE_IN_WINTER.toFixed(2)}, turn) * step(turn, ${FALLOW.winter.toFixed(2)}) * uWheatShoots;
   c = mix(c, vec3(0.6, 0.47, 0.33) * (lum / 0.72), fallow);
   // Each field a little riper or greener than the next.

@@ -7,7 +7,7 @@ In winter every field was flat brown or grey, and under snow plain white. That's
 ## Decision
 
 - In winter a little over half the fields are tilled, up from just under half in fall. Most of those are sown: short green rows along the drill's furrows, thicker in some places than others, an even green from afar. About one field in seven is still bare soil. The rest stay stubble.
-- Under snow the fields are still white, but the wind leaves it thin on some crowns, where rows of stubble or green shoots show through.
+- Under snow the fields are still white, but the wind leaves it thin on some crowns, where rows of stubble or green shoots show through. (One made-up field north of town used to stay brown in the snow; now they all turn white.)
 - It's all in the fields' existing paint (decision 0063), so the countryside to the horizon gets it too and nothing extra is drawn.
 
 ## Consequences
