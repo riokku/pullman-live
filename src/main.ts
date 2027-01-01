@@ -93,14 +93,14 @@ import { bulbPlaces, buildMiniIslands, miniRoundabouts } from './turningCircles'
 import { artCircles, artSpots, buildPublicArt } from './publicArt';
 import { buildPicnicTablesAndFirePits, firePitsOf, picnicCircles, tableSpots } from './picnicTablesAndFirePits';
 import { buildHydrantsAndPostBoxes, clearOfStreetThings, HYDRANT_RADIUS, hydrantSpots, POST_BOX_RADIUS, postBoxSpots } from './hydrantsAndPostBoxes';
+import { duckWaters, herds } from './wildlife';
+import { Wildlife } from './wildlifePicture';
 import { TimeControl } from './timeControl';
 import { frostOn } from './frost';
 import { Seasons, seasonFor } from './seasons';
 import { DORMANT, FLOWERS, paintGrass } from './paintedGrass';
 import { GrassTufts } from './grassTufts';
 import { wildGround } from './wildGround';
-import { duckWaters, herds } from './wildlife';
-import { Wildlife } from './wildlifePicture';
 import { NO_SHAPE, WildFlowers, wildFlowerSpots } from './wildFlowers';
 import { StrawClumps, strawClumpSpots } from './strawClumps';
 import { PavedGround } from './pavedGround';
@@ -1123,9 +1123,9 @@ async function start(): Promise<void> {
   let allHere = false;
   const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, grass.mesh, ornaments.group, streetNames];
   const setFightScene = (on: boolean) => {
+    if (wildlife) wildlife.away = on;
     for (const layer of hiddenForFight()) if (layer) layer.visible = !on;
     showMapMarks(!on);
-    if (wildlife) wildlife.away = on;
     litterBins.visible = true;
     if (harvesting) harvesting.away = on;
     // A golden afternoon at harvest time, whatever it's like outside.
@@ -1350,6 +1350,7 @@ async function start(): Promise<void> {
     bushes.foliage.update(camera.position);
     if (!fight?.active) grass.update(camera.position);
     houseTrim.update(camera.position);
+    wildlife?.update(dt, camera.position, pullmanNow(dayNight.time).seconds / 3600, drive.threat);
     flowers.update();
     ornaments.update(camera.position, dt, drive.driving);
     places.update(camera);
@@ -1361,7 +1362,6 @@ async function start(): Promise<void> {
     DETAIL_TIME.value += dt;
     const viewDistance = camera.position.distanceTo(controls.target);
     const hour = pullmanNow(dayNight.time).seconds / 3600;
-    wildlife?.update(dt, camera.position, hour, drive.threat);
     smoke.update(dt, viewDistance, smokingShare(seasons.season, seasons.snow, hour), weather.look);
     // The street's cleared for a fight: no traffic, passers-by or birds.
     if (!fight?.active) {
@@ -1426,12 +1426,6 @@ async function start(): Promise<void> {
   startScreen.say('Adding the finishing touches…', 0.8);
   await nextFrame();
   await patience(arriving);
-  // The flower beds are planned once everything on the ground is in place and marked, and no grass grows before then either.
-  while (!paved.work(AT_ONCE)) await nextFrame();
-  while (!flowers.planned) { flowers.plan(AT_ONCE, roomForFlowers, paved, garages); await nextFrame(); }
-  furnishFrontYards();
-  lampLight.shineOn(scene);
-
   // Ducks on the river and the ponds, and deer on the open slopes.
   const waterSheet = water.group.getObjectByName('water') as THREE.Mesh, down = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
   const waterAt = (x: number, z: number) => {
@@ -1446,6 +1440,12 @@ async function start(): Promise<void> {
   scene.add(neighbours.group);
   lampLight.shineOn(neighbours.group);
   if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { wildlife });
+  // The flower beds are planned once everything on the ground is in place and marked, and no grass grows before then either.
+  while (!paved.work(AT_ONCE)) await nextFrame();
+  while (!flowers.planned) { flowers.plan(AT_ONCE, roomForFlowers, paved, garages); await nextFrame(); }
+  furnishFrontYards();
+  lampLight.shineOn(scene);
+
   // Combines in the wheat in summer, and bales in fall, clear of the trees, streets and buildings.
   const harvest = new Harvest(harvestFields(map), terrain, (x, z) => roomForFlowers(x, z) && !paved.covers(x, z), QUALITY.sunShadows);
   seasons.watch((season, snow) => harvest.setSeason(season, snow));
