@@ -98,6 +98,8 @@ as an app that opens without a connection.
   Outside **Bryan Hall** it's the clock: when it strikes three, jump each ring of sound that rolls out across the lawn. It bowls over enemies too (decision 0285).
   After the last wave comes Old Palouse, a walking wheat hill: jump the rings he stomps out, step out from under his belly flop, and bonk him while he's stuck (decision 0277).
 - **School buses:** on school days, yellow buses wait in the drop-off loops at Jefferson, Kamiak and Sunnyside elementary schools before the first bell and after the last, with their red lamps flashing, their stop signs out, children with school bags and a crossing guard. Add `?school=on` to the address to see them at any time.
+- **School buses on their rounds:** for an hour before the morning bell and an hour after the last, six yellow buses drive round the streets near those schools, stopping for children on the sidewalk with red lamps flashing and the stop sign out.
+  Traffic stops both ways, and so should you: drive past and you're told off, wait and the driver waves. Add `?school=driving` to the address to see them at any time. The routes and stops are made up (see `docs/decisions/0350-school-buses-on-the-road.md`).
 - **Route lines:** the **Route lines** button at the start of the route buttons hides the coloured bus route lines (or press B). Buses and stops stay, and tapping a route's button still shows that one route's line. The map remembers the choice on that device.
 - **Screen readers:** the first control on the page skips to a list of every stop and its next buses.
 - **Install:** "Install app" in Chrome or Edge, or "Add to Home Screen" on a phone. After one
@@ -584,6 +586,7 @@ src/            The map (runs in the browser)
   fireworks.ts    Fireworks: which shells are up when, and every spark of them
   crowd.ts        Townspeople at an event: standing, sitting, dancing and strolling
   schoolRun.ts, schoolRunPicture.ts  The yellow buses and children at the elementary schools
+  schoolRoutes.ts, schoolRoutesPicture.ts  The school buses driving round, and the children at their stops
   invasion/       Food fight (#invasion): rules, places, characters, moves, effects, sound
   style.css       How the menus, cards and popups look (ui/ holds their pictures, drawn by tools/menu-art/; see docs/decisions/0182-storybook-menus.md)
   icons.ts        The small painted icons: which symbol in the words each one stands in for

@@ -112,6 +112,8 @@ import { hollowness, paintHills } from './paintedHills';
 import { SunShadows } from './sunShadows';
 import { buildStreetNames } from './streetNames';
 import { AmbientLife } from './ambient';
+import { BUS } from './schoolRun';
+import { SchoolRounds } from './schoolRoutesPicture';
 import { SchoolRun } from './schoolRunPicture';
 import { loadPeople, wrapUp, wrapUpFor } from './peopleKit';
 import { apartmentSpots } from './apartmentLife';
@@ -612,6 +614,8 @@ async function start(): Promise<void> {
   let ambient: AmbientLife | null = null;
   /** The yellow buses at the elementary schools before and after school. */
   let schoolBuses: SchoolRun | null = null;
+  /** And out on their rounds, collecting the children and taking them home. */
+  let schoolRounds: SchoolRounds | null = null;
   /** The parking spaces' lines, once worked out: the parked cars stand between them. */
   let paintedSpaces: SpaceLine[] = [];
   let parkedCars: ParkedCars | null = null;
@@ -794,6 +798,11 @@ async function start(): Promise<void> {
       scene.add(school.group);
       school.peopleReady();
       drive.furniture?.add(school.solid, () => !!school.on);
+      const rounds = schoolRounds = new SchoolRounds(map.roads, groundAt);
+      scene.add(rounds.group);
+      ambient.schoolBuses = rounds.seen;
+      drive.schoolBuses = rounds;
+      if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { rounds, ambient });
       // They put on coats, hats and mittens when it's cold.
       seasons.watch((season, snow) => {
         wrapUp(wrapUpFor(season, snow)).catch((err: unknown) => console.error('The winter clothes could not load; people wear what they have', err)).finally(() => { ambient?.changeClothes(); sledding?.changeClothes(); });
@@ -1284,6 +1293,9 @@ async function start(): Promise<void> {
       bus.getWorldDirection(busFacing);
       for (const c of vehicleCircles(mx, mz, Math.atan2(busFacing.x, busFacing.z), 11, 2.6)) near.push({ ...c, mx, mz });
     }
+    for (const { x: mx, z: mz, heading } of schoolRounds?.seen ?? []) {
+      if (Math.hypot(mx - x, mz - z) < within) for (const c of vehicleCircles(mx, mz, heading, BUS.long, BUS.wide)) near.push({ ...c, mx, mz });
+    }
     for (const { x: mx, z: mz, heading } of harvesting?.spots ?? []) {
       if (Math.hypot(mx - x, mz - z) < within) for (const c of vehicleCircles(mx, mz, heading, 8, 3)) near.push({ ...c, mx, mz });
     }
@@ -1323,6 +1335,7 @@ async function start(): Promise<void> {
     if (wildlife) wildlife.away = on;
     for (const layer of hiddenForFight()) if (layer) layer.visible = !on;
     if (schoolBuses) schoolBuses.group.visible = !on;
+    if (schoolRounds) schoolRounds.group.visible = !on;
     showMapMarks(!on);
     if (duster) duster.away = on;
     if (sprinklers) sprinklers.away = on;
@@ -1589,6 +1602,7 @@ async function start(): Promise<void> {
     if (!fight?.active) {
       ambient?.update(dt, hour, controls.target, viewDistance, dayNight.night);
       schoolBuses?.update(dayNight.time, dt, controls.target);
+      schoolRounds?.update(dayNight.time, dt, controls.target, ambient);
       birds?.update(dt, controls.target, viewDistance, 1 - dayNight.night);
       holidays?.update(dayNight.time, dayNight.night, dt);
       gameDay.update(dayNight.time, dt, controls.target);
