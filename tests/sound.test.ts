@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { carOf, CARS, type CarKind } from '../src/drive/cars';
-import { engineNote, ENGINES, windLoudness } from '../src/drive/sound';
+import { engineNote, ENGINES, planeNote, windLoudness } from '../src/drive/sound';
 
 describe('drive engine sound', () => {
   it('hums quietly at a standstill and gets louder and higher as you speed up', () => {
@@ -86,5 +86,19 @@ describe('wind', () => {
     expect(windLoudness(27)).toBe(1);
     expect(windLoudness(40)).toBe(1);
     expect(windLoudness(-20)).toBe(windLoudness(20));
+  });
+});
+
+describe('the crop duster going over', () => {
+  it('is louder the nearer it is, and silent out of earshot', () => {
+    expect(planeNote(60, 0).volume).toBeGreaterThan(planeNote(250, 0).volume);
+    expect(planeNote(0, 0).volume).toBe(1);
+    expect(planeNote(5000, 0).volume).toBe(0);
+  });
+
+  it('drops in pitch as it passes, and never jumps wildly when you do', () => {
+    expect(planeNote(100, 38).pitch).toBeGreaterThan(planeNote(100, 0).pitch);
+    expect(planeNote(100, -38).pitch).toBeLessThan(planeNote(100, 0).pitch);
+    expect(planeNote(100, 9000).pitch).toBeLessThan(120);
   });
 });

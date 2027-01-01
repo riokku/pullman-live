@@ -8,8 +8,9 @@ import { graduationOn } from './graduation';
 import { halloweenOn } from './halloween';
 import { inThePark } from './lentilFest';
 import { marketOn } from './market';
+import { moveInOn } from './moveIn';
 
-export type EventId = 'game-day' | 'market' | 'fourth' | 'lentil' | 'halloween' | 'graduation';
+export type EventId = 'game-day' | 'market' | 'fourth' | 'lentil' | 'halloween' | 'graduation' | 'move-in';
 
 export interface TownEvent {
   id: EventId;
@@ -26,6 +27,7 @@ export const EVENTS: readonly TownEvent[] = [
   { id: 'graduation', name: 'WSU graduation', when: 'The second Saturday in May, 8 am to 5 pm', on: graduationOn, hour: 12 },
   { id: 'market', name: 'Farmers market', when: 'Wednesday afternoons, mid-May to mid-October', on: marketOn, hour: 17 },
   { id: 'fourth', name: 'The Fourth of July', when: 'July 4, 5 to 11 pm', on: fourthOn, hour: 20 },
+  { id: 'move-in', name: 'WSU move-in weekend', when: 'A weekend in mid-August, 8 am to 5 pm', on: moveInOn, hour: 11 },
   { id: 'lentil', name: 'The Lentil Festival', when: 'The third Saturday in August, noon to 10 pm', on: (date) => inThePark(date) === 'festival', hour: 15 },
   { id: 'halloween', name: 'Trick-or-treating', when: 'October 31, 5 to 9 pm. Pumpkins are out from October 15', on: (date) => halloweenOn(date).night, hour: 19 },
 ];
