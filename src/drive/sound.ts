@@ -553,6 +553,12 @@ export class DriveSound {
     this.notes([659, 880], 0.09);
   }
 
+  /** A quick chirp for a daring move, higher with each in a row. */
+  daring(chain: number): void {
+    const up = 2 ** (Math.min(chain - 1, 7) * 2 / 12);
+    this.notes([784 * up, 1175 * up], 0.06, 0, 0.16, 0.5);
+  }
+
   /** A happy run of notes and a "ding": paid. */
   dropOff(): void {
     this.notes([523, 659, 784, 1047], 0.08);
