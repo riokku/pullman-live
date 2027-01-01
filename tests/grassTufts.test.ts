@@ -12,7 +12,7 @@ function lawn(paved = new PavedGround(terrain), long = false) {
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: points }, () => [0, 1, 0]).flat(), 3));
   geometry.setAttribute('aHollow', new THREE.Float32BufferAttribute(new Float32Array(points).fill(0.5), 1));
   const ground = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial());
-  return new GrassTufts(terrain, ground, paved, () => long, { reach: 20, across: 8 });
+  return new GrassTufts(terrain, ground, paved, () => (long ? 1.9 : 1), { reach: 20, across: 8 });
 }
 
 /** Lets the grass finish filling round a point. */

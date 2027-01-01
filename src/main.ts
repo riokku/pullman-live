@@ -80,7 +80,8 @@ import { Tour } from './tour';
 import { buildStreetLights, DayNight } from './dayNight';
 import { DOOR_POOL, FLOOD_POOL, GLOBE_POOL, LampLight, paintLight, STREET_POOL } from './lampLight';
 import { inNewerNeighbourhood, type StreetAges } from './streetAges';
-import { buildStreetLightPoles, streetLightPlaces, trunksOf } from './streetLightPoles';
+import { buildStreetLightPoles, roomForPoles, streetLightPlaces, trunksOf } from './streetLightPoles';
+import { buildPowerLines, NO_WIRES, powerLines } from './powerLines';
 import { signalPoles, TrafficLights } from './trafficLights';
 import { buildGatesAndBollards, clearOfBarriers } from './gatesAndBollards';
 import { buildStopSigns, STOP_SIGN_RADIUS, stopSignSpots } from './stopSigns';
@@ -94,6 +95,8 @@ import { TimeControl } from './timeControl';
 import { Seasons, seasonFor } from './seasons';
 import { DORMANT, FLOWERS, paintGrass } from './paintedGrass';
 import { GrassTufts } from './grassTufts';
+import { wildGround } from './wildGround';
+import { NO_SHAPE, WildFlowers, wildFlowerSpots } from './wildFlowers';
 import { PavedGround } from './pavedGround';
 import { hollowness, paintHills } from './paintedHills';
 import { SunShadows } from './sunShadows';
@@ -128,6 +131,7 @@ import { fillSurveyedTags } from './buildingSurvey';
 import { buildCampusGrounds, campusCircles, campusGlobes, campusTrees, campusWalks, plantCampus } from './campusGrounds';
 import { buildCampusPaving, onCampusPaving, pathsOffPaving } from './campusPaving';
 import { addSiteFixes, buildSiteFixes, bushesOffSpaces, campusPlaces, dropFalseTrees, lawnPaint, markEvergreens, plantedIslands, SITE_FIXES, siteIslands, treesOffNewRoofs, treesOntoIslands } from './siteFixes';
+import { addTracedFields } from './tracedFields';
 import { buildBedGrass, plantLotBeds } from './lotBeds';
 import { buildParks, clearOfParks, fixParks, levelPonds, parkCircles, parkFloodlights, PARKS, realPieces, trunkClearOfParks } from './parks';
 import { busRouteFrom, onBusRoute } from './drive/busRun';
@@ -205,6 +209,8 @@ async function start(): Promise<void> {
   fixParks(map);
   // The paved forecourts and lots round the shops that the map leaves out, traced by hand.
   addSiteFixes(map);
+  // The wheat fields it leaves out, traced from aerial photos.
+  addTracedFields(map);
   const sides = streetSides(map);
   // The round bulbs at the ends of the dead-end streets OpenStreetMap marks with a turning circle.
   const bulbs = bulbPlaces(map, sides);
@@ -383,13 +389,19 @@ async function start(): Promise<void> {
   seasons.watch(setMirroredBank);
   seasons.watch(setFountainSeason);
   // The grass painted with patches, brush strokes, clover and a few flowers (registered after the seasons, so their colours go on top).
-  const setGrassFlowers = paintGrass(terrainMesh.material as THREE.MeshLambertMaterial);
+  // On the open slopes, where nobody mows, it grows tall and wild.
+  const wild = wildGround(map, terrain);
+  const setGrassFlowers = paintGrass(terrainMesh.material as THREE.MeshLambertMaterial, wild);
   // The hills painted in light and shade, with pale crests and deep green hollows.
   const terrainHeights = terrainMesh.geometry.getAttribute('position');
   terrainMesh.geometry.setAttribute('aHollow', new THREE.BufferAttribute(
     hollowness(Array.from({ length: terrainHeights.count }, (_, i) => terrainHeights.getY(i)), terrain.cols, terrain.rows), 1));
   paintHills(terrainMesh.material as THREE.MeshLambertMaterial);
-  seasons.watch((season, snow) => setGrassFlowers(snow ? 0 : FLOWERS[season], DORMANT[season]));
+  seasons.watch((season, snow) => setGrassFlowers(snow ? 0 : FLOWERS[season], DORMANT[season], season));
+  const wildFlowers = new WildFlowers(wildFlowerSpots(wild, groundAt, QUALITY.parkPlants));
+  // (Planted before the blocks are measured round them.)
+  seasons.watch((season, snow) => wildFlowers.setSeason(season, snow));
+  for (const { mesh, spots } of wildFlowers.kinds) townTiles.add(mesh, spots, () => NO_SHAPE);
   // The trees' Blender models in place of the simple shapes, once they've downloaded.
   const treesShaped = treesComing.then((models) => {
     reshapeTrees(forest, models, QUALITY.foliage);
@@ -454,6 +466,14 @@ async function start(): Promise<void> {
   scene.add(lightPoles.group);
   // Drawn a block at a time too, the poles in a simpler shape far off.
   for (const { mesh, spots, far } of lightPoles.pieces) townTiles.add(mesh, spots, far);
+  // The wires along the older streets, from pole to pole and into the houses.
+  const room = roomForPoles(map, [...trunksOf(treeData.trees), ...streetTrees], buildings.frontDoors, tracedDriveways.flatMap(drivewayStretches), bulbs);
+  const power = buildPowerLines(powerLines(map, lightSpots, room, (x, z) => !inNewerNeighbourhood(streetAges, x, z) && !NO_WIRES.some((a) => x > a.west && x < a.east && z > a.north && z < a.south)), map.buildings, groundAt);
+  for (const { mesh, spots } of power.pieces) {
+    mesh.castShadow = mesh.receiveShadow = QUALITY.sunShadows;
+    townTiles.add(mesh, spots);
+  }
+  scene.add(power.wires);
   // The traffic lights at the signalled junctions: a pole and mast arm over each way in, the lights taking turns.
   const trafficLights = new TrafficLights(signalPoles(map).map((pole) => signalBehindCorner(pole, corners)), groundAt);
   trafficLights.group.children.forEach((mesh) => { mesh.castShadow &&= QUALITY.sunShadows; mesh.receiveShadow = QUALITY.sunShadows; });
@@ -526,7 +546,7 @@ async function start(): Promise<void> {
   seasons.watch((season, snow) => flowers.setSeason(season, snow));
   let garages: GarageDoor[] = [];
   // Tufts of grass on the lawns near the camera (after everything painted on the ground, which they share).
-  const grass = new GrassTufts(terrain, terrainMesh as THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>, paved, (x, z) => ground.groundAt(x, z) === 'wood', QUALITY.grass);
+  const grass = new GrassTufts(terrain, terrainMesh as THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>, paved, (x, z) => (ground.groundAt(x, z) === 'wood' ? 1.9 : 1 + 1.2 * wild.at(x, z)), QUALITY.grass);
   grass.mesh.receiveShadow = QUALITY.sunShadows;
   seasons.watch((_season, snow) => { grass.buried = snow; });
   scene.add(grass.mesh);
@@ -687,7 +707,7 @@ async function start(): Promise<void> {
         ...fromSurvey(treeData.trees).map(({ x, z }) => ({ x, z, r: 0.5 })),
         ...fromSurvey(bushData.bushes).map((b) => ({ x: b.x, z: b.z, r: b.radius * 0.8 })),
         ...streetTrees.map(({ x, z }) => ({ x, z, r: 0.5 })),
-        ...lightSpots.map(({ x, z }) => ({ x, z, r: 0.3 })),
+        ...[...lightSpots, ...power.plainPoles].map(({ x, z }) => ({ x, z, r: 0.3 })),
         ...(drive.places ?? []).map(({ x, z }) => ({ x, z, r: 2.5 })),
       ], siteIslands(), map.roads);
       const unbuilt = (x: number, z: number) => driveBuildings.tallestAt(x, z) === 0 && !drive.furniture?.push(x, z, PARKED_WIDTH / 2);
@@ -983,7 +1003,7 @@ async function start(): Promise<void> {
   drive.onNewPaint = (paint) => lampLight.shineOnPaint(paint);
   drive.furniture = new FurnitureIndex(furnitureCircles(lampSpots, benchSpots, hoopSpots));
   // The street-light poles are solid too (and the playgrounds' equipment, added once it's placed).
-  drive.furniture.add(poleCircles(lightSpots));
+  drive.furniture.add(poleCircles([...lightSpots, ...power.plainPoles.map((pole) => ({ x: pole.x, z: pole.z, pole }))]));
   drive.furniture.add(trafficLights.poles.map((p) => ({ x: p.x, z: p.z, r: 0.22 })));
   drive.furniture.add([...hydrants.map(({ x, z }) => ({ x, z, r: HYDRANT_RADIUS })), ...postBoxes.map(({ x, z }) => ({ x, z, r: POST_BOX_RADIUS }))]);
   drive.furniture.add(gates.circles);

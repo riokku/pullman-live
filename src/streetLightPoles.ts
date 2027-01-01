@@ -44,23 +44,18 @@ const CLEAR_OF_WALKS = 0.3;
 /** How far along the street a pole may move to find a clear spot (metres), nearest first. */
 const NUDGES = [0, 3, -3, 6, -6, 9, -9];
 
+/** Whether a pole can stand at (x, z) beside street number `own`, whose middle line is nearest at (cx, cz). */
+export type RoomForPole = (x: number, z: number, own: number, cx: number, cz: number) => boolean;
+
 /**
- * Where the street lights are: one every 38 m along the major streets and every 60 m along the
- * minor ones, on alternate sides, except where a street has lamps of its own (downtown Main).
- * Each light's pole goes just behind the curb, moved along a little where something's in the way;
- * where nothing nearby is clear, that light is left out. A pole keeps off the front walk from a
- * house to the street on its own side.
- *
- * @param trunks tree trunks (the lidar survey's and the street trees)
- * @param doors the houses' front doors, each with its walk running straight out to the street
- * @param driveways the stretches of the driveways traced from photos: no pole stands in one
- * @param bulbs the round ends of the dead-end streets: a pole stands clear of the asphalt, the curb and the sidewalk round it
+ * Where there's room for a pole: clear of every other street, the buildings, the trees, the houses'
+ * front walks and driveways, and the dead ends' round bulbs (see `streetLightPlaces` for what each is).
  */
-export function streetLightPlaces(
-  map: Pick<MapData, 'roads' | 'buildings'>, own?: OwnLamps, trunks: readonly { x: number; z: number }[] = [], doors: readonly FrontDoor[] = [],
+export function roomForPoles(
+  map: Pick<MapData, 'roads' | 'buildings'>, trunks: readonly { x: number; z: number }[] = [], doors: readonly FrontDoor[] = [],
   driveways: readonly { x0: number; z0: number; x1: number; z1: number; width: number }[] = [],
   bulbs: readonly Pick<Bulb, 'x' | 'z' | 'r' | 'sidewalk'>[] = [],
-): StreetLight[] {
+): RoomForPole {
   const others = stretchGrid(map.roads.map((r, owner) => ({
     p: r.p, half: r.w / 2 + (r.k === 'path' ? CLEARANCE.path : CURB_WIDTH + CLEARANCE.street), owner,
   })));
@@ -97,7 +92,7 @@ export function streetLightPlaces(
   });
   const ways = stretchGrid(driveways.map((d, owner) => ({ p: [d.x0, d.z0, d.x1, d.z1], half: d.width / 2 + CLEAR_OF_WALKS, owner })));
   const inBulb = (x: number, z: number): boolean => bulbs.some((b) => Math.hypot(x - b.x, z - b.z) < b.r + CURB_WIDTH + (b.sidewalk ? POLE_BEHIND_CURB : CLEARANCE.street));
-  const clear = (x: number, z: number, own: number, cx: number, cz: number): boolean => {
+  return (x, z, own, cx, cz) => {
     if (others.at(x, z).some((s) => s.owner !== own && distanceToSegment(x, z, s.x0, s.z0, s.x1, s.z1) < s.half)) return false;
     if (inBulb(x, z) || nearTrunk(x, z) || onWalk(x, z, cx, cz)) return false;
     if (ways.at(x, z).some((s) => distanceToSegment(x, z, s.x0, s.z0, s.x1, s.z1) < s.half)) return false;
@@ -109,6 +104,26 @@ export function streetLightPlaces(
     return true;
   };
 
+}
+
+/**
+ * Where the street lights are: one every 38 m along the major streets and every 60 m along the
+ * minor ones, on alternate sides, except where a street has lamps of its own (downtown Main).
+ * Each light's pole goes just behind the curb, moved along a little where something's in the way;
+ * where nothing nearby is clear, that light is left out. A pole keeps off the front walk from a
+ * house to the street on its own side.
+ *
+ * @param trunks tree trunks (the lidar survey's and the street trees)
+ * @param doors the houses' front doors, each with its walk running straight out to the street
+ * @param driveways the stretches of the driveways traced from photos: no pole stands in one
+ * @param bulbs the round ends of the dead-end streets: a pole stands clear of the asphalt, the curb and the sidewalk round it
+ */
+export function streetLightPlaces(
+  map: Pick<MapData, 'roads' | 'buildings'>, own?: OwnLamps, trunks: readonly { x: number; z: number }[] = [], doors: readonly FrontDoor[] = [],
+  driveways: readonly { x0: number; z0: number; x1: number; z1: number; width: number }[] = [],
+  bulbs: readonly Pick<Bulb, 'x' | 'z' | 'r' | 'sidewalk'>[] = [],
+): StreetLight[] {
+  const clear = roomForPoles(map, trunks, doors, driveways, bulbs);
   const lights: StreetLight[] = [];
   map.roads.forEach((road, index) => {
     if (road.k !== 'major' && road.k !== 'minor') return;
