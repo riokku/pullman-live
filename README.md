@@ -154,6 +154,7 @@ as an app that opens without a connection.
   When it snows, the evergreen bushes keep their green and wear a ragged cap of snow (see `docs/decisions/0194-snowy-bushes.md`).
   Snow also lies along the tops of curbs and low walls (see `docs/decisions/0195-snow-on-curbs.md`).
   In winter the grass goes dormant, a patchy mix of straw, olive and surviving green, and snowy ground lies in soft drifts with blue hollows, wind ripples and sparkles up close (see `docs/decisions/0134-winter-ground.md`).
+  When it's freezing in Pullman, frost whitens the grass, fields and roofs, and glitters up close; **Frost** in the time and weather panel previews it (`src/frost.ts`, decision 0301).
   In winter the streets are salted, paler with salt streaks and grit in the gutters; when it snows they are ploughed, with wet tyre tracks, slush between and snow banked along the edges, and the sidewalks are shovelled clear in stretches instead of one flat white (see `docs/decisions/0135-winter-streets.md`).
   Main Street's north sidewalk is lined with the young trees planted when downtown was rebuilt in 2024, each in a square iron grate, placed by hand where an aerial photo shows them (see `docs/decisions/0035-downtown-street-trees.md`).
   Downtown Main's sidewalks run from the curb to the shopfronts in pale concrete scored into squares, with a band of red brick along the curb and brick stripes across to the shops, as since the 2024 rebuild (see `docs/decisions/0037-downtown-sidewalks.md`).
