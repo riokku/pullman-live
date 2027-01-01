@@ -56,11 +56,11 @@ const PROPS_WITHIN = 260;
 const REFRESH_AFTER = 30;
 /** ...up to this many of each kind at once. */
 const MOST_SHOWN: Record<PropKind, number> = { fence: 2500, mailbox: 1200, bin: 1500, sign: 600, cone: 400, litterBin: 300 };
-/** Wheelie bins come in these colours: rubbish (grey), recycling (blue) and garden waste (green). */
 /** Small street things are drawn this much bigger than life, to be seen from the chase camera. */
 const BIGGER = 1.35;
 /** The street things drawn `BIGGER`. */
 const DRAWN_BIGGER = new Set<PropKind>(['mailbox', 'bin', 'cone']);
+/** Wheelie bins come in these colours: rubbish (grey), recycling (blue) and garden waste (green). */
 const BIN_COLOURS = ['#5a5e63', '#2f63a3', '#3f7d47'];
 
 /**
@@ -68,7 +68,7 @@ const BIN_COLOURS = ['#5a5e63', '#2f63a3', '#3f7d47'];
  * (fence panels, mailboxes, bins, street signs and cones) near the car, tips
  * trees over and sends street things flying when the car smashes through,
  * sways big trees it bumps, and quietly puts everything back once you've
- * driven well away. Street things only show while driving.
+ * driven well away. The map draws the same street things itself the rest of the time (`frontYards.ts`).
  */
 export class Scenery {
   readonly group = new THREE.Group();
@@ -310,18 +310,15 @@ export class Scenery {
   }
 
   private drawProps(): void {
-    const p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), colour = new THREE.Color(), shear = new THREE.Matrix4();
+    const one = new THREE.Vector3(1, 1, 1), colour = new THREE.Color();
     for (const [kind, list] of this.shown) {
       const mesh = this.meshes.get(kind)!;
       list.forEach((prop, i) => {
         if (prop.flight) mesh.setMatrixAt(i, this.m.compose(prop.flight.at, prop.flight.turn, one));
         else {
-          this.m.compose(p.set(prop.x, prop.y, prop.z), this.turn.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, prop.heading), one);
-          // A fence panel on a slope steps up with the ground along its length (+z), its posts still upright.
-          if (prop.slope) this.m.multiply(shear.makeShear(0, 0, 0, 0, 0, prop.slope));
-          mesh.setMatrixAt(i, this.m);
+          mesh.setMatrixAt(i, standingAt(prop, this.m));
         }
-        if (kind === 'bin') mesh.setColorAt(i, colour.set(BIN_COLOURS[Math.min(BIN_COLOURS.length - 1, Math.floor(prop.shade * BIN_COLOURS.length))]));
+        if (kind === 'bin') mesh.setColorAt(i, colour.set(binColour(prop.shade)));
       });
       mesh.count = list.length;
       mesh.instanceMatrix.needsUpdate = true;
@@ -340,6 +337,17 @@ export function fenceGround(p: PropSpot, groundAt: (x: number, z: number) => num
   const half = PANEL_LENGTH / 2, fx = Math.sin(p.heading) * half, fz = Math.cos(p.heading) * half;
   const ahead = groundAt(p.x + fx, p.z + fz), behind = groundAt(p.x - fx, p.z - fz);
   return { y: (ahead + behind) / 2, slope: (ahead - behind) / PANEL_LENGTH };
+}
+
+/** A wheelie bin's colour, for its 0–1 pick. */
+export function binColour(shade: number): string {
+  return BIN_COLOURS[Math.min(BIN_COLOURS.length - 1, Math.floor(shade * BIN_COLOURS.length))];
+}
+
+/** How a street thing stands. A fence panel on a slope steps up with the ground along its length (+z), its posts still upright. */
+export function standingAt(p: { x: number; y: number; z: number; heading: number; slope: number }, into = new THREE.Matrix4()): THREE.Matrix4 {
+  into.makeRotationY(p.heading).setPosition(p.x, p.y, p.z);
+  return p.slope ? into.multiply(new THREE.Matrix4().makeShear(0, 0, 0, 0, 0, p.slope)) : into;
 }
 
 /** Gives every corner of a shape one colour, so differently coloured parts can share one material. */

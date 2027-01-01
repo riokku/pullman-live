@@ -34,6 +34,9 @@ export class Backdrop {
     this.eye.near = reach;
   }
 
+  /** To the middle of another place. It needs painting again. */
+  moveTo(x: number, y: number, z: number): void { this.group.position.set(x, y, z); this.eye.position.copy(this.group.position); }
+
   /**
    * Gets the graphics card ready to paint the scene, all at once and off the main thread on most browsers.
    * (Painting to a picture needs its own version of every surface's shader: left to `paint`, they're made one after another, which took 18 seconds.)

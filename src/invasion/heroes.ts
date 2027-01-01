@@ -4,6 +4,15 @@ export type HeroKind = 'cook' | 'farmer';
 /** One of the three swings, or the powered one after them (`POWER`): when it lands, when the next may follow, when it's over; how far and how wide it reaches; and what it does. */
 export interface Swing { lands: number; until: number; next: number; end: number; reach: number; arc: number; damage: number; knock: number; heavy: boolean; /** How freely you can steer it, as a share of a run. */ steer?: number }
 /** Clicks go round the first three swings; the fourth is the powered one, for holding the button until it's full (seconds), shuffling about at a share of a run. */
+const LAST = 'pullman.fight.hero';
+/** Who you were last, in a fight or out for a walk, if this browser remembers. */
+export function lastHero(): HeroKind {
+  try { return localStorage.getItem(LAST) === 'farmer' ? 'farmer' : 'cook'; } catch { return 'cook'; }
+}
+export function rememberHero(kind: HeroKind): void {
+  try { localStorage.setItem(LAST, kind); } catch { /* private browsing: just for this visit */ }
+}
+
 export const LADDER = 3, POWER = 3;
 export const CHARGE = { full: 0.7, walk: 0.45 } as const;
 /** The Cook's ladle. */
@@ -43,7 +52,9 @@ export const WHEAT = { lands: 0.42, end: 1, from: 1.2, speed: 11, reach: 12.5, w
 export const BARGE = { damage: 1, knock: 10, r: 0.75 } as const;
 export const THUMP = { r: 1.9, shove: 6 } as const;
 
-export const HEROES: Record<HeroKind, { swings: readonly Swing[]; run: number }> = {
-  cook: { swings: SWINGS, run: 6.6 },
-  farmer: { swings: FARMER_SWINGS, run: 6.1 },
+/** `steady`: a knock in the middle of a swing or a big move still costs a heart, but doesn't stop it. */
+export const HEROES: Record<HeroKind, { swings: readonly Swing[]; run: number; hearts: number; steady: boolean }> = {
+  cook: { swings: SWINGS, run: 6.6, hearts: 5, steady: false },
+  // Slower to get out of the way, so tougher.
+  farmer: { swings: FARMER_SWINGS, run: 6.1, hearts: 6, steady: true },
 };

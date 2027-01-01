@@ -30,6 +30,7 @@ import { buildOutdoorStairs } from './outdoorStairs';
 import { buildRailTracks } from './railTracks';
 import { buildSportsFields } from './sportsFields';
 import { paintWheat, setWheatSeason, wheatFieldMesh } from './wheatFields';
+import { Harvest, harvestFields } from './harvest';
 import { lotCurbMeshes } from './lotCurbs';
 import { parkingLotMeshes, type SpaceLine } from './parkingLots';
 import { bridgeSpans, buildBridgeLanterns, buildBridges, withRoadBridges } from './bridges';
@@ -59,7 +60,7 @@ import { loadBusModel } from './transit/busModel';
 import { paintWrap } from './transit/busWrap';
 import { paintHillsBus } from './transit/busHills';
 import { Scenery } from './drive/scenery';
-import { placeStreetProps } from './drive/smashables';
+import { placeStreetProps, type PropSpot } from './drive/smashables';
 import { FurnitureIndex, furnitureCircles } from './drive/streetFurniture';
 import { playCircles, poleCircles } from './drive/playAndPoles';
 import { Picker } from './picking';
@@ -80,7 +81,9 @@ import { Tour } from './tour';
 import { buildStreetLights, DayNight } from './dayNight';
 import { DOOR_POOL, FLOOD_POOL, GLOBE_POOL, LampLight, paintLight, STREET_POOL } from './lampLight';
 import { inNewerNeighbourhood, type StreetAges } from './streetAges';
-import { buildStreetLightPoles, streetLightPlaces, trunksOf } from './streetLightPoles';
+import { buildStreetLightPoles, roomForPoles, streetLightPlaces, trunksOf } from './streetLightPoles';
+import { ironworkSpots, StreetIronwork } from './streetIronwork';
+import { buildPowerLines, NO_WIRES, powerLines } from './powerLines';
 import { signalPoles, TrafficLights } from './trafficLights';
 import { buildGatesAndBollards, clearOfBarriers } from './gatesAndBollards';
 import { buildStopSigns, STOP_SIGN_RADIUS, stopSignSpots } from './stopSigns';
@@ -94,6 +97,8 @@ import { TimeControl } from './timeControl';
 import { Seasons, seasonFor } from './seasons';
 import { DORMANT, FLOWERS, paintGrass } from './paintedGrass';
 import { GrassTufts } from './grassTufts';
+import { wildGround } from './wildGround';
+import { NO_SHAPE, WildFlowers, wildFlowerSpots } from './wildFlowers';
 import { PavedGround } from './pavedGround';
 import { hollowness, paintHills } from './paintedHills';
 import { SunShadows } from './sunShadows';
@@ -106,6 +111,8 @@ import { Birds, DETAIL_TIME } from './details';
 import { buildWaterways } from './water';
 import { setMirroredBank } from './waterPaint';
 import { clearOfCircles, HouseFlowers } from './houseFlowers';
+import { buildFrontYards, type YardThings } from './frontYards';
+import { YardOrnaments, yardSpots } from './yardOrnaments';
 import { HouseTrimLayer } from './houseTrim';
 import { buildRailings } from './railings';
 import { blockMeshes } from './buildingBlocks';
@@ -127,6 +134,7 @@ import { fillSurveyedTags } from './buildingSurvey';
 import { buildCampusGrounds, campusCircles, campusGlobes, campusTrees, campusWalks, plantCampus } from './campusGrounds';
 import { buildCampusPaving, onCampusPaving, pathsOffPaving } from './campusPaving';
 import { addSiteFixes, buildSiteFixes, bushesOffSpaces, campusPlaces, dropFalseTrees, lawnPaint, markEvergreens, plantedIslands, SITE_FIXES, siteIslands, treesOffNewRoofs, treesOntoIslands } from './siteFixes';
+import { addTracedFields } from './tracedFields';
 import { buildBedGrass, plantLotBeds } from './lotBeds';
 import { buildParks, clearOfParks, fixParks, levelPonds, parkCircles, parkFloodlights, PARKS, realPieces, trunkClearOfParks } from './parks';
 import { busRouteFrom, onBusRoute } from './drive/busRun';
@@ -138,6 +146,9 @@ import { RoadIndex } from './drive/roads';
 import { BuildingIndex, vehicleCircles } from './drive/obstacles';
 import type { VehicleCircle } from './drive/traffic';
 import { passengerSpots } from './drive/places';
+import { distanceToSegment } from './lines';
+import { GameDay } from './gameDayPicture';
+import { STADIUM, TAILGATE_WITHIN } from './gameDay';
 import { HolidayDecorations, holidayPreview } from './holidays';
 import { connectedPads, PadReader } from './drive/gamepad';
 import type { FightMode } from './invasion/fightMode';
@@ -149,12 +160,12 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 /** Phones and tablets get a lighter scene so it stays smooth. */
 const isTouchDevice = matchMedia('(pointer: coarse)').matches;
 const QUALITY = isTouchDevice
-  ? { terrainEvery: 3, texture: 2048, trees: 8000, foliage: 0.5, grass: { reach: 18, across: 20 }, houseTrim: { reach: 80, boards: 9000 }, flowers: { plants: 2500, slices: 1200 }, parkPlants: 0.5, brush: 3000, bushes: 10000, lampMap: 1024, parkedCars: { share: 0.5, close: 30, simple: 110 }, pixelRatio: 1.5, sunShadows: false }
-  : { terrainEvery: 2, texture: 4096, trees: 30000, foliage: 1, grass: { reach: 34, across: 24 }, houseTrim: { reach: 110, boards: 16000 }, flowers: { plants: 6000, slices: 3000 }, parkPlants: 1, brush: 14000, bushes: 60000, lampMap: 2048, parkedCars: { share: 1, close: 50, simple: 200 }, pixelRatio: 2, sunShadows: true };
+  ? { terrainEvery: 3, texture: 2048, trees: 8000, foliage: 0.5, grass: { reach: 18, across: 20 }, houseTrim: { reach: 80, boards: 9000 }, flowers: { plants: 2500, slices: 1200 }, parkPlants: 0.5, smallThings: 110, brush: 3000, bushes: 10000, lampMap: 1024, parkedCars: { share: 0.5, close: 30, simple: 110 }, pixelRatio: 1.5, sunShadows: false }
+  : { terrainEvery: 2, texture: 4096, trees: 30000, foliage: 1, grass: { reach: 34, across: 24 }, houseTrim: { reach: 110, boards: 16000 }, flowers: { plants: 6000, slices: 3000 }, parkPlants: 1, smallThings: 300, brush: 14000, bushes: 60000, lampMap: 2048, parkedCars: { share: 1, close: 50, simple: 200 }, pixelRatio: 2, sunShadows: true };
 
 THREE.DefaultLoadingManager.setURLModifier((url) => versioned(url));
 
-// The start screen: shown first (what is loading, then the two ways in), and again whenever someone leaves the map or the game.
+// The start screen: shown first (what is loading, then the three ways in), and again whenever someone leaves the map or a game.
 const startScreen = new StartScreen(document.getElementById('loading')!);
 
 // Helpers that work out the biggest shapes beside the page (decision 0271): they read their code while the map downloads.
@@ -201,6 +212,8 @@ async function start(): Promise<void> {
   fixParks(map);
   // The paved forecourts and lots round the shops that the map leaves out, traced by hand.
   addSiteFixes(map);
+  // The wheat fields it leaves out, traced from aerial photos.
+  addTracedFields(map);
   const sides = streetSides(map);
   // The round bulbs at the ends of the dead-end streets OpenStreetMap marks with a turning circle.
   const bulbs = bulbPlaces(map, sides);
@@ -379,13 +392,19 @@ async function start(): Promise<void> {
   seasons.watch(setMirroredBank);
   seasons.watch(setFountainSeason);
   // The grass painted with patches, brush strokes, clover and a few flowers (registered after the seasons, so their colours go on top).
-  const setGrassFlowers = paintGrass(terrainMesh.material as THREE.MeshLambertMaterial);
+  // On the open slopes, where nobody mows, it grows tall and wild.
+  const wild = wildGround(map, terrain);
+  const setGrassFlowers = paintGrass(terrainMesh.material as THREE.MeshLambertMaterial, wild);
   // The hills painted in light and shade, with pale crests and deep green hollows.
   const terrainHeights = terrainMesh.geometry.getAttribute('position');
   terrainMesh.geometry.setAttribute('aHollow', new THREE.BufferAttribute(
     hollowness(Array.from({ length: terrainHeights.count }, (_, i) => terrainHeights.getY(i)), terrain.cols, terrain.rows), 1));
   paintHills(terrainMesh.material as THREE.MeshLambertMaterial);
-  seasons.watch((season, snow) => setGrassFlowers(snow ? 0 : FLOWERS[season], DORMANT[season]));
+  seasons.watch((season, snow) => setGrassFlowers(snow ? 0 : FLOWERS[season], DORMANT[season], season));
+  const wildFlowers = new WildFlowers(wildFlowerSpots(wild, groundAt, QUALITY.parkPlants));
+  // (Planted before the blocks are measured round them.)
+  seasons.watch((season, snow) => wildFlowers.setSeason(season, snow));
+  for (const { mesh, spots } of wildFlowers.kinds) townTiles.add(mesh, spots, () => NO_SHAPE);
   // The trees' Blender models in place of the simple shapes, once they've downloaded.
   const treesShaped = treesComing.then((models) => {
     reshapeTrees(forest, models, QUALITY.foliage);
@@ -450,10 +469,22 @@ async function start(): Promise<void> {
   scene.add(lightPoles.group);
   // Drawn a block at a time too, the poles in a simpler shape far off.
   for (const { mesh, spots, far } of lightPoles.pieces) townTiles.add(mesh, spots, far);
+  // The wires along the older streets, from pole to pole and into the houses.
+  const room = roomForPoles(map, [...trunksOf(treeData.trees), ...streetTrees], buildings.frontDoors, tracedDriveways.flatMap(drivewayStretches), bulbs);
+  const power = buildPowerLines(powerLines(map, lightSpots, room, (x, z) => !inNewerNeighbourhood(streetAges, x, z) && !NO_WIRES.some((a) => x > a.west && x < a.east && z > a.north && z < a.south)), map.buildings, groundAt);
+  for (const { mesh, spots, far } of power.pieces) {
+    mesh.castShadow = mesh.receiveShadow = QUALITY.sunShadows;
+    townTiles.add(mesh, spots, far, QUALITY.smallThings);
+  }
+  scene.add(power.wires);
   // The traffic lights at the signalled junctions: a pole and mast arm over each way in, the lights taking turns.
   const trafficLights = new TrafficLights(signalPoles(map).map((pole) => signalBehindCorner(pole, corners)), groundAt);
   trafficLights.group.children.forEach((mesh) => { mesh.castShadow &&= QUALITY.sunShadows; mesh.receiveShadow = QUALITY.sunShadows; });
   scene.add(trafficLights.group);
+  // Manhole covers, storm drains and mended patches in the streets.
+  const ironwork = new StreetIronwork(ironworkSpots(map.roads, (x, z) => roadTops.at(x, z)), QUALITY.sunShadows);
+  for (const { mesh, spots } of ironwork.kinds) townTiles.add(mesh, spots, () => NO_SHAPE);
+  seasons.watch((_season, snow) => ironwork.setSeason(snow));
   // The fire hydrants and post boxes OpenStreetMap maps, each stepped clear of the street.
   const hydrantsAndBoxes = buildHydrantsAndPostBoxes(hydrants, postBoxes, groundAt);
   hydrantsAndBoxes.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
@@ -522,7 +553,7 @@ async function start(): Promise<void> {
   seasons.watch((season, snow) => flowers.setSeason(season, snow));
   let garages: GarageDoor[] = [];
   // Tufts of grass on the lawns near the camera (after everything painted on the ground, which they share).
-  const grass = new GrassTufts(terrain, terrainMesh as THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>, paved, (x, z) => ground.groundAt(x, z) === 'wood', QUALITY.grass);
+  const grass = new GrassTufts(terrain, terrainMesh as THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>, paved, (x, z) => (ground.groundAt(x, z) === 'wood' ? 1.9 : 1 + 1.2 * wild.at(x, z)), QUALITY.grass);
   grass.mesh.receiveShadow = QUALITY.sunShadows;
   seasons.watch((_season, snow) => { grass.buried = snow; });
   scene.add(grass.mesh);
@@ -541,6 +572,13 @@ async function start(): Promise<void> {
   let parkedCars: ParkedCars | null = null;
   let birds: Birds | null = null;
   let holidays: HolidayDecorations | null = null;
+  // Football game days at Martin Stadium: on real home games, or whenever the button's pressed.
+  const gameDay = new GameDay(groundAt, isTouchDevice);
+  scene.add(gameDay.group);
+  gameDay.onTailgates = ({ solid, catchers }) => {
+    drive.furniture?.add(solid, () => gameDay.on);
+    if (catchers) ambient?.welcome(catchers);
+  };
   /** Each landmark model's roof-edge height by building, once the models have loaded. */
   let landmarkRoofs: Map<number, number> | null = null;
   /** Where the driveways are, once placed: the front walks join them. */
@@ -676,17 +714,23 @@ async function start(): Promise<void> {
         ...fromSurvey(treeData.trees).map(({ x, z }) => ({ x, z, r: 0.5 })),
         ...fromSurvey(bushData.bushes).map((b) => ({ x: b.x, z: b.z, r: b.radius * 0.8 })),
         ...streetTrees.map(({ x, z }) => ({ x, z, r: 0.5 })),
-        ...lightSpots.map(({ x, z }) => ({ x, z, r: 0.3 })),
+        ...[...lightSpots, ...power.plainPoles].map(({ x, z }) => ({ x, z, r: 0.3 })),
         ...(drive.places ?? []).map(({ x, z }) => ({ x, z, r: 2.5 })),
       ], siteIslands(), map.roads);
       const unbuilt = (x: number, z: number) => driveBuildings.tallestAt(x, z) === 0 && !drive.furniture?.push(x, z, PARKED_WIDTH / 2);
-      const cars = parkCars(parkingSpaces(paintedSpaces),
-        (x, z, inX, inZ) => clear(x, z, inX, inZ) && [-1.3, 0, 1.3].every((d) => unbuilt(x + inX * d, z + inZ * d)), QUALITY.parkedCars.share);
+      const spaces = parkingSpaces(paintedSpaces), open = (x: number, z: number, inX: number, inZ: number) => clear(x, z, inX, inZ) && [-1.3, 0, 1.3].every((d) => unbuilt(x + inX * d, z + inZ * d));
+      const cars = parkCars(spaces, open, QUALITY.parkedCars.share);
+      const nearStadium = spaces.filter((s) => Math.hypot(s.x - STADIUM.x, s.z - STADIUM.z) < TAILGATE_WITHIN && open(s.x, s.z, s.inX, s.inZ));
       parkedCars = new ParkedCars(cars, groundAt, looks, QUALITY.parkedCars, carFinish);
       lampLight.shineOn(parkedCars.group);
       scene.add(parkedCars.group);
       drive.furniture?.add(cars.flatMap((c) => vehicleCircles(c.x, c.z, c.heading, PARKED_LENGTH, PARKED_WIDTH)));
-      if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { parkedCars, cars });
+      const streets = map.roads.filter((r) => r.k === 'major' || r.k === 'minor').flatMap((r) => Array.from({ length: r.p.length / 2 - 1 }, (_, i) => ({ at: r.p.slice(i * 2, i * 2 + 4), room: r.w / 2 + 1.5 })));
+      gameDay.lotsReady({
+        spaces: nearStadium, cars,
+        open: (x, z) => clear(x, z, 1, 0) && driveBuildings.tallestAt(x, z) === 0 && !drive.furniture?.push(x, z, 0.8) && streets.every(({ at, room }) => distanceToSegment(x, z, at[0], at[1], at[2], at[3]) > room),
+      });
+      if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { parkedCars, cars, gameDay });
     },
     () => {
       // Birds circling overhead by day.
@@ -898,6 +942,17 @@ async function start(): Promise<void> {
   // Dragging the map during the tour stops the slow circling, so it doesn't fight you.
   controls.addEventListener('start', () => { controls.autoRotate = false; });
   document.getElementById('tour-button')!.addEventListener('click', () => tour.start());
+  const gameButton = document.getElementById('game-day-button')!;
+  gameDay.onChange = () => {
+    gameButton.setAttribute('aria-pressed', String(gameDay.on));
+    gameButton.title = gameDay.game ? `Today: Washington State against ${gameDay.game.against}, at home` : 'Fill Martin Stadium with fans, whatever the date';
+  };
+  gameDay.onChange();
+  paintIcons(gameButton);
+  gameButton.addEventListener('click', () => {
+    gameDay.toggle();
+    if (gameDay.on) hud.onFlyTo?.(STADIUM.x, STADIUM.z, 260);
+  });
 
   // Keyboard: move the map with keys, plus a list of every stop's arrivals for screen readers.
   const openArrivals = () => hud.openArrivalsList();
@@ -938,23 +993,25 @@ async function start(): Promise<void> {
     const { left, right } = walksOn(road, map.roads);
     return Math.max(left, right);
   }, 0.29 + WALK_KERB);
-  const driveBuildings = new BuildingIndex(map.buildings);
+  const driveBuildings = new BuildingIndex(map.buildings, map.roads);
   // Where a flower bed can go: clear of the trees, bushes, buildings and swimming pools' decks.
   const roomForFlowers = clearOfCircles([
     ...[...fromSurvey(treeData.trees), ...streetTrees].map(({ x, z }) => ({ x, z, r: 0.6 })),
     ...fromSurvey(bushData.bushes).map((b) => ({ x: b.x, z: b.z, r: b.radius * 0.8 })),
   ], (x, z) => driveBuildings.tallestAt(x, z) === 0 && !onPoolDeck(x, z));
+  let harvesting: Harvest | null = null;
   const drive = new DriveMode(scene, camera, controls, terrain, driveRoads, driveBuildings);
   drive.drawnRoads = roads;
   drive.lightScale = lightScale.value;
   drive.places = passengerSpots(map, driveRoads, driveBuildings);
   drive.busRoute = busRouteFrom(transit);
+  drive.streets = map.roads;
   // The bus you drive wears the same painting as the town's.
   drive.busPainting = cougarPainting;
   drive.onNewPaint = (paint) => lampLight.shineOnPaint(paint);
   drive.furniture = new FurnitureIndex(furnitureCircles(lampSpots, benchSpots, hoopSpots));
   // The street-light poles are solid too (and the playgrounds' equipment, added once it's placed).
-  drive.furniture.add(poleCircles(lightSpots));
+  drive.furniture.add(poleCircles([...lightSpots, ...power.plainPoles.map((pole) => ({ x: pole.x, z: pole.z, pole }))]));
   drive.furniture.add(trafficLights.poles.map((p) => ({ x: p.x, z: p.z, r: 0.22 })));
   drive.furniture.add([...hydrants.map(({ x, z }) => ({ x, z, r: HYDRANT_RADIUS })), ...postBoxes.map(({ x, z }) => ({ x, z, r: POST_BOX_RADIUS }))]);
   drive.furniture.add(gates.circles);
@@ -967,17 +1024,35 @@ async function start(): Promise<void> {
   // Trees, made-up street things (fences, mailboxes, bins, signs, cones) and downtown's litter bins to knock over,
   // placed the first time someone drives. While driving, drive mode draws the litter bins in place of the map's own.
   let scenery: Scenery | null = null;
+  let propSpots: PropSpot[] | null = null;
+  const streetProps = () => (propSpots ??= placeStreetProps(
+    map.roads,
+    // (Off the walks and driveways too, and clear of the trees, bushes and poles.)
+    (x, z) => !driveRoads.onRoad(x, z) && roomForFlowers(x, z) && !paved.covers(x, z) && !drive.furniture?.push(x, z, 0.2) && !(drive.busRoute && onBusRoute(drive.busRoute, x, z)),
+    (x, z, nx, nz) => [6, 10, 15, 20].some((d) => driveBuildings.tallestAt(x + nx * d, z + nz * d) > 0),
+  ));
+  // The map shows the same fences, mailboxes and bins, when everything they have to stand clear of is in place.
+  let frontYards: YardThings[] = [];
+  const ornaments = new YardOrnaments(groundAt, QUALITY.sunShadows, Math.min(260, QUALITY.smallThings));
+  scene.add(ornaments.group);
+  seasons.watch((season, snow) => ornaments.setSeason(season, snow));
+  const furnishFrontYards = () => {
+    const things = streetProps(), byThings = clearOfCircles(things.map(({ x, z }) => ({ x, z, r: 1.3 })), roomForFlowers);
+    ornaments.furnish(yardSpots(buildings.frontDoors, (x, z) => byThings(x, z) && !paved.covers(x, z) && !driveRoads.onRoad(x, z) && !drive.furniture?.push(x, z, 0.3)));
+    frontYards = buildFrontYards(streetProps(), groundAt);
+    for (const { mesh, spots, far } of frontYards) {
+      mesh.castShadow = mesh.receiveShadow = QUALITY.sunShadows;
+      townTiles.add(mesh, spots, far, QUALITY.smallThings);
+    }
+  };
   const sceneryForDriving = () => {
-    scenery ??= new Scenery(forest, placeStreetProps(
-      map.roads,
-      (x, z) => !driveRoads.onRoad(x, z) && driveBuildings.tallestAt(x, z) === 0 && !(drive.busRoute && onBusRoute(drive.busRoute, x, z)),
-      (x, z, nx, nz) => [6, 10, 15, 20].some((d) => driveBuildings.tallestAt(x + nx * d, z + nz * d) > 0),
-    ).concat(binSpots.map(({ x, z, heading }) => ({ kind: 'litterBin' as const, x, z, heading, shade: 0 }))), (x, z) => terrain.heightAt(x, z));
+    scenery ??= new Scenery(forest, streetProps().concat(binSpots.map(({ x, z, heading }) => ({ kind: 'litterBin' as const, x, z, heading, shade: 0 }))), (x, z) => terrain.heightAt(x, z));
     return scenery;
   };
   // The made-up traffic and the buses are things to bump into too.
   const busFacing = new THREE.Vector3();
   drive.traffic = (x, z, within) => {
+    // (The combines too.)
     const near: VehicleCircle[] = [];
     const cars = ambient?.carSpots;
     if (cars) {
@@ -994,6 +1069,9 @@ async function start(): Promise<void> {
       bus.getWorldDirection(busFacing);
       for (const c of vehicleCircles(mx, mz, Math.atan2(busFacing.x, busFacing.z), 11, 2.6)) near.push({ ...c, mx, mz });
     }
+    for (const { x: mx, z: mz, heading } of harvesting?.spots ?? []) {
+      if (Math.hypot(mx - x, mz - z) < within) for (const c of vehicleCircles(mx, mz, heading, 8, 3)) near.push({ ...c, mx, mz });
+    }
     return near;
   };
   drive.reactive = () => ambient;
@@ -1006,8 +1084,9 @@ async function start(): Promise<void> {
     places.mesh.visible = shown;
     planLayer.group.visible = shown;
     buses.showMapMarks(shown);
-    // Drive mode draws the litter bins itself, so they can be knocked over.
+    // Drive mode draws the litter bins and the yards' fences, mailboxes and bins itself, so they can be knocked over.
     litterBins.visible = shown;
+    townTiles.show(frontYards.map(({ mesh }) => mesh), shown);
   };
   const startDriving = () => goIn('Starting the car…', () => {
     showMapMarks(false);
@@ -1018,20 +1097,21 @@ async function start(): Promise<void> {
     startScreen.show();
     return false;
   });
-  // The fight being tried out (docs/combat-plan.md): only by its own link, and only downloaded then.
+  // The fight (docs/combat-plan.md): from the start screen or the #invasion link, and only downloaded then.
   let fight: FightMode | null = null;
   /** Whether all of the town is there: on a very poor connection you're let in before the last of it is. */
   let allHere = false;
-  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, grass.mesh, streetNames];
+  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, grass.mesh, ornaments.group, streetNames];
   const setFightScene = (on: boolean) => {
     for (const layer of hiddenForFight()) if (layer) layer.visible = !on;
     showMapMarks(!on);
     litterBins.visible = true;
+    if (harvesting) harvesting.away = on;
     // A golden afternoon at harvest time, whatever it's like outside.
     timeControl.stage(on ? { time: new Date('2026-08-21T22:15:00Z'), season: 'summer', weather: 'clear' } : null);
     sunShadows?.closeUp(on ? 40 : null);
   };
-  const startFighting = () => goIn('Setting up Main Street…', async () => {
+  const startFighting = () => goIn('Setting up the fight…', async () => {
     // Closing a card tidies the address too.
     history.replaceState(null, '', '#invasion');
     try {
@@ -1071,6 +1151,7 @@ async function start(): Promise<void> {
   }, () => fight?.uncovered());
   startScreen.onChoose = (mode) => {
     if (mode === 'drive') void startDriving();
+    else if (mode === 'fight') void startFighting();
     else startScreen.hide();
   };
   const backToStart = () => {
@@ -1085,6 +1166,7 @@ async function start(): Promise<void> {
   let leavingForLink = false;
   drive.onStop = () => {
     if (location.hash === '#drive') history.replaceState(null, '', location.pathname + location.search);
+    ornaments.tidy();
     showMapMarks(true);
     if (!leavingForLink) startScreen.show();
   };
@@ -1241,12 +1323,14 @@ async function start(): Promise<void> {
     }
     forest.detail?.update(camera);
     townTiles.update(camera.position);
+    harvesting?.update(dt, camera.position);
     groundBlocks.update(camera);
     parkedCars?.update(camera.position);
     bushes.foliage.update(camera.position);
     if (!fight?.active) grass.update(camera.position);
     houseTrim.update(camera.position);
     flowers.update();
+    ornaments.update(camera.position, dt, drive.driving);
     places.update(camera);
     planLayer.update(camera);
     locator.update(camera);
@@ -1262,13 +1346,14 @@ async function start(): Promise<void> {
       ambient?.update(dt, hour, controls.target, viewDistance, dayNight.night);
       birds?.update(dt, controls.target, viewDistance, 1 - dayNight.night);
       holidays?.update(dayNight.time, dayNight.night, dt);
+      gameDay.update(dayNight.time, dt, controls.target);
     }
     renderer.render(scene, camera);
   };
 
   if (import.meta.env.DEV) {
     // Lets automated screenshots move the camera while developing.
-    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive, water, smoke, grass, paved, townTiles, groundBlocks, forest, houseTrim, flowers, buses } });
+    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive, ornaments, water, smoke, grass, paved, townTiles, groundBlocks, forest, houseTrim, flowers, buses } });
   }
   // Buses come and go: each one that joins the map catches the lamplight too.
   buses.onNewBus = (bus) => lampLight.shineOn(bus);
@@ -1288,6 +1373,7 @@ async function start(): Promise<void> {
         await finishLandmarks(buildings.mesh.material as THREE.Material, landmarks).catch((err: unknown) => console.error('The buildings could not be painted', err));
         landmarkRoofs = landmarks.roofs;
         holidays?.lightLandmarks(landmarks.roofs, buildings.mesh);
+        gameDay.stadiumReady(buildings.mesh);
       }
       scene.add(blockMeshes(buildings.mesh, blocks));
     }),
@@ -1321,7 +1407,17 @@ async function start(): Promise<void> {
   // The flower beds are planned once everything on the ground is in place and marked, and no grass grows before then either.
   while (!paved.work(AT_ONCE)) await nextFrame();
   while (!flowers.planned) { flowers.plan(AT_ONCE, roomForFlowers, paved, garages); await nextFrame(); }
+  furnishFrontYards();
   lampLight.shineOn(scene);
+
+  // Combines in the wheat in summer, and bales in fall, clear of the trees, streets and buildings.
+  const harvest = new Harvest(harvestFields(map), terrain, (x, z) => roomForFlowers(x, z) && !paved.covers(x, z), QUALITY.sunShadows);
+  seasons.watch((season, snow) => harvest.setSeason(season, snow));
+  scene.add(harvest.group);
+  townTiles.add(harvest.bales.mesh, harvest.bales.spots);
+  harvesting = harvest;
+  if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { harvest });
+  lampLight.shineOn(harvest.group);
 
   // From here on the town is drawn every frame, except while something is being got ready behind the
   // loading screen. (Nor behind the start screen, which hides it: that keeps the buttons quick.)

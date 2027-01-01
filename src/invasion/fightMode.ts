@@ -3,12 +3,13 @@ import type { MapControls } from 'three/addons/controls/MapControls.js';
 import { loadPeople } from '../peopleKit';
 import { seededRandom } from '../random';
 import { Backdrop } from './backdrop';
+import { BossPicture } from './bossPicture';
 import { type Bales, buildBales } from './bales';
 import { buildLid, SoupPicture } from './cookGear';
 import { type BitKind, FightEffects, type Ground } from './effects';
 import { Dusk } from './dusk';
 import { buildFestival, type Festival } from './festival';
-import { type Arena, DRIFT, Fight, type FightEvent, type Foe, type FoeKind, FOES, CHARGE, HEARTS, type Hero, type HeroKind, HAY, HEROES, KITCHEN, MOST_ON_PHONES, PEA, POWER, RINGS, RIPPLE, ROLL_LENGTH, ROLY, SNAP, type Thing, THUMP, type Toss, type Walls, WAVES, WHEAT, wheatHalf, WHIRL, type Wish } from './fight';
+import { type BossEvent, CANNONBALL, CLOCK, DRIFT, Fight, type FightEvent, type Foe, type CrowdKind, FLOP, type FoeKind, FOES, CHARGE, type Hero, type HeroKind, HAY, HEROES, KITCHEN, MOST_ON_PHONES, PEA, POWER, RINGS, RIPPLE, RUNAWAYS, ROLL_LENGTH, ROLY, SNAP, type Thing, THUMP, topUnder, type Toss, type Walls, WHEAT, wheatHalf, WHIRL, type Wish } from './fight';
 import { FightCamera, type Sight } from './fightCamera';
 import { countDown, FightControls } from './fightControls';
 import { FightSound } from './fightSound';
@@ -20,11 +21,13 @@ import { KitchenPicture } from './kitchenPicture';
 import { blend, clamp, cookPose, mix, type Pose, smooth, towelShown } from './poses';
 import { NearbyOnly } from './nearby';
 import { Neighbours, TREATS } from './neighbours';
+import { furnish, type Place, type PlaceKind, PLACES, spotIn } from './places';
+import { Props } from './props';
+import { RunawayPicture } from './runawayPicture';
+import { ClockPicture } from './clockPicture';
 import { type Figure, loadCast, Rig } from './rig';
+import { buildStandingWheat } from './standingWheat';
 import { WheatPicture } from './wheatPicture';
-
-/** Where the fight is: Main Street between Kamiaken and Pine, with a strip of pavement either side. */
-export const MAIN_STREET: Arena = { x: -183, z: 154.4, alongX: 0.9975, alongZ: 0.0706, halfLength: 21, halfWidth: 7.7 };
 
 /** How the camera starts: behind the hero, so far down and so far off. From there it's the player's (see fightCamera.ts). */
 const VIEW = { down: 0.4, off: 9, downOnPhones: 0.5, offOnPhones: 12, angle: 50, angleOnPhones: 56 };
@@ -48,6 +51,8 @@ const NEARBY = 75, EYE = 4, DOTS = 2048, DOTS_ON_PHONES = 1024;
 /** What a fight needs from the map. */
 export interface FightPlace { scene: THREE.Scene; camera: THREE.PerspectiveCamera; controls: MapControls; canvas: HTMLCanvasElement; ground: Ground; walls: Walls; phone: boolean; renderer: THREE.WebGLRenderer; /** How much of a line of sight is clear of buildings. */ sight: Sight; /** Gets the town ready to be drawn from somewhere else. */ readyFor: (camera: THREE.Camera) => void; /** Whether the town has finished arriving. */ settled: () => boolean; /** Draws with this share of the usual dots across. */ sharpness: (share: number) => void }
 
+/** Everything put up for one place, and taken down again for another. */
+interface Stage { place: Place; group: THREE.Group; festival: Festival | null; bales: Bales; props: Props; runaway: RunawayPicture | null; clock: ClockPicture | null }
 /** A character out on the street, easing from pose to pose. */
 interface Body { name: string; rig: Rig; pose: Pose; shade: THREE.Mesh; act: string }
 
@@ -74,13 +79,18 @@ export class FightMode {
   private kind: HeroKind = 'cook';
   private readonly bodies = new Map<number, Body>();
   /** Foes waiting to be used again. */
-  private readonly spare: Record<FoeKind, Body[]> = { roly: [], snap: [], drift: [] };
+  private readonly spare: Record<CrowdKind, Body[]> = { roly: [], snap: [], drift: [] };
   private readonly peas: PeaPicture;
   private readonly marks: LandingMarks;
   private readonly ripple: RipplePicture;
   private readonly twister: WhirlPicture;
   private readonly kitchen: KitchenPicture;
   private readonly wheat: WheatPicture;
+  private readonly boss: BossPicture;
+  /** How much of Old Palouse is left, along the top. */
+  private readonly bossBar: HTMLElement;
+  /** Which of his steps was heard last. */
+  private bossSteps = 0;
   private readonly dusk: Dusk;
   /** Whether the spell was ready a moment ago. */
   private hadMagic = true;
@@ -91,10 +101,10 @@ export class FightMode {
   private readonly moves: HTMLElement;
   private readonly neighbours: Neighbours;
   private readonly daze: THREE.InstancedMesh;
-  private readonly festival: Festival;
-  private readonly bales: Bales;
+  private stage: Stage;
   private readonly shadeShape = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   private readonly shadePaint: THREE.MeshBasicMaterial;
+  private readonly bossShade: THREE.Mesh;
   private readonly board: HTMLElement;
   private readonly words: HTMLElement;
   private readonly banner: HTMLElement;
@@ -111,7 +121,7 @@ export class FightMode {
   private sharp = 1;
   private typical = 1 / 60;
   private sinceSharp = 0;
-  private readonly nearby: NearbyOnly;
+  private nearby: NearbyOnly;
   private thinTimer = 0;
   private readonly look = new THREE.Vector3();
   private readonly lead = new THREE.Vector3();
@@ -120,32 +130,36 @@ export class FightMode {
   private readonly b = new THREE.Vector3();
   private readonly matrix = new THREE.Matrix4();
 
-  constructor(private readonly place: FightPlace, private readonly cast: Map<string, Figure>, private readonly arena: Arena = MAIN_STREET) {
+  constructor(private readonly place: FightPlace, private readonly cast: Map<string, Figure>) {
     this.group.name = 'fight';
+    const { arena } = PLACES[this.picker.place];
     this.nearby = new NearbyOnly(place.scene, arena.x, arena.z, NEARBY);
     this.backdrop = new Backdrop(arena.x, place.ground(arena.x, arena.z) + EYE, arena.z, NEARBY, place.phone ? DOTS_ON_PHONES : DOTS);
     this.shadePaint = new THREE.MeshBasicMaterial({ map: softDot(), color: '#1c1430', transparent: true, opacity: 0.5, depthWrite: false });
-    this.effects = new FightEffects(place.ground, this.random);
+    this.effects = new FightEffects(place.ground, this.random, this.surface);
     this.heroes = { cook: this.body('cook'), farmer: this.body('farmer') };
     this.towel = buildTowel();
     this.lid = buildLid(cast.get('cook')!);
+    this.bossShade = new THREE.Mesh(this.shadeShape, this.shadePaint);
+    this.bossShade.visible = false;
     this.lidShade = new THREE.Mesh(this.shadeShape, this.shadePaint);
     this.soup = new SoupPicture(place.ground);
     this.peas = new PeaPicture(place.ground, this.shadePaint);
-    this.marks = new LandingMarks(place.ground, 3);
+    this.marks = new LandingMarks(place.ground, 6, this.surface);
     this.ripple = new RipplePicture(place.ground);
     this.twister = new WhirlPicture(place.ground, place.phone, this.random);
-    this.kitchen = new KitchenPicture(place.ground, place.phone, this.random);
+    this.kitchen = new KitchenPicture(this.surface, place.phone, this.random);
     this.wheat = new WheatPicture(place.ground, place.phone, this.random);
+    this.boss = new BossPicture(place.ground, place.phone, seededRandom(12));
     this.dusk = new Dusk(place.scene, this.backdrop.paints);
     this.neighbours = new Neighbours(place.ground, this.effects);
     this.daze = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.075), new THREE.MeshBasicMaterial({ color: '#ffd34d' }), 48);
     this.daze.frustumCulled = false;
-    this.festival = buildFestival(arena, place.ground, place.phone);
-    this.bales = buildBales(arena, place.ground, seededRandom(5));
-    this.group.add(this.backdrop.group, this.festival.group, this.towel, this.lid, this.lidShade, this.soup.group, this.peas.group, this.marks.group, this.ripple.mesh, this.twister.group, this.kitchen.group, this.wheat.group, this.neighbours.group, this.daze, this.effects.group, this.bales.mesh);
+    this.group.add(this.backdrop.group, this.towel, this.lid, this.lidShade, this.bossShade, this.soup.group, this.peas.group, this.marks.group, this.ripple.mesh, this.twister.group, this.kitchen.group, this.wheat.group, this.boss.group, this.neighbours.group, this.daze, this.effects.group);
+    this.stage = this.build(this.picker.place);
     this.controls = new FightControls(place.canvas, () => this.active && !this.choosing);
     this.picker.onPick = (kind) => { this.sound.wake(); this.kind = kind; this.choosing = false; this.startView(); this.again(); };
+    this.picker.onPlace = (kind) => this.goTo(kind);
     this.picker.onLeave = () => this.stop();
     this.controls.onTurn = (round, down) => this.view.turn(round, down);
     this.controls.onZoom = (times) => this.view.zoom(times);
@@ -171,12 +185,59 @@ export class FightMode {
     this.warnings = document.createElement('div');
     this.warnings.className = 'fight-warnings';
     this.warnings.setAttribute('aria-hidden', 'true');
-    this.warnings.innerHTML = '<i></i>'.repeat(Math.max(...WAVES.map((w) => w.attackers)));
+    this.warnings.innerHTML = '<i></i>'.repeat(Math.max(...Object.values(PLACES).flatMap((p) => p.waves.map((w) => w.attackers))));
     this.moves = document.createElement('div');
     this.moves.className = 'fight-moves';
     this.moves.setAttribute('aria-hidden', 'true');
     this.moves.hidden = true;
-    document.body.append(this.board, this.moves, this.neighbours.had, this.neighbours.cards, this.words, this.warnings, this.banner, this.picker.element);
+    this.bossBar = document.createElement('div');
+    this.bossBar.className = 'fight-boss';
+    this.bossBar.hidden = true;
+    this.bossBar.setAttribute('role', 'meter');
+    this.bossBar.setAttribute('aria-label', 'Old Palouse');
+    this.bossBar.setAttribute('aria-valuemin', '0');
+    this.bossBar.setAttribute('aria-valuemax', '100');
+    this.bossBar.innerHTML = '<strong>Old Palouse</strong><div><i></i></div>';
+    document.body.append(this.bossBar, this.board, this.moves, this.neighbours.had, this.neighbours.cards, this.words, this.warnings, this.banner, this.picker.element);
+  }
+
+  private get arena(): Place['arena'] { return this.stage.place.arena; }
+
+  /** The top of whatever's there: the street, or something stood on it. */
+  private readonly surface: Ground = (x, z) => this.place.ground(x, z) + (this.fight ? topUnder(this.fight.blocks, x, z) : 0);
+
+  /** Puts up the bales, the trimmings and everything that stands about. */
+  private build(kind: PlaceKind): Stage {
+    const place = PLACES[kind], { ground, phone } = this.place, group = new THREE.Group(), { blocks, wheels } = furnish(place);
+    const festival = kind === 'field' ? null : buildFestival(place.arena, ground, phone, kind === 'hill' ? 'derby' : kind === 'campus' ? 'fair' : 'lentils'), bales = buildBales(place.arena, ground, seededRandom(5)), props = new Props(blocks, wheels, ground, this.shadePaint, seededRandom(9));
+    const runaway = place.runaway ? new RunawayPicture(place.runaway, ground, seededRandom(17)) : null;
+    group.add(bales.mesh, props.group);
+    const clock = place.tower === undefined ? null : new ClockPicture(place.arena, ground);
+    if (runaway) group.add(runaway.group);
+    if (clock) group.add(clock.group);
+    if (festival) group.add(festival.group);
+    if (place.arena.open) group.add(buildStandingWheat(place.arena, ground, phone, seededRandom(31)));
+    this.group.add(group);
+    return { place, group, festival, bales, props, runaway, clock };
+  }
+
+  /** Off to fight somewhere else in town, while you're still choosing. */
+  private goTo(kind: PlaceKind): void {
+    if (kind === this.stage.place.kind) return;
+    const old = this.stage;
+    this.group.remove(old.group);
+    old.props.dispose();
+    old.runaway?.dispose();
+    old.clock?.dispose();
+    old.group.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments) { o.geometry.dispose(); for (const m of [o.material].flat() as THREE.MeshLambertMaterial[]) if (m !== (this.shadePaint as THREE.Material)) { m.map?.dispose(); m.dispose(); } } });
+    this.stage = this.build(kind);
+    const { x, z } = this.arena;
+    this.nearby.restore();
+    this.nearby = new NearbyOnly(this.place.scene, x, z, NEARBY);
+    this.backdrop.moveTo(x, this.place.ground(x, z) + EYE, z);
+    this.frames = 0;
+    this.painted = false;
+    this.lineUp();
   }
 
   /** Who's fighting. */
@@ -208,6 +269,7 @@ export class FightMode {
     // The spells are got ready now, so the first of each doesn't hold a frame up.
     this.place.renderer.compile(this.kitchen.group, camera, scene);
     this.place.renderer.compile(this.wheat.group, camera, scene);
+    this.place.renderer.compile(this.boss.group, camera, scene);
     document.body.classList.add('fighting');
     this.choose();
   }
@@ -224,20 +286,28 @@ export class FightMode {
 
   /** Everyone you could be, side by side in front of you. */
   private choose(): void {
+    this.lineUp();
+    this.picker.open();
+  }
+
+  /** Which way they face while you choose: down the street, or with their backs to a clock tower so you can see it. */
+  private get lineUpFaces(): number { return this.stage.place.tower === undefined ? this.along : this.along + Math.PI; }
+
+  private lineUp(): void {
     this.fresh();
     this.choosing = true;
     this.board.hidden = this.controls.pad.hidden = this.moves.hidden = this.banner.hidden = true;
     for (const body of Object.values(this.heroes)) { body.pose = {}; body.rig.group.visible = body.shade.visible = true; body.rig.flash.value = 0; }
     const tall = this.place.camera.aspect < 1;
-    this.view.reset(this.along + Math.PI, 0.1, tall ? 6.4 : 4.6);
+    // (Looking up a little at a clock tower.)
+    this.view.reset(this.lineUpFaces + Math.PI, this.stage.place.tower === undefined ? 0.1 : -0.13, tall ? 6.4 : 4.6);
     this.showLineUp(0);
     this.aimCamera(Infinity);
-    this.picker.open();
   }
 
   /** The heroes breathing, and whoever's being looked at doing a little dance. */
   private showLineUp(dt: number): void {
-    const h = this.fight.hero, facing = this.along, ways = { cook: -1, farmer: 1 }, apart = this.place.camera.aspect < 1 ? 0.68 : 0.85;
+    const h = this.fight.hero, facing = this.lineUpFaces, ways = { cook: -1, farmer: 1 }, apart = this.place.camera.aspect < 1 ? 0.68 : 0.85;
     for (const kind of Object.keys(this.heroes) as HeroKind[]) {
       const body = this.heroes[kind], over = this.picker.over === kind, as: Hero = { ...h, kind, act: over ? 'cheer' : 'free', vx: 0, vz: 0, y: 0, vy: 0, landed: 9 }, x = h.x + Math.cos(facing) * apart * ways[kind], z = h.z - Math.sin(facing) * apart * ways[kind];
       const { pose, quick } = this.poseOf(as, 0);
@@ -250,18 +320,7 @@ export class FightMode {
 
   private poseOf(h: Hero, speed: number): { pose: Pose; quick: number; spin: number; hop?: number } { return (h.kind === 'cook' ? cookPose : farmerPose)(h, this.time, this.strides, speed); }
 
-  /** Puts a figure on the street: whatever the knees do, the lower foot (or the seat of the trousers) is on the ground. */
-  private stand({ rig }: Body, x: number, z: number, heading: number, up: number, seated = false): void {
-    const y = this.place.ground(x, z);
-    rig.group.position.set(x, y, z);
-    rig.group.rotation.y = heading;
-    rig.group.updateMatrixWorld(true);
-    let low = Infinity;
-    for (const foot of [rig.bone.footL, rig.bone.footR]) for (const z of [-0.06, 0.17]) low = Math.min(low, this.a.set(0, -0.1, z).applyMatrix4(foot.matrixWorld).y);
-    if (seated) low = Math.min(low, this.a.set(0, -0.12, -0.05).applyMatrix4(rig.bone.hips.matrixWorld).y);
-    rig.group.position.y += y - low + up;
-    rig.group.updateMatrixWorld(true);
-  }
+  private stand({ rig }: Body, x: number, z: number, heading: number, up: number, seated = false): void { rig.stand(x, this.place.ground(x, z), z, heading, up, seated); }
 
   /** A fresh fight from the first wave. */
   again(): void {
@@ -274,7 +333,7 @@ export class FightMode {
     this.moves.innerHTML = (['special', 'area', 'magic'] as const).map((move, i) => `<div data-move="${move}">${pictures[move]}<kbd>${'RFT'[i]}</kbd></div>`).join('');
     this.controls.nameMoves(names);
     this.view.behind(this.fight.hero.heading);
-    this.say('Main Street', this.place.phone ? `Left thumb to run, right thumb to look round\nBonk (hold for a big one)\nJump · Dash · ${Object.values(names).join(' · ')}` : `W A S D to run · click to bonk, hold for a big one · Space to jump · Shift to dash\n${keys}\nHold the right mouse button to look round · scroll to zoom`, Infinity);
+    this.say(this.stage.place.name, this.place.phone ? `Left thumb to run, right thumb to look round\nBonk (hold for a big one)\nJump · Dash · ${Object.values(names).join(' · ')}` : `W A S D to run · click to bonk, hold for a big one · Space to jump · Shift to dash\n${keys}\n${HINTS[this.stage.place.kind]} · jump off anything high on to a crowd · bonk a cheese wheel to send it rolling\nHold the right mouse button to look round · scroll to zoom`, Infinity);
     this.showBoard();
     this.draw(0);
     this.aimCamera(Infinity);
@@ -282,7 +341,7 @@ export class FightMode {
 
   /** Everything put back as it was before anyone came over the bales. */
   private fresh(): void {
-    this.fight = new Fight(this.arena, (x, z, r) => this.place.walls(x, z, r) ?? this.poles(x, z, r), this.random, this.place.phone ? MOST_ON_PHONES : Infinity, this.kind);
+    this.fight = new Fight(this.arena, (x, z, r) => this.place.walls(x, z, r) ?? this.poles(x, z, r), this.random, this.place.phone ? MOST_ON_PHONES : Infinity, this.kind, { ground: this.place.ground, waves: this.stage.place.waves, runaway: this.stage.place.runaway, tower: this.stage.place.tower, boss: true, ...furnish(this.stage.place) });
     for (const id of [...this.bodies.keys()]) this.putAway(id);
     this.effects.clear();
     this.marks.clear();
@@ -298,20 +357,27 @@ export class FightMode {
     this.twister.update(null);
     this.kitchen.clear();
     this.wheat.clear();
+    this.boss.update(null, 0, 0);
+    this.bossBar.hidden = true;
     this.dusk.lift();
     this.hadMagic = true;
     this.peas.update([]);
-    this.bales.update([]);
+    this.stage.bales.update([]);
+    this.stage.props.update(this.fight.blocks, this.fight.wheels);
+    this.stage.runaway?.update(null, 0);
+    this.stage.clock?.update(null);
     this.daze.visible = false;
   }
 
-  /** Out of the bunting's poles. */
+  /** Out of the bunting's poles, and any trees. */
   private poles(x: number, z: number, r: number): ReturnType<Walls> {
-    for (const p of this.festival.poles) {
+    const { festival, place } = this.stage;
+    const trees = (place.trees ?? []).map(([l, w]) => ({ ...spotIn(place.arena, l, w), r: TRUNK, on: 'tree' as const }));
+    for (const p of [...trees, ...(festival?.poles ?? []).map((pole) => ({ ...pole, on: 'post' as const }))]) {
       const dx = x - p.x, dz = z - p.z, far = Math.hypot(dx, dz), deep = r + p.r - far;
       if (deep > 0) {
         const nx = far > 1e-6 ? dx / far : 1, nz = far > 1e-6 ? dz / far : 0;
-        return { dx: nx * deep, dz: nz * deep, nx, nz, on: 'post' };
+        return { dx: nx * deep, dz: nz * deep, nx, nz, on: p.on };
       }
     }
     return null;
@@ -323,7 +389,7 @@ export class FightMode {
     const { camera, controls, scene } = this.place;
     scene.remove(this.group);
     document.body.classList.remove('fighting');
-    this.board.hidden = this.controls.pad.hidden = this.moves.hidden = this.banner.hidden = true;
+    this.board.hidden = this.controls.pad.hidden = this.moves.hidden = this.banner.hidden = this.bossBar.hidden = true;
     this.words.replaceChildren();
     this.picker.close();
     this.choosing = false;
@@ -399,21 +465,31 @@ export class FightMode {
 
   /** An arrow at the edge of the screen for each one about to come at you from out of view. */
   private warn(): void {
-    const { camera } = this.place, marks = [...this.warnings.children] as HTMLElement[];
+    const marks = [...this.warnings.children] as HTMLElement[];
     let used = 0;
     for (const f of this.fight.foes) {
       const off = f.act === 'roll' || f.act === 'spit' || f.act === 'dive';
       if ((f.act !== 'windup' && !off) || used >= marks.length) continue;
-      const p = this.a.set(f.x, this.place.ground(f.x, f.z) + 0.7 + f.y, f.z).applyMatrix4(camera.matrixWorldInverse), tall = Math.tan((camera.fov * Math.PI) / 360) * Math.max(0.01, -p.z);
-      if (p.z < 0 && Math.abs(p.y) < tall && Math.abs(p.x) < tall * camera.aspect) continue;
-      // (Someone right behind you is below, not above.)
-      const way = Math.atan2(p.z < 0 ? -p.y : Math.abs(p.z) * 0.6 + Math.abs(p.y), p.x), mark = marks[used++];
-      mark.className = off ? 'is-on is-rolling' : 'is-on';
-      mark.style.left = `${50 + 43 * Math.cos(way)}%`;
-      mark.style.top = `${50 + 38 * Math.sin(way)}%`;
-      mark.style.rotate = `${way}rad`;
+      if (this.pointAt(marks, used, f.x, 0.7 + f.y, f.z, off)) used++;
     }
+    const r = this.fight.runaway;
+    if (r && r.state !== 'waiting' && r.gone < r.length / 2 && used < marks.length) used += this.pointAt(marks, used, r.x, 1, r.z, r.state === 'crossing') ? 1 : 0;
+    const c = this.fight.clock;
+    if (c && c.state !== 'waiting' && c.rings.every((ring) => ring.r < c.near + 8) && used < marks.length) used += this.pointAt(marks, used, c.tower.x, 1, c.tower.z, c.state === 'striking') ? 1 : 0;
     for (const mark of marks.slice(used)) if (mark.className) mark.className = '';
+  }
+
+  /** Points an arrow at a spot, unless it's in view. */
+  private pointAt(marks: readonly HTMLElement[], which: number, x: number, up: number, z: number, now: boolean): boolean {
+    const { camera } = this.place, p = this.a.set(x, this.place.ground(x, z) + up, z).applyMatrix4(camera.matrixWorldInverse), tall = Math.tan((camera.fov * Math.PI) / 360) * Math.max(0.01, -p.z);
+    if (p.z < 0 && Math.abs(p.y) < tall && Math.abs(p.x) < tall * camera.aspect) return false;
+    // (Someone right behind you is below, not above.)
+    const way = Math.atan2(p.z < 0 ? -p.y : Math.abs(p.z) * 0.6 + Math.abs(p.y), p.x), mark = marks[which];
+    mark.className = now ? 'is-on is-rolling' : 'is-on';
+    mark.style.left = `${50 + 43 * Math.cos(way)}%`;
+    mark.style.top = `${50 + 38 * Math.sin(way)}%`;
+    mark.style.rotate = `${way}rad`;
+    return true;
   }
 
   /** Smooth matters more than sharp in a fight: on a slow device, draws fewer dots until it keeps up. */
@@ -468,9 +544,11 @@ export class FightMode {
         sound.swish(e.swing === 2); if (e.swing === 2 && h.kind === 'cook') { effects.ring(h.x, h.z, HEROES[h.kind].swings[2].reach + 0.4); effects.dust(h.x, h.z, 1, 8); } break;
       case 'charge': sound.charge(); break;
       case 'charged': sound.charged(); this.me.rig.flash.value = 0.55; effects.ring(h.x, h.z, 1.7); effects.star(h.x, ground(h.x, h.z) + 2.5, h.z, 0.9); break;
-      case 'dash': sound.dash(); if (h.y === 0) { effects.dust(e.x, e.z, h.kind === 'farmer' ? 1.1 : 0.7, 7); if (h.kind === 'farmer') effects.spray('straw', e.x, ground(e.x, e.z) + 0.7, e.z, 8, 2.5); } break;
+      case 'dash': sound.dash(); if (h.y === h.floor) { effects.dust(e.x, e.z, h.kind === 'farmer' ? 1.1 : 0.7, 7); if (h.kind === 'farmer') effects.spray('straw', e.x, ground(e.x, e.z) + 0.7, e.z, 8, 2.5); } break;
       case 'jump': sound.jump(); effects.dust(e.x, e.z, 0.55, 5); break;
-      case 'touchdown': if (h.kind === 'farmer') { sound.thud(); effects.dust(e.x, e.z, 1, 10); effects.ring(e.x, e.z, THUMP.r); this.shake = Math.max(this.shake, 0.3); } else { sound.touchdown(); effects.dust(e.x, e.z, 0.6, 7); } break;
+      case 'touchdown':
+        if (e.hard) { sound.slam(); effects.dust(e.x, e.z, 1.5, 16, '#e9d3ab'); effects.ring(e.x, e.z, CANNONBALL.r); effects.spray('straw', e.x, this.surface(e.x, e.z) + 0.2, e.z, 16, 5.5); this.shake = Math.max(this.shake, 0.8); this.word('Cannonball!', e.x, 2.6, e.z, 'big'); break; }
+        if (h.kind === 'farmer') { sound.thud(); effects.dust(e.x, e.z, 1, 10); effects.ring(e.x, e.z, THUMP.r); this.shake = Math.max(this.shake, 0.3); } else { sound.touchdown(); effects.dust(e.x, e.z, 0.6, 7); } break;
       case 'slam': sound.slam(); this.shake = 1; this.still = Math.max(this.still, STILL.heavy); effects.dust(e.x, e.z, 1.5, 16, '#e9d3ab'); effects.spray('stone', e.x, ground(e.x, e.z) + 0.1, e.z, this.place.phone ? 14 : 26, 6.5); effects.spray('straw', e.x, ground(e.x, e.z) + 0.3, e.z, 22, 6); this.word('Whomp!', e.x, 2, e.z, 'big'); break;
       case 'whirl': sound.whirl(); effects.dust(e.x, e.z, 1.2, 12, '#ead2a0'); this.word('Yeehaw!', h.x, 2.5, h.z); break;
       case 'whirl-burst': { const y = ground(e.x, e.z) + 1.6; sound.whirlBurst(); effects.ring(e.x, e.z, 4); effects.spray('straw', e.x, y, e.z, this.place.phone ? 50 : 90, 9); effects.dust(e.x, e.z, 2, 16, '#ead2a0'); this.shake = Math.max(this.shake, 0.7); if (e.caught > 2) this.word(`${e.caught} up in the air!`, e.x, 3, e.z, 'big'); break; }
@@ -485,6 +563,7 @@ export class FightMode {
         const f = e.foe, y = ground(f.x, f.z) + f.y + 0.75, x = mix(h.x, f.x, 0.95), z = mix(h.z, f.z, 0.95);
         effects.star(x, y + 0.35, z, e.returned ? 1.9 : e.heavy ? 1.3 : 0.85);
         effects.spray(CHAFF[f.kind], f.x, y, f.z, e.heavy ? 14 : 7, e.heavy ? 5 : 3.6);
+        if (f.kind === 'palouse') { this.bossHit(f, e.heavy); break; }
         this.bodyOf(f).rig.flash.value = 0.9;
         if (f.tangled && f.act === 'stagger') { sound.tangle(); effects.spray('petal', f.x, y, f.z, 7, 3); }
         sound.bonk(e.heavy);
@@ -503,8 +582,20 @@ export class FightMode {
         this.shake = Math.max(this.shake, 0.35);
         break;
       }
+      case 'wheel': sound.wheel(); effects.dust(e.x, e.z, 1.1, 10); effects.star(e.x, ground(e.x, e.z) + 1, e.z, 1.3); this.shake = Math.max(this.shake, 0.4); this.word('Cheese!', e.x, 2.3, e.z, 'big'); break;
+      case 'wheel-broke': sound.hay(); effects.spray('crumb', e.x, ground(e.x, e.z) + 0.7, e.z, this.place.phone ? 22 : 40, 6.5); effects.dust(e.x, e.z, 1.3, 12, '#ffe39a'); this.word('Splat!', e.x, 1.9, e.z); break;
+      case 'shaken': sound.barge(); effects.dust(h.x, h.z, 1, 10); this.shake = Math.max(this.shake, 0.5); this.word('Whoa!', h.x, 2.6, h.z); break;
+      case 'bounced': sound.bounce(); this.stage.props.boing(e.x, e.z); effects.dust(e.x, e.z, 0.7, 6); if (e.hero) this.word('Boi-oi-oing!', e.x, 1.6, e.z, 'big'); break;
+      case 'runaway-coming': sound.comingThrough(e.what === 'combine'); this.word(e.what === 'combine' ? 'Harvest coming through!' : 'Runaway wagon!', h.x, 3, h.z, 'big'); break;
+      case 'runaway': sound.rumble(fight.runaway!.length / RUNAWAYS[e.what].speed); this.shake = Math.max(this.shake, 0.5); break;
+      case 'ticking': sound.ticking(CLOCK.warns); this.word('The clock’s about to strike!', h.x, 3, h.z, 'big'); break;
+      case 'strikes': sound.bong(); this.shake = Math.max(this.shake, 0.45); this.word('Bong!', h.x, 3, h.z, 'big'); break;
       case 'street': this.streetJoinsIn(e.on, e.x, e.z, e.caught); break;
+      case 'boss-lands': case 'boss-stomps': case 'boss-flops': case 'boss-sneezes': case 'boss-winds': case 'boss-riled': case 'boss-beaten': this.bossDoes(e); break;
+      // (Round to face him: he's not to be missed.)
+      case 'boss': { const { to } = fight.boss!.foe!; this.view.behind(Math.atan2(to.x - h.x, to.z - h.z)); } sound.grumble(); this.say('Old Palouse!', this.place.phone ? 'Jump his rings and step out from under him.\nWhen he’s flat on his front, bonk him!' : 'That hill’s got up! Jump his rings, step out from under him,\nand when he’s flat on his front, bonk him!', 4.5); break;
       case 'burst': {
+        if (e.of === 'palouse') { this.bossBursts(e.x, e.z); break; }
         const y = ground(e.x, e.z) + e.y;
         effects.spray(e.of === 'roly' ? 'lentil' : CHAFF[e.of], e.x, y, e.z, this.place.phone ? 22 : 40, 6, e.vx * 0.5, e.vz * 0.5);
         if (e.of === 'roly') effects.spray('straw', e.x, y, e.z, 14, 5.5);
@@ -540,6 +631,8 @@ export class FightMode {
       }
       case 'skid': sound.skid(); effects.spray('soup', e.foe.x, ground(e.foe.x, e.foe.z) + 0.15, e.foe.z, 6, 3); if (e.foe.id % 2) this.word('Wheee!', e.foe.x, 2, e.foe.z, 'small'); break;
       case 'windup': sound.windup(); break;
+      case 'climb': sound.jump(); effects.dust(e.foe.x, e.foe.z, 0.6, 6); this.word('Hup!', e.foe.x, 2.2, e.foe.z, 'small'); break;
+      case 'toppled': sound.barge(); effects.spray('leaf', e.foe.x, ground(e.foe.x, e.foe.z) + e.foe.y + 0.6, e.foe.z, 8, 3.5); this.word('Timber!', e.foe.x, 2.6, e.foe.z); break;
       case 'roll': sound.roll(); effects.dust(e.foe.x, e.foe.z, 0.9, 9); break;
       case 'spit': sound.spit(); effects.spray('leaf', e.foe.x + Math.sin(e.foe.heading) * 0.6, ground(e.foe.x, e.foe.z) + 0.85, e.foe.z + Math.cos(e.foe.heading) * 0.6, 2, 2); break;
       case 'batted': sound.batted(); effects.star(e.x, ground(e.x, e.z) + 0.9, e.z, 0.9); this.still = Math.max(this.still, STILL.light); this.word('Thwack!', e.x, 1.9, e.z); break;
@@ -552,15 +645,15 @@ export class FightMode {
         this.shake = 0.9;
         effects.star(h.x, ground(h.x, h.z) + 1.7 + h.y, h.z, 1.1);
         sound.hurt();
-        this.word('Oof!', h.x, 2.3, h.z);
+        this.word(e.steady ? 'Hmph!' : 'Oof!', h.x, 2.3, h.z);
         this.board.classList.remove('is-hurt');
         void this.board.offsetWidth;
         this.board.classList.add('is-hurt');
         break;
       case 'down': sound.down(); this.say('Sat down!', 'A neighbour’s on the way to help you up', 2.6); break;
-      case 'up': for (const id of [...this.bodies.keys()]) this.putAway(id); this.effects.clear(); this.soup.clear(); this.say('Up you get!', 'Same again, and this time bonk them first', 2); break;
-      case 'wave': sound.wave(); this.say(`Wave ${e.number} of ${WAVES.length}`, ['Here they come, over the bales!', 'Snaps spit peas. Bat them back!', 'Drifts dive at you. Step aside, then bonk!'][e.number - 1] ?? '', 2); break;
-      case 'cleared': this.slow = SLOW_FOR; this.still = STILL.last; if (e.number < WAVES.length) sound.cleared(); break;
+      case 'up': if (fight.boss?.beaten) break; for (const id of [...this.bodies.keys()]) this.putAway(id); this.effects.clear(); this.soup.clear(); this.say('Up you get!', 'Same again, and this time bonk them first', 2); break;
+      case 'wave': sound.wave(); this.say(`Wave ${e.number} of ${fight.waves.length}`, this.warning(e.number - 1), 2); break;
+      case 'cleared': this.slow = SLOW_FOR; this.still = STILL.last; if (e.number < fight.waves.length || fight.bossTime) sound.cleared(); if (fight.bossTime) this.say('What’s that rumbling?', 'All your hearts are back. You’ll need them!', 2.4); break;
       case 'offer':
         sound.offer();
         this.neighbours.offer(e.gifts);
@@ -580,13 +673,76 @@ export class FightMode {
     this.showBoard();
   }
 
+  /** A bonk on Old Palouse, on whichever side of him you are. */
+  private bossHit(f: Foe, heavy: boolean): void {
+    const { effects } = this, h = this.fight.hero, a = Math.atan2(h.x - f.x, h.z - f.z), out = FOES.palouse.r * 0.95, x = f.x + Math.sin(a) * out, z = f.z + Math.cos(a) * out, y = this.place.ground(x, z) + Math.max(1.1, h.y + 1.1), down = f.act === 'stuck';
+    this.boss.flash = heavy || down ? 1 : 0.6;
+    effects.star(x, y, z, heavy || down ? 1.7 : 1);
+    effects.spray('straw', x, y, z, heavy ? 18 : 9, heavy ? 6 : 4);
+    if (heavy) effects.spray('husk', x, y, z, 8, 5);
+    this.sound.bonk(heavy);
+    this.still = Math.max(this.still, heavy ? STILL.heavy * 0.7 : STILL.light);
+    this.shake = Math.max(this.shake, heavy ? 0.6 : 0.2);
+    if (down && heavy) this.word('Wallop!', x, 2.6, z, 'big'); else if (heavy) this.word(['Bonk!', 'Clonk!', 'Bop!'][Math.floor(this.random() * 3)], x, 2.8, z);
+  }
+
+  private bossDoes(e: BossEvent): void {
+    const { effects, sound } = this, { x, z, heading } = e.foe, y = this.place.ground(x, z), phone = this.place.phone;
+    switch (e.kind) {
+      case 'boss-lands': sound.slam(); this.shake = 1.4; effects.ring(x, z, 6); effects.dust(x, z, 2.6, 16, '#ead2a0'); effects.spray('straw', x, y + 0.4, z, phone ? 40 : 80, 8); this.word('BOOM!', x, 4, z, 'big'); break;
+      case 'boss-winds':
+        if (e.move === 'stomp') { sound.windup(); this.word('Jump!', x, 4, z); } else if (e.move === 'flop') { sound.heave(); this.word('Hup…', x, 4, z); } else { sound.gasp(); this.word('Ah… ah…', x, 4, z); }
+        break;
+      case 'boss-stomps': sound.slam(); this.shake = 1; effects.dust(x, z, 2, 14, '#ead2a0'); effects.spray('stone', x, y + 0.2, z, phone ? 12 : 24, 6); this.word('Stomp!', x, 3.9, z, 'big'); break;
+      case 'boss-flops': sound.slam(); sound.boing(); this.shake = 1.4; this.still = Math.max(this.still, STILL.heavy); effects.ring(x, z, FLOP.r + 0.6); effects.dust(x, z, 2.6, 16, '#ead2a0'); effects.spray('straw', x, y + 0.4, z, phone ? 40 : 80, 8); this.word('Now! Bonk him!', x, 3, z, 'big'); break;
+      case 'boss-sneezes': { const nx = Math.sin(heading), nz = Math.cos(heading); sound.sneeze(); this.shake = 0.7; effects.spray('husk', x + nx * 1.8, y + this.boss.up, z + nz * 1.8, phone ? 20 : 40, 6, nx * 8, nz * 8); effects.dust(x + nx * 2.4, z + nz * 2.4, 1.6, 12, '#f0d79a'); this.word('CHOO!', x, 4, z, 'big'); break; }
+      case 'boss-riled': sound.grumble(); this.still = Math.max(this.still, STILL.last); this.shake = 1; effects.spray('straw', x, y + 2.4, z, phone ? 30 : 60, 7); this.say(this.fight.boss!.temper > 1 ? 'He’s furious!' : 'He’s cross now!', this.fight.boss!.temper > 1 ? 'Three stomps in a row' : 'Two stomps in a row', 1.9); break;
+      case 'boss-beaten': sound.whirlBurst(); this.slow = SLOW_FOR * 1.6; this.still = STILL.last * 1.5; this.shake = 1; effects.star(x, y + 2, z, 3); this.word('Oh… bother.', x, 4, z, 'big'); break;
+    }
+  }
+
+  /** The end of him: a great golden heap of harvest. */
+  private bossBursts(x: number, z: number): void {
+    const { effects, sound, place: { phone } } = this, y = this.place.ground(x, z) + 1;
+    for (const [bit, many] of [['straw', 110], ['husk', 50], ['lentil', 50], ['petal', 30]] as const) effects.spray(bit, x, y, z, phone ? many / 2 : many, 9.5);
+    effects.dust(x, z, 3, 16, '#f0d79a'); effects.ring(x, z, 7); effects.ring(x, z, 4); effects.star(x, y + 0.6, z, 3.4);
+    sound.hay(); sound.burst(6);
+    this.shake = 1.4;
+    this.word('FWOOMP!', x, 3, z, 'big');
+  }
+
+  /** Old Palouse himself, where he's about to land, his footsteps, and how much of him's left. */
+  private drawBoss(dt: number): void {
+    const { boss } = this.fight, f = boss?.foe, bar = this.bossBar;
+    this.boss.update(boss, this.time, dt);
+    const landing = !!f && ((f.act === 'windup' && boss!.move === 'flop') || f.act === 'flop');
+    this.marks.set(BOSS_MARK, landing ? { ...f.to, r: FLOP.r, fill: (f.act === 'flop' ? boss!.winds + f.t : f.t) / (boss!.winds + FLOP.air) } : null);
+    bar.hidden = !f || f.act === 'arrive' || this.fight.won;
+    if (!f || !boss) return;
+    const left = Math.round(boss.left * 100);
+    if (bar.getAttribute('aria-valuenow') !== String(left)) { bar.setAttribute('aria-valuenow', String(left)); bar.style.setProperty('--left', `${left}%`); }
+    const steps = Math.floor((f.rolled * 2.6) / Math.PI);
+    if (f.act === 'walk' && steps !== this.bossSteps && dt > 0) { this.sound.footfall(); { const side = steps % 2 ? 0.7 : -0.7; this.effects.dust(f.x + Math.cos(f.heading) * side, f.z - Math.sin(f.heading) * side, 0.9, 6, '#ead2a0'); } this.shake = Math.max(this.shake, 0.22); }
+    this.bossSteps = steps;
+  }
+
+  /** What to watch for in a wave: whoever's new. */
+  private warning(wave: number): string {
+    const { waves } = this.fight, now = waves[wave], before = waves.slice(0, wave), fresh = (kind: CrowdKind) => now[kind] > 0 && !before.some((w) => w[kind] > 0);
+    if (fresh('drift')) return 'Drifts dive at you. Step aside, then bonk!';
+    if (fresh('snap')) return 'Snaps spit peas. Bat them back!';
+    return wave === 0 ? 'Here they come, over the bales!' : wave === waves.length - 1 ? 'Everyone at once!' : this.stage.place.kind === 'hill' ? 'Watch uphill: that’s where they charge from!' : 'Snaps climb. Knock what they’re stood on!';
+  }
+
   /** A shop front, a post or a bale that someone's been sent into. */
   private streetJoinsIn(on: Thing, x: number, z: number, caught: number): void {
     const { effects, sound } = this, y = this.place.ground(x, z), phone = this.place.phone;
     if (on === 'shop') { sound.boing(); effects.dust(x, z, 0.8, 7); this.word('Boing!', x, 2.3, z); return; }
+    if (on === 'crate') { sound.thud(); effects.dust(x, z, 0.8, 7); effects.star(x, y + 0.9, z, 0.9); this.word('Clonk!', x, 2.2, z); return; }
+    if (on === 'tree') { sound.thud(); effects.dust(x, z, 0.8, 7); effects.spray('husk', x, y + 2.4, z, phone ? 14 : 28, 3); effects.star(x, y + 1.2, z, 0.9); this.word('Thunk!', x, 2.4, z); return; }
     if (on === 'post') {
       sound.ring();
-      this.festival.strike(x, z);
+      this.stage.festival?.strike(x, z);
       effects.ring(x, z, RINGS.r); effects.ring(x, z, RINGS.r * 0.6);
       effects.star(x, y + 1.6, z, 1.2);
       this.word(caught ? 'Ding-dong!' : 'Ding!', x, 2.6, z, caught > 1 ? 'big' : '');
@@ -601,7 +757,7 @@ export class FightMode {
 
   private sayWon(): void {
     const { time, burst, bestChain } = this.fight, seconds = Math.round(time);
-    this.say('Main Street’s safe!', `${burst} bonked in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} · longest chain ${bestChain}`, Infinity);
+    this.say(this.stage.place.safe, `${burst} bonked in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} · longest chain ${bestChain}`, Infinity);
     const again = document.createElement('button');
     again.type = 'button';
     again.className = 'drive-again';
@@ -610,7 +766,7 @@ export class FightMode {
     const other = document.createElement('button');
     other.type = 'button';
     other.className = 'drive-again';
-    other.textContent = 'Change hero';
+    other.textContent = 'Change hero or place';
     other.addEventListener('click', () => this.choose());
     const row = document.createElement('div');
     row.append(again, other);
@@ -628,7 +784,7 @@ export class FightMode {
   private bodyOf(f: Foe): Body {
     let body = this.bodies.get(f.id);
     if (!body) {
-      body = this.spare[f.kind].pop() ?? this.body(f.kind);
+      body = this.spare[f.kind as CrowdKind].pop() ?? this.body(f.kind);
       body.pose = {};
       body.rig.flash.value = 0;
       body.rig.group.visible = body.shade.visible = true;
@@ -644,7 +800,7 @@ export class FightMode {
     this.effects.lane(id, null);
     this.marks.set(id, null);
     this.bodies.delete(id);
-    this.spare[body.name as FoeKind].push(body);
+    this.spare[body.name as CrowdKind].push(body);
   }
 
   private moveHero(dt: number): void {
@@ -655,7 +811,7 @@ export class FightMode {
     this.bow = this.fight.won ? Math.min(1, this.bow + dt * 2.2) : 0;
     const round = Math.atan2(Math.sin(this.view.facing + Math.PI - h.heading), Math.cos(this.view.facing + Math.PI - h.heading));
     rig.pose({ ...this.me.pose, ...this.swaying(dt), ...(farmer || this.fight.lid.state === 'held' ? {} : { 'shield.size': [0.01, 0.01, 0.01] }) });
-    const hop = h.y > 0 ? h.y : h.act === 'cheer' ? 0.14 * Math.abs(Math.sin(this.time * 6)) : h.act === 'dash' && !farmer ? 0.03 : leap;
+    const hop = h.y > h.floor ? h.y : h.floor + (h.act === 'cheer' ? 0.14 * Math.abs(Math.sin(this.time * 6)) : h.act === 'dash' && !farmer ? 0.03 : leap);
     this.stand(this.me, h.x, h.z, h.heading + spin + round * smooth(0, 1, this.bow), hop, h.act === 'down' && h.t > 0.2);
     if (h.act === 'charge' && dt > 0) {
       // Dust drawn up round the feet as it fills, then what's swung twinkles until it's let go.
@@ -714,8 +870,13 @@ export class FightMode {
     const { fight, effects, time } = this, h = fight.hero, ground = this.place.ground;
     if (dt === 0) { this.moveHero(0); this.flyLid(0); }
     this.soup.update(dt, fight.puddle?.t ?? null);
-    this.bales.update(fight.burstHay);
-    this.festival.update(dt);
+    this.stage.bales.update(fight.burstHay);
+    this.stage.props.update(fight.blocks, fight.wheels);
+    this.stage.festival?.update(dt);
+    this.stage.props.quiver(dt);
+    this.drawRunaway(dt);
+    this.drawBoss(dt);
+    if (dt > 0) for (const w of fight.wheels) if (w.state === 'rolling') effects.dust(w.x - Math.sin(w.heading) * 0.5, w.z - Math.cos(w.heading) * 0.5, 0.55, 2);
     this.peas.update(fight.peas);
     this.ripple.update(fight.ripple);
     this.twister.update(fight.whirl);
@@ -729,21 +890,25 @@ export class FightMode {
     flash.value = Math.max(0, flash.value - dt * 9);
     // Blinking while nothing can touch you after a knock.
     this.me.rig.group.visible = !(h.safe > 0.15 && h.act !== 'dash' && h.act !== 'down' && h.act !== 'hurt' && Math.sin(time * 34) > 0.35);
-    this.shadow(this.me.shade, h.x, h.z, 0.95, h.y);
+    this.shadow(this.me.shade, h.x, h.z, 0.95, h.y - h.floor, h.floor);
     const towel = this.kind === 'cook' ? towelShown(h) : 0;
     this.towel.visible = towel > 0.01;
     this.towel.position.set(h.x, ground(h.x, h.z) + 0.06 + h.y, h.z);
     this.towel.rotation.y = h.heading;
     this.towel.scale.set(towel, 1, towel);
-    if (h.act === 'dash' && h.y === 0 && dt > 0) effects.dust(h.x - Math.sin(h.heading) * 0.4, h.z - Math.cos(h.heading) * 0.4, 0.4, 2);
+    if (h.act === 'dash' && h.y === h.floor && dt > 0) effects.dust(h.x - Math.sin(h.heading) * 0.4, h.z - Math.cos(h.heading) * 0.4, 0.4, 2);
 
     const here = new Set<number>();
     let stars = 0;
     const circle = (x: number, y: number, z: number, r: number) => {
       for (let i = 0; i < 3 && stars < this.daze.instanceMatrix.count; i++) { const a = time * 5 + i * 2.09; this.daze.setMatrixAt(stars++, this.matrix.makeRotationY(time * 7).setPosition(x + Math.cos(a) * r, y + 0.05 * Math.sin(a * 2), z + Math.sin(a) * r)); }
     };
-    if (h.act === 'down' && h.t > 0.3) circle(h.x, ground(h.x, h.z) + 1.35, h.z, 0.36);
+    if (h.act === 'down' && h.t > 0.3) circle(h.x, ground(h.x, h.z) + h.floor + 1.35, h.z, 0.36);
+    const big = fight.boss?.foe;
+    this.bossShade.visible = !!big && big.hearts > -100;
+    if (big) { this.shadow(this.bossShade, big.x, big.z, 4.4, big.y, 0.09); if (big.act === 'stuck' && big.t > 0.15) circle(big.x + Math.sin(big.heading) * 1.4, ground(big.x, big.z) + 2.3, big.z + Math.cos(big.heading) * 1.4, 0.7); }
     for (const f of fight.foes) {
+      if (f.kind === 'palouse') continue;
       here.add(f.id);
       const body = this.bodyOf(f), { pose: now, quick, turn } = foeLook(f, time, h.act === 'down'), y = ground(f.x, f.z), is = FOES[f.kind];
       body.pose = quick >= 200 || body.act === '' ? now : blend(body.pose, now, 1 - Math.exp(-dt * quick));
@@ -752,11 +917,11 @@ export class FightMode {
       body.rig.group.position.set(f.x, y + f.y, f.z);
       body.rig.group.rotation.y = f.heading + turn;
       body.rig.flash.value = f.act === 'windup' ? Math.max(0, 0.3 * Math.sin(f.t * 30) * smooth(is.locks, is.windup, f.t)) : Math.max(0, body.rig.flash.value - dt * 9);
-      this.shadow(body.shade, f.x, f.z, f.kind === 'roly' ? 1.15 : 0.95, f.y);
-      if ((f.act === 'dizzy' || f.act === 'stuck') && f.t > 0.1) circle(f.x, y + 1.35, f.z, 0.4);
+      this.shadow(body.shade, f.x, f.z, f.kind === 'roly' ? 1.15 : 0.95, f.perch === undefined || f.act === 'climb' ? f.y : 0, f.perch === undefined || f.act === 'climb' ? 0 : f.y);
+      if ((f.act === 'dizzy' || f.act === 'stuck') && f.t > 0.1) circle(f.x, y + f.y + 1.35, f.z, 0.4);
       if (f.kind === 'drift') this.marks.set(f.id, f.act === 'windup' || f.act === 'dive' ? { ...f.to, r: DRIFT.bump, fill: ((f.act === 'dive' ? DRIFT.windup : 0) + f.t) / (DRIFT.windup + DRIFT.dive) } : null);
       else if (f.kind === 'snap') effects.lane(f.id, f.act === 'windup' || (f.act === 'spit' && f.rolled < SNAP.peas) ? { x: f.x, z: f.z, heading: f.heading, length: PEA.reach * 0.8, spread: SNAP.fan * 1.1, fill: f.act === 'spit' ? 1.1 : f.t / SNAP.windup } : null);
-      else if (f.act === 'windup' || f.act === 'roll') effects.lane(f.id, { x: f.x, z: f.z, heading: f.heading, length: f.act === 'roll' ? Math.max(0.1, ROLL_LENGTH - f.t * ROLY.roll) : ROLL_LENGTH, fill: f.act === 'roll' ? 1.1 : f.t / ROLY.windup });
+      else if (f.act === 'windup' || f.act === 'roll') effects.lane(f.id, { x: f.x, z: f.z, heading: f.heading, length: f.act === 'roll' ? Math.max(0.1, ROLL_LENGTH - f.t * ROLY.roll) * (f.pace ?? 1) : ROLL_LENGTH * (f.pace ?? 1), fill: f.act === 'roll' ? 1.1 : f.t / ROLY.windup });
       else effects.lane(f.id, null);
       if (f.act === 'roll' && dt > 0) effects.dust(f.x - Math.sin(f.heading) * 0.5, f.z - Math.cos(f.heading) * 0.5, 0.45, 2);
     }
@@ -766,10 +931,25 @@ export class FightMode {
     for (const id of [...this.bodies.keys()]) if (!here.has(id)) this.putAway(id);
   }
 
+  /** The rings from the clock tower, and what's coming through, its mark along the ground, and the straw it throws up. */
+  private drawRunaway(dt: number): void {
+    const { fight: { runaway: r }, effects } = this;
+    this.stage.runaway?.update(r, this.time);
+    this.stage.clock?.update(this.fight.clock);
+    if (!r) return;
+    const s = Math.sin(r.heading), c = Math.cos(r.heading);
+    effects.lane(RUNAWAY_MARK, r.state === 'waiting' ? null : { ...r.from, heading: r.heading, length: r.length, half: r.is.wide, fill: r.state === 'warning' ? r.t / r.is.warns : 1.1 });
+    if (r.state !== 'crossing' || dt <= 0) return;
+    const aside = (this.random() * 2 - 1) * r.is.wide, x = r.x - s * r.is.long + c * aside, z = r.z - c * r.is.long - s * aside;
+    effects.dust(x, z, 0.8, 3, '#ead2a0');
+    if (this.random() < 0.7) effects.spray('straw', x, this.place.ground(x, z) + (r.kind === 'combine' ? 1.6 : 1.2), z, 3, 3.5);
+    if (r.kind === 'combine') this.shake = Math.max(this.shake, 0.2);
+  }
+
   /** A soft patch of shade under someone, smaller the higher they are, lying with the slope. */
-  private shadow(shade: THREE.Mesh, x: number, z: number, size: number, up: number): void {
+  private shadow(shade: THREE.Mesh, x: number, z: number, size: number, up: number, floor = 0): void {
     const ground = this.place.ground, y = ground(x, z), k = size / (1 + up * 0.5), d = 0.4;
-    shade.position.set(x, y + 0.045, z);
+    shade.position.set(x, y + floor + 0.045, z);
     shade.scale.set(k, 1, k);
     this.a.set(ground(x - d, z) - ground(x + d, z), 2 * d, ground(x, z - d) - ground(x, z + d)).normalize();
     shade.quaternion.setFromUnitVectors(this.b.set(0, 1, 0), this.a);
@@ -783,15 +963,15 @@ export class FightMode {
     const lean = n ? 0.15 / n : 0, ease = 1 - Math.exp(-dt * 9);
     this.lead.lerp(this.a.set(clamp(x * lean, -1.2, 1.2), 0, clamp(z * lean, -1.2, 1.2)), 1 - Math.exp(-dt * 2.2));
     // (It rises only a little with a jump, so you see how high you are.)
-    this.look.lerp(this.a.set(h.x + this.lead.x, ground(h.x, h.z) + 1.25 + h.y * 0.25, h.z + this.lead.z), ease);
-    const tall = camera.aspect < 1, crowd = this.fight.won ? 0.6 : 1 + 0.15 * smooth(4, 11, n);
+    this.look.lerp(this.a.set(h.x + this.lead.x, ground(h.x, h.z) + 1.25 + h.floor + (h.y - h.floor) * 0.25, h.z + this.lead.z), ease);
+    const tall = camera.aspect < 1, crowd = this.fight.won ? 0.6 : (1 + 0.15 * smooth(4, 11, n)) * (this.fight.boss?.foe ? 1.22 : 1);
     this.zoom = mix(this.zoom, crowd, 1 - Math.exp(-dt * 2));
     camera.fov = tall ? VIEW.angleOnPhones : VIEW.angle;
     camera.updateProjectionMatrix();
     const at = this.view.place(this.look, this.zoom, sight, dt);
     camera.position.set(at.x, Math.max(at.y, ground(at.x, at.z) + 0.35), at.z);
     camera.lookAt(this.look);
-    this.festival.heroAway.value = camera.position.distanceTo(this.look);
+    if (this.stage.festival) this.stage.festival.heroAway.value = camera.position.distanceTo(this.look);
     if (this.shake > 0.01) { const k = this.shake * 0.11 * clamp(this.view.off / 14, 0.4), t = performance.now() * 0.05; camera.position.x += Math.sin(t * 1.3) * k; camera.position.y += Math.cos(t * 1.7) * k; camera.position.z += Math.sin(t * 1.1 + 2) * k; }
     camera.updateMatrixWorld();
     // The sun's shadows and everything drawn near the view go by this.
@@ -801,14 +981,14 @@ export class FightMode {
   /* what's written on the screen */
 
   private showBoard(): void {
-    const { hero, wave, left, won } = this.fight, hearts = this.board.querySelector<HTMLElement>('.fight-hearts')!, count = this.board.querySelector<HTMLElement>('.fight-wave')!;
-    const picture = `${hero.hearts}`;
+    const { hero, wave, left, won, mostHearts } = this.fight, hearts = this.board.querySelector<HTMLElement>('.fight-hearts')!, count = this.board.querySelector<HTMLElement>('.fight-wave')!;
+    const picture = `${hero.hearts}/${mostHearts}`;
     if (hearts.dataset.shown !== picture) {
       hearts.dataset.shown = picture;
-      hearts.setAttribute('aria-label', `${hero.hearts} of ${HEARTS} hearts`);
-      hearts.innerHTML = Array.from({ length: HEARTS }, (_, i) => `<svg viewBox="0 0 24 22" class="${i < hero.hearts ? '' : 'is-gone'}"><path d="M12 20.500C5 15.500 1.800 11.800 1.900 7.300 2 3.600 4.600 1.500 7.300 1.600c2.100.1 3.800 1.300 4.700 3.200 1-1.900 2.700-3.200 4.800-3.200 2.800 0 5.300 2.200 5.300 5.800 0 4.500-3.300 8.200-10.100 13.100z"/><path class="shine" d="M5.200 7.500c0-1.700.9-2.900 2.200-3.100"/></svg>`).join('');
+      hearts.setAttribute('aria-label', `${hero.hearts} of ${mostHearts} hearts`);
+      hearts.innerHTML = Array.from({ length: mostHearts }, (_, i) => `<svg viewBox="0 0 24 22" class="${i < hero.hearts ? '' : 'is-gone'}"><path d="M12 20.500C5 15.500 1.800 11.800 1.900 7.300 2 3.600 4.600 1.500 7.300 1.600c2.100.1 3.800 1.300 4.700 3.200 1-1.900 2.700-3.200 4.800-3.200 2.800 0 5.300 2.200 5.300 5.800 0 4.500-3.300 8.200-10.100 13.100z"/><path class="shine" d="M5.200 7.500c0-1.700.9-2.900 2.200-3.100"/></svg>`).join('');
     }
-    const line = won ? 'All clear!' : `Wave ${wave + 1} of ${WAVES.length}${this.fight.fighting && left ? ` · ${left} to go` : ''}`;
+    const line = won ? 'All clear!' : this.fight.bossTime ? 'The last one!' : `Wave ${wave + 1} of ${this.fight.waves.length}${this.fight.fighting && left ? ` · ${left} to go` : ''}`;
     if (count.textContent !== line) count.textContent = line;
     const mute = this.board.querySelector<HTMLButtonElement>('.fight-mute')!, says = this.sound.muted ? 'Turn sound on' : 'Turn sound off';
     if (mute.title !== says) { mute.title = says; mute.setAttribute('aria-label', says); mute.innerHTML = `<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.500h3l4-3.500v12l-4-3.500H3z" fill="currentColor"/>${this.sound.muted ? '<path d="m13 7.500 4.500 5m0-5-4.500 5"/>' : '<path d="M13 7.200q2 2.800 0 5.600M15.500 5q3.600 5 0 10"/>'}</svg>`; }
@@ -844,7 +1024,7 @@ export class FightMode {
 
   /** A comic-strip word over the street, gone in a moment. */
   private word(text: string, x: number, up: number, z: number, size = ''): void {
-    this.a.set(x, this.place.ground(x, z) + up, z).project(this.place.camera);
+    this.a.set(x, this.surface(x, z) + up, z).project(this.place.camera);
     if (this.a.z > 1) return;
     const tall = this.place.camera.aspect < 1, edge = tall ? 24 : 8;
     // Inside the screen, and on a phone clear of the buttons.
@@ -863,8 +1043,15 @@ export class FightMode {
   }
 }
 
+/** What's special about each place, for the first hint. */
+/** How thick a big tree is at the foot (metres from the middle). */
+const TRUNK = 0.7;
+const HINTS: Record<PlaceKind, string> = { main: 'Bounce off the striped stalls', hill: 'Watch for the runaway wagon', field: 'Keep clear of the combine', campus: 'Jump over the rings when the clock strikes' };
+/** Whose mark on the ground is the runaway's (enemies count up from 1). */
+const RUNAWAY_MARK = -1, BOSS_MARK = -2;
+
 /** What comes off each when it's hit. */
-const CHAFF: Record<FoeKind, BitKind> = { roly: 'husk', snap: 'pea', drift: 'thistle' };
+const CHAFF: Record<FoeKind, BitKind> = { palouse: 'straw', roly: 'husk', snap: 'pea', drift: 'thistle' };
 
 const SLAM_PICTURE = '<svg viewBox="0 0 48 48"><path d="M6 35c5-9 9 3 14-3s7 5 12-1 7 3 10 4" fill="none" stroke="#ffe0a0" stroke-width="3.500" stroke-linecap="round"/><path d="M11 42c4-5 8 2 13-1s8 2 13 0" fill="none" stroke="#c98a3e" stroke-width="3" stroke-linecap="round"/><g transform="rotate(-32 24 18)"><rect x="22" y="14" width="4.500" height="24" rx="2" fill="#8a5a2c"/><rect x="11" y="5" width="26" height="14" rx="3" fill="#f2c14a"/><path d="M13 9.500h22M13 14h22" stroke="#d99a2b" stroke-width="1.800"/><path d="M18.500 5v14M29.500 5v14" stroke="#b3202f" stroke-width="2.400"/></g></svg>';
 const WHIRL_PICTURE = '<svg viewBox="0 0 48 48"><g fill="none" stroke-linecap="round"><path d="M8 11c8 5 24 5 32 0" stroke="#ffe08a" stroke-width="5.500"/><path d="M12 20c7 4 18 4 25-1" stroke="#f2c14a" stroke-width="5"/><path d="M17 28.500c5 3 12 3 17-.500" stroke="#e0a236" stroke-width="4.600"/><path d="M21 36c3 2 7 2 9 0" stroke="#c98a22" stroke-width="4.200"/><path d="M24 42.500h3" stroke="#a86c18" stroke-width="3.800"/><path d="m5 21 5 3m31 6-5 3M8 35l5-1" stroke="#fff0b8" stroke-width="2"/></g></svg>';

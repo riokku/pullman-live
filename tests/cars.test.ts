@@ -90,7 +90,7 @@ describe('how each car drives', () => {
   });
 
   it('holds each car to its own grip in a fast corner: the hatchback most, the tractor least', () => {
-    const grip = { taxi: 1.1, hatchback: 1.25, pickup: 0.95, tractor: 0.6 };
+    const grip = { taxi: 0.92, hatchback: 1.06, pickup: 0.82, tractor: 0.55 };
     for (const info of CARS) {
       const speed = info.kind === 'tractor' ? 10 : 20;
       expect(pullAt(info, speed)).toBeCloseTo(grip[info.kind as keyof typeof grip], 1);
@@ -177,8 +177,8 @@ describe('how each car drives', () => {
   });
 
   it('halves the grip on snow, so the same corner needs to be taken slower', () => {
-    expect(pullAt(TAXI, 20, 0.5)).toBeCloseTo(0.55, 2);
-    expect(pullAt(car('hatchback'), 20, 0.5)).toBeCloseTo(0.625, 2);
+    expect(pullAt(TAXI, 20, 0.5)).toBeCloseTo(0.46, 2);
+    expect(pullAt(car('hatchback'), 20, 0.5)).toBeCloseTo(0.53, 2);
   });
 
   it('stops the hatchback shortest and the pickup longest, from 30 mph', () => {

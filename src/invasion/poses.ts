@@ -133,7 +133,7 @@ export function cookPose(h: Hero, time: number, strides: number, speed: number):
     case 'down': return { pose: h.t < 0.25 ? flinch : sat(h.t), quick: 14, spin: 0 };
     case 'cheer': return { pose: cheer(time), quick: 9, spin: 0 };
     default: {
-      if (h.y > 0 || h.vy > 0) { const v = h.vy / JUMP.speed; return { pose: v > 0 ? blend(tuck, leap, smooth(0.15, 0.75, v)) : blend(tuck, reach, smooth(0.1, 0.7, -v)), quick: 30, spin: 0 }; }
+      if (h.y > h.floor || h.vy > 0) { const v = h.vy / JUMP.speed; return { pose: v > 0 ? blend(tuck, leap, smooth(0.15, 0.75, v)) : blend(tuck, reach, smooth(0.1, 0.7, -v)), quick: 30, spin: 0 }; }
       const pose = speed < 0.06 ? ready(time) : blend(ready(time), running(strides), smooth(0, 0.45, speed));
       // A landing gives at the knees: deep on the spot, only a dip on the run.
       const give = (1 - smooth(0.04, 0.2, h.landed)) * mix(0.8, 0.3, clamp(speed));

@@ -207,11 +207,6 @@ export class BusRun {
     return this.toGo <= LEADS_BY ? stop : pointOn(this.route.line, this.progress + LEADS_BY);
   }
 
-  /** You've pulled away from the first stop: the clock starts. */
-  start(): void {
-    this.started = true;
-  }
-
   update(dt: number, bus: BusMoves): RunEvent | null {
     if (!this.started || this.finished) return null;
     this.time += dt;

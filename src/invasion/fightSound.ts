@@ -94,6 +94,25 @@ export class FightSound {
   boing(): void { this.tone('sine', 140, 520, 0.12, 0.45); this.tone('sine', 480, 210, 0.3, 0.3, 0.11); this.tone('triangle', 260, 420, 0.14, 0.12, 0.32); }
   ring(): void { for (const [hz, loud] of [[660, 0.34], [1320 * 1.19, 0.14], [660 * 4.1, 0.07]] as const) this.tone('sine', hz, null, 1.3, loud); this.noise(0.03, 4000, 2200, 0.3, 1); }
   hay(): void { this.noise(0.35, 700, 220, 0.8, 0.6); this.noise(0.5, 3400, 1700, 0.2, 1.2, 0.04); this.tone('sine', 160, 60, 0.2, 0.5); }
+  /** A cheese wheel sent off: a rubbery thump, then a long rumble. */
+  wheel(): void { this.tone('sine', 230, 90, 0.2, 0.5); this.tone('triangle', 330, 480, 0.12, 0.2, 0.04); this.noise(1.6, 180, 420, 0.42, 1.1, 0.06); }
+  /** Off an awning: a long, silly spring. */
+  bounce(): void { this.tone('sine', 180, 760, 0.18, 0.4); this.tone('sine', 700, 330, 0.24, 0.2, 0.16); this.tone('triangle', 420, 560, 0.16, 0.1, 0.36); }
+  /** Something's coming through: a handbell for the wagon, a two-note horn for the combine; then its rumble. */
+  comingThrough(horn: boolean): void {
+    if (horn) for (const at of [0, 0.42]) { this.tone('sawtooth', 233, null, 0.34, 0.16, at); this.tone('square', 294, null, 0.34, 0.07, at); }
+    else for (let i = 0; i < 6; i++) { this.tone('sine', 1568, null, 0.3, 0.2, i * 0.13); this.tone('sine', 1568 * 2.7, null, 0.12, 0.06, i * 0.13); }
+  }
+  /** The Bryan Hall clock: ticking, then a great bell. */
+  ticking(seconds: number): void { for (let t = 0, i = 0; t < seconds; t += 0.5, i++) { this.tone('square', i % 2 ? 880 : 1175, null, 0.05, 0.16, t); this.noise(0.03, 3200, 2400, 0.3, 2, t); } }
+  bong(): void { for (const [hz, long, loud] of [[131, 2.6, 0.5], [262, 2, 0.3], [313, 1.6, 0.18], [392, 1.2, 0.12], [786, 0.6, 0.07]] as const) this.tone('sine', hz, null, long, loud); this.noise(0.05, 1800, 700, 0.4, 0.9); }
+  rumble(seconds: number): void { this.noise(seconds, 110, 240, 0.6, 0.9); this.noise(seconds, 420, 700, 0.22, 2); }
+  /** Old Palouse: a great grumble, a footfall, a gasp and a sneeze. */
+  grumble(): void { this.tone('sawtooth', 92, 58, 1.1, 0.24); this.tone('sawtooth', 138, 80, 1, 0.12, 0.05); this.noise(1.1, 240, 130, 0.5, 1.2); }
+  footfall(): void { this.tone('sine', 82, 40, 0.2, 0.4); this.noise(0.12, 260, 120, 0.2, 0.8); }
+  gasp(): void { this.tone('triangle', 160, 330, 0.3, 0.22); this.tone('triangle', 190, 470, 0.4, 0.26, 0.45); }
+  sneeze(): void { this.noise(0.4, 2600, 500, 0.8, 0.7); this.tone('sawtooth', 420, 90, 0.35, 0.22); }
+  heave(): void { this.tone('sine', 90, 260, 0.9, 0.22); this.tone('triangle', 60, 180, 0.9, 0.16); }
   thud(): void { this.tone('sine', 130, 55, 0.16, 0.35); }
   hurt(): void { this.tone('square', 420, 130, 0.28, 0.12); this.tone('triangle', 210, 80, 0.3, 0.5); }
   down(): void { [494, 440, 392, 294].forEach((hz, i) => this.tone('triangle', hz, i === 3 ? 230 : null, i === 3 ? 0.7 : 0.17, 0.24, i * 0.17)); }

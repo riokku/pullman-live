@@ -171,7 +171,7 @@ export function farmerPose(h: Hero, time: number, strides: number, speed: number
     case 'down': return as(h.t < 0.25 ? flinch(h.t) : sat(h.t), 13);
     case 'cheer': return as(cheer(time), 9);
     default: {
-      if (h.y > 0 || h.vy > 0) { const v = h.vy / JUMP.speed; return as(v > 0 ? blend(tuck, leap, smooth(0.15, 0.75, v)) : blend(tuck, braced, smooth(0.1, 0.7, -v)), 28); }
+      if (h.y > h.floor || h.vy > 0) { const v = h.vy / JUMP.speed; return as(v > 0 ? blend(tuck, leap, smooth(0.15, 0.75, v)) : blend(tuck, braced, smooth(0.1, 0.7, -v)), 28); }
       const pose = speed < 0.06 ? ready(time) : blend(ready(time), running(strides), smooth(0, 0.45, speed));
       // He lands deep, and his hat comes down after him.
       const give = (1 - smooth(0.06, LANDING, h.landed)) * mix(1, 0.4, clamp(speed)), late = exp(-h.landed * 9) * cos(h.landed * 24);

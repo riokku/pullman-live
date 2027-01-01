@@ -272,6 +272,21 @@ export class DriveSound {
     this.windGain!.gain.setTargetAtTime(windLoudness(speed) * WIND_VOLUME, t, 0.1);
   }
 
+  /** Turns the engine off (the next `engine` starts it again). */
+  engineOff(): void {
+    const t = this.ctx?.currentTime ?? 0;
+    this.engineGain?.gain.setTargetAtTime(0, t, 0.15);
+    this.windGain?.gain.setTargetAtTime(0, t, 0.1);
+    this.hiss(0);
+    this.screech(0);
+    this.scrape(0);
+  }
+
+  /** A car door: a soft clunk. */
+  door(): void {
+    this.bump(0.25);
+  }
+
   /** Every frame: tyres hissing through water, louder for a wetter road and a faster car (`amount` 0 to 1). */
   hiss(amount: number): void {
     const ctx = this.ctx;
@@ -506,6 +521,24 @@ export class DriveSound {
     filter.frequency.value = hz;
     source.connect(filter);
     this.envelope(source, t, length, loudness, filter);
+  }
+
+  /** The tower clock strikes the hour: four slow notes, ringing on. */
+  bells(): void {
+    [659, 523, 587, 392].forEach((pitch, i) => {
+      // A bell's own overtones, dying away one after another.
+      for (const [times, loud, length] of [[1, 0.2, 2.4], [2.4, 0.07, 1.4], [0.5, 0.12, 2.8], [4.1, 0.03, 0.6]]) this.notes([pitch * times], 0, i * 0.55, loud, length);
+    });
+  }
+
+  /** A tin of cheese hits the road: a dull clank and two smaller ones as it bounces. */
+  clatter(): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    for (const [after, loud] of [[0, 1], [0.13, 0.5], [0.22, 0.25]]) {
+      this.noiseBurst(ctx, ctx.currentTime + after, 'bandpass', 1500, 0.05, 0.16 * loud);
+      this.notes([620 + after * 700, 930], 0, after, 0.09, 0.07 * loud);
+    }
   }
 
   /** Two rising notes: someone got in. */

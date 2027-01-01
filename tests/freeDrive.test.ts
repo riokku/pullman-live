@@ -3,7 +3,7 @@ import { COUNTS_AS_JUMP, FreeDriveTally } from '../src/drive/freeDrive';
 
 describe('free drive tally', () => {
   it('starts with a tip about what free drive is', () => {
-    expect(new FreeDriveTally().words()).toBe('🌳 Free drive: no clock, no passengers. Cruise around town and smash things');
+    expect(new FreeDriveTally().words()).toBe('🌳 Free drive: no clock, no passengers. Cruise around town, smash things and look for golden lentils');
   });
 
   it('counts smashes, keeps the best jump and the top speed', () => {
