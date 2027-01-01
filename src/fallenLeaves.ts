@@ -1,11 +1,11 @@
 import * as THREE from 'three';
+import { ROAD_LIFT } from './curbs';
 import type { MapRoad } from './data';
 import { Part } from './drive/streetKit';
 import { hashString, seededRandom } from './random';
 import { leafColour, type Season } from './seasons';
 import { inTileOrder } from './townTiles';
 import type { TreeSpot } from './trees';
-import { NO_SHAPE } from './wildFlowers';
 
 /**
  * Fall's leaves on the ground (decision 0324): a scatter under every leafy tree, in that tree's own
@@ -109,20 +109,23 @@ export class FallenLeaves {
   readonly piles: LeafPile[];
   /** Whether it's the time of year for them. */
   out = false;
+  /** Nothing to draw: for blocks far off, and the rest of the year. */
+  readonly none = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(9, 3))
+    .setAttribute('normal', new THREE.Float32BufferAttribute(9, 3)).setAttribute('color', new THREE.Float32BufferAttribute(9, 3));
   private readonly scattered: THREE.BufferGeometry;
   private readonly heaped = leafHeap();
   private readonly gone = new Set<number>();
 
-  /** `streetAt` is the height of the top of the street. `leaves` is how many lie under each tree. */
-  constructor(trees: readonly Tree[], piles: readonly LeafPile[], groundAt: (x: number, z: number) => number, private readonly streetAt: (x: number, z: number) => number, leaves: number, shadows: boolean) {
+  /** `leaves` is how many lie under each tree. */
+  constructor(trees: readonly Tree[], piles: readonly LeafPile[], private readonly groundAt: (x: number, z: number) => number, leaves: number, shadows: boolean) {
     this.under = inTileOrder(trees);
     this.piles = inTileOrder(piles);
     this.scattered = leafScatter(leaves);
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    this.scatter = new THREE.InstancedMesh(NO_SHAPE, material, this.under.length);
+    this.scatter = new THREE.InstancedMesh(this.none, material, this.under.length);
     this.scatter.name = 'fallen-leaves';
     this.scatter.receiveShadow = shadows;
-    this.heaps = new THREE.InstancedMesh(NO_SHAPE, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), this.piles.length);
+    this.heaps = new THREE.InstancedMesh(this.none, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), this.piles.length);
     this.heaps.name = 'leaf-heaps';
     this.heaps.castShadow = this.heaps.receiveShadow = shadows;
     const colour = new THREE.Color(), turn = new THREE.Quaternion(), lie = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), slope = new THREE.Vector3(), m = new THREE.Matrix4();
@@ -140,8 +143,8 @@ export class FallenLeaves {
   /** They lie about in fall, until it snows. Next fall the heaps are whole again. */
   setSeason(season: Season, snow: boolean): void {
     this.out = season === 'fall' && !snow;
-    this.scatter.geometry = this.out ? this.scattered : NO_SHAPE;
-    this.heaps.geometry = this.out ? this.heaped : NO_SHAPE;
+    this.scatter.geometry = this.out ? this.scattered : this.none;
+    this.heaps.geometry = this.out ? this.heaped : this.none;
     if (!this.out) this.putBack();
   }
 
@@ -167,6 +170,9 @@ export class FallenLeaves {
     this.gone.clear();
     for (const i of scattered) this.place(i);
   }
+
+  /** The height of the top of the street. */
+  private streetAt(x: number, z: number): number { return this.groundAt(x, z) + ROAD_LIFT.minor; }
 
   private place(i: number): void {
     const { x, z, heading, size } = this.piles[i], flat = this.gone.has(i) ? 0.12 : 1, wide = flat < 1 ? 1.5 : 1, s = Math.sin(heading), c = Math.cos(heading);

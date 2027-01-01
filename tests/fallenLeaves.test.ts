@@ -30,7 +30,7 @@ describe('heaps of leaves', () => {
 });
 
 describe('fallen leaves', () => {
-  const make = () => new FallenLeaves(row, leafPiles([street], row, () => true), () => 0, () => 0.3, 20, false);
+  const make = () => new FallenLeaves(row, leafPiles([street], row, () => true), () => 0, 20, false);
   const tall = (leaves: FallenLeaves, i: number) => { const m = new THREE.Matrix4(); leaves.heaps.getMatrixAt(i, m); return new THREE.Vector3().setFromMatrixColumn(m, 1).length(); };
 
   it('come in fall and go with the snow', () => {
@@ -46,7 +46,7 @@ describe('fallen leaves', () => {
     const leaves = make(), { x, z, shade } = leaves.piles[0];
     leaves.setSeason('fall', false);
     const before = tall(leaves, 0), at = leaves.burst(0);
-    expect(at).toMatchObject({ x, y: 0.3, z });
+    expect(at).toMatchObject({ x, y: 0.29, z });
     if (leafColour('fall', shade) !== '#9aa55a') expect(at.colour).toBe(leafColour('fall', shade));
     expect(leaves.at(x, z, 1)).toEqual([]);
     expect(tall(leaves, 0)).toBeLessThan(before * 0.3);
