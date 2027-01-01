@@ -5,6 +5,7 @@
 from slope_kit import *
 
 COUNT = [0]
+TILE['shingle'] = (4.0, 4.0)                    # shop_kit leaves this tile out, and so paints shingles plain
 
 
 class House:

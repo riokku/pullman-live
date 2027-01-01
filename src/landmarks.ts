@@ -473,6 +473,21 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Building S', model: 'models/landmarks/birch_hills_s.glb', x: 2366.35, z: -1936.1, rotationDegrees: 0 },
   { name: 'Building T', model: 'models/landmarks/birch_hills_t.glb', x: 2341.75, z: -1940.65, rotationDegrees: 0 },
   { name: 'Building U', model: 'models/landmarks/birch_hills_u.glb', x: 2313.94, z: -1945.59, rotationDegrees: 0 },
+  { name: 'Apartments A', model: 'models/landmarks/northwood_manor_a.glb', x: 2094.41, z: -1284.86, rotationDegrees: 0 },
+  { name: 'Apartments B', model: 'models/landmarks/northwood_manor_b.glb', x: 2153.64, z: -1275.4, rotationDegrees: 0 },
+  { name: 'Apartments C', model: 'models/landmarks/northwood_manor_c.glb', x: 2192.71, z: -1276.94, rotationDegrees: 0 },
+  { name: 'Apartments D', model: 'models/landmarks/northwood_manor_d.glb', x: 2221.47, z: -1330.88, rotationDegrees: 0 },
+  { name: 'Apartments E', model: 'models/landmarks/northwood_manor_e.glb', x: 2145.95, z: -1330.82, rotationDegrees: 0 },
+  { note: 'The Grove, building 1', model: 'models/landmarks/the_grove_1.glb', x: 1097.75, z: -1348.93, rotationDegrees: 0 },
+  { note: 'The Grove, building 2', model: 'models/landmarks/the_grove_2.glb', x: 1147.88, z: -1346.55, rotationDegrees: 0 },
+  { note: 'The Grove, building 3', model: 'models/landmarks/the_grove_3.glb', x: 1096.9, z: -1317, rotationDegrees: 0 },
+  { note: 'The Grove, building 4', model: 'models/landmarks/the_grove_4.glb', x: 1147.18, z: -1315.1, rotationDegrees: 0 },
+  { note: 'The Grove, building 5', model: 'models/landmarks/the_grove_5.glb', x: 1262.15, z: -1341.95, rotationDegrees: 0 },
+  { note: 'The Grove, building 6', model: 'models/landmarks/the_grove_6.glb', x: 1261, z: -1311.57, rotationDegrees: 0 },
+  { note: 'The Grove, building 7', model: 'models/landmarks/the_grove_7.glb', x: 1208.7, z: -1407.68, rotationDegrees: 0 },
+  { note: 'The Grove, building 8', model: 'models/landmarks/the_grove_8.glb', x: 1176.8, z: -1397.95, rotationDegrees: 0 },
+  { note: 'The Grove, building 9', model: 'models/landmarks/the_grove_9.glb', x: 1238.47, z: -1396.03, rotationDegrees: 0 },
+  { note: 'The Grove, the clubhouse', model: 'models/landmarks/the_grove_clubhouse.glb', x: 1202.15, z: -1313.22, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */
