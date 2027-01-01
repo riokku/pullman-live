@@ -4,7 +4,7 @@ import { merged, painted } from './drive/scenery';
 import { fanSeats, gameDayPreview, homeGameOn, type HomeGame, STADIUM, tailgateSpots } from './gameDay';
 import { FIELD } from './fieldPlay';
 import { FieldLife } from './fieldPicture';
-import { CREAM, CRIMSON, GRAY, takes } from './gameDayKit';
+import { CREAM, CRIMSON, GRAY, lettering, logoPatch, stampLogo, takes, WHITE } from './gameDayKit';
 import type { ParkingSpace } from './parkedCars';
 import { seededRandom } from './random';
 import { patchShader } from './shaderPatch';
@@ -131,7 +131,7 @@ export class GameDay {
   /** Flags on poles, waving. */
   private fly(poles: readonly Pole[]): void {
     if (!poles.length) return;
-    const flags = new THREE.InstancedMesh(flagShape(), flagPaint(), poles.length), sticks = new THREE.InstancedMesh(painted(new THREE.CylinderGeometry(0.035, 0.05, 1, 6).translate(0, 0.5, 0), '#e9e4d8'), new THREE.MeshLambertMaterial({ vertexColors: true }), poles.length);
+    const flags = new THREE.InstancedMesh(flagShape(), flying(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide })), poles.length), sticks = new THREE.InstancedMesh(painted(new THREE.CylinderGeometry(0.035, 0.05, 1, 6).translate(0, 0.5, 0), '#e9e4d8'), new THREE.MeshLambertMaterial({ vertexColors: true }), poles.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
     poles.forEach((p, i) => {
       sticks.setMatrixAt(i, m.compose(new THREE.Vector3(p.x, p.y, p.z), q.identity(), new THREE.Vector3(1, p.high, 1)));
@@ -139,7 +139,10 @@ export class GameDay {
       flags.setColorAt(i, c.set([CRIMSON[0], GRAY[1], CRIMSON[2], CREAM][i % 4]));
     });
     flags.computeBoundingSphere(); sticks.computeBoundingSphere();
-    this.things.add(flags, sticks);
+    // (Its folds fall on the flag's own, so it ripples with it.)
+    const logo = logoPatch(0.85, 4).translate(0.87, 0.5, 0), print = lettering();
+    print.side = THREE.DoubleSide;
+    this.things.add(flags, sticks, stampLogo(flags, logo, (i) => (i % 2 ? CRIMSON[0] : WHITE), flying(print)));
   }
 }
 
@@ -166,8 +169,8 @@ transformed.y += position.y * wave * 0.4 + wave * 0.35 + (0.05 + 0.3 * uJoy) * a
 /** A flag 1.7 metres long, flying from its pole along +x. */
 function flagShape(): THREE.BufferGeometry { return new THREE.PlaneGeometry(1.7, 1.05, 8, 1).translate(0.87, 0.5, 0); }
 
-function flagPaint(): THREE.Material {
-  const material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+/** Makes a flag's material ripple in the wind. */
+function flying(material: THREE.Material): THREE.Material {
   patchShader(material, 'flying', (shader) => {
     shader.uniforms.uTime = DETAIL_TIME;
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
