@@ -417,6 +417,18 @@ export class Chatter {
   }
 }
 
+/** What people say to the Cook or the Farmer when one walks by or waves. */
+export const HELLOS: Readonly<Record<'cook' | 'farmer', readonly string[]>> = {
+  cook: [
+    'Hey, it\'s the Cook!', 'Something smells good!', 'What\'s for dinner?', 'Is that lentil soup?', 'Best apron in Pullman!',
+    'Save me a bowl!', 'Go Cougs!', 'Got any Cougar Gold for that?',
+  ],
+  farmer: [
+    'Howdy, neighbor!', 'How\'s the wheat looking?', 'Think it\'ll rain?', 'That\'s a lot of hay!', 'Good harvest this year?',
+    'Say hi to the cows!', 'Go Cougs!', 'Nice hat!',
+  ],
+};
+
 /** People out walking: at most one shout this often (seconds)... */
 export const SHOUT_EVERY = 6;
 /** ...and one friendly greeting this often. */
@@ -503,6 +515,12 @@ export const GROUP_TALK: readonly (readonly string[])[] = [
   ['Midterms are a social construct', 'Tell that to my professor', 'Tried, failed'],
   ['Someone just waved at me but I don\'t know them', 'Wave back anyway', 'Pullman friendly ✌️'],
   ['Late night at Ferdinand\'s?', 'They close early', 'Tragic', 'Tomorrow then 🍦'],
+];
+
+/** What people playing catch at a tailgate call out. */
+export const FOOTBALL_CALLS: readonly string[] = [
+  'Go long!', 'Touchdown!', 'I was open!', 'Go Cougs!', 'Right in the numbers!', 'Butterfingers!', 'Hail Mary!', 'Spiral!',
+  'Put me in, coach!', 'Watch the potato salad!', 'Not the grill!', 'Two hands!', 'Palouse wind, man', 'Again, again!',
 ];
 
 /** What frisbee throwers call out to each other. */

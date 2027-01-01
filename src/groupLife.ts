@@ -47,6 +47,14 @@ export function outShare(active: number, busy: number): number {
   return day * (0.6 + 0.4 * busy);
 }
 
+/** Where friends get together around town: fewer on a light device. */
+export function gatheringsAbout(map: MapData, busyness: Busyness, light: boolean): Gathering[] {
+  return findGatherings(map.areas, new Neighbours(map.roads, map.buildings), (x, z) => busyness.at(x, z), light ? Math.round(CHATS / 2) : CHATS, light ? Math.round(FRISBEES / 2) : FRISBEES, seededRandom(31));
+}
+
+/** What a pair throws, in place of a frisbee: its shape (flying along +z), what they call out, and which of the townspeople they are. */
+export interface ThrownThing { shape: THREE.BufferGeometry; calls: readonly string[]; emoji: string; looks: readonly number[] }
+
 /** Someone in a group: which gathering, where they stand in it, how they're drawn, and how they're moving now. */
 interface Friend {
   gathering: number;
@@ -95,7 +103,6 @@ export class GroupLife {
   readonly spots: Float32Array;
   /** The car you're driving, while you drive, for them to get out of the way of. */
   carToDodge: PlayerCar | null = null;
-  private readonly gatherings: Gathering[];
   private readonly doing: Doing[];
   private readonly friends: Friend[] = [];
   /** Where each look's friends are and how they move; drawn by `detail`, close up or simply. */
@@ -116,16 +123,14 @@ export class GroupLife {
   private readonly up = new THREE.Vector3(0, 1, 0);
   private readonly disc = { x: 0, y: 0, z: 0, flying: false };
 
-  constructor(map: MapData, busyness: Busyness, private readonly terrain: Terrain, clothes: readonly string[], private readonly lift: number, light: boolean) {
-    const near = new Neighbours(map.roads, map.buildings);
-    this.gatherings = findGatherings(map.areas, near, (x, z) => busyness.at(x, z), light ? Math.round(CHATS / 2) : CHATS, light ? Math.round(FRISBEES / 2) : FRISBEES, seededRandom(31));
+  constructor(private readonly gatherings: readonly Gathering[], private readonly terrain: Pick<Terrain, 'heightAt'>, clothes: readonly string[], private readonly lift: number, private readonly thrown?: ThrownThing) {
     const shapes = buildPeople();
     this.strideLength = shapes.map((shape) => STRIDE * ((shape.userData.height as number | undefined) ?? 1));
     const counts = shapes.map(() => 0);
     this.doing = this.gatherings.map((g, k) => {
       const places = g.kind === 'chat' ? circleOf(g.count, this.rand) : this.throwers(g);
       const friends = places.map((place) => {
-        const look = Math.floor(this.rand() * shapes.length);
+        const look = thrown ? thrown.looks[Math.floor(this.rand() * thrown.looks.length)] : Math.floor(this.rand() * shapes.length);
         this.friends.push({ gathering: k, place, look, slot: counts[look]++, facing: place.face, steps: this.rand() * Math.PI * 2, dox: 0, doz: 0 });
         return this.friends.length - 1;
       });
@@ -160,14 +165,14 @@ export class GroupLife {
 
     // The frisbees: a flat disc with a rim, each its own colour.
     // A little bigger than a real one (0.27 m across), like the storybook people's big hands, so it reads from the map.
-    const discShape = new THREE.CylinderGeometry(0.2, 0.17, 0.05, 14);
-    const discMaterial = new THREE.MeshLambertMaterial({ flatShading: true });
+    const discShape = thrown?.shape ?? new THREE.CylinderGeometry(0.2, 0.17, 0.05, 14);
+    const discMaterial = new THREE.MeshLambertMaterial({ flatShading: true, vertexColors: !!thrown });
     paintedFinish(discMaterial);
     const frisbees = this.gatherings.filter((g) => g.kind === 'frisbee').length;
     this.discs = new THREE.InstancedMesh(discShape, discMaterial, Math.max(1, frisbees));
     this.discs.frustumCulled = false;
     this.discs.raycast = () => {};
-    for (let i = 0; i < frisbees; i++) this.discs.setColorAt(i, colour.set(DISC_COLOURS[i % DISC_COLOURS.length]));
+    for (let i = 0; i < frisbees; i++) this.discs.setColorAt(i, colour.set(thrown ? '#ffffff' : DISC_COLOURS[i % DISC_COLOURS.length]));
     this.group.add(this.discs);
     this.group.name = 'ambient-groups';
   }
@@ -244,7 +249,7 @@ export class GroupLife {
     thr.age += dt;
     const fly = flightTime(d.apart);
     // Calls across the grass: as it's caught, or when it goes wide.
-    if (before < fly && thr.age >= fly) this.callOut(d, thr.missed ? 'My bad 😭' : FRISBEE_CALLS[Math.floor(this.rand() * FRISBEE_CALLS.length)]);
+    if (before < fly && thr.age >= fly) this.callOut(d, thr.missed ? 'My bad 😭' : this.anyCall());
     if (thr.age >= throwTime(thr, d.apart)) {
       d.throw = newThrow(thr.from === 0 ? 1 : 0, this.rand);
       if (this.rand() < 0.3) this.callOut(d, 'Send it!');
@@ -284,7 +289,11 @@ export class GroupLife {
     }
     const ground = this.terrain.heightAt(this.disc.x, this.disc.z);
     this.p.set(this.disc.x, ground + this.disc.y, this.disc.z);
-    this.q.setFromAxisAngle(this.up, spin).premultiply(this.lean.setFromAxisAngle(this.axis.set(1, 0, 0), tilt));
+    if (this.thrown) {
+      // A football points the way it's thrown, turning about its length, nose up and then down.
+      const way = Math.atan2(b.x - a.x, b.z - a.z), k = Math.min(1, thr.age / fly);
+      this.q.setFromAxisAngle(this.axis.set(0, 0, 1), spin).premultiply(this.lean.setFromAxisAngle(this.axis.set(1, 0, 0), this.disc.flying ? 0.7 * (k - 0.5) : 0)).premultiply(this.lean.setFromAxisAngle(this.up, way));
+    } else this.q.setFromAxisAngle(this.up, spin).premultiply(this.lean.setFromAxisAngle(this.axis.set(1, 0, 0), tilt));
     this.s.setScalar(d.shown);
     this.discs.setMatrixAt(n, this.m.compose(this.p, this.q, this.s));
   }
@@ -300,6 +309,11 @@ export class GroupLife {
     this.disc.x = this.spots[o] + Math.sin(f.facing) * 0.35 - Math.cos(f.facing) * 0.25;
     this.disc.z = this.spots[o + 2] + Math.cos(f.facing) * 0.35 + Math.sin(f.facing) * 0.25;
     this.disc.y = 0.95;
+  }
+
+  private anyCall(): string {
+    const calls = this.thrown?.calls ?? FRISBEE_CALLS;
+    return calls[Math.floor(this.rand() * calls.length)];
   }
 
   private callOut(d: Doing, line: string): void {
@@ -409,7 +423,7 @@ export class GroupLife {
         best = { who: d.friends[talk.speaker], line: GROUP_TALK[talk.script][talk.line], emoji: laughing(talk, d.clock) > 0 ? '😂' : '💬', id: k * 100000 + talk.said };
       } else if (d.call && d.throw) {
         away = far;
-        best = { who: d.friends[d.throw.from], line: d.call, emoji: '🥏', id: k * 100000 + d.calls };
+        best = { who: d.friends[d.throw.from], line: d.call, emoji: this.thrown?.emoji ?? '🥏', id: k * 100000 + d.calls };
       }
     });
     return best;

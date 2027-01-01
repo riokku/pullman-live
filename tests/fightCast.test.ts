@@ -225,7 +225,7 @@ describe('drawing only what is near the fight', () => {
   });
 });
 
-it('opens the fight only by its own link', () => {
+it('opens the fight straight away by its own link', () => {
   expect(modeForLink('#invasion')).toBe('fight');
   expect(modeForLink('')).toBeNull();
   expect(NO_WISH.attack).toBe(false);

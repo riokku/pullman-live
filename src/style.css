@@ -68,7 +68,7 @@ button { -webkit-tap-highlight-color: transparent; }
 /* Pale and amber wood take dark lettering. */
 :is(.season-row button, .day-switch button, .save-stop, .swap, .action-pill.secondary, .home-button, .drive-toggle, .search-box input) { --wood: var(--pale); color: var(--ink); text-shadow: none; }
 :is(.alerts-pill, .routes button[aria-pressed='true']:not(.route-lines-toggle), .place-filter button[aria-pressed='true'], .time-pill.previewing,
-  .bus-alert.is-ringing, .drive-again, .start-go, .drive-cars button[aria-pressed='true'], .season-row button[aria-pressed='true'], .day-switch button[aria-pressed='true'], .save-stop[aria-pressed='true']) {
+  .bus-alert.is-ringing, .drive-again, .start-go, .drive-cars button[aria-pressed='true'], .action-pill[aria-pressed='true'], .season-row button[aria-pressed='true'], .day-switch button[aria-pressed='true'], .save-stop[aria-pressed='true']) {
   --wood: var(--amber); color: var(--ink); text-shadow: none; box-shadow: 0 0 20px 2px rgb(255 170 60 / 0.42), 0 4px 9px rgb(4 10 18 / 0.45);
 }
 :is(.drive-stop, .drive-pad [data-key='brake']) { --wood: var(--red); }
@@ -221,7 +221,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .loading.done { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity 0.6s, visibility 0s 0.6s; }
 /* The map's own buttons wait until you go in. */
 body:has(.loading:not(.done)) > :not(canvas, .loading, script) { visibility: hidden; }
-.loading-box { text-align: center; width: min(960px, 100%); color: var(--cream); }
+.loading-box { text-align: center; width: min(1240px, 100%); color: var(--cream); }
 /* The sign hangs from somewhere above the top of the screen. */
 .loading-box h1 { position: relative; margin: 0 auto; width: min(760px, 100%); font-size: 0; }
 .loading-box h1::before { content: ''; position: absolute; left: 13%; right: 13%; bottom: 84%; height: 100vh; background: url('./ui/chain.webp') 0 100% / 20px repeat-y, url('./ui/chain.webp') 100% 100% / 20px repeat-y; }
@@ -242,7 +242,7 @@ body:has(.loading:not(.done)) > :not(canvas, .loading, script) { visibility: hid
 .loading-bar::after { content: ''; position: absolute; inset: 0 60% 0 0; border-radius: 5px; background: linear-gradient(90deg, transparent, #ffb84d 40%, #ffe2ac); animation: loading-glow 1.5s ease-in-out infinite; }
 .loading.failed .loading-bar { display: none; }
 @keyframes loading-glow { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
-.start-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 214px; margin: 106px 38px 34px; }
+.start-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 118px; margin: 106px 44px 34px; }
 .start-choice {
   position: relative; display: grid; justify-items: center; align-content: start; gap: 2px; padding: 22px 16px 34px; font: inherit; cursor: pointer; transition: translate 0.16s, filter 0.16s;
   border-image-source: url('./ui/home-frame.webp');
@@ -264,17 +264,31 @@ body:has(.loading:not(.done)) > :not(canvas, .loading, script) { visibility: hid
 /* What to press: the whole house is the button, and this plank says so. */
 .start-go { margin-top: 10px; padding: 7px 22px 9px; font: 800 20px/1.1 var(--title-font); white-space: nowrap; }
 .start-choice:active .start-go { translate: 0 1.5px; }
+/* Three little houses abreast need room; any narrower and they stand one above another. */
+@media (max-width: 1180px) and (min-width: 761px) {
+  .start-choices { gap: 86px; margin-inline: 34px; }
+  .start-choice { padding-inline: 6px; }
+  .start-choice::after { inset-inline: -40px; background-size: 62px, 58px; }
+  .start-name { font-size: 25px; }
+  .start-what { font-size: 15px; }
+}
+@media (max-width: 960px) and (min-width: 761px) {
+  .start-choices { gap: 66px; margin-inline: 20px; }
+  .start-name { font-size: 23px; }
+  .start-go { padding-inline: 12px; font-size: 17px; }
+}
+/* On a phone all three fit without scrolling, or nearly. */
 @media (max-width: 760px) {
-  .start-choices { grid-template-columns: minmax(0, 340px); justify-content: center; gap: 92px; margin: 80px 26px 18px; }
-  .start-choice { grid-template-columns: 132px 1fr; justify-items: start; text-align: left; column-gap: 12px; padding: 20px 6px 28px 4px; }
-  .start-choice::before { --roof: 74px; left: -24px; right: -24px; }
+  .start-choices { grid-template-columns: minmax(0, 340px); justify-content: center; gap: 56px; margin: 58px 26px 12px; }
+  .start-choice { grid-template-columns: 112px 1fr; justify-items: start; text-align: left; column-gap: 12px; padding: 13px 4px 13px; }
+  .start-choice::before { --roof: 50px; left: -20px; right: -20px; }
   .start-choice::after {
-    inset: auto -34px -18px; height: 44px; background-size: 62px, 58px;
+    inset: auto -30px -14px; height: 36px; background-size: 50px, 46px;
   }
   .start-picture { grid-row: span 2; align-self: center; }
-  .start-name { margin: 0; font-size: 25px; align-self: end; }
-  .start-what { font-size: 15px; }
-  .start-go { grid-column: 1 / -1; justify-self: center; margin-top: 7px; padding: 5px 16px 7px; font-size: 18px; }
+  .start-name { margin: 0; font-size: 23px; align-self: end; }
+  .start-what { font-size: 14px; }
+  .start-go { grid-column: 1 / -1; justify-self: center; margin-top: 5px; padding: 5px 16px 7px; font-size: 16px; }
   .loading::before { background-position: 13% 50%; }
   .loading-box h1::after { left: 4%; right: 4%; top: calc(100% - 10px); }
   /* The pennants grow with the sign, so the words under them move down to match. */
@@ -285,7 +299,7 @@ body:has(.loading:not(.done)) > :not(canvas, .loading, script) { visibility: hid
   .loading-box h1 { width: min(480px, 100%); }
   .loading-box h1::after { top: calc(100% - 14px); }
   .loading-box .start-tagline { margin-top: 38px; }
-  .start-choices { margin: 84px 60px 26px; }
+  .start-choices { margin: 84px 44px 26px; }
   .start-choice { padding: 14px 12px 28px; }
   .start-choice::before { --roof: 88px; }
   .start-picture { max-width: 150px; }
@@ -293,8 +307,8 @@ body:has(.loading:not(.done)) > :not(canvas, .loading, script) { visibility: hid
 }
 /* Small phones, then phones held sideways. */
 @media (max-width: 380px) {
-  .start-choices { margin: 72px 20px 22px; gap: 80px; }
-  .start-choice { grid-template-columns: 96px 1fr; column-gap: 10px; padding: 14px 2px 24px; }
+  .start-choices { margin-inline: 20px; }
+  .start-choice { grid-template-columns: 92px 1fr; column-gap: 10px; padding-inline: 2px; }
   .start-name { font-size: 22px; }
 }
 @media (max-height: 480px) and (min-width: 561px) {
@@ -303,14 +317,14 @@ body:has(.loading:not(.done)) > :not(canvas, .loading, script) { visibility: hid
   .loading-box h1::after { display: none; }
   .start-wait { margin-top: 20px; }
   .loading-box .start-tagline { margin: 0; font-size: 15px; }
-  .start-choices { grid-template-columns: 1fr 1fr; gap: 90px; margin: 66px 56px 18px; }
-  .start-choice { grid-template-columns: 104px 1fr; justify-items: start; text-align: left; column-gap: 10px; padding: 14px 4px 28px; }
+  .start-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 50px; margin: 66px 26px 18px; }
+  .start-choice { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; padding: 8px 5px 24px; }
   .start-choice::before { --roof: 60px; left: -22px; right: -22px; }
   .start-choice::after { display: none; }
-  .start-picture { grid-row: span 2; align-self: center; }
-  .start-name { margin: 0; font-size: 21px; align-self: end; }
-  .start-what { font-size: 14px; }
-  .start-go { grid-column: 1 / -1; justify-self: center; margin-top: 4px; padding: 3px 22px 5px; font-size: 16px; }
+  .start-picture { grid-row: auto; max-width: 100px; }
+  .start-name { margin: 0; font-size: 20px; }
+  .start-what { font-size: 12.5px; }
+  .start-go { justify-self: center; margin-top: 4px; padding: 3px 10px 5px; font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .start-choice, .start-tagline, .start-choices { transition: none; }
@@ -690,6 +704,8 @@ body:has(.card:not([hidden])) .time-control { display: none; }
   font: inherit; font-size: 14px; font-weight: 700;
   cursor: pointer;
 }
+.drive-door { justify-self: start; }
+.drive-door[hidden] { display: none; }
 .drive-mode:hover { filter: brightness(1.15); }
 .drive-modes { display: flex; flex-wrap: wrap; gap: 6px; }
 .drive-modes[hidden] { display: none; }
@@ -704,6 +720,32 @@ body:has(.card:not([hidden])) .time-control { display: none; }
   font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
 }
 .drive-pad, .drive-pad[hidden] { display: none; }
+/* The golden lentils' scrapbook, and the card with a story you've just found (see `scrapbookPages.ts`): paper on the plaster. */
+.scrapbook, .lentil-card {
+  position: fixed; left: 50%; translate: -50% 0; z-index: 6; color: var(--ink); box-shadow: var(--shadow);
+  border: solid transparent; border-width: 0 12px 15px; border-image: url('./ui/frame.webp') 0 96 72 / 0 48px 36px / 0 8px 5px round stretch;
+  background: linear-gradient(transparent 55%, rgb(120 66 26 / 0.2)), var(--plaster) url('./ui/plaster.webp') 0 0 / 256px; background-clip: padding-box;
+}
+:is(.scrapbook, .lentil-card)[hidden] { display: none; }
+:is(.scrapbook, .lentil-card) :is(h2, h3, p) { margin: 0; }
+:is(.scrapbook, .lentil-card) h2 { font: 700 21px/1.15 var(--title-font); }
+:is(.scrapbook, .lentil-card) p { font-size: 15px; line-height: 1.38; }
+.lentil-card { left: 16px; translate: none; bottom: calc(34px + env(safe-area-inset-bottom)); width: min(390px, calc(100vw - 32px)); padding: 12px 16px 14px; display: grid; gap: 7px; justify-items: start; animation: speech-pop 0.2s ease-out; }
+.lentil-card .lentil-count { font-weight: 700; font-size: 14px; }
+.scrapbook {
+  top: max(20px, env(safe-area-inset-top)); bottom: calc(20px + env(safe-area-inset-bottom)); width: min(780px, calc(100vw - 32px)); height: fit-content; max-height: calc(100dvh - 40px); margin-block: auto;
+  padding: 16px 18px 14px; display: flex; flex-direction: column; gap: 10px;
+}
+.scrapbook ol { list-style: none; margin: 0; padding: 2px 6px 2px 2px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 10px; overflow-y: auto; min-height: 0; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+.scrapbook li { padding: 10px 12px; border-radius: 12px 15px 11px 16px / 15px 11px 16px 12px; border: 2px dashed var(--edge); }
+.scrapbook li.is-found { border: 2px solid #dc9f3c; background: var(--plaster-light); }
+.scrapbook li:not(.is-found) { color: var(--muted); }
+.scrapbook h3 { font: 700 17px/1.2 var(--title-font); margin-bottom: 4px; }
+.scrapbook-ends { display: flex; flex-wrap: wrap; gap: 8px; }
+:is(.scrapbook, .lentil-card) .drive-mode { font-size: 15px; min-height: 38px; padding-inline: 12px; }
+@media (prefers-reduced-motion: reduce) { .lentil-card { animation: none; } }
+/* On a phone the story sits over the pedals. */
+@media (pointer: coarse) { .lentil-card { left: 16px; bottom: calc(126px + env(safe-area-inset-bottom)); width: min(390px, calc(100vw - 136px)); padding: 9px 12px 10px; } .lentil-card p { font-size: 14px; line-height: 1.3; } }
 /* The speed dial in the bottom corner (see `speedDial.ts`). */
 .drive-dial {
   position: fixed; right: 16px; bottom: calc(34px + env(safe-area-inset-bottom)); width: 132px; height: 132px;
@@ -728,9 +770,9 @@ body:has(.card:not([hidden])) .time-control { display: none; }
 .drive-dial-needle { fill: #ff8a4c; stroke: #7d2d10; stroke-width: 0.8; stroke-linejoin: round; }
 .drive-dial-hub { fill: url(#dial-brass); stroke: #4a2509; stroke-width: 0.8; }
 /* While driving, the map's own buttons and cards step aside (the data credits stay). */
-body.driving > :not(canvas, .drive-panel, .drive-pad, .drive-dial, .speech-bubble, .loading, .credits, script) { display: none !important; }
-/* The fight being tried out (docs/combat-plan.md): a board of hearts, a banner, comic words, and a thumbstick with big buttons on touch screens. */
-body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-treats, .fight-pad, .fight-words, .fight-warnings, .fight-banner, .fight-heroes, .loading, .credits, script) { display: none !important; }
+body.driving > :not(canvas, .drive-panel, .drive-pad, .drive-dial, .speech-bubble, .scrapbook, .lentil-card, .loading, .credits, script) { display: none !important; }
+/* The fight (docs/combat-plan.md): a board of hearts, a banner, comic words, and a thumbstick with big buttons on touch screens. */
+body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-treats, .fight-pad, .fight-words, .fight-warnings, .fight-banner, .fight-boss, .fight-heroes, .loading, .credits, script) { display: none !important; }
 .fight-board {
   position: fixed; top: max(12px, env(safe-area-inset-top)); left: 12px; display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 20px);
   padding: 9px 34px 12px; color: var(--cream); filter: drop-shadow(0 6px 9px rgb(4 10 18 / 0.5));
@@ -745,6 +787,13 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
 .fight-board.is-hurt .fight-hearts { animation: fight-jolt 0.35s; }
 @keyframes fight-jolt { 20% { translate: -6px 0; } 45% { translate: 5px 0; } 70% { translate: -3px 0; } }
 .fight-wave { font-size: 17px; font-weight: 800; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
+/* Old Palouse's: a furrow of ripe wheat, notched where he loses his temper. */
+.fight-boss { position: fixed; right: max(16px, env(safe-area-inset-right)); top: max(16px, env(safe-area-inset-top)); width: min(420px, 36vw); display: grid; gap: 3px; justify-items: center; pointer-events: none; filter: drop-shadow(0 4px 6px rgb(4 10 18 / 0.45)); animation: fight-banner 0.45s cubic-bezier(0.2, 1.7, 0.4, 1); }
+.fight-boss[hidden] { display: none; }
+.fight-boss strong { font: 800 26px/1 var(--title-font); color: #ffd35e; -webkit-text-stroke: 6px #6b2c10; paint-order: stroke fill; }
+.fight-boss div { position: relative; width: 100%; height: 20px; border: 3px solid #5d2a10; border-radius: 12px; background: #3a1a0c; overflow: hidden; }
+.fight-boss i { position: absolute; inset: 0 auto 0 0; width: var(--left, 100%); background: repeating-linear-gradient(115deg, rgb(255 244 190 / 0.4) 0 5px, transparent 5px 14px), linear-gradient(#ffd967, #e39a2c); transition: width 0.25s; }
+.fight-boss div::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#5d2a10, #5d2a10) 33.3% 0 / 3px 100% no-repeat, linear-gradient(#5d2a10, #5d2a10) 66.7% 0 / 3px 100% no-repeat; }
 .fight-banner {
   position: fixed; left: 50%; top: 19%; translate: -50% 0; display: grid; justify-items: center; gap: 4px; width: max-content; max-width: calc(100vw - 32px); text-align: center;
   color: #fff2d0; pointer-events: none; text-shadow: 0 2px 0 #5a250c, 0 3px 14px rgb(30 10 2 / 0.75);
@@ -801,6 +850,12 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
 .fight-heroes { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 5vh 12px calc(46px + env(safe-area-inset-bottom)); }
 .fight-heroes[hidden] { display: none; }
 .fight-heroes strong { font: 800 clamp(34px, 6vw, 58px)/1 var(--title-font); -webkit-text-stroke: 9px #6b2c10; paint-order: stroke fill; color: #ffd35e; text-shadow: 0 3px 14px rgb(30 10 2 / 0.75); }
+.fight-heroes header { display: grid; gap: 14px; justify-items: center; width: 100%; text-align: center; }
+.fight-heroes .fight-places { gap: 10px; flex-wrap: wrap; max-width: 880px; }
+.fight-heroes .fight-places button { width: clamp(150px, calc((100vw - 60px) / 4), 210px); min-width: 0; padding: 7px 6px 8px; border-width: 3px; border-radius: 13px; box-shadow: 0 3px 0 #35150a, 0 6px 11px rgb(4 10 18 / 0.4); }
+.fight-heroes .fight-places b { font-size: clamp(15px, 2.4vw, 19px); }
+.fight-heroes .fight-places span { font-size: 13px; line-height: 1.15; }
+.fight-heroes .fight-places .is-here { border-color: #ffb02e; outline: 3px solid #6b2c10; background: linear-gradient(#fff8dd, #ffd98a); }
 .fight-heroes div { display: flex; justify-content: center; gap: 18px; width: 100%; }
 .fight-heroes button {
   width: min(300px, 46vw); padding: 12px 12px 14px; display: grid; justify-items: center; align-content: start; gap: 2px; text-align: center; font-family: inherit; cursor: pointer; border-radius: 16px; border: 4px solid #5a250c; color: #4a1f0b;
@@ -848,10 +903,13 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
   .fight-board button { min-height: 0; height: 30px; padding-block: 0; }
   .fight-board .fight-mute { width: 32px; padding: 0; }
   .fight-board .fight-leave { padding-inline: 10px; font-size: 14px; }
+  .fight-boss { top: 62px; width: min(260px, 52vw); }
+  .fight-boss strong { font-size: 20px; }
+  .fight-boss div { height: 15px; }
   .fight-words b { font-size: 24px; }
   .fight-words .big { font-size: 34px; }
 }
-@media (prefers-reduced-motion: reduce) { .fight-heroes button { transition: none; } .fight-moves .is-ready, .fight-treats div, .fight-had div { animation: none; } .fight-words b { animation-name: fight-word-still; } .fight-banner.is-new strong, .fight-board.is-hurt .fight-hearts { animation: none; } @keyframes fight-word-still { 90% { opacity: 1; } 100% { opacity: 0; } } }
+@media (prefers-reduced-motion: reduce) { .fight-heroes button { transition: none; } .fight-moves .is-ready, .fight-treats div, .fight-had div { animation: none; } .fight-words b { animation-name: fight-word-still; } .fight-banner.is-new strong, .fight-boss, .fight-board.is-hurt .fight-hearts { animation: none; } @keyframes fight-word-still { 90% { opacity: 1; } 100% { opacity: 0; } } }
 /* What passengers and people out walking say, in a bubble over them (see `speechBubble.ts`). */
 .speech-bubble {
   position: fixed; left: 0; top: 0; translate: -50% calc(-100% - 12px); z-index: 5; pointer-events: none;
@@ -894,6 +952,11 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
   .drive-job { font-size: 14px; line-height: 1.2; }
   .drive-cars { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 6px; margin-bottom: -6px; }
   .drive-cars button { flex: none; }
+  /* The errands wrap instead: there are few, and you'd miss one off the side. */
+  .drive-errands { flex-wrap: wrap; overflow: visible; padding-bottom: 0; margin-bottom: 0; }
+  .drive-ends { gap: 5px; }
+  .drive-ends button { white-space: nowrap; font-size: 13px; padding-inline: 3px; }
+  .drive-ends .drive-mute { font-size: 19px; padding-inline: 0; }
 }
 @media (pointer: coarse) {
   .drive-pad button:active { translate: 0 2px; filter: brightness(1.15); }
@@ -928,7 +991,7 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
 /* The small painted icons in words and buttons (see `icons.ts`): one sheet, eight across and six down, sized by the words around them. */
 .icon {
   display: inline-block; flex: none; width: 1.35em; height: 1.35em; margin: -0.2em 0.1em -0.2em 0; vertical-align: -0.12em;
-  background: url('./ui/icons.webp') calc(var(--column) * 100% / 7) calc(var(--row) * 100% / 5) / 800% 600% no-repeat;
+  background: url('./ui/icons.webp') calc(var(--column) * 100% / 7) calc(var(--row) * 100% / 6) / 800% 700% no-repeat;
 }
 .speech-bubble-face .icon, .drive-cars .icon, .stop-list .saved-star .icon, .route-stops .saved-star .icon { display: block; margin: 0; }
 .stop-list .saved-star, .route-stops .saved-star { vertical-align: -0.3em; }

@@ -9,6 +9,7 @@
  * - LT / L2: brake, then reverse, or X / □
  * - B / ○ or RB / R1: drift (the handbrake)
  * - Y / △: switch between free drive and taking fares
+ * - D-pad up: get out of the car, or back in (in free drive)
  * - LB / L1: next car (when you can change car)
  * - Menu / Options: start driving from the map, or drive again when time's up
  * - View / Create (Share): stop driving
@@ -26,7 +27,7 @@ export interface PadLike {
 }
 
 /** One-off presses: each is reported once, the moment the button goes down. */
-export type PadAction = 'start' | 'stop' | 'freeDrive' | 'nextCar' | 'sound' | 'horn';
+export type PadAction = 'start' | 'stop' | 'freeDrive' | 'nextCar' | 'sound' | 'horn' | 'door';
 
 export interface PadState {
   /** -1 full left to 1 full right */
@@ -45,8 +46,8 @@ export const DEAD_ZONE = 0.15;
 const PULLED = 0.05;
 
 /** The standard layout's button numbers. */
-const A = 0, B = 1, X = 2, Y = 3, LB = 4, RB = 5, LT = 6, RT = 7, VIEW = 8, MENU = 9, RIGHT_STICK = 11, LEFT = 14, RIGHT = 15;
-const PRESSES: [number, PadAction][] = [[MENU, 'start'], [VIEW, 'stop'], [Y, 'freeDrive'], [LB, 'nextCar'], [RIGHT_STICK, 'sound'], [X, 'horn']];
+const A = 0, B = 1, X = 2, Y = 3, LB = 4, RB = 5, LT = 6, RT = 7, VIEW = 8, MENU = 9, RIGHT_STICK = 11, UP = 12, LEFT = 14, RIGHT = 15;
+const PRESSES: [number, PadAction][] = [[MENU, 'start'], [VIEW, 'stop'], [Y, 'freeDrive'], [LB, 'nextCar'], [RIGHT_STICK, 'sound'], [X, 'horn'], [UP, 'door']];
 
 /** A stick's position with the dead zone taken out, rescaled so it still reaches ±1. */
 export function stick(value: number): number {

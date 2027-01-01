@@ -12,6 +12,7 @@ export interface WalkStep {
 /**
  * The walking network: every street and path on the map, joined where they
  * meet, for finding walking routes and how far stops are on foot.
+ * (Given only the streets a car can use, and `oneWay`, it finds driving routes: see `drive/errands.ts`.)
  */
 export class StreetGraph {
   /** x, z of each junction or bend */
@@ -23,7 +24,7 @@ export class StreetGraph {
   private readonly grid = new Map<string, number[]>();
   private static readonly CELL = 60;
 
-  constructor(roads: MapRoad[]) {
+  constructor(roads: readonly MapRoad[], oneWay = false) {
     const index = new Map<string, number>();
     const coords: number[] = [];
     const edges: [number, number, number, string | undefined][] = [];
@@ -43,7 +44,8 @@ export class StreetGraph {
         const n = node(road.p[i], road.p[i + 1]);
         if (prev >= 0 && prev !== n) {
           const len = Math.hypot(road.p[i] - coords[prev * 2], road.p[i + 1] - coords[prev * 2 + 1]);
-          edges.push([prev, n, len, road.n], [n, prev, len, road.n]);
+          if (!oneWay || road.o !== -1) edges.push([prev, n, len, road.n]);
+          if (!oneWay || road.o !== 1) edges.push([n, prev, len, road.n]);
         }
         prev = n;
       }

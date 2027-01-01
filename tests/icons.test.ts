@@ -40,12 +40,12 @@ describe('painted icons', () => {
     expect(missing).toEqual([]);
   });
 
-  it('gives each icon its own place on a sheet of 8 by 6', () => {
+  it('gives each icon its own place on a sheet of 8 by 7', () => {
     const names = Object.keys(ICONS) as (keyof typeof ICONS)[];
     const places = names.map((name) => iconPlace(name)).map(({ column, row }) => `${column},${row}`);
     expect(new Set(places).size).toBe(names.length);
     expect(ICON_COLUMNS).toBe(8);
-    expect(Math.ceil(names.length / ICON_COLUMNS)).toBe(6);
+    expect(Math.ceil(names.length / ICON_COLUMNS)).toBe(7);
   });
 });
 
