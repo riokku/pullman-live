@@ -29,11 +29,12 @@ import { BestRun, BusRun, CLEAR_WAY, lateWords, onBusRoute, timeOfDay, type BusR
 import { BusStopMarks } from './busStops';
 import { cheesePile, TruckLoad } from './truckLoad';
 import { furniturePile } from './furniture';
+import { producePile } from './produce';
 import { LoadStack } from './loadStack';
 import { Queue, type WaitingCar } from './queue';
 import { SchoolBell } from './schoolBell';
 import { QueueCars } from './queueCars';
-import { BestErrand, ERRANDS, ErrandRun, stars, wayThere, type Errand, type ErrandEvent } from './errands';
+import { BestErrand, ERRANDS, ErrandRun, stars, wayThere, type Errand, type ErrandEvent, type Scene } from './errands';
 import { GLINTS_WITHIN, LENTILS, Scrapbook, type GoldenLentil } from './goldenLentils';
 import { LentilGlints } from './lentilGlints';
 import { Daring, type DaringEvent, FEAT_WORDS, worth } from './daring';
@@ -518,9 +519,9 @@ export class DriveMode {
   private errandMarks: BusStopMarks | null = null;
   /** The snow day's blade and cleared street, made the first time it's played. */
   private plough: PloughPicture | null = null;
-  private madeSnowy = false;
-  /** Called when an errand wants a snowy morning, and when it's done with it. */
-  onSnowyMorning: ((on: boolean) => void) | null = null;
+  private scened: Scene | null = null;
+  /** Called when an errand wants the town a certain way, and with null when it's done with it. */
+  onScene: ((scene: Scene | null) => void) | null = null;
   /** The errand picked in the menu, and what's been built for each one so far. */
   private errandPicked: Errand = ERRANDS[0];
   private readonly errandSets = new Map<Errand, { load: TruckLoad | null; queue: QueueCars | null; marks: BusStopMarks }>();
@@ -729,7 +730,7 @@ export class DriveMode {
     if (this.gates) this.scene.remove(this.gates.group);
     if (this.stopMarks) this.scene.remove(this.stopMarks.group);
     this.packUpErrand();
-    this.makeSnowy(false);
+    this.setScene(null);
     this.pages.close();
     this.pages.hush();
     this.skids.clear();
@@ -855,7 +856,7 @@ export class DriveMode {
   private startErrand(): void {
     this.packUpErrand();
     const errand = this.errandPicked, way = this.game === 'errands' ? this.wayFor(errand) : null;
-    this.makeSnowy(!!way && !!errand.snowy);
+    this.setScene((way && errand.scene) || null);
     if (!way) {
       this.errand = this.bestErrand = null;
       return;
@@ -868,7 +869,7 @@ export class DriveMode {
     if (!set) {
       // The student rides in the car: nothing to draw but the way there.
       const queue = run.care instanceof Queue ? new QueueCars(way, (x, z) => this.groundAt(x, z)) : null;
-      const load = !(run.care instanceof LoadStack) ? null : new TruckLoad(errand.id === 'move-in' ? furniturePile() : cheesePile(errand.full));
+      const load = !(run.care instanceof LoadStack) ? null : new TruckLoad(errand.id === 'move-in' ? furniturePile() : errand.id === 'market' ? producePile() : cheesePile(errand.full));
       set = { load, queue, marks: new BusStopMarks({ line: way, colour: ERRAND_LINE }, this.terrain, (x, z) => this.standingAt(x, z)) };
       this.errandSets.set(errand, set);
     }
@@ -896,11 +897,11 @@ export class DriveMode {
     if (this.plough) this.scene.remove(this.plough.group);
   }
 
-  /** Makes it a snowy morning for the errand that wants one, or puts the real day back. */
-  private makeSnowy(on: boolean): void {
-    if (on === this.madeSnowy) return;
-    this.madeSnowy = on;
-    this.onSnowyMorning?.(on);
+  /** Makes the town the way an errand wants it, or puts the real day back. */
+  private setScene(scene: Scene | null): void {
+    if (scene === this.scened) return;
+    this.scened = scene;
+    this.onScene?.(scene);
   }
 
   private wayFor(errand: Errand): ShapeLine | null {
