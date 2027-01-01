@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { dressed, peopleFinish, townspeople, type Person } from '../peopleKit';
+import { dressed, outdoors, peopleFinish, type Person } from '../peopleKit';
 import type { Terrain } from '../terrain';
 import type { Spot } from './passengers';
 import { WAITING } from './passengers';
@@ -116,7 +116,7 @@ export class PassengerMarkers {
 
   /** Has each passenger wait as one of the townspeople (see `peopleKit.ts`), standing still. */
   private bringPeople(): void {
-    const looks = townspeople();
+    const looks = outdoors();
     if (this.brought === looks[0]) return;
     this.brought = looks[0];
     this.people.forEach((someone, i) => { someone.geometry = dressed(looks[i % looks.length]); });
