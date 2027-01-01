@@ -424,6 +424,8 @@ body:has(.loading:not(.done)) > :not(canvas, .loading, script) { visibility: hid
   display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; pointer-events: none;
 }
 .top-actions > * { pointer-events: auto; }
+/* The whole width while no card is open on the right. */
+body:has(#card[hidden]) .top-actions { right: 12px; }
 .action-pill {
   font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap;
 }
@@ -524,6 +526,12 @@ body:has(.loading:not(.done)) > :not(canvas, .loading, script) { visibility: hid
 }
 .save-stop:hover { filter: brightness(0.97); }
 .stop-list .saved-star, .route-stops .saved-star { color: #c47a08; margin-right: 5px; text-decoration: none; display: inline-block; }
+.whats-on ul { list-style: none; margin: 12px 0 0; padding: 0; }
+.whats-on li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.whats-on li p { margin: 0; font-weight: 700; }
+.whats-on li p.note { font-weight: 500; }
+.whats-on li button { grid-column: 2; grid-row: 1 / span 2; }
+.whats-on strong { font-size: 12.5px; color: #a8431f; margin-left: 4px; }
 #my-stops-button[hidden] { display: none; }
 .key-list { grid-template-columns: auto 1fr; }
 .key-list dt { font-weight: 600; color: var(--ink); }
@@ -770,7 +778,7 @@ body:has(.card:not([hidden])) .time-control { display: none; }
 .drive-dial-needle { fill: #ff8a4c; stroke: #7d2d10; stroke-width: 0.8; stroke-linejoin: round; }
 .drive-dial-hub { fill: url(#dial-brass); stroke: #4a2509; stroke-width: 0.8; }
 /* While driving, the map's own buttons and cards step aside (the data credits stay). */
-body.driving > :not(canvas, .drive-panel, .drive-pad, .drive-dial, .speech-bubble, .scrapbook, .lentil-card, .loading, .credits, script) { display: none !important; }
+body.driving > :not(canvas, .drive-panel, .drive-pad, .drive-dial, .speech-bubble, .daring-sign, .scrapbook, .lentil-card, .loading, .credits, script) { display: none !important; }
 /* The fight (docs/combat-plan.md): a board of hearts, a banner, comic words, and a thumbstick with big buttons on touch screens. */
 body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-treats, .fight-pad, .fight-words, .fight-warnings, .fight-banner, .fight-boss, .fight-heroes, .loading, .credits, script) { display: none !important; }
 .fight-board {
@@ -911,6 +919,20 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
 }
 @media (prefers-reduced-motion: reduce) { .fight-heroes button { transition: none; } .fight-moves .is-ready, .fight-treats div, .fight-had div { animation: none; } .fight-words b { animation-name: fight-word-still; } .fight-banner.is-new strong, .fight-boss, .fight-board.is-hurt .fight-hearts { animation: none; } @keyframes fight-word-still { 90% { opacity: 1; } 100% { opacity: 0; } } }
 /* What passengers and people out walking say, in a bubble over them (see `speechBubble.ts`). */
+/* Close calls, slides and jumps in a row, counted over the road ahead. */
+.daring-sign {
+  position: fixed; left: 50%; top: max(21vh, 130px); translate: -50% 0; z-index: 6; pointer-events: none; text-align: center; white-space: nowrap;
+  padding: 7px 18px 8px; border-radius: 14px; background: rgb(58 26 10 / 0.84); border: 2px solid #c98a3c;
+  color: #ffdc8a; font: 800 25px/1.1 var(--title-font); text-shadow: 0 2px 0 #3a1a06;
+}
+.daring-sign[hidden], .daring-sign [hidden] { display: none !important; }
+.daring-sign small { display: block; margin-top: 3px; font: 700 17px/1.2 'Alegreya Sans', system-ui, sans-serif; color: #b6ec9f; }
+.daring-sign i { display: block; height: 4px; width: 120px; margin: 6px auto 0; border-radius: 3px; background: var(--lamp, #ffcf70); transform-origin: center; }
+.daring-sign.is-new { animation: speech-pop 0.18s ease-out; }
+@media (max-width: 640px) { .daring-sign { font-size: 21px; } .daring-sign small { font-size: 15px; } }
+/* Out of the way of the open menu's buttons. */
+body:has(.drive-panel.is-open) .daring-sign { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .daring-sign.is-new { animation: none; } }
 .speech-bubble {
   position: fixed; left: 0; top: 0; translate: -50% calc(-100% - 12px); z-index: 5; pointer-events: none;
   display: flex; align-items: center; gap: 7px; max-width: min(300px, 70vw); width: max-content;
@@ -961,6 +983,14 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
 @media (pointer: coarse) {
   .drive-pad button:active { translate: 0 2px; filter: brightness(1.15); }
 }
+/* A phone held sideways: steering under one thumb and the pedals under the other, with the car in view between them, and the daring sign beside the road. */
+@media (pointer: coarse) and (max-height: 480px) {
+  .drive-pad:not([hidden]) { left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); }
+  .drive-pad button { flex: 0 1 104px; }
+  .drive-pad [data-key='right'] { margin-right: auto; }
+  .drive-dial { right: max(12px, env(safe-area-inset-right)); }
+  .daring-sign { left: max(14px, env(safe-area-inset-left)); top: 84px; translate: 0 0; font-size: 21px; }
+}
 
 /* "Tell me when it's close": a bell on each bus coming to a stop, and the banner it raises. */
 .card .arrivals .alert-bell {
@@ -1001,3 +1031,22 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
 .card .arrivals .alert-bell::before { content: none; }
 .card .arrivals .alert-bell .icon { display: block; margin: auto; }
 .card .arrivals .alert-bell:not(.on, :hover) .icon { filter: saturate(0.45); opacity: 0.8; }
+
+/* A phone held sideways has very little height: one line for the search and the places, one for the buttons (both slide), and a card beside them from top to bottom. */
+@media (max-height: 480px) and (min-width: 641px) {
+  .search-box { flex: 0 0 210px; }
+  .place-filter { flex: 1 1 0; min-width: 0; }
+  .action-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px 2px 11px; margin: -2px; pointer-events: auto; }
+  .action-row::-webkit-scrollbar { display: none; }
+  .top-actions { left: max(12px, env(safe-area-inset-left)); }
+  .title { left: max(12px, env(safe-area-inset-left)); }
+  .card { top: 50px; right: max(28px, env(safe-area-inset-right)); max-height: calc(100% - 92px); padding-top: 4px; }
+  .card::before { --roof: 46px; left: -20px; right: -20px; bottom: calc(100% - 8px); }
+  .card::after { display: none; }
+  .card-close { top: 8px; }
+  body:has(#card:not([hidden])) :is(.top-actions, .routes) { right: 396px; }
+  body:has(.card:not([hidden])) :is(.time-control, .status) { display: none; }
+  /* The clock's panel scrolls, without its roof. */
+  .time-panel { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: 126px; max-height: calc(100vh - 138px); margin: 0; padding: 8px 12px; overflow-y: auto; overscroll-behavior: contain; }
+  .time-panel::before { display: none; }
+}

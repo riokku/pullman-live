@@ -16,9 +16,14 @@ const REACH = 45;
 /** Blocks at least this far from the camera (m) draw their plants' far shape, if they have one. */
 export const FAR = 300;
 
+/** Nothing to draw: the far shape of things too small to see far off. Blocks of them are skipped altogether. */
+export const NO_SHAPE = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(9, 3))
+  .setAttribute('normal', new THREE.Float32BufferAttribute(9, 3)).setAttribute('color', new THREE.Float32BufferAttribute(9, 3));
+
 interface Placed { x: number; z: number }
 
-function tileOf({ x, z }: Placed): string {
+/** Which block a place is in. */
+export function tileOf({ x, z }: Placed): string {
   return `${Math.floor(x / TILE)},${Math.floor(z / TILE)}`;
 }
 
@@ -39,6 +44,8 @@ interface Tiled {
   tiles: { mesh: THREE.InstancedMesh; start: number; box: THREE.Box3 }[];
   far?: () => THREE.BufferGeometry;
   farFrom: number;
+  /** Whether they're to be drawn at all (see `show`). */
+  shown: boolean;
   placedAt: number;
   colouredAt: number;
 }
@@ -74,12 +81,15 @@ export class TownTiles {
       this.group.add(mesh);
       tiles.push({ mesh, start, box });
     }
-    this.tiled.push({ whole, tiles, far, farFrom, placedAt: -1, colouredAt: -1 });
+    this.tiled.push({ whole, tiles, far, farFrom, shown: true, placedAt: -1, colouredAt: -1 });
   }
 
   /** Shows or hides everything drawn for these meshes (drive mode draws some of them itself). */
   show(wholes: readonly THREE.InstancedMesh[], shown: boolean): void {
-    for (const { whole, tiles } of this.tiled) if (wholes.includes(whole)) for (const { mesh } of tiles) mesh.visible = shown;
+    for (const tiled of this.tiled) if (wholes.includes(tiled.whole)) {
+      tiled.shown = shown;
+      for (const { mesh } of tiled.tiles) mesh.visible = shown && mesh.geometry !== NO_SHAPE;
+    }
   }
 
   /** Call every frame: passes on whatever has changed on the whole meshes, and picks each block's shape for how far off it is. */
@@ -90,6 +100,7 @@ export class TownTiles {
       for (const { mesh, start, box } of tiles) {
         // The shape changes with the seasons, and when the models arrive.
         mesh.geometry = far && box.distanceToPoint(camera) >= farFrom ? far() : whole.geometry;
+        mesh.visible = tiled.shown && mesh.geometry !== NO_SHAPE;
         mesh.castShadow = whole.castShadow;
         mesh.receiveShadow = whole.receiveShadow;
         mesh.customDepthMaterial = whole.customDepthMaterial;

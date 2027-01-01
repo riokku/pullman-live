@@ -224,6 +224,14 @@ export function garageDoorShape(): THREE.BufferGeometry {
   return part.finish(h);
 }
 
+/** A garage door from far away: just its frame and the door in it. */
+export function farGarageDoorShape(): THREE.BufferGeometry {
+  const part = new Part(), w = GARAGE_DOOR_WIDTH, h = SHAPE_HEIGHT;
+  part.add(new THREE.PlaneGeometry(w + 0.2, h).translate(0, h / 2, 0.07), TRIM);
+  part.add(new THREE.PlaneGeometry(w, h - 0.1).translate(0, (h - 0.1) / 2, 0.1), PANEL);
+  return part.finish(h);
+}
+
 /** Every garage door, as one instanced mesh, each stretched to its door's width and height. */
 export function buildGarageDoors(places: readonly GarageDoor[]): THREE.InstancedMesh {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });

@@ -6,6 +6,7 @@ import type { CarKind } from './cars';
 import { seededRandom } from '../random';
 import { LoadStack, type Pull, type Standing } from './loadStack';
 import { MARKS, SchoolBell } from './schoolBell';
+import { Plough, STRETCHES } from './plough';
 import { Queue, SMILES, type OnTheWay } from './queue';
 
 /**
@@ -31,6 +32,8 @@ export interface Errand {
   /** What you look after on the way, and how many you set off with. All of them are worth `LOAD_POINTS`, shared out equally. */
   care: () => Care;
   full: number;
+  /** It's a snowy morning for this one, whatever the real weather. */
+  snowy?: boolean;
   /** Steep streets tip the load too. */
   hilly?: boolean;
   /** A higher camera, from further back, to see what's behind you. */
@@ -159,6 +162,27 @@ export const ERRANDS: readonly Errand[] = [
       if (left === MARKS) return 'You made it! Quick, there\'s a seat at the back!';
       if (left >= 5) return 'Tiptoe in. Maybe the professor won\'t notice.';
       return left ? 'You missed the good part. Here, copy my notes.' : 'We\'re all coming OUT. Lunch?';
+    },
+  },
+  {
+    id: 'snow-day', emoji: '❄', name: 'Snow day', car: 'pickup', snowy: true,
+    from: { name: 'downtown', x: -156.7, z: 5.2 },
+    to: { name: 'Sunnyside Elementary', x: -831, z: 352 },
+    crowd: { x: -831, z: 360.5 },
+    par: 185,
+    brief: 'It snowed all night! Plough the way up Sunnyside Hill to the school before the first bell. Stay on the line, and under 30 or the snow flies everywhere.',
+    full: STRETCHES,
+    care: () => new Plough(),
+    face: '🎒',
+    careful: 'Easy! Keep under 30 or the snow flies over the sidewalks',
+    things: (n) => `${n} ${n === 1 ? 'block' : 'blocks'}`,
+    result: (n) => `${n} of ${STRETCHES} blocks ploughed`,
+    lost: () => 'You left that block snowy! Stay on the line, and under 30',
+    thanks: (left) => {
+      if (left === STRETCHES) return 'You cleared the WHOLE way? We were hoping for a snow day!';
+      if (left >= 7) return 'The bus made it! So did my math test. Thanks a lot.';
+      if (left >= 4) return 'We slid the last bit. Can we do it again?';
+      return left ? 'The bus is stuck! Snowball fight!' : 'SNOW DAY! You\'re the best plough driver ever!';
     },
   },
 ];
