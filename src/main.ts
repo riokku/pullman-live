@@ -154,6 +154,8 @@ import { fourthEvening, LAWN } from './fourth';
 import { FourthOfJuly } from './fourthPicture';
 import { BANDSTAND, festivalAfternoon, VAT } from './lentilFest';
 import { LentilFest } from './lentilFestPicture';
+import { blocks, halloweenEvening, TREATS } from './halloween';
+import { Halloween } from './halloweenPicture';
 import { MARKET } from './market';
 import { FarmersMarket } from './marketPicture';
 import { STADIUM, TAILGATE_WITHIN } from './gameDay';
@@ -612,6 +614,9 @@ async function start(): Promise<void> {
   const lentilFest = new LentilFest(groundAt, noTreesAt(BANDSTAND), isTouchDevice);
   scene.add(lentilFest.group);
   lentilFest.onBuilt = (solid, on) => drive.furniture?.add(solid, on);
+  // Halloween: pumpkins and ghosts all over town in late October, and trick-or-treaters on Military Hill on the night.
+  const halloween = new Halloween(groundAt, isTouchDevice, lightScale, QUALITY.sunShadows);
+  scene.add(halloween.group);
   /** Each landmark model's roof-edge height by building, once the models have loaded. */
   let landmarkRoofs: Map<number, number> | null = null;
   /** Where the driveways are, once placed: the front walks join them. */
@@ -734,6 +739,7 @@ async function start(): Promise<void> {
       market.peopleReady();
       fourth.peopleReady();
       lentilFest.peopleReady();
+      halloween.peopleReady();
       drive.furniture?.add(market.solid, () => market.on);
       ambient = new AmbientLife(map, terrain, isTouchDevice);
       ambient.lightScale = lightScale.value;
@@ -1012,6 +1018,7 @@ async function start(): Promise<void> {
   fourthButton.addEventListener('click', () => {
     // (One day at a time: they each set the clock.)
     if (lentilFest.on === 'festival') lentilFest.toggle();
+    if (halloween.on.night) halloween.toggle();
     fourth.toggle();
     // A clear summer night to see the fireworks by, and back to what it was afterwards.
     timeControl.stage(fourth.on ? { time: fourthEvening(new Date()), season: 'summer', weather: 'clear' } : null);
@@ -1026,10 +1033,23 @@ async function start(): Promise<void> {
   paintIcons(lentilButton);
   lentilButton.addEventListener('click', () => {
     if (fourth.on) fourth.toggle();
+    if (halloween.on.night) halloween.toggle();
     lentilFest.toggle();
     const on = lentilFest.on === 'festival';
     timeControl.stage(on ? { time: festivalAfternoon(new Date()), season: 'summer', weather: 'clear' } : null);
     if (on) hud.onFlyTo?.((BANDSTAND.x + VAT.x) / 2, (BANDSTAND.z + VAT.z) / 2, 75);
+  });
+
+  const halloweenButton = document.getElementById('halloween-button')!;
+  halloween.onChange = () => halloweenButton.setAttribute('aria-pressed', String(halloween.on.night));
+  halloween.onChange();
+  paintIcons(halloweenButton);
+  halloweenButton.addEventListener('click', () => {
+    if (fourth.on) fourth.toggle();
+    if (lentilFest.on === 'festival') lentilFest.toggle();
+    halloween.toggle();
+    timeControl.stage(halloween.on.night ? { time: halloweenEvening(new Date()), season: 'fall', weather: 'clear' } : null);
+    if (halloween.on.night) hud.onFlyTo?.(TREATS.x, TREATS.z, 75);
   });
 
   // Keyboard: move the map with keys, plus a list of every stop's arrivals for screen readers.
@@ -1116,7 +1136,10 @@ async function start(): Promise<void> {
   seasons.watch((season, snow) => ornaments.setSeason(season, snow));
   const furnishFrontYards = () => {
     const things = streetProps(), byThings = clearOfCircles(things.map(({ x, z }) => ({ x, z, r: 1.3 })), roomForFlowers);
-    ornaments.furnish(yardSpots(buildings.frontDoors, (x, z) => byThings(x, z) && !paved.covers(x, z) && !driveRoads.onRoad(x, z) && !drive.furniture?.push(x, z, 0.3)));
+    const open = (x: number, z: number) => byThings(x, z) && !paved.covers(x, z) && !driveRoads.onRoad(x, z) && !drive.furniture?.push(x, z, 0.3);
+    const yards = yardSpots(buildings.frontDoors, open);
+    ornaments.furnish(yards);
+    halloween.settle(buildings.frontDoors, blocks(map.roads), clearOfCircles(yards.map(({ x, z }) => ({ x, z, r: 1.3 })), open), (x, z) => byThings(x, z) && !drive.furniture?.push(x, z, 0.3));
     frontYards = buildFrontYards(streetProps(), groundAt);
     for (const { mesh, spots, far } of frontYards) {
       mesh.castShadow = mesh.receiveShadow = QUALITY.sunShadows;
@@ -1179,7 +1202,7 @@ async function start(): Promise<void> {
   let fight: FightMode | null = null;
   /** Whether all of the town is there: on a very poor connection you're let in before the last of it is. */
   let allHere = false;
-  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, market.group, fourth.group, lentilFest.group, grass.mesh, ornaments.group, streetNames];
+  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, market.group, fourth.group, lentilFest.group, halloween.group, grass.mesh, ornaments.group, streetNames];
   const setFightScene = (on: boolean) => {
     for (const layer of hiddenForFight()) if (layer) layer.visible = !on;
     showMapMarks(!on);
@@ -1427,6 +1450,7 @@ async function start(): Promise<void> {
       gameDay.update(dayNight.time, dt, controls.target);
       market.update(dayNight.time, dt, controls.target);
       lentilFest.update(dayNight.time, dt, controls.target);
+      halloween.update(dayNight.time, dt, controls.target, camera.position);
       fourth.update(dayNight.time, dayNight.night, dt, controls.target);
     }
     renderer.render(scene, camera);

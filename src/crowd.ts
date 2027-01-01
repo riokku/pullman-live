@@ -14,7 +14,7 @@ import { paintByInstance } from './trafficCars';
 export type Act = 'drink' | 'sit' | 'dance' | 'cook' | 'chat' | 'browse' | 'serve' | 'strum' | 'watch' | 'stroll' | 'sparkle' | 'drum' | 'cheer';
 
 /** Someone at an event, facing `face` (0 is south). A stroller walks `face`'s way for `far` metres and back. */
-export interface Visitor { act: Act; x: number; z: number; face: number; /** What's in their right hand: one of the event's own things. */ held?: string; far?: number; /** Their seat's height (m). */ seat?: number; grownUp?: boolean; young?: boolean }
+export interface Visitor { act: Act; x: number; z: number; face: number; /** What's in their right hand: one of the event's own things. */ held?: string; far?: number; /** Their seat's height (m). */ seat?: number; grownUp?: boolean; young?: boolean; /** What they're dressed up in: one of the event's costumes. */ worn?: string; /** Strollers with the same beat walk together. */ beat?: number }
 
 const CLOTHES = ['#3c6e9f', '#b84a4a', '#4f8a5b', '#d1a43a', '#6b5b95', '#9fb3c8', '#c46f3c', '#e7dcc4', '#d98a9a', '#5d8f8b'];
 const LIFT = 0.04, LIVELY_WITHIN = 130;
@@ -48,7 +48,7 @@ export function posture(act: Act, t: number, who: number): Bearing {
   return b;
 }
 
-interface Guest extends Visitor { who: number; look: Look; slot: number; prop: number; y: number }
+interface Guest extends Visitor { who: number; look: Look; slot: number; prop: number; y: number; costume: number }
 
 export class Crowd {
   readonly group = new THREE.Group();
@@ -56,6 +56,9 @@ export class Crowd {
   private readonly folk: THREE.InstancedMesh[] = [];
   private readonly detail: NearAndFar;
   private readonly props = new Map<string, THREE.InstancedMesh>();
+  private readonly costumes = new Map<string, THREE.InstancedMesh>();
+  /** How tall each shape of person is (m). */
+  private readonly tall: number[] = [];
   private clock = 0;
   private readonly m = new THREE.Matrix4();
   private readonly own = new THREE.Matrix4();
@@ -64,8 +67,11 @@ export class Crowd {
   private readonly p = new THREE.Vector3();
   private readonly s = new THREE.Vector3();
 
-  /** `things` are the shapes people can hold, by name, each held at its own (0, 0, 0). */
-  constructor(visitors: readonly Visitor[], private readonly groundAt: (x: number, z: number) => number, things: Record<string, THREE.BufferGeometry>, seed = 7) {
+  /**
+   * `things` are the shapes people can hold, by name, each held at its own (0, 0, 0). `costumes` are
+   * what they can be dressed up in, each made for someone exactly 1 m tall, standing at (0, 0, 0).
+   */
+  constructor(visitors: readonly Visitor[], private readonly groundAt: (x: number, z: number) => number, things: Record<string, THREE.BufferGeometry>, seed = 7, costumes: Record<string, THREE.BufferGeometry> = {}) {
     const random = seededRandom(seed), c = new THREE.Color(), counts: number[] = [];
     const looks = townspeople().flatMap((person, i) => (person.garment ? [{ ...measure(person.shapes.close, i, person.height), bib: false }] : []));
     for (const v of visitors) {
@@ -73,13 +79,15 @@ export class Crowd {
       const lately = this.guests.slice(-4).map((g) => g.look.shape), fresh = fit.filter((l) => !lately.includes(l.shape)), from = fresh.length ? fresh : fit.length ? fit : looks;
       const look = from[Math.floor(random() * from.length)], slot = counts[look.shape] ?? 0;
       counts[look.shape] = slot + 1;
-      this.guests.push({ ...v, who: this.guests.length, look, slot, prop: 0, y: groundAt(v.x, v.z) });
+      this.guests.push({ ...v, who: this.guests.length, look, slot, prop: 0, costume: 0, y: groundAt(v.x, v.z) });
     }
     const cloth = new THREE.MeshLambertMaterial({ vertexColors: true });
     paintByInstance(cloth); peopleFinish(cloth); walkCycle(cloth); bendJoints(cloth, ELBOW); gestureArms(cloth);
     buildPeople().forEach((shape, look) => {
       const n = counts[look];
       if (!n) { shape.dispose(); return; }
+      shape.computeBoundingBox();
+      this.tall[look] = shape.boundingBox!.max.y;
       for (const [name, size] of [['stride', 2], ['gesture', 2], ['bend', 3]] as const) shape.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(n * size), size));
       this.folk[look] = new THREE.InstancedMesh(shape, cloth, n);
     });
@@ -96,12 +104,22 @@ export class Crowd {
       this.props.set(held, mesh);
       this.group.add(mesh);
     }
+    for (const [worn, shape] of Object.entries(costumes)) {
+      const wearers = this.guests.filter((g) => g.worn === worn);
+      if (!wearers.length) continue;
+      const mesh = new THREE.InstancedMesh(shape, painter(), wearers.length);
+      mesh.frustumCulled = false;
+      mesh.raycast = () => {};
+      wearers.forEach((g, i) => { g.costume = i; mesh.setColorAt(i, c.set('#ffffff')); });
+      this.costumes.set(worn, mesh);
+      this.group.add(mesh);
+    }
     for (const g of this.guests) this.pose(g);
     this.flush();
   }
 
   /** Everything of theirs that takes light, to brighten after dark. */
-  get cloth(): THREE.Material[] { return [...this.folk.filter(Boolean), ...this.props.values()].map((mesh) => mesh.material as THREE.Material); }
+  get cloth(): THREE.Material[] { return [...this.folk.filter(Boolean), ...this.props.values(), ...this.costumes.values()].map((mesh) => mesh.material as THREE.Material); }
 
   /** Where the `n`th visitor's thing is now: (0, `up`, 0) on it. */
   heldAt(n: number, up: number, out: THREE.Vector3): THREE.Vector3 {
@@ -122,7 +140,7 @@ export class Crowd {
     const { look } = g, b = posture(g.act, this.clock, g.who);
     let { x, z, face, y } = g, phase = 0, walking = 0;
     if (g.act === 'stroll') {
-      const at = strolling(this.clock, g.far ?? 10, g.who);
+      const at = strolling(this.clock, g.far ?? 10, g.beat ?? g.who);
       x += Math.sin(face) * at.along; z += Math.cos(face) * at.along; y = this.groundAt(x, z);
       if (at.way < 0) face += Math.PI;
       walking = at.walking; phase = (at.along / STRIDE) * Math.PI * 2;
@@ -137,6 +155,7 @@ export class Crowd {
     (shape.getAttribute('stride') as THREE.InstancedBufferAttribute).setXY(g.slot, phase, walking);
     (shape.getAttribute('gesture') as THREE.InstancedBufferAttribute).setXY(g.slot, b.left, b.right);
     (shape.getAttribute('bend') as THREE.InstancedBufferAttribute).setXYZ(g.slot, b.leftElbow, b.rightElbow, b.sit);
+    if (g.worn) this.costumes.get(g.worn)!.setMatrixAt(g.costume, this.own.makeScale(this.tall[g.look.shape], this.tall[g.look.shape], this.tall[g.look.shape]).premultiply(this.m));
     if (!g.held) return;
     const [hx, hy, hz] = handAt(look.hand, look.shoulder, b.right, b.rightElbow);
     this.q.setFromAxisAngle(ACROSS, -b.tip);
@@ -146,6 +165,6 @@ export class Crowd {
 
   private flush(): void {
     this.detail.update();
-    for (const mesh of this.props.values()) mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of [...this.props.values(), ...this.costumes.values()]) mesh.instanceMatrix.needsUpdate = true;
   }
 }
