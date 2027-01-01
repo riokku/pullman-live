@@ -276,6 +276,8 @@ interface Held { gas: boolean; brake: boolean; left: boolean; right: boolean; ha
  */
 export class DriveMode {
   active = false;
+  /** The car being driven: where it is, its heading (0 = +z) and speed (m/s). */
+  get driving(): CarState | undefined { return this.active ? this.car : undefined; }
   onStop?: () => void;
   /** Real places passengers wait at and want to go to (set before driving starts). */
   places: Spot[] = [];
