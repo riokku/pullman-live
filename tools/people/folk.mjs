@@ -4,11 +4,11 @@ import { cap, curlStyle, grip, hairPaint, heldTool, locks, overalls, partedStyle
 const { sin, cos, abs, hypot, atan2, PI, max, min } = Math, mod = (v, n) => ((v % n) + n) % n;
 
 /** A skirt, or the tail of a coat: hangs from `y1` down to `y0`, flaring, with soft pleats; `open` leaves a gap in front. */
-const hang = (m, { y1, y0, r1, r0, deep = 0.8, pleats = 9, fold = 0.008, open = 0, paint, tint, thick = 0.0065, bones = ['hips', 'thighL', 'thighR'] }) => {
+export const hang = (m, { y1, y0, r1, r0, deep = 0.8, pleats = 9, fold = 0.008, open = 0, paint, tint, thick = 0.0065, bones = ['hips', 'thighL', 'thighR'] }) => {
   const f = (x, y, z) => { const t = clamp((y1 - y) / (y1 - y0)), r = mix(r1, r0, t ** 0.85), a = atan2(x, z), q = r * (1 + (fold / r) * sin(a * pleats) * t * 1.6), d = (hypot(x, z / deep) - q) * 0.8; return max(abs(d) - thick, y - y1, y0 + 0.005 * sin(a * pleats) - y, open ? (z > 0 ? open + 0.05 * t - abs(x) : -1) : -1); };
   m.part((x, y, z) => f(x, y, z) - 0.002, { lo: [-r0 - 0.06, y0 - 0.02, -r0 - 0.04], hi: [r0 + 0.06, y1 + 0.02, r0 + 0.04], h: 0.0078, keep: 0.45, paint, bones, gloss: 0.06, crisp: 2.5, tint, cloth: y0 < 0.72 });
 };
-const buttons = (m, f, list, colour, r = 0.0105) => { for (const at of list) m.decal(f, { at, edge: () => r, rings: 5, sides: 20, bulge: 0.006, gloss: 0.8, bones: ['chest', 'spine', 'hips'], paint: (q) => (q > 0.75 ? blend(hex(colour), [0, 0, 0], 0.4) : hex(colour)) }); };
+export const buttons = (m, f, list, colour, r = 0.0105) => { for (const at of list) m.decal(f, { at, edge: () => r, rings: 5, sides: 20, bulge: 0.006, gloss: 0.8, bones: ['chest', 'spine', 'hips'], paint: (q) => (q > 0.75 ? blend(hex(colour), [0, 0, 0], 0.4) : hex(colour)) }); };
 const glasses = (m, { r = 0.044, gap = 0.062, colour = '#4a2c22', y = 1.437 } = {}) => {
   for (const q of [-1, 1]) m.part(turned(ring([q * gap, y, 0.19], r, r, 0.0048), [q * gap, y, 0.19], [PI / 2, 0, 0]), { lo: [q * gap - 0.06, y - 0.065, 0.165], hi: [q * gap + 0.06, y + 0.065, 0.212], h: 0.0036, keep: 0.5, paint: colour, bones: ['head'], gloss: 0.6, ao: 0.1, free: true });
   m.part(su(0.004, limb([-gap + r - 0.002, y + 0.006, 0.191], [gap - r + 0.002, y + 0.006, 0.191], 0.0045), mirror(limb([gap + r, y + 0.008, 0.187], [0.17, y + 0.013, 0.0], 0.0045))), { lo: [-0.19, y - 0.02, -0.02], hi: [0.19, y + 0.04, 0.212], h: 0.0038, keep: 0.5, paint: colour, bones: ['head'], gloss: 0.6, ao: 0.1, free: true });
@@ -21,7 +21,7 @@ const opened = (jacket, under, low = 0.86) => (x, y, z, n) => (z > 0 && y > low 
 
 /* 1. The game-day fan: every home game, whatever the weather */
 const CRIMSON = '#a5202f', GREY = '#8d9197', stripes = (v, a = CRIMSON, b = '#d7d8da') => hex(mod(v, 0.074) < 0.037 ? a : b);
-export const fan = () => person({
+export const fan = (wear) => person({
   skin: '#e6ab84', eyes: '#5a7a3a', hair: '#6b4426', shine: '#d99a5c', wide: 1.17, belly: 0.03, legs: 1.08, kind: 0.004, browThick: 0.0105, rosy: true, open: 'LR',
   face: { jaw: 1.13, cheek: 1.12, nose: 1.2, eye: 0.92, mouth: 1.3, smile: 1.65, lopsided: 0 }, top: '#8b9097', trim: '#73787f', sleeve: 1.84, bottom: '#34465f', boots: '#8a4b25', sole: '#efe2c8',
   style: (m, { head, o }) => {
@@ -40,11 +40,11 @@ export const fan = () => person({
     m.part(su(0.004, tail(0.055, 0.83), tail(-0.05, 0.95)), { lo: [-0.17, 0.79, 0], hi: [0.17, 1.2, 0.27], h: 0.0062, keep: 0.5, bones: ['chest', 'spine'], gloss: 0.04, crisp: 4, paint: (x, y) => (y < (x > 0 ? 0.855 : 0.975) ? hex('#efeff0') : stripes(y)) });
     m.part(both(0.012, shell(grow(chest, 0.01), 0.009), (x, y, z) => max(-z, abs(x) - 0.12 + 0.045 * smooth(0.82, 0.92, y), abs(y - 0.845) - 0.06)), { lo: [-0.17, 0.76, 0], hi: [0.17, 0.94, 0.25], h: 0.0076, keep: 0.42, bones: ['spine', 'hips'], gloss: 0.05, paint: '#7f848b' });
   },
-});
+}, wear);
 
 /* 2. The professor: always mid-thought */
 const TWEED = [hex('#7d6248'), hex('#5b4634'), hex('#a88f6c')], tweed = (x, y, z, n) => { const u = (x + z * 0.8) * 34, w = abs(mod(u, 2) - 1); let c = blend(TWEED[0], TWEED[1], 0.55 * smooth(-0.3, 0.3, sin(y * 210 + w * 7))); c = blend(c, TWEED[2], 0.22 * noise(x * 60, y * 60, z * 60)); return hypot(abs(x) - 0.3, y - 0.955, (z + 0.055) * 0.7) < 0.05 && n[2] < 0.1 ? hex('#5a2f1e') : c; };
-export const professor = () => person({
+export const professor = (wear) => person({
   skin: '#6f4430', eyes: '#3d2415', hair: '#4a4344', shine: '#c9c4c4', wide: 0.95, legs: 0.92, kind: 0.006, browThick: 0.01, open: 'R', beard: 'open', brows: '#6b6364',
   face: { jaw: 0.9, cheek: 0.93, chin: 0.02, nose: 1.12, noseLong: 0.008, eye: 0.9, gap: 0.0575, mouth: 0.9, smile: 0.75, brow: 0.004 }, top: opened(tweed, (x, y, z) => blend(hex('#2f6f73'), hex('#1f5053'), 0.5 + 0.5 * sin(x * 260))), trim: tweed, sleeve: 1.88, bottom: '#54504c', boots: '#4a2c20', sole: '#2f221e', laces: '#2c1a14',
   style: (m, c) => {
@@ -59,10 +59,10 @@ export const professor = () => person({
     [['#a5202f', 0, 0.112, 0.082], ['#2f6f73', -0.042, 0.104, 0.076], ['#d99a2b', -0.078, 0.096, 0.07]].forEach(([colour, dx, a, b], i) => { const at = [c[0] + dx, c[1] + 0.008 * i, c[2] + 0.004 * i], cover = box(at, [0.019, a, b], 0.006), pages = box([at[0], at[1], at[2] + 0.006], [0.0135, a - 0.005, b + 0.002], 0.003);
       m.part(T(cut(0.002, cover, box([at[0], at[1], at[2] + 0.02], [0.0135, a + 0.02, b], 0.002))), { lo: [0.1, 0.55, -0.12], hi: [0.6, 0.98, 0.2], h: 0.0062, keep: 0.5, bones: ['handL'], gloss: 0.22, paint: (x, y, z) => blend(hex(colour), [0, 0, 0], 0.18 * noise(x * 40, y * 40, z * 40)) }); m.part(T(pages), { lo: [0.1, 0.55, -0.12], hi: [0.6, 0.98, 0.2], h: 0.0066, keep: 0.4, bones: ['handL'], gloss: 0.05, paint: '#f6ebd2' }); });
   },
-});
+}, wear);
 
 /* 3. Nan: grows the best sweet peas on her street, and knows everyone */
-export const nan = () => person({
+export const nan = (wear) => person({
   skin: '#f1c9a6', eyes: '#4a6f94', hair: '#e2dfe2', shine: '#ffffff', brows: '#bdb6b8', wide: 1.04, belly: 0.052, kind: 0.011, browThick: 0.0065, arch: 0.016, rosy: true, open: 'R', legs: 0.8, lashes: true,
   face: { jaw: 1.06, cheek: 1.2, nose: 0.95, eye: 0.93, mouth: 1.02, smile: 0.9 }, top: '#f2e2ea', trim: '#8a6fb0', sleeve: 1.84, bottom: '#c98f6f', boots: '#6b3a4a', sole: '#3a2430', laces: null,
   style: (m, { head, o }) => {
@@ -85,10 +85,10 @@ export const nan = () => person({
     const blooms = ['#e0608f', '#b06ad0', '#fff0f5', '#ff9ab5']; blooms.forEach((colour, k) => { const s = []; for (let i = 0; i < 7; i++) { const a = (i * 4 + k) * 2.39996, r = 0.1 * Math.sqrt((i * 4 + k + 0.5) / 28), x = w[0] + cos(a) * r, z = w[2] + sin(a) * r, y = 0.635 + 0.05 * noise(i, k, 3) - r * 0.2; s.push(ell([x, y, z], [0.022, 0.016, 0.022]), ell([x + 0.012, y + 0.014, z], [0.015, 0.018, 0.015]), ell([x - 0.012, y + 0.012, z + 0.006], [0.015, 0.017, 0.014])); } m.part(su(0.005, ...s), { lo, hi, h: 0.0068, keep: 0.5, bones: ['basket'], gloss: 0.1, paint: colour }); });
     m.part(ell([w[0], 0.6, w[2]], [0.112, 0.028, 0.125]), { lo, hi, h: 0.009, keep: 0.4, bones: ['basket'], gloss: 0.1, paint: '#5f9a3c' });
   },
-});
+}, wear);
 
 /* 4. Pip: five and three quarters, dressed as a frog */
-export const pip = () => person({
+export const pip = (wear) => person({
   skin: '#d99c70', eyes: '#5a341c', hair: '#2c1a18', shine: '#8a5a48', wide: 0.98, kind: 0.012, browThick: 0.0075, rosy: true, legs: 1.02, open: 'L', lashes: false,
   face: { jaw: 1.02, cheek: 1.22, nose: 0.72, eye: 1.14, eyeTall: 1.04, gap: 0.064, mouth: 1.1, smile: 1.5, lopsided: 0, brow: 0.005 }, top: '#6fae3a', trim: '#5a9430', sleeve: 1.86, bottom: '#34507c', boots: '#f0b52e', sole: '#c98a1c', laces: null, tucked: true,
   style: (m, { head, o }) => {
@@ -108,10 +108,10 @@ export const pip = () => person({
     ['#e2503f', '#f0b52e', '#3f8fc4', '#fff3df'].forEach((colour, i) => { const a = (i * PI) / 2, c = cos(a), s = sin(a), f = (x, y, z) => { const u = (x - q[0]) * c + (z - q[2]) * s, v = -(x - q[0]) * s + (z - q[2]) * c; return max(abs(y - q[1] + 0.028 * smooth(0, 0.1, v) - 0.004) - 0.0035, -v, v - 0.02 - u * 0.75, u - 0.165 + v * 0.35, -u) - 0.0015; }; m.part(f, { ...box3, h: 0.0052, keep: 0.45, bones: ['spin'], gloss: 0.15, paint: colour, ao: 0.4 }); });
     m.part(ball([q[0], q[1] - 0.008, q[2]], 0.017), { ...box3, h: 0.0052, keep: 0.5, bones: ['spin'], gloss: 0.8, paint: '#e6b84a' });
   },
-});
+}, wear);
 
 /* 5. The courier: beats the bus up every hill */
-export const courier = () => person({
+export const courier = (wear) => person({
   skin: '#f3c4a2', eyes: '#3f8f7a', hair: '#c4511f', shine: '#ffb066', wide: 0.95, legs: 0.98, kind: 0.003, arch: 0.013, freckles: true, lashes: true, open: 'LR',
   face: { jaw: 0.92, cheek: 0.98, chin: 0.006, nose: 0.85, eye: 1.03, mouth: 1.08, smile: 1.15, lopsided: 0.17 }, top: (x, y, z) => (y > 1.075 - 0.25 * max(0, abs(x) - 0.16) ? hex('#f2803a') : abs(y - 1.066 + 0.25 * max(0, abs(x) - 0.16)) < 0.0105 ? hex('#fff3df') : hex('#2b4a63')), trim: '#1f3a50', sleeve: 1.86, bottom: '#2c2f3a', shorts: 0.42, boots: '#f0ece4', sole: '#f2803a', laces: '#f2803a',
   style: (m, { head, o }) => {
@@ -127,10 +127,10 @@ export const courier = () => person({
     m.part(both(0.005, shell(grow(chest, 0.012), 0.006), (x, y, z) => abs((y - 1.0) - x * 1.15) / 1.52 - 0.02), { lo: [-0.25, 0.75, -0.19], hi: [0.25, 1.26, 0.2], h: 0.0062, keep: 0.45, bones: ['chest', 'spine'], gloss: 0.12, paint: '#a87a1e' });
     m.part(mirror(bump(limb([J.ankle[0], 0.25, 0.0], [J.ankle[0], 0.13, -0.008], 0.0485, 0.047), (x, y) => 0.0016 * sin(y * 420))), { lo: [-0.18, 0.09, -0.08], hi: [0.18, 0.31, 0.08], h: 0.0066, keep: 0.45, bones: ['shinL', 'shinR'], gloss: 0.04, paint: (x, y) => hex(y > 0.255 && y < 0.275 ? '#f2803a' : '#fff3df') });
   },
-});
+}, wear);
 
 /* 6. The bus driver: never late, always waves */
-export const driver = () => person({
+export const driver = (wear) => person({
   skin: '#a9714a', eyes: '#4a2c18', hair: '#241a1c', shine: '#77625c', wide: 1.27, belly: 0.066, legs: 1.14, kind: 0.007, browThick: 0.0125, open: 'LR', beard: true, tucked: false,
   face: { jaw: 1.18, cheek: 1.16, chin: 0.004, nose: 1.34, eye: 0.9, gap: 0.062 }, top: opened((x, y, z) => blend(hex('#2c4470'), hex('#1e2f52'), 0.4 * noise(x * 20, y * 20, z * 20)), () => hex('#e9f0f6'), 0.94), trim: '#1e2f52', sleeve: 1.88, bottom: '#3a3f4c', boots: '#2b2224', sole: '#17110f', laces: null,
   style: (m, { head, o }) => {
@@ -146,7 +146,7 @@ export const driver = () => person({
     lapels(m, chest, '#1e2f52', 0.95); collar(m, '#ffffff'); hang(m, { y1: 0.83, y0: 0.655, r1: 0.183, r0: 0.224, deep: 0.98, pleats: 4, fold: 0.003, open: 0.016, paint: '#263b63' }); buttons(m, grow(chest, 0.004), [[0.022, 0.92], [0.022, 0.84]], '#e6b84a', 0.0135);
     m.part(both(0.005, shell(grow(chest, 0.012), 0.006), (x, y, z) => max(-z, abs(x) - (y > 1.165 ? 0.017 : mix(0.029, 0.013, smooth(0.96, 1.16, y))), 0.955 - y + abs(x) * 0.7, y - 1.19)), { lo: [-0.05, 0.93, 0], hi: [0.05, 1.22, 0.28], h: 0.0052, keep: 0.5, bones: ['chest'], gloss: 0.2, crisp: 4, paint: (x, y) => hex(mod(y * 26 + x * 26, 1) < 0.26 ? '#f3cf8c' : '#a5202f') });
   },
-});
+}, wear);
 
 const RAINBOW = ['#e0393e', '#f28a2e', '#f6cf3a', '#3fa35a', '#3568c4', '#7f3fa6'].map(hex), rainbow = (v) => RAINBOW[clamp(Math.floor(v * 6), 0, 5)];
 /** Bare upper arms, for short sleeves. */
@@ -155,7 +155,7 @@ const GLYPH = { S: '01111100001000001110000010000111110', T: '111110010000100001
 const inWord = (word, u, v) => { const n = word.length * 6 - 1, i = Math.floor(u * n), j = Math.floor((1 - v) * 7); if (i < 0 || i >= n || j < 0 || j > 6 || i % 6 === 5) return false; return GLYPH[word[Math.floor(i / 6)]][j * 5 + (i % 6)] === '1'; };
 
 /* 7. The robotics captain: her little robot goes everywhere with her */
-export const robotics = () => person({
+export const robotics = (wear) => person({
   skin: '#d8a27a', eyes: '#5b3a1c', hair: '#2a1a16', wide: 0.96, belly: 0.014, legs: 0.85, kind: 0.006, arch: 0.013, lashes: true, open: 'LR',
   face: { jaw: 0.97, cheek: 1.06, nose: 0.92, eye: 1.02, mouth: 1.12, smile: 1.3, lopsided: 0.03 }, top: opened(() => hex('#e0a030'), (x, y) => hex(mod(y, 0.05) < 0.014 ? '#f6ead2' : '#28506e'), 0.8), trim: '#b97d1c', sleeve: 1.86, bottom: '#2f4a63', boots: '#f4efe6', sole: '#d8574a', laces: '#d8574a',
   style: (m, { head }) => {
@@ -177,11 +177,11 @@ export const robotics = () => person({
     P(limb([0, 1.145, 0.345], [0.008, 1.19, 0.345], 0.0055), '#454550', 0.4); P(ball([0.009, 1.2, 0.345], 0.0145), '#e0483c', 0.8);
     P(su(0.004, limb([0.07, 1.005, 0.345], [0.115, 1.02, 0.35], 0.0115), limb([0.115, 1.02, 0.35], [0.142, 1.058, 0.35], 0.0095), limb([0.142, 1.058, 0.35], [0.134, 1.085, 0.35], 0.007), limb([0.142, 1.058, 0.35], [0.161, 1.078, 0.35], 0.007)), '#e0a030', 0.5, ['botarm']); P(limb([-0.07, 1.005, 0.345], [-0.105, 0.972, 0.37], 0.0115, 0.009), '#e0a030', 0.5);
   },
-});
+}, wear);
 
 /* 8. The first-year: headphones on, class in four minutes */
-const hoodBack = (m, colour, tint) => m.part(cut(0.012, su(0.03, ell([0, 1.175, -0.1], [0.15, 0.088, 0.09]), turned(ring([0, 1.205, -0.012], 0.105, 0.105, 0.034, 0.03), [0, 1.2, 0], [0.25, 0, 0])), ell([0, 1.25, -0.08], [0.085, 0.075, 0.065])), { lo: [-0.2, 1.06, -0.24], hi: [0.2, 1.3, 0.16], h: 0.0076, keep: 0.45, bones: ['chest', 'neck'], gloss: 0.05, paint: colour, tint });
-export const freshman = () => person({
+export const hoodBack = (m, colour, tint) => m.part(cut(0.012, su(0.03, ell([0, 1.175, -0.1], [0.15, 0.088, 0.09]), turned(ring([0, 1.205, -0.012], 0.105, 0.105, 0.034, 0.03), [0, 1.2, 0], [0.25, 0, 0])), ell([0, 1.25, -0.08], [0.085, 0.075, 0.065])), { lo: [-0.2, 1.06, -0.24], hi: [0.2, 1.3, 0.16], h: 0.0076, keep: 0.45, bones: ['chest', 'neck'], gloss: 0.05, paint: colour, tint });
+export const freshman = (wear) => person({
   skin: '#9a623c', eyes: '#3a2112', hair: '#1c1416', shine: '#6d5a6c', wide: 0.9, legs: 1.02, kind: 0.009, browThick: 0.0112, open: 'L',
   face: { jaw: 0.86, cheek: 0.9, chin: 0.016, nose: 1.14, noseLong: 0.006, eye: 0.98, mouth: 0.95, smile: 0.95, lopsided: 0.14 }, top: '#3f7f58', tint: true, trim: '#2f6345', sleeve: 1.9, bottom: '#8e8a86', boots: '#e9e4dc', sole: '#ffffff', laces: '#3f7f58',
   style: (m, { head, o }) => {
@@ -199,10 +199,10 @@ export const freshman = () => person({
     m.part(mirror(strand([[0.095, 1.15, -0.13, 0.017], [0.108, 1.2, -0.02, 0.017], [0.106, 1.14, 0.105, 0.0165], [0.125, 1.02, 0.116, 0.015], [0.145, 0.92, 0.04, 0.013], [0.12, 0.87, -0.12, 0.012]], 0.02)), { lo: [-0.19, 0.83, -0.17], hi: [0.19, 1.25, 0.15], h: 0.0066, keep: 0.45, bones: ['chest', 'spine'], gloss: 0.1, paint: '#a93d33' });
     const f = (g) => (x, y, z) => turned(g, H, [0, 0, tilt])(-x, y, z), p = [H[0] - 0.026, H[1] + 0.0, H[2] + 0.045]; m.part(f(box(p, [0.006, 0.062, 0.034], 0.005)), { lo: [-0.6, 0.6, -0.05], hi: [-0.3, 0.86, 0.18], h: 0.005, keep: 0.5, bones: ['handR'], gloss: 0.8, paint: '#22252f' });
   },
-});
+}, wear);
 
 /* 9. The artist: paints the town, in a jacket they made themselves */
-export const artist = () => person({
+export const artist = (wear) => person({
   skin: '#efc0a0', eyes: '#6a5a9a', hair: '#1f9c9a', shine: '#a8fff0', brows: '#3a2a2a', wide: 0.94, legs: 1.2, kind: 0.002, arch: 0.01, browThick: 0.0092, lashes: true, open: 'R',
   face: { jaw: 0.93, cheek: 0.98, chin: 0.005, nose: 0.94, eye: 1.04, gap: 0.062, mouth: 0.96, smile: 1.05, lopsided: 0.16 }, top: opened((x, y, z) => blend(hex('#5b86b8'), hex('#a9c8e4'), 0.45 * noise(x * 18, y * 18, z * 18)), (x, y) => hex(mod(y, 0.044) < 0.022 ? '#f6ead2' : '#2a2c38'), 0.84), trim: '#7fa6cf', sleeve: 1.7, bottom: '#5a2f4f', boots: '#2a2126', sole: '#f2c14a', laces: '#f2c14a',
   style: (m, { head, o }) => {
@@ -226,10 +226,10 @@ export const artist = () => person({
     m.part(strand([[0.2, 0.82, -0.14, 0.0125], [0.155, 1.0, -0.13, 0.0125], [0.132, 1.17, -0.075, 0.0125], [0.14, 1.215, -0.005, 0.0125], [0.15, 1.12, 0.1, 0.0125], [0.18, 0.95, 0.075, 0.0125], [0.21, 0.82, -0.01, 0.0125]], 0.02), { lo, hi, h: 0.0062, keep: 0.45, bones: ['chest', 'spine', 'bag'], gloss: 0.05, paint: '#d9c6a0' });
     [['#d8574a', -0.05, 0.03], ['#f2c14a', -0.015, 0.075], ['#3568c4', 0.03, 0.05]].forEach(([k, dz, up]) => { const z = c[2] + dz; m.part(su(0.003, limb([c[0], c[1] + 0.02, z], [c[0] + dz * 0.3, c[1] + 0.14 + up, z], 0.0065), ell([c[0] + dz * 0.35, c[1] + 0.162 + up, z], [0.009, 0.022, 0.009])), { lo, hi, h: 0.0048, keep: 0.5, bones: ['bag'], gloss: 0.3, paint: (x, y) => (y > c[1] + 0.143 + up ? hex(k) : hex('#c48a4b')) }); });
   },
-});
+}, wear);
 
 /* 10. The mechanic: can hear what's wrong from across the street */
-export const mechanic = () => person({
+export const mechanic = (wear) => person({
   skin: '#c98d62', eyes: '#4a3016', hair: '#2a1a18', shine: '#8a5a40', wide: 1.12, belly: 0.03, legs: 1.14, kind: 0.003, browThick: 0.0105, open: 'L',
   face: { jaw: 1.08, cheek: 1.08, nose: 1.06, eye: 0.95, mouth: 1.12, smile: 1.1, lopsided: 0.2 }, top: '#f3ead6', trim: '#eadfc6', sleeve: 0.62, tucked: true, bottom: '#3d5a78', seams: '#e8c070', boots: '#5a3a28', sole: '#2b2224', laces: '#c98d2b',
   style: (m, { head, o, face }) => {
@@ -245,10 +245,10 @@ export const mechanic = () => person({
     const z = 0.168 + belly * 0.8; m.part(bump(su(0.014, ell([0, 0.802, z], [0.042, 0.034, 0.03]), strand([[0.01, 0.79, z, 0.027], [0.055, 0.7, z + 0.012, 0.034], [0.07, 0.585, z + 0.006, 0.036]]), strand([[-0.01, 0.79, z, 0.027], [-0.04, 0.71, z + 0.018, 0.034], [-0.07, 0.62, z + 0.016, 0.035]])), folds(34, 0.012)), { lo: [-0.13, 0.52, 0.08], hi: [0.13, 0.86, 0.27], h: 0.0064, keep: 0.45, bones: ['hips', 'skirt'], gloss: 0.06, paint: P });
     const at = grip(H, tilt), { local, lo, hi } = heldTool(m, at, 0.3), top = [at[0], at[1] + 0.24, at[2]], end = [at[0], at[1] - 0.15, at[2]]; m.part(local(su(0.008, cut(0.004, su(0.012, limb([at[0], at[1] - 0.13, at[2]], [at[0], at[1] + 0.2, at[2]], 0.0125, 0.0135), ell(top, [0.018, 0.045, 0.045])), box([top[0], top[1] + 0.035, top[2] + 0.006], [0.04, 0.042, 0.017], 0.004)), turned(ring(end, 0.025, 0.025, 0.0125), end, [0, 0, PI / 2]))), { lo, hi, h: 0.0056, keep: 0.45, bones: ['tool'], gloss: 0.95, paint: '#b9c4ce' });
   },
-});
+}, wear);
 
 /* 11. The road crew: rain, snow or harvest */
-export const road = () => person({
+export const road = (wear) => person({
   skin: '#d79a72', eyes: '#4f6f8a', hair: '#5a3a26', shine: '#c98d5a', wide: 1.22, belly: 0.022, legs: 1.16, kind: 0.002, browThick: 0.0115, gloves: '#d2a35c', beard: 'open',
   face: { jaw: 1.14, cheek: 1.0, chin: 0.012, nose: 1.22, eye: 0.88, mouth: 1.08, smile: 1.1, lopsided: 0.08 }, top: (x, y, z) => blend(hex('#3c4a5e'), hex('#25303f'), 0.5 * noise(x * 16, y * 16, z * 16)), trim: '#2c3848', sleeve: 1.72, bottom: '#8a6a42', seams: '#5f4526', boots: '#c98d3f', sole: '#2b2224', laces: '#5f3a20',
   style: (m, { head, o }) => {
@@ -265,10 +265,10 @@ export const road = () => person({
     m.part(limb([at[0], 0.03, at[2]], [at[0], 2.08, at[2]], 0.0155), { lo, hi, h: 0.0068, keep: 0.35, bones: ['tool'], gloss: 0.4, paint: (x, y) => hex(y < 0.12 ? '#2b2224' : '#e9c46a') });
     m.part((x, y, z) => max(oct(x, y), abs(z - c[2]) - 0.007) - 0.002, { lo: [lo[0], 1.7, c[2] - 0.03], hi: [hi[0], 2.17, c[2] + 0.03], h: 0.0046, keep: 0.85, bones: ['tool'], gloss: 0.35, paint: (x, y, z) => { const d = oct(x, y), u = (x - c[0] + 0.145) / 0.29, v = (y - c[1] + 0.058) / 0.116; return d > -0.016 ? hex('#fff6ea') : z > c[2] && inWord('STOP', u, v) ? hex('#fff6ea') : hex('#c2272f'); } });
   },
-});
+}, wear);
 
 /* 12. The morning walker: takes the hill every morning, whatever his knees say */
-export const elder = () => person({
+export const elder = (wear) => person({
   skin: '#e8bd94', eyes: '#3a2418', hair: '#d9d6d4', shine: '#ffffff', brows: '#c9c4c2', wide: 0.92, legs: 1.02, kind: 0.013, browThick: 0.0105, arch: 0.009, open: 'L', rosy: true,
   face: { jaw: 0.94, cheek: 0.98, chin: 0.02, nose: 1.1, noseLong: 0.007, eye: 0.86, eyeTall: 0.86, mouth: 1.05, smile: 0.85, brow: 0.005, lopsided: 0.04 }, top: opened(() => hex('#5f7f5a'), (x, y) => blend(hex('#fbf3e2'), hex('#c9d8e6'), mod(x * 45, 1) < 0.3 ? 0.8 : 0), 0.9), trim: '#4b6848', sleeve: 1.88, bottom: '#a08258', boots: '#6b3f28', sole: '#3a2418', laces: '#3a2418',
   style: (m, { head, o }) => {
@@ -283,7 +283,7 @@ export const elder = () => person({
     const at = grip(H, tilt); m.bone('tool', 'handR', at, [at[0], at[1] - 0.5, at[2]]); const top = at[1] + 0.085;
     m.part(strand([[at[0], 0.02, at[2], 0.0115], [at[0], top, at[2], 0.0135], [at[0], top + 0.035, at[2] + 0.014, 0.0145], [at[0], top + 0.045, at[2] + 0.045, 0.015], [at[0], top + 0.03, at[2] + 0.08, 0.0145], [at[0], top - 0.005, at[2] + 0.092, 0.0135]], 0.006), { lo: [at[0] - 0.05, -0.02, at[2] - 0.05], hi: [at[0] + 0.05, top + 0.1, at[2] + 0.14], h: 0.006, keep: 0.4, bones: ['tool'], gloss: 0.55, paint: (x, y, z) => (y < 0.06 ? hex('#2b2224') : blend(hex('#8a5226'), hex('#5a3014'), noise(x * 60, y * 12, z * 60))) });
   },
-});
+}, wear);
 
 /* ---- More of the town: neighbours, students and workers ---- */
 
@@ -306,29 +306,29 @@ const shortHair = (m, { head, o }, { fringe = 0.03, thick = 0.017, capped = fals
   for (let i = -3; i <= 3; i++) l.push(capped ? [[i * 0.034, 1.535, 0.142 - abs(i) * 0.009, 0.013], [i * 0.04 + 0.014, 1.525 - fringe - abs(i) * 0.004, 0.158 - abs(i) * 0.011, 0.006]] : [[i * 0.028 - 0.03, 1.61, 0.08, 0.026], [i * 0.036 - 0.004, 1.59 - abs(i) * 0.004, 0.138 - abs(i) * 0.007, 0.024], [i * 0.04 + 0.022, 1.56 - fringe - abs(i) * 0.004, 0.155 - abs(i) * 0.011, 0.007]]);
   m.part(su(0.012, cap(head, line, thick), locks(l, 0.008)), { lo: [-0.21, 1.32, -0.21], hi: [0.21, 1.68, 0.21], h: 0.007, keep: 0.48, paint: P, bones: ['head'], gloss: 0.38 });
 };
-const pack = (m, colour, trim) => {
+export const pack = (m, colour, trim) => {
   const c = [0, 0.99, -0.2]; m.part(su(0.03, box(c, [0.138, 0.175, 0.066], 0.055), box([0, 0.92, -0.262], [0.104, 0.085, 0.03], 0.028)), { lo: [-0.18, 0.78, -0.34], hi: [0.18, 1.2, -0.1], h: 0.0085, keep: 0.42, bones: ['pack'], gloss: 0.1, paint: (x, y) => (y < 0.86 ? hex(trim) : hex(colour)) });
   m.part(mirror(strand([[0.095, 1.15, -0.13, 0.017], [0.108, 1.2, -0.02, 0.017], [0.106, 1.14, 0.105, 0.0165], [0.125, 1.02, 0.116, 0.015], [0.145, 0.92, 0.04, 0.013], [0.12, 0.87, -0.12, 0.012]], 0.02)), { lo: [-0.19, 0.83, -0.17], hi: [0.19, 1.25, 0.15], h: 0.0066, keep: 0.45, bones: ['chest', 'spine'], gloss: 0.1, paint: trim });
 };
-const pocket = (m, chest, colour, tint) => m.part(both(0.012, shell(grow(chest, 0.01), 0.009), (x, y, z) => max(-z, abs(x) - 0.105 + 0.045 * smooth(0.82, 0.92, y), abs(y - 0.845) - 0.055)), { lo: [-0.17, 0.77, 0], hi: [0.17, 0.93, 0.26], h: 0.0072, keep: 0.42, bones: ['spine', 'hips'], gloss: 0.05, paint: colour, tint });
+export const pocket = (m, chest, colour, tint) => m.part(both(0.012, shell(grow(chest, 0.01), 0.009), (x, y, z) => max(-z, abs(x) - 0.105 + 0.045 * smooth(0.82, 0.92, y), abs(y - 0.845) - 0.055)), { lo: [-0.17, 0.77, 0], hi: [0.17, 0.93, 0.26], h: 0.0072, keep: 0.42, bones: ['spine', 'hips'], gloss: 0.05, paint: colour, tint });
 /** A jumper's hem and cuffs aside, a jacket's zip and collar. */
-const zip = (m, chest, colour, low = 0.75) => m.part(both(0.003, shell(grow(chest, 0.006), 0.006), (x, y, z) => max(-z, abs(x) - 0.0075, low - y, y - 1.19)), { lo: [-0.03, low - 0.02, 0], hi: [0.03, 1.21, 0.26], h: 0.005, keep: 0.45, bones: ['chest', 'spine', 'hips'], crisp: 4, gloss: 0.5, paint: colour });
+export const zip = (m, chest, colour, low = 0.75) => m.part(both(0.003, shell(grow(chest, 0.006), 0.006), (x, y, z) => max(-z, abs(x) - 0.0075, low - y, y - 1.19)), { lo: [-0.03, low - 0.02, 0], hi: [0.03, 1.21, 0.26], h: 0.005, keep: 0.45, bones: ['chest', 'spine', 'hips'], crisp: 4, gloss: 0.5, paint: colour });
 
 /* 13. You, at the wheel */
-export const you = () => person({
+export const you = (wear) => person({
   skin: '#dba27a', eyes: '#5a3a22', hair: '#4a2f1e', shine: '#a87048', wide: 1.06, legs: 1.06, open: 'LR', face: { mouth: 1.1, smile: 1.1 }, top: '#a5202f', trim: '#871a26', sleeve: 0.7, bottom: '#3d5a80', boots: '#f0ece4', sole: '#ffffff', laces: '#a5202f',
   style: (m, c) => { shortHair(m, c, { fringe: 0.015, thick: 0.01, capped: true }); ballCap(m, c.head, '#2b2b33'); },
-});
+}, wear);
 
 /* 14. The sophomore: always a coffee behind */
-export const sophomore = () => person({
+export const sophomore = (wear) => person({
   skin: '#f0c9a4', eyes: '#3a2418', hair: '#231a1e', shine: '#7a6474', wide: 0.9, legs: 0.86, lashes: true, arch: 0.013, browThick: 0.0075, open: 'LR', face: { jaw: 0.92, cheek: 1.04, nose: 0.8, eye: 1.02, eyeTall: 0.94, mouth: 0.95, smile: 1.05 },
   top: '#c9566a', tint: true, trim: '#a8424f', sleeve: 1.92, bottom: '#2c2d38', boots: '#f4efe6', sole: '#ffffff', laces: '#c9c4ba',
   style: (m, c) => longHair(m, c, { to: 0.98, part: 0.03 }), extra: (m, { chest }) => { hoodBack(m, '#b84c5f', '#c9566a'); pocket(m, chest, '#b64b5e', '#c9566a'); },
-});
+}, wear);
 
 /* 15. The programmer: third draft of a thesis, second pair of glasses */
-export const coder = () => person({
+export const coder = (wear) => person({
   skin: '#f4cfb2', eyes: '#4a7a92', hair: '#8a5a34', shine: '#e0a868', wide: 0.88, legs: 0.9, kind: 0.008, open: 'LR', face: { jaw: 0.86, cheek: 0.9, chin: 0.018, nose: 1.12, noseLong: 0.007, eye: 0.98, mouth: 0.95, smile: 0.9, lopsided: 0.12 },
   top: '#3a7f8f', tint: true, trim: '#2f6875', sleeve: 0.72, bottom: '#8f7a5a', boots: '#3a3f4c', sole: '#e8e4da', laces: '#e8e4da',
   style: (m, c) => { partedStyle(m, c); glasses(m, { r: 0.042, colour: '#22252f' }); },
@@ -337,10 +337,10 @@ export const coder = () => person({
     m.part(both(0.005, shell(grow(chest, 0.012), 0.006), (x, y, z) => abs((y - 1.0) + x * 1.15) / 1.52 - 0.021), { lo: [-0.25, 0.75, -0.19], hi: [0.25, 1.26, 0.2], h: 0.0062, keep: 0.45, bones: ['chest', 'spine'], gloss: 0.12, paint: '#4a3a2c' });
     const c = [0.185, 0.72, -0.06]; m.part(box(c, [0.042, 0.095, 0.125], 0.022), { lo: [0.1, 0.6, -0.22], hi: [0.26, 0.85, 0.1], h: 0.0076, keep: 0.42, bones: ['hips'], gloss: 0.12, paint: (x, y) => hex(y > 0.735 ? '#7a5a3a' : '#694c30') });
   },
-});
+}, wear);
 
 /* 16. The nurse, home from a night shift */
-export const nurse = () => person({
+export const nurse = (wear) => person({
   skin: '#7d4e36', eyes: '#33201a', hair: '#1c1518', shine: '#5c4a50', wide: 0.98, belly: 0.018, legs: 1.0, lashes: true, arch: 0.012, open: 'LR', face: { jaw: 0.96, cheek: 1.1, nose: 1.08, eye: 1.0, mouth: 1.12, smile: 1.25, lopsided: 0.02 },
   top: '#2f9a94', tint: true, trim: '#277f7a', sleeve: 0.78, tucked: true, bottom: '#2a5a6b', boots: '#f4f1ea', sole: '#d8d4ca', laces: null,
   style: (m, { head, o }) => {
@@ -352,10 +352,10 @@ export const nurse = () => person({
  hang(m, { y1: 0.79, y0: 0.66, r1: 0.156, r0: 0.176, deep: 0.86, pleats: 3, fold: 0.002, paint: '#2d938d', tint: '#2f9a94' });
     m.part(both(0.004, shell(grow(chest, 0.009), 0.006), (x, y, z) => max(-z, abs(x - 0.06) - 0.024, abs(y - 0.985) - 0.032)), { lo: [0.03, 0.94, 0], hi: [0.1, 1.03, 0.2], h: 0.005, keep: 0.5, bones: ['chest'], gloss: 0.5, paint: (x, y) => hex(y > 1.0 ? '#2a5a6b' : '#fbf7ee') });
   },
-});
+}, wear);
 
 /* 17. The weekend dad: snacks in every pocket */
-export const dad = () => person({
+export const dad = (wear) => person({
   skin: '#e2ab86', eyes: '#4f7a5a', hair: '#6a4228', shine: '#b98350', wide: 1.16, belly: 0.034, legs: 1.1, beard: 'open', open: 'LR', browThick: 0.0112, face: { jaw: 1.06, cheek: 1.04, chin: 0.006, nose: 1.14, eye: 0.92, mouth: 1.08, smile: 1.15 },
   top: '#d8d2c4', trim: '#c4bdac', sleeve: 1.9, bottom: '#4a5a72', boots: '#7a5232', sole: '#3a2a20', laces: '#d8b070',
   style: (m, { head, o }) => {
@@ -368,10 +368,10 @@ export const dad = () => person({
     const arm = mirror(ell([J.shoulder[0] + 0.03, J.shoulder[1] - 0.02, 0], [0.05, 0.1, 0.11])), quilt = (x, y, z) => 0.006 * abs(sin((y - 0.72) * 46)) * -1;
     m.part(cut(0.006, both(0.008, bump(shell(grow(chest, 0.02), 0.011), quilt), (x, y, z) => max(0.72 - y, y - 1.215, z > 0 ? 0.016 + 0.05 * smooth(1.0, 1.2, y) - abs(x) : -1)), arm), { lo: [-0.3, 0.7, -0.26], hi: [0.3, 1.25, 0.29], h: 0.007, keep: 0.55, crisp: 4, bones: ['chest', 'spine', 'hips'], gloss: 0.2, tint: '#c9762f', paint: (x, y, z) => blend(hex('#c9762f'), [0.25, 0.1, 0.05], 0.4 * smooth(0.25, 0.0, abs(sin((y - 0.72) * 46)))) });
   },
-});
+}, wear);
 
 /* 18. The wheat grower: fifty harvests, same cap */
-export const grower = () => person({
+export const grower = (wear) => person({
   skin: '#dc9c78', eyes: '#5f8aa8', hair: '#e4e0da', shine: '#ffffff', brows: '#d4cec6', wide: 1.18, belly: 0.05, legs: 1.12, kind: 0.008, browThick: 0.0118, beard: true, rosy: true, open: 'LR', face: { jaw: 1.1, cheek: 1.06, chin: 0.008, nose: 1.26, eye: 0.86, mouth: 1.05, smile: 1 },
   top: '#7d97b4', tint: true, trim: '#6a83a0', sleeve: 1.82, tucked: true, bottom: '#3f5f8c', seams: '#e2a04a', boots: '#6b4426', sole: '#2f221c', laces: '#c9a060',
   style: (m, c) => {
@@ -379,10 +379,10 @@ export const grower = () => person({
     m.part(mirror(strand([[0.004, 1.386, 0.182, 0.018], [0.036, 1.378, 0.182, 0.021], [0.072, 1.362, 0.154, 0.016], [0.09, 1.345, 0.135, 0.006]])), { lo: [-0.14, 1.31, 0.08], hi: [0.14, 1.43, 0.23], h: 0.005, keep: 0.55, paint: P, bones: ['head', 'neck', 'chest'], crisp: 12, gloss: 0.32 }); ballCap(m, c.head, '#3f6b3a', { peak: '#e6c04a' });
   },
   extra: (m, c) => { overalls(m, c); collar(m, '#8ca5c0'); },
-});
+}, wear);
 
 /* 19. The tai chi teacher: first in Reaney Park every morning */
-export const teacher = () => person({
+export const teacher = (wear) => person({
   skin: '#efc79e', eyes: '#33221a', hair: '#b9b6ba', shine: '#ffffff', brows: '#8a8488', wide: 0.96, belly: 0.024, legs: 0.96, kind: 0.01, browThick: 0.007, rosy: true, open: 'LR', face: { jaw: 1.0, cheek: 1.16, nose: 0.84, eye: 0.88, eyeTall: 0.84, mouth: 1.0, smile: 1.0 },
   top: '#8f4a5f', tint: true, trim: '#74394b', sleeve: 1.86, tucked: true, bottom: '#3a3a48', boots: '#2b2b33', sole: '#e8e2d4', laces: null,
   style: (m, { head, o }) => {
@@ -394,10 +394,10 @@ export const teacher = () => person({
     hang(m, { y1: 0.82, y0: 0.64, r1: 0.15, r0: 0.18, deep: 0.88, pleats: 4, fold: 0.003, paint: '#87455a', tint: '#8f4a5f' }); m.part(turned(ring([0, 1.2, 0], 0.078, 0.076, 0.012, 0.022), [0, 1.2, 0], [0.24, 0, 0]), { lo: [-0.12, 1.14, -0.12], hi: [0.12, 1.26, 0.13], h: 0.0062, keep: 0.45, bones: ['chest', 'neck'], gloss: 0.1, paint: '#e6c04a' });
     for (const y of [1.12, 1.04, 0.96, 0.88]) m.part(both(0.004, limb([-0.034, y, 0.0], [0.034, y, 0], 0.4), both(0.003, shell(grow(chest, 0.006), 0.007), (x, v, z) => max(-z, abs(x) - 0.036, abs(v - y) - 0.007))), { lo: [-0.05, y - 0.02, 0], hi: [0.05, y + 0.02, 0.24], h: 0.0048, keep: 0.5, bones: ['chest', 'spine'], gloss: 0.4, paint: '#e6c04a' });
   },
-});
+}, wear);
 
 /* 20. Nine, and faster than her big brother */
-export const skipper = () => person({
+export const skipper = (wear) => person({
   skin: '#8a5638', eyes: '#3a2016', hair: '#1f1618', shine: '#6a5258', wide: 0.94, legs: 0.86, lashes: true, arch: 0.012, open: 'LR', face: { jaw: 0.98, cheek: 1.2, nose: 0.82, eye: 1.1, gap: 0.063, mouth: 1.12, smile: 1.45, lopsided: 0 },
   top: '#f0b63a', tint: true, trim: '#d99a26', sleeve: 0.66, bottom: '#6a4a94', boots: '#e8505a', sole: '#fff6ea', laces: '#fff6ea', tucked: true,
   style: (m, { head, o }) => {
@@ -406,18 +406,18 @@ export const skipper = () => person({
     m.part(mirror(turned(ring([0.094, 1.582, -0.022], 0.038, 0.038, 0.012), [0.094, 1.582, -0.022], [0, 0, -0.75])), { lo: [-0.15, 1.52, -0.08], hi: [0.15, 1.64, 0.04], h: 0.0056, keep: 0.45, paint: '#e8505a', bones: ['head'], gloss: 0.4 });
   },
   extra: (m, { chest, J }) => { hang(m, { y1: 0.86, y0: 0.47, r1: 0.138, r0: 0.235, deep: 0.92, pleats: 9, fold: 0.01, paint: (x, y) => (y < 0.5 ? hex('#ffe9b8') : hex('#f0b63a')), tint: '#f0b63a' }); pack(m, '#3f8fc4', '#2f6f9c'); },
-});
+}, wear);
 
 /* 21. Eleven: a skateboard, a scab and a plan */
-export const kid = () => person({
+export const kid = (wear) => person({
   skin: '#f0c2a0', eyes: '#4a86a0', hair: '#d9a85a', shine: '#fff0b8', brows: '#a87a3a', wide: 0.96, legs: 1.0, freckles: true, open: 'LR', face: { jaw: 0.98, cheek: 1.08, nose: 0.82, eye: 1.08, mouth: 1.12, smile: 1.3, lopsided: 0.16 },
   top: '#4a7fc0', tint: true, trim: '#3a68a2', sleeve: 1.9, bottom: '#6f6a58', shorts: 0.38, boots: '#2b2b33', sole: '#f4f1ea', laces: '#f4f1ea',
   style: (m, c) => { shortHair(m, c, { fringe: 0.03, thick: 0.01, capped: true }); ballCap(m, c.head, '#c2352f', { back: true }); },
   extra: (m, { chest, J }) => { hoodBack(m, '#4374b2', '#4a7fc0'); pocket(m, chest, '#4070ac', '#4a7fc0'); m.part(mirror(limb([J.ankle[0], 0.24, 0.0], [J.ankle[0], 0.13, -0.008], 0.0465, 0.046)), { lo: [-0.18, 0.09, -0.08], hi: [0.18, 0.3, 0.08], h: 0.0068, keep: 0.45, bones: ['shinL', 'shinR'], gloss: 0.04, paint: (x, y) => hex(y > 0.24 && y < 0.262 ? '#c2352f' : '#fff6ea') }); },
-});
+}, wear);
 
 /* 22. The barista: knows your order before you do */
-export const barista = () => person({
+export const barista = (wear) => person({
   skin: '#94603f', eyes: '#3a2418', hair: '#241a1a', shine: '#7a5c4a', wide: 1.02, legs: 0.98, kind: 0.004, browThick: 0.0108, open: 'LR', face: { jaw: 1.0, cheek: 1.0, chin: 0.01, nose: 1.14, eye: 0.96, mouth: 1.1, smile: 1.2, lopsided: 0.12 },
   top: '#33343e', trim: '#262730', sleeve: 1.4, bottom: '#54607a', boots: '#8a5a34', sole: '#2b2224', laces: '#e9c987',
   style: (m, { head, o }) => {
@@ -431,10 +431,10 @@ export const barista = () => person({
     m.part(both(0.006, shell((x, y, z) => hypot(x, z / 0.86) - 0.163 - 0.03 * smooth(0.78, 0.45, y), 0.0065), (x, y, z) => max(y - 0.79, 0.42 - y, 0.03 - z)), { lo: [-0.22, 0.4, 0], hi: [0.22, 0.81, 0.2], h: 0.0078, keep: 0.42, bones: ['hips', 'thighL', 'thighR'], crisp: 2.5, cloth: true, gloss: 0.08, paint: '#8a5a3c' });
     m.part(mirror(both(0.005, shell(grow(chest, 0.014), 0.006), (x, y, z) => max(abs(x - 0.07 - 0.012 * smooth(1.1, 1.2, y)) - 0.013, z > 0 ? 1.1 - y : 0.95 - y))), { lo: [-0.13, 0.94, -0.2], hi: [0.13, 1.25, 0.2], h: 0.0062, keep: 0.42, bones: ['chest'], gloss: 0.1, paint: '#5a3a28' });
   },
-});
+}, wear);
 
 /* 23. The doctoral student, eight thousand miles from home and glad of the snow */
-export const scholar = () => person({
+export const scholar = (wear) => person({
   skin: '#b87c54', eyes: '#3a2114', hair: '#1c1416', shine: '#64505a', wide: 0.92, legs: 0.84, lashes: true, arch: 0.014, browThick: 0.0092, open: 'LR', face: { jaw: 0.92, cheek: 1.02, nose: 1.0, noseLong: 0.003, eye: 1.03, mouth: 1.02, smile: 1.15 },
   top: '#2f7f7a', tint: true, trim: '#e6b84a', edged: true, sleeve: 1.62, bottom: '#f0e2c4', boots: '#b07a3a', sole: '#5a3a20', laces: null, tucked: true,
   style: (m, { head, o }) => {
@@ -448,21 +448,21 @@ export const scholar = () => person({
     hang(m, { y1: 0.84, y0: 0.42, r1: 0.138, r0: 0.2, deep: 0.88, pleats: 6, fold: 0.005, paint: (x, y) => (y < 0.465 && y > 0.44 ? hex('#e6b84a') : hex('#2f7f7a')), tint: '#2f7f7a' }); zip(m, chest, '#e6b84a', 0.98);
     m.part(bump(su(0.02, turned(ring([0, 1.2, 0.004], 0.112, 0.1, 0.03, 0.026), [0, 1.2, 0], [0.2, 0, -0.08]), both(0.008, shell(grow(chest, 0.022), 0.01), (x, y, z) => max(z, abs(x + 0.07) - 0.045, 0.84 - y, y - 1.2))), folds(26, 0.012)), { lo: [-0.18, 0.8, -0.22], hi: [0.18, 1.28, 0.16], h: 0.007, keep: 0.45, bones: ['chest', 'spine'], gloss: 0.1, paint: '#d8604a' });
   },
-});
+}, wear);
 
 /* 24. Shorts all winter, on principle */
-export const shorts = () => person({
+export const shorts = (wear) => person({
   skin: '#eeb492', eyes: '#4f8a6a', hair: '#b8602a', shine: '#ffb870', wide: 1.24, belly: 0.036, legs: 1.14, beard: 'open', rosy: true, open: 'LR', browThick: 0.011, face: { jaw: 1.12, cheek: 1.12, nose: 1.1, eye: 0.93, mouth: 1.15, smile: 1.4, lopsided: 0.06 },
   top: '#8d9197', tint: true, trim: '#74787e', sleeve: 1.9, bottom: '#b9a27a', shorts: 0.4, boots: '#5a6472', sole: '#f0ece4', laces: '#f0ece4',
   style: (m, c) => {
     shortHair(m, c, { fringe: 0.02 }); const P = hairPaint(c.o), jaw = cut(0.012, grow(c.head, 0.012), su(0.03, ell([0, 1.44, 0.14], [0.13, 0.062, 0.13]), ell([0, 1.55, -0.02], [0.3, 0.145, 0.3]), ell([0, 1.24, -0.12], [0.3, 0.3, 0.12])), ell([0, 1.3645, 0.18], [0.05, 0.0165, 0.06])); m.part(jaw, { lo: [-0.19, 1.24, -0.08], hi: [0.19, 1.46, 0.21], h: 0.006, keep: 0.5, paint: P, bones: ['head', 'jaw'], gloss: 0.25 });
   },
   extra: (m, { chest }) => { hoodBack(m, '#83878d', '#8d9197'); pocket(m, chest, '#7f838a', '#8d9197'); },
-});
+}, wear);
 
 /* 25. Jules: fixes bikes, plants tomatoes, plays bass */
-export const jules = () => person({
+export const jules = (wear) => person({
   skin: '#f2c8ac', eyes: '#5a8a9a', hair: '#e6c26a', shine: '#fff6cc', brows: '#a8803a', wide: 0.96, belly: 0.01, legs: 1.06, arch: 0.01, lashes: true, open: 'LR', face: { jaw: 0.95, cheek: 1.02, chin: 0.004, nose: 0.92, eye: 1.0, mouth: 1.06, smile: 1.2, lopsided: 0.14 },
   top: '#e8d9b8', tint: true, trim: '#d6c49e', sleeve: 0.74, tucked: true, bottom: '#3f659c', seams: '#efb157', boots: '#a83a34', sole: '#f2ead8', laces: '#f2ead8',
   style: (m, c) => { shortHair(m, c, { fringe: 0.012, thick: 0.02 }); }, extra: (m, c) => { overalls(m, c); m.decal(grow(c.chest, 0.0215), { at: [-0.05, 1.045], edge: () => 0.018, rings: 8, sides: 32, bulge: 0.005, gloss: 0.75, bones: ['chest'], paint: (r, a, x, y) => (r > 0.88 ? hex('#fff6ea') : rainbow(1 - (y - 1.027) / 0.036)) }); },
-});
+}, wear);
