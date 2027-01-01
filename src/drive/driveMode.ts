@@ -2212,7 +2212,7 @@ export class DriveMode {
     } else if (!this.air.flying && this.grime.amount > 0 && this.sprinklers?.wets(x, z)) {
       // A rinse, slower than the car wash.
       this.dirtyGoingIn = Math.max(this.dirtyGoingIn, this.grime.amount);
-      if (this.grime.wash(dt * RINSE) && this.dirtyGoingIn >= WORTH_WASHING) this.tellNews('💦 Rinsed clean by somebody’s sprinkler!');
+      if (this.grime.wash(dt * RINSE) && this.dirtyGoingIn >= WORTH_WASHING) this.tellNews('★ Rinsed clean by somebody’s sprinkler!');
     } else {
       this.dirtyGoingIn = 0;
       if (!this.air.flying && this.grime.drive(dt, speed, onRoad, this.surface)) this.tellNews('🚗 Your car is filthy! There’s a car wash behind Sunset Mart on Bishop Boulevard');
