@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FOOTBALL_CALLS } from '../src/drive/chatter';
 import { seededRandom } from '../src/random';
-import { bearing, cornhole, type Doing, GAMES_APART, gameStretches, handAt, KINDS, ROOM, sipping, tailgaters } from '../src/tailgateLife';
+import { bearing, chant, cornhole, type Doing, friends, GAMES_APART, gameStretches, handAt, KINDS, ROOM, sipping, tailgaters } from '../src/tailgateLife';
 
 const DOINGS: Doing[] = ['drink', 'eat', 'cook', 'sit', 'dance', 'cheer', 'toss'];
 
@@ -82,4 +82,40 @@ describe('room for games', () => {
 
 it('calls out short lines across the football', () => {
   for (const call of FOOTBALL_CALLS) expect(call.length).toBeLessThan(30);
+});
+
+describe('friends together', () => {
+  // (A grown-up's right hand at rest and shoulder, in metres.)
+  const rest = [-0.2, 0.76, 0.03] as const, shoulder = [-0.17, 1.3, 0] as const;
+  /** Where someone's right hand is, over the ground. */
+  const hand = (g: { doing: Doing; x: number; z: number; face: number }, t: number) => {
+    const b = bearing(g.doing, t, 0), [hx, hy, hz] = handAt(rest, shoulder, b.right, b.rightElbow), face = g.face + b.turn;
+    return [g.x + Math.cos(face) * hx + Math.sin(face) * hz, hy + b.up, g.z - Math.sin(face) * hx + Math.cos(face) * hz];
+  };
+  const gap = (i: number, t: number) => { const [a, b] = friends(i).map((g) => hand(g, t)); return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); };
+
+  it('have their hands meet for a high five, and their cups touch for a toast', () => {
+    expect(friends(0)[0].doing).toBe('toast');
+    expect(friends(1)[0].doing).toBe('high five');
+    expect(gap(0, 0.75)).toBeGreaterThan(0.06);
+    expect(gap(0, 0.75)).toBeLessThan(0.16);
+    expect(gap(1, 0.7)).toBeLessThan(0.12);
+    // And apart again after.
+    expect(gap(1, 4)).toBeGreaterThan(0.5);
+  });
+
+  it('move smoothly, and stand clear of everyone else at the tailgate', () => {
+    for (const doing of ['toast', 'high five', 'selfie', 'pose'] as const) for (let t = 0; t < 20; t += 1 / 60) {
+      const a = bearing(doing, t, 3), b = bearing(doing, t + 1 / 60, 3);
+      for (const k of ['left', 'right', 'leftElbow', 'rightElbow', 'tip', 'up'] as const) expect(Math.abs(a[k] - b[k])).toBeLessThan(0.25);
+    }
+    for (let i = 0; i < 9; i++) for (const g of tailgaters(KINDS[i % KINDS.length], seededRandom(i))) for (const f of friends(i)) expect(Math.hypot(f.x - g.x, f.z - g.z)).toBeGreaterThan(0.7);
+  });
+
+  it('shout GO! and COUGS! by turns, never together, then leave off', () => {
+    let first = 0, second = 0;
+    for (let t = 0; t < 26; t += 0.05) { const a = chant(t, 0), b = chant(t, 1); expect(Math.min(a, b)).toBe(0); first = Math.max(first, a); second = Math.max(second, b); if (t > 10) expect(a + b).toBe(0); }
+    expect(first).toBeGreaterThan(0.9);
+    expect(second).toBeGreaterThan(0.9);
+  });
 });

@@ -9,7 +9,7 @@ import { MOTORHOME, SET_IN, UNDER_THE_AWNING } from './motorhomes';
 import { motorhomes } from './motorhomePicture';
 import { NearAndFar } from './peopleDetail';
 import { seededRandom } from './random';
-import { bearing, BOARDS_APART, cornhole, type Doing, ELBOW, gameStretches, GRILL, handAt, type Held, heldBy, type Kind, KINDS, SPEAKER, type Stretch, tailgaters } from './tailgateLife';
+import { bearing, BOARDS_APART, chant, cornhole, type Doing, ELBOW, friends, gameStretches, GRILL, handAt, type Held, heldBy, type Kind, KINDS, SPEAKER, type Stretch, tailgaters } from './tailgateLife';
 import { paintByInstance } from './trafficCars';
 
 const CANOPY = 2.7, CANOPY_HIGH = 2.15, HALF = CANOPY / 2;
@@ -22,7 +22,7 @@ type P3 = [number, number, number];
 
 /** One of the townspeople as a tailgater: their shape's number, right hand at rest, shoulders, neck, front and back. */
 interface Look { shape: number; hand: P3; shoulder: P3; hips: number; front: number; back: number; bib: boolean; child: boolean; sits: boolean; free: boolean }
-interface Guest { doing: Doing; who: number; x: number; y: number; z: number; face: number; look: Look; slot: number; held: Held; prop: number; shirt: number; words: number; jersey: boolean; scarf: number; toss?: { game: number; end: 0 | 1 } }
+interface Guest { doing: Doing; who: number; /** Whose time they keep: their own, or one shared with a friend. */ beat: number; /** Which side of the GO! COUGS! shout they're on. */ side: number; x: number; y: number; z: number; face: number; look: Look; slot: number; held: Held; prop: number; shirt: number; words: number; jersey: boolean; scarf: number; toss?: { game: number; end: 0 | 1 } }
 
 export class Tailgates {
   readonly group = new THREE.Group();
@@ -52,13 +52,15 @@ export class Tailgates {
     const random = seededRandom(2027), c = new THREE.Color();
     const looks = townspeople().flatMap((person, i) => (person.garment || person.name === 'fan' ? [{ ...measure(person.shapes.close, i, person.height), bib: person.name === 'grower' }] : []));
     const counts: number[] = [];
-    const add = (doing: Doing, x: number, z: number, face: number, toss?: Guest['toss']) => {
-      const fit = looks.filter((l) => (doing === 'sit' ? l.sits : true) && (doing === 'cook' || doing === 'sit' ? !l.child : true) && (doing === 'cheer' || doing === 'dance' || l.free));
-      const look = (fit.length ? fit : looks)[Math.floor(random() * (fit.length || looks.length))];
+    const add = (doing: Doing, x: number, z: number, face: number, toss?: Guest['toss'], side = 0, beat = this.guests.length) => {
+      const fit = looks.filter((l) => (doing === 'sit' ? l.sits : true) && (GROWN.has(doing) ? !l.child : true) && (doing === 'cheer' || doing === 'dance' || l.free));
+      // (Nobody looks just like the last few to arrive, if there's anyone else who'd do.)
+      const lately = this.guests.slice(-3).map((g) => g.look.shape), fresh = fit.filter((l) => !lately.includes(l.shape)), from = fresh.length ? fresh : fit.length ? fit : looks;
+      const look = from[Math.floor(random() * from.length)];
       const shirt = random() < 0.68 ? Math.floor(random() * 3) : random() < 0.6 ? 3 + Math.floor(random() * 2) : 5;
       const slot = counts[look.shape] ?? 0, jersey = shirt !== 3 && shirt !== 4 && !look.bib && this.guests.length % 5 < 2;
       counts[look.shape] = slot + 1;
-      this.guests.push({ doing, who: this.guests.length, x, y: this.groundAt(x, z) + LIFT, z, face, look, slot, held: heldBy(doing), prop: 0, shirt, words: shirtFront(random()), jersey, scarf: random() < 0.4 && !jersey ? 0 : -1, toss });
+      this.guests.push({ doing, who: this.guests.length, beat, side, x, y: this.groundAt(x, z) + LIFT, z, face, look, slot, held: heldBy(doing), prop: 0, shirt, words: shirtFront(random()), jersey, scarf: random() < 0.4 && !jersey ? 0 : -1, toss });
     };
 
     // The canopies, and what's under and beside them.
@@ -78,7 +80,12 @@ export class Tailgates {
       this.solid.push({ x: bx, z: bz, r: 0.9 });
       if (i % 2 === 0) { const [px, pz] = at(1.15, 1.7); this.poles.push({ x: px, y, z: pz, turn: random() * 0.5, high: 4.6 }); }
       if (kind === 'grill') { const [gx, gz] = at(GRILL.x, GRILL.z); this.grills.push([gx, y + 1.0, gz]); }
-      for (const g of tailgaters(kind, random)) { const [x, z] = at(g.x, g.z); add(g.doing, x, z, heading + g.face); }
+      for (const g of tailgaters(kind, random)) { const [x, z] = at(g.x, g.z); add(g.doing, x, z, heading + g.face, undefined, i % 2); }
+      // Two friends out by the lane, where there's room (at every other one on a phone).
+      const [fx, fz] = at(0, -3.7);
+      if ((phone && i % 2) || !open(fx, fz)) return;
+      for (const g of friends(phone ? i / 2 : i)) { const [x, z] = at(g.x, g.z); add(g.doing, x, z, heading + g.face, undefined, i % 2, i); }
+      this.solid.push({ x: fx, z: fz, r: 0.55 });
     });
     valances.geometry.setAttribute('cell', new THREE.InstancedBufferAttribute(cells, 1));
     for (const [kind, shape] of [['grill', grillShape()], ['party', partyShape()], ['chairs', chairsShape()]] as const) {
@@ -142,7 +149,7 @@ export class Tailgates {
     this.group.add(this.detail.group);
 
     // What they're holding and wearing.
-    for (const [held, shape] of [['cup', cupShape()], ['hot dog', hotDogShape()], ['spatula', spatulaShape()], ['foam finger', foamFingerShape()]] as const) {
+    for (const [held, shape] of [['cup', cupShape()], ['hot dog', hotDogShape()], ['spatula', spatulaShape()], ['foam finger', foamFingerShape()], ['phone', phoneShape()]] as const) {
       const holders = this.guests.filter((g) => g.held === held);
       holders.forEach((g, i) => { g.prop = i; });
       if (holders.length) this.props.set(held, this.many(shape, painter(), holders.length, false));
@@ -201,7 +208,9 @@ export class Tailgates {
   }
 
   private pose(g: Guest): void {
-    const b = bearing(g.doing, this.clock, g.who), { look } = g;
+    const b = bearing(g.doing, this.clock, g.beat), { look } = g;
+    // A free fist goes up for GO! COUGS!
+    if (SHOUTS.has(g.doing)) { const shout = chant(this.clock, g.side); b.left += (2.7 - b.left) * shout; b.leftElbow *= 1 - 0.7 * shout; }
     if (g.toss) {
       const { from, arm } = cornhole(this.clock + g.toss.game * 1.3);
       if (from === g.toss.end) { b.right = arm; b.rightElbow = 0.1; } else { b.right = 0.2; b.rightElbow = 0.4; }
@@ -218,7 +227,7 @@ export class Tailgates {
     if (g.held) {
       const [hx, hy, hz] = handAt(look.hand, look.shoulder, b.right, b.rightElbow);
       // A cup stays upright until it's tipped; the rest point the way the forearm does.
-      const point = g.held === 'cup' ? -b.tip : g.held === 'hot dog' ? 0 : g.held === 'foam finger' ? Math.PI - (b.right + b.rightElbow) : b.tip;
+      const point = g.held === 'cup' ? -b.tip : g.held === 'hot dog' || g.held === 'phone' ? 0 : g.held === 'foam finger' ? Math.PI - (b.right + b.rightElbow) : b.tip;
       this.put(this.props.get(g.held)!, g.prop, hx, hy, hz, point, 0, look.child ? 0.8 : 1);
     }
     const wide = -look.shoulder[0] / 0.17, chest = look.shoulder[1] - (g.jersey ? 0.19 : 0.17), big = g.jersey ? 1.2 : 1;
@@ -257,6 +266,10 @@ export class Tailgates {
   }
 }
 
+/** These are for grown-ups: the grill, the chairs, and friends whose hands have to meet. */
+const GROWN = new Set<Doing>(['cook', 'sit', 'toast', 'high five', 'selfie']);
+/** These join in when the shout goes round. */
+const SHOUTS = new Set<Doing>(['drink', 'eat', 'cheer']);
 const UP = new THREE.Vector3(0, 1, 0), ACROSS = new THREE.Vector3(1, 0, 0);
 
 /** Finds someone's right hand, shoulder, front and back from their shape, so what they hold and wear fits. */
@@ -370,6 +383,8 @@ function boardShape(): THREE.BufferGeometry {
 
 function cupShape(): THREE.BufferGeometry { return new Parts().dyed(tube(0.05, 0.036, 0.13, 9, 0, 0.03, 0.03)).own(tube(0.053, 0.053, 0.018, 9, 0, 0.096, 0.03), CREAM).done(); }
 function hotDogShape(): THREE.BufferGeometry { return new Parts().own(new THREE.CapsuleGeometry(0.036, 0.11, 2, 7).rotateZ(Math.PI / 2).translate(0, 0.03, 0.05), '#e0b577').own(new THREE.CapsuleGeometry(0.022, 0.15, 2, 6).rotateZ(Math.PI / 2).translate(0, 0.058, 0.05), '#b5482f').done(); }
+/** A phone held up, its screen to whoever's holding it. */
+function phoneShape(): THREE.BufferGeometry { return new Parts().own(box(0.085, 0.17, 0.014, 0, 0.07, 0.03), '#2f3136').own(box(0.072, 0.15, 0.004, 0, 0.07, 0.021), '#8fc3d6').done(); }
 function spatulaShape(): THREE.BufferGeometry { return new Parts().own(box(0.02, 0.02, 0.3, 0, 0, 0.14), '#44474c').own(box(0.09, 0.012, 0.11, 0, -0.01, 0.33), '#a3a7ab').done(); }
 
 /** A giant foam hand, one finger up. */
