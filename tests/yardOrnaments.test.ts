@@ -35,8 +35,8 @@ describe("what's in the yards", () => {
 
   it('uses every kind of thing, and each has a shape that stands on the ground', () => {
     for (const kind of Object.keys(YARD_THINGS) as YardThing[]) {
-      // (The driveways' things are placed by `drivewayLife.ts`.)
-      expect(spots.some((s) => s.kind === kind), kind).toBe(YARD_THINGS[kind].yard !== 'driveway');
+      // (The driveways' things are placed by `drivewayLife.ts`, the apartments' by `apartmentLife.ts`.)
+      expect(spots.some((s) => s.kind === kind), kind).toBe(['front', 'back'].includes(YARD_THINGS[kind].yard));
       const shape = YARD_SHAPES[kind]();
       shape.computeBoundingBox();
       expect(Math.abs(shape.boundingBox!.min.y), kind).toBeLessThan(0.12);

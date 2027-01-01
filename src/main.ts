@@ -107,6 +107,7 @@ import { SunShadows } from './sunShadows';
 import { buildStreetNames } from './streetNames';
 import { AmbientLife } from './ambient';
 import { loadPeople, wrapUp, wrapUpFor } from './peopleKit';
+import { apartmentSpots } from './apartmentLife';
 import { drivewayLife } from './drivewayLife';
 import { clearSpaces, PARKED_LENGTH, PARKED_WIDTH, parkCars, ParkedCars, parkingSpaces } from './parkedCars';
 import { carFinish, loadTrafficLooks } from './trafficCars';
@@ -1065,7 +1066,9 @@ async function start(): Promise<void> {
     // (The boats and the chalk are on the driveways; hoops and heaps of snow stand on the grass beside them.)
     const beside = drivewayThings.filter(({ kind, x, z }) => (kind !== 'hoop' && kind !== 'shovel') || open(x, z));
     const clear = clearOfCircles(beside.map(({ x, z }) => ({ x, z, r: 1 })), open);
-    ornaments.furnish([...yardSpots(buildings.frontDoors, clear), ...beside]);
+    const yards = yardSpots(buildings.frontDoors, clear), apartments = map.buildings.filter((b) => b.k === 'apartments').map((b) => b.p);
+    const shared = apartmentSpots(apartments, clearOfCircles(yards.map(({ x, z }) => ({ x, z, r: 1.5 })), clear), (x, z) => driveRoads.onRoad(x, z));
+    ornaments.furnish([...yards, ...beside, ...shared]);
     frontYards = buildFrontYards(streetProps(), groundAt);
     for (const { mesh, spots, far } of frontYards) {
       mesh.castShadow = mesh.receiveShadow = QUALITY.sunShadows;

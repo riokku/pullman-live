@@ -137,6 +137,7 @@ as an app that opens without a connection.
   Many front yards have a picket fence, a mailbox or bins out for collection: the same ones you can knock over when driving (made up; `src/frontYards.ts`, decision 0295).
   In the yards: gnomes, flamingos, bikes, barbecues, trampolines and vegetable beds, with pumpkins and leaf piles in fall and snowmen when it snows (made up; `src/yardOrnaments.ts`, decision 0296).
   On the driveways: cars home from work, fishing boats, chalk drawings, basketball hoops, and a shovel in a heap of snow after it falls (made up; `src/drivewayLife.ts`, see `docs/decisions/0312-on-the-driveways.md`).
+  Round the apartments: dumpsters, mailboxes and bike racks, and couches, cornhole, hammocks and volleyball on the lawns in the warm months (made up; `src/apartmentLife.ts`, see `docs/decisions/0314-round-the-apartments.md`).
   Overhead wires run along the older streets from pole to pole and into the houses, with transformers on some poles and starlings on a few wires (which side they run down is a guess; `src/powerLines.ts`, decision 0294).
   The streets have manhole covers, storm drains and mended patches (made up; `src/streetIronwork.ts`, decision 0298).
   The streets are painted asphalt, with their real markings from OpenStreetMap: double yellow centre lines and lane lines on the main roads, turning lanes, crosswalks and stop lines (see `docs/decisions/0015-painted-streets.md`).
@@ -509,6 +510,7 @@ src/            The map (runs in the browser)
   lotCurbs.ts    The curbs round the parking lots, open for aisles, paths and buildings
   parkedCars.ts  The cars standing in the parking spaces: how full each lot is, and how they are drawn near and far
   drivewayLife.ts  What's on the driveways: cars, boats, chalk, hoops and shovels
+  apartmentLife.ts What's on the grass round the apartments: dumpsters, mailboxes, bike racks, couches and games
   parkingLots.ts The parking lots and the space lines along their aisles (tools/parking.mjs reads what each lot is made of)
   parkingSlants.ts The rows of spaces painted at a slant, measured from aerial photos
   trafficLights.ts The traffic lights at the signalled junctions: where each pole stands, its pole, arm and head, and the light cycle

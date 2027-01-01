@@ -13,7 +13,7 @@ import { YARD_SHAPES, type YardThing } from './yardShapes';
  */
 
 /** Each thing: how much room it needs (m from its middle), where it goes, and when it's out. */
-export interface Rules { room: number; yard: 'front' | 'back' | 'driveway'; out: readonly (Season | 'snow')[]; /** Drawn on the ground: a car goes over it. */ flat?: boolean; /** Lies with the slope, as the cars do. */ sloped?: boolean }
+export interface Rules { room: number; yard: 'front' | 'back' | 'driveway' | 'apartments'; out: readonly (Season | 'snow')[]; /** Drawn on the ground: a car goes over it. */ flat?: boolean; /** Lies with the slope, as the cars do. */ sloped?: boolean }
 
 const WARM = ['spring', 'summer'] as const, MILD = ['spring', 'summer', 'fall'] as const, ALWAYS = ['spring', 'summer', 'fall', 'winter', 'snow'] as const;
 
@@ -43,6 +43,15 @@ export const YARD_THINGS: Record<YardThing, Rules> = {
   chalk: { room: 1.5, yard: 'driveway', out: WARM, flat: true, sloped: true },
   boat: { room: 1.4, yard: 'driveway', out: ALWAYS, sloped: true },
   shovel: { room: 0.8, yard: 'driveway', out: ['snow'] },
+  // (And where these go is in `apartmentLife.ts`.)
+  dumpster: { room: 1.7, yard: 'apartments', out: ALWAYS },
+  mailboxes: { room: 0.7, yard: 'apartments', out: ALWAYS },
+  bikerack: { room: 1.3, yard: 'apartments', out: ALWAYS },
+  dogbags: { room: 0.4, yard: 'apartments', out: ALWAYS },
+  couch: { room: 1.2, yard: 'apartments', out: MILD },
+  cornhole: { room: 2.3, yard: 'apartments', out: MILD },
+  hammock: { room: 1.5, yard: 'apartments', out: WARM },
+  volleyball: { room: 3.2, yard: 'apartments', out: MILD },
 };
 
 const KINDS = Object.keys(YARD_THINGS) as YardThing[];
