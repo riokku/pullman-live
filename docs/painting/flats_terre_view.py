@@ -1,4 +1,4 @@
-# Builds Buildings A, B, C and D of The Flats at Terre View, 1880 Northeast Terre View Drive, for Pullman Live (decision 0342).
+# Builds Buildings A, B, C and D and the office of The Flats at Terre View, 1880 Northeast Terre View Drive, for Pullman Live (decision 0342).
 #
 # Photos on the complex's own site show them: three floors in grey-green boards with white windows and white roof edges,
 # charcoal shingles, and balconies fronted in ribbed steel with a black rail over it. Each has one colour of its own on
@@ -6,22 +6,23 @@
 # pass each other at a step. C and D are one plan turned round: a wide half with three flats and a narrow half with two,
 # a floor lower or higher on the hill. Floor plans on the same site give the walls, stairs and balconies; the 2024 lidar
 # survey gives every roof, its step and the ground.
+# The office, with its exercise rooms, follows the complex's own drawing of it, set to the lidar's roofs.
 # Estimates: the back (north) windows of A and B, A's west and east windows and outer balconies, and D's north and east sides,
-# which follow C's.
+# which follow C's; the office's north and west windows, and its colours, which only the drawing shows.
 #
-# usage: python -I flats_terre_view.py <ground.json> <out.blend> <out.glb> <a|b|c|d>
+# usage: python -I flats_terre_view.py <ground.json> <out.blend> <out.glb> <a|b|c|d|office>
 #   ground.json from node tools/landmark-footprint.mjs "Building A" --at 1362.3,-1513.83 --grid 2 --margin 8 --around
-#   (B 1389.7,-1551.35; C 1368.1,-1562.05; D 1386.35,-1573.48)
-# then: npx @gltf-transform/cli meshopt <out.glb> public/models/landmarks/flats_building_<letter>.glb
+#   (B 1389.7,-1551.35; C 1368.1,-1562.05; D 1386.35,-1573.48; "Office" 1368.7,-1480.75)
+# then: npx @gltf-transform/cli meshopt <out.glb> public/models/landmarks/flats_building_<letter>.glb (or flats_office.glb)
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from apartment_kit import *
 
-LETTER = sys.argv[-1][-1].lower()
-ACCENT = {'a': rgb(118, 148, 184), 'b': rgb(202, 172, 122), 'c': rgb(142, 118, 104), 'd': rgb(166, 72, 60)}[LETTER]
+LETTER = sys.argv[-1].split('_')[-1].lower()
+ACCENT = {'a': rgb(118, 148, 184), 'b': rgb(202, 172, 122), 'c': rgb(142, 118, 104), 'd': rgb(166, 72, 60), 'office': rgb(128, 54, 66)}[LETTER]
 MATS = {
-    'lap': ('siding', rgb(152, 162, 148)),
-    'inside': ('siding', rgb(122, 132, 120)),
+    'lap': ('siding', rgb(168, 178, 164)),
+    'inside': ('siding', rgb(136, 146, 134)),
     'accent': ('trim', ACCENT),
     'joint': ('trim', tuple(c * 0.72 for c in ACCENT[:3])),
     'red': ('trim', rgb(166, 72, 60)),
@@ -31,6 +32,10 @@ MATS = {
     'roof': ('shingle', rgb(88, 92, 96)),
     'fascia': ('trim', rgb(244, 242, 234)),
     'under': ('trim', rgb(190, 184, 170)),
+    'brown': ('siding', rgb(128, 108, 92)),
+    'cream': ('siding', rgb(222, 218, 202)),
+    'rock': ('stone', rgb(222, 200, 160)),
+    'timber': ('wood', rgb(214, 162, 100)),
     'deck': ('stone', rgb(188, 184, 174)),
     'step': ('stone', rgb(200, 196, 186)),
     'stringer': ('trim', rgb(178, 184, 172)),
@@ -43,6 +48,11 @@ MATS = {
     'glass_dark': ('glass', rgb(52, 70, 80)),
 }
 FLOOR, CEIL = 2.75, 2.42
+
+
+def dry(z, *spots):
+    """A ground floor, lifted clear of the hill where the map's ground is higher than the survey's."""
+    return max([z] + [ground(*p) + 0.06 for p in spots])
 
 
 def floors(f):
@@ -102,7 +112,7 @@ def corner(cu, cv, su, sv, a, b, fs, h):
     top = fs[2] + CEIL
     for sd in (U, V): raked(sd, 0, sd.L, h, z0=top)
     back, cheek = facing(cu, cu + su * a, cv + sv * b, 'u', -sv), facing(cv, cv + sv * b, cu + su * a, 'v', -su)
-    z = up(fs[0])
+    z = dry(up(fs[0]), *(H(cu + su * a * i / 2, cv + sv * b * k / 2) for i in range(3) for k in range(3)))
     for sd in (back, cheek): face(sd, 0, sd.L, z, up(top), 'inside')
     ring = [tuple(H(*q)) for q in ((cu, cv), (cu + su * a, cv), (cu + su * a, cv + sv * b), (cu, cv + sv * b))]
     if su * sv > 0: ring.reverse()                     # so it runs anticlockwise on the map
@@ -112,7 +122,6 @@ def corner(cu, cv, su, sv, a, b, fs, h):
         k = len(FACES)
         spread(ring, lambda x, y: up(f) - 0.32, 'under')
         for g in FACES[k:]: g[0].reverse()
-    outer = back.at(0) if (back.at(0) - U.at(0)).length < 0.01 else None
     near0 = (back.at(0) - H(cu, cv + sv * b)).length < 0.05    # the back wall starts at the outer end
     for f in fs:
         if f > fs[0]:
@@ -146,13 +155,13 @@ def landings(sd, s0, s1, h, fs, back, mat='accent', letter=None, low=0, ends=(No
         f = [(*p, up(base)), (*q, up(base)), (*q, up(z1)), (*p, up(z1))]
         poly(f if s else f[::-1], 'lap')
     if stairs:
-        z, hi = up(fs[0]), up(fs[1 + low]) - 0.3
+        z, hi = dry(up(fs[0]), *(in_.at(s, o) for s in (0.1, w / 2, w - 0.1) for o in (back, 0, -1.5, -3))), up(fs[1 + low]) - 0.3
         recess(in_, 0, w, z, hi, 4.0, 'inside', floor='deck', ceiling='under', front=back)
         flight(in_, 0.25, w / 2 - 0.05, -0.9, -3.4, z, z + 2.0, steps=8)
         if low:                                        # the next floor's landing crosses the opening
             box(in_, 0, w, -2.0, back, up(fs[1]) - 0.3, up(fs[1]), 'stringer', skip='KLR')
     if letter:
-        text(in_, w / 2, 0.06, up(fs[1]) + 2.1, letter, 0.95, 'rail')
+        text(in_, w / 2, 0.06, up(fs[1]) + 2.1, letter, 0.95, 'rail', res=3)
 
 
 def sign(sd, s, z, out=0.0):
@@ -272,7 +281,7 @@ def building_a():
             if i:
                 face(F, a, b, up(f) - 0.33, up(f), 'white', 0.02)
                 front(F, a, b, up(f), 'accent')
-    text(F, 4.8, 0.13, up(fs[1]) + 1.15, 'A', 1.15, 'rail')
+    text(F, 4.8, 0.13, up(fs[1]) + 1.15, 'A', 1.15, 'rail', res=3)
     door(F, 4.3, 5.3, up(fs[0]), 2.05, out=0.07)
     porch(F, 3.5, 6.1, 0.9, up(fs[0]) + 2.75, 0.35)
     finish('flats_building_a', MATS, __file__, high=10.0, floor=0.0)
@@ -348,10 +357,9 @@ def pair(spot, origin, degrees, small, big, step, low, high, depth, strip, lette
     raked(e, 0, e.L, small)
     windows(e, [(e.L - 1.3, 's'), (e.L - 2.7, 's'), (1.6, 'w')], fl)
     # The way in at the side: the coloured strip, the steel columns and the roof they carry.
-    join = lambda u, v: small(u, v) if v < step else big(u, v)
     P = facing(strip[0], strip[1], W, 'v', 1)
     m = P.L
-    ht = lambda u, v: min(small(u, step), big(u, step)) + 0.0
+    ht = lambda u, v: min(small(u, step), big(u, step))
     landings(P, 0, m, ht, fh, 0.0, low=1)
     box(P, 0, m, 0, 1.45, up(fh[0]) - 1.0, up(fh[0]), 'deck', skip='KB')
     box(P, 0.5, m - 0.5, 0.0, 1.3, up(fh[1]) - 0.3, up(fh[1]), 'stringer', skip='K')
@@ -364,7 +372,7 @@ def pair(spot, origin, degrees, small, big, step, low, high, depth, strip, lette
     r = facing(strip[1], depth, E, 'v', 1)
     raked(r, 0, r.L, big)
     windows(r, [(r.L - 1.3, 'd'), (r.L - 5.6, 's'), (r.L - 7.4, 's')], fh)
-    text(r, r.L - 4.6, 0.05, up(fh[1]) + 0.55, letter, 1.1, 'rail')
+    text(r, r.L - 4.6, 0.05, up(fh[1]) + 0.55, letter, 1.1, 'rail', res=3)
     sign(r, r.L - 1.3, up(fh[0]) + 2.45)
     poly_ = facing(W, E, strip[1], 'u', -1)
     raked(poly_, 0, poly_.L, big, z0=fh[0] - 1)
@@ -396,7 +404,6 @@ def pair(spot, origin, degrees, small, big, step, low, high, depth, strip, lette
     for k in range(1, 6): face(x, x.L - 1.5 + k * 0.25 - 0.03, x.L - 1.5 + k * 0.25 + 0.03, up(high) - 1, up(big(0, depth)) - 0.3, 'steel2', 0.042)
     # The far end: steel round the corner, a red bay under its own roof, balconies and windows.
     y = facing(0, E, depth, 'u', 1)
-    s = (lambda q: q) 
     raked(y, 0, E, big, holes=[(10.6, 14.0, up(f), up(f) + CEIL) for f in fh])
     face(y, 0, 1.5, foot(y), up(big(0, depth)) - 0.3, 'steel', 0.03)
     for k in range(1, 6): face(y, k * 0.25 - 0.03, k * 0.25 + 0.03, up(high) - 1, up(big(0, depth)) - 0.3, 'steel2', 0.042)
@@ -410,6 +417,107 @@ def pair(spot, origin, degrees, small, big, step, low, high, depth, strip, lette
     finish('flats_building_' + letter.lower(), MATS, __file__, high=11.0, floor=0.0)
 
 
+def office():
+    """The office and exercise rooms: a brown wing whose roof climbs east, a cream one across its end, a glazed maroon
+    stair, and a porch round the corner to a tall stone sign."""
+    global H
+    place(1368.7, -1480.75, 81.534)
+    H = House(1352.0, -1496.0, 0)
+    F0, F1 = 83.2, 86.3
+    west = lambda u, v: 89.05 + 0.345 * (u - 7.5)
+    mid = lambda u, v: 90.85 - 0.33 * (u - 16)
+    gable = lambda u, v: 91.1 - 0.35 * abs(v - 8.6)
+    low = lambda u, v: 86.4 + 0.35 * (v - 2.3)
+    stair = lambda u, v: 89.4 + 0.32 * (v - 11.3)
+    porch_ = lambda u, v: min(88.2 - 0.36 * (u - 21.3), 87.0 - 0.36 * (v - 20.3))
+    H.slab([(7.5, 7.1), (16.1, 7.1), (16.1, 20.6), (7.5, 20.6)], west)
+    H.slab([(16.0, 8.6), (21.1, 8.6), (21.1, 20.1), (16.0, 20.1)], mid, inner=(3,))
+    H.slab([(12.0, 2.0), (27.1, 2.0), (27.1, 8.6), (12.0, 8.6)], gable, inner=(2,))
+    H.slab([(16.0, 8.6), (27.1, 8.6), (27.1, 9.0), (24.0, 11.0), (24.0, 15.1), (16.0, 15.1)], gable, inner=(0,))
+    H.slab([(4.2, 2.0), (12.0, 2.0), (12.0, 7.7), (4.2, 7.7)], low, inner=(1, 2))
+    H.slab([(23.5, 11.0), (27.3, 11.0), (27.3, 15.4), (23.5, 15.4)], stair)
+    # The porch roof, hipped at the corner.
+    hip = (21.3 + (88.2 - 87.0) / 0.36, 20.3)
+    corner_ = (27.2, hip[1] + 27.2 - hip[0])
+    H.slab([(20.6, 15.1), (27.2, 15.1), corner_, hip, (20.6, 20.3)], lambda u, v: min(88.2 - 0.36 * (u - 21.3), 88.4), 0.24, inner=(0, 2, 3, 4))
+    H.slab([(7.5, 20.0), (hip[0], 20.0), corner_, (7.5, corner_[1])], lambda u, v: 87.0 - 0.36 * (v - 20.3), 0.24, inner=(0, 1))
+    # Walls. The brown wing, with its maroon corner over the porch.
+    S = facing(8.0, 15.6, 20.0, 'u', 1)
+    raked(S, 0, 4.6, west, 'brown'); raked(S, 4.6, S.L, west, 'accent', out=0.05)
+    for s in (0.9, 2.2, 3.5): window(S, s, F1 + 1.2, 0.6, 0.8, 1)
+    for s in (5.4, 6.8): window(S, s, F1 + 0.9, 0.95, 1.25, 2, out=0.05)
+    face(S, 0, S.L, up(F0), up(86.9), 'cream', 0.07)
+    for s in (1.5, 4.0): window(S, s, F0 + 0.7, 1.2, 1.5, 2, out=0.07)
+    patio_door(S, 5.5, 7.3, up(F0), 2.15, out=0.08)
+    w = facing(7.6, 20.0, 8.0, 'v', -1)
+    raked(w, 0, w.L, west, 'brown')
+    windows(w, [(2.5, 'd'), (6.2, 'd'), (9.9, 'd')], [F0, F1])
+    face(facing(7.1, 20.5, 15.8, 'v', 1), 0, 13.4, up(89.2), up(91.6), 'brown')
+    n = facing(8.0, 15.6, 7.6, 'u', -1)
+    raked(n, 0, n.L, west, 'brown', z0=86)
+    m = facing(15.6, 20.6, 19.5, 'u', 1)
+    raked(m, 0, m.L, mid, 'cream')
+    windows(m, [(2.5, 'd')], [F0, F1])
+    e = facing(14.6, 19.5, 20.6, 'v', 1)
+    raked(e, 0, e.L, mid, 'cream')
+    for s in (1.0, 3.6): window(e, s, F0 + 1.1, 0.8, 0.9, 1)
+    # The cream wing across the north end, grey-brown below on the street side.
+    N = facing(12.0, 26.6, 2.6, 'u', -1)
+    raked(N, 0, N.L, gable, 'cream')
+    windows(N, [(2.0, 'd'), (5.6, 'd'), (9.2, 'd'), (12.6, 'd')], [F0, F1])
+    E_ = facing(2.6, 9.0, 26.6, 'v', 1)
+    raked(E_, 0, 0.4, gable, 'cream'); raked(E_, 0.4, E_.L, gable, 'cream')
+    face(E_, 0, E_.L, up(82.2), up(86.2), 'brown', 0.05)
+    window(E_, 3.0, F1 + 0.6, 1.0, 1.5, 2); window(E_, 3.0, F0 + 0.8, 1.9, 1.5, 3, out=0.05)
+    raked(facing(2.6, 7.7, 12.0, 'v', -1), 0, 5.1, gable, 'cream', z0=86)
+    face(facing(24.0, 26.6, 9.0, 'u', 1), 0, 2.6, up(87.3), up(90.6), 'cream')
+    nw = facing(4.7, 12.0, 2.6, 'u', -1)
+    raked(nw, 0, nw.L, low, 'brown'); windows(nw, [(2.0, 'd'), (5.2, 'd')], [F0])
+    ww = facing(2.6, 7.6, 4.7, 'v', -1)
+    raked(ww, 0, ww.L, low, 'brown')
+    sw = facing(4.7, 8.0, 7.6, 'u', 1)
+    raked(sw, 0, sw.L, low, 'brown'); door(sw, 1.2, 2.15, up(F0))
+    # The low dark bay and the stone pier beside the stairs.
+    b = facing(9.0, 11.6, 26.8, 'v', 1)
+    panel(b, 0, b.L, [(87.4, 'brown')]); window(b, 1.1, F0 + 0.6, 1.0, 2.9, 2)
+    H.slab([(24.0, 9.0), (27.0, 9.0), (27.0, 11.7), (24.0, 11.7)], lambda u, v: 87.55, 0.2, inner=(0, 3))
+    box(b, 2.0, 2.7, -0.3, 0.4, foot(b), up(88.4), 'rock', skip='B')
+    # The glazed stairs.
+    for a_, z_ in ((facing(11.7, 15.0, 26.8, 'v', 1), 0), (facing(24.0, 26.8, 15.0, 'u', 1), 1)):
+        raked(a_, 0, a_.L, stair, 'accent')
+        window(a_, a_.L / 2, 86.9, a_.L - 1.1, 2.1, 3, cross=True)
+        if z_: door(a_, 0.9, 1.9, up(F0), 2.1, 'glass')
+        else: window(a_, a_.L / 2, F0 + 0.35, a_.L - 1.1, 2.6, 3, cross=True)
+    raked(facing(11.7, 15.0, 24.0, 'v', -1), 0, 3.3, stair, 'accent', z0=88)
+    # The porch: its floor, stone piers, timber beams and low wall, and the terrace on its retaining wall.
+    z = dry(up(F0), *(H(u, v) for u in (9, 14, 19, 24) for v in (20.5, 22.5)))
+    quad(*((*H(*q), z) for q in ((3.5, 23.3), (26.9, 23.3), (26.9, 15.0), (3.5, 15.0))), 'deck')
+    R_ = facing(3.5, 26.9, 23.3, 'u', 1)
+    panel(R_, 0, R_.L, [(83.1, 'rock')]); face(R_, 0, R_.L, up(83.1), z, 'deck')
+    bars(R_, 0, 19.0, z, every=0.55, out=-0.05, both=False)
+    for u in (8.4, 12.4, 16.4, 20.4):
+        p = facing(u, u + 0.6, 22.9, 'u', 1)
+        box(p, 0, 0.6, -0.6, 0, z, up(86.05), 'rock', skip='TB')
+    box(facing(7.6, 23.4, 22.8, 'u', 1), 0, 15.8, -0.25, 0, up(85.85), up(86.1), 'timber', skip='K')
+    q = facing(15.2, 20.6, 26.6, 'v', 1)
+    for s in (0.7, 4.0): box(q, s, s + 0.65, -0.65, 0, up(82.4), up(86.1), 'rock', skip='TB')
+    box(q, 0.0, q.L, -0.3, 0, up(82.4), up(84.1), 'rock', skip='B')
+    box(q, 0, q.L, -0.25, 0.05, up(85.9), up(86.2), 'timber', skip='K')
+    # The stone sign.
+    z0, z1 = up(80.6), up(89.2)
+    for s_, flip in ((23.9, True), (26.9, False)):
+        pts = [(*H(s_, 23.0), z0), (*H(s_, 20.0), z0), (*H(s_, 21.3), z1), (*H(s_, 23.0), z1)]
+        poly(pts[::-1] if flip else pts, 'rock')
+    face(facing(23.9, 26.9, 23.0, 'u', 1), 0, 3.0, z0, z1, 'rock')
+    quad((*H(26.9, 20.0), z0), (*H(23.9, 20.0), z0), (*H(23.9, 21.3), z1), (*H(26.9, 21.3), z1), 'rock')
+    H.slab([(23.2, 20.5), (27.4, 20.5), (27.4, 23.6), (23.2, 23.6)], lambda u, v: 89.95 - 0.3 * (u - 23.5), 0.26)
+    sg = facing(23.9, 26.9, 23.0, 'u', 1)
+    text(sg, 1.5, 0.06, up(88.0), 'THE', 0.5, 'rail', res=2); text(sg, 1.5, 0.06, up(87.25), 'FLATS', 0.5, 'rail', res=2)
+    for v in (21.0, 21.9): beam((*H(23.9, v), up(87.2)), (*H(23.3, v), up(89.6)), 0.16, 0.16, 'timber')
+    finish('flats_office', MATS, __file__, high=8.0, floor=0.0)
+
+
+if LETTER == 'office': office()
 if LETTER == 'a': building_a()
 if LETTER == 'b': building_b()
 if LETTER == 'c':

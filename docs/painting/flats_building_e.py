@@ -30,6 +30,7 @@ MATS = {
     'edge': ('trim', rgb(236, 232, 222)),
     'rail': ('iron', rgb(52, 54, 58)),
     'door': ('trim', rgb(238, 236, 230)),
+    'pave': ('stone', rgb(118, 114, 110)),
     'block': ('stone', rgb(172, 168, 160)),
     'steel': ('iron', rgb(196, 198, 196)),
     'wood': ('wood', rgb(168, 116, 74)),
@@ -64,7 +65,7 @@ def bay(sd, s0, s1, floors, top, mat, out, windows=(), balconies=(), raised=True
             d = (0.35, 2.05) if flip else (m - 2.05, m - 0.35)
             patio_door(back, *d, z, 2.02)
             if m > 2.9: door(back, *((m - 0.8, m - 0.15) if flip else (0.15, 0.8)), z, 1.95)
-            bars(sd, a, b, z, 1.0, out=out + 0.02, every=0.5)
+            bars(sd, a, b, z, 1.0, out=out + 0.02, every=0.68)
     if mat == 'panel':                                 # the joints between its boards
         cuts = sorted([(a - 0.05, b + 0.05) for a, b, *_ in balconies] + [(s - 0.85, s + 0.85) for s, _ in windows])
         lo = up(floors[0]) if z0 is None else up(z0)
@@ -79,7 +80,7 @@ def cheeks(sd, joints, z0, z1, mat='panel'):
     """The narrow sides where one bay stands out past the next: (at, further out, further in, which way it faces)."""
     for s, o0, o1, right in joints:
         p, q = sd.at(s, o1), sd.at(s, o0)
-        if right: p, q = q, p
+        if not right: p, q = q, p
         quad((*q, up(z0)), (*p, up(z0)), (*p, up(z1)), (*q, up(z1)), mat)
 
 
@@ -111,6 +112,13 @@ for a, b in ((2.6, 51.3), (61.3, 108.4)):
     P = [S.at(a, D + 0.03), S.at(b, D + 0.03), S.at(b, -3.6), S.at(a, -3.6)]
     quad(*((*p, up(97.75)) for p in P[::-1]), 'under')
     quad((*P[0], up(98.06)), (*P[1], up(98.06)), (*S.at(b, 0), up(98.06)), (*S.at(a, 0), up(98.06)), 'edge')
+# The parking's floor, laid over the hill that the map has under it.
+for k in range(26):
+    a, b = 1.0 + 4.3 * k, 1.0 + 4.3 * (k + 1)
+    P = [S.at(a, 0.9), S.at(b, 0.9), S.at(b, -1.4), S.at(a, -1.4), S.at(b, -3.6), S.at(a, -3.6)]
+    Z = [(*p, ground(*p) + 0.05) for p in P]
+    quad(Z[0], Z[1], Z[2], Z[3], 'pave')
+    quad(Z[3], Z[2], Z[4], Z[5], 'pave')
 # The parking level: its back wall, doors, the garage at the west end and the posts.
 B = S.part(0, W, -3.6)
 panel(B, 7.2, 108.4, [(97.8, 'block')], step=14)
@@ -137,7 +145,7 @@ G = H.side((L0, LV), (L1, LV))
 quad(*((*H(*q), up(98.2)) for q in ((L0, OUT_S), (L1, OUT_S), (L1, LV), (L0, LV))), 'deck')
 face(S, L0, L1, up(97.75), up(98.2), 'edge', D)
 quad(*((*H(*q), up(97.75)) for q in ((L0, 16.4), (L1, 16.4), (L1, OUT_S), (L0, OUT_S))), 'under')
-bars(S, L0, L1, up(98.2), 1.0, out=D, every=0.5)
+bars(S, L0, L1, up(98.2), 1.0, out=D, every=0.68)
 box(S, 55.0, 57.6, D, D + 0.1, up(98.3), up(99.0), 'white', skip='KB')
 text(S, 56.3, D + 0.13, up(98.65), 'THE FLATS', 0.36, 'rail')
 for a, b in (((L0, OUT_S), (L0, LV)), ((L1, LV), (L1, OUT_S))):
@@ -149,7 +157,7 @@ holed(G, up(98.2), up(106.5), [(1.2, 8.8, up(f + 0.25), up(f + 2.35)) for f in f
 for f in floors: glazing(G, 1.2, 8.8, up(f + 0.25), up(f + 2.35), 6, 1, glass=('glass', 'glass_dark', 'glass'), wall_mat='white', bar=0.1)
 quad(*((*H(*q), up(106.5)) for q in ((L0, LV), (L1, LV), (L1, 15.4), (L0, 15.4))), 'deck')
 face(G, 0, G.L, up(106.35), up(106.65), 'edge', 0.03)
-bars(G, 0, G.L, up(106.6), 1.0, out=0.02, every=0.6)
+bars(G, 0, G.L, up(106.6), 1.0, out=0.02, every=0.8)
 U = H.side((L0, 15.4), (L1, 15.4))
 tower = lambda u, v: 111.2 + 0.327 * (v - RIDGE)
 holed(U, up(106.5), up(113.5), [(1.0, 9.0, up(107.0), up(109.0))], 'panel', step=12, lifts=False)
