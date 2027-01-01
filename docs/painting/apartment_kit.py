@@ -1,4 +1,4 @@
-# What the apartment buildings round Terre View Drive and Merman Drive share (decision 0312), on top of slope_kit.py:
+# What the apartment buildings round Terre View Drive and Merman Drive share (decision 0342), on top of slope_kit.py:
 # a building's own square frame on the map, floors given as survey heights, sided walls in upright and level bands,
 # windows, balconies set into a wall or hung off it, open stairs, gables with their boards, and roof slabs.
 # Not run on its own.

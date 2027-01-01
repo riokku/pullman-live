@@ -1,4 +1,4 @@
-# Builds Building E of The Flats at Terre View, 1880 Northeast Terre View Drive, for Pullman Live (decision 0312).
+# Builds Building E of The Flats at Terre View, 1880 Northeast Terre View Drive, for Pullman Live (decision 0342).
 #
 # The complex's own site gives the south elevation, a drawing in colour and the floor plan: three floors of flats over
 # a row of covered parking, flat bays of white boards between bays of upright cream panels that stand out half a metre,
