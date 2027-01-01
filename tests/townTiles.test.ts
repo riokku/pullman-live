@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { FAR, inTileOrder, TILE, TownTiles } from '../src/townTiles';
+import { FAR, inTileOrder, NO_SHAPE, TILE, TownTiles } from '../src/townTiles';
 import { inView } from '../src/treeDetail';
 import type { TreeSpot } from '../src/trees';
 
@@ -50,6 +50,17 @@ describe('the town in blocks', () => {
       block.getMatrixAt(i, m);
       expect(at.setFromMatrixPosition(m).distanceTo(block.boundingSphere!.center)).toBeLessThan(block.boundingSphere!.radius - 40);
     }
+  });
+
+  it('skips blocks with nothing to show that far off, and keeps hidden ones hidden', () => {
+    const { whole, tiles, blocks } = planted(inTileOrder([...scattered, { x: TILE * 5, z: 5, id: 40 }]), () => NO_SHAPE);
+    expect(blocks.map((b) => b.visible)).toEqual([true, true, true, true, false]);
+    tiles.show([whole], false);
+    tiles.update(new THREE.Vector3(TILE * 5, 0, 0));
+    expect(blocks.some((b) => b.visible)).toBe(false);
+    tiles.show([whole], true);
+    tiles.update(new THREE.Vector3(TILE * 5, 0, 0));
+    expect(blocks.map((b) => b.visible)).toEqual([false, false, false, false, true]);
   });
 
   it('passes on a knocked-over tree, new colours, and a new shape', () => {

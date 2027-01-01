@@ -60,6 +60,14 @@ describe('small things drawn in blocks', () => {
     expect([...parts[1].geometry.attributes.position.array]).toEqual([...points[2], ...points[3]]);
   });
 
+  it('hides far blocks of things that came in blocks already', () => {
+    const blocks = new THREE.Group(), still = new StillThings();
+    for (const x of [0, 1000]) blocks.add(new THREE.Mesh(new THREE.BoxGeometry().translate(x, 0, 0)));
+    still.hideFar(blocks, 500);
+    still.update(new THREE.Vector3(0, 5, 0));
+    expect(blocks.children.map((b) => b.visible)).toEqual([true, false]);
+  });
+
   it('leaves small kinds alone', () => {
     const few = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 4);
     new StillThings().add(few);

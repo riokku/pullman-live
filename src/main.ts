@@ -99,7 +99,7 @@ import { Seasons, seasonFor } from './seasons';
 import { DORMANT, FLOWERS, paintGrass } from './paintedGrass';
 import { GrassTufts } from './grassTufts';
 import { wildGround } from './wildGround';
-import { NO_SHAPE, WildFlowers, wildFlowerSpots } from './wildFlowers';
+import { WildFlowers, wildFlowerSpots } from './wildFlowers';
 import { StrawClumps, strawClumpSpots } from './strawClumps';
 import { PavedGround } from './pavedGround';
 import { hollowness, paintHills } from './paintedHills';
@@ -119,7 +119,7 @@ import { HouseTrimLayer } from './houseTrim';
 import { buildRailings } from './railings';
 import { blockMeshes } from './buildingBlocks';
 import { GroundBlocks } from './groundBlocks';
-import { TownTiles } from './townTiles';
+import { NO_SHAPE, TownTiles } from './townTiles';
 import { StillThings } from './stillThings';
 import { bushSpots, plantBushes, type BushData } from './bushes';
 import { curbMesh, streetSides } from './curbs';
@@ -163,8 +163,8 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 /** Phones and tablets get a lighter scene so it stays smooth. */
 const isTouchDevice = matchMedia('(pointer: coarse)').matches;
 const QUALITY = isTouchDevice
-  ? { terrainEvery: 3, texture: 2048, trees: 8000, foliage: 0.5, grass: { reach: 18, across: 20 }, houseTrim: { reach: 80, boards: 9000 }, flowers: { plants: 2500, slices: 1200 }, parkPlants: 0.5, smallThings: 110, brush: 3000, bushes: 10000, lampMap: 1024, parkedCars: { share: 0.5, close: 30, simple: 110 }, pixelRatio: 1.5, sunShadows: false }
-  : { terrainEvery: 2, texture: 4096, trees: 30000, foliage: 1, grass: { reach: 34, across: 24 }, houseTrim: { reach: 110, boards: 16000 }, flowers: { plants: 6000, slices: 3000 }, parkPlants: 1, smallThings: 300, brush: 14000, bushes: 60000, lampMap: 2048, parkedCars: { share: 1, close: 50, simple: 200 }, pixelRatio: 2, sunShadows: true };
+  ? { terrainEvery: 3, texture: 2048, trees: 8000, foliage: 0.5, grass: { reach: 18, across: 20 }, houseTrim: { reach: 80, boards: 9000 }, flowers: { plants: 2500, slices: 1200 }, parkPlants: 0.5, smallThings: 110, streetThings: 150, brush: 3000, bushes: 10000, lampMap: 1024, parkedCars: { share: 0.5, close: 30, simple: 110 }, pixelRatio: 1.5, sunShadows: false }
+  : { terrainEvery: 2, texture: 4096, trees: 30000, foliage: 1, grass: { reach: 34, across: 24 }, houseTrim: { reach: 110, boards: 16000 }, flowers: { plants: 6000, slices: 3000 }, parkPlants: 1, smallThings: 300, streetThings: 300, brush: 14000, bushes: 60000, lampMap: 2048, parkedCars: { share: 1, close: 50, simple: 200 }, pixelRatio: 2, sunShadows: true };
 
 THREE.DefaultLoadingManager.setURLModifier((url) => versioned(url));
 
@@ -382,8 +382,8 @@ async function start(): Promise<void> {
   // All of them drawn a block at a time, so those out of view are skipped.
   const townTiles = new TownTiles();
   for (const { crowns, trunks, spots } of forest.kinds) for (const mesh of [crowns, trunks]) townTiles.add(mesh, spots);
-  for (const { crowns, spots, far } of bushes.kinds) townTiles.add(crowns, spots, far);
-  townTiles.add(water.brush.crowns, water.brush.spots, water.brush.far);
+  for (const { crowns, spots, far } of bushes.kinds) townTiles.add(crowns, spots, far, QUALITY.streetThings);
+  townTiles.add(water.brush.crowns, water.brush.spots, water.brush.far, QUALITY.streetThings);
   scene.add(townTiles.group);
   const seasons = new Seasons([...forest.kinds, water.brush, ...bushes.kinds], terrainMesh.material as THREE.MeshLambertMaterial, countryside.material as THREE.MeshLambertMaterial);
   seasons.apply(seasonFor(new Date()), false);
@@ -413,7 +413,7 @@ async function start(): Promise<void> {
   const wildFlowers = new WildFlowers(wildFlowerSpots(wild, groundAt, QUALITY.parkPlants));
   // (Planted before the blocks are measured round them.)
   seasons.watch((season, snow) => wildFlowers.setSeason(season, snow));
-  for (const { mesh, spots } of wildFlowers.kinds) townTiles.add(mesh, spots, () => NO_SHAPE);
+  for (const { mesh, spots } of wildFlowers.kinds) townTiles.add(mesh, spots, () => NO_SHAPE, QUALITY.streetThings);
   // In winter, the dried bunchgrass still standing there, above the snow.
   const straw = new StrawClumps(strawClumpSpots(wild, groundAt, QUALITY.parkPlants));
   townTiles.add(straw.mesh, straw.spots, () => NO_SHAPE, QUALITY.smallThings);
@@ -496,7 +496,7 @@ async function start(): Promise<void> {
   scene.add(trafficLights.group);
   // Manhole covers, storm drains and mended patches in the streets.
   const ironwork = new StreetIronwork(ironworkSpots(map.roads, (x, z) => roadTops.at(x, z)), QUALITY.sunShadows);
-  for (const { mesh, spots } of ironwork.kinds) townTiles.add(mesh, spots, () => NO_SHAPE);
+  for (const { mesh, spots } of ironwork.kinds) townTiles.add(mesh, spots, () => NO_SHAPE, QUALITY.streetThings);
   seasons.watch((_season, snow) => ironwork.setSeason(snow));
   // The fire hydrants and post boxes OpenStreetMap maps, each stepped clear of the street.
   const hydrantsAndBoxes = buildHydrantsAndPostBoxes(hydrants, postBoxes, groundAt);
@@ -763,7 +763,12 @@ async function start(): Promise<void> {
       // A front step at each storybook house's door, and a walk from it out to the street where there's a clear run,
       // or to the driveway where it meets one.
       const { walks, others, walkShapes } = await ahead.get('approaches');
-      pieces.unshift(() => lay(frontWalkMeshes({ walks: unpack(walkShapes.walks), steps: walkShapes.steps.map(unpack), railings: walkShapes.railings }, renderer.capabilities.getMaxAnisotropy())));
+      pieces.unshift(() => {
+        const fronts = frontWalkMeshes({ walks: unpack(walkShapes.walks), steps: walkShapes.steps.map(unpack), railings: walkShapes.railings }, renderer.capabilities.getMaxAnisotropy());
+        lay(fronts);
+        // Steps and their railings are a pixel or two high this far off.
+        fronts.children.slice(1).forEach((steps) => stillThings.hideFar(steps, 500));
+      });
       // Low stone retaining walls behind the sidewalks where the ground rises steeply, broken for the driveways and front walks.
       const clear = clearOfWays([
         ...drivewaySpots.flatMap(drivewayStretches),

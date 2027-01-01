@@ -4,9 +4,8 @@ import { pointAlong } from './drive/smashables';
 import { Part } from './drive/streetKit';
 import { hashString, seededRandom } from './random';
 import { paintedFinish } from './storybook';
-import { inTileOrder } from './townTiles';
+import { inTileOrder, NO_SHAPE } from './townTiles';
 import { box } from './vehicleKit';
-import { NO_SHAPE } from './wildFlowers';
 
 /**
  * What's set into the streets (decision 0298): manhole covers in the lanes, storm drains along the
