@@ -14,7 +14,7 @@ import { buildFountains, fountainCircles, fountainsOf, setFountainSeason } from 
 import { frontWalkMeshes, walkStretches } from './frontWalks';
 import { lineStretches } from './lines';
 import { buildRetainingWalls, clearOfWays, retainingWallRuns, wallCircles } from './retainingWalls';
-import { buildGarageDoors, type GarageDoor } from './garageDoors';
+import { buildGarageDoors, farGarageDoorShape, type GarageDoor } from './garageDoors';
 import { PALETTE } from './palette';
 import { measureAll } from './bounds';
 import { PlacePins } from './places';
@@ -121,6 +121,7 @@ import { buildRailings } from './railings';
 import { blockMeshes } from './buildingBlocks';
 import { GroundBlocks } from './groundBlocks';
 import { TownTiles } from './townTiles';
+import { StillThings } from './stillThings';
 import { bushSpots, plantBushes, type BushData } from './bushes';
 import { curbMesh, streetSides } from './curbs';
 import { buildCrossingIslands, CROSSING_ISLANDS } from './crossingIslands';
@@ -299,6 +300,7 @@ async function start(): Promise<void> {
   // Everything laid over the ground, so no grass grows through it.
   const paved = new PavedGround(terrain);
   // What covers the whole town is drawn only where it's in view.
+  const stillThings = new StillThings();
   const groundBlocks = new GroundBlocks(), firstLaid: THREE.Object3D[] = [];
   let settled = false;
   const lay = (surface: THREE.Object3D) => {
@@ -667,6 +669,7 @@ async function start(): Promise<void> {
       const yardPlants = yardPlantMeshes(yards.plants.map(unpack));
       yardPlants.traverse((o) => { o.castShadow = o.receiveShadow = QUALITY.sunShadows; });
       scene.add(yardPlants);
+      groundBlocks.add(yardPlants);
       const driveways = drivewayMesh(unpack(approaches.drivewayShape), renderer.capabilities.getMaxAnisotropy());
       driveways.receiveShadow = QUALITY.sunShadows;
       lay(driveways);
@@ -676,7 +679,7 @@ async function start(): Promise<void> {
       houseTrim.makeRoomFor(garages);
       garageDoors.receiveShadow = QUALITY.sunShadows;
       scene.add(garageDoors);
-      groundBlocks.add(garageDoors);
+      stillThings.add(garageDoors, { from: 250, shape: farGarageDoorShape() });
     },
     () => {
       // Play towers with slides, swing sets and spring riders in the parks' and schools' playgrounds.
@@ -687,6 +690,7 @@ async function start(): Promise<void> {
       drive.furniture?.add(playCircles(pieces));
       playgrounds.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
       scene.add(playgrounds);
+      stillThings.add(playgrounds, { from: 900 });
     },
     // The parks' own paving, beds, hedges and structures, a park at a time: Reaney Park's bandstand, Lawson Gardens' pool and roses, and so on.
     ...PARKS.map((park) => () => {
@@ -1320,6 +1324,13 @@ async function start(): Promise<void> {
   // Everything for the first view is in place, with all its numbers.
   for (const piece of [terrainMesh, countryside, curbs, walls, bridgeMesh, ...firstLaid]) groundBlocks.add(piece);
   settled = true;
+  // Small things all over town, each drawn as far off as it can be made out.
+  for (const thing of [bikeRacks, hydrantsAndBoxes]) stillThings.add(thing, { from: 350 });
+  stillThings.add(power.wires, { from: 240 });
+  walls.traverse((o) => { if (o.name === 'fence-posts') stillThings.add(o, { from: 600 }); });
+  // (Not the traffic lights' lamps, which change.)
+  trafficLights.group.traverse((o) => { if (/^signal-(pole|head)$/.test(o.name)) stillThings.add(o, { from: 1200 }); });
+  stillThings.add(stopSignGroup, { from: 1200 });
   /** Draws the town as it is this moment, and moves everything on. */
   const frame = () => {
     timer.update();
@@ -1343,6 +1354,7 @@ async function start(): Promise<void> {
     }
     forest.detail?.update(camera);
     townTiles.update(camera.position);
+    stillThings.update(camera.position);
     harvesting?.update(dt, camera.position);
     groundBlocks.update(camera);
     parkedCars?.update(camera.position);

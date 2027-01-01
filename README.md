@@ -476,6 +476,7 @@ src/            The map (runs in the browser)
   buildingBlocks.ts  Draws the buildings a block at a time, skipping blocks out of view (see docs/decisions/0180-buildings-in-blocks.md)
   groundBlocks.ts Draws the land, streets, curbs, paths and other ground pieces only where they're in view (see docs/decisions/0227-ground-in-view.md)
   townTiles.ts    Draws the trees and bushes a block at a time, skipping blocks out of view and drawing far-off bushes as simple domes (see docs/decisions/0179-town-in-blocks.md and 0185-far-bushes.md)
+  stillThings.ts  Draws small things that never move (bike racks, hydrants, garage doors, wires) only where they can be seen (see docs/decisions/0305-small-things-in-blocks.md)
   bushes.ts       Bushes and hedges from the lidar survey, coloured by the seasons
   trees.ts        Trees (treeKinds.ts picks each one's kind, treeModels.ts loads the models, treeDetail.ts draws the full shapes near the camera, treeSway.ts sways them in the wind, bareTrees.ts and bareBranches.ts strip the leafy ones in winter)
   leafyCrowns.ts  The painted leaves, needles and spruce boughs on the trees near the camera (see docs/decisions/0173-leafy-trees.md)
