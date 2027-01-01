@@ -1210,8 +1210,15 @@ async function start(): Promise<void> {
   drive.streets = map.roads;
   // The bus you drive wears the same painting as the town's.
   drive.busPainting = cougarPainting;
-  // A snowy morning for the plough, just after sunrise, and the real day back afterwards.
-  drive.onSnowyMorning = (on) => timeControl.stage(on ? { time: snowyMorning(new Date()), season: 'winter', weather: 'clear', snow: true } : null);
+  // A snowy morning for the plough, just after sunrise, or the market on for a delivery there; and the real day back afterwards.
+  let marketForErrand = false;
+  drive.onScene = (scene) => {
+    if (marketForErrand && market.on) market.toggle();
+    marketForErrand = scene === 'market' && !market.on;
+    if (marketForErrand) { onlyThis(market); market.toggle(); }
+    if (scene === 'snow') timeControl.stage({ time: snowyMorning(new Date()), season: 'winter', weather: 'clear', snow: true });
+    else timeControl.stage(scene === 'market' && !marketOn(new Date()) ? { time: marketAfternoon(new Date()), season: 'summer', weather: 'clear' } : null);
+  };
   drive.onNewPaint = (paint) => lampLight.shineOnPaint(paint);
   drive.furniture = new FurnitureIndex(furnitureCircles(lampSpots, benchSpots, hoopSpots));
   // Sunset Mart's drive-through car wash, for a car that's been out in the fields.

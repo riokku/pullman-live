@@ -10,7 +10,7 @@ import type { Pile } from './truckLoad';
  * thing's foot is at 0, and it faces the way +z goes.
  */
 
-function painted(shape: THREE.BufferGeometry, colour: string, tall: number): THREE.BufferGeometry {
+export function painted(shape: THREE.BufferGeometry, colour: string, tall: number): THREE.BufferGeometry {
   const g = shape.index ? shape.toNonIndexed() : shape;
   const at = g.getAttribute('position'), colours = new Float32Array(at.count * 3);
   const base = new THREE.Color(colour), light = new THREE.Color();
@@ -20,7 +20,7 @@ function painted(shape: THREE.BufferGeometry, colour: string, tall: number): THR
 }
 
 /** A soft-edged block with its middle at (x, y, z). */
-const block = (w: number, h: number, l: number, x: number, y: number, z: number, soft = 0.08) =>
+export const block = (w: number, h: number, l: number, x: number, y: number, z: number, soft = 0.08) =>
   new RoundedBoxGeometry(w, h, l, 2, Math.min(soft, h / 2, l / 2, w / 2) * 0.98).translate(x, y, z);
 
 const SOFA_TALL = 0.95;
