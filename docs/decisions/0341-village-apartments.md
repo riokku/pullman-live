@@ -1,4 +1,4 @@
-# 0311: University Crossing and Valley Crest Village, matched to photos
+# 0341: University Crossing and Valley Crest Village, matched to photos
 
 **Context.** Two big apartment complexes on the north and east side of town were still plain boxes made from map data: University Crossing on North Fairway Road (its long building was the largest plain one left) and Valley Crest Village, WSU's family housing.
 

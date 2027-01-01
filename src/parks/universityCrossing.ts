@@ -1,6 +1,6 @@
 import type { Park } from '../parks';
 
-/** University Crossing's walks and planting, traced over the aerial view (decision 0311): the walk beside the lot with a way in to each tower, the walks round the long building, and the square at its south end. */
+/** University Crossing's walks and planting, traced over the aerial view (decision 0341): the walk beside the lot with a way in to each tower, the walks round the long building, and the square at its south end. */
 export const park: Park = {
   name: 'University Crossing walks and planting',
   walks: [

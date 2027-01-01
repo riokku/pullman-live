@@ -1,6 +1,6 @@
 import type { Park } from '../parks';
 
-/** Valley Crest Village's playground and the short walks to its east building's doors, traced over the aerial view (decision 0311). */
+/** Valley Crest Village's playground and the short walks to its east building's doors, traced over the aerial view (decision 0341). */
 export const park: Park = {
   name: 'Valley Crest Village playground and walks',
   walks: [

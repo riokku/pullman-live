@@ -1,4 +1,4 @@
-# Parts the apartment complexes share (decision 0311), on top of slope_kit.py: buildings laid out in a frame of their
+# Parts the apartment complexes share (decision 0341), on top of slope_kit.py: buildings laid out in a frame of their
 # own and measured in survey heights, gabled roofs, flush windows with their trim, slatted balconies, steps and plain
 # letters, and boards that can run upright. Not run on its own.
 import shop_kit

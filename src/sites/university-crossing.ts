@@ -1,6 +1,6 @@
 import type { SiteFix } from '../siteFixes';
 
-/** University Crossing's paved ground (decision 0311): the spaces along the shops, the walk in front of them, the sunk lane behind, and the square with its blue shade. */
+/** University Crossing's paved ground (decision 0341): the spaces along the shops, the walk in front of them, the sunk lane behind, and the square with its blue shade. */
 export const site: SiteFix = {
   name: 'University Crossing',
   paved: [

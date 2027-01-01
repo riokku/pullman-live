@@ -1,6 +1,6 @@
 import type { SiteFix } from '../siteFixes';
 
-/** Valley Crest Village's lot, which the map has only as a lane (decision 0311): its spaces and its small curbed beds. */
+/** Valley Crest Village's lot, which the map has only as a lane (decision 0341): its spaces and its small curbed beds. */
 export const site: SiteFix = {
   name: 'Valley Crest Village',
   paved: [

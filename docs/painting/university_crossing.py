@@ -1,5 +1,5 @@
 # Builds University Crossing, the student apartments along North Fairway Road (2023-24), for Pullman Live (decision
-# 0311): D, E and F, three buildings of one design and five storeys, and A, the long one with the shops, the leasing
+# 0341): D, E and F, three buildings of one design and five storeys, and A, the long one with the shops, the leasing
 # office and the gym along its ground floor.
 #
 # From the 2024 lidar survey's own points: each building's outline and true turn (the map's are up to 3 m off), its roof,

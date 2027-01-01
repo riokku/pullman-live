@@ -1,5 +1,5 @@
 # Builds the three apartment buildings of Valley Crest Village, WSU's family housing on Ellis Way, for Pullman Live
-# (decision 0311): A (three sections), B (two) and C (three), and D, the small service building by the drive.
+# (decision 0341): A (three sections), B (two) and C (three), and D, the small service building by the drive.
 #
 # From the 2024 lidar survey's own points: each section's gabled roof, its ridge 14 to 15 metres of roof wide and about
 # a metre higher than the section downhill, the sheds at the buildings' ends and their chimneys, and which side the
