@@ -16,3 +16,5 @@ Game day, the market, the Fourth of July, the Lentil Festival and Halloween each
 - A new event needs a line in `EVENTS` and a button in `index.html`, and no more room on the screen.
 - Turning an event off takes one more tap than before.
 - Football dates come from the season's list in `src/gameDay.ts`. With none left, the list just says home games are in the fall.
+
+The market's button also sets a warm July afternoon now, as the other events' do. Before, pressing it on a winter night showed the market in the dark.

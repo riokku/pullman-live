@@ -25,6 +25,14 @@ export function marketOn(date: Date): boolean {
   return part('weekday') === 'Wed' && day >= 515 && day <= 1015 && minutes >= 15 * 60 + 30 && minutes < 18 * 60 + 30;
 }
 
+/** Five o'clock on a market day in July, for showing it on any other day. */
+export function marketAfternoon(now: Date): Date {
+  const day = new Date(Date.UTC(now.getUTCFullYear(), 6, 8));
+  // (The second Wednesday: five in Pullman is midnight in London's time.)
+  day.setUTCDate(day.getUTCDate() + ((3 - day.getUTCDay() + 7) % 7) + 1);
+  return day;
+}
+
 /** The market asked for in the address, on any day: `?market=on`, or `?market=off` for none. Undefined leaves it to the date. */
 export function marketPreview(search: string): boolean | undefined {
   const asked = new URLSearchParams(search).get('market');
