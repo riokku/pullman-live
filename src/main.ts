@@ -157,11 +157,11 @@ import { LentilFest } from './lentilFestPicture';
 import { graduationNoon, STEPS, TOSS } from './graduation';
 import { Graduation } from './graduationPicture';
 import { WhatsOn } from './whatsOnCard';
-import { blocks, halloweenEvening, TREATS } from './halloween';
+import { ASKING_AT, blocks, halloweenEvening } from './halloween';
 import { Halloween } from './halloweenPicture';
 import { MARKET, marketAfternoon, marketOn } from './market';
 import { FarmersMarket } from './marketPicture';
-import { STADIUM, TAILGATE_WITHIN } from './gameDay';
+import { gameAfternoon, homeGameOn, STADIUM, TAILGATE_WITHIN } from './gameDay';
 import { HolidayDecorations, holidayPreview } from './holidays';
 import { connectedPads, PadReader } from './drive/gamepad';
 import type { FightMode } from './invasion/fightMode';
@@ -998,6 +998,16 @@ async function start(): Promise<void> {
   // Dragging the map during the tour stops the slow circling, so it doesn't fight you.
   controls.addEventListener('start', () => { controls.autoRotate = false; });
   document.getElementById('tour-button')!.addEventListener('click', () => tour.start());
+  // One event at a time: each sets the clock and the season, so starting one ends whichever was on.
+  const events = [
+    { event: gameDay, on: () => gameDay.on },
+    { event: market, on: () => market.on },
+    { event: fourth, on: () => fourth.on },
+    { event: lentilFest, on: () => lentilFest.on === 'festival' },
+    { event: halloween, on: () => halloween.on.night },
+  ];
+  const onlyThis = (starting: object) => { for (const { event, on } of events) if (event !== starting && on()) event.toggle(); };
+
   const gameButton = document.getElementById('game-day-button')!;
   gameDay.onChange = () => {
     gameButton.setAttribute('aria-pressed', String(gameDay.on));
@@ -1006,8 +1016,12 @@ async function start(): Promise<void> {
   gameDay.onChange();
   paintIcons(gameButton);
   gameButton.addEventListener('click', () => {
+    onlyThis(gameDay);
     gameDay.toggle();
-    if (gameDay.on) hud.onFlyTo?.(STADIUM.x, STADIUM.z, 260);
+    // On any day without a home game, a fall afternoon's.
+    timeControl.stage(gameDay.on && !homeGameOn(new Date()) ? { time: gameAfternoon(new Date()), season: 'fall', weather: 'clear' } : null);
+    // (From above the end zone, along the field, with the band in front.)
+    if (gameDay.on) follower.flyTo(STADIUM.x - 15, terrain.heightAt(STADIUM.x - 15, STADIUM.z) + 2, STADIUM.z, 180, new THREE.Vector3(0.86, 0.51, 0));
   });
 
   const marketButton = document.getElementById('market-button')!;
@@ -1015,14 +1029,12 @@ async function start(): Promise<void> {
   market.onChange();
   paintIcons(marketButton);
   marketButton.addEventListener('click', () => {
-    // (One day at a time: most of these set the clock.)
-    if (fourth.on) fourth.toggle();
-    if (lentilFest.on === 'festival') lentilFest.toggle();
-    if (halloween.on.night) halloween.toggle();
+    onlyThis(market);
     market.toggle();
     // On any other day, a warm Wednesday afternoon rather than whatever it's like now.
     timeControl.stage(market.on && !marketOn(new Date()) ? { time: marketAfternoon(new Date()), season: 'summer', weather: 'clear' } : null);
-    if (market.on) hud.onFlyTo?.(MARKET.x, MARKET.z, 70);
+    // (From the way in, looking up between the stalls.)
+    if (market.on) follower.flyTo(MARKET.x, terrain.heightAt(MARKET.x, MARKET.z) + 2, MARKET.z, 44, new THREE.Vector3(-0.91, 0.41, 0));
   });
 
   const fourthButton = document.getElementById('fourth-button')!;
@@ -1030,15 +1042,13 @@ async function start(): Promise<void> {
   fourth.onChange();
   paintIcons(fourthButton);
   fourthButton.addEventListener('click', () => {
-    if (market.on) market.toggle();
-    if (lentilFest.on === 'festival') lentilFest.toggle();
-    if (halloween.on.night) halloween.toggle();
+    onlyThis(fourth);
     fourth.toggle();
     // A clear summer night to see the fireworks by, and back to what it was afterwards.
     timeControl.stage(fourth.on ? { time: fourthEvening(new Date()), season: 'summer', weather: 'clear' } : null);
     // (From up the hill, looking low over the picnic, so the fireworks are in the view.)
-    const x = (LAWN.x0 + LAWN.x1) / 2, z = LAWN.z0;
-    if (fourth.on) follower.flyTo(x, terrain.heightAt(x, z), z, 330, new THREE.Vector3(-0.08, 0.3, 1));
+    const x = (LAWN.x0 + LAWN.x1) / 2, z = (LAWN.z0 + LAWN.z1) / 2;
+    if (fourth.on) follower.flyTo(x, terrain.heightAt(x, z) + 2, z, 190, new THREE.Vector3(-0.2, 0.23, 0.95));
   });
 
   const lentilButton = document.getElementById('lentil-button')!;
@@ -1046,13 +1056,13 @@ async function start(): Promise<void> {
   lentilFest.onChange();
   paintIcons(lentilButton);
   lentilButton.addEventListener('click', () => {
-    if (market.on) market.toggle();
-    if (fourth.on) fourth.toggle();
-    if (halloween.on.night) halloween.toggle();
+    onlyThis(lentilFest);
     lentilFest.toggle();
     const on = lentilFest.on === 'festival';
     timeControl.stage(on ? { time: festivalAfternoon(new Date()), season: 'summer', weather: 'clear' } : null);
-    if (on) hud.onFlyTo?.((BANDSTAND.x + VAT.x) / 2, (BANDSTAND.z + VAT.z) / 2, 75);
+    // (From behind the bandstand, over the picnics to the vat: the trees are in the way from most other sides.)
+    const x = (BANDSTAND.x + VAT.x) / 2, z = (BANDSTAND.z + VAT.z) / 2;
+    if (on) follower.flyTo(x, terrain.heightAt(x, z) + 2, z, 58, new THREE.Vector3(0.91, 0.41, 0));
   });
 
   const halloweenButton = document.getElementById('halloween-button')!;
@@ -1060,12 +1070,11 @@ async function start(): Promise<void> {
   halloween.onChange();
   paintIcons(halloweenButton);
   halloweenButton.addEventListener('click', () => {
-    if (market.on) market.toggle();
-    if (fourth.on) fourth.toggle();
-    if (lentilFest.on === 'festival') lentilFest.toggle();
+    onlyThis(halloween);
     halloween.toggle();
     timeControl.stage(halloween.on.night ? { time: halloweenEvening(new Date()), season: 'fall', weather: 'clear' } : null);
-    if (halloween.on.night) hud.onFlyTo?.(TREATS.x, TREATS.z, 75);
+    // (At a door with children asking at it, on phones and computers alike.)
+    if (halloween.on.night) follower.flyTo(ASKING_AT.x, terrain.heightAt(ASKING_AT.x, ASKING_AT.z) + 1.3, ASKING_AT.z, 15, new THREE.Vector3(0.96, 0.28, 0));
   });
 
   const graduationButton = document.getElementById('graduation-button')!;

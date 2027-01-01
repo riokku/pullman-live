@@ -24,6 +24,13 @@ export function homeGameOn(date: Date, games: readonly HomeGame[] = HOME_GAMES):
   return Number(part('hour')) >= 8 ? games.find((game) => game.date === today) ?? null : null;
 }
 
+/** One o'clock on a Saturday in October, for showing a game on a day without one. */
+export function gameAfternoon(now: Date): Date {
+  const day = new Date(Date.UTC(now.getUTCFullYear(), 9, 8, 20));
+  day.setUTCDate(day.getUTCDate() + (6 - day.getUTCDay()));
+  return day;
+}
+
 /** A game day asked for in the address, on any date: `?gameday=on`, or `?gameday=off` for none. Undefined leaves it to the date. */
 export function gameDayPreview(search: string): boolean | undefined {
   const asked = new URLSearchParams(search).get('gameday');

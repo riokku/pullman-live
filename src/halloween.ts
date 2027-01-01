@@ -12,6 +12,8 @@ const OFF: Halloween = { decorated: false, night: false };
 
 /** The streets with trick-or-treaters: round Lark and Harrison streets, where the houses are close together. */
 export const TREATS = { x: -470, z: -640, reach: 95 } as const;
+/** A front step in the trick-or-treaters' streets that always has children at it, for the What's on list to show. */
+export const ASKING_AT = { x: -500.5, z: -573.7 } as const;
 
 /** What's up and who's out, by Pullman's clock. */
 export function halloweenOn(date: Date): Halloween {
