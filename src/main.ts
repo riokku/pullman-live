@@ -1017,7 +1017,7 @@ async function start(): Promise<void> {
     ...[...fromSurvey(treeData.trees), ...streetTrees].map(({ x, z }) => ({ x, z, r: 0.6 })),
     ...fromSurvey(bushData.bushes).map((b) => ({ x: b.x, z: b.z, r: b.radius * 0.8 })),
   ], (x, z) => driveBuildings.tallestAt(x, z) === 0 && !onPoolDeck(x, z));
-  let harvesting: Harvest | null = null, duster: CropDuster | null = null;
+  let harvesting: Harvest | null = null;
   const drive = new DriveMode(scene, camera, controls, terrain, driveRoads, driveBuildings);
   drive.drawnRoads = roads;
   drive.lightScale = lightScale.value;
@@ -1093,6 +1093,7 @@ async function start(): Promise<void> {
     return near;
   };
   drive.reactive = () => ambient;
+  let duster: CropDuster | null = null;
   /** What the weather has done to the road: snow and rain make it slippery. */
   const roadNow = () => surfaceFor(weather.look.precipitation, weather.look.intensity, seasons.snow);
   // The driving game and the live map are kept apart: the game hides the map's own marks
