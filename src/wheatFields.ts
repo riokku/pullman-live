@@ -14,7 +14,8 @@ import type { Terrain } from './terrain';
  * brown soil, with broad patches, strips where the seed drill and combine passed (following the
  * contours on the hillsides, as on the real Palouse, and straight across the flat), and brush
  * strokes of stalks close up. They take the season's colour: green in spring, gold in summer,
- * pale stubble in fall and grey-brown in winter, white under snow.
+ * pale stubble in fall, and in winter a patchwork of stubble, bare soil and the green rows of winter
+ * wheat (decision 0299). Under snow, stubble and shoots show through where the wind has thinned it.
  */
 
 /** How far above the ground the fields float (metres): under the sports fields, parking lots and trails. */
@@ -33,14 +34,21 @@ const FURROW_RISE = 0.09;
 const SLOPE_REACH = 6;
 
 /** The share of the fields lying fallow (brown soil) in each season. */
-export const FALLOW: Record<Season, number> = { spring: 0.25, summer: 0.2, fall: 0.45, winter: 0.45 };
+export const FALLOW: Record<Season, number> = { spring: 0.25, summer: 0.2, fall: 0.45, winter: 0.55 };
+
+/** In winter, tilled fields whose number in `fallowFrom` is above this have been sown, and the wheat is up; those below are still bare. */
+export const BARE_IN_WINTER = 0.14;
 
 /** The share lying fallow now, shared by the fields and the countryside (none under snow, where every field looks the same). */
 export const WHEAT_FALLOW = { value: FALLOW.summer };
+/** 1 when the winter wheat is up (snow or not), and 1 when there's snow on the fields: shared the same way. */
+export const WHEAT_SHOOTS = { value: 0 }, WHEAT_SNOW = { value: 0 };
 
 /** Follows the season: how many fields lie fallow. */
 export function setWheatSeason(season: Season, snow: boolean): void {
   WHEAT_FALLOW.value = snow ? 0 : FALLOW[season];
+  WHEAT_SHOOTS.value = season === 'winter' ? 1 : 0;
+  WHEAT_SNOW.value = snow ? 1 : 0;
 }
 
 /** Whether a mapped area is a crop field (not a farmyard or orchard). */
@@ -111,6 +119,8 @@ export function wheatFieldGeometry(map: Pick<MapData, 'areas'>, terrain: Terrain
 export function wheatShaderCode(): string {
   return `
 uniform float uWheatFallow;
+uniform float uWheatShoots;
+uniform float uWheatSnow;
 float wheatHash(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
@@ -156,11 +166,36 @@ vec3 fallowSoil(vec3 c, vec2 p, float h, vec2 way, float steep, float pixel) {
   c *= 1.0 + (wheatNoise(p * 9.0 + 1.7) - 0.5) * 0.2 * closeUp;
   return c;
 }
+// Winter wheat: short green rows in the brown soil, a drill's width apart, thicker in some places and
+// thin in others, and an even green from afar.
+vec3 wheatShoots(vec3 soil, vec2 p, float rows, float seed, float pixel) {
+  float aa = fwidth(rows);
+  float row = smoothstep(0.34, 0.16, abs(fract(rows) - 0.5));
+  // Each row is a line of tufts, not a ribbon.
+  float tuft = smoothstep(0.25, 0.6, wheatNoise(p * 4.5 + 3.0));
+  row *= mix(0.72, tuft, 1.0 - smoothstep(0.1, 0.4, pixel));
+  float grown = wheatNoise(p * 0.018 + seed) * 0.6 + wheatNoise(p * 0.06 + 4.4) * 0.4;
+  float cover = mix(row, 0.5, max(smoothstep(0.2, 0.5, aa), smoothstep(0.3, 0.7, pixel))) * mix(0.62, 1.2, smoothstep(0.25, 0.7, grown));
+  vec3 green = mix(vec3(0.36, 0.54, 0.15), vec3(0.5, 0.66, 0.22), wheatNoise(p * 0.5 + 21.0));
+  return mix(soil, green * mix(0.92, 1.1, wheatHash(vec2(seed, 5.5))), min(cover, 1.0) * 0.92);
+}
+// Snow on a field: the wind leaves it thin on the crowns, where rows of stubble or green shoots show through.
+vec3 fieldSnow(vec3 snow, vec2 p, float rows, float sown, float pixel) {
+  float thin = wheatNoise(p * 0.013 + 3.0) * 0.55 + wheatNoise(p * 0.05 + 9.0) * 0.3 + wheatNoise(p * 0.21) * 0.15;
+  thin = smoothstep(0.46, 0.68, thin);
+  float aa = fwidth(rows);
+  float row = smoothstep(0.3, 0.14, abs(fract(rows) - 0.5)) * mix(0.6, smoothstep(0.3, 0.62, wheatNoise(p * 3.7)), 1.0 - smoothstep(0.1, 0.4, pixel));
+  float showing = mix(row, 0.16, max(smoothstep(0.15, 0.4, aa), smoothstep(0.3, 0.7, pixel))) * thin;
+  return mix(min(snow * vec3(1.1, 1.11, 1.13), vec3(0.97, 0.98, 1.0)), mix(vec3(0.72, 0.58, 0.36), vec3(0.4, 0.46, 0.22), sown), showing * 0.75);
+}
 vec3 wheatPaint(vec3 c, vec2 p, float h, float seed, vec2 way, float steep) {
   float pixel = length(fwidth(p));
   float lum = dot(c, vec3(0.299, 0.587, 0.114));
   // Some fields lie fallow: bare brown soil, as bright as the season (painted in fallowSoil, below).
-  float fallow = step(wheatHash(vec2(seed, 3.1)), uWheatFallow);
+  float turn = wheatHash(vec2(seed, 3.1));
+  // (None under snow: a field whose number is exactly 0 stayed brown on a white hill.)
+  float fallow = step(turn, uWheatFallow) * (1.0 - uWheatSnow);
+  float sown = step(${BARE_IN_WINTER.toFixed(2)}, turn) * step(turn, ${FALLOW.winter.toFixed(2)}) * uWheatShoots;
   c = mix(c, vec3(0.6, 0.47, 0.33) * (lum / 0.72), fallow);
   // Each field a little riper or greener than the next.
   c *= mix(vec3(0.94, 0.97, 0.98), vec3(1.06, 1.02, 0.94), wheatHash(vec2(seed, 9.7)));
@@ -181,7 +216,11 @@ vec3 wheatPaint(vec3 c, vec2 p, float h, float seed, vec2 way, float steep) {
   c *= 1.0 + (stroke - 0.5) * 0.22 * near;
   float closeUp = 1.0 - smoothstep(0.03, 0.15, pixel);
   c *= 1.0 + (wheatNoise(q * 5.0 + 1.3) - 0.5) * 0.24 * closeUp;
-  return mix(c, soil, fallow);
+  // Rows of shoots or stubble, along the furrows.
+  float rows = mix(dot(p, way) / ${FURROW_WIDTH.toFixed(1)}, h / ${FURROW_RISE.toFixed(2)}, smoothstep(0.015, 0.05, steep)) + (wheatNoise(p * 0.04 + 4.0) - 0.5) * 1.5;
+  vec3 shoots = wheatShoots(soil, p, rows, seed, pixel);
+  vec3 snowy = fieldSnow(c, p, rows, sown, pixel);
+  return mix(mix(c, mix(soil, shoots, sown), fallow), snowy, uWheatSnow);
 }
 `;
 }
@@ -190,6 +229,8 @@ vec3 wheatPaint(vec3 c, vec2 p, float h, float seed, vec2 way, float steep) {
 export function paintWheat(material: THREE.Material, where: 'fields' | 'countryside'): void {
   patchShader(material, `wheat-${where}`, (shader) => {
     shader.uniforms.uWheatFallow = WHEAT_FALLOW;
+    shader.uniforms.uWheatShoots = WHEAT_SHOOTS;
+    shader.uniforms.uWheatSnow = WHEAT_SNOW;
     const fields = where === 'fields';
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vWheatWorld;\n${fields ? 'attribute vec4 wheatField;\nvarying vec4 vWheatField;' : 'varying float vWheatSteep;'}`)

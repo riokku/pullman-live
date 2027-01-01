@@ -94,11 +94,13 @@ import { artCircles, artSpots, buildPublicArt } from './publicArt';
 import { buildPicnicTablesAndFirePits, firePitsOf, picnicCircles, tableSpots } from './picnicTablesAndFirePits';
 import { buildHydrantsAndPostBoxes, clearOfStreetThings, HYDRANT_RADIUS, hydrantSpots, POST_BOX_RADIUS, postBoxSpots } from './hydrantsAndPostBoxes';
 import { TimeControl } from './timeControl';
+import { frostOn } from './frost';
 import { Seasons, seasonFor } from './seasons';
 import { DORMANT, FLOWERS, paintGrass } from './paintedGrass';
 import { GrassTufts } from './grassTufts';
 import { wildGround } from './wildGround';
 import { NO_SHAPE, WildFlowers, wildFlowerSpots } from './wildFlowers';
+import { StrawClumps, strawClumpSpots } from './strawClumps';
 import { PavedGround } from './pavedGround';
 import { hollowness, paintHills } from './paintedHills';
 import { SunShadows } from './sunShadows';
@@ -400,11 +402,18 @@ async function start(): Promise<void> {
   terrainMesh.geometry.setAttribute('aHollow', new THREE.BufferAttribute(
     hollowness(Array.from({ length: terrainHeights.count }, (_, i) => terrainHeights.getY(i)), terrain.cols, terrain.rows), 1));
   paintHills(terrainMesh.material as THREE.MeshLambertMaterial);
+  // Frost over the grass, the countryside and the roofs when it's freezing (the grass tufts share the ground's).
+  frostOn(terrainMesh.material as THREE.Material, 0.6);
+  frostOn(countryside.material as THREE.Material, 0.4);
   seasons.watch((season, snow) => setGrassFlowers(snow ? 0 : FLOWERS[season], DORMANT[season], season));
   const wildFlowers = new WildFlowers(wildFlowerSpots(wild, groundAt, QUALITY.parkPlants));
   // (Planted before the blocks are measured round them.)
   seasons.watch((season, snow) => wildFlowers.setSeason(season, snow));
   for (const { mesh, spots } of wildFlowers.kinds) townTiles.add(mesh, spots, () => NO_SHAPE);
+  // In winter, the dried bunchgrass still standing there, above the snow.
+  const straw = new StrawClumps(strawClumpSpots(wild, groundAt, QUALITY.parkPlants));
+  townTiles.add(straw.mesh, straw.spots, () => NO_SHAPE, QUALITY.smallThings);
+  seasons.watch((season, snow) => straw.setSeason(season, snow));
   // The trees' Blender models in place of the simple shapes, once they've downloaded.
   const treesShaped = treesComing.then((models) => {
     reshapeTrees(forest, models, QUALITY.foliage);
@@ -517,6 +526,7 @@ async function start(): Promise<void> {
     ...buildings.frontDoors.map((d) => ({ x: d.x + d.nx, z: d.z + d.nz, ...DOOR_POOL })),
   ], terrain, QUALITY.lampMap, groundAt), terrain);
   dayNight.addWindows(buildings.mesh.material as THREE.MeshLambertMaterial);
+  frostOn(buildings.mesh.material as THREE.Material, 0.48, true);
   // Pullman's real weather: grey skies, fog, and rain or snow falling where you're looking.
   const weather = new WeatherEffects(dayNight, isTouchDevice ? 3500 : 9000);
   scene.add(weather.points);
@@ -592,6 +602,7 @@ async function start(): Promise<void> {
     async () => {
       // The wheat fields, with their strips following the hillsides.
       const wheat = wheatFieldMesh(unpack(await ahead.get('wheat')), (watcher) => seasons.watch(watcher));
+      frostOn(wheat.material as THREE.Material, 0.4);
       wheat.receiveShadow = QUALITY.sunShadows;
       scene.add(wheat);
       groundBlocks.add(wheat);
