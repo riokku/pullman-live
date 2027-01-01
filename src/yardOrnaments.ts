@@ -101,7 +101,7 @@ function pick<T>(list: readonly T[], r: number): T {
   return list[Math.min(list.length - 1, Math.floor(r * list.length))];
 }
 
-/** Things are drawn within this distance of the camera (m), picked again each time it has moved this far, up to this many of a kind. */
+/** Things are drawn within this distance of the camera (m, less on phones), picked again each time it has moved this far, up to this many of a kind. */
 const WITHIN = 260, MOVED = 25, MOST = 260;
 /** A car this close (m, past the thing's own room) sends it flying. */
 const CAR = 0.7, GRAVITY = 18;
@@ -118,7 +118,7 @@ export class YardOrnaments {
   private when: Season | 'snow' = 'summer';
   private readonly from = new THREE.Vector3(Infinity, Infinity, Infinity);
 
-  constructor(private readonly groundAt: (x: number, z: number) => number, shadows: boolean) {
+  constructor(private readonly groundAt: (x: number, z: number) => number, shadows: boolean, private readonly within = WITHIN) {
     this.group.name = 'yard-ornaments';
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     paintedFinish(material);
@@ -173,8 +173,8 @@ export class YardOrnaments {
     for (const list of this.near.values()) list.length = 0;
     const up = camera.y;
     for (const t of this.things) {
-      if (Math.abs(t.x - camera.x) > WITHIN || Math.abs(t.z - camera.z) > WITHIN || !YARD_THINGS[t.kind].out.includes(this.when)) continue;
-      if (Math.hypot(t.x - camera.x, t.matrix.elements[13] - up, t.z - camera.z) > WITHIN) continue;
+      if (Math.abs(t.x - camera.x) > this.within || Math.abs(t.z - camera.z) > this.within || !YARD_THINGS[t.kind].out.includes(this.when)) continue;
+      if (Math.hypot(t.x - camera.x, t.matrix.elements[13] - up, t.z - camera.z) > this.within) continue;
       const list = this.near.get(t.kind)!;
       if (list.length < MOST) list.push(t);
     }

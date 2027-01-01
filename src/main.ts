@@ -1026,7 +1026,7 @@ async function start(): Promise<void> {
   ));
   // The map shows the same fences, mailboxes and bins, when everything they have to stand clear of is in place.
   let frontYards: YardThings[] = [];
-  const ornaments = new YardOrnaments(groundAt, QUALITY.sunShadows);
+  const ornaments = new YardOrnaments(groundAt, QUALITY.sunShadows, Math.min(260, QUALITY.smallThings));
   scene.add(ornaments.group);
   seasons.watch((season, snow) => ornaments.setSeason(season, snow));
   const furnishFrontYards = () => {

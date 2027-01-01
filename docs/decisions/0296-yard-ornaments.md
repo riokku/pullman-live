@@ -11,7 +11,7 @@ Nearly every house gets a thing or two out front (a gnome, flamingos, a birdbath
 - They change with the seasons: where something's put away, fall brings pumpkins, scarecrows and leaf piles, and snow brings snowmen and sleds (`src/yardOrnaments.ts`).
 - Each needs clear ground all round it: nothing stands on a walk, driveway or street, or against a tree, bush or fence, and the way to the front door stays clear.
 - They're drawn about a third bigger than life, like the driving game's mailboxes, so you can spot them from above.
-- Only those within 260 m of the camera are drawn.
+- Only those within 260 m of the camera (110 m on phones) are drawn.
 - In the driving game they go flying when you hit them, and are back up when you stop. They're hidden in the invasion game.
 
 The shapes are built in code like the other street things (`src/yardShapes.ts`), not modelled in Blender: they're small, and seen by the dozen.
