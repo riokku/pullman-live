@@ -2,13 +2,20 @@ import * as THREE from 'three';
 import { DETAIL_TIME } from './details';
 import { merged, painted } from './drive/scenery';
 import { fanSeats, gameDayPreview, homeGameOn, type HomeGame, STADIUM, tailgateSpots } from './gameDay';
+import { FIELD } from './fieldPlay';
+import { FieldLife } from './fieldPicture';
+import { CREAM, CRIMSON, GRAY, takes } from './gameDayKit';
 import type { ParkingSpace } from './parkedCars';
 import { seededRandom } from './random';
 import { patchShader } from './shaderPatch';
-import { CREAM, CRIMSON, GRAY, Tailgates } from './tailgatePicture';
+import { Tailgates } from './tailgatePicture';
 import { paintByInstance } from './trafficCars';
 
 const OTHERS = ['#2f5d8a', '#2f2a2a', '#d9a441', '#4f7a4a'];
+/** The game's only played while the view's within this far of the stadium (metres). */
+const FIELD_SEEN_WITHIN = 700;
+/** How much the crowd has to shout about, 0 to 1. */
+const JOY = { value: 0 };
 /** The flags along the top of the north stand: their row, and where it starts and ends (metres). */
 const RIM = { z: -166.6, from: 1224, to: 1330, every: 9.5, high: 5 };
 const HOW_MANY = { fans: 9000, tailgates: 60 }, ON_PHONES = { fans: 3200, tailgates: 26 };
@@ -34,6 +41,7 @@ export class GameDay {
   private town: THREE.Mesh | null = null;
   private lots: Lots | null = null;
   private tailgates: Tailgates | null = null;
+  private onField: FieldLife | null = null;
   private seated = false;
   private pitched = false;
   private checkedAt = -Infinity;
@@ -61,7 +69,10 @@ export class GameDay {
 
   /** Call each frame with the map's time: it comes on by itself on the day of a home game. `view` is where people are looking. */
   update(date: Date, dt: number, view: { x: number; z: number }): void {
-    if (this.on && this.group.visible) this.tailgates?.update(dt, view.x, view.z);
+    if (this.on && this.group.visible) {
+      this.tailgates?.update(dt, view.x, view.z);
+      if (this.onField && Math.hypot(view.x - STADIUM.x, view.z - STADIUM.z) < FIELD_SEEN_WITHIN) { this.onField.update(dt); JOY.value = this.onField.joy; }
+    }
     const now = performance.now();
     if (now - this.checkedAt < 5000) return;
     this.checkedAt = now;
@@ -85,6 +96,8 @@ export class GameDay {
     ray.firstHitOnly = true;
     ray.ray.direction.set(0, -1, 0);
     const top = (x: number, z: number) => { ray.ray.origin.set(x, field + 120, z); return ray.intersectObject(town, false)[0]?.point.y ?? null; };
+    this.onField = new FieldLife(top(FIELD.x, FIELD.z) ?? field, this.phone);
+    this.things.add(this.onField.group);
     const seats = fanSeats(top, field, random, this.phone ? ON_PHONES.fans : HOW_MANY.fans);
     const shape = fanShape(), fans = new THREE.InstancedMesh(shape, fanPaint(), Math.max(1, seats.length)), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
     const cheer = new Float32Array(seats.length * 2);
@@ -130,27 +143,22 @@ export class GameDay {
   }
 }
 
-/** Marks which corners take their instance's colour. */
-function takes(shape: THREE.BufferGeometry, paint: boolean): THREE.BufferGeometry {
-  return shape.setAttribute('paint', new THREE.BufferAttribute(new Float32Array(shape.getAttribute('position').count).fill(paint ? 1 : 0), 1));
-}
-
 /** Someone in the stands, seen from afar: a shirt, legs, and a head in a cap of the same colour. */
 function fanShape(): THREE.BufferGeometry {
   const legs = new THREE.BoxGeometry(0.36, 0.5, 0.26).translate(0, 0.25, 0), body = new THREE.CylinderGeometry(0.17, 0.25, 0.62, 5, 1, true).translate(0, 0.8, 0), head = new THREE.CylinderGeometry(0.13, 0.11, 0.2, 6, 1, true).translate(0, 1.2, 0), cap = new THREE.ConeGeometry(0.155, 0.13, 6).translate(0, 1.36, 0);
   return merged([takes(painted(legs, '#3b4658'), false), takes(painted(body, '#ffffff'), true), takes(painted(head, '#c98f6b'), false), takes(painted(cap, '#e8e8e8'), true)]);
 }
 
-/** They jiggle about, and every so often the wave comes round. */
+/** They jiggle about, every so often the wave comes round, and they leap about when the Cougars do well. */
 function fanPaint(): THREE.Material {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   paintByInstance(material);
   patchShader(material, 'cheering', (shader) => {
-    shader.uniforms.uTime = DETAIL_TIME;
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 cheer;\nuniform float uTime;')
+    Object.assign(shader.uniforms, { uTime: DETAIL_TIME, uJoy: JOY });
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 cheer;\nuniform float uTime, uJoy;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 float wave = pow(max(0.0, cos(cheer.x - uTime * 0.75)), 40.0);
-transformed.y += position.y * wave * 0.4 + wave * 0.35 + 0.05 * abs(sin(uTime * (3.0 + 2.0 * cheer.y) + cheer.y * 40.0));`);
+transformed.y += position.y * wave * 0.4 + wave * 0.35 + (0.05 + 0.3 * uJoy) * abs(sin(uTime * (3.0 + 2.0 * cheer.y) + cheer.y * 40.0));`);
   });
   return material;
 }
