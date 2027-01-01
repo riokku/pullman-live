@@ -4,6 +4,8 @@ import type { Terrain } from '../terrain';
 import { bump, DRIFT_SPEED, easeSteer, glide, mph, scrubbing, stepCar, type CarInput, type CarState, MOST_SPIN, slideAt, spinFromKnock } from './car';
 import { grounded, stepAir, type Air } from './air';
 import type { Pull } from './loadStack';
+import { FAST, Plough } from './plough';
+import { BLADE_AHEAD, BLADE_WIDE, PloughPicture } from './ploughPicture';
 import { SkidMarks } from './skidMarks';
 import { Puffs } from './puffs';
 import { blinkLit, Headlights, nextSignal, NO_SIGNAL, standInLamps, type LampSpots, type TurnSignal } from './headlights';
@@ -362,6 +364,7 @@ export class DriveMode {
   private readonly onCar = new THREE.Vector3();
   /** Puffs owed but not yet made (they come a whole one at a time). */
   private puffsDue = 0;
+  private snowDue = 0;
   /** The camera's usual view angle, put back when driving stops. */
   private usualFov = 45;
   /** Where the back wheels were last frame, while leaving tyre marks. */
@@ -482,6 +485,11 @@ export class DriveMode {
   /** The driver behind the tractor who's grumbling, and what they said. */
   private grumbler: { car: WaitingCar; line: string } | null = null;
   private errandMarks: BusStopMarks | null = null;
+  /** The snow day's blade and cleared street, made the first time it's played. */
+  private plough: PloughPicture | null = null;
+  private madeSnowy = false;
+  /** Called when an errand wants a snowy morning, and when it's done with it. */
+  onSnowyMorning: ((on: boolean) => void) | null = null;
   /** The errand picked in the menu, and what's been built for each one so far. */
   private errandPicked: Errand = ERRANDS[0];
   private readonly errandSets = new Map<Errand, { load: TruckLoad | null; queue: QueueCars | null; marks: BusStopMarks }>();
@@ -677,6 +685,7 @@ export class DriveMode {
     if (this.gates) this.scene.remove(this.gates.group);
     if (this.stopMarks) this.scene.remove(this.stopMarks.group);
     this.packUpErrand();
+    this.makeSnowy(false);
     this.pages.close();
     this.pages.hush();
     this.skids.clear();
@@ -799,6 +808,7 @@ export class DriveMode {
   private startErrand(): void {
     this.packUpErrand();
     const errand = this.errandPicked, way = this.game === 'errands' ? this.wayFor(errand) : null;
+    this.makeSnowy(!!way && !!errand.snowy);
     if (!way) {
       this.errand = this.bestErrand = null;
       return;
@@ -824,6 +834,11 @@ export class DriveMode {
     if (this.queueCars) this.scene.add(this.queueCars.group);
     this.errandMarks.show({ ...run.end, waitX: errand.crowd.x, waitZ: errand.crowd.z }, WAITERS);
     this.load?.reset();
+    if (run.care instanceof Plough) {
+      this.plough ??= new PloughPicture((x, z) => this.groundAt(x, z));
+      this.plough.reset();
+      this.scene.add(this.plough.group);
+    }
     this.putCarAt(run.start);
   }
 
@@ -831,6 +846,14 @@ export class DriveMode {
   private packUpErrand(): void {
     for (const part of [this.load, this.queueCars, this.errandMarks]) if (part) this.scene.remove(part.group);
     this.load = this.queueCars = this.errandMarks = null;
+    if (this.plough) this.scene.remove(this.plough.group);
+  }
+
+  /** Makes it a snowy morning for the errand that wants one, or puts the real day back. */
+  private makeSnowy(on: boolean): void {
+    if (on === this.madeSnowy) return;
+    this.madeSnowy = on;
+    this.onSnowyMorning?.(on);
   }
 
   private wayFor(errand: Errand): ShapeLine | null {
@@ -1342,10 +1365,29 @@ export class DriveMode {
     if (event) this.errandEvent(run, event);
     if (run.care instanceof LoadStack) this.load?.update(dt, this.mesh, run.care, (x, z) => this.groundAt(x, z));
     if (run.care instanceof Queue) this.runQueue(dt, run.care);
+    if (run.care instanceof Plough) this.runPlough(dt, run.care, run.started && !run.finished);
     if (run.care instanceof SchoolBell && run.started && !run.finished) this.passengerSays(run.care.remark());
     const lead = run.lead;
     this.markers.point(this.mesh.position, this.camera.position, lead ? { name: 'way', ...lead } : null, this.clock);
     setIconText(this.job, this.errandWords(run));
+  }
+
+  /** The blade on the truck, the street cleared behind it, and snow rolling off its right end: much more of it when you're going too fast. */
+  private runPlough(dt: number, plough: Plough, under: boolean): void {
+    const { heading, speed } = this.car;
+    const working = under && plough.working && !this.air.flying;
+    this.plough!.update(dt, this.mesh, heading, working);
+    if (!under || speed < 1 || this.air.flying) return;
+    const flying = speed > FAST, fx = Math.sin(heading), fz = Math.cos(heading);
+    this.snowDue = Math.min(3, this.snowDue + dt * (flying ? 34 : 14) * Math.min(1, speed / 8));
+    for (; this.snowDue >= 1; this.snowDue--) {
+      const out = (Math.random() * 0.5 + 0.5) * BLADE_WIDE * 0.55, up = flying ? 3.2 : 1.1;
+      this.spray.add({
+        x: this.mesh.position.x + fx * BLADE_AHEAD - fz * out, y: this.mesh.position.y + 0.45, z: this.mesh.position.z + fz * BLADE_AHEAD + fx * out,
+        vx: fx * speed * 0.7 - fz * (flying ? 6 : 2.6), vy: up * (0.6 + 0.8 * Math.random()), vz: fz * speed * 0.7 + fx * (flying ? 6 : 2.6),
+        size: flying ? 1.9 : 0.95, life: flying ? 1.1 : 0.6, colour: '#f4f7fd',
+      });
+    }
   }
 
   /** The cars behind the tractor, and a wave from whoever you let by. */
