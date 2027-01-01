@@ -159,7 +159,7 @@ import { Graduation } from './graduationPicture';
 import { WhatsOn } from './whatsOnCard';
 import { blocks, halloweenEvening, TREATS } from './halloween';
 import { Halloween } from './halloweenPicture';
-import { MARKET } from './market';
+import { MARKET, marketAfternoon, marketOn } from './market';
 import { FarmersMarket } from './marketPicture';
 import { STADIUM, TAILGATE_WITHIN } from './gameDay';
 import { HolidayDecorations, holidayPreview } from './holidays';
@@ -1015,7 +1015,13 @@ async function start(): Promise<void> {
   market.onChange();
   paintIcons(marketButton);
   marketButton.addEventListener('click', () => {
+    // (One day at a time: most of these set the clock.)
+    if (fourth.on) fourth.toggle();
+    if (lentilFest.on === 'festival') lentilFest.toggle();
+    if (halloween.on.night) halloween.toggle();
     market.toggle();
+    // On any other day, a warm Wednesday afternoon rather than whatever it's like now.
+    timeControl.stage(market.on && !marketOn(new Date()) ? { time: marketAfternoon(new Date()), season: 'summer', weather: 'clear' } : null);
     if (market.on) hud.onFlyTo?.(MARKET.x, MARKET.z, 70);
   });
 
@@ -1024,7 +1030,7 @@ async function start(): Promise<void> {
   fourth.onChange();
   paintIcons(fourthButton);
   fourthButton.addEventListener('click', () => {
-    // (One day at a time: they each set the clock.)
+    if (market.on) market.toggle();
     if (lentilFest.on === 'festival') lentilFest.toggle();
     if (halloween.on.night) halloween.toggle();
     fourth.toggle();
@@ -1040,6 +1046,7 @@ async function start(): Promise<void> {
   lentilFest.onChange();
   paintIcons(lentilButton);
   lentilButton.addEventListener('click', () => {
+    if (market.on) market.toggle();
     if (fourth.on) fourth.toggle();
     if (halloween.on.night) halloween.toggle();
     lentilFest.toggle();
@@ -1053,6 +1060,7 @@ async function start(): Promise<void> {
   halloween.onChange();
   paintIcons(halloweenButton);
   halloweenButton.addEventListener('click', () => {
+    if (market.on) market.toggle();
     if (fourth.on) fourth.toggle();
     if (lentilFest.on === 'festival') lentilFest.toggle();
     halloween.toggle();
