@@ -30,7 +30,7 @@ const CURB_SINK = { front: 0.02, back: 0.05 };
 /** Where the street runs above the land beside it, the curb's back is a low wall: one at least this tall gets its ends closed (metres). */
 const CLOSE_ENDS_FROM = 0.3;
 /** How high above the land each kind of street's strip floats (as `roads.ts` draws them). */
-const ROAD_LIFT: Record<MapRoad['k'], number> = { path: 0, service: 0.25, minor: 0.29, major: 0.33 };
+export const ROAD_LIFT: Record<MapRoad['k'], number> = { path: 0, service: 0.25, minor: 0.29, major: 0.33 };
 /** Round a dead-end street's bulb, the curb bends every this many metres. */
 const BULB_CURB_STEP = 1;
 /** Along a street, a curb is checked for streets crossing it this often (metres): less than the narrowest is wide. */

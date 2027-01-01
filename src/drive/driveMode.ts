@@ -234,6 +234,11 @@ const KEPT_AFTER_SNOWMAN = 0.93;
 const SNOW = '#f4f7fb';
 /** What the hint line says once you drive with a controller. */
 /** The games to play: taking fares against the clock, errands, free drive, a timed run round a loop, or driving a bus on its route. */
+/** Other trees' leaves in a heap. */
+const LEAF_MIX = ['#d9712c', '#e8c547', '#b8873a'];
+/** See `fallenLeaves.ts`. */
+interface LeafHeaps { at(x: number, z: number, half: number): number[]; burst(i: number): { x: number; y: number; z: number; colour: string }; putBack(): void }
+
 type Game = 'fares' | 'errands' | 'free' | 'trial' | 'bus';
 const GAMES: Game[] = ['fares', 'errands', 'free', 'trial', 'bus'];
 /** Each game's button, shown while you're playing one of the others. */
@@ -285,6 +290,8 @@ export class DriveMode {
   traffic?: (x: number, z: number, within: number) => VehicleCircle[];
   /** The holiday decorations, while they're up: snowmen to smash and a big tree to bump off (see `holidays.ts`). */
   festive?: () => FestiveThings | null;
+  /** Fall's heaps of leaves along the streets, to drive through. */
+  leafHeaps: LeafHeaps | null = null;
   /** Downtown's bolted-down lamp posts, benches, bike racks and bins, to bump off (see `streetFurniture.ts`). */
   furniture?: FurnitureIndex;
   /** The made-up traffic, if there is any yet: it reacts to you, gets shoved and honks. */
@@ -703,6 +710,7 @@ export class DriveMode {
       this.scenery.putEverythingBack();
     }
     this.festive?.()?.putBack();
+    this.leafHeaps?.putBack();
     this.sound.stop();
     this.panel.hidden = this.pad.hidden = this.dial.el.hidden = true;
     document.body.classList.remove('driving');
@@ -1612,6 +1620,7 @@ export class DriveMode {
     // Flying high enough, the car sails over low things.
     const low = !this.air.flying || this.air.y - this.groundAt(car.x, car.z) < CLEARS;
     if (low) car = this.smashSnowmen(this.smashThrough(car));
+    if (low) this.scatterLeaves(car);
     const bigTree = this.festive?.()?.tree ?? null;
     let hitBigTree = false;
     const traffic = [...this.traffic?.(car.x, car.z, 30) ?? [], ...this.queueCars?.near(car.x, car.z, 30) ?? []];
@@ -1745,6 +1754,27 @@ export class DriveMode {
       }
     }
     return car;
+  }
+
+  /** Heaps of leaves burst up round the car; it doesn't slow at all. */
+  private scatterLeaves(car: CarState): void {
+    if (!this.leafHeaps || Math.abs(car.speed) < 2) return;
+    const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
+    for (const along of this.bodyCircles()) {
+      for (const i of this.leafHeaps.at(car.x + fx * along, car.z + fz * along, this.carInfo.bodyRadius)) {
+        const at = this.leafHeaps.burst(i);
+        for (let n = 0; n < 38; n++) {
+          const side = (Math.random() - 0.5) * 7, on = car.speed * (0.1 + 0.7 * Math.random());
+          this.debris.add({
+            x: at.x + (Math.random() - 0.5), y: at.y + 0.2 + Math.random() * 0.5, z: at.z + (Math.random() - 0.5),
+            vx: fx * on + fz * side, vy: 4 + Math.random() * 5, vz: fz * on - fx * side,
+            size: 0.17 + Math.random() * 0.15, life: 1.6 + Math.random(), colour: n % 3 ? at.colour : LEAF_MIX[n % LEAF_MIX.length],
+          });
+        }
+        this.sound.smash('leaves');
+        this.tally.smash();
+      }
+    }
   }
 
   /** Lumps of snow flung forward and up, and a puff of powder where the snowman stood. */
