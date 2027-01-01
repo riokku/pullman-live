@@ -1,4 +1,4 @@
-# Parts the big plain buildings share (decision 0313), on top of slope_kit.py: long rows of windows,
+# Parts the big plain buildings share (decision 0343), on top of slope_kit.py: long rows of windows,
 # flat roofs behind a chunky cap, roof boxes, and lines on a wall.
 # Not run on its own.
 from slope_kit import *

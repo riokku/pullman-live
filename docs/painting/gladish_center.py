@@ -1,5 +1,5 @@
 # Builds the Gladish Community and Cultural Center on State Street, the old Pullman High School, for Pullman Live
-# (decision 0313). It is three buildings on the map, so this makes three models that meet: the school itself (main),
+# (decision 0343). It is three buildings on the map, so this makes three models that meet: the school itself (main),
 # the gym with its low entrance block (gym) and the north-east wing (annex).
 #
 # Edges and heights are the 2024 lidar survey's own points: parapets at 52.7 and 53.8, the front wing's crowned

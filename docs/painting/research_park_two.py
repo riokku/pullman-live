@@ -1,4 +1,4 @@
-# Builds Building Two of WSU's Research & Technology Park on NE Eastgate Boulevard for Pullman Live (decision 0313):
+# Builds Building Two of WSU's Research & Technology Park on NE Eastgate Boulevard for Pullman Live (decision 0343):
 # the three-cornered office building whose two long sides step in like saw teeth, and the solar panels on its lawn.
 #
 # The teeth, their fins, the roof's two slopes with the strip of high windows between them, the sunshades and the

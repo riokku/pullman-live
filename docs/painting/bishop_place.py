@@ -1,4 +1,4 @@
-# Builds Bishop Place Senior Living on SE Klemgard Street for Pullman Live (decision 0313).
+# Builds Bishop Place Senior Living on SE Klemgard Street for Pullman Live (decision 0343).
 #
 # A long run of gabled wings on a slope: two storeys in the east, three in the west. Every ridge, eave and wing is
 # measured from the 2024 lidar survey. The front entrance follows the home's own photos (on Seniorly and CareListings):

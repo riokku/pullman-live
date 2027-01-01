@@ -1,4 +1,4 @@
-# Builds the Palouse Discovery Science Center on NE Nelson Court for Pullman Live (decision 0313).
+# Builds the Palouse Discovery Science Center on NE Nelson Court for Pullman Live (decision 0343).
 #
 # The two halls, one low and one tall, with their walls and roofs, the gabled porch and the long lean-to along the front
 # are measured from the 2024 lidar survey. The centre's own photo (palousescience.net) gives the colours: a

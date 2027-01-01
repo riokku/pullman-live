@@ -1,4 +1,4 @@
-# Builds the Gannon-Goldsworthy Halls on WSU's south campus for Pullman Live (decision 0313).
+# Builds the Gannon-Goldsworthy Halls on WSU's south campus for Pullman Live (decision 0343).
 #
 # Two halls of 1961 joined by a lounge. Heights and edges are the 2024 lidar survey's own points: Gannon's roof at
 # 88.4 and its lift tower at 90.4, Goldsworthy's three metres lower because the hill falls, the lounge's roof folded in

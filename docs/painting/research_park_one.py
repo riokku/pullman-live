@@ -1,5 +1,5 @@
 # Builds Building One of WSU's Research & Technology Park on NE Eastgate Boulevard, home of the Business Incubator,
-# for Pullman Live (decision 0313). It is three buildings on the map, so this makes three models that meet: the long
+# for Pullman Live (decision 0343). It is three buildings on the map, so this makes three models that meet: the long
 # front building that steps down the hill (main), the block behind it (link) and the big square one at the back (hall).
 #
 # Every wall, roof and height is from the 2024 lidar survey, including the thin walls that run on past the building at
