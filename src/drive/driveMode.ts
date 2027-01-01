@@ -300,13 +300,13 @@ export class DriveMode {
   places: Spot[] = [];
   /** Other cars and buses near a spot, as circles to bump into. */
   traffic?: (x: number, z: number, within: number) => VehicleCircle[];
+  /** Where the crop duster's flying, or null while it's put away. */
+  plane: () => { x: number; y: number; z: number } | null = () => null;
+  private planeAway = Infinity;
   /** The holiday decorations, while they're up: snowmen to smash and a big tree to bump off (see `holidays.ts`). */
   festive?: () => FestiveThings | null;
   /** Fall's heaps of leaves along the streets, to drive through. */
   leafHeaps: LeafHeaps | null = null;
-  /** Where the crop duster's flying, or null while it's put away. */
-  plane: () => { x: number; y: number; z: number } | null = () => null;
-  private planeAway = Infinity;
   /** Downtown's bolted-down lamp posts, benches, bike racks and bins, to bump off (see `streetFurniture.ts`). */
   furniture?: FurnitureIndex;
   /** The made-up traffic, if there is any yet: it reacts to you, gets shoved and honks. */
