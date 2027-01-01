@@ -54,7 +54,9 @@ export class Tailgates {
     const counts: number[] = [];
     const add = (doing: Doing, x: number, z: number, face: number, toss?: Guest['toss'], side = 0, beat = this.guests.length) => {
       const fit = looks.filter((l) => (doing === 'sit' ? l.sits : true) && (GROWN.has(doing) ? !l.child : true) && (doing === 'cheer' || doing === 'dance' || l.free));
-      const look = (fit.length ? fit : looks)[Math.floor(random() * (fit.length || looks.length))];
+      // (Nobody looks just like the last few to arrive, if there's anyone else who'd do.)
+      const lately = this.guests.slice(-3).map((g) => g.look.shape), fresh = fit.filter((l) => !lately.includes(l.shape)), from = fresh.length ? fresh : fit.length ? fit : looks;
+      const look = from[Math.floor(random() * from.length)];
       const shirt = random() < 0.68 ? Math.floor(random() * 3) : random() < 0.6 ? 3 + Math.floor(random() * 2) : 5;
       const slot = counts[look.shape] ?? 0, jersey = shirt !== 3 && shirt !== 4 && !look.bib && this.guests.length % 5 < 2;
       counts[look.shape] = slot + 1;
