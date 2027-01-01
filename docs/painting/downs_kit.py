@@ -200,8 +200,8 @@ def long_face(L, half, zr, f0, bays='flat', low='wall', wide=None, letter=None, 
         p0, p1 = sorted((sg * 1.45, sg * 2.75))
         sd = Side(L(p0, WALL), L(p1, WALL))
         plain(sd, [(fl[1] - 0.1, 'wall'), (fl[1] + 0.3, 'white'), (zs, 'wall')] if band else [(zs, 'wall')])
-        if letter and letter_on == 'pier' and sg < 0:
-            text(sd, 0.65, 0.05, fl[2] + 1.35, letter, 0.75, 'letter')
+        if letter and letter_on == ('pier' if sg < 0 else 'right pier'):
+            text(sd, 0.65, 0.05, fl[2] + 1.35, letter, 0.75 if len(letter) == 1 else 0.5, 'letter')
         corner(sd, 0.07, zs)
         corner(sd, sd.L - 0.07, zs)
         # the balconies, one over another
