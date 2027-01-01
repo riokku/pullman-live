@@ -172,15 +172,15 @@ export function reelShape(): THREE.BufferGeometry {
   return part.finish(1);
 }
 
-/** A big round straw bale lying on its side, its end a spiral of straw. About 1.5 m across. */
+/** A big round straw bale lying on its side, its end a spiral of straw. About 1.9 m across. */
 export function baleShape(): THREE.BufferGeometry {
-  const part = new Part(), r = 0.78;
+  const part = new Part(), r = 0.95;
   part.add(new THREE.CylinderGeometry(r, r, 1.4, 14, 1, true).rotateZ(Math.PI / 2).translate(0, r - 0.05, 0), '#dcb45a');
   for (const x of [-0.38, 0.05, 0.45]) part.add(new THREE.CylinderGeometry(r + 0.012, r + 0.012, 0.05, 14, 1, true).rotateZ(Math.PI / 2).translate(x, r - 0.05, 0), '#b98d3c');
   for (const way of [-1, 1]) for (const [k, size, colour] of [[0, r, '#e9c877'], [1, r * 0.68, '#d2a64c'], [2, r * 0.4, '#e9c877'], [3, r * 0.16, '#c2953f']] as [number, number, string][]) {
     part.add(new THREE.CircleGeometry(size, 14).rotateY(way * Math.PI / 2).translate(way * (0.7 + k * 0.006), r - 0.05, 0), colour);
   }
-  return part.finish(1.6);
+  return part.finish(1.9);
 }
 
 export interface Bale { x: number; z: number; heading: number }
