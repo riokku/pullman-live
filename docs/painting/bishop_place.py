@@ -174,7 +174,8 @@ Wing(F(2.3, 0.5), F(2.3, 8.0), 4.1, 68.1, ('gable', 'in'), 'pale', windows=False
 Wing((467.0, 1719.4), (467.0, 1732.0), 4.9, 68.1, ('gable', 'in'), 'pale', rows=1)
 Wing((468.0, 1713.9), (468.0, 1722.0), 4.6, 64.9, ('gable', 'in'), 'pale', k=0.3, rows=1)
 Wing(F(-5.0, -7.6), F(-5.0, 6.0), 5.4, 67.2, ('gable', 'in'), 'pale', windows=False, k=0.58)
-Wing(F(-22.0, 2.5), F(13.0, 2.5), 5.6, 64.9, ('in', 'in'), 'pale', windows=False, k=0.3)
+Wing(F(-22.0, 2.5), F(0.5, 2.5), 5.6, 64.9, ('hip', 'in'), 'pale', k=0.3, rows=1)
+Wing(F(0.5, 2.5), F(10.6, 2.5), 5.6, 64.9, ('in', 'hip'), 'pale', windows=False, k=0.3, lap=3.2)      # its eaves make the porch
 # the dining room in the courtyard
 Wing((459.0, 1745.6), (466.5, 1751.0), 5.2, 64.3, ('hip', 'hip'), 'pale', k=0.3, rows=1)
 Wing((463.0, 1740.0), (463.0, 1748.0), 3.2, 63.9, ('in', 'in'), 'pale', k=0.3, rows=1)
@@ -229,10 +230,13 @@ GE = ground(*at(*F(6, -2)))
 low = front.part(0, front.L, 3.1)
 for e in (1.6, 4.2, 9.2, 11.8):
     box(low, S(e) - 0.2, S(e) + 0.2, -0.4, 0, GE - 0.5, u(63.3), 'white', skip='TB')
-porch = front.part(0, front.L, 0.35)
-solid_door(porch, S(8.0), S(6.4), GE, 2.3, mat='door', wall_mat='pale')
+porch = front.part(0, front.L, 0.44)
+box(porch, S(8.1), S(6.3), 0, 0.06, GE - 0.1, GE + 2.45, 'white', skip='KB')
+for a, b in ((7.96, 7.23), (7.17, 6.44)):
+    box(porch, S(a), S(b), 0.06, 0.12, GE + 0.04, GE + 2.3, 'door', skip='KB')
+    face(porch, S(a) + 0.16, S(b) - 0.16, GE + 1.25, GE + 2.05, 'glass', 0.13)
 pair(porch, S(4.7), 1.7, GE + 0.35, GE + 2.2)
-pair(porch, S(10.0), 1.5, GE + 0.5, GE + 2.2)
+pair(porch, S(9.5), 1.3, GE + 0.5, GE + 2.2)
 
 
 def canopy(e0, e1, d0, d1, eave, rise, hip, post, size, face_mat):
@@ -289,7 +293,7 @@ P = turned(460, 1734, 0)
 crate(P, -3.4, 2.6, -2.4, 2.6, u(68.6), u(70.1), 'flat', 'white')
 crate(P, -5.4, -1.6, -14.4, -12.0, u(66.0), u(67.6), 'white', 'kit')
 for e, d, r, h, m in ((-3.6, -23.9, 0.8, 1.2, 'leaf'), (-2.2, -24.3, 0.9, 1.3, 'deep'), (-0.6, -24.6, 0.8, 0.9, 'plum'), (0.9, -25.2, 0.8, 1.0, 'leaf'), (2.2, -24.6, 0.8, 1.2, 'deep'),
-                      (-3.0, -10.0, 0.6, 0.8, 'leaf'), (-1.4, -9.6, 0.5, 0.6, 'plum'), (0.0, -6.4, 0.7, 1.1, 'deep'), (-0.2, -3.6, 0.8, 1.2, 'leaf'),
+                      (-3.0, -8.3, 0.5, 0.7, 'leaf'), (-1.2, -8.3, 0.45, 0.6, 'plum'), (0.0, -6.4, 0.7, 1.1, 'deep'), (-0.2, -3.6, 0.8, 1.2, 'leaf'),
                       (9.4, -7.8, 0.7, 1.6, 'plum'), (9.6, -5.0, 0.8, 1.0, 'leaf'), (11.0, -3.0, 0.7, 0.9, 'deep')):
     c = at(*F(e, d))
     bush(c, r, ground(*c) - 0.05, h, m, seed=e)
