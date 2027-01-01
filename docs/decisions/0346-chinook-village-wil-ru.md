@@ -16,4 +16,4 @@
 - Chinook's eastern walks are in `src/parks/chinookVillage.ts`. Those along the rows' doors are in shade in the aerial view, so they are estimated.
 - Left out: the twenty buildings on Old Wawawai Road (no outside photo or sure name found), and Columbia Village, which is next in size.
 
-**Consequences.** 49 more models of 23 to 67 KB each. A clear photo of any estimated side would settle it, and one change to a script then corrects every building that shares it.
+**Consequences.** 49 more models of 23 to 76 KB each. A clear photo of any estimated side would settle it, and one change to a script then corrects every building that shares it.

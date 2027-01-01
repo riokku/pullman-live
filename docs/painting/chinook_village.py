@@ -1,4 +1,4 @@
-# Builds Chinook Village, WSU's apartments along Chinook Drive, for Pullman Live (decision 0346): the twelve buildings of
+# Builds Chinook Village, WSU's apartments along Chinook Drive, for Pullman Live (decision 0346): the eleven buildings of
 # flats, the rows and pairs of townhouses, and the small hall (O) and the tall one (I).
 #
 # From the 2024 lidar survey's own points: every roof's place, turn and height, the corners of the flats where the top
