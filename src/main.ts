@@ -99,6 +99,8 @@ import { Seasons, seasonFor } from './seasons';
 import { DORMANT, FLOWERS, paintGrass } from './paintedGrass';
 import { GrassTufts } from './grassTufts';
 import { wildGround } from './wildGround';
+import { duckWaters, herds } from './wildlife';
+import { Wildlife } from './wildlifePicture';
 import { NO_SHAPE, WildFlowers, wildFlowerSpots } from './wildFlowers';
 import { StrawClumps, strawClumpSpots } from './strawClumps';
 import { PavedGround } from './pavedGround';
@@ -1091,6 +1093,7 @@ async function start(): Promise<void> {
     }
     return near;
   };
+  let wildlife: Wildlife | null = null;
   drive.reactive = () => ambient;
   /** What the weather has done to the road: snow and rain make it slippery. */
   const roadNow = () => surfaceFor(weather.look.precipitation, weather.look.intensity, seasons.snow);
@@ -1122,6 +1125,7 @@ async function start(): Promise<void> {
   const setFightScene = (on: boolean) => {
     for (const layer of hiddenForFight()) if (layer) layer.visible = !on;
     showMapMarks(!on);
+    if (wildlife) wildlife.away = on;
     litterBins.visible = true;
     if (harvesting) harvesting.away = on;
     // A golden afternoon at harvest time, whatever it's like outside.
@@ -1357,6 +1361,7 @@ async function start(): Promise<void> {
     DETAIL_TIME.value += dt;
     const viewDistance = camera.position.distanceTo(controls.target);
     const hour = pullmanNow(dayNight.time).seconds / 3600;
+    wildlife?.update(dt, camera.position, hour, drive.threat);
     smoke.update(dt, viewDistance, smokingShare(seasons.season, seasons.snow, hour), weather.look);
     // The street's cleared for a fight: no traffic, passers-by or birds.
     if (!fight?.active) {
@@ -1427,6 +1432,20 @@ async function start(): Promise<void> {
   furnishFrontYards();
   lampLight.shineOn(scene);
 
+  // Ducks on the river and the ponds, and deer on the open slopes.
+  const waterSheet = water.group.getObjectByName('water') as THREE.Mesh, down = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
+  const waterAt = (x: number, z: number) => {
+    const hits: THREE.Intersection[] = [];
+    down.ray.origin.set(x, 1000, z);
+    THREE.Mesh.prototype.raycast.call(waterSheet, down, hits);
+    return hits.length ? Math.max(...hits.map((h) => h.point.y)) : terrain.heightAt(x, z);
+  };
+  const inTown = (x: number, z: number) => x > terrain.minX + 30 && x < terrain.maxX - 30 && z > terrain.minZ + 30 && z < terrain.maxZ - 30;
+  const neighbours = wildlife = new Wildlife(duckWaters(map, inTown), waterAt, herds(map, wild, QUALITY.sunShadows ? 14 : 8, roomForFlowers), wild, groundAt, QUALITY.sunShadows);
+  seasons.watch((season) => neighbours.setSeason(season));
+  scene.add(neighbours.group);
+  lampLight.shineOn(neighbours.group);
+  if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { wildlife });
   // Combines in the wheat in summer, and bales in fall, clear of the trees, streets and buildings.
   const harvest = new Harvest(harvestFields(map), terrain, (x, z) => roomForFlowers(x, z) && !paved.covers(x, z), QUALITY.sunShadows);
   seasons.watch((season, snow) => harvest.setSeason(season, snow));
