@@ -3,7 +3,7 @@ import type { SiteFix } from '../siteFixes';
 /** The Riverview Apartments' lots, which the map leaves out (decision 0344): the one by the office and the ring round the two south buildings. */
 export const site: SiteFix = {
   name: 'Riverview Apartments',
-  // Parked cars, not bushes.
+  // The survey's bushes on the lots are parked cars.
   bare: true,
   paved: [
     { p: [833.5, 2284, 831.5, 2290, 831.5, 2313, 837.5, 2326, 817, 2334, 810, 2340, 807.5, 2350, 807.5, 2352, 822, 2352, 824, 2348.5, 828, 2347.5, 834, 2349.5, 834.5, 2343, 833.5, 2338, 836.5, 2337, 841, 2340, 855, 2328, 855.5, 2318, 852, 2299, 848.5, 2281, 842.5, 2283] },
