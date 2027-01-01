@@ -16,7 +16,8 @@ export function motorhomes(spots: readonly ParkingSpace[], groundAt: (x: number,
   const mesh = new THREE.InstancedMesh(motorhomeShape(), painter(), spots.length);
   spots.forEach((s, i) => {
     const at = (x: number, z: number) => ({ x: s.x + s.inZ * x + s.inX * z, z: s.z - s.inX * x + s.inZ * z });
-    const middle = at(0, SET_IN), y = groundAt(middle.x, middle.z);
+    // (Level with the highest ground under it and its mat, so a slope never comes up through the mat.)
+    const y = Math.max(...[[0, SET_IN], [-3, -2], [0.4, -2], [-3, -0.3], [0.4, -0.3]].map(([x, z]) => { const spot = at(x, z); return groundAt(spot.x, spot.z); }));
     mesh.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(s.x, y, s.z), new THREE.Quaternion().setFromAxisAngle(up, Math.atan2(s.inX, s.inZ)), one));
     mesh.setColorAt(i, c.set(TRIM[i % TRIM.length]));
     for (let x = -long / 2 + 1; x <= long / 2 - 0.9; x += 1.4) solid.push({ ...at(x, SET_IN), r: 1.25 });
@@ -68,7 +69,7 @@ function motorhomeShape(): THREE.BufferGeometry {
   for (const x of [left + 0.1, left + run - 0.1]) p.own(tube(0.03, 0.03, high - 0.42 - drop, 6, x, (high - 0.42 - drop) / 2, DOOR - awning + 0.06), '#d8d5cc');
   for (let i = 0; i < 15; i++) p.own(new THREE.OctahedronGeometry(0.045).translate(left + 0.15 + (i * (run - 0.3)) / 14, high - 0.66 - drop - 0.07 * Math.sin(((i % 5) / 4) * Math.PI), DOOR - awning - 0.02), ['#ffe3a0', '#f3b0a8', '#fff3d6'][i % 3]);
   // Outside: a mat, camp chairs, and a table with snacks and a slow cooker of chilli.
-  p.dyed(box(3.3, 0.02, 1.7, -1.3, 0.045, DOOR - 1.2)).own(box(3.1, 0.022, 1.5, -1.3, 0.047, DOOR - 1.2), GRAY[1]).dyed(box(2.7, 0.024, 1.1, -1.3, 0.049, DOOR - 1.2));
+  p.dyed(box(3.3, 0.1, 1.7, -1.3, 0, DOOR - 1.2)).own(box(3.1, 0.124, 1.5, -1.3, 0, DOOR - 1.2), GRAY[1]).dyed(box(2.7, 0.148, 1.1, -1.3, 0, DOOR - 1.2));
   for (const [x, turn] of CHAIRS) for (const part of chair(turn)) (part.own ? p.own(part.shape.translate(x, 0, -1), part.own) : p.own(part.shape.translate(x, 0, -1), GRAY[0]));
   p.own(box(1.1, 0.05, 0.55, 1.15, 0.75, -0.35), CREAM).own(box(1.12, 0.18, 0.02, 1.15, 0.66, -0.63), CRIMSON[0]);
   for (const x of [0.7, 1.6]) p.own(box(0.05, 0.74, 0.45, x, 0.37, -0.35), '#8a6a4a');

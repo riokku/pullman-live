@@ -15,4 +15,5 @@ Chris asked for all the little details at the tailgates, motorhomes included. Th
 ## Consequences
 
 - Some canopies have moved to make room.
+- On a slope, each stands level with the highest ground under it, so a wheel can sit a few centimetres off the ground.
 - They're solid in the driving game while game day is on.
