@@ -2,10 +2,36 @@
 # a building's own square frame on the map, floors given as survey heights, sided walls in upright and level bands,
 # windows, balconies set into a wall or hung off it, open stairs, gables with their boards, and roof slabs.
 # Not run on its own.
+import shop_kit
 from slope_kit import *
 
 COUNT = [0]
-TILE['shingle'] = (4.0, 4.0)                    # shop_kit leaves this tile out, and so paints shingles plain
+SHINGLE = 2.4
+_build = shop_kit.build_mesh
+
+
+def build_mesh(keys, mats):
+    """shop_kit's mesh, with shingles laid down from each slope's ridge: the map draws them itself (src/roofTiles.ts) and
+    needs metres down from the ridge. Pieces of one slope share its ridge."""
+    bm = _build(keys, mats)
+    uvl = bm.loops.layers.uv.active
+    slopes = {}
+    for f in bm.faces:
+        if mats[keys[f.material_index]][0] != 'shingle': continue
+        tx = UP.cross(f.normal)
+        tx = tx.normalized() if tx.length > 1e-4 else Vector((1, 0, 0))
+        ty = f.normal.cross(tx).normalized()
+        at = (*(round(x, 2) for x in f.normal), round(f.verts[0].co.dot(f.normal), 1))
+        slopes.setdefault(at, []).append((f, tx, ty))
+    for pieces in slopes.values():
+        top = max(l.vert.co.dot(ty) for f, _, ty in pieces for l in f.loops)
+        for f, tx, ty in pieces:
+            for l in f.loops:
+                l[uvl].uv = (l.vert.co.dot(tx) / SHINGLE + 60, 1 - (top - l.vert.co.dot(ty)) / SHINGLE)
+    return bm
+
+
+shop_kit.build_mesh = build_mesh
 
 
 class House:

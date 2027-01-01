@@ -86,6 +86,10 @@ def hip(u0, u1, v0, v1, e, skip=(), t=0.24, soffit=True, notch=None):
         if i == 2 and notch:
             for s0, s1 in ((0, n0 - u0), (n1 - u0, sd.L)): face(sd, s0, s1, up(e) - t, up(e), 'fascia')
         else: face(sd, 0, sd.L, up(e) - t, up(e), 'fascia')
+    if notch:                                            # the cut ends of the eaves, either side of the notch
+        for p, q in (((n0, v1), (n0, n2)), ((n1, n2), (n1, v1))):
+            a, b = H(*M(*p)), H(*M(*q))
+            quad((*a, up(e) - t), (*b, up(e) - t), (*b, up(e) + K * (v1 - q[1])), (*a, up(e) + K * (v1 - p[1])), 'fascia')
     if soffit:
         under = [c[0], c[1], c[2]] + ([(n1, v1), (n1, n2), (n0, n2), (n0, v1)] if notch else []) + [c[3]]
         k = len(FACES)
