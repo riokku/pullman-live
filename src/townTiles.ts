@@ -76,6 +76,11 @@ export class TownTiles {
     this.tiled.push({ whole, tiles, far, placedAt: -1, colouredAt: -1 });
   }
 
+  /** Shows or hides everything drawn for these meshes (drive mode draws some of them itself). */
+  show(wholes: readonly THREE.InstancedMesh[], shown: boolean): void {
+    for (const { whole, tiles } of this.tiled) if (wholes.includes(whole)) for (const { mesh } of tiles) mesh.visible = shown;
+  }
+
   /** Call every frame: passes on whatever has changed on the whole meshes, and picks each block's shape for how far off it is. */
   update(camera: THREE.Vector3): void {
     for (const tiled of this.tiled) {
