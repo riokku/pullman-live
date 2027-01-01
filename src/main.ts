@@ -81,6 +81,7 @@ import { buildStreetLights, DayNight } from './dayNight';
 import { DOOR_POOL, FLOOD_POOL, GLOBE_POOL, LampLight, paintLight, STREET_POOL } from './lampLight';
 import { inNewerNeighbourhood, type StreetAges } from './streetAges';
 import { buildStreetLightPoles, roomForPoles, streetLightPlaces, trunksOf } from './streetLightPoles';
+import { ironworkSpots, StreetIronwork } from './streetIronwork';
 import { buildPowerLines, NO_WIRES, powerLines } from './powerLines';
 import { signalPoles, TrafficLights } from './trafficLights';
 import { buildGatesAndBollards, clearOfBarriers } from './gatesAndBollards';
@@ -477,6 +478,10 @@ async function start(): Promise<void> {
   const trafficLights = new TrafficLights(signalPoles(map).map((pole) => signalBehindCorner(pole, corners)), groundAt);
   trafficLights.group.children.forEach((mesh) => { mesh.castShadow &&= QUALITY.sunShadows; mesh.receiveShadow = QUALITY.sunShadows; });
   scene.add(trafficLights.group);
+  // Manhole covers, storm drains and mended patches in the streets.
+  const ironwork = new StreetIronwork(ironworkSpots(map.roads, (x, z) => roadTops.at(x, z)), QUALITY.sunShadows);
+  for (const { mesh, spots } of ironwork.kinds) townTiles.add(mesh, spots, () => NO_SHAPE);
+  seasons.watch((_season, snow) => ironwork.setSeason(snow));
   // The fire hydrants and post boxes OpenStreetMap maps, each stepped clear of the street.
   const hydrantsAndBoxes = buildHydrantsAndPostBoxes(hydrants, postBoxes, groundAt);
   hydrantsAndBoxes.traverse((o) => (o.castShadow = o.receiveShadow = QUALITY.sunShadows));
