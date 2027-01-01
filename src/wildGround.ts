@@ -13,7 +13,7 @@ export const WILD_CELL = 6;
 /** Mown this far out from a building's walls (m): a yard... */
 const YARD = 22;
 /** ...from a street's edge, and from a path's. */
-const VERGE = 4, PATH_VERGE = 2;
+const VERGE = 9, PATH_VERGE = 5;
 /** A smaller stretch of open ground than this is mown (square metres). */
 export const SMALLEST_WILD = 16_000;
 

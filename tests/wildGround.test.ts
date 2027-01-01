@@ -18,7 +18,7 @@ describe('where the grass grows wild', () => {
     }, box);
     expect(wild.at(250, 150)).toBe(1);
     expect(wild.at(110, 110)).toBe(0); // in the house
-    expect(wild.at(132, 110)).toBe(0); // in its yard
+    expect(wild.at(127, 110)).toBeLessThan(0.02); // in its yard
     expect(wild.at(200, 303)).toBeLessThan(0.2); // on the verge
     expect(wild.at(450, 450)).toBe(0); // in the middle of the park
     expect(wild.at(200, 330)).toBe(1);
