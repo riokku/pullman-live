@@ -5,6 +5,7 @@ import { fanSeats, gameDayPreview, homeGameOn, type HomeGame, STADIUM, tailgateS
 import { FIELD } from './fieldPlay';
 import { FieldLife } from './fieldPicture';
 import { CREAM, CRIMSON, GRAY, lettering, logoPatch, stampLogo, takes, WHITE } from './gameDayKit';
+import { clearOfMotorhomes, motorhomeSpots } from './motorhomes';
 import type { ParkingSpace } from './parkedCars';
 import { seededRandom } from './random';
 import { patchShader } from './shaderPatch';
@@ -18,7 +19,7 @@ const FIELD_SEEN_WITHIN = 700;
 const JOY = { value: 0 };
 /** The flags along the top of the north stand: their row, and where it starts and ends (metres). */
 const RIM = { z: -166.6, from: 1224, to: 1330, every: 9.5, high: 5 };
-const HOW_MANY = { fans: 9000, tailgates: 60 }, ON_PHONES = { fans: 3200, tailgates: 26 };
+const HOW_MANY = { fans: 9000, tailgates: 60, motorhomes: 9 }, ON_PHONES = { fans: 3200, tailgates: 26, motorhomes: 4 };
 
 /** The parking lots near the stadium: their empty and taken spaces, the cars, and whether the ground's clear for a game at a spot. */
 export interface Lots { spaces: readonly ParkingSpace[]; cars: readonly { x: number; z: number }[]; open: (x: number, z: number) => boolean }
@@ -120,9 +121,11 @@ export class GameDay {
   }
 
   private tailgate({ spaces, cars, open }: Lots): void {
-    const spots = tailgateSpots(spaces, cars, this.phone ? ON_PHONES.tailgates : HOW_MANY.tailgates);
+    // The motorhomes came early, for the spots with room for them; the canopies fill in round them.
+    const many = this.phone ? ON_PHONES : HOW_MANY, homes = motorhomeSpots(spaces, cars, many.motorhomes);
+    const spots = tailgateSpots(spaces.filter((s) => clearOfMotorhomes(s, homes)), cars, many.tailgates);
     if (!spots.length) return;
-    this.tailgates = new Tailgates(spots, this.groundAt, open, this.phone);
+    this.tailgates = new Tailgates(spots, this.groundAt, open, this.phone, homes);
     this.things.add(this.tailgates.group);
     this.fly(this.tailgates.poles);
     this.onTailgates?.(this.tailgates);
