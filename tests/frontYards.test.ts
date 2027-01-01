@@ -30,7 +30,7 @@ describe("the yards' fences, mailboxes and bins on the map", () => {
   });
 
   it('have no scraps of fence a panel or two long', () => {
-    const gappy = (x: number) => x % 6 > 0.5; // never room for more than two panels together
+    const gappy = (x: number) => x % 6 > 1.3; // never room for more than two panels together
     expect(placeStreetProps([street], gappy, always).some((p) => p.kind === 'fence')).toBe(false);
   });
 
