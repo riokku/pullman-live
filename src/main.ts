@@ -99,6 +99,7 @@ import { DORMANT, FLOWERS, paintGrass } from './paintedGrass';
 import { GrassTufts } from './grassTufts';
 import { wildGround } from './wildGround';
 import { NO_SHAPE, WildFlowers, wildFlowerSpots } from './wildFlowers';
+import { StrawClumps, strawClumpSpots } from './strawClumps';
 import { PavedGround } from './pavedGround';
 import { hollowness, paintHills } from './paintedHills';
 import { SunShadows } from './sunShadows';
@@ -405,6 +406,10 @@ async function start(): Promise<void> {
   // (Planted before the blocks are measured round them.)
   seasons.watch((season, snow) => wildFlowers.setSeason(season, snow));
   for (const { mesh, spots } of wildFlowers.kinds) townTiles.add(mesh, spots, () => NO_SHAPE);
+  // In winter, the dried bunchgrass still standing there, above the snow.
+  const straw = new StrawClumps(strawClumpSpots(wild, groundAt, QUALITY.parkPlants));
+  townTiles.add(straw.mesh, straw.spots, () => NO_SHAPE, QUALITY.smallThings);
+  seasons.watch((season, snow) => straw.setSeason(season, snow));
   // The trees' Blender models in place of the simple shapes, once they've downloaded.
   const treesShaped = treesComing.then((models) => {
     reshapeTrees(forest, models, QUALITY.foliage);
