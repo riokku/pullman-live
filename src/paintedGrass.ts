@@ -71,6 +71,9 @@ uniform vec4 uWildBox;
 uniform vec3 uWildTall;
 uniform vec3 uWildShort;
 uniform float uWildBlooms;
+// How wild the grass is here, for the snow that goes on top (seasons.ts).
+#define WILD_GRASS
+float wildShown = 0.0;
 // A hash without sin(), so it stays steady on phones far from the centre of town.
 float grassHash(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -177,6 +180,7 @@ float grassDab(vec2 p, float size, float odds, float reach, float seed) {
 const WILD_GRASS = `
     float wildHere = texture2D(uWildMap, (p - uWildBox.xy) / uWildBox.zw).r;
     wildHere = smoothstep(0.35, 0.6, wildHere + (grassNoise(p * 0.14 + 19.0) - 0.5) * 2.4 * wildHere * (1.0 - wildHere));
+    wildShown = wildHere;
     if (wildHere > 0.0) {
       float span = length(fwidth(p));
       float light = clamp(dot(g, vec3(0.3, 0.59, 0.11)) / max(dot(c, vec3(0.3, 0.59, 0.11)), 0.02), 0.6, 1.4);
