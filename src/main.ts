@@ -106,7 +106,7 @@ import { hollowness, paintHills } from './paintedHills';
 import { SunShadows } from './sunShadows';
 import { buildStreetNames } from './streetNames';
 import { AmbientLife } from './ambient';
-import { loadPeople } from './peopleKit';
+import { loadPeople, wrapUp, wrapUpFor } from './peopleKit';
 import { clearSpaces, PARKED_LENGTH, PARKED_WIDTH, parkCars, ParkedCars, parkingSpaces } from './parkedCars';
 import { carFinish, loadTrafficLooks } from './trafficCars';
 import { Birds, DETAIL_TIME } from './details';
@@ -385,6 +385,8 @@ async function start(): Promise<void> {
   scene.add(townTiles.group);
   const seasons = new Seasons([...forest.kinds, water.brush, ...bushes.kinds], terrainMesh.material as THREE.MeshLambertMaterial, countryside.material as THREE.MeshLambertMaterial);
   seasons.apply(seasonFor(new Date()), false);
+  // (What people wear in the cold downloads along with everything else, if it's cold now; see where it's used.)
+  wrapUp(wrapUpFor(seasons.season, seasons.snow)).catch(() => {});
   seasons.watch(lamps.setSeason);
   // The countryside past the edge of the map painted as wheat fields, like the mapped ones (built after the first view).
   paintWheat(countryside.material as THREE.MeshLambertMaterial, 'countryside');
@@ -711,6 +713,10 @@ async function start(): Promise<void> {
       ambient = new AmbientLife(map, terrain, isTouchDevice);
       ambient.lightScale = lightScale.value;
       scene.add(ambient.group);
+      // They put on coats, hats and mittens when it's cold.
+      seasons.watch((season, snow) => {
+        wrapUp(wrapUpFor(season, snow)).catch((err: unknown) => console.error('The winter clothes could not load; people wear what they have', err)).finally(() => ambient?.changeClothes());
+      });
       // Then the car models in place of the simple boxes, once they've downloaded.
       const life = ambient;
       // Cars and people cross the bridges on their decks.
@@ -1364,7 +1370,7 @@ async function start(): Promise<void> {
 
   if (import.meta.env.DEV) {
     // Lets automated screenshots move the camera while developing.
-    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive, ornaments, water, smoke, grass, paved, townTiles, groundBlocks, forest, houseTrim, flowers, buses } });
+    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive, ornaments, water, smoke, grass, paved, townTiles, groundBlocks, forest, houseTrim, flowers, buses, get ambient() { return ambient; } } });
   }
   // Buses come and go: each one that joins the map catches the lamplight too.
   buses.onNewBus = (bus) => lampLight.shineOn(bus);

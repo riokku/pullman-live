@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildPeople, outdoors } from './peopleKit';
 
 /** People nearer than this (metres) are drawn as closely as they come... */
 export const CLOSE_UP = 14;
@@ -10,7 +11,7 @@ const MOVES = { stride: 2, gesture: 2, bend: 3 } as const;
 const MOVE_NAMES = Object.keys(MOVES) as (keyof typeof MOVES)[];
 
 /** One look's people: where they all are, and the three shapes that draw the ones in view. */
-interface Look { everyone: THREE.InstancedMesh; close: THREE.InstancedMesh; near: THREE.InstancedMesh; far: THREE.InstancedMesh }
+interface Look { which: number; everyone: THREE.InstancedMesh; close: THREE.InstancedMesh; near: THREE.InstancedMesh; far: THREE.InstancedMesh }
 
 /**
  * Draws a crowd with finer shapes the nearer people are to the camera (decisions 0191 and 0246).
@@ -33,7 +34,7 @@ export class NearAndFar {
       const close = new THREE.BufferGeometry();
       for (const [name, attribute] of Object.entries(all.geometry.attributes)) close.setAttribute(name, attribute);
       close.setIndex(all.geometry.index);
-      this.looks.push({ everyone: all, close: this.drawn(close, all), near: this.drawn(near[k], all), far: this.drawn(shape, all) });
+      this.looks.push({ which: k, everyone: all, close: this.drawn(close, all), near: this.drawn(near[k], all), far: this.drawn(shape, all) });
     });
   }
 
@@ -53,6 +54,23 @@ export class NearAndFar {
     };
     this.group.add(mesh);
     return mesh;
+  }
+
+  /** Changes what everyone has on to suit the weather (see `outdoors`), for townspeople only: nobody moves, and each keeps the colour they wear. */
+  changeClothes(): void {
+    const people = outdoors();
+    for (const detail of ['close', 'near', 'far'] as const) {
+      const shapes = buildPeople(detail, people);
+      for (const look of this.looks) {
+        const mesh = look[detail], was = mesh.geometry, now = shapes[look.which];
+        for (const name of MOVE_NAMES) {
+          const moves = was.getAttribute(name);
+          if (moves) now.setAttribute(name, moves);
+        }
+        mesh.geometry = now;
+        was.dispose();
+      }
+    }
   }
 
   /** Shares everybody showing out between the shapes, once they've all moved. */
