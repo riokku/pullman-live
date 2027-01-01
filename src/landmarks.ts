@@ -428,6 +428,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Valley Crest Village - C', model: 'models/landmarks/valley_crest_c.glb', x: 1953.66, z: -280.39, rotationDegrees: 0 },
   { name: 'Valley Crest Village - D', model: 'models/landmarks/valley_crest_d.glb', x: 1966.5, z: -211.86, rotationDegrees: 0 },
   { note: 'Franklin Elementary School', model: 'models/landmarks/franklin_elementary.glb', x: 480.01, z: 1477.66, rotationDegrees: 0 },
+  { note: 'Coffee House Apartments', model: 'models/landmarks/coffee_house_apartments.glb', x: 693.8, z: 599.29, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */
