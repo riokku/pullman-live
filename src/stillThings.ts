@@ -28,6 +28,15 @@ export class StillThings {
     for (const whole of found) this.parts.push(...(whole instanceof THREE.InstancedMesh ? copiesInBlocks(whole) : linesInBlocks(whole)).map((part) => ({ ...part, far })));
   }
 
+  /** For meshes under `root` that are in blocks already: hides each one further than `from` metres away. */
+  hideFar(root: THREE.Object3D, from: number): void {
+    root.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      o.geometry.computeBoundingBox();
+      this.parts.push({ object: o, near: o.geometry, box: o.geometry.boundingBox!, far: { from } });
+    });
+  }
+
   /** Call every frame: hides what's too far from the camera to see, or draws its simpler shape. */
   update(camera: THREE.Vector3): void {
     for (const { object, near, box, far } of this.parts) {

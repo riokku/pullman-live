@@ -4,9 +4,8 @@ import type { PropSpot } from './drive/smashables';
 import { PANEL_LENGTH } from './drive/smashables';
 import { buildStreetThing, Part } from './drive/streetKit';
 import { paintedFinish } from './storybook';
-import { inTileOrder } from './townTiles';
+import { NO_SHAPE, inTileOrder } from './townTiles';
 import { box } from './vehicleKit';
-import { NO_SHAPE } from './wildFlowers';
 
 /**
  * What stands at the front of the town's yards: picket fences, mailboxes, and wheelie bins out for
