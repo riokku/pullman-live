@@ -430,6 +430,11 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Yakama Village - J', model: 'models/landmarks/yakama_village_j.glb', x: 1025.41, z: 899.44, rotationDegrees: 0 },
   { name: 'Yakama Village - K', model: 'models/landmarks/yakama_village_k.glb', x: 1044.56, z: 934.83, rotationDegrees: 0 },
   { name: 'Yakama Village - L', model: 'models/landmarks/yakama_village_l.glb', x: 1083.73, z: 939.68, rotationDegrees: 0 },
+  { name: 'Riverview Apartments', model: 'models/landmarks/riverview_n.glb', x: 862.55, z: 2296.93, rotationDegrees: 0 },
+  { name: 'Riverview Apartments', model: 'models/landmarks/riverview_w.glb', x: 837.6, z: 2370.45, rotationDegrees: 0 },
+  { name: 'Riverview Apartments', model: 'models/landmarks/riverview_s.glb', x: 878.93, z: 2381, rotationDegrees: 0 },
+  { name: 'Riverview Apartments Office', model: 'models/landmarks/riverview_o.glb', x: 821.75, z: 2301.3, rotationDegrees: 0 },
+  { name: 'Riverview Apartments Maintenance', model: 'models/landmarks/riverview_m.glb', x: 804.5, z: 2373.93, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */
