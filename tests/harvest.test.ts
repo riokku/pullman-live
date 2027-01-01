@@ -72,6 +72,12 @@ describe('the harvest', () => {
     for (let i = 0; i < 20; i++) harvest.update(0.1, new THREE.Vector3());
     expect(combine.position.distanceTo(was)).toBeCloseTo(6, 0);
     expect(combine.position.y).toBe(3);
+    // Away for the invasion game, and staying away when that turns the season to summer.
+    harvest.away = true;
+    harvest.setSeason('summer', false);
+    expect(harvest.group.visible).toBe(false);
+    harvest.away = false;
+    expect(harvest.group.visible).toBe(true);
     harvest.setSeason('fall', false);
     expect(look()).toEqual([false, true, 0]);
     harvest.setSeason('fall', true);

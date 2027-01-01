@@ -203,6 +203,8 @@ interface Machine { round: Round; group: THREE.Group; reel: THREE.Mesh; done: { 
 export class Harvest {
   readonly group = new THREE.Group();
   readonly bales: { mesh: THREE.InstancedMesh; spots: Bale[] };
+  private out = true;
+  private hidden = false;
   private readonly machines: Machine[] = [];
   private readonly dust = new Puffs();
   private readonly baled = baleShape();
@@ -236,9 +238,16 @@ export class Harvest {
 
   /** Combines in summer, bales in fall, neither under snow. */
   setSeason(season: Season, snow: boolean): void {
-    this.group.visible = season === 'summer' && !snow;
+    this.out = season === 'summer' && !snow;
+    this.group.visible = this.out && !this.hidden;
     this.bales.mesh.geometry = season === 'fall' && !snow ? this.baled : NOTHING;
     if (!this.group.visible) this.dust.clear();
+  }
+
+  /** Puts the combines away whatever the season (in the invasion game, which has one of its own). */
+  set away(away: boolean) {
+    this.hidden = away;
+    this.group.visible = this.out && !away;
   }
 
   /** Where the combines are, to bump into: none unless they're out. */
