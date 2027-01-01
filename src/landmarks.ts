@@ -505,6 +505,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'E', model: 'models/landmarks/churchill_downs_e.glb', x: 866.26, z: -1072.41, rotationDegrees: 0 },
   { name: 'J', model: 'models/landmarks/churchill_downs_j.glb', x: 753.09, z: -1120.24, rotationDegrees: 0 },
   { name: 'L', model: 'models/landmarks/churchill_downs_l.glb', x: 731.5, z: -1090.23, rotationDegrees: 0 },
+  { name: 'N', model: 'models/landmarks/churchill_downs_n.glb', x: 661.48, z: -1108.67, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */
