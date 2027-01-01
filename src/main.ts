@@ -113,6 +113,8 @@ import { buildStreetNames } from './streetNames';
 import { AmbientLife } from './ambient';
 import { SchoolRun } from './schoolRunPicture';
 import { loadPeople, wrapUp, wrapUpFor } from './peopleKit';
+import { apartmentSpots } from './apartmentLife';
+import { drivewayLife } from './drivewayLife';
 import { clearSpaces, PARKED_LENGTH, PARKED_WIDTH, parkCars, ParkedCars, parkingSpaces } from './parkedCars';
 import { carFinish, loadTrafficLooks } from './trafficCars';
 import { Birds, DETAIL_TIME } from './details';
@@ -120,7 +122,7 @@ import { buildWaterways } from './water';
 import { setMirroredBank } from './waterPaint';
 import { clearOfCircles, HouseFlowers } from './houseFlowers';
 import { buildFrontYards, type YardThings } from './frontYards';
-import { YardOrnaments, yardSpots } from './yardOrnaments';
+import { YardOrnaments, type YardSpot, yardSpots } from './yardOrnaments';
 import { HouseTrimLayer } from './houseTrim';
 import { buildRailings } from './railings';
 import { blockMeshes } from './buildingBlocks';
@@ -643,6 +645,7 @@ async function start(): Promise<void> {
   let landmarkRoofs: Map<number, number> | null = null;
   /** Where the driveways are, once placed: the front walks join them. */
   let drivewaySpots: Driveway[] = [];
+  let drivewayThings: YardSpot[] = [];
   pieces.push(
     () => {
       // The buses' wheels on the streets as they're drawn, a little above the land.
@@ -797,6 +800,10 @@ async function start(): Promise<void> {
       const unbuilt = (x: number, z: number) => driveBuildings.tallestAt(x, z) === 0 && !drive.furniture?.push(x, z, PARKED_WIDTH / 2);
       const spaces = parkingSpaces(paintedSpaces), open = (x: number, z: number, inX: number, inZ: number) => clear(x, z, inX, inZ) && [-1.3, 0, 1.3].every((d) => unbuilt(x + inX * d, z + inZ * d));
       const cars = parkCars(spaces, open, QUALITY.parkedCars.share);
+      // And on the houses' driveways, with what else is on them.
+      const atHome = drivewayLife(drivewaySpots, open, isTouchDevice ? 350 : 1000, QUALITY.parkedCars.share);
+      cars.push(...atHome.cars);
+      drivewayThings = atHome.things;
       const nearStadium = spaces.filter((s) => Math.hypot(s.x - STADIUM.x, s.z - STADIUM.z) < TAILGATE_WITHIN && open(s.x, s.z, s.inX, s.inZ));
       parkedCars = new ParkedCars(cars, groundAt, looks, QUALITY.parkedCars, carFinish);
       lampLight.shineOn(parkedCars.group);
@@ -1202,7 +1209,13 @@ async function start(): Promise<void> {
   seasons.watch((season, snow) => ornaments.setSeason(season, snow));
   const furnishFrontYards = () => {
     const things = streetProps(), byThings = clearOfCircles(things.map(({ x, z }) => ({ x, z, r: 1.3 })), roomForFlowers);
-    ornaments.furnish(yardSpots(buildings.frontDoors, (x, z) => byThings(x, z) && !paved.covers(x, z) && !driveRoads.onRoad(x, z) && !drive.furniture?.push(x, z, 0.3)));
+    const open = (x: number, z: number) => byThings(x, z) && !paved.covers(x, z) && !driveRoads.onRoad(x, z) && !drive.furniture?.push(x, z, 0.3);
+    // (The boats and the chalk are on the driveways; hoops and heaps of snow stand on the grass beside them.)
+    const beside = drivewayThings.filter(({ kind, x, z }) => (kind !== 'hoop' && kind !== 'shovel') || open(x, z));
+    const clear = clearOfCircles(beside.map(({ x, z }) => ({ x, z, r: 1 })), open);
+    const yards = yardSpots(buildings.frontDoors, clear), apartments = map.buildings.filter((b) => b.k === 'apartments').map((b) => b.p);
+    const shared = apartmentSpots(apartments, clearOfCircles(yards.map(({ x, z }) => ({ x, z, r: 1.5 })), clear), (x, z) => driveRoads.onRoad(x, z));
+    ornaments.furnish([...yards, ...beside, ...shared]);
     frontYards = buildFrontYards(streetProps(), groundAt);
     for (const { mesh, spots, far } of frontYards) {
       mesh.castShadow = mesh.receiveShadow = QUALITY.sunShadows;
