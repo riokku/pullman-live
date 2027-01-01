@@ -80,7 +80,8 @@ import { Tour } from './tour';
 import { buildStreetLights, DayNight } from './dayNight';
 import { DOOR_POOL, FLOOD_POOL, GLOBE_POOL, LampLight, paintLight, STREET_POOL } from './lampLight';
 import { inNewerNeighbourhood, type StreetAges } from './streetAges';
-import { buildStreetLightPoles, streetLightPlaces, trunksOf } from './streetLightPoles';
+import { buildStreetLightPoles, roomForPoles, streetLightPlaces, trunksOf } from './streetLightPoles';
+import { buildPowerLines, NO_WIRES, powerLines } from './powerLines';
 import { signalPoles, TrafficLights } from './trafficLights';
 import { buildGatesAndBollards, clearOfBarriers } from './gatesAndBollards';
 import { buildStopSigns, STOP_SIGN_RADIUS, stopSignSpots } from './stopSigns';
@@ -464,6 +465,14 @@ async function start(): Promise<void> {
   scene.add(lightPoles.group);
   // Drawn a block at a time too, the poles in a simpler shape far off.
   for (const { mesh, spots, far } of lightPoles.pieces) townTiles.add(mesh, spots, far);
+  // The wires along the older streets, from pole to pole and into the houses.
+  const room = roomForPoles(map, [...trunksOf(treeData.trees), ...streetTrees], buildings.frontDoors, tracedDriveways.flatMap(drivewayStretches), bulbs);
+  const power = buildPowerLines(powerLines(map, lightSpots, room, (x, z) => !inNewerNeighbourhood(streetAges, x, z) && !NO_WIRES.some((a) => x > a.west && x < a.east && z > a.north && z < a.south)), map.buildings, groundAt);
+  for (const { mesh, spots } of power.pieces) {
+    mesh.castShadow = mesh.receiveShadow = QUALITY.sunShadows;
+    townTiles.add(mesh, spots);
+  }
+  scene.add(power.wires);
   // The traffic lights at the signalled junctions: a pole and mast arm over each way in, the lights taking turns.
   const trafficLights = new TrafficLights(signalPoles(map).map((pole) => signalBehindCorner(pole, corners)), groundAt);
   trafficLights.group.children.forEach((mesh) => { mesh.castShadow &&= QUALITY.sunShadows; mesh.receiveShadow = QUALITY.sunShadows; });
@@ -697,7 +706,7 @@ async function start(): Promise<void> {
         ...fromSurvey(treeData.trees).map(({ x, z }) => ({ x, z, r: 0.5 })),
         ...fromSurvey(bushData.bushes).map((b) => ({ x: b.x, z: b.z, r: b.radius * 0.8 })),
         ...streetTrees.map(({ x, z }) => ({ x, z, r: 0.5 })),
-        ...lightSpots.map(({ x, z }) => ({ x, z, r: 0.3 })),
+        ...[...lightSpots, ...power.plainPoles].map(({ x, z }) => ({ x, z, r: 0.3 })),
         ...(drive.places ?? []).map(({ x, z }) => ({ x, z, r: 2.5 })),
       ], siteIslands(), map.roads);
       const unbuilt = (x: number, z: number) => driveBuildings.tallestAt(x, z) === 0 && !drive.furniture?.push(x, z, PARKED_WIDTH / 2);
@@ -993,7 +1002,7 @@ async function start(): Promise<void> {
   drive.onNewPaint = (paint) => lampLight.shineOnPaint(paint);
   drive.furniture = new FurnitureIndex(furnitureCircles(lampSpots, benchSpots, hoopSpots));
   // The street-light poles are solid too (and the playgrounds' equipment, added once it's placed).
-  drive.furniture.add(poleCircles(lightSpots));
+  drive.furniture.add(poleCircles([...lightSpots, ...power.plainPoles.map((pole) => ({ x: pole.x, z: pole.z, pole }))]));
   drive.furniture.add(trafficLights.poles.map((p) => ({ x: p.x, z: p.z, r: 0.22 })));
   drive.furniture.add([...hydrants.map(({ x, z }) => ({ x, z, r: HYDRANT_RADIUS })), ...postBoxes.map(({ x, z }) => ({ x, z, r: POST_BOX_RADIUS }))]);
   drive.furniture.add(gates.circles);
