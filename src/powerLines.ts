@@ -10,6 +10,7 @@ import { paintedFinish } from './storybook';
 import { POLE_BEHIND_CURB, type RoomForPole, SPACING, type StreetLight } from './streetLightPoles';
 import { inTileOrder } from './townTiles';
 import { box } from './vehicleKit';
+import { NO_SHAPE } from './wildFlowers';
 
 /**
  * The power lines along the older streets (decision 0294). Their street lights hang from wooden
@@ -155,7 +156,7 @@ function birdShape(): THREE.BufferGeometry {
   return part.finish(0.4);
 }
 
-export interface PowerLinePieces { mesh: THREE.InstancedMesh; spots: { x: number; z: number }[] }
+export interface PowerLinePieces { mesh: THREE.InstancedMesh; spots: { x: number; z: number }[]; /** Its shape a long way off. */ far: () => THREE.BufferGeometry }
 
 /** The poles' gear as instanced meshes (in block order, for `TownTiles`), and all the wires as one set of lines. */
 export function buildPowerLines(lines: readonly PowerLine[], buildings: readonly MapBuilding[], groundAt: (x: number, z: number) => number): { pieces: PowerLinePieces[]; wires: THREE.LineSegments; birds: number; /** The poles with no lamp, for cars to bump off. */ plainPoles: LinePole[] } {
@@ -168,7 +169,8 @@ export function buildPowerLines(lines: readonly PowerLine[], buildings: readonly
     const mesh = new THREE.InstancedMesh(shape, painted, spots.length);
     mesh.name = name;
     spots.forEach((s, i) => mesh.setMatrixAt(i, upright(s.x, s.y, s.z, s.heading)));
-    pieces.push({ mesh, spots: [...spots] });
+    // Only the poles themselves show from far off: the wires have faded out by then.
+    pieces.push({ mesh, spots: [...spots], far: () => (name === 'power-pole' ? shape : NO_SHAPE) });
   };
   const stood = poles.map((p, i) => ({ ...p, y: groundAt(p.x, p.z), chance: seededRandom(hashString(`transformer:${Math.round(p.x)}:${Math.round(p.z)}:${i % 2}`))() }));
   put('power-pole', plainPoleShape(), stood.filter((p) => !p.lamp));

@@ -469,9 +469,9 @@ async function start(): Promise<void> {
   // The wires along the older streets, from pole to pole and into the houses.
   const room = roomForPoles(map, [...trunksOf(treeData.trees), ...streetTrees], buildings.frontDoors, tracedDriveways.flatMap(drivewayStretches), bulbs);
   const power = buildPowerLines(powerLines(map, lightSpots, room, (x, z) => !inNewerNeighbourhood(streetAges, x, z) && !NO_WIRES.some((a) => x > a.west && x < a.east && z > a.north && z < a.south)), map.buildings, groundAt);
-  for (const { mesh, spots } of power.pieces) {
+  for (const { mesh, spots, far } of power.pieces) {
     mesh.castShadow = mesh.receiveShadow = QUALITY.sunShadows;
-    townTiles.add(mesh, spots);
+    townTiles.add(mesh, spots, far);
   }
   scene.add(power.wires);
   // The traffic lights at the signalled junctions: a pole and mast arm over each way in, the lights taking turns.
@@ -1027,9 +1027,9 @@ async function start(): Promise<void> {
   let frontYards: YardThings[] = [];
   const furnishFrontYards = () => {
     frontYards = buildFrontYards(streetProps(), groundAt);
-    for (const { mesh, spots } of frontYards) {
+    for (const { mesh, spots, far } of frontYards) {
       mesh.castShadow = mesh.receiveShadow = QUALITY.sunShadows;
-      townTiles.add(mesh, spots);
+      townTiles.add(mesh, spots, far);
     }
   };
   const sceneryForDriving = () => {
