@@ -1072,6 +1072,7 @@ async function start(): Promise<void> {
   graduation.onChange = () => graduationButton.setAttribute('aria-pressed', String(graduation.on));
   graduation.onChange();
   graduationButton.addEventListener('click', () => {
+    if (market.on) market.toggle();
     if (fourth.on) fourth.toggle();
     if (lentilFest.on === 'festival') lentilFest.toggle();
     if (halloween.on.night) halloween.toggle();
@@ -1081,7 +1082,7 @@ async function start(): Promise<void> {
     if (graduation.on) follower.flyTo(TOSS.x, terrain.heightAt(TOSS.x, TOSS.z) + 2, TOSS.z, 26, new THREE.Vector3(0.42, 0.33, 0.85));
   });
   // (And each of the others that set the clock ends this.)
-  for (const other of [fourthButton, lentilButton, halloweenButton]) other.addEventListener('click', () => { if (graduation.on && other.getAttribute('aria-pressed') === 'true') graduation.toggle(); });
+  for (const other of [marketButton, fourthButton, lentilButton, halloweenButton]) other.addEventListener('click', () => { if (graduation.on && other.getAttribute('aria-pressed') === 'true') graduation.toggle(); });
 
   new WhatsOn((root) => hud.showPanel(root, () => {}), () => { if (matchMedia('(max-width: 640px)').matches) hud.close(); });
 
