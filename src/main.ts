@@ -1136,10 +1136,7 @@ async function start(): Promise<void> {
   seasons.watch((season, snow) => ornaments.setSeason(season, snow));
   const furnishFrontYards = () => {
     const things = streetProps(), byThings = clearOfCircles(things.map(({ x, z }) => ({ x, z, r: 1.3 })), roomForFlowers);
-    const open = (x: number, z: number) => byThings(x, z) && !paved.covers(x, z) && !driveRoads.onRoad(x, z) && !drive.furniture?.push(x, z, 0.3);
-    const yards = yardSpots(buildings.frontDoors, open);
-    ornaments.furnish(yards);
-    halloween.settle(buildings.frontDoors, blocks(map.roads), clearOfCircles(yards.map(({ x, z }) => ({ x, z, r: 1.3 })), open), (x, z) => byThings(x, z) && !drive.furniture?.push(x, z, 0.3));
+    ornaments.furnish(yardSpots(buildings.frontDoors, (x, z) => byThings(x, z) && !paved.covers(x, z) && !driveRoads.onRoad(x, z) && !drive.furniture?.push(x, z, 0.3)));
     frontYards = buildFrontYards(streetProps(), groundAt);
     for (const { mesh, spots, far } of frontYards) {
       mesh.castShadow = mesh.receiveShadow = QUALITY.sunShadows;
@@ -1513,6 +1510,9 @@ async function start(): Promise<void> {
   while (!paved.work(AT_ONCE)) await nextFrame();
   while (!flowers.planned) { flowers.plan(AT_ONCE, roomForFlowers, paved, garages); await nextFrame(); }
   furnishFrontYards();
+  // (After everything else, so the decorations keep clear of whatever's in the yards already.)
+  const openForPeople = clearOfCircles(streetProps().map(({ x, z }) => ({ x, z, r: 1.3 })), (x, z) => roomForFlowers(x, z) && !drive.furniture?.push(x, z, 0.3));
+  halloween.settle(buildings.frontDoors, blocks(map.roads), clearOfCircles(ornaments.spots.map(({ x, z }) => ({ x, z, r: 1.3 })), (x, z) => openForPeople(x, z) && !paved.covers(x, z) && !driveRoads.onRoad(x, z)), openForPeople);
   lampLight.shineOn(scene);
 
   // Combines in the wheat in summer, and bales in fall, clear of the trees, streets and buildings.
