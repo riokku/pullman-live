@@ -150,6 +150,8 @@ import type { VehicleCircle } from './drive/traffic';
 import { passengerSpots } from './drive/places';
 import { distanceToSegment } from './lines';
 import { GameDay } from './gameDayPicture';
+import { MARKET } from './market';
+import { FarmersMarket } from './marketPicture';
 import { STADIUM, TAILGATE_WITHIN } from './gameDay';
 import { HolidayDecorations, holidayPreview } from './holidays';
 import { connectedPads, PadReader } from './drive/gamepad';
@@ -591,6 +593,9 @@ async function start(): Promise<void> {
     drive.furniture?.add(solid, () => gameDay.on);
     if (catchers) ambient?.welcome(catchers);
   };
+  // The farmers' market at the visitor center: on Wednesday afternoons in its season, or whenever its button's pressed.
+  const market = new FarmersMarket(groundAt, isTouchDevice);
+  scene.add(market.group);
   /** Each landmark model's roof-edge height by building, once the models have loaded. */
   let landmarkRoofs: Map<number, number> | null = null;
   /** Where the driveways are, once placed: the front walks join them. */
@@ -710,6 +715,8 @@ async function start(): Promise<void> {
     async () => {
       // Cars and people out and about (just for life; not real data, not clickable).
       await loadPeople().catch((err: unknown) => console.error('The townspeople could not load; drawing plain figures', err));
+      market.peopleReady();
+      drive.furniture?.add(market.solid, () => market.on);
       ambient = new AmbientLife(map, terrain, isTouchDevice);
       ambient.lightScale = lightScale.value;
       scene.add(ambient.group);
@@ -971,6 +978,15 @@ async function start(): Promise<void> {
     if (gameDay.on) hud.onFlyTo?.(STADIUM.x, STADIUM.z, 260);
   });
 
+  const marketButton = document.getElementById('market-button')!;
+  market.onChange = () => marketButton.setAttribute('aria-pressed', String(market.on));
+  market.onChange();
+  paintIcons(marketButton);
+  marketButton.addEventListener('click', () => {
+    market.toggle();
+    if (market.on) hud.onFlyTo?.(MARKET.x, MARKET.z, 70);
+  });
+
   // Keyboard: move the map with keys, plus a list of every stop's arrivals for screen readers.
   const openArrivals = () => hud.openArrivalsList();
   const openMyStops = () => hud.openMyStops();
@@ -1118,7 +1134,7 @@ async function start(): Promise<void> {
   let fight: FightMode | null = null;
   /** Whether all of the town is there: on a very poor connection you're let in before the last of it is. */
   let allHere = false;
-  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, grass.mesh, ornaments.group, streetNames];
+  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, market.group, grass.mesh, ornaments.group, streetNames];
   const setFightScene = (on: boolean) => {
     for (const layer of hiddenForFight()) if (layer) layer.visible = !on;
     showMapMarks(!on);
@@ -1364,6 +1380,7 @@ async function start(): Promise<void> {
       birds?.update(dt, controls.target, viewDistance, 1 - dayNight.night);
       holidays?.update(dayNight.time, dayNight.night, dt);
       gameDay.update(dayNight.time, dt, controls.target);
+      market.update(dayNight.time, dt, controls.target);
     }
     renderer.render(scene, camera);
   };
