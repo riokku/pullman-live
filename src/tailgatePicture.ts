@@ -5,6 +5,8 @@ import { merged, painted } from './drive/scenery';
 import { box, CHEST, CREAM, CRIMSON, GRAY, JERSEY, JERSEY_NAME, lettering, LOGO, logoPatch, NUMBER_ROWS, NUMBERS, painter, Parts, stampLogo, tube, WHITE } from './gameDayKit';
 import { GroupLife } from './groupLife';
 import { bendJoints, buildPeople, CHILD, gestureArms, peopleFinish, townspeople, walkCycle } from './peopleKit';
+import { MOTORHOME, SET_IN, UNDER_THE_AWNING } from './motorhomes';
+import { motorhomes } from './motorhomePicture';
 import { NearAndFar } from './peopleDetail';
 import { seededRandom } from './random';
 import { bearing, BOARDS_APART, cornhole, type Doing, ELBOW, gameStretches, GRILL, handAt, type Held, heldBy, type Kind, KINDS, SPEAKER, type Stretch, tailgaters } from './tailgateLife';
@@ -46,7 +48,7 @@ export class Tailgates {
   private readonly p = new THREE.Vector3();
   private readonly s = new THREE.Vector3();
 
-  constructor(spots: readonly ParkingSpace[], private readonly groundAt: (x: number, z: number) => number, open: (x: number, z: number) => boolean, phone: boolean) {
+  constructor(spots: readonly ParkingSpace[], private readonly groundAt: (x: number, z: number) => number, open: (x: number, z: number) => boolean, phone: boolean, homes: readonly ParkingSpace[] = []) {
     const random = seededRandom(2027), c = new THREE.Color();
     const looks = townspeople().flatMap((person, i) => (person.garment || person.name === 'fan' ? [{ ...measure(person.shapes.close, i, person.height), bib: person.name === 'grower' }] : []));
     const counts: number[] = [];
@@ -90,6 +92,17 @@ export class Tailgates {
     this.group.add(stampLogo(tents, roofLogos(), (i) => (i % 4 === 1 ? CRIMSON[0] : WHITE)));
     // And on the front of each cool box.
     this.group.add(stampLogo(tents, logoPatch(0.28).rotateY(Math.PI).translate(0.95, 0.18, -1.045), () => WHITE));
+
+    // The motorhomes, with a flag each and friends under the awning.
+    const parked = motorhomes(homes, groundAt);
+    this.group.add(parked.group);
+    this.solid.push(...parked.solid);
+    for (const s of homes) {
+      const heading = Math.atan2(s.inX, s.inZ), at = (x: number, z: number) => [s.x + s.inZ * x + s.inX * z, s.z - s.inX * x + s.inZ * z] as const;
+      for (const g of UNDER_THE_AWNING) { const [x, z] = at(g.x, g.z); add(g.doing, x, z, heading + g.face); }
+      const [x, z] = at(-MOTORHOME.long / 2 - 0.15, SET_IN - 0.6);
+      this.poles.push({ x, y: groundAt(x, z), z, turn: random() * 0.5, high: 5.6 });
+    }
 
     // Catch in every other open stretch, and cornhole in the rest.
     const stretches = gameStretches(spots, open, phone ? 6 : 14);
