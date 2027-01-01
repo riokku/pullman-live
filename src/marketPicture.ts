@@ -113,7 +113,7 @@ export function signPaint(signs: readonly string[] = SIGNS, boards: readonly str
   sheet.colorSpace = THREE.SRGBColorSpace;
   sheet.anisotropy = 4;
   const material = new THREE.MeshLambertMaterial({ map: sheet, side: THREE.DoubleSide });
-  patchShader(material, 'market-signs', (shader) => {
+  patchShader(material, `signs-${signs.length}`, (shader) => {
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float cell;')
       .replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv = vec2(uv.x, 1.0 - (cell + 1.0 - uv.y) / ${signs.length.toFixed(1)});`);
   });
