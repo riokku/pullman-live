@@ -42,15 +42,16 @@ const CELL = 16;
 
 /** The street furniture (and the street-light poles and play equipment: see `playAndPoles.ts`), filed by grid square, so the car only checks what's near it. */
 export class FurnitureIndex {
-  private readonly grid = new Map<string, Circle[]>();
+  private readonly grid = new Map<string, (Circle & { there?: () => boolean })[]>();
 
   constructor(circles: readonly Circle[] = []) {
     this.add(circles);
   }
 
-  /** Files more things to bump off: the playgrounds' equipment, say, once it has been placed. */
-  add(circles: readonly Circle[]): void {
-    for (const c of circles) {
+  /** Files more things to bump off: the playgrounds' equipment, say, once it has been placed. `there` says whether they're there just now, for things that come and go. */
+  add(circles: readonly Circle[], there?: () => boolean): void {
+    for (const each of circles) {
+      const c = there ? { ...each, there } : each;
       const key = `${Math.floor(c.x / CELL)},${Math.floor(c.z / CELL)}`;
       const list = this.grid.get(key);
       if (list) list.push(c);
@@ -64,7 +65,7 @@ export class FurnitureIndex {
     for (let i = cx - 1; i <= cx + 1; i++) {
       for (let j = cz - 1; j <= cz + 1; j++) {
         for (const c of this.grid.get(`${i},${j}`) ?? []) {
-          const push = pushOutOfCircle(x, z, radius, c);
+          const push = !c.there || c.there() ? pushOutOfCircle(x, z, radius, c) : null;
           if (push) return push;
         }
       }

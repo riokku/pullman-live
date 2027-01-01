@@ -5,11 +5,12 @@ import type { Ground } from './effects';
 import type { Arena } from './fight';
 import { clamp } from './poses';
 
-const LONG = 1.5, HIGH = 0.72;
+const LONG = 1.5;
+export const HIGH = 0.72;
 
-/** One bale, pulled in where the twine's tied, with wisps sticking out all over. */
-function baleShape(random: () => number): THREE.BufferGeometry {
-  const box = new RoundedBoxGeometry(LONG, HIGH, HIGH, 5, 0.07), p = box.getAttribute('position'), uv = box.getAttribute('uv'), n = box.getAttribute('normal');
+/** One bale, pulled in where the twine's tied, with wisps sticking out all over. (`fine` is how smoothly its corners round: less where there are many.) */
+export function baleShape(random: () => number, fine = 5): THREE.BufferGeometry {
+  const box = new RoundedBoxGeometry(LONG, HIGH, HIGH, fine, 0.07), p = box.getAttribute('position'), uv = box.getAttribute('uv'), n = box.getAttribute('normal');
   const shade: number[] = [];
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), lump = 1 + 0.035 * Math.sin(x * 9 + y * 7) * Math.sin(z * 8 + x * 4);
@@ -44,7 +45,7 @@ function baleShape(random: () => number): THREE.BufferGeometry {
 }
 
 /** Painted straw: strands along the left half, with two ties of twine, and cut ends on the right. */
-function strawPicture(random: () => number): THREE.CanvasTexture {
+export function strawPicture(random: () => number): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = 256;
@@ -93,14 +94,20 @@ export class Bales {
 }
 const BACK = new THREE.Vector3();
 
-/** Straw bales across both ends of the street, stacked a little carelessly. */
+/** Straw bales across both ends of the street, stacked a little carelessly, and in a row down each side where there are no shops. */
 export function buildBales(arena: Arena, ground: Ground, random: () => number): Bales {
-  const shape = baleShape(random), c = new THREE.Color();
+  const shape = baleShape(random, arena.baled ? 2 : 5), c = new THREE.Color();
   const places: THREE.Matrix4[] = [], up = new THREE.Vector3(0, 1, 0), along = Math.atan2(arena.alongX, arena.alongZ);
   for (const end of [-1, 1]) for (const [row, from] of [[0, 0], [1, 0.8]]) for (let w = -arena.halfWidth + 1 + from; w <= arena.halfWidth - 1 - from; w += 1.58) {
     if (row && random() < 0.35) continue;
     const l = end * (arena.halfLength + 0.55 + random() * 0.2), x = arena.x + l * arena.alongX - w * arena.alongZ, z = arena.z + l * arena.alongZ + w * arena.alongX;
     places.push(new THREE.Matrix4().compose(new THREE.Vector3(x, ground(x, z) + 0.34 + row * 0.7, z), new THREE.Quaternion().setFromAxisAngle(up, along + (random() - 0.5) * 0.24), new THREE.Vector3(1, 1, 1)));
+  }
+  if (arena.baled) for (const side of [-1, 1]) for (let l = -arena.halfLength - 0.3; l <= arena.halfLength + 0.6; l += 1.6) {
+    const w = side * (arena.halfWidth + 0.5 + random() * 0.15), x = arena.x + l * arena.alongX - w * arena.alongZ, z = arena.z + l * arena.alongZ + w * arena.alongX;
+    // (Lying with the slope, each end on the ground.)
+    const ux = Math.sin(along), uz = Math.cos(along), tilt = Math.atan2(ground(x + ux * 0.7, z + uz * 0.7) - ground(x - ux * 0.7, z - uz * 0.7), 1.4);
+    places.push(new THREE.Matrix4().compose(new THREE.Vector3(x, ground(x, z) + 0.34, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, along - Math.PI / 2 + (random() - 0.5) * 0.12, tilt, 'YXZ')), new THREE.Vector3(1, 1, 1)));
   }
   const bales = new THREE.InstancedMesh(shape, new THREE.MeshLambertMaterial({ map: strawPicture(random), vertexColors: true, side: THREE.DoubleSide }), places.length);
   places.forEach((m, i) => { bales.setMatrixAt(i, m); bales.setColorAt(i, c.setScalar(0.9 + random() * 0.18)); });

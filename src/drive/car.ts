@@ -54,6 +54,11 @@ export const OFF_ROAD_TOP_SPEED = TAXI.handling.offRoadTopSpeed;
 export const REVERSE_TOP_SPEED = 7;
 /** Gravity (m/s per second), to turn a car's grip in g into a sideways pull. */
 const G = 9.81;
+/**
+ * How soon the steering softens as the car speeds up (m/s): at this speed, holding the wheel hard
+ * over turns the car half as quickly as when crawling, so corners swing wider the faster you go.
+ */
+const STEER_SOFTENS = 12;
 /** Running wide past its grip scrubs off speed: this share per second, when far past it. */
 const PUSH_SCRUB = 0.5;
 const ROLLING = 1.2;
@@ -117,7 +122,7 @@ export function stepCar(car: CarState, input: CarInput, dt: number, onRoad: bool
 
   // Steering bites harder at low speed and gently at high speed, and does nothing standing still,
   // unless you're on the pedals (e.g. nosed into a wall): then the car can still turn itself away.
-  let bite = Math.min(1, Math.abs(speed) / 5) / (1 + Math.abs(speed) / 20);
+  let bite = Math.min(1, Math.abs(speed) / 5) / (1 + Math.abs(speed) / STEER_SOFTENS);
   if (pedal !== 0) bite = Math.max(bite, 0.3);
   if (sliding) bite = Math.max(bite, 0.75) * DRIFT_TURN;
   const direction = Math.abs(speed) > 0.5 ? Math.sign(speed) : Math.sign(pedal);
@@ -263,17 +268,23 @@ export function glide(car: CarState, steer: number, dt: number): CarState {
   return next;
 }
 
-/** Steering eases on this fast (full lock per second) and back off faster, so a tap on a key is a small correction. */
-const STEER_IN = 7;
-const STEER_BACK = 11;
+/** The wheel goes over at half its usual speed (see `steerSpeed`) by this fast (m/s), so a tap at speed is a small correction... */
+const STEER_CALMS = 25;
+/** ...comes back to the middle this many times quicker, however fast the car's going, so letting go stops the turn... */
+const STEER_BACK = 1.6;
+/** ...and is flung over this fast (full locks per second) in a handbrake drift, whatever the car. */
+const DRIFT_STEER = 7;
 
 /**
- * Eases the steering from `now` towards the keys held (`wanted`, -1 to 1)
- * over `dt` seconds, so it turns in smoothly rather than snapping to full lock.
+ * Eases the steering from `now` towards the keys or stick held (`wanted`, -1 to 1) over `dt`
+ * seconds, so it turns in smoothly rather than snapping to full lock: more gently the faster the
+ * car is going (`speed`, m/s), and as quick as ever in a handbrake drift (`sliding`).
  */
-export function easeSteer(now: number, wanted: number, dt: number): number {
+export function easeSteer(now: number, wanted: number, dt: number, speed: number, handling: Handling, sliding = false): number {
   const turningIn = wanted !== 0 && Math.sign(wanted) === Math.sign(now || wanted) && Math.abs(wanted) > Math.abs(now);
-  const step = (turningIn ? STEER_IN : STEER_BACK) * dt;
+  const quick = sliding ? DRIFT_STEER : handling.steerSpeed;
+  const calm = sliding ? 1 : 1 + Math.abs(speed) / STEER_CALMS;
+  const step = (turningIn ? quick / calm : quick * STEER_BACK) * dt;
   return Math.abs(wanted - now) <= step ? wanted : now + Math.sign(wanted - now) * step;
 }
 

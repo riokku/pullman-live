@@ -38,6 +38,7 @@ interface Tiled {
   /** `box` is where the block's plants stand. */
   tiles: { mesh: THREE.InstancedMesh; start: number; box: THREE.Box3 }[];
   far?: () => THREE.BufferGeometry;
+  farFrom: number;
   placedAt: number;
   colouredAt: number;
 }
@@ -52,9 +53,9 @@ export class TownTiles {
 
   /**
    * Draws `whole` in blocks from now on. Its plants must be in block order (`inTileOrder`), standing at `spots`.
-   * `far` gives a simpler shape for blocks a long way off (asked every frame, as it can change with the seasons).
+   * `far` gives a simpler shape for blocks a long way off (asked every frame, as it can change with the seasons), at least `farFrom` metres away.
    */
-  add(whole: THREE.InstancedMesh, spots: readonly Placed[], far?: () => THREE.BufferGeometry): void {
+  add(whole: THREE.InstancedMesh, spots: readonly Placed[], far?: () => THREE.BufferGeometry, farFrom = FAR): void {
     whole.visible = false;
     const tiles: Tiled['tiles'] = [];
     for (let start = 0, end = 0; start < spots.length; start = end) {
@@ -73,17 +74,22 @@ export class TownTiles {
       this.group.add(mesh);
       tiles.push({ mesh, start, box });
     }
-    this.tiled.push({ whole, tiles, far, placedAt: -1, colouredAt: -1 });
+    this.tiled.push({ whole, tiles, far, farFrom, placedAt: -1, colouredAt: -1 });
+  }
+
+  /** Shows or hides everything drawn for these meshes (drive mode draws some of them itself). */
+  show(wholes: readonly THREE.InstancedMesh[], shown: boolean): void {
+    for (const { whole, tiles } of this.tiled) if (wholes.includes(whole)) for (const { mesh } of tiles) mesh.visible = shown;
   }
 
   /** Call every frame: passes on whatever has changed on the whole meshes, and picks each block's shape for how far off it is. */
   update(camera: THREE.Vector3): void {
     for (const tiled of this.tiled) {
-      const { whole, tiles, far } = tiled, colours = whole.instanceColor;
+      const { whole, tiles, far, farFrom } = tiled, colours = whole.instanceColor;
       const moved = whole.instanceMatrix.version !== tiled.placedAt, recoloured = colours !== null && colours.version !== tiled.colouredAt;
       for (const { mesh, start, box } of tiles) {
         // The shape changes with the seasons, and when the models arrive.
-        mesh.geometry = far && box.distanceToPoint(camera) >= FAR ? far() : whole.geometry;
+        mesh.geometry = far && box.distanceToPoint(camera) >= farFrom ? far() : whole.geometry;
         mesh.castShadow = whole.castShadow;
         mesh.receiveShadow = whole.receiveShadow;
         mesh.customDepthMaterial = whole.customDepthMaterial;

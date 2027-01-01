@@ -113,6 +113,25 @@ describe('bumping into things', () => {
     expect(18 + push.dx).toBeCloseTo(21.2);
   });
 
+  it('lets a car along a street that runs under a building, between its sides', () => {
+    const under = new BuildingIndex([{ p: square }], [{ k: 'minor', w: 7, p: [-50, 10, 50, 10] }]);
+    for (let x = -10; x <= 30; x++) expect(under.push(x, 10, 1.2)).toBeNull();
+    // Too near the side: back towards the middle of the street, not out through the far wall.
+    const push = under.push(10, 13, 1.2)!;
+    expect([push.dx, push.dz]).toEqual([expect.closeTo(0), expect.closeTo(-0.7)]);
+    // The rest of the building is as solid as ever, and so is one with only a service lane drawn under it.
+    expect(under.push(18, 4, 1.2)).not.toBeNull();
+    expect(new BuildingIndex([{ p: square }], [{ k: 'service', w: 7, p: [-50, 10, 50, 10] }]).push(10, 10, 1.2)).not.toBeNull();
+  });
+
+  it('sees along under a building, but not through its floor', () => {
+    const under = new BuildingIndex([{ p: square, h: 12 }], [{ k: 'minor', w: 7, p: [-50, 10, 50, 10] }]);
+    const sight = (y: number) => under.clearSight({ x: 15, y: 2, z: 10 }, { x: 2, y, z: 10 }, () => 0);
+    expect(sight(3)).toBe(1);
+    expect(sight(6)).toBeLessThan(0.6);
+    expect(sight(6)).toBeGreaterThan(0.3);
+  });
+
   it('keeps cars apart', () => {
     expect(pushOutOfCircle(0, 0, 1, { x: 5, z: 0, r: 2 })).toBeNull();
     const push = pushOutOfCircle(0, 0, 1, { x: 2, z: 0, r: 2 })!;

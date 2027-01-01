@@ -1,4 +1,5 @@
-import type { Foe, Walls } from './fight';
+import type { Walls } from './fight';
+import { type Foe, stout } from './foes';
 
 /** The Cook's pot lid, thrown flat. It hops from foe to foe, `hits` at most and each only once, no further than `hop` at a time, then comes home. */
 export const LID = { speed: 20, home: 25, reach: 11, hop: 7.5, hits: 6, damage: 1, knock: 6.5, r: 0.4, releases: 0.13, end: 0.38, recharge: 2.6 } as const;
@@ -59,7 +60,7 @@ export class Lid {
       this.turnHome();
     }
     for (const foe of foes) {
-      if (this.struck.has(foe.id) || !hittable(foe) || Math.hypot(foe.x - this.x, foe.z - this.z) > LID.r + 0.6 || this.struck.size >= LID.hits) continue;
+      if (this.struck.has(foe.id) || !hittable(foe) || Math.hypot(foe.x - this.x, foe.z - this.z) > LID.r + 0.6 + stout(foe.kind) || this.struck.size >= LID.hits) continue;
       this.struck.add(foe.id);
       const speed = Math.hypot(this.vx, this.vz) || 1;
       strike(foe, this.vx / speed, this.vz / speed);

@@ -129,5 +129,18 @@ export class Rig {
     }
   }
 
+  /** Puts them on ground `y` up: whatever the knees do, the lower foot (or the seat of the trousers) is on it. */
+  stand(x: number, y: number, z: number, heading: number, up: number, seated = false): void {
+    const { group, bone } = this;
+    group.position.set(x, y, z);
+    group.rotation.y = heading;
+    group.updateMatrixWorld(true);
+    let low = Infinity;
+    for (const foot of [bone.footL, bone.footR]) for (const z of [-0.06, 0.17]) low = Math.min(low, shift.set(0, -0.1, z).applyMatrix4(foot.matrixWorld).y);
+    if (seated) low = Math.min(low, shift.set(0, -0.12, -0.05).applyMatrix4(bone.hips.matrixWorld).y);
+    group.position.y += y - low + up;
+    group.updateMatrixWorld(true);
+  }
+
   dispose(): void { (this.mesh.material as THREE.Material).dispose(); this.mesh.skeleton.dispose(); }
 }

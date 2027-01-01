@@ -5,8 +5,9 @@ export const CLOSE_UP = 14;
 /** ...and nearer than this, less so; further off, with their simple shape. */
 export const NEARBY = 55;
 
-/** The per-person numbers that go along with where they are (see `walkCycle` and `gestureArms`). */
-const MOVES = ['stride', 'gesture'] as const;
+/** The per-person numbers that go along with where they are (see `walkCycle`, `gestureArms` and `bendJoints`), and how many of each. */
+const MOVES = { stride: 2, gesture: 2, bend: 3 } as const;
+const MOVE_NAMES = Object.keys(MOVES) as (keyof typeof MOVES)[];
 
 /** One look's people: where they all are, and the three shapes that draw the ones in view. */
 interface Look { everyone: THREE.InstancedMesh; close: THREE.InstancedMesh; near: THREE.InstancedMesh; far: THREE.InstancedMesh }
@@ -38,8 +39,8 @@ export class NearAndFar {
 
   private drawn(shape: THREE.BufferGeometry, all: THREE.InstancedMesh): THREE.InstancedMesh {
     const people = all.instanceMatrix.count;
-    for (const name of MOVES) {
-      if (all.geometry.getAttribute(name)) shape.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(people * 2), 2));
+    for (const name of MOVE_NAMES) {
+      if (all.geometry.getAttribute(name)) shape.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(people * MOVES[name]), MOVES[name]));
     }
     const mesh = new THREE.InstancedMesh(shape, all.material, people);
     if (all.instanceColor) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(people * 3), 3);
@@ -71,7 +72,7 @@ export class NearAndFar {
         if (!mesh.visible) continue;
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-        for (const name of MOVES) {
+        for (const name of MOVE_NAMES) {
           const moves = mesh.geometry.getAttribute(name);
           if (moves) moves.needsUpdate = true;
         }
@@ -84,9 +85,11 @@ export class NearAndFar {
     const at = from.instanceMatrix.array, into = to.instanceMatrix.array;
     for (let n = 0; n < 16; n++) into[slot * 16 + n] = at[i * 16 + n];
     if (from.instanceColor && to.instanceColor) to.instanceColor.setXYZ(slot, from.instanceColor.getX(i), from.instanceColor.getY(i), from.instanceColor.getZ(i));
-    for (const name of MOVES) {
+    for (const name of MOVE_NAMES) {
       const moves = from.geometry.getAttribute(name);
-      if (moves) (to.geometry.getAttribute(name) as THREE.InstancedBufferAttribute).setXY(slot, moves.getX(i), moves.getY(i));
+      if (!moves) continue;
+      const mine = to.geometry.getAttribute(name);
+      for (let k = 0; k < MOVES[name]; k++) mine.setComponent(slot, k, moves.getComponent(i, k));
     }
   }
 }
