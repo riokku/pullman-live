@@ -413,6 +413,10 @@ export const LANDMARKS: Landmark[] = [
   { name: 'KQQQ Radio Station', model: 'models/landmarks/kqqq_radio.glb', x: -2130.5, z: 505.05, rotationDegrees: 0 },
   { note: 'Gladish Community and Cultural Center', model: 'models/landmarks/gladish_center.glb', x: -483.07, z: 10.33, rotationDegrees: 0 },
   { note: 'Gannon-Goldsworthy Halls', model: 'models/landmarks/gannon_goldsworthy.glb', x: 1081.93, z: 361.76, rotationDegrees: 0 },
+  { note: 'Research & Technology Park, Building Two', model: 'models/landmarks/research_park_two.glb', x: 1271.73, z: -1530.25, rotationDegrees: 0 },
+  { note: 'Research & Technology Park, Building One', model: 'models/landmarks/research_park_one.glb', x: 1116.36, z: -1479.79, rotationDegrees: 0 },
+  { note: 'Research & Technology Park, Building One, the block behind', model: 'models/landmarks/research_park_one_link.glb', x: 1133.9, z: -1512.52, rotationDegrees: 0 },
+  { note: 'Research & Technology Park, Building One, the hall at the back', model: 'models/landmarks/research_park_one_hall.glb', x: 1129.13, z: -1537.5, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */
