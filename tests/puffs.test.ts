@@ -27,6 +27,7 @@ describe('puffs of smoke and dust', () => {
     const puffs = new Puffs();
     for (let i = 0; i < MOST_PUFFS + 25; i++) puffs.add(puff());
     expect(puffs.count).toBe(MOST_PUFFS);
+    expect(puffs.mesh.count).toBe(MOST_PUFFS);
   });
 
   it('clears away when driving stops', () => {
@@ -34,5 +35,17 @@ describe('puffs of smoke and dust', () => {
     for (let i = 0; i < 10; i++) puffs.add(puff());
     puffs.clear();
     expect(puffs.count).toBe(0);
+  });
+
+  it('sends the graphics card nothing when there are no puffs', () => {
+    const puffs = new Puffs();
+    expect(puffs.mesh.count).toBe(0);
+    puffs.add(puff({ life: 0.2 }));
+    puffs.add(puff({ life: 0.5 }));
+    expect(puffs.mesh.count).toBe(2);
+    for (let t = 0; t < 0.3; t += 1 / 60) puffs.update(1 / 60);
+    expect(puffs.mesh.count).toBe(2); // (the second is still there, and stays in its place)
+    for (let t = 0; t < 0.3; t += 1 / 60) puffs.update(1 / 60);
+    expect(puffs.mesh.count).toBe(0);
   });
 });
