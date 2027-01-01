@@ -75,13 +75,13 @@ export class GrassTufts {
 
   /**
    * @param ground the ground's mesh, with everything already painted on its material but the lamplight
-   * @param longGrass whether the grass is left to grow long at a point (under woods, say)
+   * @param tallness how many times taller than a lawn the grass is left to grow at a point (under woods or on the wild slopes, say)
    */
   constructor(
     private readonly terrain: Pick<Terrain, 'heightAt' | 'minX' | 'minZ' | 'maxX' | 'maxZ' | 'step' | 'cols' | 'rows'>,
     ground: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>,
     private readonly paved: PavedGround,
-    private readonly longGrass: (x: number, z: number) => boolean,
+    private readonly tallness: (x: number, z: number) => number,
     private readonly detail: TuftDetail,
   ) {
     this.groundSlope = ground.geometry.getAttribute('normal') as THREE.BufferAttribute;
@@ -157,7 +157,7 @@ export class GrassTufts {
       }
       // Long and short in soft drifts a few metres across, as a lawn is a week after mowing.
       const drift = 0.5 + 0.25 * (Math.sin(x * 0.31 + z * 0.17) + Math.sin(z * 0.43 - x * 0.12));
-      const height = (0.13 + 0.1 * size + 0.13 * drift) * (this.longGrass(x, z) ? 1.9 : 1);
+      const height = (0.13 + 0.1 * size + 0.13 * drift) * this.tallness(x, z);
       this.foot.setXYZ(i, x, terrain.heightAt(x, z), z);
       this.tuft.setXYZ(i, turn, height, out);
       this.spot.setXY(i, (x - terrain.minX) / (terrain.maxX - terrain.minX), 1 - (z - terrain.minZ) / (terrain.maxZ - terrain.minZ));
@@ -188,7 +188,7 @@ function tuftMaterial(ground: THREE.MeshLambertMaterial, reach: number): THREE.M
   material.customProgramCacheKey = ground.customProgramCacheKey;
   patchShader(material, 'grass-tufts', (shader) => {
     // The ground's painted flowers stay on the ground: on a blade they'd be white scraps.
-    Object.assign(shader.uniforms, WIND_UNIFORMS, { uGrassFlowers: { value: 0 } });
+    Object.assign(shader.uniforms, WIND_UNIFORMS, { uGrassFlowers: { value: 0 }, uWildBlooms: { value: 0 } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
 attribute vec3 aFoot;

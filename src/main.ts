@@ -94,6 +94,8 @@ import { TimeControl } from './timeControl';
 import { Seasons, seasonFor } from './seasons';
 import { DORMANT, FLOWERS, paintGrass } from './paintedGrass';
 import { GrassTufts } from './grassTufts';
+import { wildGround } from './wildGround';
+import { NO_SHAPE, WildFlowers, wildFlowerSpots } from './wildFlowers';
 import { PavedGround } from './pavedGround';
 import { hollowness, paintHills } from './paintedHills';
 import { SunShadows } from './sunShadows';
@@ -385,13 +387,19 @@ async function start(): Promise<void> {
   seasons.watch(setMirroredBank);
   seasons.watch(setFountainSeason);
   // The grass painted with patches, brush strokes, clover and a few flowers (registered after the seasons, so their colours go on top).
-  const setGrassFlowers = paintGrass(terrainMesh.material as THREE.MeshLambertMaterial);
+  // On the open slopes, where nobody mows, it grows tall and wild.
+  const wild = wildGround(map, terrain);
+  const setGrassFlowers = paintGrass(terrainMesh.material as THREE.MeshLambertMaterial, wild);
   // The hills painted in light and shade, with pale crests and deep green hollows.
   const terrainHeights = terrainMesh.geometry.getAttribute('position');
   terrainMesh.geometry.setAttribute('aHollow', new THREE.BufferAttribute(
     hollowness(Array.from({ length: terrainHeights.count }, (_, i) => terrainHeights.getY(i)), terrain.cols, terrain.rows), 1));
   paintHills(terrainMesh.material as THREE.MeshLambertMaterial);
-  seasons.watch((season, snow) => setGrassFlowers(snow ? 0 : FLOWERS[season], DORMANT[season]));
+  seasons.watch((season, snow) => setGrassFlowers(snow ? 0 : FLOWERS[season], DORMANT[season], season));
+  const wildFlowers = new WildFlowers(wildFlowerSpots(wild, groundAt, QUALITY.parkPlants));
+  // (Planted before the blocks are measured round them.)
+  seasons.watch((season, snow) => wildFlowers.setSeason(season, snow));
+  for (const { mesh, spots } of wildFlowers.kinds) townTiles.add(mesh, spots, () => NO_SHAPE);
   // The trees' Blender models in place of the simple shapes, once they've downloaded.
   const treesShaped = treesComing.then((models) => {
     reshapeTrees(forest, models, QUALITY.foliage);
@@ -528,7 +536,7 @@ async function start(): Promise<void> {
   seasons.watch((season, snow) => flowers.setSeason(season, snow));
   let garages: GarageDoor[] = [];
   // Tufts of grass on the lawns near the camera (after everything painted on the ground, which they share).
-  const grass = new GrassTufts(terrain, terrainMesh as THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>, paved, (x, z) => ground.groundAt(x, z) === 'wood', QUALITY.grass);
+  const grass = new GrassTufts(terrain, terrainMesh as THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>, paved, (x, z) => (ground.groundAt(x, z) === 'wood' ? 1.9 : 1 + 1.2 * wild.at(x, z)), QUALITY.grass);
   grass.mesh.receiveShadow = QUALITY.sunShadows;
   seasons.watch((_season, snow) => { grass.buried = snow; });
   scene.add(grass.mesh);
