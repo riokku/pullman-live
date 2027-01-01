@@ -20,7 +20,7 @@ import { seededRandom } from '../random';
 import { SLOW_ENOUGH, STOP_RADIUS, Shift, type Spot } from './passengers';
 import { distanceWords, PassengerMarkers } from './passengerMarkers';
 import { clockWords, LOW_TIME, Round } from './round';
-import { DriveSound, ENGINES, gearAt } from './sound';
+import { DriveSound, ENGINES, gearAt, planeNote } from './sound';
 import { SpeedDial } from './speedDial';
 import { BestScore, bestKeyFor } from './best';
 import { BestLap, DOWNTOWN, gapWords, lapWords, TimeTrial, type TrialEvent } from './timeTrial';
@@ -304,6 +304,9 @@ export class DriveMode {
   festive?: () => FestiveThings | null;
   /** Fall's heaps of leaves along the streets, to drive through. */
   leafHeaps: LeafHeaps | null = null;
+  /** Where the crop duster's flying, or null while it's put away. */
+  plane: () => { x: number; y: number; z: number } | null = () => null;
+  private planeAway = Infinity;
   /** Downtown's bolted-down lamp posts, benches, bike racks and bins, to bump off (see `streetFurniture.ts`). */
   furniture?: FurnitureIndex;
   /** The made-up traffic, if there is any yet: it reacts to you, gets shoved and honks. */
@@ -619,7 +622,7 @@ export class DriveMode {
     this.again = this.panel.querySelector('.drive-again')!;
     this.again.addEventListener('click', () => this.newRound());
     this.bookButton = this.panel.querySelector('.drive-book')!;
-    this.bookButton.addEventListener('click', () => { this.releaseAll(); this.sound.engine(0, 0); this.sound.screech(0); this.pages.show(); });
+    this.bookButton.addEventListener('click', () => { this.releaseAll(); this.sound.engine(0, 0); this.sound.screech(0); this.sound.hearPlane(null); this.pages.show(); });
     this.pages.onClose = () => this.showBook();
     this.showBook();
     this.modeButtons = [...this.panel.querySelectorAll<HTMLButtonElement>('.drive-modes .drive-mode')];
@@ -966,6 +969,7 @@ export class DriveMode {
     const z = THREE.MathUtils.clamp(next.z, t.minZ + 20, t.maxZ - 20);
     this.car = this.bumpIntoThings({ ...next, x, z, speed: x !== next.x || z !== next.z ? 0 : next.speed });
     this.hearTraffic();
+    this.hearPlane(dt);
     this.beDaring(dt);
     this.shake = Math.max(0, this.shake - dt * 3);
     this.scenery?.update(dt, this.car.x, this.car.z);
@@ -1144,6 +1148,7 @@ export class DriveMode {
     strollers.update(dt, this.clock, walker, this.footing, this.clock < this.wavingUntil);
     this.clock += dt;
     this.hearTraffic();
+    this.hearPlane(dt);
     this.chat(dt);
     this.scenery?.update(dt, walker.x, walker.z);
     this.shake = Math.max(0, this.shake - dt * 3);
@@ -1679,6 +1684,14 @@ export class DriveMode {
       else if (event.chain > 1) this.daringSign.end(`${event.chain} in a row!`, '');
       else this.daringSign.hide();
     }
+  }
+
+  /** The crop duster droning over, as loud as it's near. */
+  private hearPlane(dt: number): void {
+    const plane = this.plane(), { x, z } = this.here, away = plane ? Math.hypot(plane.x - x, plane.y - this.groundAt(x, z), plane.z - z) : Infinity;
+    const closing = dt > 0 && Number.isFinite(away) && Number.isFinite(this.planeAway) ? (this.planeAway - away) / dt : 0;
+    this.planeAway = away;
+    this.sound.hearPlane(plane ? planeNote(away, closing) : null);
   }
 
   /** Tells the traffic where you are, so it reacts, and plays its honks. */

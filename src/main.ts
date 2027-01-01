@@ -1666,6 +1666,7 @@ async function start(): Promise<void> {
   if (dusted) {
     duster = new CropDuster(flightOver(dusted, terrain), QUALITY.sunShadows);
     scene.add(duster.group);
+    drive.plane = () => (duster?.group.visible ? duster.plane.position : null);
     if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { duster });
   }
   // Combines in the wheat in summer, and bales in fall, clear of the trees, streets and buildings.
