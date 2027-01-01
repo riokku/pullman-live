@@ -75,6 +75,8 @@ import type { FurnitureIndex } from './streetFurniture';
 
 /** The bus's brake pedal is this share of its full braking (Space): gentle enough for people standing up. */
 const BUS_BRAKE = 0.53;
+/** How fast a lawn sprinkler cleans the car, next to the car wash. */
+const RINSE = 0.4;
 /** The arrow floats this much higher over the bus than over a car (metres). */
 const ARROW_OVER_BUS = 1.6;
 /** ...and this much higher over a load of cheese or furniture. */
@@ -304,6 +306,8 @@ export class DriveMode {
   festive?: () => FestiveThings | null;
   /** Fall's heaps of leaves along the streets, to drive through. */
   leafHeaps: LeafHeaps | null = null;
+  /** The lawn sprinklers, which rinse a dirty car a little (see `sprinklers.ts`). */
+  sprinklers: { wets(x: number, z: number): boolean } | null = null;
   /** Downtown's bolted-down lamp posts, benches, bike racks and bins, to bump off (see `streetFurniture.ts`). */
   furniture?: FurnitureIndex;
   /** The made-up traffic, if there is any yet: it reacts to you, gets shoved and honks. */
@@ -2205,6 +2209,10 @@ export class DriveMode {
         this.tellNews(this.dirtyGoingIn >= FILTHY ? '★ Squeaky clean! There was a car under there after all' : '★ Squeaky clean!');
         this.sound.pickUp();
       }
+    } else if (!this.air.flying && this.grime.amount > 0 && this.sprinklers?.wets(x, z)) {
+      // A rinse, slower than the car wash.
+      this.dirtyGoingIn = Math.max(this.dirtyGoingIn, this.grime.amount);
+      if (this.grime.wash(dt * RINSE) && this.dirtyGoingIn >= WORTH_WASHING) this.tellNews('★ Rinsed clean by somebody’s sprinkler!');
     } else {
       this.dirtyGoingIn = 0;
       if (!this.air.flying && this.grime.drive(dt, speed, onRoad, this.surface)) this.tellNews('🚗 Your car is filthy! There’s a car wash behind Sunset Mart on Bishop Boulevard');

@@ -132,6 +132,7 @@ import { NO_SHAPE, TownTiles } from './townTiles';
 import { StillThings } from './stillThings';
 import { bushSpots, plantBushes, type BushData } from './bushes';
 import { curbMesh, streetSides } from './curbs';
+import { lawnSprinklers, Sprinklers, watering } from './sprinklers';
 import { CropDuster, dusterOut, flightOver, sprayedField } from './cropDuster';
 import { buildCrossingIslands, CROSSING_ISLANDS } from './crossingIslands';
 import { neighbourhoodSidewalkMesh } from './neighbourhoodSidewalks';
@@ -1271,7 +1272,7 @@ async function start(): Promise<void> {
   };
   let wildlife: Wildlife | null = null;
   drive.reactive = () => ambient;
-  let duster: CropDuster | null = null;
+  let duster: CropDuster | null = null, sprinklers: Sprinklers | null = null;
   /** What the weather has done to the road: snow and rain make it slippery. */
   const roadNow = () => surfaceFor(weather.look.precipitation, weather.look.intensity, seasons.snow);
   // The driving game and the live map are kept apart: the game hides the map's own marks
@@ -1305,6 +1306,7 @@ async function start(): Promise<void> {
     if (schoolBuses) schoolBuses.group.visible = !on;
     showMapMarks(!on);
     if (duster) duster.away = on;
+    if (sprinklers) sprinklers.away = on;
     litterBins.visible = true;
     if (harvesting) harvesting.away = on;
     if (sledding) sledding.away = on;
@@ -1538,6 +1540,10 @@ async function start(): Promise<void> {
     stillThings.update(camera.position);
     harvesting?.update(dt, camera.position);
     duster?.update(dt, () => dusterOut(seasons.season, seasons.snow || weather.look.precipitation !== null, dayNight.time));
+    sprinklers?.update(dt, camera.position, () => {
+      const { weekday, seconds } = pullmanNow(dayNight.time);
+      return watering(seasons.season, seasons.snow || weather.look.precipitation !== null, weekday, seconds / 3600);
+    });
     groundBlocks.update(camera);
     parkedCars?.update(camera.position);
     bushes.foliage.update(camera.position);
@@ -1660,6 +1666,13 @@ async function start(): Promise<void> {
   const openForPeople = clearOfCircles(streetProps().map(({ x, z }) => ({ x, z, r: 1.3 })), (x, z) => roomForFlowers(x, z) && !drive.furniture?.push(x, z, 0.3));
   halloween.settle(buildings.frontDoors, blocks(map.roads), clearOfCircles(ornaments.spots.map(({ x, z }) => ({ x, z, r: 1.3 })), (x, z) => openForPeople(x, z) && !paved.covers(x, z) && !driveRoads.onRoad(x, z)), openForPeople);
   lampLight.shineOn(scene);
+
+  // Sprinklers on the front lawns, by the city's watering rules.
+  const offOrnaments = clearOfCircles(ornaments.spots.map(({ x, z }) => ({ x, z, r: 0.9 })), openForPeople);
+  sprinklers = new Sprinklers(lawnSprinklers(buildings.frontDoors, (x, z) => offOrnaments(x, z) && !paved.covers(x, z) && !driveRoads.onRoad(x, z)), groundAt);
+  scene.add(sprinklers.group);
+  drive.sprinklers = sprinklers;
+  if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { sprinklers });
 
   // The crop duster over a wheat field in spring.
   const dusted = sprayedField(map);
