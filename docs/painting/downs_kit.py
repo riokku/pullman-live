@@ -50,6 +50,12 @@ def skyward(pts, mat):
     poly(pts if (b - a).cross(c - a).z > 0 else pts[::-1], mat)
 
 
+def towards(way, pts, mat):
+    """A face turned to look the given way (x, y)."""
+    a, b, c = (Vector(p) for p in pts[:3])
+    poly(pts if (b - a).cross(c - a).to_2d().dot(way) > 0 else pts[::-1], mat)
+
+
 _lit = [0]
 
 
@@ -113,14 +119,14 @@ def cross_gable(L, s0, hw, top, zr, front, face_v, base, mat='panel', main_v0=0.
         skyward([r0, r1, e1, e0], 'roof')
         dn = lambda p, d=T: (p[0], p[1], p[2] - d)
         board = [dn(r0), r0, e0, dn(e0)]
-        poly(board if sg > 0 else board[::-1], 'white')
+        towards(L(0, 1) - L(0, 0), board, 'white')
         w0, w1 = (*L(s0, face_v), top - T), (*L(s0 + sg * hw, face_v), low - T)
         und = [dn(r0), dn(e0), w1, w0]
         a, b, c = (Vector(p) for p in und[:3])
         poly(und if (b - a).cross(c - a).z < 0 else und[::-1], 'under')
         if back(low) < front - 0.05:
             edge = [e0, e1, dn(e1), dn(e0)]
-            poly(edge if sg < 0 else edge[::-1], 'white')
+            towards(L(sg, 0) - L(0, 0), edge, 'white')
     w = (top - T - base) / GK
     poly([(*L(s0 - w, face_v), base), (*L(s0 + w, face_v), base), (*L(s0, face_v), top - T)], mat)
     if vent:
@@ -155,12 +161,13 @@ def bay_windows(L, a, b, zs, floors, low, eave, zr, drop):
         poly([(*L(*ring[i]), e - 0.2), (*L(*ring[i + 1]), e - 0.2), (*L(*wide[i + 1]), e - 0.2), (*L(*wide[i]), e - 0.2)], 'under')
 
 
-def long_face(L, half, zr, f0, bays='flat', low='wall', wide=False, letter=None, pediment='panel'):
-    """One long face of a twelve-flat block. `bays`: flat or eight-sided; `low`: what the bays' ground floor is made of."""
+def long_face(L, half, zr, f0, bays='flat', low='wall', wide=None, letter=None, pediment='panel', letter_on='bay', band=False):
+    """One long face of a twelve-flat block. `bays`: flat or eight-sided; `low`: what the bays' ground floor is made of;
+    `wide`: where the side gables of a longer block stand, and half their width; `band`: the white band crosses the piers."""
     zs = zr - K * WALL - 0.33
     fl = [f0, f0 + FLOOR, f0 + 2 * FLOOR]
     end = half - 0.3
-    gc, gw = (9.2, 3.75) if wide else (7.7, 2.3)
+    gc, gw = wide or (7.7, 2.3)
     for sg in (-1, 1):
         a, b = sorted((sg * 5.75, sg * end))
         if bays == 'flat':
@@ -179,7 +186,9 @@ def long_face(L, half, zr, f0, bays='flat', low='wall', wide=False, letter=None,
         # the pier beside the passage
         p0, p1 = sorted((sg * 1.45, sg * 2.75))
         sd = Side(L(p0, WALL), L(p1, WALL))
-        plain(sd, [(zs, 'wall')])
+        plain(sd, [(fl[1] - 0.1, 'wall'), (fl[1] + 0.3, 'white'), (zs, 'wall')] if band else [(zs, 'wall')])
+        if letter and letter_on == 'pier' and sg < 0:
+            text(sd, 0.65, 0.05, fl[2] + 1.35, letter, 0.75, 'letter')
         corner(sd, 0.07, zs)
         corner(sd, sd.L - 0.07, zs)
         # the balconies, one over another
@@ -197,7 +206,7 @@ def long_face(L, half, zr, f0, bays='flat', low='wall', wide=False, letter=None,
             continue
         box(sd, 0, sd.L, -0.3, 0.04, z - 0.34, z + 0.04, 'beam', skip='KLRB')
         bars(sd, 0, sd.L, z + 0.04, 0.0)
-    if letter:
+    if letter and letter_on == 'bay':
         sd = Side(L(-end, WALL), L(-5.75, WALL))
         text(sd, 0.75, 0.05, fl[2] + 0.05, letter, 0.85, 'letter')
 
@@ -246,7 +255,7 @@ def passage(F, f0, zs):
     z0 = fl[0]
     for sg in (-1, 1):
         L = facing(F, sg)
-        sd = Side(L(1.45, WALL), L(1.45, -WALL))
+        sd = Side(L(1.45, -WALL), L(1.45, WALL))
         face(sd, 0, 5.2, z0, zs, 'wall')
         face(sd, 5.2, 10.9, z0, zs, 'wall')
         face(sd, 10.9, sd.L, z0, zs, 'wall')
@@ -272,15 +281,33 @@ def passage(F, f0, zs):
                 sd = Side(F(a, y0), F(b, y0))
                 face(sd, 0, sd.L, t0, t1, 'deck')
                 skyward([(*F(a, y0), t1), (*F(b, y0), t1), (*F(b, y1), t1), (*F(a, y1), t1)], 'deck')
-            poly([(*F(a, v0), h0 - 0.25), (*F(a, v1), h1 - 0.25), (*F(b, v1), h1 - 0.25), (*F(b, v0), h0 - 0.25)], 'beam')
+            skyward([(*F(a, v0), h0 - 0.25), (*F(a, v1), h1 - 0.25), (*F(b, v1), h1 - 0.25), (*F(b, v0), h0 - 0.25)], 'beam')
+            FACES[-1][0].reverse()                # its underside
 
 
-def ridge_roof(F, u0, u1, zr, vn, vs, v0=0.0):
-    """A plain two-sided roof along u, its ridge at v0 and its eaves at vn (negative) and vs."""
+def chimney(F, u, v, z):
+    """A boarded chimney on the roof, its foot at z, with its three steel flues."""
+    sd = Side(F(u - 0.5, v + 0.35), F(u + 0.5, v + 0.35))
+    box(sd, 0, 1.0, -0.7, 0, z - 0.6, z + 1.25, 'wall', skip='BT')
+    box(sd, -0.06, 1.06, -0.76, 0.06, z + 1.25, z + 1.4, 'white', skip='B')
+    for k in range(3):
+        tube(sd.at(0.2 + 0.3 * k, -0.35), 0.09, z + 1.4, z + 2.0, 'louvre', n=5)
+
+
+def ridge_roof(F, u0, u1, zr, vn, vs, v0=0.0, cut=()):
+    """A plain two-sided roof along u, its ridge at v0 and its eaves at vn (negative) and vs. `cut` lists the corners,
+    (end, side), cut off where a tower's own roof takes over."""
     o, axis = F(0, 0), F(0, 1) - F(0, 0)
     rule = lambda x, y: zr - K * abs((Vector((x, y)) - o).dot(axis) - v0)
     for a, b in ((vn, v0), (v0, vs)):
-        roof([F(u0, a), F(u1, a), F(u1, b), F(u0, b)], rule, T, edge='white', lit='white')
+        ring = []
+        for u, v, eu, ev in ((u0, a, -1, -1), (u1, a, 1, -1), (u1, b, 1, 1), (u0, b, -1, 1)):
+            if v != v0 and (eu, ev) in cut:
+                near_u, near_v = F(u - eu * 1.9, v), F(u, v - ev * 1.9)
+                ring += [near_v, near_u] if eu == ev else [near_u, near_v]
+            else:
+                ring.append(F(u, v))
+        roof(ring, rule, T, edge='white', lit='white')
     return rule
 
 
@@ -305,7 +332,7 @@ def end_wall(F, e, u, zr, wn, ws, v0=0.0, mat='wall', vents=()):
     return sd
 
 
-def block(F, half, zr, f0, south={}, north={}, wide=False, ends=True):
+def block(F, half, zr, f0, south={}, north={}, wide=None):
     """Twelve flats: both long faces, the passage, the roof and the ends."""
     zs = zr - K * WALL - 0.33
     for sg, kw in ((1, south), (-1, north)):
@@ -317,8 +344,8 @@ def block(F, half, zr, f0, south={}, north={}, wide=False, ends=True):
         end_wall(F, e, e * (half - 0.3), zr, -WALL, WALL, vents=hoods)
 
 
-def turret(F, u, v, r, eave, rise, floors, low, inside):
-    """An eight-sided corner tower with a pointed roof. `inside` tells which of its sides the building covers."""
+def turret(F, u, v, r, eave, rise, floors, low, e, side):
+    """An eight-sided corner tower with a pointed roof, on the corner of a wing at its end e (1 or -1) and side (1 = S)."""
     c = F(u, v)
     base = math.atan2(*(F(1, 0) - F(0, 0)).yx) + math.pi / 8
     ring = lambda q, z: [(c.x + q * math.cos(base + k * math.pi / 4), c.y + q * math.sin(base + k * math.pi / 4), z) for k in range(8)]
@@ -327,10 +354,10 @@ def turret(F, u, v, r, eave, rise, floors, low, inside):
         j = (k + 1) % 8
         sd = Side(wall[k][:2], wall[j][:2])
         poly([rim_[k], rim_[j], (c.x, c.y, eave + rise)], 'roof')
-        e = Side(rim_[k][:2], rim_[j][:2])
-        face(e, 0, e.L, eave - 0.24, eave, 'white')
+        brim = Side(rim_[k][:2], rim_[j][:2])
+        face(brim, 0, brim.L, eave - 0.24, eave, 'white')
         quad((*wall[k][:2], eave - 0.2), (*wall[j][:2], eave - 0.2), (*rim_[j][:2], eave - 0.2), (*rim_[k][:2], eave - 0.2), 'under')
-        if inside(*sd.at(sd.L / 2, 0.15)):
+        if sd.n.dot(F(e, 0) - F(0, 0)) < 0.3 and sd.n.dot(F(0, side) - F(0, 0)) < 0.3:
             continue
         plain(sd, [(floors[1] - 0.25, low), (floors[1], 'white'), (eave - 0.1, 'panel')])
         corner(sd, 0.07, eave - 0.1)
@@ -362,9 +389,10 @@ def turret_wing(F, half, e, length, zr, f0, side, low='stonework', v0=0.0):
     u0, u1 = e * (half - 0.3), e * (half + length)
     near, far = 5.15, 4.75
     wn, ws = (-far, near) if side > 0 else (-near, far)
-    ridge_roof(F, *sorted((u0, u1 + e * 0.3)), zr, wn - 0.55, ws + 0.55, v0)
+    ridge_roof(F, *sorted((u0, u1 + e * 0.3)), zr, wn - 0.55, ws + 0.55, v0, cut=((e, side),))
     fl = [f0, f0 + FLOOR, f0 + 2 * FLOOR]
-    fl = [z for z in fl if z + 2.2 < zr - K * near]
+    lawn = outside(Side(facing(F, side)(side * (u0 + u1) / 2, near), facing(F, side)(side * (u0 + u1) / 2 + 1, near)), 0)
+    fl = [z for z in fl if z + 1.2 > lawn]
     tu, tv = u1 - e * 1.9, side * 3.45
     for sg, w in ((1, ws), (-1, -wn)):
         L = facing(F, sg)
@@ -391,22 +419,15 @@ def turret_wing(F, half, e, length, zr, f0, side, low='stonework', v0=0.0):
         bars(sd, 0, sd.L, z + 0.02, out - 0.05)
         for s in (0.15, sd.L - 0.15):
             box(sd, s - 0.09, s + 0.09, out - 0.25, out - 0.07, g - 0.5, z - 0.3, 'wall', skip='TBK')
-    end_wall(F, e, u1, zr, wn, ws, v0)
-    o, au, av = F(0, 0), F(1, 0) - F(0, 0), F(0, 1) - F(0, 0)
-
-    def inside(x, y):
-        d = Vector((x, y)) - o
-        u, v = d.dot(au), d.dot(av)
-        return u * e < u1 * e and wn < v < ws
-
-    turret(F, tu, tv, 2.15, zr - 1.75, 1.7, fl, low, inside)
+    end_wall(F, e, u1, zr, *((wn, tv) if side > 0 else (tv, ws)), v0)
+    turret(F, tu, tv, 2.15, zr - 1.75, 1.7, fl, low, e, side)
 
 
 def house_wing(F, half, e, length, zr, f0, wv=7.35, v0=0.0, corners='gable', low='wall'):
     """A two-storey end wing of bigger flats: a gabled bay (or an eight-sided one) at each outer corner, a front door and
     a window beside it."""
     u0, u1 = e * (half - 0.3), e * (half + length - 0.3)
-    ridge_roof(F, *sorted((u0, u1 + e * 0.3)), zr, -wv - 0.5, wv + 0.5, v0)
+    ridge_roof(F, *sorted((u0, u1 + e * 0.3)), zr, -wv - 0.5, wv + 0.5, v0, cut=((e, 1), (e, -1)) if corners == 'tower' else ())
     zs = zr - K * wv - 0.33
     fl = [zs - 2 * FLOOR + 0.25, zs - FLOOR + 0.25]
     for sg in (1, -1):
@@ -415,8 +436,12 @@ def house_wing(F, half, e, length, zr, f0, wv=7.35, v0=0.0, corners='gable', low
         m = sg * (u1 - e * 2.0)
         a, b = sorted((sg * u0, sg * u1))
         ia, ib = (a, m - 2.0) if out > 0 else (m + 2.0, b)
+        if corners == 'tower':
+            ia, ib = (a, b - 3.2) if out > 0 else (a + 3.2, b)
         sd = Side(L(ia, wv), L(ib, wv))
         plain(sd, [(zs, 'wall')])
+        if corners == 'tower':
+            face(sd, 0, sd.L, fl[1] - 0.25, fl[1] + 0.05, 'white', 0.015)
         for z in fl:
             if z + 0.75 > outside(sd):
                 window(sd, sd.L * (0.3 if out < 0 else 0.7), z, 1.1)
@@ -432,13 +457,14 @@ def house_wing(F, half, e, length, zr, f0, wv=7.35, v0=0.0, corners='gable', low
             for p, q in ((L(m - 2.0, wv - 0.1), L(m - 2.0, wv + 0.25)), (L(m + 2.0, wv + 0.25), L(m + 2.0, wv - 0.1))):
                 plain(Side(p, q), [(zs, 'panel')])
             cross_gable(L, m, 2.35, zs + T + GK * 2.35 - 0.02, zr, wv + 0.75, wv + 0.25, zs)
-    end_wall(F, e, u1, zr, -wv, wv, v0, vents=[(wv + d, fl[1] + 2.0) for d in (-0.3, 0.3)])
+    w = wv - 1.85 if corners == 'tower' else wv
+    sd = end_wall(F, e, u1, zr, -w, w, v0, vents=[(w + d, fl[1] + 2.0) for d in (-0.3, 0.3)])
     if corners == 'tower':
-        o, au, av = F(0, 0), F(1, 0) - F(0, 0), F(0, 1) - F(0, 0)
-
-        def inside(x, y):
-            d = Vector((x, y)) - o
-            return d.dot(au) * e < u1 * e and abs(d.dot(av)) < wv
-
+        face(sd, 0, sd.L, fl[1] - 0.25, fl[1] + 0.05, 'white', 0.015)
+    for s in (w - 2.2, w + 2.2):
+        for z in fl:
+            if z + 0.75 > outside(sd, s):
+                window(sd, s, z, 1.0)
+    if corners == 'tower':
         for sg in (1, -1):
-            turret(F, u1 - e * 2.0, sg * (wv - 1.5), 2.3, zs + 0.3, 1.95, fl, low, inside)
+            turret(F, u1 - e * 2.05, sg * (wv - 1.85), 2.3, zs + 0.3, 2.35, fl, low, e, sg)

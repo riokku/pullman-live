@@ -412,6 +412,9 @@ export const LANDMARKS: Landmark[] = [
   { note: 'Hampton Inn by Hilton Pullman', model: 'models/landmarks/hampton_inn_pullman.glb', x: 792.37, z: 1662.4, rotationDegrees: 0 },
   { name: 'KQQQ Radio Station', model: 'models/landmarks/kqqq_radio.glb', x: -2130.5, z: 505.05, rotationDegrees: 0 },
   { name: 'Building B', model: 'models/landmarks/emerald_downs_b.glb', x: 830.03, z: -919.32, rotationDegrees: 0 },
+  { name: 'Building C', model: 'models/landmarks/emerald_downs_c.glb', x: 884.33, z: -939.83, rotationDegrees: 0 },
+  { name: 'Building K', model: 'models/landmarks/emerald_downs_k.glb', x: 777.42, z: -945.41, rotationDegrees: 0 },
+  { name: 'O', model: 'models/landmarks/churchill_downs_o.glb', x: 676.92, z: -1146.96, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */
