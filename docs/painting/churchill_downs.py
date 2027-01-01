@@ -75,6 +75,8 @@ def build(key):
             turret_wing(F, half + gap, e, length, top, f0, -1, low='panel')
         else:
             small_wing(F, half, e, length, top, f0)
+        if gap and kind != 'narrow':             # a narrower link joins it to the block, so its inner end shows too
+            end_wall(F, -e, e * (half + gap - 0.3), top, *((-7.35, 7.35) if kind == 'house' else (-5.15, 4.75)))
     for u, v in b.get('chimneys', ()):
         chimney(F, u, v, zr - K * abs(v))
 
