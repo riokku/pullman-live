@@ -1005,6 +1005,7 @@ async function start(): Promise<void> {
     { event: fourth, on: () => fourth.on },
     { event: lentilFest, on: () => lentilFest.on === 'festival' },
     { event: halloween, on: () => halloween.on.night },
+    { event: graduation, on: () => graduation.on },
   ];
   const onlyThis = (starting: object) => { for (const { event, on } of events) if (event !== starting && on()) event.toggle(); };
 
@@ -1081,17 +1082,12 @@ async function start(): Promise<void> {
   graduation.onChange = () => graduationButton.setAttribute('aria-pressed', String(graduation.on));
   graduation.onChange();
   graduationButton.addEventListener('click', () => {
-    if (market.on) market.toggle();
-    if (fourth.on) fourth.toggle();
-    if (lentilFest.on === 'festival') lentilFest.toggle();
-    if (halloween.on.night) halloween.toggle();
+    onlyThis(graduation);
     graduation.toggle();
     timeControl.stage(graduation.on ? { time: graduationNoon(new Date()), season: 'spring', weather: 'clear' } : null);
     // (From over the photographer's shoulder, in between the trees.)
     if (graduation.on) follower.flyTo(TOSS.x, terrain.heightAt(TOSS.x, TOSS.z) + 2, TOSS.z, 26, new THREE.Vector3(0.42, 0.33, 0.85));
   });
-  // (And each of the others that set the clock ends this.)
-  for (const other of [marketButton, fourthButton, lentilButton, halloweenButton]) other.addEventListener('click', () => { if (graduation.on && other.getAttribute('aria-pressed') === 'true') graduation.toggle(); });
 
   new WhatsOn((root) => hud.showPanel(root, () => {}), () => { if (matchMedia('(max-width: 640px)').matches) hud.close(); });
 
