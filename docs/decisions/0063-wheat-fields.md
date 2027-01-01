@@ -15,7 +15,7 @@ Pullman sits in the wheat hills of the Palouse. The 11 crop fields mapped in Ope
   - **Broad patches** where the crop grew taller or thinner, and close up, brush strokes of stalks along the passes.
   Strips and strokes fade out before they'd shimmer in the distance.
 - **The countryside to match.** The same paint goes on the countryside past the edge of the map, cut into wavy fields about 300 m across, each with its own tone and its passes running its own way.
-- **Seasons and snow.** The fields take the countryside's season colours: green in spring, gold in summer, pale stubble in fall and grey-brown in winter. Fallow fields: a quarter in spring, a fifth in summer, nearly half in fall and winter. Under snow, every field is white.
+- **Seasons and snow.** The fields take the countryside's season colours: green in spring, gold in summer, pale stubble in fall and grey-brown in winter. Fallow fields: a quarter in spring, a fifth in summer, nearly half in fall and winter. Under snow, every field is white. (Winter changed in decision 0299.)
 
 ## Consequences
 
