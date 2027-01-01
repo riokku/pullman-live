@@ -163,8 +163,8 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 /** Phones and tablets get a lighter scene so it stays smooth. */
 const isTouchDevice = matchMedia('(pointer: coarse)').matches;
 const QUALITY = isTouchDevice
-  ? { terrainEvery: 3, texture: 2048, trees: 8000, foliage: 0.5, grass: { reach: 18, across: 20 }, houseTrim: { reach: 80, boards: 9000 }, flowers: { plants: 2500, slices: 1200 }, parkPlants: 0.5, smallThings: 110, brush: 3000, bushes: 10000, lampMap: 1024, parkedCars: { share: 0.5, close: 30, simple: 110, driveways: 350 }, pixelRatio: 1.5, sunShadows: false }
-  : { terrainEvery: 2, texture: 4096, trees: 30000, foliage: 1, grass: { reach: 34, across: 24 }, houseTrim: { reach: 110, boards: 16000 }, flowers: { plants: 6000, slices: 3000 }, parkPlants: 1, smallThings: 300, brush: 14000, bushes: 60000, lampMap: 2048, parkedCars: { share: 1, close: 50, simple: 200, driveways: 1000 }, pixelRatio: 2, sunShadows: true };
+  ? { terrainEvery: 3, texture: 2048, trees: 8000, foliage: 0.5, grass: { reach: 18, across: 20 }, houseTrim: { reach: 80, boards: 9000 }, flowers: { plants: 2500, slices: 1200 }, parkPlants: 0.5, smallThings: 110, brush: 3000, bushes: 10000, lampMap: 1024, parkedCars: { share: 0.5, close: 30, simple: 110 }, pixelRatio: 1.5, sunShadows: false }
+  : { terrainEvery: 2, texture: 4096, trees: 30000, foliage: 1, grass: { reach: 34, across: 24 }, houseTrim: { reach: 110, boards: 16000 }, flowers: { plants: 6000, slices: 3000 }, parkPlants: 1, smallThings: 300, brush: 14000, bushes: 60000, lampMap: 2048, parkedCars: { share: 1, close: 50, simple: 200 }, pixelRatio: 2, sunShadows: true };
 
 THREE.DefaultLoadingManager.setURLModifier((url) => versioned(url));
 
@@ -740,7 +740,7 @@ async function start(): Promise<void> {
       const spaces = parkingSpaces(paintedSpaces), open = (x: number, z: number, inX: number, inZ: number) => clear(x, z, inX, inZ) && [-1.3, 0, 1.3].every((d) => unbuilt(x + inX * d, z + inZ * d));
       const cars = parkCars(spaces, open, QUALITY.parkedCars.share);
       // And on the houses' driveways, with what else is on them.
-      const atHome = drivewayLife(drivewaySpots, open, QUALITY.parkedCars.driveways, QUALITY.parkedCars.share);
+      const atHome = drivewayLife(drivewaySpots, open, isTouchDevice ? 350 : 1000, QUALITY.parkedCars.share);
       cars.push(...atHome.cars);
       drivewayThings = atHome.things;
       const nearStadium = spaces.filter((s) => Math.hypot(s.x - STADIUM.x, s.z - STADIUM.z) < TAILGATE_WITHIN && open(s.x, s.z, s.inX, s.inZ));
