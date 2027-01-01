@@ -129,6 +129,7 @@ as an app that opens without a connection.
   The willow brush by the river and creeks has narrow, arching sprays of leaves near the camera and bare red-brown stems in winter, and the Riverwalk's boulders are broken blocks of basalt with moss on top (see `docs/decisions/0186-willow-brush.md`).
   The grass is painted too: broad lighter and darker patches, brush strokes (finer up close), little clusters of clover and, in spring and summer, drifts of tiny white daisies and yellow buttercups (see `docs/decisions/0059-painted-grass.md`).
   On the open slopes nobody mows, the grass is tall and wild instead: green in spring with drifts of purple lupine and yellow balsamroot, cured gold by midsummer (the flowers are invented; `src/wildGround.ts`, `src/wildFlowers.ts`, decision 0293).
+  Mallards paddle on the river and the ponds, with ducklings in spring, and small herds of deer graze the open slopes at dawn and dusk, bounding off when you drive near (see `docs/decisions/0323-ducks-and-deer.md`).
   In summer combines cut some of the wheat fields, leaving stubble and dust behind them, and in fall the fields have round straw bales (made up; `src/harvest.ts`, decision 0297).
   Near the camera, tufts of grass stand up from the lawns and sway in the wind, in the lawn's own colours through the seasons, until snow buries them (see `docs/decisions/0178-grass-tufts.md`).
   Near the camera, houses have solid woodwork: window frames with glazing bars, panelled front doors, corner boards and gable timbers (see `docs/decisions/0181-house-woodwork.md`).
@@ -490,6 +491,7 @@ src/            The map (runs in the browser)
   townTiles.ts    Draws the trees and bushes a block at a time, skipping blocks out of view and drawing far-off bushes as simple domes (see docs/decisions/0179-town-in-blocks.md and 0185-far-bushes.md)
   stillThings.ts  Draws small things that never move (bike racks, hydrants, garage doors, wires) only where they can be seen (see docs/decisions/0305-small-things-in-blocks.md)
   bushes.ts       Bushes and hedges from the lidar survey, coloured by the seasons
+  wildlife.ts     Where the ducks and deer live and what they do (wildlifePicture.ts draws them)
   trees.ts        Trees (treeKinds.ts picks each one's kind, treeModels.ts loads the models, treeDetail.ts draws the full shapes near the camera, treeSway.ts sways them in the wind, bareTrees.ts and bareBranches.ts strip the leafy ones in winter)
   fallenLeaves.ts  Fall's leaves under the trees, and the heaps along the streets
   leafyCrowns.ts  The painted leaves, needles and spruce boughs on the trees near the camera (see docs/decisions/0173-leafy-trees.md)

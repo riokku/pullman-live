@@ -93,6 +93,8 @@ import { bulbPlaces, buildMiniIslands, miniRoundabouts } from './turningCircles'
 import { artCircles, artSpots, buildPublicArt } from './publicArt';
 import { buildPicnicTablesAndFirePits, firePitsOf, picnicCircles, tableSpots } from './picnicTablesAndFirePits';
 import { buildHydrantsAndPostBoxes, clearOfStreetThings, HYDRANT_RADIUS, hydrantSpots, POST_BOX_RADIUS, postBoxSpots } from './hydrantsAndPostBoxes';
+import { duckWaters, herds } from './wildlife';
+import { Wildlife } from './wildlifePicture';
 import { TimeControl } from './timeControl';
 import { frostOn } from './frost';
 import { Seasons, seasonFor } from './seasons';
@@ -1227,6 +1229,7 @@ async function start(): Promise<void> {
     }
     return near;
   };
+  let wildlife: Wildlife | null = null;
   drive.reactive = () => ambient;
   let duster: CropDuster | null = null;
   /** What the weather has done to the road: snow and rain make it slippery. */
@@ -1257,6 +1260,7 @@ async function start(): Promise<void> {
   let allHere = false;
   const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, market.group, fourth.group, lentilFest.group, halloween.group, graduation.group, grass.mesh, ornaments.group, streetNames];
   const setFightScene = (on: boolean) => {
+    if (wildlife) wildlife.away = on;
     for (const layer of hiddenForFight()) if (layer) layer.visible = !on;
     if (schoolBuses) schoolBuses.group.visible = !on;
     showMapMarks(!on);
@@ -1495,6 +1499,7 @@ async function start(): Promise<void> {
     bushes.foliage.update(camera.position);
     if (!fight?.active) grass.update(camera.position);
     houseTrim.update(camera.position);
+    wildlife?.update(dt, camera.position, pullmanNow(dayNight.time).seconds / 3600, drive.threat);
     flowers.update();
     ornaments.update(camera.position, dt, drive.driving);
     places.update(camera);
@@ -1580,6 +1585,20 @@ async function start(): Promise<void> {
   startScreen.say('Adding the finishing touches…', 0.8);
   await nextFrame();
   await patience(arriving);
+  // Ducks on the river and the ponds, and deer on the open slopes.
+  const waterSheet = water.group.getObjectByName('water') as THREE.Mesh, down = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
+  const waterAt = (x: number, z: number) => {
+    const hits: THREE.Intersection[] = [];
+    down.ray.origin.set(x, 1000, z);
+    THREE.Mesh.prototype.raycast.call(waterSheet, down, hits);
+    return hits.length ? Math.max(...hits.map((h) => h.point.y)) : terrain.heightAt(x, z);
+  };
+  const inTown = (x: number, z: number) => x > terrain.minX + 30 && x < terrain.maxX - 30 && z > terrain.minZ + 30 && z < terrain.maxZ - 30;
+  const neighbours = wildlife = new Wildlife(duckWaters(map, inTown), waterAt, herds(map, wild, QUALITY.sunShadows ? 14 : 8, roomForFlowers), wild, groundAt, QUALITY.sunShadows);
+  seasons.watch((season) => neighbours.setSeason(season));
+  scene.add(neighbours.group);
+  lampLight.shineOn(neighbours.group);
+  if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { wildlife });
   // The flower beds are planned once everything on the ground is in place and marked, and no grass grows before then either.
   while (!paved.work(AT_ONCE)) await nextFrame();
   // Fall's leaves, under the trees and raked to the street's edge, clear of the parked cars, driveways and corners.

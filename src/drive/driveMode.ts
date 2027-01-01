@@ -287,6 +287,9 @@ export class DriveMode {
   active = false;
   /** The car being driven: where it is, its heading (0 = +z) and speed (m/s). */
   get driving(): CarState | undefined { return this.active ? this.car : undefined; }
+
+  /** You, as the deer see you: your car, or you on foot. Null when you're just looking at the map. */
+  get threat(): { x: number; z: number; speed: number; onFoot: boolean } | null { return this.active ? { ...this.here, onFoot: !!this.walker } : null; }
   onStop?: () => void;
   /** Real places passengers wait at and want to go to (set before driving starts). */
   places: Spot[] = [];
