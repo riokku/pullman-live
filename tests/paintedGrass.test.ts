@@ -63,6 +63,9 @@ describe('snow on the ground', () => {
     const shader = compiled(material);
     expect(shader.vertexShader).toContain('vSnowWorld = (modelMatrix');
     expect(shader.fragmentShader).toContain('float drift = snowNoise(');
+    expect(shader.fragmentShader).toContain('float walked = ');
+    // A local called `dot` would hide the function of that name from the lines after it.
+    expect(shader.fragmentShader).not.toMatch(/float dot\b/);
     expect(shader.fragmentShader).toContain('float glint =');
     expect(shader.fragmentShader).toContain('if (uSnow > 0.5)');
   });
