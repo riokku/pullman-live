@@ -4,7 +4,7 @@ import { posture, strolling } from '../src/crowd';
 import type { MapData } from '../src/data';
 import { pointInRing } from '../src/houseKit';
 import { distanceToSegment } from '../src/lines';
-import { BUSKER, marketGoers, marketOn, marketPreview, marketStalls, WARES } from '../src/market';
+import { BUSKER, marketAfternoon, marketGoers, marketOn, marketPreview, marketStalls, WARES } from '../src/market';
 
 const map = JSON.parse(readFileSync('public/data/map.json', 'utf8')) as MapData;
 const stalls = marketStalls();
@@ -51,6 +51,14 @@ describe("the farmers' market", () => {
       for (const s of goers.filter((g) => g.act === 'stroll')) for (let d = 0; d <= s.far!; d += 0.25) for (const a of still) expect(Math.hypot(s.x + d - a.x, s.z - a.z)).toBeGreaterThan(0.6);
     }
     expect(marketGoers(stalls, true).length).toBeLessThan(marketGoers(stalls, false).length * 0.8);
+  });
+
+  it('is shown on a summer market day when its button is pressed on any other', () => {
+    for (let year = 2026; year < 2040; year++) {
+      const shown = marketAfternoon(new Date(Date.UTC(year, 0, 1, 11)));
+      expect(marketOn(shown)).toBe(true);
+      expect(shown.getUTCMonth()).toBe(6);
+    }
   });
 });
 

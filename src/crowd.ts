@@ -11,10 +11,10 @@ import { paintByInstance } from './trafficCars';
  * Townspeople at an event, in their ordinary clothes: some standing about, some sitting, some
  * strolling up and down. Each event says who's where and what they're holding (`market.ts`).
  */
-export type Act = 'drink' | 'sit' | 'dance' | 'cook' | 'chat' | 'browse' | 'serve' | 'strum' | 'watch' | 'stroll' | 'sparkle' | 'drum' | 'cheer';
+export type Act = 'drink' | 'sit' | 'dance' | 'cook' | 'chat' | 'browse' | 'serve' | 'strum' | 'watch' | 'stroll' | 'sparkle' | 'drum' | 'cheer' | 'snap';
 
 /** Someone at an event, facing `face` (0 is south). A stroller walks `face`'s way for `far` metres and back. */
-export interface Visitor { act: Act; x: number; z: number; face: number; /** What's in their right hand: one of the event's own things. */ held?: string; far?: number; /** Their seat's height (m). */ seat?: number; grownUp?: boolean; young?: boolean; /** What they're dressed up in: one of the event's costumes. */ worn?: string; /** Strollers with the same beat walk together. */ beat?: number }
+export interface Visitor { act: Act; x: number; z: number; face: number; /** What's in their right hand: one of the event's own things. */ held?: string; far?: number; /** Their seat's height (m). */ seat?: number; grownUp?: boolean; young?: boolean; /** What they're dressed up in: one of the event's costumes. */ worn?: string; /** The colour of their clothes, if it matters. */ colour?: string; /** Which of the townspeople they can be, by name, if it matters: one whose own hat or backpack won't show through. */ from?: readonly string[]; /** Strollers with the same beat walk together. */ beat?: number }
 
 const CLOTHES = ['#3c6e9f', '#b84a4a', '#4f8a5b', '#d1a43a', '#6b5b95', '#9fb3c8', '#c46f3c', '#e7dcc4', '#d98a9a', '#5d8f8b'];
 const LIFT = 0.04, LIVELY_WITHIN = 130;
@@ -42,6 +42,8 @@ export function posture(act: Act, t: number, who: number): Bearing {
   // One hand on the neck, the other over the strings.
   if (act === 'strum') { b.left = 0.75; b.leftElbow = 1.15; b.right = 0.25 + 0.1 * Math.sin(t * 9); b.rightElbow = 1.35; b.turn = 0.12 * Math.sin(t * 2.2); b.up = 0.015 * Math.abs(Math.sin(t * 4.5)); }
   if (act === 'watch') { b.rightElbow = 0.3; b.lean = -0.05; }
+  // Taking a picture, with the phone held up in front.
+  if (act === 'snap') Object.assign(b, { right: 1.25, rightElbow: 0.55, left: 1.05, leftElbow: 0.85, lean: -0.05 + 0.05 * sway, turn: 0.04 * sway });
   // Drawing rings in the air with a sparkler.
   if (act === 'sparkle') { b.right = 1.7 + 0.45 * Math.sin(t * 4 + who); b.rightElbow = 0.35 + 0.3 * Math.cos(t * 4 + who); b.left = 0.5 + 0.3 * talk; b.turn = 0.5 * Math.sin(t * 1.1 + who); b.up = 0.06 * Math.abs(Math.sin(t * 3 + who)); }
   if (act === 'drum') { b.left = 0.6 + 0.25 * Math.sin(t * 11); b.right = 0.6 - 0.25 * Math.sin(t * 11); b.leftElbow = b.rightElbow = 0.95; b.turn = 0.15 * Math.sin(t * 2.7); }
@@ -75,7 +77,7 @@ export class Crowd {
     const random = seededRandom(seed), c = new THREE.Color(), counts: number[] = [];
     const looks = townspeople().flatMap((person, i) => (person.garment ? [{ ...measure(person.shapes.close, i, person.height), bib: false }] : []));
     for (const v of visitors) {
-      const fit = looks.filter((l) => (v.act === 'sit' ? l.sits : true) && (v.grownUp || v.act === 'serve' || v.act === 'strum' || v.act === 'cook' ? !l.child : true) && (v.held || v.act === 'serve' || v.act === 'drum' ? l.free : true) && (v.young ? l.child : true));
+      const fit = looks.filter((l) => (v.act === 'sit' ? l.sits : true) && (v.grownUp || v.act === 'serve' || v.act === 'strum' || v.act === 'cook' ? !l.child : true) && (v.held || v.act === 'serve' || v.act === 'drum' ? l.free : true) && (v.young ? l.child : true) && (!v.from || v.from.includes(townspeople()[l.shape].name)));
       const lately = this.guests.slice(-4).map((g) => g.look.shape), fresh = fit.filter((l) => !lately.includes(l.shape)), from = fresh.length ? fresh : fit.length ? fit : looks;
       const look = from[Math.floor(random() * from.length)], slot = counts[look.shape] ?? 0;
       counts[look.shape] = slot + 1;
@@ -91,7 +93,7 @@ export class Crowd {
       for (const [name, size] of [['stride', 2], ['gesture', 2], ['bend', 3]] as const) shape.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(n * size), size));
       this.folk[look] = new THREE.InstancedMesh(shape, cloth, n);
     });
-    for (const g of this.guests) this.folk[g.look.shape].setColorAt(g.slot, c.set(CLOTHES[Math.floor(random() * CLOTHES.length)]));
+    for (const g of this.guests) this.folk[g.look.shape].setColorAt(g.slot, c.set(g.colour ?? CLOTHES[Math.floor(random() * CLOTHES.length)]));
     this.detail = new NearAndFar(this.folk, buildPeople('near'), buildPeople('far'));
     this.group.add(this.detail.group);
     for (const [held, shape] of Object.entries(things)) {
@@ -128,6 +130,9 @@ export class Crowd {
   }
 
   get count(): number { return this.guests.length; }
+
+  /** How tall the `n`th visitor is (m). */
+  heightOf(n: number): number { return this.tall[this.guests[n].look.shape]; }
 
   /** Call each frame while they're out, with where the view is. */
   update(dt: number, x: number, z: number): void {
