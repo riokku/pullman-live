@@ -517,6 +517,12 @@ export const GROUP_TALK: readonly (readonly string[])[] = [
   ['Late night at Ferdinand\'s?', 'They close early', 'Tragic', 'Tomorrow then 🍦'],
 ];
 
+/** What people playing catch at a tailgate call out. */
+export const FOOTBALL_CALLS: readonly string[] = [
+  'Go long!', 'Touchdown!', 'I was open!', 'Go Cougs!', 'Right in the numbers!', 'Butterfingers!', 'Hail Mary!', 'Spiral!',
+  'Put me in, coach!', 'Watch the potato salad!', 'Not the grill!', 'Two hands!', 'Palouse wind, man', 'Again, again!',
+];
+
 /** What frisbee throwers call out to each other. */
 export const FRISBEE_CALLS: readonly string[] = [
   'Nice catch!', 'Mine!', 'My bad 😭', 'Send it!', 'Ooh, so clean', 'Huck it!', 'Yeet!', 'Whoops, wind!',

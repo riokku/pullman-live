@@ -19,7 +19,7 @@ import type { Terrain } from './terrain';
 import { driverFrom, freshShove, giveWay, knockOn, press, reactTo, settle, settled, shaken, type Crash, type Driver, type Honk, type PlayerCar, type ReactiveTraffic, type Shove } from './drive/traffic';
 import { paintedFinish } from './storybook';
 import { canBeBumped, dodged, dodgePose, sizeUp, type Dodge, type Pose, type Startle } from './drive/dodge';
-import { GroupLife, type Overheard } from './groupLife';
+import { gatheringsAbout, GroupLife, type Overheard } from './groupLife';
 
 /** A network of lines to wander along, joined where they share a point. */
 class Network {
@@ -1177,7 +1177,9 @@ export class AmbientLife implements ReactiveTraffic {
   /** Friends out together: circles chatting and frisbee pairs (see `groupLife.ts`). */
   private readonly groups: GroupLife;
   /** The people out walking and the groups' friends together, for `peopleSpots`. */
-  private readonly everyone: Float32Array;
+  private everyone: Float32Array;
+  /** Game day's pairs playing catch, once there are any. */
+  private guests: GroupLife | null = null;
   private readonly lights: CarLights;
 
   constructor(map: MapData, private readonly terrain: Terrain, light: boolean) {
@@ -1203,7 +1205,7 @@ export class AmbientLife implements ReactiveTraffic {
     this.people = new Wanderers(pathNet, buildPeople(), CLOTHES, light ? WALKERS_LIGHT : WALKERS, [1.0, 1.6], 0.6, PERSON_LIFT, terrain, peopleFinish);
     this.people.walk(buildPeople('near'), buildPeople('far'));
     this.people.dodgeCars = true;
-    this.groups = new GroupLife(map, busyness, terrain, CLOTHES, PERSON_LIFT, light);
+    this.groups = new GroupLife(gatheringsAbout(map, busyness, light), terrain, CLOTHES, PERSON_LIFT);
     this.everyone = new Float32Array(this.people.spots.length + this.groups.spots.length);
     this.group.add(this.cars.group, this.people.group, this.groups.group);
     this.lights = new CarLights(carCount);
@@ -1240,6 +1242,12 @@ export class AmbientLife implements ReactiveTraffic {
     if (far.length === shapes.length) this.cars.simplerFarOff(far);
   }
 
+  /** More people out together, for whoever asks to move themselves: they notice your car, and you hear them, like the rest. */
+  welcome(guests: GroupLife): void {
+    this.guests = guests;
+    this.everyone = new Float32Array(this.people.spots.length + this.groups.spots.length + guests.spots.length);
+  }
+
   /** Lets the cars and people cross these bridges on their decks (see `bridges.ts`). */
   useBridges(spans: Span[]): void {
     this.cars.decks = new BridgeDecks(spans.filter((s) => !s.foot), CAR_LIFT);
@@ -1250,17 +1258,21 @@ export class AmbientLife implements ReactiveTraffic {
     this.cars.player = player;
     this.people.carToDodge = player;
     this.groups.carToDodge = player;
+    if (this.guests) this.guests.carToDodge = player;
   }
 
   takeStartles(): Startle[] {
     // (The groups' friends come after the people out walking in `peopleSpots`.)
     const after = this.people.spots.length / 5;
-    return [...this.people.takeStartles(), ...this.groups.takeStartles().map((s) => ({ ...s, who: s.who + after }))];
+    const guests = this.guests?.takeStartles().map((s) => ({ ...s, who: s.who + after + this.groups.spots.length / 5 })) ?? [];
+    return [...this.people.takeStartles(), ...this.groups.takeStartles().map((s) => ({ ...s, who: s.who + after })), ...guests];
   }
 
   overheard(x: number, z: number): Overheard | null {
+    const guest = this.guests?.overheard(x, z), after = this.people.spots.length / 5;
+    if (guest) return { ...guest, who: guest.who + after + this.groups.spots.length / 5, id: -1 - guest.id };
     const heard = this.groups.overheard(x, z);
-    return heard && { ...heard, who: heard.who + this.people.spots.length / 5 };
+    return heard && { ...heard, who: heard.who + after };
   }
 
   shove(car: number, crash: Crash): void {
@@ -1280,6 +1292,7 @@ export class AmbientLife implements ReactiveTraffic {
   get peopleSpots(): Float32Array {
     this.everyone.set(this.people.spots);
     this.everyone.set(this.groups.spots, this.people.spots.length);
+    if (this.guests) this.everyone.set(this.guests.spots, this.people.spots.length + this.groups.spots.length);
     return this.everyone;
   }
 

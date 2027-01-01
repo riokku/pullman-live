@@ -138,6 +138,7 @@ import { RoadIndex } from './drive/roads';
 import { BuildingIndex, vehicleCircles } from './drive/obstacles';
 import type { VehicleCircle } from './drive/traffic';
 import { passengerSpots } from './drive/places';
+import { distanceToSegment } from './lines';
 import { GameDay } from './gameDayPicture';
 import { STADIUM, TAILGATE_WITHIN } from './gameDay';
 import { HolidayDecorations, holidayPreview } from './holidays';
@@ -546,7 +547,10 @@ async function start(): Promise<void> {
   // Football game days at Martin Stadium: on real home games, or whenever the button's pressed.
   const gameDay = new GameDay(groundAt, isTouchDevice);
   scene.add(gameDay.group);
-  gameDay.onTailgates = (spots) => drive.furniture?.add(spots.map(({ x, z }) => ({ x, z, r: 1.3 })), () => gameDay.on);
+  gameDay.onTailgates = ({ solid, catchers }) => {
+    drive.furniture?.add(solid, () => gameDay.on);
+    if (catchers) ambient?.welcome(catchers);
+  };
   /** Each landmark model's roof-edge height by building, once the models have loaded. */
   let landmarkRoofs: Map<number, number> | null = null;
   /** Where the driveways are, once placed: the front walks join them. */
@@ -693,8 +697,12 @@ async function start(): Promise<void> {
       lampLight.shineOn(parkedCars.group);
       scene.add(parkedCars.group);
       drive.furniture?.add(cars.flatMap((c) => vehicleCircles(c.x, c.z, c.heading, PARKED_LENGTH, PARKED_WIDTH)));
-      gameDay.lotsReady(nearStadium, cars);
-      if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { parkedCars, cars });
+      const streets = map.roads.filter((r) => r.k === 'major' || r.k === 'minor').flatMap((r) => Array.from({ length: r.p.length / 2 - 1 }, (_, i) => ({ at: r.p.slice(i * 2, i * 2 + 4), room: r.w / 2 + 1.5 })));
+      gameDay.lotsReady({
+        spaces: nearStadium, cars,
+        open: (x, z) => clear(x, z, 1, 0) && driveBuildings.tallestAt(x, z) === 0 && !drive.furniture?.push(x, z, 0.8) && streets.every(({ at, room }) => distanceToSegment(x, z, at[0], at[1], at[2], at[3]) > room),
+      });
+      if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { parkedCars, cars, gameDay });
     },
     () => {
       // Birds circling overhead by day.
@@ -1283,7 +1291,7 @@ async function start(): Promise<void> {
       ambient?.update(dt, hour, controls.target, viewDistance, dayNight.night);
       birds?.update(dt, controls.target, viewDistance, 1 - dayNight.night);
       holidays?.update(dayNight.time, dayNight.night, dt);
-      gameDay.update(dayNight.time);
+      gameDay.update(dayNight.time, dt, controls.target);
     }
     renderer.render(scene, camera);
   };

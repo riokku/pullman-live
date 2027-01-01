@@ -243,3 +243,26 @@ objectNormal = walkTurn(objectNormal, vec3(0.0), gestureTurn);`)
 #include <project_vertex>`);
   });
 }
+
+/**
+ * Lets an instanced material bend each instance's elbows, and sit them down (after `walkCycle` and
+ * before `gestureArms`): the instance's `bend` is how far the left and right forearms fold up
+ * (radians), and how far they've sat (0 to 1, thighs straight out and shins straight down).
+ */
+export function bendJoints(material: THREE.Material, elbow: number): void {
+  patchShader(material, 'bend-joints', (shader) => {
+    const down = elbow.toFixed(3);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+attribute vec3 bend;`)
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+float bendKind = floor(limb.w + 0.001);
+float elbowTurn = bendKind > 4.5 ? -(bendKind < 5.5 ? bend.x : bend.y) * smoothstep(${down} - 0.05, ${down} + 0.05, (limb.y - position.y) / limb.y) : 0.0;
+float sitTurn = bendKind > 0.5 && bendKind < 4.5 ? -1.5 * bend.z * give.x : 0.0;
+float kneeTurn = bendKind > 2.5 && bendKind < 4.5 ? 1.5 * bend.z * give.y : 0.0;
+objectNormal = walkTurn(objectNormal, vec3(0.0), elbowTurn + sitTurn + kneeTurn);`)
+      .replace('#include <project_vertex>', `if (bendKind > 4.5) transformed = walkTurn(transformed, vec3(0.0, limb.y * (1.0 - ${down}), limb.z), elbowTurn);
+else if (bendKind > 0.5) transformed = walkTurn(walkTurn(transformed, limb.xyz, kneeTurn), limb.xyz + vec3(0.0, limb.w - bendKind, 0.0), sitTurn);
+#include <project_vertex>`);
+  });
+}
