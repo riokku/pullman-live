@@ -1,5 +1,5 @@
 # Builds the three apartment buildings of Valley Crest Village, WSU's family housing on Ellis Way, for Pullman Live
-# (decision 0311): A (three sections), B (two) and C (three).
+# (decision 0311): A (three sections), B (two) and C (three), and D, the small service building by the drive.
 #
 # From the 2024 lidar survey's own points: each section's gabled roof, its ridge 14 to 15 metres of roof wide and about
 # a metre higher than the section downhill, the sheds at the buildings' ends and their chimneys, and which side the
@@ -7,9 +7,10 @@
 # white uprights, smooth panels over and under the windows, three floors on the balcony side with slatted balconies
 # under green caps, and on the lot side two floors over a half-sunk one, an open stairwell with a slatted landing, and
 # a top floor that steps out over the end of each building.
-# Estimates: the middle sections' lot side, the end walls (one is seen, with no windows) and the sheds' doors.
+# Estimates: the middle sections' lot side, the end walls (one is seen, with no windows) and the sheds' doors, and all
+# of D but its shape: one low floor under a shallow gable.
 #
-# usage: python -I valley_crest_village.py <ground.json> <out.blend> <out.glb> <A|B|C>
+# usage: python -I valley_crest_village.py <ground.json> <out.blend> <out.glb> <A|B|C|D>
 #   ground.json from node tools/landmark-footprint.mjs "Valley Crest Village - A" --grid 2 --margin 14 --around --json
 # then: npx @gltf-transform/cli meshopt <out.glb> public/models/landmarks/valley_crest_a.glb
 import os, sys
@@ -53,6 +54,7 @@ PLANS = {
     'C': ((1953.66, -280.39, 87.63), lambda u, v: P(-u, -v),
           [(-14.6, 3.3, 30.0, 37.5, 45.1, 100.05, True), (3.3, 19.3, 28.4, 35.9, 43.3, 99.45, True), (19.3, 35.2, 30.0, 37.6, 45.2, 98.75, False)],
           [(-14.6, -19.4, 35.5, 43.3, 96.55), (35.2, 39.3, 34.9, 42.3, 95.05)], (-14.3, 36.8)),
+    'D': ((1966.5, -211.86, 91.374), turned(1966.2, -218.4, 112.5), [], [], None),
 }
 SPOT_, F, SECTIONS, SHEDS, FLUE = PLANS[WHICH]
 place(*SPOT_)
@@ -201,10 +203,30 @@ def shed(u0, u1, v0, v1, hw):
             door(sd, s - 0.45, s + 0.45, seen(sd, s, 0.4) + 0.05, 2.0)
 
 
+def service():
+    """D: one low floor under a shallow gable, its wide door to the drive."""
+    L, D = 11.5, -7.0
+    rule = gable(F, -0.35, L + 0.35, D - 0.45, D / 2, 0.45, up(95.35), 0.24, t=0.22)
+    for p, q, peak in (((0, 0), (L, 0), None), ((L, 0), (L, D), -D / 2), ((L, D), (0, D), None), ((0, D), (0, 0), -D / 2)):
+        sd = wall(F(*p), F(*q), rule, [(max(seen(Side(F(*p), F(*q)), s) for s in (0.3, 3)) + 0.2, 'foot'), (99, 'boards')], over=0.18, peak=peak)
+        for s in (0.07, sd.L - 0.07):
+            box(sd, s - 0.07, s + 0.07, 0, 0.05, seen(sd, s) - 0.2, rule(*sd.at(s)) - 0.2, 'white', skip='KTB')
+        if p == (0, 0):
+            z = min(seen(sd, s) for s in (1.2, 4.2)) + 0.05
+            face(sd, 1.1, 4.3, z, z + 2.3, 'white', 0.03)
+            for k in range(4):
+                face(sd, 1.22, 4.18, z + 0.04 + 0.55 * k, z + 0.55 * (k + 1), 'smooth', 0.05)
+            door(sd, 5.6, 6.5, seen(sd, 6) + 0.05, 2.0)
+            window(sd, 7.8, 9.4, seen(sd, 8.6) + 1.0, seen(sd, 8.6) + 2.0)
+            box(sd, 6.9, 7.1, 0, 0.16, seen(sd, 7) + 1.95, seen(sd, 7) + 2.15, 'light', skip='K')
+
+
 for i, s in enumerate(SECTIONS):
     section(i, *s)
 for s in SHEDS:
     shed(*s)
+if WHICH == 'D':
+    service()
 if FLUE:
     c = F(*FLUE)
     s = Side(c - Vector((0.6, 0)), c + Vector((0.6, 0)))

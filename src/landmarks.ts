@@ -411,6 +411,14 @@ export const LANDMARKS: Landmark[] = [
   { note: 'Pullman Regional Hospital, with the medical offices beside it', model: 'models/landmarks/pullman_regional_hospital.glb', x: 565.58, z: 2041.84, rotationDegrees: 0 },
   { note: 'Hampton Inn by Hilton Pullman', model: 'models/landmarks/hampton_inn_pullman.glb', x: 792.37, z: 1662.4, rotationDegrees: 0 },
   { name: 'KQQQ Radio Station', model: 'models/landmarks/kqqq_radio.glb', x: -2130.5, z: 505.05, rotationDegrees: 0 },
+  { name: 'University Crossing Apartments', model: 'models/landmarks/university_crossing_a.glb', x: 2149.5, z: -1177.81, rotationDegrees: 0 },
+  { name: 'University Crossing Apartments', model: 'models/landmarks/university_crossing_d.glb', x: 2129.88, z: -1085.69, rotationDegrees: 0 },
+  { name: 'University Crossing Apartments', model: 'models/landmarks/university_crossing_e.glb', x: 2127.95, z: -1009.87, rotationDegrees: 0 },
+  { name: 'University Crossing Apartments', model: 'models/landmarks/university_crossing_f.glb', x: 2109.69, z: -937.67, rotationDegrees: 0 },
+  { name: 'Valley Crest Village - A', model: 'models/landmarks/valley_crest_a.glb', x: 2011.31, z: -237.8, rotationDegrees: 0 },
+  { name: 'Valley Crest Village - B', model: 'models/landmarks/valley_crest_b.glb', x: 1973.62, z: -242.53, rotationDegrees: 0 },
+  { name: 'Valley Crest Village - C', model: 'models/landmarks/valley_crest_c.glb', x: 1953.66, z: -280.39, rotationDegrees: 0 },
+  { name: 'Valley Crest Village - D', model: 'models/landmarks/valley_crest_d.glb', x: 1966.5, z: -211.86, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */
