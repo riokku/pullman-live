@@ -95,6 +95,7 @@ import { buildPicnicTablesAndFirePits, firePitsOf, picnicCircles, tableSpots } f
 import { buildHydrantsAndPostBoxes, clearOfStreetThings, HYDRANT_RADIUS, hydrantSpots, POST_BOX_RADIUS, postBoxSpots } from './hydrantsAndPostBoxes';
 import { TimeControl } from './timeControl';
 import { Seasons, seasonFor } from './seasons';
+import { Sledding } from './sledding';
 import { DORMANT, FLOWERS, paintGrass } from './paintedGrass';
 import { GrassTufts } from './grassTufts';
 import { wildGround } from './wildGround';
@@ -704,7 +705,7 @@ async function start(): Promise<void> {
       scene.add(ambient.group);
       // They put on coats, hats and mittens when it's cold.
       seasons.watch((season, snow) => {
-        wrapUp(wrapUpFor(season, snow)).catch((err: unknown) => console.error('The winter clothes could not load; people wear what they have', err)).finally(() => ambient?.changeClothes());
+        wrapUp(wrapUpFor(season, snow)).catch((err: unknown) => console.error('The winter clothes could not load; people wear what they have', err)).finally(() => { ambient?.changeClothes(); sledding?.changeClothes(); });
       });
       // Then the car models in place of the simple boxes, once they've downloaded.
       const life = ambient;
@@ -1006,6 +1007,7 @@ async function start(): Promise<void> {
     ...fromSurvey(bushData.bushes).map((b) => ({ x: b.x, z: b.z, r: b.radius * 0.8 })),
   ], (x, z) => driveBuildings.tallestAt(x, z) === 0 && !onPoolDeck(x, z));
   let harvesting: Harvest | null = null;
+  let sledding: Sledding | null = null;
   const drive = new DriveMode(scene, camera, controls, terrain, driveRoads, driveBuildings);
   drive.drawnRoads = roads;
   drive.lightScale = lightScale.value;
@@ -1113,6 +1115,7 @@ async function start(): Promise<void> {
     showMapMarks(!on);
     litterBins.visible = true;
     if (harvesting) harvesting.away = on;
+    if (sledding) sledding.away = on;
     // A golden afternoon at harvest time, whatever it's like outside.
     timeControl.stage(on ? { time: new Date('2026-08-21T22:15:00Z'), season: 'summer', weather: 'clear' } : null);
     sunShadows?.closeUp(on ? 40 : null);
@@ -1346,6 +1349,10 @@ async function start(): Promise<void> {
     DETAIL_TIME.value += dt;
     const viewDistance = camera.position.distanceTo(controls.target);
     const hour = pullmanNow(dayNight.time).seconds / 3600;
+    if (sledding) {
+      sledding.carToDodge = ambient?.player ?? null;
+      sledding.update(dt, hour, camera.position);
+    }
     smoke.update(dt, viewDistance, smokingShare(seasons.season, seasons.snow, hour), weather.look);
     // The street's cleared for a fight: no traffic, passers-by or birds.
     if (!fight?.active) {
@@ -1424,6 +1431,14 @@ async function start(): Promise<void> {
   harvesting = harvest;
   if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { harvest });
   lampLight.shineOn(harvest.group);
+
+  // Sledding on Sunnyside Park's hill when there's snow.
+  const sledders = new Sledding(terrain, isTouchDevice ? 6 : undefined, !!QUALITY.sunShadows);
+  seasons.watch((_season, snow) => sledders.setSeason(snow));
+  scene.add(sledders.group);
+  lampLight.shineOn(sledders.group);
+  sledding = sledders;
+  if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { sledders });
 
   // From here on the town is drawn every frame, except while something is being got ready behind the
   // loading screen. (Nor behind the start screen, which hides it: that keeps the buttons quick.)
