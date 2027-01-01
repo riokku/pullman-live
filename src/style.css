@@ -1021,3 +1021,22 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
 .card .arrivals .alert-bell::before { content: none; }
 .card .arrivals .alert-bell .icon { display: block; margin: auto; }
 .card .arrivals .alert-bell:not(.on, :hover) .icon { filter: saturate(0.45); opacity: 0.8; }
+
+/* A phone held sideways has very little height: one line for the search and the places, one for the buttons (both slide), and a card beside them from top to bottom. */
+@media (max-height: 480px) and (min-width: 641px) {
+  .search-box { flex: 0 0 210px; }
+  .place-filter { flex: 1 1 0; min-width: 0; }
+  .action-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px 2px 11px; margin: -2px; pointer-events: auto; }
+  .action-row::-webkit-scrollbar { display: none; }
+  .top-actions { left: max(12px, env(safe-area-inset-left)); }
+  .title { left: max(12px, env(safe-area-inset-left)); }
+  .card { top: 50px; right: max(28px, env(safe-area-inset-right)); max-height: calc(100% - 92px); padding-top: 4px; }
+  .card::before { --roof: 46px; left: -20px; right: -20px; bottom: calc(100% - 8px); }
+  .card::after { display: none; }
+  .card-close { top: 8px; }
+  body:has(#card:not([hidden])) :is(.top-actions, .routes) { right: 396px; }
+  body:has(.card:not([hidden])) :is(.time-control, .status) { display: none; }
+  /* The clock's panel scrolls, without its roof. */
+  .time-panel { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: 126px; max-height: calc(100vh - 138px); margin: 0; padding: 8px 12px; overflow-y: auto; overscroll-behavior: contain; }
+  .time-panel::before { display: none; }
+}
