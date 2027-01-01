@@ -95,13 +95,14 @@ export class FarmersMarket {
   }
 }
 
+const BOARDS = ['#3f7a4c', '#9c3a4f', '#b0577a', '#9a6231', '#c08a25', '#3f7a4c', '#4d83a8', '#6b5b95', '#3f7a4c'];
 /** White lettering on a painted board, each instance showing its `cell`th sign. */
-function signPaint(): THREE.Material {
+export function signPaint(signs: readonly string[] = SIGNS, boards: readonly string[] = BOARDS): THREE.MeshLambertMaterial {
   const canvas = document.createElement('canvas'), pen = canvas.getContext('2d')!, high = 96;
-  canvas.width = 512; canvas.height = high * SIGNS.length;
+  canvas.width = 512; canvas.height = high * signs.length;
   pen.textAlign = 'center'; pen.textBaseline = 'middle';
-  SIGNS.forEach((word, i) => {
-    pen.fillStyle = ['#3f7a4c', '#9c3a4f', '#b0577a', '#9a6231', '#c08a25', '#3f7a4c', '#4d83a8', '#6b5b95', '#3f7a4c'][i];
+  signs.forEach((word, i) => {
+    pen.fillStyle = boards[i % boards.length];
     pen.fillRect(0, i * high, 512, high);
     pen.fillStyle = CREAM;
     pen.fillRect(8, i * high + 7, 496, 3); pen.fillRect(8, (i + 1) * high - 10, 496, 3);
@@ -114,13 +115,13 @@ function signPaint(): THREE.Material {
   const material = new THREE.MeshLambertMaterial({ map: sheet, side: THREE.DoubleSide });
   patchShader(material, 'market-signs', (shader) => {
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float cell;')
-      .replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv = vec2(uv.x, 1.0 - (cell + 1.0 - uv.y) / ${SIGNS.length.toFixed(1)});`);
+      .replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv = vec2(uv.x, 1.0 - (cell + 1.0 - uv.y) / ${signs.length.toFixed(1)});`);
   });
   return material;
 }
 
 /** A pop-up canopy with a scalloped edge in two colours. */
-function canopyShape(): THREE.BufferGeometry {
+export function canopyShape(): THREE.BufferGeometry {
   const p = new Parts(), r = HALF * Math.SQRT2;
   p.dyed(new THREE.ConeGeometry(r * 1.03, 0.8, 4, 1, true).rotateY(Math.PI / 4).translate(0, HIGH + 0.5, 0));
   for (let side = 0; side < 4; side++) for (let i = 0; i < 10; i++) {
@@ -136,7 +137,7 @@ function canopyShape(): THREE.BufferGeometry {
 }
 
 /** Its sign, hung from the canopy's front edge. */
-function signShape(): THREE.BufferGeometry { return new THREE.PlaneGeometry(1.7, 0.32).translate(0, HIGH - 0.32, HALF * 1.03 + 0.03); }
+export function signShape(): THREE.BufferGeometry { return new THREE.PlaneGeometry(1.7, 0.32).translate(0, HIGH - 0.32, HALF * 1.03 + 0.03); }
 
 /** A wooden crate of round things, tipped to the aisle. */
 function crate(p: Parts, x: number, z: number, colours: readonly string[], size: number, random: () => number, y = TABLE + 0.04): void {
@@ -241,7 +242,7 @@ function bouquetShape(): THREE.BufferGeometry {
 }
 
 /** An acoustic guitar across the chest, its neck out to the player's left. */
-function guitarShape(): THREE.BufferGeometry {
+export function guitarShape(): THREE.BufferGeometry {
   const p = new Parts(), round = (r: number, x: number, colour: string, deep: number, z: number) => p.own(new THREE.CylinderGeometry(r, r, deep, 12).rotateX(Math.PI / 2).translate(x, 0, z), colour);
   round(0.19, 0.06, '#c98a48', 0.09, 0); round(0.145, 0.3, '#c98a48', 0.09, 0); round(0.055, 0.2, '#3a2a20', 0.01, 0.048);
   p.own(box(0.5, 0.05, 0.03, 0.62, 0, 0.04), '#5b3b26').own(box(0.14, 0.075, 0.03, 0.93, 0, 0.03), '#3a2a20').own(box(0.03, 0.1, 0.02, 0.02, 0, 0.05), '#3a2a20');

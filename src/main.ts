@@ -150,6 +150,8 @@ import type { VehicleCircle } from './drive/traffic';
 import { passengerSpots } from './drive/places';
 import { distanceToSegment } from './lines';
 import { GameDay } from './gameDayPicture';
+import { fourthEvening, LAWN } from './fourth';
+import { FourthOfJuly } from './fourthPicture';
 import { MARKET } from './market';
 import { FarmersMarket } from './marketPicture';
 import { STADIUM, TAILGATE_WITHIN } from './gameDay';
@@ -596,6 +598,11 @@ async function start(): Promise<void> {
   // The farmers' market at the visitor center: on Wednesday afternoons in its season, or whenever its button's pressed.
   const market = new FarmersMarket(groundAt, isTouchDevice);
   scene.add(market.group);
+  // The Fourth of July at Sunnyside Park, on the day or whenever its button's pressed.
+  const trunks = fromSurvey(treeData.trees).filter(({ x, z }) => Math.hypot(x - LAWN.x0, z - LAWN.z0) < 120);
+  const fourth = new FourthOfJuly(terrain, (x, z, r) => trunks.every((t) => Math.hypot(t.x - x, t.z - z) > r + 0.5), isTouchDevice, lightScale);
+  scene.add(fourth.group);
+  fourth.onBuilt = () => drive.furniture?.add(fourth.solid, () => fourth.on);
   /** Each landmark model's roof-edge height by building, once the models have loaded. */
   let landmarkRoofs: Map<number, number> | null = null;
   /** Where the driveways are, once placed: the front walks join them. */
@@ -716,6 +723,7 @@ async function start(): Promise<void> {
       // Cars and people out and about (just for life; not real data, not clickable).
       await loadPeople().catch((err: unknown) => console.error('The townspeople could not load; drawing plain figures', err));
       market.peopleReady();
+      fourth.peopleReady();
       drive.furniture?.add(market.solid, () => market.on);
       ambient = new AmbientLife(map, terrain, isTouchDevice);
       ambient.lightScale = lightScale.value;
@@ -987,6 +995,19 @@ async function start(): Promise<void> {
     if (market.on) hud.onFlyTo?.(MARKET.x, MARKET.z, 70);
   });
 
+  const fourthButton = document.getElementById('fourth-button')!;
+  fourth.onChange = () => fourthButton.setAttribute('aria-pressed', String(fourth.on));
+  fourth.onChange();
+  paintIcons(fourthButton);
+  fourthButton.addEventListener('click', () => {
+    fourth.toggle();
+    // A clear summer night to see the fireworks by, and back to what it was afterwards.
+    timeControl.stage(fourth.on ? { time: fourthEvening(new Date()), season: 'summer', weather: 'clear' } : null);
+    // (From up the hill, looking low over the picnic, so the fireworks are in the view.)
+    const x = (LAWN.x0 + LAWN.x1) / 2, z = LAWN.z0;
+    if (fourth.on) follower.flyTo(x, terrain.heightAt(x, z), z, 330, new THREE.Vector3(-0.08, 0.3, 1));
+  });
+
   // Keyboard: move the map with keys, plus a list of every stop's arrivals for screen readers.
   const openArrivals = () => hud.openArrivalsList();
   const openMyStops = () => hud.openMyStops();
@@ -1134,7 +1155,7 @@ async function start(): Promise<void> {
   let fight: FightMode | null = null;
   /** Whether all of the town is there: on a very poor connection you're let in before the last of it is. */
   let allHere = false;
-  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, market.group, grass.mesh, ornaments.group, streetNames];
+  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, market.group, fourth.group, grass.mesh, ornaments.group, streetNames];
   const setFightScene = (on: boolean) => {
     for (const layer of hiddenForFight()) if (layer) layer.visible = !on;
     showMapMarks(!on);
@@ -1381,13 +1402,14 @@ async function start(): Promise<void> {
       holidays?.update(dayNight.time, dayNight.night, dt);
       gameDay.update(dayNight.time, dt, controls.target);
       market.update(dayNight.time, dt, controls.target);
+      fourth.update(dayNight.time, dayNight.night, dt, controls.target);
     }
     renderer.render(scene, camera);
   };
 
   if (import.meta.env.DEV) {
     // Lets automated screenshots move the camera while developing.
-    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive, ornaments, water, smoke, grass, paved, townTiles, groundBlocks, forest, houseTrim, flowers, buses, get ambient() { return ambient; } } });
+    Object.assign(window, { pullman: { camera, controls, terrain, fourth, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive, ornaments, water, smoke, grass, paved, townTiles, groundBlocks, forest, houseTrim, flowers, buses, get ambient() { return ambient; } } });
   }
   // Buses come and go: each one that joins the map catches the lamplight too.
   buses.onNewBus = (bus) => lampLight.shineOn(bus);
