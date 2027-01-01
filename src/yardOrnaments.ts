@@ -41,9 +41,11 @@ export const YARD_THINGS: Record<YardThing, Rules> = {
 
 const KINDS = Object.keys(YARD_THINGS) as YardThing[];
 /** The share of houses with something out front, and out back; some have a second thing. */
-const SHARE = { front: 0.75, back: 0.9 }, SECOND = 0.6;
+const SHARE = { front: 0.85, back: 0.95 }, SECOND = 0.85;
 /** How many spots to try for each thing before going without. */
-const TRIES = 7;
+const TRIES = 14;
+/** Everything's drawn this much bigger than life, to be noticed from above (as the driving game's mailboxes are). */
+const BIGGER = 1.3;
 
 export interface YardSpot { kind: YardThing; x: number; z: number; heading: number }
 
@@ -71,7 +73,7 @@ export function yardSpots(doors: readonly FrontDoor[], open: (x: number, z: numb
         const main = pick(KINDS.filter((k) => YARD_THINGS[k].yard === yard && YARD_THINGS[k].out.some((s) => s === 'summer')), rand());
         const filling = (['fall', 'snow'] as const).filter((s) => !YARD_THINGS[main].out.includes(s))
           .flatMap((s) => { const some = KINDS.filter((k) => YARD_THINGS[k].yard === yard && YARD_THINGS[k].out.length === 1 && YARD_THINGS[k].out[0] === s); return some.length ? [pick(some, rand())] : []; });
-        const kinds = [main, ...filling], room = Math.max(...kinds.map((k) => YARD_THINGS[k].room));
+        const kinds = [main, ...filling], room = Math.max(...kinds.map((k) => YARD_THINGS[k].room)) * BIGGER;
         for (let t = 0; t < TRIES; t++) {
           const along = (rand() - 0.5) * 2 * (yard === 'front' ? 6.5 : 7), out = yard === 'front' ? 1.6 + rand() * 4.5 : behind(door, along, open) + room + 0.5 + rand() * 3;
           const way = yard === 'front' ? 1 : -1;
@@ -121,7 +123,7 @@ export class YardOrnaments {
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     paintedFinish(material);
     for (const kind of KINDS) {
-      const mesh = new THREE.InstancedMesh(YARD_SHAPES[kind](), material, MOST);
+      const mesh = new THREE.InstancedMesh(YARD_SHAPES[kind]().scale(BIGGER, BIGGER, BIGGER), material, MOST);
       mesh.name = `yard-${kind}`;
       mesh.count = 0;
       mesh.frustumCulled = false; // always round the camera

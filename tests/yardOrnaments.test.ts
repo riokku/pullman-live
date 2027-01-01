@@ -27,7 +27,7 @@ describe("what's in the yards", () => {
   it('never has two things in one place at once', () => {
     for (const when of seasons) {
       const out = spots.filter((s) => YARD_THINGS[s.kind].out.includes(when));
-      out.forEach((a, i) => { for (const b of out.slice(i + 1, i + 8)) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(YARD_THINGS[a.kind].room); });
+      out.forEach((a, i) => { for (const b of out.slice(i + 1, i + 8)) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(YARD_THINGS[a.kind].room * 1.3); });
     }
   });
 
