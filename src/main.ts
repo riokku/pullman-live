@@ -106,6 +106,7 @@ import { hollowness, paintHills } from './paintedHills';
 import { SunShadows } from './sunShadows';
 import { buildStreetNames } from './streetNames';
 import { AmbientLife } from './ambient';
+import { SchoolRun } from './schoolRunPicture';
 import { loadPeople, wrapUp, wrapUpFor } from './peopleKit';
 import { clearSpaces, PARKED_LENGTH, PARKED_WIDTH, parkCars, ParkedCars, parkingSpaces } from './parkedCars';
 import { carFinish, loadTrafficLooks } from './trafficCars';
@@ -587,6 +588,8 @@ async function start(): Promise<void> {
   const pieces: (() => void | Promise<void>)[] = [];
   let streetNames: THREE.Mesh | null = null;
   let ambient: AmbientLife | null = null;
+  /** The yellow buses at the elementary schools before and after school. */
+  let schoolBuses: SchoolRun | null = null;
   /** The parking spaces' lines, once worked out: the parked cars stand between them. */
   let paintedSpaces: SpaceLine[] = [];
   let parkedCars: ParkedCars | null = null;
@@ -744,6 +747,10 @@ async function start(): Promise<void> {
       ambient = new AmbientLife(map, terrain, isTouchDevice);
       ambient.lightScale = lightScale.value;
       scene.add(ambient.group);
+      const school = schoolBuses = new SchoolRun(groundAt, isTouchDevice);
+      scene.add(school.group);
+      school.peopleReady();
+      drive.furniture?.add(school.solid, () => !!school.on);
       // They put on coats, hats and mittens when it's cold.
       seasons.watch((season, snow) => {
         wrapUp(wrapUpFor(season, snow)).catch((err: unknown) => console.error('The winter clothes could not load; people wear what they have', err)).finally(() => ambient?.changeClothes());
@@ -1199,7 +1206,7 @@ async function start(): Promise<void> {
   let fight: FightMode | null = null;
   /** Whether all of the town is there: on a very poor connection you're let in before the last of it is. */
   let allHere = false;
-  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, market.group, fourth.group, lentilFest.group, halloween.group, grass.mesh, ornaments.group, streetNames];
+  const hiddenForFight = () => [buses.group, ambient?.group, schoolBuses?.group, holidays?.group, birds?.mesh, gameDay.group, market.group, fourth.group, lentilFest.group, halloween.group, grass.mesh, ornaments.group, streetNames];
   const setFightScene = (on: boolean) => {
     for (const layer of hiddenForFight()) if (layer) layer.visible = !on;
     showMapMarks(!on);
@@ -1442,6 +1449,7 @@ async function start(): Promise<void> {
     // The street's cleared for a fight: no traffic, passers-by or birds.
     if (!fight?.active) {
       ambient?.update(dt, hour, controls.target, viewDistance, dayNight.night);
+      schoolBuses?.update(dayNight.time, dt, controls.target);
       birds?.update(dt, controls.target, viewDistance, 1 - dayNight.night);
       holidays?.update(dayNight.time, dayNight.night, dt);
       gameDay.update(dayNight.time, dt, controls.target);
