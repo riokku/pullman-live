@@ -422,6 +422,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Building G', model: 'models/landmarks/emerald_downs_g.glb', x: 847.22, z: -1006.87, rotationDegrees: 0 },
   { name: 'Building H', model: 'models/landmarks/emerald_downs_h.glb', x: 814.74, z: -1006.84, rotationDegrees: 0 },
   { name: 'Building I', model: 'models/landmarks/emerald_downs_i.glb', x: 835.87, z: -977.6, rotationDegrees: 0 },
+  { name: 'Building J', model: 'models/landmarks/emerald_downs_j.glb', x: 870.93, z: -981.92, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */
