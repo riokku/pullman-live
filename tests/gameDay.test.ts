@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FurnitureIndex } from '../src/drive/streetFurniture';
-import { fanSeats, gameDayPreview, HOME_GAMES, homeGameOn, STADIUM, tailgateSpots, TAILGATES_APART } from '../src/gameDay';
+import { fanSeats, gameAfternoon, gameDayPreview, HOME_GAMES, homeGameOn, STADIUM, tailgateSpots, TAILGATES_APART } from '../src/gameDay';
 import { seededRandom } from '../src/random';
 
 describe('which days are game days', () => {
@@ -71,4 +71,11 @@ describe('tailgates', () => {
     up = true;
     expect(things.push(0.5, 0, 0.5)).not.toBeNull();
   });
+});
+
+it('is shown on a Saturday afternoon in October when its button is pressed on any other day', () => {
+  for (let year = 2026; year < 2040; year++) {
+    const shown = gameAfternoon(new Date(Date.UTC(year, 0, 1, 11)));
+    expect(shown.toLocaleString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', month: 'short', hour: 'numeric' })).toMatch(/Oct.*Sat.*1|Sat.*Oct.*1|Oct.*1.*Sat/);
+  }
 });

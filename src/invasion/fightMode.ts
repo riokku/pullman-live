@@ -41,15 +41,13 @@ const SLOW_FOR = 0.55;
 /** How dark it gets for each spell (0 to 1), and how long after it's cast (seconds). */
 const DARK = { cook: 0.75, cookFor: 1.7, farmer: 0.45, farmerFor: 1.5 } as const;
 
-/** Frames slower than this (seconds) aren't smooth enough, and how far sharpness may drop to help. */
-const SLOW_FRAME = 1 / 45, LEAST_SHARP = 0.6;
 /** The first wave waits this long at most for the town to arrive, and this long at least while you read the controls (seconds). */
 const LONGEST_WAIT = 12, READING = 4;
 /** Nothing further than this from the middle of the street is drawn (metres): it's painted on a backdrop there, seen from this high up, with so many dots along each side. */
 const NEARBY = 75, EYE = 4, DOTS = 2048, DOTS_ON_PHONES = 1024;
 
 /** What a fight needs from the map. */
-export interface FightPlace { scene: THREE.Scene; camera: THREE.PerspectiveCamera; controls: MapControls; canvas: HTMLCanvasElement; ground: Ground; walls: Walls; phone: boolean; renderer: THREE.WebGLRenderer; /** How much of a line of sight is clear of buildings. */ sight: Sight; /** Gets the town ready to be drawn from somewhere else. */ readyFor: (camera: THREE.Camera) => void; /** Whether the town has finished arriving. */ settled: () => boolean; /** Draws with this share of the usual dots across. */ sharpness: (share: number) => void }
+export interface FightPlace { scene: THREE.Scene; camera: THREE.PerspectiveCamera; controls: MapControls; canvas: HTMLCanvasElement; ground: Ground; walls: Walls; phone: boolean; renderer: THREE.WebGLRenderer; /** How much of a line of sight is clear of buildings. */ sight: Sight; /** Gets the town ready to be drawn from somewhere else. */ readyFor: (camera: THREE.Camera) => void; /** Whether the town has finished arriving. */ settled: () => boolean; }
 
 /** Everything put up for one place, and taken down again for another. */
 interface Stage { place: Place; group: THREE.Group; festival: Festival | null; bales: Bales; props: Props; runaway: RunawayPicture | null; clock: ClockPicture | null }
@@ -118,9 +116,6 @@ export class FightMode {
   private slow = 0;
   private shake = 0;
   private usual = { fov: 45, near: 2, far: 9000 };
-  private sharp = 1;
-  private typical = 1 / 60;
-  private sinceSharp = 0;
   private nearby: NearbyOnly;
   private thinTimer = 0;
   private readonly look = new THREE.Vector3();
@@ -254,8 +249,6 @@ export class FightMode {
     if (this.active) return;
     this.active = true;
     const { camera, controls, scene } = this.place;
-    this.sinceSharp = -3;
-    this.typical = 1 / 60;
     this.usual = { fov: camera.fov, near: camera.near, far: camera.far };
     camera.near = 0.5;
     camera.far = NEARBY * 2.2;
@@ -403,8 +396,6 @@ export class FightMode {
     camera.far = this.usual.far;
     clearInterval(this.thinTimer);
     this.nearby.restore();
-    this.sharp = 1;
-    this.place.sharpness(1);
     camera.updateProjectionMatrix();
     controls.enabled = true;
     controls.update();
@@ -414,7 +405,6 @@ export class FightMode {
   /** Called every frame while fighting, in place of the map's controls. */
   update(real: number): void {
     if (!this.active) return;
-    this.keepSmooth(real);
     // Painted straight away, and again once the last of the town has arrived.
     if (++this.frames === 2 || (this.frames > 2 && !this.painted && this.place.settled())) this.paintBackdrop();
     if (this.choosing) { this.time += real; this.showLineUp(real); this.picker.poll(); if (this.active) this.aimCamera(real); return; }
@@ -459,8 +449,6 @@ export class FightMode {
     this.backdrop.paint(renderer, scene, this.usual.far, readyFor);
     this.group.visible = true;
     this.nearby.thin();
-    this.typical = 1 / 60;
-    this.sinceSharp = -1;
   }
 
   /** An arrow at the edge of the screen for each one about to come at you from out of view. */
@@ -490,18 +478,6 @@ export class FightMode {
     mark.style.top = `${50 + 38 * Math.sin(way)}%`;
     mark.style.rotate = `${way}rad`;
     return true;
-  }
-
-  /** Smooth matters more than sharp in a fight: on a slow device, draws fewer dots until it keeps up. */
-  private keepSmooth(real: number): void {
-    // (A long gap is the tab having been away, not a slow device.)
-    if (real > 0.09) return;
-    this.typical += (real - this.typical) * 0.03;
-    this.sinceSharp += real;
-    if (this.sinceSharp < 2 || this.typical < SLOW_FRAME || this.sharp <= LEAST_SHARP) return;
-    this.sharp = Math.max(LEAST_SHARP, this.sharp * 0.85);
-    this.sinceSharp = 0;
-    this.place.sharpness(this.sharp);
   }
 
   /** What's being asked for, turned from the screen to the street. */

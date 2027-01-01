@@ -94,20 +94,28 @@ import { bulbPlaces, buildMiniIslands, miniRoundabouts } from './turningCircles'
 import { artCircles, artSpots, buildPublicArt } from './publicArt';
 import { buildPicnicTablesAndFirePits, firePitsOf, picnicCircles, tableSpots } from './picnicTablesAndFirePits';
 import { buildHydrantsAndPostBoxes, clearOfStreetThings, HYDRANT_RADIUS, hydrantSpots, POST_BOX_RADIUS, postBoxSpots } from './hydrantsAndPostBoxes';
+import { duckWaters, herds } from './wildlife';
+import { Wildlife } from './wildlifePicture';
 import { TimeControl } from './timeControl';
 import { frostOn } from './frost';
 import { Seasons, seasonFor } from './seasons';
+import { Sledding } from './sledding';
 import { DORMANT, FLOWERS, paintGrass } from './paintedGrass';
+import { KeepUp } from './keepUp';
 import { GrassTufts } from './grassTufts';
 import { wildGround } from './wildGround';
 import { WildFlowers, wildFlowerSpots } from './wildFlowers';
 import { StrawClumps, strawClumpSpots } from './strawClumps';
+import { FallenLeaves, leafPiles } from './fallenLeaves';
 import { PavedGround } from './pavedGround';
 import { hollowness, paintHills } from './paintedHills';
 import { SunShadows } from './sunShadows';
 import { buildStreetNames } from './streetNames';
 import { AmbientLife } from './ambient';
+import { SchoolRun } from './schoolRunPicture';
 import { loadPeople, wrapUp, wrapUpFor } from './peopleKit';
+import { apartmentSpots } from './apartmentLife';
+import { drivewayLife } from './drivewayLife';
 import { clearSpaces, PARKED_LENGTH, PARKED_WIDTH, parkCars, ParkedCars, parkingSpaces } from './parkedCars';
 import { carFinish, loadTrafficLooks } from './trafficCars';
 import { Birds, DETAIL_TIME } from './details';
@@ -115,7 +123,7 @@ import { buildWaterways } from './water';
 import { setMirroredBank } from './waterPaint';
 import { clearOfCircles, HouseFlowers } from './houseFlowers';
 import { buildFrontYards, type YardThings } from './frontYards';
-import { YardOrnaments, yardSpots } from './yardOrnaments';
+import { YardOrnaments, type YardSpot, yardSpots } from './yardOrnaments';
 import { HouseTrimLayer } from './houseTrim';
 import { buildRailings } from './railings';
 import { blockMeshes } from './buildingBlocks';
@@ -124,6 +132,7 @@ import { NO_SHAPE, TownTiles } from './townTiles';
 import { StillThings } from './stillThings';
 import { bushSpots, plantBushes, type BushData } from './bushes';
 import { curbMesh, streetSides } from './curbs';
+import { CropDuster, dusterOut, flightOver, sprayedField } from './cropDuster';
 import { buildCrossingIslands, CROSSING_ISLANDS } from './crossingIslands';
 import { neighbourhoodSidewalkMesh } from './neighbourhoodSidewalks';
 import { buildWalls } from './walls';
@@ -142,6 +151,8 @@ import { addTracedFields } from './tracedFields';
 import { buildBedGrass, plantLotBeds } from './lotBeds';
 import { buildParks, clearOfParks, fixParks, levelPonds, parkCircles, parkFloodlights, PARKS, realPieces, trunkClearOfParks } from './parks';
 import { busRouteFrom, onBusRoute } from './drive/busRun';
+import { CarWash } from './drive/carWash';
+import { bushesOffCarWash, washWalls } from './drive/grime';
 import { DriveMode } from './drive/driveMode';
 import { surfaceFor } from './drive/roadSurface';
 import { BusAlertWatcher } from './busAlertWatcher';
@@ -152,7 +163,20 @@ import type { VehicleCircle } from './drive/traffic';
 import { passengerSpots } from './drive/places';
 import { distanceToSegment } from './lines';
 import { GameDay } from './gameDayPicture';
+import { fourthEvening, LAWN } from './fourth';
+import { FourthOfJuly } from './fourthPicture';
+import { BANDSTAND, festivalAfternoon, VAT } from './lentilFest';
+import { LentilFest } from './lentilFestPicture';
+import { graduationNoon, STEPS, TOSS } from './graduation';
+import { Graduation } from './graduationPicture';
+import { WhatsOn } from './whatsOnCard';
+import { gameAfternoon, homeGameOn } from './gameDay';
+import { ASKING_AT, blocks, halloweenEvening } from './halloween';
+import { Halloween } from './halloweenPicture';
+import { MARKET, marketAfternoon, marketOn } from './market';
+import { FarmersMarket } from './marketPicture';
 import { STADIUM, TAILGATE_WITHIN } from './gameDay';
+import { snowyMorning } from './drive/plough';
 import { HolidayDecorations, holidayPreview } from './holidays';
 import { connectedPads, PadReader } from './drive/gamepad';
 import type { FightMode } from './invasion/fightMode';
@@ -257,6 +281,7 @@ async function start(): Promise<void> {
   plantsOffDriveways(bushData.bushes, tracedDriveways, wallOrDoor, true);
   bushesOffPaving(bushData.bushes, REAL_YARDS);
   bushesOffSpaces(bushData.bushes, map);
+  bushesOffCarWash(bushData.bushes);
   bushesOffBridges(bushData.bushes, map.roads);
   // The trees on the campus's malls stand where the photos show them, and nothing grows on bare paving.
   const campus = campusPlaces();
@@ -582,6 +607,8 @@ async function start(): Promise<void> {
   const pieces: (() => void | Promise<void>)[] = [];
   let streetNames: THREE.Mesh | null = null;
   let ambient: AmbientLife | null = null;
+  /** The yellow buses at the elementary schools before and after school. */
+  let schoolBuses: SchoolRun | null = null;
   /** The parking spaces' lines, once worked out: the parked cars stand between them. */
   let paintedSpaces: SpaceLine[] = [];
   let parkedCars: ParkedCars | null = null;
@@ -594,10 +621,33 @@ async function start(): Promise<void> {
     drive.furniture?.add(solid, () => gameDay.on);
     if (catchers) ambient?.welcome(catchers);
   };
+  // The farmers' market at the visitor center: on Wednesday afternoons in its season, or whenever its button's pressed.
+  const market = new FarmersMarket(groundAt, isTouchDevice);
+  scene.add(market.group);
+  // The Fourth of July at Sunnyside Park, on the day or whenever its button's pressed.
+  const noTreesAt = (place: { x: number; z: number }) => {
+    const trunks = fromSurvey(treeData.trees).filter(({ x, z }) => Math.hypot(x - place.x, z - place.z) < 120);
+    return (x: number, z: number, r: number) => trunks.every((t) => Math.hypot(t.x - x, t.z - z) > r + 0.5);
+  };
+  const fourth = new FourthOfJuly(terrain, noTreesAt({ x: LAWN.x0, z: LAWN.z0 }), isTouchDevice, lightScale);
+  scene.add(fourth.group);
+  fourth.onBuilt = () => drive.furniture?.add(fourth.solid, () => fourth.on);
+  // Reaney Park in summer: the Lentil Festival, and a band on the bandstand on Wednesday evenings.
+  // Graduation day at Beasley Coliseum and the bronze cougar.
+  const graduation = new Graduation(groundAt, noTreesAt(STEPS), isTouchDevice);
+  scene.add(graduation.group);
+  graduation.onBuilt = (solid, on) => drive.furniture?.add(solid, on);
+  const lentilFest = new LentilFest(groundAt, noTreesAt(BANDSTAND), isTouchDevice);
+  scene.add(lentilFest.group);
+  lentilFest.onBuilt = (solid, on) => drive.furniture?.add(solid, on);
+  // Halloween: pumpkins and ghosts all over town in late October, and trick-or-treaters on Military Hill on the night.
+  const halloween = new Halloween(groundAt, isTouchDevice, lightScale, QUALITY.sunShadows);
+  scene.add(halloween.group);
   /** Each landmark model's roof-edge height by building, once the models have loaded. */
   let landmarkRoofs: Map<number, number> | null = null;
   /** Where the driveways are, once placed: the front walks join them. */
   let drivewaySpots: Driveway[] = [];
+  let drivewayThings: YardSpot[] = [];
   pieces.push(
     () => {
       // The buses' wheels on the streets as they're drawn, a little above the land.
@@ -724,12 +774,22 @@ async function start(): Promise<void> {
     async () => {
       // Cars and people out and about (just for life; not real data, not clickable).
       await loadPeople().catch((err: unknown) => console.error('The townspeople could not load; drawing plain figures', err));
+      market.peopleReady();
+      fourth.peopleReady();
+      lentilFest.peopleReady();
+      graduation.peopleReady();
+      halloween.peopleReady();
+      drive.furniture?.add(market.solid, () => market.on);
       ambient = new AmbientLife(map, terrain, isTouchDevice);
       ambient.lightScale = lightScale.value;
       scene.add(ambient.group);
+      const school = schoolBuses = new SchoolRun(groundAt, isTouchDevice);
+      scene.add(school.group);
+      school.peopleReady();
+      drive.furniture?.add(school.solid, () => !!school.on);
       // They put on coats, hats and mittens when it's cold.
       seasons.watch((season, snow) => {
-        wrapUp(wrapUpFor(season, snow)).catch((err: unknown) => console.error('The winter clothes could not load; people wear what they have', err)).finally(() => ambient?.changeClothes());
+        wrapUp(wrapUpFor(season, snow)).catch((err: unknown) => console.error('The winter clothes could not load; people wear what they have', err)).finally(() => { ambient?.changeClothes(); sledding?.changeClothes(); });
       });
       // Then the car models in place of the simple boxes, once they've downloaded.
       const life = ambient;
@@ -751,6 +811,10 @@ async function start(): Promise<void> {
       const unbuilt = (x: number, z: number) => driveBuildings.tallestAt(x, z) === 0 && !drive.furniture?.push(x, z, PARKED_WIDTH / 2);
       const spaces = parkingSpaces(paintedSpaces), open = (x: number, z: number, inX: number, inZ: number) => clear(x, z, inX, inZ) && [-1.3, 0, 1.3].every((d) => unbuilt(x + inX * d, z + inZ * d));
       const cars = parkCars(spaces, open, QUALITY.parkedCars.share);
+      // And on the houses' driveways, with what else is on them.
+      const atHome = drivewayLife(drivewaySpots, open, isTouchDevice ? 350 : 1000, QUALITY.parkedCars.share);
+      cars.push(...atHome.cars);
+      drivewayThings = atHome.things;
       const nearStadium = spaces.filter((s) => Math.hypot(s.x - STADIUM.x, s.z - STADIUM.z) < TAILGATE_WITHIN && open(s.x, s.z, s.inX, s.inZ));
       parkedCars = new ParkedCars(cars, groundAt, looks, QUALITY.parkedCars, carFinish);
       lampLight.shineOn(parkedCars.group);
@@ -978,6 +1042,17 @@ async function start(): Promise<void> {
   // Dragging the map during the tour stops the slow circling, so it doesn't fight you.
   controls.addEventListener('start', () => { controls.autoRotate = false; });
   document.getElementById('tour-button')!.addEventListener('click', () => tour.start());
+  // One event at a time: each sets the clock and the season, so starting one ends whichever was on.
+  const events = [
+    { event: gameDay, on: () => gameDay.on },
+    { event: market, on: () => market.on },
+    { event: fourth, on: () => fourth.on },
+    { event: lentilFest, on: () => lentilFest.on === 'festival' },
+    { event: halloween, on: () => halloween.on.night },
+    { event: graduation, on: () => graduation.on },
+  ];
+  const onlyThis = (starting: object) => { for (const { event, on } of events) if (event !== starting && on()) event.toggle(); };
+
   const gameButton = document.getElementById('game-day-button')!;
   gameDay.onChange = () => {
     gameButton.setAttribute('aria-pressed', String(gameDay.on));
@@ -986,9 +1061,79 @@ async function start(): Promise<void> {
   gameDay.onChange();
   paintIcons(gameButton);
   gameButton.addEventListener('click', () => {
+    onlyThis(gameDay);
     gameDay.toggle();
-    if (gameDay.on) hud.onFlyTo?.(STADIUM.x, STADIUM.z, 260);
+    // On any day without a home game, a fall afternoon's.
+    timeControl.stage(gameDay.on && !homeGameOn(new Date()) ? { time: gameAfternoon(new Date()), season: 'fall', weather: 'clear' } : null);
+    // (From above the end zone, along the field, with the band in front.)
+    if (gameDay.on) follower.flyTo(STADIUM.x - 15, terrain.heightAt(STADIUM.x - 15, STADIUM.z) + 2, STADIUM.z, 180, new THREE.Vector3(0.86, 0.51, 0));
   });
+
+  const marketButton = document.getElementById('market-button')!;
+  market.onChange = () => marketButton.setAttribute('aria-pressed', String(market.on));
+  market.onChange();
+  paintIcons(marketButton);
+  marketButton.addEventListener('click', () => {
+    onlyThis(market);
+    market.toggle();
+    // On any other day, a warm Wednesday afternoon rather than whatever it's like now.
+    timeControl.stage(market.on && !marketOn(new Date()) ? { time: marketAfternoon(new Date()), season: 'summer', weather: 'clear' } : null);
+    // (From the way in, looking up between the stalls.)
+    if (market.on) follower.flyTo(MARKET.x, terrain.heightAt(MARKET.x, MARKET.z) + 2, MARKET.z, 44, new THREE.Vector3(-0.91, 0.41, 0));
+  });
+
+  const fourthButton = document.getElementById('fourth-button')!;
+  fourth.onChange = () => fourthButton.setAttribute('aria-pressed', String(fourth.on));
+  fourth.onChange();
+  paintIcons(fourthButton);
+  fourthButton.addEventListener('click', () => {
+    onlyThis(fourth);
+    fourth.toggle();
+    // A clear summer night to see the fireworks by, and back to what it was afterwards.
+    timeControl.stage(fourth.on ? { time: fourthEvening(new Date()), season: 'summer', weather: 'clear' } : null);
+    // (From up the hill, looking low over the picnic, so the fireworks are in the view.)
+    const x = (LAWN.x0 + LAWN.x1) / 2, z = (LAWN.z0 + LAWN.z1) / 2;
+    if (fourth.on) follower.flyTo(x, terrain.heightAt(x, z) + 2, z, 190, new THREE.Vector3(-0.2, 0.23, 0.95));
+  });
+
+  const lentilButton = document.getElementById('lentil-button')!;
+  lentilFest.onChange = () => lentilButton.setAttribute('aria-pressed', String(lentilFest.on === 'festival'));
+  lentilFest.onChange();
+  paintIcons(lentilButton);
+  lentilButton.addEventListener('click', () => {
+    onlyThis(lentilFest);
+    lentilFest.toggle();
+    const on = lentilFest.on === 'festival';
+    timeControl.stage(on ? { time: festivalAfternoon(new Date()), season: 'summer', weather: 'clear' } : null);
+    // (From behind the bandstand, over the picnics to the vat: the trees are in the way from most other sides.)
+    const x = (BANDSTAND.x + VAT.x) / 2, z = (BANDSTAND.z + VAT.z) / 2;
+    if (on) follower.flyTo(x, terrain.heightAt(x, z) + 2, z, 58, new THREE.Vector3(0.91, 0.41, 0));
+  });
+
+  const halloweenButton = document.getElementById('halloween-button')!;
+  halloween.onChange = () => halloweenButton.setAttribute('aria-pressed', String(halloween.on.night));
+  halloween.onChange();
+  paintIcons(halloweenButton);
+  halloweenButton.addEventListener('click', () => {
+    onlyThis(halloween);
+    halloween.toggle();
+    timeControl.stage(halloween.on.night ? { time: halloweenEvening(new Date()), season: 'fall', weather: 'clear' } : null);
+    // (At a door with children asking at it, on phones and computers alike.)
+    if (halloween.on.night) follower.flyTo(ASKING_AT.x, terrain.heightAt(ASKING_AT.x, ASKING_AT.z) + 1.3, ASKING_AT.z, 15, new THREE.Vector3(0.96, 0.28, 0));
+  });
+
+  const graduationButton = document.getElementById('graduation-button')!;
+  graduation.onChange = () => graduationButton.setAttribute('aria-pressed', String(graduation.on));
+  graduation.onChange();
+  graduationButton.addEventListener('click', () => {
+    onlyThis(graduation);
+    graduation.toggle();
+    timeControl.stage(graduation.on ? { time: graduationNoon(new Date()), season: 'spring', weather: 'clear' } : null);
+    // (From over the photographer's shoulder, in between the trees.)
+    if (graduation.on) follower.flyTo(TOSS.x, terrain.heightAt(TOSS.x, TOSS.z) + 2, TOSS.z, 26, new THREE.Vector3(0.42, 0.33, 0.85));
+  });
+
+  new WhatsOn((root) => hud.showPanel(root, () => {}), () => { if (matchMedia('(max-width: 640px)').matches) hud.close(); });
 
   // Keyboard: move the map with keys, plus a list of every stop's arrivals for screen readers.
   const openArrivals = () => hud.openArrivalsList();
@@ -1036,6 +1181,7 @@ async function start(): Promise<void> {
     ...fromSurvey(bushData.bushes).map((b) => ({ x: b.x, z: b.z, r: b.radius * 0.8 })),
   ], (x, z) => driveBuildings.tallestAt(x, z) === 0 && !onPoolDeck(x, z));
   let harvesting: Harvest | null = null;
+  let sledding: Sledding | null = null;
   const drive = new DriveMode(scene, camera, controls, terrain, driveRoads, driveBuildings);
   drive.drawnRoads = roads;
   drive.lightScale = lightScale.value;
@@ -1044,8 +1190,15 @@ async function start(): Promise<void> {
   drive.streets = map.roads;
   // The bus you drive wears the same painting as the town's.
   drive.busPainting = cougarPainting;
+  // A snowy morning for the plough, just after sunrise, and the real day back afterwards.
+  drive.onSnowyMorning = (on) => timeControl.stage(on ? { time: snowyMorning(new Date()), season: 'winter', weather: 'clear', snow: true } : null);
   drive.onNewPaint = (paint) => lampLight.shineOnPaint(paint);
   drive.furniture = new FurnitureIndex(furnitureCircles(lampSpots, benchSpots, hoopSpots));
+  // Sunset Mart's drive-through car wash, for a car that's been out in the fields.
+  drive.carWash = new CarWash(groundAt, QUALITY.sunShadows);
+  drive.furniture.add(washWalls());
+  scene.add(drive.carWash.group);
+  paved.lay(drive.carWash.floor);
   // The street-light poles are solid too (and the playgrounds' equipment, added once it's placed).
   drive.furniture.add(poleCircles([...lightSpots, ...power.plainPoles.map((pole) => ({ x: pole.x, z: pole.z, pole }))]));
   drive.furniture.add(trafficLights.poles.map((p) => ({ x: p.x, z: p.z, r: 0.22 })));
@@ -1074,7 +1227,13 @@ async function start(): Promise<void> {
   seasons.watch((season, snow) => ornaments.setSeason(season, snow));
   const furnishFrontYards = () => {
     const things = streetProps(), byThings = clearOfCircles(things.map(({ x, z }) => ({ x, z, r: 1.3 })), roomForFlowers);
-    ornaments.furnish(yardSpots(buildings.frontDoors, (x, z) => byThings(x, z) && !paved.covers(x, z) && !driveRoads.onRoad(x, z) && !drive.furniture?.push(x, z, 0.3)));
+    const open = (x: number, z: number) => byThings(x, z) && !paved.covers(x, z) && !driveRoads.onRoad(x, z) && !drive.furniture?.push(x, z, 0.3);
+    // (The boats and the chalk are on the driveways; hoops and heaps of snow stand on the grass beside them.)
+    const beside = drivewayThings.filter(({ kind, x, z }) => (kind !== 'hoop' && kind !== 'shovel') || open(x, z));
+    const clear = clearOfCircles(beside.map(({ x, z }) => ({ x, z, r: 1 })), open);
+    const yards = yardSpots(buildings.frontDoors, clear), apartments = map.buildings.filter((b) => b.k === 'apartments').map((b) => b.p);
+    const shared = apartmentSpots(apartments, clearOfCircles(yards.map(({ x, z }) => ({ x, z, r: 1.5 })), clear), (x, z) => driveRoads.onRoad(x, z));
+    ornaments.furnish([...yards, ...beside, ...shared]);
     frontYards = buildFrontYards(streetProps(), groundAt);
     for (const { mesh, spots, far } of frontYards) {
       mesh.castShadow = mesh.receiveShadow = QUALITY.sunShadows;
@@ -1110,7 +1269,9 @@ async function start(): Promise<void> {
     }
     return near;
   };
+  let wildlife: Wildlife | null = null;
   drive.reactive = () => ambient;
+  let duster: CropDuster | null = null;
   /** What the weather has done to the road: snow and rain make it slippery. */
   const roadNow = () => surfaceFor(weather.look.precipitation, weather.look.intensity, seasons.snow);
   // The driving game and the live map are kept apart: the game hides the map's own marks
@@ -1137,12 +1298,16 @@ async function start(): Promise<void> {
   let fight: FightMode | null = null;
   /** Whether all of the town is there: on a very poor connection you're let in before the last of it is. */
   let allHere = false;
-  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, grass.mesh, ornaments.group, streetNames];
+  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, market.group, fourth.group, lentilFest.group, halloween.group, graduation.group, grass.mesh, ornaments.group, streetNames];
   const setFightScene = (on: boolean) => {
+    if (wildlife) wildlife.away = on;
     for (const layer of hiddenForFight()) if (layer) layer.visible = !on;
+    if (schoolBuses) schoolBuses.group.visible = !on;
     showMapMarks(!on);
+    if (duster) duster.away = on;
     litterBins.visible = true;
     if (harvesting) harvesting.away = on;
+    if (sledding) sledding.away = on;
     // A golden afternoon at harvest time, whatever it's like outside.
     timeControl.stage(on ? { time: new Date('2026-08-21T22:15:00Z'), season: 'summer', weather: 'clear' } : null);
     sunShadows?.closeUp(on ? 40 : null);
@@ -1158,7 +1323,6 @@ async function start(): Promise<void> {
         sight: (from, to) => driveBuildings.clearSight(from, to, (x, z) => terrain.heightAt(x, z)),
         readyFor: (from) => groundBlocks.update(from),
         settled: () => allHere,
-        sharpness: (share) => renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY.pixelRatio) * share),
         walls: (x, z, r) => {
           const front = driveBuildings.push(x, z, r), post = front ? null : drive.furniture?.push(x, z, r) ?? trunks.push(x, z, r);
           return front ?? (post && { ...post, on: 'post' as const });
@@ -1319,14 +1483,18 @@ async function start(): Promise<void> {
     follower.flyTo(x, terrain.heightAt(x, z), z, distance);
   };
 
-  addEventListener('resize', () => {
-    camera.aspect = innerWidth / innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(innerWidth, innerHeight);
+  /** Whatever's sized in the picture's own dots (glows, rain and smoke), once there are more or fewer of them. */
+  const fitDots = () => {
     lightScale.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y / 2;
     weather.pixelScale = smoke.pixelScale = lightScale.value;
     if (ambient) ambient.lightScale = lightScale.value;
     drive.lightScale = lightScale.value;
+  };
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+    fitDots();
     if (streetNames) (streetNames.material as THREE.ShaderMaterial).uniforms.uPixel.value = 2 / innerHeight;
   });
 
@@ -1353,6 +1521,7 @@ async function start(): Promise<void> {
       drive.night = dayNight.night;
       drive.surface = roadNow();
       drive.update(dt);
+      drive.carWash?.look(camera.position);
     } else if (fight?.active) {
       fight.update(dt);
       // Things that finish loading during a fight stay out of it too.
@@ -1368,11 +1537,13 @@ async function start(): Promise<void> {
     townTiles.update(camera.position);
     stillThings.update(camera.position);
     harvesting?.update(dt, camera.position);
+    duster?.update(dt, () => dusterOut(seasons.season, seasons.snow || weather.look.precipitation !== null, dayNight.time));
     groundBlocks.update(camera);
     parkedCars?.update(camera.position);
     bushes.foliage.update(camera.position);
     if (!fight?.active) grass.update(camera.position);
     houseTrim.update(camera.position);
+    wildlife?.update(dt, camera.position, pullmanNow(dayNight.time).seconds / 3600, drive.threat);
     flowers.update();
     ornaments.update(camera.position, dt, drive.driving);
     places.update(camera);
@@ -1384,20 +1555,30 @@ async function start(): Promise<void> {
     DETAIL_TIME.value += dt;
     const viewDistance = camera.position.distanceTo(controls.target);
     const hour = pullmanNow(dayNight.time).seconds / 3600;
+    if (sledding) {
+      sledding.carToDodge = ambient?.player ?? null;
+      sledding.update(dt, hour, camera.position);
+    }
     smoke.update(dt, viewDistance, smokingShare(seasons.season, seasons.snow, hour), weather.look);
     // The street's cleared for a fight: no traffic, passers-by or birds.
     if (!fight?.active) {
       ambient?.update(dt, hour, controls.target, viewDistance, dayNight.night);
+      schoolBuses?.update(dayNight.time, dt, controls.target);
       birds?.update(dt, controls.target, viewDistance, 1 - dayNight.night);
       holidays?.update(dayNight.time, dayNight.night, dt);
       gameDay.update(dayNight.time, dt, controls.target);
+      market.update(dayNight.time, dt, controls.target);
+      lentilFest.update(dayNight.time, dt, controls.target);
+      graduation.update(dayNight.time, dt, controls.target);
+      halloween.update(dayNight.time, dt, controls.target, camera.position);
+      fourth.update(dayNight.time, dayNight.night, dt, controls.target);
     }
     renderer.render(scene, camera);
   };
 
   if (import.meta.env.DEV) {
     // Lets automated screenshots move the camera while developing.
-    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive, ornaments, water, smoke, grass, paved, townTiles, groundBlocks, forest, houseTrim, flowers, buses, get ambient() { return ambient; } } });
+    Object.assign(window, { pullman: { camera, controls, terrain, fourth, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive, ornaments, water, smoke, grass, paved, townTiles, groundBlocks, forest, houseTrim, flowers, buses, get ambient() { return ambient; } } });
   }
   // Buses come and go: each one that joins the map catches the lamplight too.
   buses.onNewBus = (bus) => lampLight.shineOn(bus);
@@ -1448,12 +1629,45 @@ async function start(): Promise<void> {
   startScreen.say('Adding the finishing touches…', 0.8);
   await nextFrame();
   await patience(arriving);
+  // Ducks on the river and the ponds, and deer on the open slopes.
+  const waterSheet = water.group.getObjectByName('water') as THREE.Mesh, down = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
+  const waterAt = (x: number, z: number) => {
+    const hits: THREE.Intersection[] = [];
+    down.ray.origin.set(x, 1000, z);
+    THREE.Mesh.prototype.raycast.call(waterSheet, down, hits);
+    return hits.length ? Math.max(...hits.map((h) => h.point.y)) : terrain.heightAt(x, z);
+  };
+  const inTown = (x: number, z: number) => x > terrain.minX + 30 && x < terrain.maxX - 30 && z > terrain.minZ + 30 && z < terrain.maxZ - 30;
+  const neighbours = wildlife = new Wildlife(duckWaters(map, inTown), waterAt, herds(map, wild, QUALITY.sunShadows ? 14 : 8, roomForFlowers), wild, groundAt, QUALITY.sunShadows);
+  seasons.watch((season) => neighbours.setSeason(season));
+  scene.add(neighbours.group);
+  lampLight.shineOn(neighbours.group);
+  if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { wildlife });
   // The flower beds are planned once everything on the ground is in place and marked, and no grass grows before then either.
   while (!paved.work(AT_ONCE)) await nextFrame();
+  // Fall's leaves, under the trees and raked to the street's edge, clear of the parked cars, driveways and corners.
+  const shedding = forest.kinds.filter((k) => k.leafy).flatMap((k) => k.spots);
+  const offCrossings = clearOfCircles((map.crossings ?? []).map(({ x, z }) => ({ x, z, r: 6 })), () => true);
+  const leaves = new FallenLeaves(shedding, leafPiles(map.roads, shedding, (x, z) => !corners.at(x, z) && offCrossings(x, z) && !drive.furniture?.push(x, z, 1.4) && !(drive.busRoute && onBusRoute(drive.busRoute, x, z))), groundAt, QUALITY.sunShadows ? 110 : 45, QUALITY.sunShadows);
+  seasons.watch((season, snow) => leaves.setSeason(season, snow));
+  townTiles.add(leaves.scatter, leaves.under, () => leaves.none, QUALITY.smallThings);
+  townTiles.add(leaves.heaps, leaves.piles, () => leaves.none, QUALITY.smallThings);
+  drive.leafHeaps = leaves;
+  if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { leaves });
   while (!flowers.planned) { flowers.plan(AT_ONCE, roomForFlowers, paved, garages); await nextFrame(); }
   furnishFrontYards();
+  // (After everything else, so the decorations keep clear of whatever's in the yards already.)
+  const openForPeople = clearOfCircles(streetProps().map(({ x, z }) => ({ x, z, r: 1.3 })), (x, z) => roomForFlowers(x, z) && !drive.furniture?.push(x, z, 0.3));
+  halloween.settle(buildings.frontDoors, blocks(map.roads), clearOfCircles(ornaments.spots.map(({ x, z }) => ({ x, z, r: 1.3 })), (x, z) => openForPeople(x, z) && !paved.covers(x, z) && !driveRoads.onRoad(x, z)), openForPeople);
   lampLight.shineOn(scene);
 
+  // The crop duster over a wheat field in spring.
+  const dusted = sprayedField(map);
+  if (dusted) {
+    duster = new CropDuster(flightOver(dusted, terrain), QUALITY.sunShadows);
+    scene.add(duster.group);
+    if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { duster });
+  }
   // Combines in the wheat in summer, and bales in fall, clear of the trees, streets and buildings.
   const harvest = new Harvest(harvestFields(map), terrain, (x, z) => roomForFlowers(x, z) && !paved.covers(x, z), QUALITY.sunShadows);
   seasons.watch((season, snow) => harvest.setSeason(season, snow));
@@ -1463,10 +1677,27 @@ async function start(): Promise<void> {
   if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { harvest });
   lampLight.shineOn(harvest.group);
 
+  // Sledding on Sunnyside Park's hill when there's snow.
+  const sledders = new Sledding(terrain, isTouchDevice ? 6 : undefined, !!QUALITY.sunShadows);
+  seasons.watch((_season, snow) => sledders.setSeason(snow));
+  scene.add(sledders.group);
+  lampLight.shineOn(sledders.group);
+  sledding = sledders;
+  if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { sledders });
+
   // From here on the town is drawn every frame, except while something is being got ready behind the
   // loading screen. (Nor behind the start screen, which hides it: that keeps the buttons quick.)
   let held = true;
-  renderer.setAnimationLoop(() => {
+  // On a device that can't keep up, the picture's softened a little until it can.
+  const keepUp = new KeepUp();
+  let drawnAt = 0;
+  renderer.setAnimationLoop((now) => {
+    if (held || startScreen.open) keepUp.rest();
+    else if (keepUp.tick((now - drawnAt) / 1000)) {
+      renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY.pixelRatio) * keepUp.share);
+      fitDots();
+    }
+    drawnAt = now;
     if (held) return;
     if (!startScreen.open) frame();
     else if (startPad.read(connectedPads())?.actions.includes('start')) startScreen.choose('drive');
