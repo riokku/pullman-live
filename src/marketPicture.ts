@@ -217,7 +217,7 @@ function tableShape(wares: Wares): THREE.BufferGeometry {
 }
 
 /** Two posts at the way in, with a board between them and bunting above. */
-function archShape(): THREE.BufferGeometry {
+export function archShape(): THREE.BufferGeometry {
   const p = new Parts();
   for (const side of [-1, 1]) p.own(box(0.12, 3.1, 0.12, side * 1.75, 1.55, 0), WOOD).own(tube(0.3, 0.24, 0.42, 9, side * 1.75, 0.21, 0.02), '#b8653c');
   p.dyed(box(3.4, 0.72, 0.06, 0, 2.62, 0));

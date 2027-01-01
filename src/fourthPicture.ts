@@ -149,7 +149,7 @@ export class FourthOfJuly {
 }
 
 /** Lets something catch the warm light of the lamps after dark. */
-function litAfterDark<M extends THREE.Material>(material: M): M {
+export function litAfterDark<M extends THREE.Material>(material: M): M {
   patchShader(material, 'party-lights', (shader) => {
     shader.uniforms.uPartyNight = NIGHT_UNIFORM;
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uPartyNight;')
@@ -168,7 +168,7 @@ function lightPoles(clear: (x: number, z: number, r: number) => boolean): { x: n
 }
 
 /** A blanket lying on the slope of the lawn. */
-function tilted(s: Picnic, groundAt: (x: number, z: number) => number): THREE.Matrix4 {
+export function tilted(s: Picnic, groundAt: (x: number, z: number) => number): THREE.Matrix4 {
   const slopeX = (groundAt(s.x + 1, s.z) - groundAt(s.x - 1, s.z)) / 2, slopeZ = (groundAt(s.x, s.z + 1) - groundAt(s.x, s.z - 1)) / 2;
   const lie = new THREE.Quaternion().setFromUnitVectors(UP, new THREE.Vector3(-slopeX, 1, -slopeZ).normalize());
   return new THREE.Matrix4().compose(new THREE.Vector3(s.x, groundAt(s.x, s.z) + 0.07, s.z), lie.multiply(new THREE.Quaternion().setFromAxisAngle(UP, s.turn)), ONE);
@@ -188,12 +188,16 @@ function stageShape(): THREE.BufferGeometry {
   }
   for (const side of [-1, 1]) p.own(box(0.8, 1.5, 0.7, side * (w - 0.5), high + 0.75, d - 0.5), '#2c2d31').own(tube(0.26, 0.26, 0.03, 12, 0, 0, 0).rotateX(Math.PI / 2).translate(side * (w - 0.5), high + 0.45, d - 0.14), '#4d4f55').own(tube(0.17, 0.17, 0.03, 12, 0, 0, 0).rotateX(Math.PI / 2).translate(side * (w - 0.5), high + 1.05, d - 0.14), '#4d4f55');
   for (const [x, z] of [[0, 1.65], [-2.3, 0.95], [2.3, 1.35]]) p.own(tube(0.015, 0.015, 1.3, 5, x, high + 0.65, z), '#2c2d31').own(new THREE.SphereGeometry(0.05, 7, 5).translate(x, high + 1.33, z - 0.04), '#4d4f55').own(tube(0.16, 0.16, 0.03, 8, x, high + 0.03, z), '#2c2d31');
-  // The drums.
-  const drum = (r: number, tall: number, x: number, y: number, z: number, colour: string) => p.own(tube(r, r, tall, 12, x, high + y, z), colour).own(tube(r * 1.01, r * 1.01, 0.02, 12, x, high + y + tall / 2, z), WHITE);
-  p.own(new THREE.CylinderGeometry(0.34, 0.34, 0.4, 14).rotateX(Math.PI / 2).translate(0.4, high + 0.36, -0.55), RED).own(new THREE.CylinderGeometry(0.31, 0.31, 0.42, 14).rotateX(Math.PI / 2).translate(0.4, high + 0.36, -0.55), WHITE);
-  drum(0.18, 0.18, 0.05, 0.72, -0.75, RED); drum(0.2, 0.2, 0.78, 0.68, -0.75, RED); drum(0.24, 0.34, 1.05, 0.5, -1.1, RED);
-  for (const [x, z] of [[-0.4, -0.95], [1.3, -0.7]]) p.own(tube(0.24, 0.24, 0.012, 12, x, high + 1.05, z), '#e0b44a').own(tube(0.012, 0.012, 1, 4, x, high + 0.52, z), '#8b8f94');
+  drumKit(p, high, RED);
   return p.done();
+}
+
+/** A drum kit on a deck `high` up. */
+export function drumKit(p: Parts, high: number, colour: string): void {
+  const drum = (r: number, tall: number, x: number, y: number, z: number) => p.own(tube(r, r, tall, 12, x, high + y, z), colour).own(tube(r * 1.01, r * 1.01, 0.02, 12, x, high + y + tall / 2, z), WHITE);
+  p.own(new THREE.CylinderGeometry(0.34, 0.34, 0.4, 14).rotateX(Math.PI / 2).translate(0.4, high + 0.36, -0.55), colour).own(new THREE.CylinderGeometry(0.31, 0.31, 0.42, 14).rotateX(Math.PI / 2).translate(0.4, high + 0.36, -0.55), WHITE);
+  drum(0.18, 0.18, 0.05, 0.72, -0.75); drum(0.2, 0.2, 0.78, 0.68, -0.75); drum(0.24, 0.34, 1.05, 0.5, -1.1);
+  for (const [x, z] of [[-0.4, -0.95], [1.3, -0.7]]) p.own(tube(0.24, 0.24, 0.012, 12, x, high + 1.05, z), '#e0b44a').own(tube(0.012, 0.012, 1, 4, x, high + 0.52, z), '#8b8f94');
 }
 
 function starAt(x: number, y: number, z: number): THREE.BufferGeometry {
@@ -203,7 +207,7 @@ function starAt(x: number, y: number, z: number): THREE.BufferGeometry {
 }
 
 /** A checked blanket with a hamper, watermelon and a cool box on. */
-function blanketShape([a, b]: readonly [string, string]): THREE.BufferGeometry {
+export function blanketShape([a, b]: readonly [string, string]): THREE.BufferGeometry {
   const p = new Parts(), n = 6, each = 1.9 / n;
   for (let i = 0; i < n; i++) for (let k = 0; k < n; k++) p.own(box(each, 0.02, each, -0.95 + each * (i + 0.5), 0, -0.95 + each * (k + 0.5)), (i + k) % 2 ? a : b);
   p.own(box(0.46, 0.24, 0.32, -0.5, 0.14, 0.1), '#b98a50').own(box(0.48, 0.04, 0.34, -0.5, 0.27, 0.1), WOOD).own(new THREE.TorusGeometry(0.16, 0.018, 4, 9, Math.PI).translate(-0.5, 0.28, 0.1), WOOD);
@@ -213,14 +217,14 @@ function blanketShape([a, b]: readonly [string, string]): THREE.BufferGeometry {
 }
 
 /** A folding lawn chair, facing +z, its cloth in its instance's colour. */
-function chairShape(): THREE.BufferGeometry {
+export function chairShape(): THREE.BufferGeometry {
   const p = new Parts().dyed(box(0.52, 0.04, 0.46, 0, 0.4, 0)).dyed(box(0.52, 0.58, 0.04, 0, 0, 0).rotateX(-0.22).translate(0, 0.68, -0.28));
   for (const x of [-0.28, 0.28]) { p.own(box(0.03, 0.03, 0.5, x, 0.6, -0.02), '#c9ccd0'); for (const z of [-0.2, 0.2]) p.own(box(0.03, 0.6, 0.03, x, 0.3, z), '#c9ccd0'); }
   return p.done();
 }
 
 /** A food stall's counter and its warming trays, with a pennant each side. */
-function counterShape(): THREE.BufferGeometry {
+export function counterShape(): THREE.BufferGeometry {
   const p = new Parts().dyed(box(2.5, 0.84, 0.6, 0, 0.42, 1.08)).own(box(2.6, 0.06, 0.72, 0, 0.87, 1.08), WHITE);
   for (let i = 0; i < 3; i++) p.own(box(0.5, 0.1, 0.34, -0.8 + i * 0.62, 0.95, 1), '#b9c0c4').own(box(0.44, 0.03, 0.28, -0.8 + i * 0.62, 1.01, 1), ['#c98a48', '#e0b577', '#b5482f'][i]);
   return p.own(tube(0.12, 0.12, 0.34, 9, 0.98, 1.07, 1.05), '#f0d660').own(box(0.9, 0.9, 0.55, -0.6, 0.45, -0.9), '#8b8f94').own(box(0.8, 0.5, 0.5, 0.6, 0.25, -0.9), WHITE).done();

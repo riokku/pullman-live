@@ -152,6 +152,8 @@ import { distanceToSegment } from './lines';
 import { GameDay } from './gameDayPicture';
 import { fourthEvening, LAWN } from './fourth';
 import { FourthOfJuly } from './fourthPicture';
+import { BANDSTAND, festivalAfternoon, VAT } from './lentilFest';
+import { LentilFest } from './lentilFestPicture';
 import { MARKET } from './market';
 import { FarmersMarket } from './marketPicture';
 import { STADIUM, TAILGATE_WITHIN } from './gameDay';
@@ -599,10 +601,17 @@ async function start(): Promise<void> {
   const market = new FarmersMarket(groundAt, isTouchDevice);
   scene.add(market.group);
   // The Fourth of July at Sunnyside Park, on the day or whenever its button's pressed.
-  const trunks = fromSurvey(treeData.trees).filter(({ x, z }) => Math.hypot(x - LAWN.x0, z - LAWN.z0) < 120);
-  const fourth = new FourthOfJuly(terrain, (x, z, r) => trunks.every((t) => Math.hypot(t.x - x, t.z - z) > r + 0.5), isTouchDevice, lightScale);
+  const noTreesAt = (place: { x: number; z: number }) => {
+    const trunks = fromSurvey(treeData.trees).filter(({ x, z }) => Math.hypot(x - place.x, z - place.z) < 120);
+    return (x: number, z: number, r: number) => trunks.every((t) => Math.hypot(t.x - x, t.z - z) > r + 0.5);
+  };
+  const fourth = new FourthOfJuly(terrain, noTreesAt({ x: LAWN.x0, z: LAWN.z0 }), isTouchDevice, lightScale);
   scene.add(fourth.group);
   fourth.onBuilt = () => drive.furniture?.add(fourth.solid, () => fourth.on);
+  // Reaney Park in summer: the Lentil Festival, and a band on the bandstand on Wednesday evenings.
+  const lentilFest = new LentilFest(groundAt, noTreesAt(BANDSTAND), isTouchDevice);
+  scene.add(lentilFest.group);
+  lentilFest.onBuilt = (solid, on) => drive.furniture?.add(solid, on);
   /** Each landmark model's roof-edge height by building, once the models have loaded. */
   let landmarkRoofs: Map<number, number> | null = null;
   /** Where the driveways are, once placed: the front walks join them. */
@@ -724,6 +733,7 @@ async function start(): Promise<void> {
       await loadPeople().catch((err: unknown) => console.error('The townspeople could not load; drawing plain figures', err));
       market.peopleReady();
       fourth.peopleReady();
+      lentilFest.peopleReady();
       drive.furniture?.add(market.solid, () => market.on);
       ambient = new AmbientLife(map, terrain, isTouchDevice);
       ambient.lightScale = lightScale.value;
@@ -1000,12 +1010,26 @@ async function start(): Promise<void> {
   fourth.onChange();
   paintIcons(fourthButton);
   fourthButton.addEventListener('click', () => {
+    // (One day at a time: they each set the clock.)
+    if (lentilFest.on === 'festival') lentilFest.toggle();
     fourth.toggle();
     // A clear summer night to see the fireworks by, and back to what it was afterwards.
     timeControl.stage(fourth.on ? { time: fourthEvening(new Date()), season: 'summer', weather: 'clear' } : null);
     // (From up the hill, looking low over the picnic, so the fireworks are in the view.)
     const x = (LAWN.x0 + LAWN.x1) / 2, z = LAWN.z0;
     if (fourth.on) follower.flyTo(x, terrain.heightAt(x, z), z, 330, new THREE.Vector3(-0.08, 0.3, 1));
+  });
+
+  const lentilButton = document.getElementById('lentil-button')!;
+  lentilFest.onChange = () => lentilButton.setAttribute('aria-pressed', String(lentilFest.on === 'festival'));
+  lentilFest.onChange();
+  paintIcons(lentilButton);
+  lentilButton.addEventListener('click', () => {
+    if (fourth.on) fourth.toggle();
+    lentilFest.toggle();
+    const on = lentilFest.on === 'festival';
+    timeControl.stage(on ? { time: festivalAfternoon(new Date()), season: 'summer', weather: 'clear' } : null);
+    if (on) hud.onFlyTo?.((BANDSTAND.x + VAT.x) / 2, (BANDSTAND.z + VAT.z) / 2, 75);
   });
 
   // Keyboard: move the map with keys, plus a list of every stop's arrivals for screen readers.
@@ -1155,7 +1179,7 @@ async function start(): Promise<void> {
   let fight: FightMode | null = null;
   /** Whether all of the town is there: on a very poor connection you're let in before the last of it is. */
   let allHere = false;
-  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, market.group, fourth.group, grass.mesh, ornaments.group, streetNames];
+  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, market.group, fourth.group, lentilFest.group, grass.mesh, ornaments.group, streetNames];
   const setFightScene = (on: boolean) => {
     for (const layer of hiddenForFight()) if (layer) layer.visible = !on;
     showMapMarks(!on);
@@ -1402,6 +1426,7 @@ async function start(): Promise<void> {
       holidays?.update(dayNight.time, dayNight.night, dt);
       gameDay.update(dayNight.time, dt, controls.target);
       market.update(dayNight.time, dt, controls.target);
+      lentilFest.update(dayNight.time, dt, controls.target);
       fourth.update(dayNight.time, dayNight.night, dt, controls.target);
     }
     renderer.render(scene, camera);
