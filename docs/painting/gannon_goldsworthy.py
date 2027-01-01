@@ -18,8 +18,8 @@ from big_plain_kit import *
 
 place(1081.93, 361.76, 64.21)
 MATS = {
-    'tan': ('trim', rgb(240, 204, 170)),
-    'slat': ('trim', rgb(224, 182, 146)),
+    'tan': ('trim', rgb(255, 224, 194)),
+    'slat': ('trim', rgb(240, 200, 166)),
     'gap': ('trim', rgb(146, 104, 80)),
     'white': ('trim', rgb(255, 250, 238)),
     'end': ('trim', rgb(255, 250, 238)),
@@ -36,7 +36,7 @@ MATS = {
     'frame': ('trim', rgb(236, 236, 230)),
     'dark': ('iron', rgb(66, 58, 54)),
     'door': ('trim', rgb(96, 70, 58)),
-    'curtain': ('glass', rgb(196, 206, 206)),
+    'curtain': ('glass', rgb(232, 236, 232)),
     'glass': ('glass', rgb(86, 112, 126)),
     'glass_dark': ('glass', rgb(48, 64, 76)),
     'light': ('lamp', rgb(255, 236, 196)),

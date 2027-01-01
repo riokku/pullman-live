@@ -22,9 +22,9 @@ from big_plain_kit import *
 PART = ARGS[3]
 place(*{'main': (-483.07, 10.33, 35.60), 'gym': (-509.05, 34.25, 38.57), 'annex': (-435.33, -24.07, 33.59)}[PART])
 MATS = {
-    'brick': ('brick', rgb(224, 164, 120)),
-    'pier': ('brick', rgb(196, 132, 98)),
-    'new': ('brick', rgb(212, 148, 110)),
+    'brick': ('brick', rgb(236, 186, 144)),
+    'pier': ('brick', rgb(206, 150, 114)),
+    'new': ('brick', rgb(224, 170, 130)),
     'white': ('trim', rgb(250, 244, 230)),
     'stone': ('stone', rgb(244, 236, 218)),
     'shade': ('trim', rgb(206, 194, 172)),
