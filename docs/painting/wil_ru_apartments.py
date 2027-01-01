@@ -5,20 +5,20 @@
 # porch roofs. From two photos of the front on the apartments' rental listing: cream lap boards with white corners and
 # foot, the band of green standing-seam metal round the top, the green hoods over the three doors on the lawn, the glass
 # doors, the pairs of tall stair windows with the number between, three rows of two-pane windows, and the end walls
-# with their small bathroom windows and a pipe.
+# with their small bathroom windows and a pipe, and the white globe lamps along the walks.
 # Estimates: the outer sides (the survey shows a hood there too) and the backs.
 #
 # usage: python -I wil_ru_apartments.py <ground.json> <out.blend> <out.glb> <A|B|C|D> <seat>
 #   ground.json from node tools/landmark-footprint.mjs "" --at 1154,1255 --grid 2 --margin 12 --around --json; the seat is the survey's height
 #   at that grid's zero
 # then: npx @gltf-transform/cli meshopt <out.glb> public/models/landmarks/wil_ru_b.glb
-import os, sys
+import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from village_kit import *
 
 WHICH, SEAT = ARGS[3], float(ARGS[4])
 MATS = {
-    'boards': ('siding', rgb(252, 255, 243)),
+    'boards': ('siding', rgb(255, 254, 234)),
     'white': ('trim', rgb(252, 251, 246)),
     'foot': ('trim', rgb(240, 238, 230)),
     'step': ('stone', rgb(196, 192, 184)),
@@ -30,6 +30,7 @@ MATS = {
     'pipe': ('trim', rgb(206, 200, 184)),
     'vent': ('iron', rgb(128, 126, 122)),
     'light': ('lamp', rgb(255, 236, 196)),
+    'globe': ('lamp', rgb(255, 250, 238)),
     'glass': ('glass', rgb(112, 138, 146)),
     'glass_dark': ('glass', rgb(70, 88, 98)),
 }
@@ -151,5 +152,16 @@ for sd in (back_a, back_b):
 band()
 for u, v in ((A0 + 4.5, VF - 4), (A0 + 4.5, VF - 11), (B0 + 4.5, VF - 4), (B0 + 4.5, VF - 11), ((A1 + B0) / 2 - 3, VC - 2.5), ((A1 + B0) / 2 + 3, VC - 2.5)):
     tube(F(u, v), 0.12, TOP, TOP + 0.45, 'vent', n=6)
+# The lawn's globe lamps: one each side of the walk's end at the lot, and one nearer the door.
+WALK, EDGE = A1 + 6.35, VF + (3.6 if WHICH == 'A' else 4.3)
+for u, v in ((WALK - 1.35, EDGE), (WALK + 1.35, EDGE), (WALK - 1.3, VC + 4.5)):
+    p = F(u, v)
+    z = ground(*p)
+    tube(p, 0.05, z - 0.3, z + 1.75, 'vent', n=6)
+    for a, b, c, d in ((0.1, 1.72, 0.2, 1.84), (0.2, 1.84, 0.2, 2.0), (0.2, 2.0, 0.1, 2.12)):
+        for k in range(8):
+            g, h = math.tau * k / 8, math.tau * (k + 1) / 8
+            quad(*[(p[0] + r * math.cos(w), p[1] + r * math.sin(w), z + y) for r, w, y in ((a, g, b), (a, h, b), (c, h, d), (c, g, d))], 'globe')
+    poly([(p[0] + 0.1 * math.cos(math.tau * k / 8), p[1] + 0.1 * math.sin(math.tau * k / 8), z + 2.12) for k in range(8)], 'globe')
 
 finish('wil_ru_' + WHICH.lower(), MATS, __file__, high=8.5, floor=0.0)
