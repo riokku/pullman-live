@@ -9,8 +9,8 @@ Summer yards were furnished but still. Sprinklers are the sound and sight of a P
 - About a third of houses have a sprinkler, on clear grass in the front yard (`src/sprinklers.ts`). Which ones is made up.
 - Even numbers water on Tuesday, Thursday and Saturday; odd ones on Wednesday, Friday and Sunday; nobody on Monday. They run from 5 to 10 am and 6 to 10 pm, in the map's summer, when it's dry.
 - The map has no house numbers, so a house's side comes from which way its front door faces. Houses facing each other across a street water on different days.
-- From noon to 6 pm children play in nine of them, any day.
-- The water is one shape drawn many times and turned by the graphics card; only the nearest 140 are drawn.
+- From noon to 6 pm children play in 18 of them, any day.
+- The water is one shape drawn many times and turned by the graphics card; only the nearest 140 are drawn, and children only within 220 m.
 - Driving through one rinses a dirty car, more slowly than the car wash.
 
 ## Consequences

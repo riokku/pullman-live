@@ -41,8 +41,8 @@ describe('the lawn sprinklers', () => {
   });
 
   it('has children at a few of them', () => {
-    expect(all.filter((s) => s.play).length).toBe(9);
-    expect(splashing(all).length).toBe(27);
+    expect(all.filter((s) => s.play).length).toBe(18);
+    expect(splashing(all).length).toBe(54);
     expect(splashing(all).every((v) => v.young)).toBe(true);
   });
 });

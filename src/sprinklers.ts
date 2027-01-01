@@ -17,7 +17,7 @@ export type Side = 'even' | 'odd';
 export interface Sprinkler { x: number; z: number; side: Side; /** Children play in this one in the afternoon. */ play?: boolean }
 
 /** The share of houses that water their lawn, how far the water reaches (m), and how many lawns have children playing. */
-const SHARE = 0.34, REACH = 3.2, PLAYING = 9;
+const SHARE = 0.34, REACH = 3.2, PLAYING = 18;
 /** How many spots to try on a lawn. */
 const TRIES = 10;
 /** The city's window: on before the first hour and from the second. And when children play. */
@@ -62,9 +62,9 @@ export function running(s: Sprinkler, now: { side: Side | null; play: boolean })
 }
 
 /** Children dancing in the water, and one running through it and back. */
-export function splashing(spots: readonly Sprinkler[]): Visitor[] {
+export function splashing(spots: readonly Sprinkler[], first = 0): Visitor[] {
   return spots.filter((s) => s.play).flatMap(({ x, z }, i): Visitor[] => {
-    const a = i * 2.1, at = (turn: number, far: number) => ({ x: x + Math.sin(a + turn) * far, z: z + Math.cos(a + turn) * far, face: a + turn + Math.PI });
+    const a = (i + first) * 2.1, at = (turn: number, far: number) => ({ x: x + Math.sin(a + turn) * far, z: z + Math.cos(a + turn) * far, face: a + turn + Math.PI });
     return [
       { act: 'dance', ...at(0, 1.5), young: true },
       { act: 'cheer', ...at(2.3, 1.8), young: true },
@@ -98,6 +98,8 @@ function waterShape(): THREE.BufferGeometry {
 
 /** Drawn within this distance of the camera (m), picked again each time it has moved this far, and at most this many. */
 const WITHIN = 380, MOVED = 25, MOST = 140;
+/** Children are drawn this close (m). */
+const SEEN = 220;
 
 export class Sprinklers {
   readonly group = new THREE.Group();
@@ -105,14 +107,17 @@ export class Sprinklers {
   private readonly heads: THREE.InstancedMesh;
   private readonly time = { value: 0 };
   private readonly from = new THREE.Vector3(Infinity, 0, 0);
-  private readonly children: Crowd;
+  /** The children at each lawn, made when you first come near it. */
+  private readonly children = new Map<Sprinkler, Crowd>();
   private now: { side: Side | null; play: boolean } = { side: null, play: false };
   private asked = Infinity;
   private hidden = false;
+  private readonly playing: readonly Sprinkler[];
   /** With "reduce motion" on, the water hangs still. */
   private readonly still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   constructor(readonly spots: readonly Sprinkler[], private readonly groundAt: (x: number, z: number) => number) {
+    this.playing = spots.filter((s) => s.play);
     const material = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, side: THREE.DoubleSide });
     patchShader(material, 'sprinkler', (shader) => {
       shader.uniforms.uTime = this.time;
@@ -137,8 +142,6 @@ export class Sprinklers {
     this.water = new THREE.InstancedMesh(waterShape(), material, MOST);
     this.heads = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.16, 0.22, 6).translate(0, 0.11, 0), new THREE.MeshLambertMaterial({ color: '#3f8f57' }), MOST);
     for (const mesh of [this.water, this.heads]) { mesh.frustumCulled = false; mesh.count = 0; this.group.add(mesh); }
-    this.children = new Crowd(splashing(spots), groundAt, {}, 326);
-    this.group.add(this.children.group);
     this.group.name = 'sprinklers';
     this.group.traverse((o) => { o.raycast = () => {}; }); // never picked by taps or clicks
     this.group.visible = false;
@@ -161,13 +164,24 @@ export class Sprinklers {
     if (!this.group.visible) return;
     if (!this.still) this.time.value = (this.time.value + dt) % 1000;
     if (Math.hypot(camera.x - this.from.x, camera.z - this.from.z) > MOVED || this.from.x === Infinity) this.pick(camera);
-    this.children.group.visible = this.now.play;
-    if (this.now.play) this.children.update(dt, camera.x, camera.z);
+    for (const { group } of this.children.values()) group.visible = false;
+    if (this.now.play) for (const s of this.playing) if (Math.hypot(s.x - camera.x, s.z - camera.z) < SEEN) this.childrenAt(s).update(dt, camera.x, camera.z);
   }
 
   /** Whether a car here is driving through the water. */
   wets(x: number, z: number): boolean {
     return this.group.visible && this.spots.some((s) => Math.hypot(s.x - x, s.z - z) < REACH && running(s, this.now));
+  }
+
+  private childrenAt(s: Sprinkler): Crowd {
+    let crowd = this.children.get(s);
+    if (!crowd) {
+      this.children.set(s, crowd = new Crowd(splashing([s], this.playing.indexOf(s)), this.groundAt, {}, 326 + this.playing.indexOf(s)));
+      crowd.group.traverse((o) => { o.raycast = () => {}; });
+      this.group.add(crowd.group);
+    }
+    crowd.group.visible = true;
+    return crowd;
   }
 
   private pick(camera: THREE.Vector3): void {
