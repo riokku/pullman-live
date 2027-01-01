@@ -18,7 +18,8 @@ export const FAR = 300;
 
 interface Placed { x: number; z: number }
 
-function tileOf({ x, z }: Placed): string {
+/** Which block a place is in. */
+export function tileOf({ x, z }: Placed): string {
   return `${Math.floor(x / TILE)},${Math.floor(z / TILE)}`;
 }
 
