@@ -99,6 +99,7 @@ as an app that opens without a connection.
 - **Install:** "Install app" in Chrome or Edge, or "Add to Home Screen" on a phone. After one
   visit the map also opens offline, with buses following the timetable (`public/sw.js`).
   Files from older versions are only cleared out while online, once the newest version has loaded and is stored.
+- **Slow phones:** if the picture can't keep up, it softens a little until it can, and sharpens again once there's time to spare; words and buttons stay sharp (see `docs/decisions/0317-keeping-up-on-slow-phones.md`).
 - **Look:** a storybook version of Pullman: golden light, a painted sky with a warm haze at the horizon, and soft brush strokes on the buildings, trees, traffic and people. New models follow the [storybook style guide](docs/storybook-style.md) (see `docs/decisions/0010-storybook-look.md`).
   The menus match the town: cards are little lamplit houses, buttons are painted planks, signs are timber, and the start screen opens on game night at the stadium, in crimson and gray (see `docs/decisions/0182-storybook-menus.md` and `docs/decisions/0209-game-day-start-screen.md`).
   The marks on the map match too: arrival times ride over the buses on wooden tags painted in the route's colour, saved stops wear a carved gold star, and a building you tap lights up as if by lantern.
@@ -449,6 +450,7 @@ create and approve pull requests" (Settings → Actions → General) must be on.
 
 ```
 src/            The map (runs in the browser)
+  keepUp.ts       Softens the picture a little on a device that can't keep up, and sharpens it again when it can
   terrain.ts      Ground mesh from the height grid
   ground.ts       Painted ground: fields, parks, river banks, downtown's sidewalks, shoulders, soft shadows
   water.ts        The river, creeks and ponds, the willow brush on their banks and the Riverwalk's boulders

@@ -100,6 +100,7 @@ import { frostOn } from './frost';
 import { Seasons, seasonFor } from './seasons';
 import { Sledding } from './sledding';
 import { DORMANT, FLOWERS, paintGrass } from './paintedGrass';
+import { KeepUp } from './keepUp';
 import { GrassTufts } from './grassTufts';
 import { wildGround } from './wildGround';
 import { NO_SHAPE, WildFlowers, wildFlowerSpots } from './wildFlowers';
@@ -1283,7 +1284,6 @@ async function start(): Promise<void> {
         sight: (from, to) => driveBuildings.clearSight(from, to, (x, z) => terrain.heightAt(x, z)),
         readyFor: (from) => groundBlocks.update(from),
         settled: () => allHere,
-        sharpness: (share) => renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY.pixelRatio) * share),
         walls: (x, z, r) => {
           const front = driveBuildings.push(x, z, r), post = front ? null : drive.furniture?.push(x, z, r) ?? trunks.push(x, z, r);
           return front ?? (post && { ...post, on: 'post' as const });
@@ -1444,14 +1444,18 @@ async function start(): Promise<void> {
     follower.flyTo(x, terrain.heightAt(x, z), z, distance);
   };
 
-  addEventListener('resize', () => {
-    camera.aspect = innerWidth / innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(innerWidth, innerHeight);
+  /** Whatever's sized in the picture's own dots (glows, rain and smoke), once there are more or fewer of them. */
+  const fitDots = () => {
     lightScale.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y / 2;
     weather.pixelScale = smoke.pixelScale = lightScale.value;
     if (ambient) ambient.lightScale = lightScale.value;
     drive.lightScale = lightScale.value;
+  };
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+    fitDots();
     if (streetNames) (streetNames.material as THREE.ShaderMaterial).uniforms.uPixel.value = 2 / innerHeight;
   });
 
@@ -1644,7 +1648,16 @@ async function start(): Promise<void> {
   // From here on the town is drawn every frame, except while something is being got ready behind the
   // loading screen. (Nor behind the start screen, which hides it: that keeps the buttons quick.)
   let held = true;
-  renderer.setAnimationLoop(() => {
+  // On a device that can't keep up, the picture's softened a little until it can.
+  const keepUp = new KeepUp();
+  let drawnAt = 0;
+  renderer.setAnimationLoop((now) => {
+    if (held || startScreen.open) keepUp.rest();
+    else if (keepUp.tick((now - drawnAt) / 1000)) {
+      renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY.pixelRatio) * keepUp.share);
+      fitDots();
+    }
+    drawnAt = now;
     if (held) return;
     if (!startScreen.open) frame();
     else if (startPad.read(connectedPads())?.actions.includes('start')) startScreen.choose('drive');
