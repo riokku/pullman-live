@@ -31,6 +31,8 @@ import { QueueCars } from './queueCars';
 import { BestErrand, ERRANDS, ErrandRun, stars, wayThere, type Errand, type ErrandEvent } from './errands';
 import { GLINTS_WITHIN, LENTILS, Scrapbook, type GoldenLentil } from './goldenLentils';
 import { LentilGlints } from './lentilGlints';
+import { JumpBook, pushOffRamp, rampAt, type JumpRamp } from './jumpRamps';
+import { JumpRampPicture } from './jumpRampPicture';
 import { ScrapbookPages } from './scrapbookPages';
 import { besideCar, BODY, keepOut, REACHES_CAR, STOPPED, walk, type Walker } from './onFoot';
 import type { Strollers } from './strollers';
@@ -491,6 +493,11 @@ export class DriveMode {
   private readonly scrapbook = new Scrapbook();
   private readonly pages = new ScrapbookPages(this.scrapbook);
   private readonly glints = new LentilGlints((x, z) => this.standingAt(x, z));
+  /** Free drive's hay-bale jumps (built on your first drive), your best off each, and the one you're flying off. */
+  private ramps: JumpRampPicture | null = null;
+  private readonly jumps = new JumpBook();
+  private flyingOff: JumpRamp | null = null;
+  private onRamp: JumpRamp | null = null;
   private readonly bookButton: HTMLButtonElement;
   /** You, when you're out of the car (free drive only), how high the ground under you is, who you're being and when you'll have finished waving. */
   private walker: Walker | null = null;
@@ -643,10 +650,11 @@ export class DriveMode {
     if (!this.roadTops && asphalt instanceof THREE.Mesh) this.roadTops = roadTopsOf(asphalt.geometry);
     this.air = grounded(0);
     this.settleSprings();
+    this.ramps ??= new JumpRampPicture((x, z) => this.standingAt(x, z));
     this.active = true;
     this.controls.enabled = false;
     this.controls.autoRotate = false;
-    this.scene.add(this.mesh, this.wheelRig, this.markers.group, this.skids.mesh, this.scuffs.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.sparks.mesh, this.lights.lamps, this.streaks.mesh, this.glints.group);
+    this.scene.add(this.mesh, this.wheelRig, this.markers.group, this.skids.mesh, this.scuffs.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.sparks.mesh, this.lights.lamps, this.streaks.mesh, this.glints.group, this.ramps.group);
     this.addBeam();
     this.usualFov = this.camera.fov;
     this.showModel(this.carInfo.kind);
@@ -671,6 +679,7 @@ export class DriveMode {
     this.active = false;
     this.releaseAll();
     this.scene.remove(this.mesh, this.wheelRig, this.markers.group, this.skids.mesh, this.scuffs.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.sparks.mesh, this.lights.lamps, this.streaks.mesh, this.glints.group);
+    if (this.ramps) this.scene.remove(this.ramps.group);
     this.streaks.clear();
     this.pops.reset();
     this.lights.off();
@@ -1076,6 +1085,7 @@ export class DriveMode {
     const walker = this.walker = keepOut(next, cars, (x, z) => this.solidAt(x, z, next.up));
     // (Not a step up on to a bridge overhead, nor off one.)
     this.footing = this.roadTops?.at(walker.x, walker.z, this.footing) ?? this.roads.bridgeDeckAt(walker.x, walker.z, this.footing) ?? this.terrain.heightAt(walker.x, walker.z);
+    this.footing += this.rampRise(walker.x, walker.z);
     if (was.up > 0 && walker.up === 0) this.sound.bump(0.12);
     strollers.update(dt, this.clock, walker, this.footing, this.clock < this.wavingUntil);
     this.clock += dt;
@@ -1098,7 +1108,8 @@ export class DriveMode {
 
   /** Walls, posts, trees and fences: how to step back out of whatever's at (x, z). High enough `up`, you're over the fences. */
   private solidAt(x: number, z: number, up = 0): Push | null {
-    const push = this.buildings.push(x, z, BODY) ?? this.furniture?.push(x, z, BODY);
+    const push = this.buildings.push(x, z, BODY) ?? this.furniture?.push(x, z, BODY)
+      ?? (this.game === 'free' ? pushOffRamp(x, z, BODY, this.walker ?? this.car) : null);
     if (push) return push;
     for (const thing of this.scenery?.near(x, z) ?? []) {
       const met = thing.big || up < HOPS_OVER ? meet(x, z, BODY, 0, thing) : null;
@@ -1169,12 +1180,15 @@ export class DriveMode {
   private freeDrive(): void {
     if (!this.walker) this.tally.speed(this.car.speed);
     const glinting = this.scrapbook.near(this.here.x, this.here.z, GLINTS_WITHIN);
-    setIconText(this.job, this.clock < this.newsUntil ? this.news : glinting ? '🟡 Something golden is glinting close by…' : this.walker ? '🚶 Out for a walk' : this.tally.words());
+    const ramp = this.jumps.near(this.here.x, this.here.z);
+    setIconText(this.job, this.clock < this.newsUntil ? this.news : glinting ? '🟡 Something golden is glinting close by…' : ramp ? `🛫 A hay-bale jump close by: ${ramp.name}. Look for the red flags` : this.walker ? '🚶 Out for a walk' : this.tally.words());
   }
 
   /** Turns the golden lentils, and picks one up when you drive up to it. */
   private lookForLentils(dt: number): void {
     this.glints.update(this.clock, this.here.x, this.here.z, this.scrapbook);
+    this.ramps!.group.visible = this.game === 'free';
+    this.ramps!.update(this.here.x, this.here.z);
     this.pages.update(dt);
     const lentil = this.scrapbook.pickUp(this.here.x, this.here.z);
     if (lentil) this.foundLentil(lentil);
@@ -1634,6 +1648,7 @@ export class DriveMode {
           push = pushOutOfCircle(cx, cz, bodyRadius, bigTree);
           if (push) hitBigTree = true;
         }
+        if (!push && !this.air.flying && this.game === 'free') push = pushOffRamp(cx, cz, bodyRadius, car);
         if (!push && low && this.furniture && !(this.run && onBusRoute(this.run.route, cx, cz, CLEAR_WAY))) push = this.furniture.push(cx, cz, bodyRadius);
         for (const thing of push || !low ? [] : this.scenery?.near(cx, cz) ?? []) {
           const met = meet(cx, cz, bodyRadius, car.speed, thing, strength);
@@ -1775,9 +1790,16 @@ export class DriveMode {
     const { x, z, heading, speed } = this.car;
     // Jumps follow the shape of the land, at the height of the road surface where the car is, so
     // rolling off the edge of a road's strip (which floats a little above the land) is never a take-off.
-    const lift = this.groundAt(x, z) - this.landAt(x, z);
+    const lift = this.groundAt(x, z) - this.landAt(x, z), ramp = this.rampUnder(x, z);
+    // Too slow to jump, a car still drops off the end of a ramp rather than straight to the ground.
+    if (!ramp && this.onRamp && !this.air.flying) {
+      this.air = { y: this.height, vy: 0, flying: true, airtime: 0 };
+      this.flyingOff = this.onRamp;
+    }
     const step = stepAir(this.air, x, z, Math.sin(heading), Math.cos(heading), speed, dt, (gx, gz) => this.landAt(gx, gz) + lift);
     this.air = step.air;
+    if (step.launched) this.flyingOff = ramp;
+    this.onRamp = step.air.flying ? null : ramp;
     const landed = step.landed;
     if (!landed || landed.airtime < NOTICEABLE_AIR) return;
     const strength = Math.min(1, landed.impact / 9);
@@ -1791,16 +1813,33 @@ export class DriveMode {
     this.landingDust(strength);
     this.tally.jump(landed.airtime);
     if (landed.airtime >= JUMP_TALK) this.react('jump');
+    if (this.landedOff(landed.airtime)) return;
     if (landed.airtime >= BIG_AIR && this.clock >= this.newsUntil) {
       this.news = `🛫 Big air! ${landed.airtime.toFixed(1)} s`;
       this.newsUntil = this.clock + 2;
     }
   }
 
+  /** Down again after a hay-bale jump: says how it went. */
+  private landedOff(airtime: number): boolean {
+    const words = this.flyingOff && this.jumps.landed(this.flyingOff, airtime);
+    this.flyingOff = null;
+    if (!words) return false;
+    this.news = words;
+    this.newsUntil = this.clock + 4;
+    this.sound.dropOff();
+    return true;
+  }
+
+  /** The hay-bale jump whose planks are here: only in free drive, as other games' streets are kept clear. */
+  private rampUnder(x: number, z: number): JumpRamp | null { return this.game === 'free' ? rampAt(x, z)?.ramp ?? null : null; }
+  private rampRise(x: number, z: number): number { return this.game === 'free' ? rampAt(x, z)?.rise ?? 0 : 0; }
+
   /** The ground under the car: a bridge deck if it's driving over one, otherwise the land. */
   /** The height of whatever the car drives on here: the top of the road as drawn (which floats a little above the land), or the land itself. */
   private groundAt(x: number, z: number): number {
-    return this.roadTops?.at(x, z, this.height) ?? this.landAt(x, z);
+    const road = this.roadTops?.at(x, z, this.height);
+    return road == null ? this.landAt(x, z) : road + this.rampRise(x, z);
   }
 
   /** Where somebody waiting for you stands: on top of the road as it's drawn, if there's one. */
@@ -1811,7 +1850,7 @@ export class DriveMode {
 
   /** The land here, or the slope of a bridge deck, without the road's strip on top. */
   private landAt(x: number, z: number): number {
-    return this.roads.bridgeDeckAt(x, z, this.height) ?? this.terrain.heightAt(x, z);
+    return (this.roads.bridgeDeckAt(x, z, this.height) ?? this.terrain.heightAt(x, z)) + this.rampRise(x, z);
   }
 
   /** Sits the car on the ground, tilted to follow the slope under it (or in the air, tilted the way it's flying). */
