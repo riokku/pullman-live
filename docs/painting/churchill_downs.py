@@ -36,17 +36,24 @@ def narrow(ridge):
 
 
 # letter: at=(middle of the outline, seat), blocks [(x, z, turn, half length, ridge, south face, north face)],
+# A carport standing near a building goes with its model: (x, z, turn, length).
 # wings [(block, end, kind, length, ridge, how far past the block it starts)]
 BUILDINGS = {
     'O': dict(at=(676.92, -1146.96, 59.12), blocks=[(676.75, -1145.48, -18.59, 10.05, 70.18, face_of('eight', 'O'), EIGHT)], wings=homes(66.99, 67.62)),
-    'M': dict(at=(658.58, -1062.94, 58.31), blocks=[(658.14, -1061.95, -87.69, 10.05, 69.27, face_of('eight', 'M'), EIGHT)], wings=homes(66.10, 66.10)),
-    'D': dict(at=(843.69, -1098.85, 67.99), blocks=[(845.27, -1100.36, -86.26, 10.05, 79.19, face_of('eight', 'D'), EIGHT)], wings=homes(77.09, 76.18)),
-    'A': dict(at=(911.55, -1064.27, 70.21), blocks=[(911.76, -1065.17, -87.74, 10.05, 81.13, EIGHT, face_of('eight', 'A'))], wings=homes(78.63, 77.96)),
+    'M': dict(carports=[(684.1, -1069.6, -88, 22), (693.5, -1077.8, -88, 16.7)],
+              at=(658.58, -1062.94, 58.31), blocks=[(658.14, -1061.95, -87.69, 10.05, 69.27, face_of('eight', 'M'), EIGHT)], wings=homes(66.10, 66.10)),
+    'D': dict(carports=[(823.8, -1103.8, -63.7, 16.3), (827, -1083.8, 45.7, 11.1)],
+              at=(843.69, -1098.85, 67.99), blocks=[(845.27, -1100.36, -86.26, 10.05, 79.19, face_of('eight', 'D'), EIGHT)], wings=homes(77.09, 76.18)),
+    'A': dict(carports=[(882.9, -1069, -86.5, 11.2)],
+              at=(911.55, -1064.27, 70.21), blocks=[(911.76, -1065.17, -87.74, 10.05, 81.13, EIGHT, face_of('eight', 'A'))], wings=homes(78.63, 77.96)),
     'B': dict(at=(912.3, -1123.53, 72.43), blocks=[(913.57, -1123.91, -87.74, 10.05, 83.51, EIGHT, face_of('eight', 'B'))], wings=homes(81.56, 80.08)),
-    'G': dict(at=(729.77, -1048.28, 61.12), blocks=[(729.58, -1047.34, 2.35, 10.05, 72.35, face_of('flat', 'G'), FLAT)],
+    'G': dict(carports=[(762.9, -1049.5, 35.9, 21.6)],
+              at=(729.77, -1048.28, 61.12), blocks=[(729.58, -1047.34, 2.35, 10.05, 72.35, face_of('flat', 'G'), FLAT)],
               wings=narrow(72.35) + [(0, -1, 'house', 8.3, 69.12, 2.9), (0, 1, 'tower', 9.4, 69.39, 2.9)]),
-    'H': dict(at=(765.9, -1091.49, 64.60), blocks=[(764.46, -1090.81, -64.04, 10.05, 75.74, face_of('flat', 'H'), FLAT)], wings=narrow(75.74)),
-    'I': dict(at=(779.52, -1119.34, 65.48), blocks=[(778.00, -1118.63, -63.99, 10.05, 76.80, face_of('flat', 'I'), FLAT)], wings=narrow(76.80)),
+    'H': dict(carports=[(786.3, -1076.3, -62, 21.7)],
+              at=(765.9, -1091.49, 64.60), blocks=[(764.46, -1090.81, -64.04, 10.05, 75.74, face_of('flat', 'H'), FLAT)], wings=narrow(75.74)),
+    'I': dict(carports=[(780.2, -1138.4, 2.5, 22)],
+              at=(779.52, -1119.34, 65.48), blocks=[(778.00, -1118.63, -63.99, 10.05, 76.80, face_of('flat', 'I'), FLAT)], wings=narrow(76.80)),
     'F': dict(at=(815.84, -1055.34, 66.06), blocks=[(815.46, -1054.92, 25.81, 10.05, 77.85, face_of('flat', 'F'), FLAT)], wings=narrow(77.85)),
     'K': dict(at=(725.06, -1119.95, 61.35), blocks=[(724.26, -1118.69, -87.68, 13.01, 72.26, FLAT, face_of('flat', 'K'))], wings=narrow(72.26),
               wide=(10.5, 2.3), chimneys=[(u, v) for u in (-1.9, 1.9) for v in (-7.2, 7.2)]),
@@ -75,4 +82,6 @@ def build(key):
 if __name__ == '__main__':
     KEY = ARGS[3]
     build(KEY)
+    for c in BUILDINGS[KEY].get('carports', ()):
+        carport(*c)
     finish('churchill_downs_' + KEY.lower(), MATS, __file__, high=9.0)

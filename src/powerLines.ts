@@ -8,9 +8,8 @@ import { hashString, seededRandom } from './random';
 import { patchShader } from './shaderPatch';
 import { paintedFinish } from './storybook';
 import { POLE_BEHIND_CURB, type RoomForPole, SPACING, type StreetLight } from './streetLightPoles';
-import { inTileOrder } from './townTiles';
+import { NO_SHAPE, inTileOrder } from './townTiles';
 import { box } from './vehicleKit';
-import { NO_SHAPE } from './wildFlowers';
 
 /**
  * The power lines along the older streets (decision 0294). Their street lights hang from wooden

@@ -20,6 +20,8 @@ const JUMP_SPEED = 8;
 const LOOK_TIME = 0.15;
 /** ...but at least this many metres. */
 const LOOK_MIN = 2;
+/** Still rising within this many seconds of take-off, touching the ground isn't a landing. */
+const CLEARING = 0.1;
 
 /** The car's height above the map, and whether it's flying. */
 export interface Air {
@@ -77,6 +79,8 @@ export function stepAir(
   const vy = air.vy - AIR_GRAVITY * dt;
   const y = air.y + vy * dt;
   const airtime = air.airtime + dt;
+  // Leaving just before an edge, a fast car may still brush the last of the slope: that's no landing.
+  if (y <= ground && vy > 0 && airtime < CLEARING) return { air: { y: ground, vy, flying: true, airtime }, launched: false, landed: null };
   if (y <= ground) return { air: grounded(ground), launched: false, landed: { impact: Math.max(0, -vy), airtime } };
   return { air: { y, vy, flying: true, airtime }, launched: false, landed: null };
 }

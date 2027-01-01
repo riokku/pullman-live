@@ -116,7 +116,7 @@ export class TimeControl {
    * Sets the light, season and weather for a scene of its own, whatever they really are; `null` puts back
    * what they were.
    */
-  stage(set: { time: Date; season: Season; weather: WeatherChoice } | null): void {
+  stage(set: { time: Date; season: Season; weather: WeatherChoice; snow?: boolean } | null): void {
     if (set) {
       this.before ??= { override: this.dayNight.override, season: this.seasonChoice, weather: this.weather.choice, snow: this.seasons.snow };
       this.dayNight.override = set.time;
@@ -128,7 +128,7 @@ export class TimeControl {
       this.weather.choice = this.before.weather;
     }
     this.weatherChanged();
-    this.seasons.snow = set ? false : this.before?.snow ?? this.seasons.snow;
+    this.seasons.snow = set ? !!set.snow : this.before?.snow ?? this.seasons.snow;
     if (!set) this.before = null;
     this.applySeason();
   }

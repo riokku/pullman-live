@@ -395,7 +395,7 @@ export class DriveSound {
    * a clatter for a fence; a clang for a mailbox or street sign; a hollow
    * thunk for a wheelie bin; a light plastic pop for a cone.
    */
-  smash(kind: 'tree' | 'snowman' | PropKind): void {
+  smash(kind: 'tree' | 'snowman' | 'leaves' | PropKind): void {
     const ctx = this.ctx;
     if (!ctx) return;
     const t = ctx.currentTime;
@@ -405,6 +405,7 @@ export class DriveSound {
     else if (kind === 'bin') this.thunk(ctx, t);
     else if (kind === 'cone') this.pop(ctx, t);
     else if (kind === 'snowman') this.poof(ctx, t);
+    else if (kind === 'leaves') this.rustle(ctx, t);
     else this.crunch(ctx, t, kind === 'tree');
   }
 
@@ -502,6 +503,12 @@ export class DriveSound {
     this.noiseBurst(ctx, t + 0.03, 'highpass', 3000, 0.25, 0.06);
   }
 
+  /** Dry leaves: a soft swish and a crackle. */
+  private rustle(ctx: AudioContext, t: number): void {
+    this.noiseBurst(ctx, t, 'bandpass', 2600, 0.45, 0.28);
+    for (let i = 0; i < 4; i++) this.noiseBurst(ctx, t + 0.04 + i * 0.07, 'highpass', 4200, 0.05, 0.09);
+  }
+
   /** Light plastic: a quick pop. */
   private pop(ctx: AudioContext, t: number): void {
     const knock = ctx.createOscillator();
@@ -544,6 +551,12 @@ export class DriveSound {
   /** Two rising notes: someone got in. */
   pickUp(): void {
     this.notes([659, 880], 0.09);
+  }
+
+  /** A quick chirp for a daring move, higher with each in a row. */
+  daring(chain: number): void {
+    const up = 2 ** (Math.min(chain - 1, 7) * 2 / 12);
+    this.notes([784 * up, 1175 * up], 0.06, 0, 0.16, 0.5);
   }
 
   /** A happy run of notes and a "ding": paid. */

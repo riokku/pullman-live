@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { MapArea } from '../src/data';
+import type { MapArea, MapData } from '../src/data';
 import { fieldColour } from '../src/seasons';
+import { addTracedFields } from '../src/tracedFields';
 import type { Terrain } from '../src/terrain';
-import { FALLOW, isCropField, paintWheat, ringArea, setWheatSeason, steepness, WHEAT_FALLOW, wheatFieldGeometry, wheatShaderCode } from '../src/wheatFields';
+import { BARE_IN_WINTER, CANOLA_BLOOM, cropFields, FALLOW, fallowFrom, isCanola, isCropField, paintWheat, ringArea, setWheatSeason, steepness, WHEAT_FALLOW, WHEAT_SHOOTS, WHEAT_SNOW, wheatFieldGeometry, wheatShaderCode } from '../src/wheatFields';
 
 type Shader = Parameters<THREE.Material['onBeforeCompile']>[0];
 
@@ -94,6 +96,20 @@ describe('the seasons', () => {
     setWheatSeason('summer', false);
   });
 
+  it('has the winter wheat up in winter only, in some of the tilled fields but not all', () => {
+    setWheatSeason('winter', false);
+    expect([WHEAT_SHOOTS.value, WHEAT_SNOW.value]).toEqual([1, 0]);
+    setWheatSeason('winter', true);
+    expect([WHEAT_SHOOTS.value, WHEAT_SNOW.value]).toEqual([1, 1]);
+    setWheatSeason('summer', false);
+    expect([WHEAT_SHOOTS.value, WHEAT_SNOW.value]).toEqual([0, 0]);
+    const turns = Array.from({ length: 1000 }, (_, seed) => fallowFrom(seed));
+    const sown = turns.filter((t) => t >= BARE_IN_WINTER && t <= FALLOW.winter).length, bare = turns.filter((t) => t < BARE_IN_WINTER).length;
+    expect(sown).toBeGreaterThan(300);
+    expect(bare).toBeGreaterThan(80);
+    expect(1000 - sown - bare).toBeGreaterThan(300);
+  });
+
   it('colours the fields like the countryside: green, gold, stubble, grey-brown, white under snow', () => {
     expect(fieldColour('spring', false)).not.toBe(fieldColour('summer', false));
     expect(fieldColour('winter', true)).toBe('#e9edf2');
@@ -111,5 +127,30 @@ describe('wheat shader', () => {
       expect(shader.vertexShader.includes('attribute vec4 wheatField')).toBe(where === 'fields');
     }
     expect(wheatShaderCode()).toContain('float wheatStrip(float s)');
+  });
+});
+
+describe('canola', () => {
+  it('is in flower in spring, and not under snow', () => {
+    for (const season of ['summer', 'fall', 'winter', 'spring'] as const) {
+      setWheatSeason(season, false);
+      expect(CANOLA_BLOOM.value).toBe(season === 'spring' ? 1 : 0);
+    }
+    setWheatSeason('spring', true);
+    expect(CANOLA_BLOOM.value).toBe(0);
+    setWheatSeason('summer', false);
+  });
+
+  it('is about one field in nine, never one lying fallow', () => {
+    const numbers = Array.from({ length: 1000 }, (_, i) => i), canola = numbers.filter(isCanola);
+    expect(canola.length).toBeGreaterThan(80);
+    expect(canola.length).toBeLessThan(150);
+    expect(canola.every((seed) => fallowFrom(seed) > FALLOW.spring)).toBe(true);
+  });
+
+  it('has some round the town itself', () => {
+    const map = JSON.parse(readFileSync('public/data/map.json', 'utf8')) as MapData;
+    addTracedFields(map);
+    expect(cropFields(map).filter(({ seed }) => isCanola(seed)).length).toBeGreaterThan(2);
   });
 });

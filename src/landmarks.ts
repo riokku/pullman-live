@@ -432,6 +432,14 @@ export const LANDMARKS: Landmark[] = [
   { name: 'H', model: 'models/landmarks/churchill_downs_h.glb', x: 765.9, z: -1091.49, rotationDegrees: 0 },
   { name: 'I', model: 'models/landmarks/churchill_downs_i.glb', x: 779.52, z: -1119.34, rotationDegrees: 0 },
   { name: 'F', model: 'models/landmarks/churchill_downs_f.glb', x: 815.84, z: -1055.34, rotationDegrees: 0 },
+  { name: 'University Crossing Apartments', model: 'models/landmarks/university_crossing_a.glb', x: 2149.5, z: -1177.81, rotationDegrees: 0 },
+  { name: 'University Crossing Apartments', model: 'models/landmarks/university_crossing_d.glb', x: 2129.88, z: -1085.69, rotationDegrees: 0 },
+  { name: 'University Crossing Apartments', model: 'models/landmarks/university_crossing_e.glb', x: 2127.95, z: -1009.87, rotationDegrees: 0 },
+  { name: 'University Crossing Apartments', model: 'models/landmarks/university_crossing_f.glb', x: 2109.69, z: -937.67, rotationDegrees: 0 },
+  { name: 'Valley Crest Village - A', model: 'models/landmarks/valley_crest_a.glb', x: 2011.31, z: -237.8, rotationDegrees: 0 },
+  { name: 'Valley Crest Village - B', model: 'models/landmarks/valley_crest_b.glb', x: 1973.62, z: -242.53, rotationDegrees: 0 },
+  { name: 'Valley Crest Village - C', model: 'models/landmarks/valley_crest_c.glb', x: 1953.66, z: -280.39, rotationDegrees: 0 },
+  { name: 'Valley Crest Village - D', model: 'models/landmarks/valley_crest_d.glb', x: 1966.5, z: -211.86, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */

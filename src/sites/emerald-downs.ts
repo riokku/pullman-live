@@ -1,6 +1,6 @@
 import type { SiteFix } from '../siteFixes';
 
-/** Emerald Downs: the parking lots along its drives, the walks beside them and the walks to its stair passages, traced from the aerial view. The white carports over some of the spaces aren't drawn. */
+/** Emerald Downs: the parking lots along its drives, the walks beside them and the walks to its stair passages, traced from the aerial view. */
 export const site: SiteFix = {
   name: 'Emerald Downs Apartments',
   paved: [

@@ -3,6 +3,7 @@ import type { MapRoad } from './data';
 import { CLOUD_GLSL, PaintedClouds } from './paintedClouds';
 import { PALETTE } from './palette';
 import { SNOW_UNIFORM } from './seasons';
+import { winterNoise } from './winterPaving';
 import { patchShader } from './shaderPatch';
 import { coloursAt, greyed, type ColourStops } from './skyColours';
 import type { StreetLight } from './streetLightPoles';
@@ -74,12 +75,21 @@ varying vec3 vWorldPos;
 varying float vWindowless;
 uniform float uNight;
 uniform float uSnow;
+${winterNoise('roofSnow')}
 float windowHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 if (uSnow > 0.0) {
   // Snow settles on roofs, and not on the undersides of eaves and decks.
   vec3 faceNormal = normalize(cross(dFdx(vWorldPos), dFdy(vWorldPos)));
-  if (faceNormal.y > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.99), uSnow);
+  if (faceNormal.y > 0.5) {
+    // It lies in soft drifts, bluer in the dips, and has slid off or melted in patches on the steeper roofs (decision 0300).
+    vec2 p = vWorldPos.xz;
+    float drift = roofSnowNoise(p * 0.22) * 0.6 + roofSnowNoise(p * 0.75 + 5.0) * 0.4;
+    vec3 snow = mix(vec3(0.82, 0.87, 0.97), vec3(0.98, 0.98, 1.0), smoothstep(0.25, 0.65, drift));
+    float patchy = roofSnowNoise(p * 0.35 + 17.0) * 0.65 + roofSnowNoise(p * 1.4 + 3.0) * 0.35;
+    float gone = smoothstep(0.66, 0.74, patchy) * smoothstep(0.985, 0.95, faceNormal.y);
+    diffuseColor.rgb = mix(diffuseColor.rgb, snow, uSnow * (1.0 - gone * 0.85));
+  }
 }
 // Tanks and smokestacks (marked windowless in their landmark models) get no lit windows.
 if (uNight > 0.01 && vWindowless < 0.5) {

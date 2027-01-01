@@ -6,6 +6,9 @@ import { WINTER_TINTS } from './bareBranches';
 export type Season = 'spring' | 'summer' | 'fall' | 'winter';
 export const SEASONS: Season[] = ['spring', 'summer', 'fall', 'winter'];
 
+/** About how far apart the trails of prints in the snow are (m). */
+const TRACK_APART = 26;
+
 /** Shared with the buildings' shader, which puts snow on roofs. */
 export const SNOW_UNIFORM = { value: 0 };
 /** 1 in winter, 0 otherwise: the streets are salted and gritted all winter, snow or not. */
@@ -33,6 +36,11 @@ const LEAVES: Record<Season, string[]> = {
   // Bare branches: tints round the trunk's own bark colour (see `bareBranches.ts`).
   winter: WINTER_TINTS,
 };
+/** The colour a leafy tree with this `shade` (0 to 1) is in a season. */
+export function leafColour(season: Season, shade: number): string { return pickFor(LEAVES[season], shade); }
+
+/** Mixes the shade up so neighbouring trees turn different colours. */
+function pickFor(colours: string[], shade: number): string { return colours[Math.floor(((shade * 7.31) % 1) * colours.length)]; }
 const NEEDLES = ['#4f7f52', '#5a8a5a', '#476f4b', '#5d8f63'];
 /** In the cold, pines and spruces go a deeper, cooler green (decision 0133). */
 const WINTER_NEEDLES = ['#3c6650', '#446e5c', '#375c49', '#48755f'];
@@ -120,9 +128,37 @@ float snowNoise(vec2 p) {
     snow *= 0.92 + 0.1 * lum;
     vec2 cell = floor(p / 0.3);
     vec2 spot = vec2(snowHash(cell + 3.0), snowHash(cell + 11.0)) * 0.8 + 0.1;
-    float dot = 1.0 - smoothstep(0.03, 0.07, length(fract(p / 0.3) - spot));
-    float glint = step(0.9, snowHash(cell + 19.0)) * dot * (1.0 - smoothstep(0.004, 0.02, spread));
+    float speck = 1.0 - smoothstep(0.03, 0.07, length(fract(p / 0.3) - spot));
+    float glint = step(0.9, snowHash(cell + 19.0)) * speck * (1.0 - smoothstep(0.004, 0.02, spread));
     snow = mix(snow, vec3(1.15), glint * 0.8);
+    // Tips of grass showing through where the wind has thinned it: a little on the lawns, more on the
+    // open slopes, where clumps of tall grass stand clear of it too (strawClumps.ts, decision 0300).
+    float wild = 0.0;
+#ifdef WILD_GRASS
+    wild = wildShown;
+#endif
+    // (Dried wild grass is tan, not green, but it's grass all the same.)
+    float grassy = max(plant, wild);
+    float thin = snowNoise(p * 0.045 + 31.0) * 0.6 + snowNoise(p * 0.16 + 5.0) * 0.4;
+    thin = smoothstep(mix(0.6, 0.3, wild), mix(0.76, 0.6, wild), thin) * grassy;
+    if (thin > 0.0) {
+      float blades = smoothstep(0.58, 0.74, snowNoise(p * vec2(15.0, 7.0)) * 0.65 + snowNoise(p * 1.9 + 2.0) * 0.35);
+      float showing = mix(blades, mix(0.14, 0.3, wild), smoothstep(0.06, 0.4, spread)) * thin * mix(0.6, 0.85, wild);
+      snow = mix(snow, c * vec3(1.02, 0.9, 0.72), showing);
+    }
+    // Trails of prints wander across it, one to each ${TRACK_APART} m or so: boots near the houses, and deer on the slopes.
+    float printsNear = 1.0 - smoothstep(0.1, 0.32, spread);
+    if (printsNear > 0.0) {
+      vec2 r = vec2(dot(p, vec2(0.83, 0.56)), dot(p, vec2(-0.56, 0.83)));
+      float lane = floor(r.x / ${TRACK_APART}.0);
+      float off = r.x - (lane + 0.5) * ${TRACK_APART}.0 - (snowNoise(vec2(r.y * 0.035, lane * 7.3)) - 0.5) * ${TRACK_APART - 6}.0;
+      float pace = mix(0.72, 0.5, wild), step_ = floor(r.y / pace), side = mod(step_, 2.0) * 2.0 - 1.0;
+      vec2 from = vec2(off - side * mix(0.17, 0.1, wild), r.y - (step_ + 0.5) * pace);
+      // Here and there a trail stops, or never was.
+      float walked = step(0.35, snowNoise(vec2(r.y * 0.012 + 40.0, lane * 3.1)));
+      float print = 1.0 - smoothstep(0.75, 1.05, length(from / mix(vec2(0.13, 0.24), vec2(0.1, 0.14), wild)));
+      snow = mix(snow, snow * vec3(0.56, 0.66, 0.86), print * walked * printsNear * grassy);
+    }
     c = snow;
   }
   diffuseColor.rgb = c;
@@ -160,9 +196,7 @@ float snowNoise(vec2 p) {
     const colour = new THREE.Color(), white = new THREE.Color('#f4f7fb');
     const m = new THREE.Matrix4();
     trees.shades.forEach((shade, i) => {
-      // Mix the shade up so neighbouring trees turn different colours.
-      const pick = Math.floor(((shade * 7.31) % 1) * colours.length);
-      trees.crowns.setColorAt(i, colour.set(colours[pick]).lerp(white, whiten));
+      trees.crowns.setColorAt(i, colour.set(pickFor(colours, shade)).lerp(white, whiten));
       trees.crowns.setMatrixAt(i, m.fromArray(trees.matrices, i * 16));
     });
     trees.crowns.instanceColor!.needsUpdate = true;

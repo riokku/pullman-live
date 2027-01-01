@@ -396,6 +396,9 @@ class Wanderers {
     this.group.add(this.detail.group);
   }
 
+  /** Dresses the people for the weather (see `outdoors` in `peopleKit.ts`). */
+  changeClothes(): void { this.detail?.changeClothes(); }
+
   /** The ground under them: a bridge deck if they're crossing one, otherwise the land. */
   private groundAt(x: number, z: number, was: number): number {
     return this.decks?.at(x, z, was) ?? this.terrain.heightAt(x, z);
@@ -1242,6 +1245,12 @@ export class AmbientLife implements ReactiveTraffic {
     if (far.length === shapes.length) this.cars.simplerFarOff(far);
   }
 
+  /** Dresses everyone out walking, and their friends, for the weather (game day's guests keep their team's colours on). */
+  changeClothes(): void {
+    this.people.changeClothes();
+    this.groups.changeClothes();
+  }
+
   /** More people out together, for whoever asks to move themselves: they notice your car, and you hear them, like the rest. */
   welcome(guests: GroupLife): void {
     this.guests = guests;
@@ -1254,7 +1263,11 @@ export class AmbientLife implements ReactiveTraffic {
     this.people.decks = new BridgeDecks(spans.filter((s) => s.foot), PERSON_LIFT);
   }
 
+  /** The car you're driving, while you drive. */
+  player: PlayerCar | null = null;
+
   watch(player: PlayerCar | null): void {
+    this.player = player;
     this.cars.player = player;
     this.people.carToDodge = player;
     this.groups.carToDodge = player;

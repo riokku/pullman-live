@@ -475,3 +475,17 @@ def house_wing(F, half, e, length, zr, f0, wv=7.35, v0=0.0, corners='gable', low
     if corners == 'tower':
         for sg in (1, -1):
             turret(F, u1 - e * 2.05, sg * (wv - 1.85), 2.3, zs + 0.3, 2.35, fl, low, e, sg)
+
+
+def carport(x, z, turn, length, width=5.3):
+    """A carport in the lot: a white roof on steel posts. Given by its middle on the map, its turn and its length."""
+    F = turned(x, z, turn)
+    a, b, w = -length / 2, length / 2, width / 2
+    top = max(ground(*F(u, v)) for u in (a, 0, b) for v in (-w, w)) + 2.75
+    sd = Side(F(a, w), F(b, w))
+    box(sd, 0, length, -width, 0, top - 0.32, top, 'white')
+    n = max(2, round(length / 5.5))
+    for k in range(n + 1):
+        s = 0.5 + (length - 1.0) * k / n
+        low = ground(*sd.at(s, -1.1)) - 0.3
+        box(sd, s - 0.08, s + 0.08, -1.2, -1.04, low, top - 0.3, 'white', skip='TB')

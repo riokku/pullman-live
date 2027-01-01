@@ -187,6 +187,9 @@ export class GroupLife {
     ];
   }
 
+  /** Dresses them for the weather (see `outdoors` in `peopleKit.ts`). */
+  changeClothes(): void { this.detail.changeClothes(); }
+
   /** How many gatherings there are of each kind (for checking). */
   get counts(): { chats: number; frisbees: number; people: number } {
     return {

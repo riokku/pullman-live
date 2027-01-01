@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Season } from './seasons';
 import { patchShader } from './shaderPatch';
 
 /**
@@ -13,6 +14,8 @@ import { patchShader } from './shaderPatch';
  *   goes along, so the people walk in the graphics card (see `walkCycle`).
  */
 export const PEOPLE_URL = 'models/people/people.glb';
+/** The same people in coats, hats and mittens (decision 0302), downloaded only once it's cold. */
+export const WINTER_PEOPLE_URL = 'models/people/winter.glb';
 
 /**
  * Which way each limb swings: the `limb` attribute's fourth number (0 for the body, which only
@@ -43,17 +46,41 @@ const TINT_ROOM = 1.25;
 
 let town: Person[] = [];
 let loading: Promise<void> | null = null;
+/** Everyone in `town` who dresses differently in the cold, by name, once they've downloaded. */
+let wrappedUp = new Map<string, Person>();
+let wrapping: Promise<void> | null = null;
+let cold = false;
 
 /** Downloads the people. Until they've come (or if they can't) `buildPeople` gives plain stand-ins. */
 export function loadPeople(): Promise<void> {
-  loading ??= (async () => {
-    const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
-      import('three/examples/jsm/loaders/GLTFLoader.js'),
-      import('three/examples/jsm/libs/meshopt_decoder.module.js'),
-    ]);
-    usePeople(peopleFrom((await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(PEOPLE_URL)).scene));
-  })();
+  loading ??= download(PEOPLE_URL).then(usePeople);
   return loading;
+}
+
+async function download(url: string): Promise<Person[]> {
+  const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
+    import('three/examples/jsm/loaders/GLTFLoader.js'),
+    import('three/examples/jsm/libs/meshopt_decoder.module.js'),
+  ]);
+  return peopleFrom((await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)).scene);
+}
+
+/** Whether people wrap up to go out: all winter, and whenever there's snow. */
+export function wrapUpFor(season: Season, snow: boolean): boolean {
+  return season === 'winter' || snow;
+}
+
+/** Has everyone outdoors wrap up (or not): see `outdoors`. Done once their winter clothes have downloaded; if they can't, they wear what they have. */
+export async function wrapUp(isCold: boolean): Promise<void> {
+  cold = isCold;
+  if (!cold) return;
+  wrapping ??= download(WINTER_PEOPLE_URL).then(useWinterClothes);
+  await wrapping;
+}
+
+/** Gives people these clothes for the cold, each to whoever has the same name. */
+export function useWinterClothes(people: Person[]): void {
+  wrappedUp = new Map(people.map((p) => [p.name, p]));
 }
 
 /** Fills the town with these people. */
@@ -113,6 +140,11 @@ export function townspeople(): readonly Person[] {
   return out.length ? out : [STAND_IN];
 }
 
+/** The same people in the same order, dressed for today's weather (see `wrapUp`). */
+export function outdoors(): readonly Person[] {
+  return cold && wrappedUp.size ? townspeople().map((p) => wrappedUp.get(p.name) ?? p) : townspeople();
+}
+
 /** Who drives the car you're in. */
 export function driverOfYours(): Person {
   return town.find((p) => p.name === DRIVER) ?? townspeople()[0];
@@ -120,10 +152,10 @@ export function driverOfYours(): Person {
 
 /**
  * The town's walkers, one geometry each. Every call gives new geometries, to add their own
- * per-person numbers to, over the same shared corners: don't change those.
+ * per-person numbers to, over the same shared corners: don't change those. Those out of doors are `outdoors()`.
  */
-export function buildPeople(detail: Detail = 'close'): THREE.BufferGeometry[] {
-  return townspeople().map((person) => sharing(person, detail));
+export function buildPeople(detail: Detail = 'close', people = townspeople()): THREE.BufferGeometry[] {
+  return people.map((person) => sharing(person, detail));
 }
 
 function sharing(person: Person, detail: Detail): THREE.BufferGeometry {
