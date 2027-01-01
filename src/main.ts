@@ -107,6 +107,7 @@ import { SunShadows } from './sunShadows';
 import { buildStreetNames } from './streetNames';
 import { AmbientLife } from './ambient';
 import { loadPeople, wrapUp, wrapUpFor } from './peopleKit';
+import { drivewayLife } from './drivewayLife';
 import { clearSpaces, PARKED_LENGTH, PARKED_WIDTH, parkCars, ParkedCars, parkingSpaces } from './parkedCars';
 import { carFinish, loadTrafficLooks } from './trafficCars';
 import { Birds, DETAIL_TIME } from './details';
@@ -114,7 +115,7 @@ import { buildWaterways } from './water';
 import { setMirroredBank } from './waterPaint';
 import { clearOfCircles, HouseFlowers } from './houseFlowers';
 import { buildFrontYards, type YardThings } from './frontYards';
-import { YardOrnaments, yardSpots } from './yardOrnaments';
+import { YardOrnaments, type YardSpot, yardSpots } from './yardOrnaments';
 import { HouseTrimLayer } from './houseTrim';
 import { buildRailings } from './railings';
 import { blockMeshes } from './buildingBlocks';
@@ -162,8 +163,8 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 /** Phones and tablets get a lighter scene so it stays smooth. */
 const isTouchDevice = matchMedia('(pointer: coarse)').matches;
 const QUALITY = isTouchDevice
-  ? { terrainEvery: 3, texture: 2048, trees: 8000, foliage: 0.5, grass: { reach: 18, across: 20 }, houseTrim: { reach: 80, boards: 9000 }, flowers: { plants: 2500, slices: 1200 }, parkPlants: 0.5, smallThings: 110, brush: 3000, bushes: 10000, lampMap: 1024, parkedCars: { share: 0.5, close: 30, simple: 110 }, pixelRatio: 1.5, sunShadows: false }
-  : { terrainEvery: 2, texture: 4096, trees: 30000, foliage: 1, grass: { reach: 34, across: 24 }, houseTrim: { reach: 110, boards: 16000 }, flowers: { plants: 6000, slices: 3000 }, parkPlants: 1, smallThings: 300, brush: 14000, bushes: 60000, lampMap: 2048, parkedCars: { share: 1, close: 50, simple: 200 }, pixelRatio: 2, sunShadows: true };
+  ? { terrainEvery: 3, texture: 2048, trees: 8000, foliage: 0.5, grass: { reach: 18, across: 20 }, houseTrim: { reach: 80, boards: 9000 }, flowers: { plants: 2500, slices: 1200 }, parkPlants: 0.5, smallThings: 110, brush: 3000, bushes: 10000, lampMap: 1024, parkedCars: { share: 0.5, close: 30, simple: 110, driveways: 350 }, pixelRatio: 1.5, sunShadows: false }
+  : { terrainEvery: 2, texture: 4096, trees: 30000, foliage: 1, grass: { reach: 34, across: 24 }, houseTrim: { reach: 110, boards: 16000 }, flowers: { plants: 6000, slices: 3000 }, parkPlants: 1, smallThings: 300, brush: 14000, bushes: 60000, lampMap: 2048, parkedCars: { share: 1, close: 50, simple: 200, driveways: 1000 }, pixelRatio: 2, sunShadows: true };
 
 THREE.DefaultLoadingManager.setURLModifier((url) => versioned(url));
 
@@ -595,6 +596,7 @@ async function start(): Promise<void> {
   let landmarkRoofs: Map<number, number> | null = null;
   /** Where the driveways are, once placed: the front walks join them. */
   let drivewaySpots: Driveway[] = [];
+  let drivewayThings: YardSpot[] = [];
   pieces.push(
     () => {
       // The buses' wheels on the streets as they're drawn, a little above the land.
@@ -737,6 +739,10 @@ async function start(): Promise<void> {
       const unbuilt = (x: number, z: number) => driveBuildings.tallestAt(x, z) === 0 && !drive.furniture?.push(x, z, PARKED_WIDTH / 2);
       const spaces = parkingSpaces(paintedSpaces), open = (x: number, z: number, inX: number, inZ: number) => clear(x, z, inX, inZ) && [-1.3, 0, 1.3].every((d) => unbuilt(x + inX * d, z + inZ * d));
       const cars = parkCars(spaces, open, QUALITY.parkedCars.share);
+      // And on the houses' driveways, with what else is on them.
+      const atHome = drivewayLife(drivewaySpots, open, QUALITY.parkedCars.driveways, QUALITY.parkedCars.share);
+      cars.push(...atHome.cars);
+      drivewayThings = atHome.things;
       const nearStadium = spaces.filter((s) => Math.hypot(s.x - STADIUM.x, s.z - STADIUM.z) < TAILGATE_WITHIN && open(s.x, s.z, s.inX, s.inZ));
       parkedCars = new ParkedCars(cars, groundAt, looks, QUALITY.parkedCars, carFinish);
       lampLight.shineOn(parkedCars.group);
@@ -1055,7 +1061,11 @@ async function start(): Promise<void> {
   seasons.watch((season, snow) => ornaments.setSeason(season, snow));
   const furnishFrontYards = () => {
     const things = streetProps(), byThings = clearOfCircles(things.map(({ x, z }) => ({ x, z, r: 1.3 })), roomForFlowers);
-    ornaments.furnish(yardSpots(buildings.frontDoors, (x, z) => byThings(x, z) && !paved.covers(x, z) && !driveRoads.onRoad(x, z) && !drive.furniture?.push(x, z, 0.3)));
+    const open = (x: number, z: number) => byThings(x, z) && !paved.covers(x, z) && !driveRoads.onRoad(x, z) && !drive.furniture?.push(x, z, 0.3);
+    // (The boats and the chalk are on the driveways; hoops and heaps of snow stand on the grass beside them.)
+    const beside = drivewayThings.filter(({ kind, x, z }) => (kind !== 'hoop' && kind !== 'shovel') || open(x, z));
+    const clear = clearOfCircles(beside.map(({ x, z }) => ({ x, z, r: 1 })), open);
+    ornaments.furnish([...yardSpots(buildings.frontDoors, clear), ...beside]);
     frontYards = buildFrontYards(streetProps(), groundAt);
     for (const { mesh, spots, far } of frontYards) {
       mesh.castShadow = mesh.receiveShadow = QUALITY.sunShadows;

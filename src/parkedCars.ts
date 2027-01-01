@@ -17,7 +17,7 @@ import { paintByInstance } from './trafficCars';
 export interface ParkingSpace { x: number; z: number; inX: number; inZ: number; length: number }
 
 /** A car in a space: where, which way it faces (0 is +z), its look (saloon, hatchback or pickup, as `TRAFFIC_CARS`) and colour. */
-export interface ParkedCar { x: number; z: number; heading: number; look: number; colour: string }
+export interface ParkedCar { x: number; z: number; heading: number; look: number; colour: string; /** Not drawn further off than this (m), if given. */ within?: number }
 
 /** The size every car is drawn (metres), as the traffic's. */
 export const PARKED_LENGTH = 4.4;
@@ -115,7 +115,7 @@ const BACKED_IN = 0.15;
 const BUNCH = 22;
 
 /** Which of a list of shares a number from 0 to 1 falls in. */
-function shareAt(shares: readonly number[], at: number): number {
+export function shareAt(shares: readonly number[], at: number): number {
   let sum = 0;
   for (let i = 0; i < shares.length; i++) if (at < (sum += shares[i])) return i;
   return shares.length - 1;
@@ -309,7 +309,8 @@ export class ParkedCars {
     for (let i = 0; i < this.cars.length; i++) {
       const o = i * 16;
       const away = Math.hypot(this.at[o + 12] - camera.x, this.at[o + 13] - camera.y, this.at[o + 14] - camera.z);
-      const shape = this.shapes[this.cars[i].look];
+      const { look, within } = this.cars[i], shape = this.shapes[look];
+      if (within !== undefined && away > within) continue;
       const mesh = away < this.reach.close ? shape.close : away < this.reach.simple ? shape.simple : this.blocks;
       const place = this.at.subarray(o, o + 16), slot = mesh.count++;
       (mesh.instanceMatrix.array as Float32Array).set(place, slot * 16);

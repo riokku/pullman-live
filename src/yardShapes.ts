@@ -5,7 +5,8 @@ import { box } from './vehicleKit';
 /** The shapes of what people keep in their yards (see `yardOrnaments.ts`): each stands on the ground at the origin, facing +z. */
 export type YardThing =
   | 'gnome' | 'flamingos' | 'birdbath' | 'bike' | 'toys' | 'wheelbarrow' | 'pumpkins' | 'scarecrow' | 'leaves' | 'snowman' | 'sled'
-  | 'chairs' | 'barbecue' | 'trampoline' | 'vegetables' | 'laundry' | 'picnic' | 'paddling' | 'woodpile' | 'swings';
+  | 'chairs' | 'barbecue' | 'trampoline' | 'vegetables' | 'laundry' | 'picnic' | 'paddling' | 'woodpile' | 'swings'
+  | 'hoop' | 'chalk' | 'boat' | 'shovel';
 
 const WOOD = '#9a6b45', DARK_WOOD = '#7a5236', STEEL = '#9da3a6', BLACK = '#33353a', WHITE = '#f6f1e6', RED = '#d1463c', CRIMSON = '#a3213c';
 const GREEN = '#5d9a46', STRAW = '#dcb65c', PINK = '#f48fb0', BLUE = '#4f8fc9', YELLOW = '#f5c443', ORANGE = '#e8812c', EARTH = '#6d4a34';
@@ -228,5 +229,65 @@ export const YARD_SHAPES: Record<YardThing, () => THREE.BufferGeometry> = {
       for (const s of [-0.2, 0.2]) p.add(pole([x + s, 2.22, 0], [x + s, 0.52, 0.06], 0.012), STEEL);
       p.add(box(0.48, 0.04, 0.2, x, 0.5, 0.06), c);
     }
+  }),
+  // A basketball hoop on a pole with its backboard over the driveway, and the ball left under it.
+  hoop: make(3, (p) => {
+    p.add(box(0.7, 0.16, 0.5, 0, 0, -0.1), BLACK);
+    p.add(pole([0, 0.1, -0.1], [0, 2.2, -0.1], 0.05), STEEL);
+    p.add(pole([0, 2.05, -0.1], [0, 2.4, 0.42], 0.045), STEEL);
+    p.add(box(1.05, 0.68, 0.04, 0, 2.15, 0.44), WHITE);
+    for (const [w, h, x, y] of [[0.4, 0.03, 0, 2.3], [0.4, 0.03, 0, 2.57], [0.03, 0.3, -0.185, 2.3], [0.03, 0.3, 0.185, 2.3]]) p.add(box(w, h, 0.01, x, y, 0.467), RED);
+    p.add(new THREE.TorusGeometry(0.18, 0.018, 4, 12).rotateX(Math.PI / 2).translate(0, 2.3, 0.66), ORANGE);
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; p.add(pole([Math.cos(a) * 0.175, 2.29, 0.66 + Math.sin(a) * 0.175], [Math.cos(a + 0.35) * 0.1, 1.98, 0.66 + Math.sin(a + 0.35) * 0.1], 0.008), WHITE); }
+    p.add(ball(0.12, 0.34, 0.12, 0.75, 8), ORANGE);
+  }),
+  // A hopscotch, a sun and a flower in coloured chalk, flat on the driveway, and the chalk beside them.
+  chalk: make(0.2, (p) => {
+    const line = (x0: number, z0: number, x1: number, z1: number, c: string, w = 0.05) => {
+      const long = Math.hypot(x1 - x0, z1 - z0);
+      p.add(new THREE.PlaneGeometry(w, long + w).rotateX(-Math.PI / 2).rotateY(Math.atan2(x1 - x0, z1 - z0)).translate((x0 + x1) / 2, 0.075, (z0 + z1) / 2), c);
+    };
+    const square = (x: number, z: number, c: string) => { for (const s of [-0.16, 0.16]) { line(x - 0.16, z + s, x + 0.16, z + s, c); line(x + s, z - 0.16, x + s, z + 0.16, c); } };
+    const round = (x: number, z: number, r: number, c: string) => { for (let i = 0; i < 10; i++) { const a = i * 0.628, b = a + 0.628; line(x + Math.cos(a) * r, z + Math.sin(a) * r, x + Math.cos(b) * r, z + Math.sin(b) * r, c, 0.045); } };
+    const at = (i: number) => 0.95 - i * 0.33;
+    [[0], [0], [-1, 1], [0], [-1, 1], [0]].forEach((xs, i) => xs.forEach((x) => square(-0.4 + x * 0.165, at(i), [PINK, '#fdf6d8', '#8fc6ee', YELLOW, '#a7dd9a', PINK][i])));
+    round(0.5, -0.45, 0.17, YELLOW);
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; line(0.5 + Math.cos(a) * 0.23, -0.45 + Math.sin(a) * 0.23, 0.5 + Math.cos(a) * 0.34, -0.45 + Math.sin(a) * 0.34, YELLOW); }
+    for (let i = 0; i < 5; i++) { const a = i * 1.257; round(0.5 + Math.cos(a) * 0.12, 0.35 + Math.sin(a) * 0.12, 0.08, PINK); }
+    line(0.5, 0.5, 0.5, 0.85, '#a7dd9a');
+    for (const [x, z, c] of [[0.1, 0.6, PINK], [0.16, 0.68, BLUE], [0.05, 0.7, YELLOW]] as [number, number, string][]) p.add(box(0.03, 0.03, 0.11, x, 0.07, z), c);
+  }),
+  // An aluminium fishing boat on its trailer, the hitch towards the street.
+  boat: make(1.5, (p) => {
+    for (const x of [-0.42, 0.42]) p.add(box(0.06, 0.06, 2.6, x, 0.32, -0.3), STEEL);
+    for (const s of [-1, 1]) {
+      p.add(pole([s * 0.42, 0.35, 0.95], [0, 0.35, 1.95], 0.035), STEEL);
+      p.add(new THREE.CylinderGeometry(0.22, 0.22, 0.13, 10).rotateZ(Math.PI / 2).translate(s * 0.68, 0.22, -0.45), BLACK);
+      p.add(new THREE.CylinderGeometry(0.1, 0.1, 0.14, 8).rotateZ(Math.PI / 2).translate(s * 0.69, 0.22, -0.45), STEEL);
+      p.add(box(0.2, 0.04, 0.6, s * 0.69, 0.47, -0.45), RED);
+    }
+    p.add(box(0.06, 0.34, 0.06, 0, 0, 1.75), STEEL);
+    // The hull: a ring at the keel and one at the rim, drawing in to the bow.
+    const keel: [number, number][] = [[-0.38, -1.5], [-0.38, 0.5], [0, 1.25], [0.38, 0.5], [0.38, -1.5]], rim: [number, number][] = [[-0.6, -1.55], [-0.6, 0.45], [0, 1.6], [0.6, 0.45], [0.6, -1.55]];
+    const skin = (a: [number, number, number], b: [number, number, number], c: [number, number, number], d: [number, number, number], colour: string) =>
+      p.add(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d, ...a, ...c, ...b, ...a, ...d, ...c], 3)), colour);
+    keel.forEach(([x, z], i) => {
+      const [x1, z1] = keel[(i + 1) % 5], [rx, rz] = rim[i], [rx1, rz1] = rim[(i + 1) % 5], y = 0.42, mid = 0.72, top = 0.95, m = (a: number, b: number, t: number) => a + (b - a) * t;
+      skin([x, y, z], [x1, y, z1], [m(x1, rx1, 0.55), mid, m(z1, rz1, 0.55)], [m(x, rx, 0.55), mid, m(z, rz, 0.55)], '#3f6f5a');
+      skin([m(x, rx, 0.55), mid, m(z, rz, 0.55)], [m(x1, rx1, 0.55), mid, m(z1, rz1, 0.55)], [rx1, top, rz1], [rx, top, rz], '#c6ccce');
+      p.add(pole([rx, top, rz], [rx1, top, rz1], 0.025), WHITE);
+    });
+    p.add(box(0.8, 0.02, 2, 0, 0.5, -0.5), '#8f979b');
+    for (const z of [-0.9, 0.05]) p.add(box(1.05, 0.05, 0.28, 0, 0.78, z), WOOD);
+    p.add(box(0.26, 0.34, 0.2, 0, 0.95, -1.62), BLACK);
+    p.add(box(0.1, 0.55, 0.1, 0, 0.42, -1.66), STEEL);
+  }),
+  // A heap of cleared snow with the shovel left standing in it.
+  shovel: make(1.3, (p) => {
+    p.add(new THREE.SphereGeometry(0.62, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.62, 0.85), '#f3f7fd');
+    p.add(new THREE.SphereGeometry(0.4, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.6, 1).translate(0.5, 0, 0.3), '#e6edf8');
+    p.add(pole([0.05, 0.25, 0], [0.22, 1.25, -0.06], 0.02), WOOD);
+    p.add(box(0.2, 0.05, 0.05, 0.22, 1.24, -0.06), BLACK);
+    p.add(box(0.4, 0.36, 0.04, 0.04, 0.18, 0.02), BLUE);
   }),
 };

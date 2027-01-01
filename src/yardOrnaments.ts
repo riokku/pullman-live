@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { FrontDoor } from './houseKit';
+import { standingOn } from './parkedCars';
 import { hashString, seededRandom } from './random';
 import type { Season } from './seasons';
 import { paintedFinish } from './storybook';
@@ -12,7 +13,7 @@ import { YARD_SHAPES, type YardThing } from './yardShapes';
  */
 
 /** Each thing: how much room it needs (m from its middle), where it goes, and when it's out. */
-export interface Rules { room: number; yard: 'front' | 'back'; out: readonly (Season | 'snow')[] }
+export interface Rules { room: number; yard: 'front' | 'back' | 'driveway'; out: readonly (Season | 'snow')[]; /** Drawn on the ground: a car goes over it. */ flat?: boolean; /** Lies with the slope, as the cars do. */ sloped?: boolean }
 
 const WARM = ['spring', 'summer'] as const, MILD = ['spring', 'summer', 'fall'] as const, ALWAYS = ['spring', 'summer', 'fall', 'winter', 'snow'] as const;
 
@@ -37,6 +38,11 @@ export const YARD_THINGS: Record<YardThing, Rules> = {
   paddling: { room: 1.4, yard: 'back', out: ['summer'] },
   woodpile: { room: 1.2, yard: 'back', out: ALWAYS },
   swings: { room: 2.4, yard: 'back', out: ALWAYS },
+  // (Where these go is in `drivewayLife.ts`.)
+  hoop: { room: 0.6, yard: 'driveway', out: ALWAYS },
+  chalk: { room: 1.5, yard: 'driveway', out: WARM, flat: true, sloped: true },
+  boat: { room: 1.4, yard: 'driveway', out: ALWAYS, sloped: true },
+  shovel: { room: 0.8, yard: 'driveway', out: ['snow'] },
 };
 
 const KINDS = Object.keys(YARD_THINGS) as YardThing[];
@@ -164,7 +170,8 @@ export class YardOrnaments {
   }
 
   private stand(t: Standing): Standing {
-    t.matrix.makeRotationY(t.heading).setPosition(t.x, this.groundAt(t.x, t.z), t.z);
+    if (YARD_THINGS[t.kind].sloped) standingOn(t, this.groundAt, t.matrix);
+    else t.matrix.makeRotationY(t.heading).setPosition(t.x, this.groundAt(t.x, t.z), t.z);
     return t;
   }
 
@@ -194,6 +201,7 @@ export class YardOrnaments {
 
   private hit(car: { x: number; z: number; heading: number; speed: number }): void {
     for (const [kind, list] of this.near) {
+      if (YARD_THINGS[kind].flat) continue;
       const reach = Math.min(1.6, YARD_THINGS[kind].room) + CAR;
       for (const t of list) {
         if (t.flight || Math.abs(t.x - car.x) > reach || Math.abs(t.z - car.z) > reach || Math.hypot(t.x - car.x, t.z - car.z) > reach) continue;
