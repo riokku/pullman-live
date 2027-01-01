@@ -17,13 +17,13 @@ describe('what’s on', () => {
   });
 
   it('finds every yearly event within the year, whatever the day it’s asked', () => {
-    for (let month = 0; month < 12; month++) for (const id of ['market', 'fourth', 'lentil', 'halloween']) {
+    for (let month = 0; month < 12; month++) for (const id of ['graduation', 'market', 'fourth', 'lentil', 'halloween']) {
       expect(daysUntil(event(id), new Date(Date.UTC(2027, month, 9, 6))), `${id} from month ${month + 1}`).not.toBeNull();
     }
   });
 
   it('puts the next one first, and the ones it doesn’t know last', () => {
-    expect(upcoming(new Date('2027-01-01T12:00:00Z')).map((e) => e.id)).toEqual(['market', 'fourth', 'lentil', 'game-day', 'halloween']);
+    expect(upcoming(new Date('2027-01-01T12:00:00Z')).map((e) => e.id)).toEqual(['graduation', 'market', 'fourth', 'lentil', 'game-day', 'halloween']);
     expect(upcoming(new Date('2028-09-20T12:00:00Z')).at(-1)!.id).toBe('game-day');
   });
 
