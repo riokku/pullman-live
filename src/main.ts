@@ -127,6 +127,7 @@ import { fillSurveyedTags } from './buildingSurvey';
 import { buildCampusGrounds, campusCircles, campusGlobes, campusTrees, campusWalks, plantCampus } from './campusGrounds';
 import { buildCampusPaving, onCampusPaving, pathsOffPaving } from './campusPaving';
 import { addSiteFixes, buildSiteFixes, bushesOffSpaces, campusPlaces, dropFalseTrees, lawnPaint, markEvergreens, plantedIslands, SITE_FIXES, siteIslands, treesOffNewRoofs, treesOntoIslands } from './siteFixes';
+import { addTracedFields } from './tracedFields';
 import { buildBedGrass, plantLotBeds } from './lotBeds';
 import { buildParks, clearOfParks, fixParks, levelPonds, parkCircles, parkFloodlights, PARKS, realPieces, trunkClearOfParks } from './parks';
 import { busRouteFrom, onBusRoute } from './drive/busRun';
@@ -204,6 +205,8 @@ async function start(): Promise<void> {
   fixParks(map);
   // The paved forecourts and lots round the shops that the map leaves out, traced by hand.
   addSiteFixes(map);
+  // The wheat fields it leaves out, traced from aerial photos.
+  addTracedFields(map);
   const sides = streetSides(map);
   // The round bulbs at the ends of the dead-end streets OpenStreetMap marks with a turning circle.
   const bulbs = bulbPlaces(map, sides);
