@@ -392,11 +392,11 @@ def turret_wing(F, half, e, length, zr, f0, side, low='stonework', v0=0.0):
     ridge_roof(F, *sorted((u0, u1 + e * 0.3)), zr, wn - 0.55, ws + 0.55, v0, cut=((e, side),))
     fl = [f0, f0 + FLOOR, f0 + 2 * FLOOR]
     lawn = outside(Side(facing(F, side)(side * (u0 + u1) / 2, near), facing(F, side)(side * (u0 + u1) / 2 + 1, near)), 0)
-    fl = [z for z in fl if z + 1.2 > lawn]
+    fl = [z for z in fl if z + 0.8 > lawn]
     tu, tv = u1 - e * 1.9, side * 3.45
     for sg, w in ((1, ws), (-1, -wn)):
         L = facing(F, sg)
-        a, b = sorted((sg * u0, sg * (u1 if sg != side else u1 - e * 3.2)))
+        a, b = sorted((sg * u0, sg * (u1 if sg != side else u1 - e * 2.9)))
         sd = Side(L(a, w), L(b, w))
         zt = zr - K * abs(w * sg - v0) - T
         plain(sd, [(zt, 'wall')])
@@ -409,10 +409,17 @@ def turret_wing(F, half, e, length, zr, f0, side, low='stonework', v0=0.0):
         mid = sd.L / 2
         for z in fl[1:]:
             window(sd, mid, z, 1.5)
-        window(sd, mid, fl[0], 1.8, 2.0, sill=0.05)
+        sunk = lawn > fl[0] + 0.25
+        window(sd, mid, fl[0], *((1.5, 1.35) if sunk else (1.8, 2.0)), sill=0.85 if sunk else 0.05)
+        if sunk:
+            continue
         out = 1.75
         g = min(outside(sd, 0.3, out), outside(sd, sd.L - 0.3, out))
         z = fl[0]
+        if z - g < 0.45:                  # the hill comes up to it: a patio instead
+            h = max([z] + [outside(sd, s, o) + 0.05 for s in (0.3, sd.L - 0.3) for o in (0.2, out)])
+            box(sd, 0, sd.L, 0, out, min(g, h) - 0.6, h, 'stone', skip='KB')
+            continue
         box(sd, 0, sd.L, 0, out, z - 0.36, z + 0.02, 'beam', skip='KT')
         face(sd, 0, sd.L, z - 0.36, z, 'beam', out)
         quad((*sd.at(0, out), z + 0.02), (*sd.at(sd.L, out), z + 0.02), (*sd.at(sd.L), z + 0.02), (*sd.at(0), z + 0.02), 'deck')
@@ -437,7 +444,7 @@ def house_wing(F, half, e, length, zr, f0, wv=7.35, v0=0.0, corners='gable', low
         a, b = sorted((sg * u0, sg * u1))
         ia, ib = (a, m - 2.0) if out > 0 else (m + 2.0, b)
         if corners == 'tower':
-            ia, ib = (a, b - 3.2) if out > 0 else (a + 3.2, b)
+            ia, ib = (a, b - 3.05) if out > 0 else (a + 3.05, b)
         sd = Side(L(ia, wv), L(ib, wv))
         plain(sd, [(zs, 'wall')])
         if corners == 'tower':
