@@ -427,6 +427,23 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Valley Crest Village - B', model: 'models/landmarks/valley_crest_b.glb', x: 1973.62, z: -242.53, rotationDegrees: 0 },
   { name: 'Valley Crest Village - C', model: 'models/landmarks/valley_crest_c.glb', x: 1953.66, z: -280.39, rotationDegrees: 0 },
   { name: 'Valley Crest Village - D', model: 'models/landmarks/valley_crest_d.glb', x: 1966.5, z: -211.86, rotationDegrees: 0 },
+  { name: 'Yakama Village - A', model: 'models/landmarks/yakama_village_a.glb', x: 997.91, z: 714, rotationDegrees: 0 },
+  { name: 'Yakama Village - B', model: 'models/landmarks/yakama_village_b.glb', x: 1010.88, z: 756.1, rotationDegrees: 0 },
+  { name: 'Yakama Village - C', model: 'models/landmarks/yakama_village_c.glb', x: 1020.58, z: 787.13, rotationDegrees: 0 },
+  { name: 'Yakama Village - D', model: 'models/landmarks/yakama_village_d.glb', x: 952.01, z: 715.11, rotationDegrees: 0 },
+  { name: 'Yakama Village - E', model: 'models/landmarks/yakama_village_e.glb', x: 964.51, z: 749.28, rotationDegrees: 0 },
+  { name: 'Yakama Village - F', model: 'models/landmarks/yakama_village_f.glb', x: 980.59, z: 786.33, rotationDegrees: 0 },
+  { name: 'Yakama Village - G', model: 'models/landmarks/yakama_village_g.glb', x: 994.37, z: 821.63, rotationDegrees: 0 },
+  { name: 'Yakama Village - H', model: 'models/landmarks/yakama_village_h.glb', x: 1012.89, z: 855.93, rotationDegrees: 0 },
+  { name: 'Yakama Village - J', model: 'models/landmarks/yakama_village_j.glb', x: 1025.41, z: 899.44, rotationDegrees: 0 },
+  { name: 'Yakama Village - K', model: 'models/landmarks/yakama_village_k.glb', x: 1044.56, z: 934.83, rotationDegrees: 0 },
+  { name: 'Yakama Village - L', model: 'models/landmarks/yakama_village_l.glb', x: 1083.73, z: 939.68, rotationDegrees: 0 },
+  { name: 'Riverview Apartments', model: 'models/landmarks/riverview_n.glb', x: 862.55, z: 2296.93, rotationDegrees: 0 },
+  { name: 'Riverview Apartments', model: 'models/landmarks/riverview_w.glb', x: 837.6, z: 2370.45, rotationDegrees: 0 },
+  { name: 'Riverview Apartments', model: 'models/landmarks/riverview_s.glb', x: 878.93, z: 2381, rotationDegrees: 0 },
+  { name: 'Riverview Apartments Office', model: 'models/landmarks/riverview_o.glb', x: 821.75, z: 2301.3, rotationDegrees: 0 },
+  { name: 'Riverview Apartments Maintenance', model: 'models/landmarks/riverview_m.glb', x: 804.5, z: 2373.93, rotationDegrees: 0 },
+  { note: 'The low wing at the end of Yakama Village E', model: 'models/landmarks/yakama_village_e_wing.glb', x: 974.45, z: 760.1, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */
