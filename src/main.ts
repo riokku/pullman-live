@@ -1124,9 +1124,9 @@ async function start(): Promise<void> {
   const setFightScene = (on: boolean) => {
     for (const layer of hiddenForFight()) if (layer) layer.visible = !on;
     showMapMarks(!on);
+    if (duster) duster.away = on;
     litterBins.visible = true;
     if (harvesting) harvesting.away = on;
-    if (duster) duster.away = on;
     // A golden afternoon at harvest time, whatever it's like outside.
     timeControl.stage(on ? { time: new Date('2026-08-21T22:15:00Z'), season: 'summer', weather: 'clear' } : null);
     sunShadows?.closeUp(on ? 40 : null);
@@ -1431,6 +1431,13 @@ async function start(): Promise<void> {
   furnishFrontYards();
   lampLight.shineOn(scene);
 
+  // The crop duster over a wheat field in spring.
+  const dusted = sprayedField(map);
+  if (dusted) {
+    duster = new CropDuster(flightOver(dusted, terrain), QUALITY.sunShadows);
+    scene.add(duster.group);
+    if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { duster });
+  }
   // Combines in the wheat in summer, and bales in fall, clear of the trees, streets and buildings.
   const harvest = new Harvest(harvestFields(map), terrain, (x, z) => roomForFlowers(x, z) && !paved.covers(x, z), QUALITY.sunShadows);
   seasons.watch((season, snow) => harvest.setSeason(season, snow));
@@ -1439,13 +1446,6 @@ async function start(): Promise<void> {
   harvesting = harvest;
   if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { harvest });
   lampLight.shineOn(harvest.group);
-  // And in spring, the crop duster over one.
-  const dusted = sprayedField(map);
-  if (dusted) {
-    duster = new CropDuster(flightOver(dusted, terrain), QUALITY.sunShadows);
-    scene.add(duster.group);
-    if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { duster });
-  }
 
   // From here on the town is drawn every frame, except while something is being got ready behind the
   // loading screen. (Nor behind the start screen, which hides it: that keeps the buttons quick.)
