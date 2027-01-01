@@ -418,6 +418,7 @@ export const LANDMARKS: Landmark[] = [
   { note: 'Research & Technology Park, Building One, the block behind', model: 'models/landmarks/research_park_one_link.glb', x: 1133.9, z: -1512.52, rotationDegrees: 0 },
   { note: 'Research & Technology Park, Building One, the hall at the back', model: 'models/landmarks/research_park_one_hall.glb', x: 1129.13, z: -1537.5, rotationDegrees: 0 },
   { note: 'Palouse Discovery Science Center', model: 'models/landmarks/discovery_science_center.glb', x: 1020.4, z: -2341.72, rotationDegrees: 0 },
+  { note: 'Bishop Place Senior Living', model: 'models/landmarks/bishop_place.glb', x: 438.94, z: 1750.84, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */
