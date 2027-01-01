@@ -22,6 +22,10 @@ describe("the yards' fences, mailboxes and bins on the map", () => {
     }
   });
 
+  it('are simple or nothing at all from far off, to spare phones', () => {
+    for (const { mesh, far } of buildFrontYards(props, slope)) expect(far().getAttribute('position').count).toBeLessThan(mesh.geometry.getAttribute('position').count / 8);
+  });
+
   it('move back behind a sidewalk, each garden in one line', () => {
     const sidewalk = (_x: number, z: number) => Math.abs(z) > 6.5;
     const fences = placeStreetProps([street], sidewalk, always).filter((p) => p.kind === 'fence');
