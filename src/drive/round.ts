@@ -90,6 +90,9 @@ export class Round {
     return this.hurryTime === null ? null : Math.max(0, this.hurryTime - this.tripTime);
   }
 
+  /** Your passenger liked that: an extra tip. */
+  tipped(dollars: number): void { if (!this.over) this.earned += dollars; }
+
   /** Pays for a trip and adds its time to the clock. */
   droppedOff(from: Spot, to: Spot): Payout | null {
     if (this.over) return null;

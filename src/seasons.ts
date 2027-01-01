@@ -36,6 +36,11 @@ const LEAVES: Record<Season, string[]> = {
   // Bare branches: tints round the trunk's own bark colour (see `bareBranches.ts`).
   winter: WINTER_TINTS,
 };
+/** The colour a leafy tree with this `shade` (0 to 1) is in a season. */
+export function leafColour(season: Season, shade: number): string { return pickFor(LEAVES[season], shade); }
+
+/** Mixes the shade up so neighbouring trees turn different colours. */
+function pickFor(colours: string[], shade: number): string { return colours[Math.floor(((shade * 7.31) % 1) * colours.length)]; }
 const NEEDLES = ['#4f7f52', '#5a8a5a', '#476f4b', '#5d8f63'];
 /** In the cold, pines and spruces go a deeper, cooler green (decision 0133). */
 const WINTER_NEEDLES = ['#3c6650', '#446e5c', '#375c49', '#48755f'];
@@ -191,9 +196,7 @@ float snowNoise(vec2 p) {
     const colour = new THREE.Color(), white = new THREE.Color('#f4f7fb');
     const m = new THREE.Matrix4();
     trees.shades.forEach((shade, i) => {
-      // Mix the shade up so neighbouring trees turn different colours.
-      const pick = Math.floor(((shade * 7.31) % 1) * colours.length);
-      trees.crowns.setColorAt(i, colour.set(colours[pick]).lerp(white, whiten));
+      trees.crowns.setColorAt(i, colour.set(pickFor(colours, shade)).lerp(white, whiten));
       trees.crowns.setMatrixAt(i, m.fromArray(trees.matrices, i * 16));
     });
     trees.crowns.instanceColor!.needsUpdate = true;

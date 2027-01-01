@@ -1263,7 +1263,11 @@ export class AmbientLife implements ReactiveTraffic {
     this.people.decks = new BridgeDecks(spans.filter((s) => s.foot), PERSON_LIFT);
   }
 
+  /** The car you're driving, while you drive. */
+  player: PlayerCar | null = null;
+
   watch(player: PlayerCar | null): void {
+    this.player = player;
     this.cars.player = player;
     this.people.carToDodge = player;
     this.groups.carToDodge = player;
