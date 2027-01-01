@@ -282,7 +282,7 @@ for p, q in ((a, b), (b, c), (d, a)): quad((p[0], p[1], p[2] - 0.3), (q[0], q[1]
 for s in (0.4, 3.7, 7.0, sd.L - 0.4): box(sd, s - 0.17, s + 0.17, -0.5, -0.16, g - 0.5, lo - 0.1, 'white', skip='TB')
 wall = Side(at(396.6, 1798.4), at(407.2, 1798.4))
 g = ground(*wall.at(5.3, 0.6))
-glass_doors(wall, 4.3, 6.5, g + 0.02, 2.3, 'frame', wall_mat='grey')
+glass_doors(wall, 4.3, 6.5, g + 0.02, 2.3, 1, 'frame', wall_mat='grey')
 
 # Roof equipment seen in the aerial photo, and the beds by the door and at the drop-off.
 P = turned(460, 1734, 0)
