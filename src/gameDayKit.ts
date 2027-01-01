@@ -52,15 +52,15 @@ function drawCougar(pen: CanvasRenderingContext2D, x: number, y: number, high: n
 }
 
 /** A square patch facing +z for the Cougar head, for `lettering()`. */
-export function logoPatch(size: number, across = 1): THREE.BufferGeometry {
-  const patch = new THREE.PlaneGeometry(size, size, across, 1), uv = patch.getAttribute('uv');
+export function logoPatch(size: number, across = 1, down = 1): THREE.BufferGeometry {
+  const patch = new THREE.PlaneGeometry(size, size, across, down), uv = patch.getAttribute('uv');
   for (let i = 0; i < uv.count; i++) uv.setX(i, 0.5 + (uv.getX(i) - 0.5) * (STRETCH / 4));
   return patch;
 }
 
-/** Puts the Cougar head on every one of `things`, moving with it. `patch` is where it goes on one of them. */
-export function stampLogo(things: THREE.InstancedMesh, patch: THREE.BufferGeometry, colour: (i: number) => string, material = lettering()): THREE.InstancedMesh {
-  patch.setAttribute('cell', new THREE.InstancedBufferAttribute(new Float32Array(things.count).fill(LOGO), 1));
+/** Puts the Cougar head (or the `cell`th row of the letters) on every one of `things`, moving with it. `patch` is where it goes on one of them. */
+export function stampLogo(things: THREE.InstancedMesh, patch: THREE.BufferGeometry, colour: (i: number) => string, material = lettering(), cell: (i: number) => number = () => LOGO): THREE.InstancedMesh {
+  patch.setAttribute('cell', new THREE.InstancedBufferAttribute(Float32Array.from({ length: things.count }, (_, i) => cell(i)), 1));
   const marks = new THREE.InstancedMesh(patch, material, things.count), c = new THREE.Color();
   marks.instanceMatrix = things.instanceMatrix;
   for (let i = 0; i < things.count; i++) marks.setColorAt(i, c.set(colour(i)));

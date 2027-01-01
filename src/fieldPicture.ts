@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FIELD, FieldGame, type Footballer } from './fieldPlay';
-import { box, CREAM, CRIMSON, GRAY, lettering, NUMBER_ROWS, NUMBERS, painter, Parts, tube } from './gameDayKit';
+import { merged } from './drive/scenery';
+import { box, CREAM, CRIMSON, GRAY, lettering, logoPatch, NUMBER_ROWS, NUMBERS, painter, Parts, stampLogo, tube, WHITE } from './gameDayKit';
 import { bendJoints, gestureArms, LIMB, walkCycle } from './peopleKit';
 import { seededRandom } from './random';
 import { footballShape } from './tailgatePicture';
@@ -11,8 +12,10 @@ const HIP = 0.86, KNEE = 0.46, SHOULDER = 1.36, HIP_X = 0.12;
 /** The home bench and band in the south and east, the visitors' bench in the north, on the grass between the lines and the stands. */
 const HOME_BENCH_Z = FIELD.z + 28.6, AWAY_BENCH_Z = FIELD.z - 29.2, BAND = { x: FIELD.x + 60.5, z: FIELD.z, rows: 4, across: 9 };
 const SKIN = ['#8d5a3c', '#e0ac85', '#c98f6b'];
-/** The Cougars' helmets, with crimson from the neck down, as in WSU's 2025 photos. */
-const WHITE = '#f4f1e8';
+/** A helmet's middle and size. */
+const HELMET = { y: 1.6, z: -0.01, r: 0.175 };
+/** The Cougar head woven into the band's crimson panel is a darker crimson. */
+const WOVEN = '#650d1b';
 /** The visitors are in plain white and navy, whoever they are. */
 const VISITORS = { shirt: '#f2efe8', trousers: '#33415c', helmet: '#33415c' };
 
@@ -75,12 +78,16 @@ export class FieldLife {
       return squad;
     };
     const crowd = (shape: THREE.BufferGeometry, people: Bystander[], colours: readonly string[]) => { this.others.push({ squad: add(shape, people.length, colours), people }); };
+    // The Cougar head, on the home team's helmets and collars and the band's chests (decision 0289).
+    const print = lettering(), stamp = (patch: () => THREE.BufferGeometry, colour: string, ...squads: Squad[]) => { for (const squad of squads) this.group.add(stampLogo(squad.mesh, patch(), () => colour, print)); };
     // The two elevens share a shape each with their bench.
-    const home = playerShape(CRIMSON[0], WHITE, SKIN[0], CRIMSON[0]), away = playerShape(VISITORS.trousers, VISITORS.helmet, SKIN[1], CREAM);
+    const home = playerShape(CRIMSON[0], CRIMSON[0], SKIN[0], CRIMSON[0]), away = playerShape(VISITORS.trousers, VISITORS.helmet, SKIN[1], CREAM);
     this.teams = [add(home, 11, [CRIMSON[0]]), add(away, 11, [VISITORS.shirt])];
     const bench = (z: number, face: number): Bystander[] => Array.from({ length: benched }, (_, i) => ({ x: FIELD.x + (i - (benched - 1) / 2) * 1.7 + (random() - 0.5) * 0.7, z: z + (random() - 0.5) * 1.4, face: face + (random() - 0.5) * 0.7, doing: 'watch' }));
-    crowd(playerShape(CRIMSON[0], WHITE, SKIN[2], CRIMSON[0]), bench(HOME_BENCH_Z, Math.PI), [CRIMSON[0]]);
+    crowd(playerShape(CRIMSON[0], CRIMSON[0], SKIN[2], CRIMSON[0]), bench(HOME_BENCH_Z, Math.PI), [CRIMSON[0]]);
+    stamp(teamLogos, WHITE, this.teams[0], this.others[0].squad);
     crowd(playerShape(VISITORS.trousers, VISITORS.helmet, SKIN[0], CREAM), bench(AWAY_BENCH_Z, 0), [VISITORS.shirt]);
+    for (const [k, colour] of [CREAM, VISITORS.trousers].entries()) this.group.add(stampLogo(this.others[k].squad.mesh, merged([numberPatch(0), numberPatch(1)]), () => colour, print, (i) => NUMBERS + ((i + k) * 2) % NUMBER_ROWS));
     // Referees, either side and behind.
     crowd(refereeShape(), [[-9, -12], [9, 13], [-14, 9], [17, -3], [2, -23.5]].map(([x, z]) => ({ x, z, face: Math.atan2(-x, -z), doing: 'referee' as const })), ['#ffffff']);
     // The band in its rows behind the east goal posts, horns at the front and drums at the back, and whoever's leading them.
@@ -92,12 +99,13 @@ export class FieldLife {
     crowd(bandShape('horn'), horns, [CRIMSON[0]]);
     crowd(bandShape('drum'), drums, [CRIMSON[0]]);
     crowd(bandShape('tuba'), tubas, [CRIMSON[0]]);
-    crowd(bandShape('none'), [{ x: BAND.x - 2.6, z: BAND.z, face: Math.PI / 2, doing: 'conduct' }], [CREAM]);
+    crowd(bandShape('none'), [{ x: BAND.x - 2.6, z: BAND.z, face: Math.PI / 2, doing: 'conduct' }], [CRIMSON[0]]);
+    stamp(() => onChest(logoPatch(0.15).translate(0, 1.205, 0.013), 1), WOVEN, ...this.others.slice(-4).map((o) => o.squad));
     // Cheerleaders on both sides of the home bench, facing the stand behind it.
     const cheer: Bystander[] = [-27, 27].flatMap((mid) => Array.from({ length: 6 }, (_, i) => ({ x: FIELD.x + mid + (i - 2.5) * 1.6, z: HOME_BENCH_Z + (i % 2) * 1.1, face: 0, doing: 'pompoms' as const })));
     crowd(cheerleaderShape(), cheer, [CRIMSON[0]]);
 
-    this.numbers = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.08, 0.27), lettering(), 44);
+    this.numbers = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.08, 0.27), print, 44);
     this.numbers.geometry.setAttribute('cell', new THREE.InstancedBufferAttribute(Float32Array.from({ length: 44 }, (_, i) => NUMBERS + (Math.floor(i / 2) * 3) % NUMBER_ROWS), 1));
     for (let i = 0; i < 44; i++) this.numbers.setColorAt(i, c.set(i < 22 ? CREAM : VISITORS.trousers));
     this.ball = new THREE.InstancedMesh(footballShape(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 1);
@@ -144,7 +152,7 @@ export class FieldLife {
     let { x, z } = who, up = 0, face = who.face, left = 0.1, right = 0.1, leftElbow = 0.3, rightElbow = 0.3, stride = 0, walking = 0;
     if (who.doing === 'watch') { up = joy * 0.2 * Math.abs(Math.sin(t * 6 + seed)); left = right = joy * 2.6; face += 0.15 * Math.sin(t * 0.4 + seed); leftElbow = rightElbow = 0.3 + 0.6 * Math.max(0, Math.sin(seed * 2.4)) * (1 - joy); } else if (who.doing === 'play') { left = right = 1.0; leftElbow = rightElbow = 1.05; face += 0.12 * Math.sin(beat / 4); } else if (who.doing === 'drum') { left = 0.45 + 0.2 * Math.max(0, Math.sin(beat)); right = 0.45 + 0.2 * Math.max(0, -Math.sin(beat)); leftElbow = rightElbow = 0.9; } else if (who.doing === 'conduct') { left = 1.6 + 0.5 * Math.sin(beat / 2); right = 1.6 + 0.5 * Math.sin(beat / 2 + 0.6); leftElbow = rightElbow = 0.5; } else if (who.doing === 'pompoms') {
       // Arms up, down and one at a time, hopping on the beat.
-      const move = Math.floor(t / 4 + (i % 2) * 0) % 3, high = 2.7, swing = 0.5 + 0.5 * Math.sin(beat / 2);
+      const move = Math.floor(t / 4) % 3, high = 2.7, swing = 0.5 + 0.5 * Math.sin(beat / 2);
       left = move === 1 ? high * swing : 0.5 + (high - 0.5) * (move === 0 ? swing : 0.5 + 0.5 * Math.sin(beat / 4)); right = move === 1 ? high * (1 - swing) : left;
       leftElbow = rightElbow = 0.15; up = 0.14 * Math.abs(Math.sin(beat / 2)) * (0.6 + joy);
     } else {
@@ -206,11 +214,24 @@ class Figure {
   }
 }
 
-/** A footballer in pads and a plain helmet; the jersey takes their team's colour. */
+/** A player's number on their front (0) or back (1). */
+const numberPatch = (side: 0 | 1) => new THREE.PlaneGeometry(1.08, 0.27).translate(0, 0, 0.187).rotateY(side * Math.PI).translate(0, 1.16, 0);
+
+/** The Cougar head on both sides of a helmet, towards the back and curved to fit, and a tiny one at the collar. */
+function teamLogos(): THREE.BufferGeometry {
+  const side = (turn: number) => {
+    const patch = logoPatch(0.19, 4, 4), at = patch.getAttribute('position'), r = HELMET.r + 0.006;
+    for (let i = 0; i < at.count; i++) { const y = at.getY(i) + 0.045; at.setXYZ(i, at.getX(i), y, Math.sqrt(r * r - at.getX(i) ** 2 - y * y)); }
+    return patch.rotateY(turn).translate(0, HELMET.y, HELMET.z);
+  };
+  return merged([side(Math.PI / 2 + 0.25), side(-Math.PI / 2 - 0.25), logoPatch(0.06).translate(0, 1.345, 0.169)]);
+}
+
+/** A footballer in pads and a helmet; the jersey takes their team's colour. */
 function playerShape(trousers: string, helmet: string, skin: string, stripe: string): THREE.BufferGeometry {
   const f = new Figure().limbsIn(trousers, CREAM, null, skin, '#2f2a2a', 0.29, 1.15);
   f.add(tube(0.23, 0.17, 0.42, 9, 0, 1.06, 0).scale(1, 1, 0.78), null).add(box(0.62, 0.16, 0.33, 0, 1.32, 0), null, LIMB.body, '#ededed').add(tube(0.18, 0.19, 0.14, 9, 0, 0.84, 0).scale(1, 1, 0.8), trousers);
-  f.add(new THREE.SphereGeometry(0.12, 9, 7).translate(0, 1.56, 0.03), skin).add(new THREE.SphereGeometry(0.175, 11, 8, 0, Math.PI * 2, 0, Math.PI * 0.68).rotateX(-0.45).translate(0, 1.6, -0.01), helmet);
+  f.add(new THREE.SphereGeometry(0.12, 9, 7).translate(0, 1.56, 0.03), skin).add(new THREE.SphereGeometry(HELMET.r, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.68).rotateX(-0.45).translate(0, HELMET.y, HELMET.z), helmet);
   f.add(box(0.035, 0.02, 0.26, 0, 1.768, -0.02), stripe);
   for (const y of [1.5, 1.55]) f.add(new THREE.TorusGeometry(0.14, 0.011, 4, 8, Math.PI).rotateX(Math.PI / 2).translate(0, y, 0.05), '#d8d5cc');
   return f.done();
@@ -227,13 +248,17 @@ function refereeShape(): THREE.BufferGeometry {
   return f.add(tube(0.15, 0.16, 0.08, 10, 0, 1.68, 0), '#2f2a2a').add(box(0.18, 0.02, 0.12, 0, 1.65, 0.17), '#2f2a2a').done();
 }
 
+/** Lays a panel on the left (1) or right (-1) of someone's chest, turned to follow it round. */
+const onChest = (panel: THREE.BufferGeometry, side: 1 | -1) => panel.rotateY(side * 0.38).translate(side * 0.08, 0, 0.13);
+
 /** One of the marching band, dressed as in WSU's photos: black with a crimson and gray front, a tall hat with a gray plume, and a silver horn. */
 function bandShape(instrument: 'horn' | 'drum' | 'tuba' | 'none'): THREE.BufferGeometry {
   const black = '#2c2d31', silver = '#d5d8dc', f = head(new Figure().limbsIn(black, black, black, black, black, 0.23), SKIN[instrument === 'drum' ? 0 : 1], '#5a3b26');
   f.add(tube(0.2, 0.17, 0.56, 9, 0, 1.11, 0).scale(1, 1, 0.75), black);
-  // Crimson across one side of the chest, gray across the other, and a white slash.
-  f.add(box(0.17, 0.34, 0.02, -0.075, 1.2, 0.152), null).add(box(0.17, 0.2, 0.02, 0.08, 1.04, 0.15), GRAY[0]).add(box(0.2, 0.035, 0.02, 0.08, 1.2, 0.156).rotateZ(0.12), CREAM);
-  f.add(tube(0.15, 0.13, 0.22, 10, 0, 1.77, 0), GRAY[0]).add(box(0.12, 0.14, 0.02, -0.04, 1.79, 0.145), null).add(box(0.2, 0.02, 0.1, 0, 1.67, 0.15), black);
+  // Crimson over the left of the chest, gray below the right, and white slashes.
+  f.add(onChest(box(0.17, 0.34, 0.02, 0, 1.2, 0), 1), null).add(onChest(box(0.17, 0.2, 0.02, 0, 1.04, 0), -1), GRAY[0]);
+  for (const y of [1.2, 1.29]) f.add(onChest(box(0.15, 0.03, 0.02, 0, 0, 0).rotateZ(-0.35).translate(0, y, 0), -1), CREAM);
+  f.add(tube(0.15, 0.13, 0.22, 10, 0, 1.77, 0), GRAY[0]).add(box(0.12, 0.14, 0.02, 0.04, 1.79, 0.145), null).add(box(0.2, 0.02, 0.1, 0, 1.67, 0.15), black);
   for (const [y, r] of [[1.94, 0.085], [2.05, 0.1], [2.15, 0.07]]) f.add(new THREE.IcosahedronGeometry(r, 0).translate(0, y, 0.05), GRAY[1]);
   if (instrument === 'horn') f.add(tube(0.018, 0.018, 0.42, 6, 0, 0, 0).rotateX(Math.PI / 2).translate(0, 1.53, 0.36), silver).add(new THREE.CylinderGeometry(0.02, 0.095, 0.16, 9, 1, true).rotateX(-Math.PI / 2).translate(0, 1.53, 0.64), silver).add(box(0.05, 0.12, 0.14, 0, 1.49, 0.36), silver);
   if (instrument === 'drum') f.add(tube(0.2, 0.2, 0.24, 12, 0, 0.98, 0.36), CRIMSON[0]).add(tube(0.205, 0.205, 0.03, 12, 0, 1.1, 0.36), CREAM).add(tube(0.205, 0.205, 0.03, 12, 0, 0.86, 0.36), CREAM);
