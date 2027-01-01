@@ -110,6 +110,7 @@ import { buildWaterways } from './water';
 import { setMirroredBank } from './waterPaint';
 import { clearOfCircles, HouseFlowers } from './houseFlowers';
 import { buildFrontYards, type YardThings } from './frontYards';
+import { YardOrnaments, yardSpots } from './yardOrnaments';
 import { HouseTrimLayer } from './houseTrim';
 import { buildRailings } from './railings';
 import { blockMeshes } from './buildingBlocks';
@@ -1025,7 +1026,12 @@ async function start(): Promise<void> {
   ));
   // The map shows the same fences, mailboxes and bins, when everything they have to stand clear of is in place.
   let frontYards: YardThings[] = [];
+  const ornaments = new YardOrnaments(groundAt, QUALITY.sunShadows, Math.min(260, QUALITY.smallThings));
+  scene.add(ornaments.group);
+  seasons.watch((season, snow) => ornaments.setSeason(season, snow));
   const furnishFrontYards = () => {
+    const things = streetProps(), byThings = clearOfCircles(things.map(({ x, z }) => ({ x, z, r: 1.3 })), roomForFlowers);
+    ornaments.furnish(yardSpots(buildings.frontDoors, (x, z) => byThings(x, z) && !paved.covers(x, z) && !driveRoads.onRoad(x, z) && !drive.furniture?.push(x, z, 0.3)));
     frontYards = buildFrontYards(streetProps(), groundAt);
     for (const { mesh, spots, far } of frontYards) {
       mesh.castShadow = mesh.receiveShadow = QUALITY.sunShadows;
@@ -1084,7 +1090,7 @@ async function start(): Promise<void> {
   let fight: FightMode | null = null;
   /** Whether all of the town is there: on a very poor connection you're let in before the last of it is. */
   let allHere = false;
-  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, grass.mesh, streetNames];
+  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, grass.mesh, ornaments.group, streetNames];
   const setFightScene = (on: boolean) => {
     for (const layer of hiddenForFight()) if (layer) layer.visible = !on;
     showMapMarks(!on);
@@ -1148,6 +1154,7 @@ async function start(): Promise<void> {
   let leavingForLink = false;
   drive.onStop = () => {
     if (location.hash === '#drive') history.replaceState(null, '', location.pathname + location.search);
+    ornaments.tidy();
     showMapMarks(true);
     if (!leavingForLink) startScreen.show();
   };
@@ -1310,6 +1317,7 @@ async function start(): Promise<void> {
     if (!fight?.active) grass.update(camera.position);
     houseTrim.update(camera.position);
     flowers.update();
+    ornaments.update(camera.position, dt, drive.driving);
     places.update(camera);
     planLayer.update(camera);
     locator.update(camera);
@@ -1332,7 +1340,7 @@ async function start(): Promise<void> {
 
   if (import.meta.env.DEV) {
     // Lets automated screenshots move the camera while developing.
-    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive, water, smoke, grass, paved, townTiles, groundBlocks, forest, houseTrim, flowers, buses } });
+    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive, ornaments, water, smoke, grass, paved, townTiles, groundBlocks, forest, houseTrim, flowers, buses } });
   }
   // Buses come and go: each one that joins the map catches the lamplight too.
   buses.onNewBus = (bus) => lampLight.shineOn(bus);
