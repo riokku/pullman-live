@@ -155,6 +155,7 @@ as an app that opens without a connection.
   Round the apartments: dumpsters, mailboxes and bike racks, and couches, cornhole, hammocks and volleyball on the lawns in the warm months (made up; `src/apartmentLife.ts`, see `docs/decisions/0314-round-the-apartments.md`).
   Overhead wires run along the older streets from pole to pole and into the houses, with transformers on some poles and starlings on a few wires (which side they run down is a guess; `src/powerLines.ts`, decision 0294).
   The streets have manhole covers, storm drains and mended patches (made up; `src/streetIronwork.ts`, decision 0298).
+  Country roads have gravel shoulders, rough verges with tall grass that turns with the seasons, and white reflector posts along the highways (`src/roadsides.ts`, decision 0306).
   The streets are painted asphalt, with their real markings from OpenStreetMap: double yellow centre lines and lane lines on the main roads, turning lanes, crosswalks and stop lines (see `docs/decisions/0015-painted-streets.md`).
   The curbs and concrete walls beside the streets are painted too: cast in lengths with a joint between, each its own tone, with a worn pale top edge, a damp foot, the odd chip and a little moss, and board marks under a plain cap where they stand tall (see `docs/decisions/0190-painted-concrete.md`).
   Up close the streets show what they're made of: stones in the tar, thin cracks, wandering lines of black tar where bigger ones were mended, and dust along the gutters (see `docs/decisions/0176-road-texture.md`).
