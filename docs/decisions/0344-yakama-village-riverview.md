@@ -6,12 +6,12 @@
 
 | Building | Triangles | Compared with | Estimated |
 | --- | --- | --- | --- |
-| Yakama A, B, C, D, E, F, G, H, J, K | 1,921 / 868 / 908 / 1,086 / 978 / 868 / 1,186 / 1,283 / 1,272 / 754 | the survey, the aerial view | their walls follow the photo of L; the backs, the ends, and the flats at the ends of G, H and K |
+| Yakama A, B, C, D, E, F, G, H, J, K | 1,921 / 868 / 908 / 1,086 / 978 / 951 / 1,239 / 1,456 / 1,348 / 754 | the survey, the aerial view | their walls follow the photo of L; the backs, the ends, and the flats at the ends of G, H and K |
 | Yakama E's low wing | 198 | the survey, the aerial view | its door and windows |
 | Yakama L | 1,482 | the university housing page's photo of its front | the back, the west end |
-| Riverview north (N) | 0 | a listing's photo of its front | the back and the ends |
-| Riverview south (W, S) | 0 / 0 | the survey, the aerial view | their walls follow the photo of N |
-| Riverview office and shed | 0 / 0 | the survey, the aerial view | everything but their shape |
+| Riverview north (N) | 2,934 | a listing's photo of its front | the back and the ends |
+| Riverview south (W, S) | 1,834 / 3,018 | the survey, the aerial view | their walls follow the photo of N |
+| Riverview office and shed | 304 / 114 | the survey, the aerial view | everything but their shape |
 
 - Riverview has three storeys in front and four behind: the survey shows the hill falling a storey, and a listing says four.
 - The lots, walks and play yard at Riverview, and the spruces and clipped shrubs by Yakama L, are in `src/sites/` and `src/parks/`. The play yard's tower is a stand-in.
