@@ -430,6 +430,7 @@ export const LANDMARKS: Landmark[] = [
   { note: 'Franklin Elementary School', model: 'models/landmarks/franklin_elementary.glb', x: 480.01, z: 1477.66, rotationDegrees: 0 },
   { note: 'Coffee House Apartments', model: 'models/landmarks/coffee_house_apartments.glb', x: 693.8, z: 599.29, rotationDegrees: 0 },
   { note: 'The Laurel Apartments', model: 'models/landmarks/laurel_apartments.glb', x: 94.08, z: -1472.5, rotationDegrees: 0 },
+  { note: 'Pullman Care', model: 'models/landmarks/pullman_care.glb', x: 311.08, z: -1216.22, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */
