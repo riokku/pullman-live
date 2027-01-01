@@ -126,6 +126,7 @@ import { TownTiles } from './townTiles';
 import { StillThings } from './stillThings';
 import { bushSpots, plantBushes, type BushData } from './bushes';
 import { curbMesh, streetSides } from './curbs';
+import { CropDuster, dusterOut, flightOver, sprayedField } from './cropDuster';
 import { buildCrossingIslands, CROSSING_ISLANDS } from './crossingIslands';
 import { neighbourhoodSidewalkMesh } from './neighbourhoodSidewalks';
 import { buildWalls } from './walls';
@@ -1227,6 +1228,7 @@ async function start(): Promise<void> {
     return near;
   };
   drive.reactive = () => ambient;
+  let duster: CropDuster | null = null;
   /** What the weather has done to the road: snow and rain make it slippery. */
   const roadNow = () => surfaceFor(weather.look.precipitation, weather.look.intensity, seasons.snow);
   // The driving game and the live map are kept apart: the game hides the map's own marks
@@ -1258,6 +1260,7 @@ async function start(): Promise<void> {
     for (const layer of hiddenForFight()) if (layer) layer.visible = !on;
     if (schoolBuses) schoolBuses.group.visible = !on;
     showMapMarks(!on);
+    if (duster) duster.away = on;
     litterBins.visible = true;
     if (harvesting) harvesting.away = on;
     if (sledding) sledding.away = on;
@@ -1486,6 +1489,7 @@ async function start(): Promise<void> {
     townTiles.update(camera.position);
     stillThings.update(camera.position);
     harvesting?.update(dt, camera.position);
+    duster?.update(dt, () => dusterOut(seasons.season, seasons.snow || weather.look.precipitation !== null, dayNight.time));
     groundBlocks.update(camera);
     parkedCars?.update(camera.position);
     bushes.foliage.update(camera.position);
@@ -1594,6 +1598,13 @@ async function start(): Promise<void> {
   halloween.settle(buildings.frontDoors, blocks(map.roads), clearOfCircles(ornaments.spots.map(({ x, z }) => ({ x, z, r: 1.3 })), (x, z) => openForPeople(x, z) && !paved.covers(x, z) && !driveRoads.onRoad(x, z)), openForPeople);
   lampLight.shineOn(scene);
 
+  // The crop duster over a wheat field in spring.
+  const dusted = sprayedField(map);
+  if (dusted) {
+    duster = new CropDuster(flightOver(dusted, terrain), QUALITY.sunShadows);
+    scene.add(duster.group);
+    if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { duster });
+  }
   // Combines in the wheat in summer, and bales in fall, clear of the trees, streets and buildings.
   const harvest = new Harvest(harvestFields(map), terrain, (x, z) => roomForFlowers(x, z) && !paved.covers(x, z), QUALITY.sunShadows);
   seasons.watch((season, snow) => harvest.setSeason(season, snow));

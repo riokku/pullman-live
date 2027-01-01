@@ -140,6 +140,8 @@ as an app that opens without a connection.
   Apartment buildings have open railings with posts and uprights along their walkways, stairs and balconies, and stairs that turn back at a landing halfway up each storey and reach the ground on a slope (invented; see `docs/decisions/0184-apartment-railings.md` and `0231-apartment-stairs.md`). They stay open and crisp from across the street (see `docs/decisions/0193-crisper-railings.md`).
   The wheat fields OpenStreetMap leaves out, west of Military Hill and round the town's northern and southern edges, are traced from aerial photos (`src/tracedFields.ts`, decision 0292).
   In winter the fields are a patchwork of pale stubble, bare soil and green rows of winter wheat, and when it snows the rows show through where the wind has thinned it (`src/wheatFields.ts`, decision 0299).
+  In spring, about one field in nine is canola in bright yellow flower (`docs/decisions/0319-canola-in-flower.md`).
+  On dry spring days a yellow crop duster sprays a wheat field beside South Grand Avenue (made up; `docs/decisions/0320-crop-duster.md`).
   The wheat fields and the countryside around the map are painted like the Palouse: strips where the drill and combine passed, following the contours around the hills, each field a little riper or greener than the next and some lying fallow as tilled brown soil with furrows and clods, green in spring, gold in summer and pale stubble after harvest (see `docs/decisions/0063-wheat-fields.md`).
   Past the map's edge the countryside rolls away in soft wheat hills, made up from a seeded pattern because the lidar survey stops at the edge; they grow out of the edge's own ground, the roads that run out there follow them, and far away they sink under the haze (see `docs/decisions/0071-rolling-countryside.md`).
   The river, creeks and ponds are painted with brush strokes along the flow and dabs of sky, and the willow brush on their banks grows in rounded clumps, lit on top and cool underneath (see `docs/decisions/0016-painted-water-and-bank-brush.md`).
@@ -500,6 +502,7 @@ src/            The map (runs in the browser)
   downtownSidewalks.ts  Downtown Main's brick-banded concrete sidewalks, curb to shopfront
   neighbourhoodSidewalks.ts  The concrete sidewalks around town, behind the curbs and along the mapped sidewalk paths
   wheatFields.ts  The wheat fields, and the same paint on the countryside past the edge of the map
+  cropDuster.ts   The spray plane over a wheat field in spring: its way, its shape and its mist
   trails.ts       The paths and trails that aren't sidewalks: asphalt, concrete, gravel or dirt (tools/trails.mjs reads what each is made of)
   outdoorStairs.ts The outdoor steps built as concrete stairs: each flight's steps from the ground under it, and its handrails
   sportsFields.ts The sports fields, courts and tracks, with their surfaces and lines (tools/sportsFields.mjs reads what kind each is; groundPatch.ts lays them on the ground)
