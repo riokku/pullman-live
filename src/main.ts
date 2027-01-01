@@ -176,6 +176,7 @@ import { Halloween } from './halloweenPicture';
 import { MARKET, marketAfternoon, marketOn } from './market';
 import { FarmersMarket } from './marketPicture';
 import { STADIUM, TAILGATE_WITHIN } from './gameDay';
+import { snowyMorning } from './drive/plough';
 import { HolidayDecorations, holidayPreview } from './holidays';
 import { connectedPads, PadReader } from './drive/gamepad';
 import type { FightMode } from './invasion/fightMode';
@@ -1184,6 +1185,8 @@ async function start(): Promise<void> {
   drive.streets = map.roads;
   // The bus you drive wears the same painting as the town's.
   drive.busPainting = cougarPainting;
+  // A snowy morning for the plough, just after sunrise, and the real day back afterwards.
+  drive.onSnowyMorning = (on) => timeControl.stage(on ? { time: snowyMorning(new Date()), season: 'winter', weather: 'clear', snow: true } : null);
   drive.onNewPaint = (paint) => lampLight.shineOnPaint(paint);
   drive.furniture = new FurnitureIndex(furnitureCircles(lampSpots, benchSpots, hoopSpots));
   // Sunset Mart's drive-through car wash, for a car that's been out in the fields.
