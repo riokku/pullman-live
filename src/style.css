@@ -930,6 +930,8 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
 .daring-sign i { display: block; height: 4px; width: 120px; margin: 6px auto 0; border-radius: 3px; background: var(--lamp, #ffcf70); transform-origin: center; }
 .daring-sign.is-new { animation: speech-pop 0.18s ease-out; }
 @media (max-width: 640px) { .daring-sign { font-size: 21px; } .daring-sign small { font-size: 15px; } }
+/* Out of the way of the open menu's buttons. */
+body:has(.drive-panel.is-open) .daring-sign { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .daring-sign.is-new { animation: none; } }
 .speech-bubble {
   position: fixed; left: 0; top: 0; translate: -50% calc(-100% - 12px); z-index: 5; pointer-events: none;
@@ -980,6 +982,14 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
 }
 @media (pointer: coarse) {
   .drive-pad button:active { translate: 0 2px; filter: brightness(1.15); }
+}
+/* A phone held sideways: steering under one thumb and the pedals under the other, with the car in view between them, and the daring sign beside the road. */
+@media (pointer: coarse) and (max-height: 480px) {
+  .drive-pad:not([hidden]) { left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); }
+  .drive-pad button { flex: 0 1 104px; }
+  .drive-pad [data-key='right'] { margin-right: auto; }
+  .drive-dial { right: max(12px, env(safe-area-inset-right)); }
+  .daring-sign { left: max(14px, env(safe-area-inset-left)); top: 84px; translate: 0 0; font-size: 21px; }
 }
 
 /* "Tell me when it's close": a bell on each bus coming to a stop, and the banner it raises. */
