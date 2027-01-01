@@ -169,6 +169,8 @@ import { BANDSTAND, festivalAfternoon, VAT } from './lentilFest';
 import { LentilFest } from './lentilFestPicture';
 import { graduationNoon, STEPS, TOSS } from './graduation';
 import { Graduation } from './graduationPicture';
+import { inZone, moveInMorning, ZONES } from './moveIn';
+import { MoveIn } from './moveInPicture';
 import { WhatsOn } from './whatsOnCard';
 import { gameAfternoon, homeGameOn } from './gameDay';
 import { ASKING_AT, blocks, halloweenEvening } from './halloween';
@@ -637,6 +639,9 @@ async function start(): Promise<void> {
   const graduation = new Graduation(groundAt, noTreesAt(STEPS), isTouchDevice);
   scene.add(graduation.group);
   graduation.onBuilt = (solid, on) => drive.furniture?.add(solid, on);
+  const moveIn = new MoveIn(groundAt, isTouchDevice);
+  scene.add(moveIn.group);
+  moveIn.onBuilt = (solid, on) => drive.furniture?.add(solid, on);
   const lentilFest = new LentilFest(groundAt, noTreesAt(BANDSTAND), isTouchDevice);
   scene.add(lentilFest.group);
   lentilFest.onBuilt = (solid, on) => drive.furniture?.add(solid, on);
@@ -778,6 +783,7 @@ async function start(): Promise<void> {
       fourth.peopleReady();
       lentilFest.peopleReady();
       graduation.peopleReady();
+      moveIn.peopleReady();
       halloween.peopleReady();
       drive.furniture?.add(market.solid, () => market.on);
       ambient = new AmbientLife(map, terrain, isTouchDevice);
@@ -1050,6 +1056,7 @@ async function start(): Promise<void> {
     { event: lentilFest, on: () => lentilFest.on === 'festival' },
     { event: halloween, on: () => halloween.on.night },
     { event: graduation, on: () => graduation.on },
+    { event: moveIn, on: () => moveIn.on },
   ];
   const onlyThis = (starting: object) => { for (const { event, on } of events) if (event !== starting && on()) event.toggle(); };
 
@@ -1131,6 +1138,18 @@ async function start(): Promise<void> {
     timeControl.stage(graduation.on ? { time: graduationNoon(new Date()), season: 'spring', weather: 'clear' } : null);
     // (From over the photographer's shoulder, in between the trees.)
     if (graduation.on) follower.flyTo(TOSS.x, terrain.heightAt(TOSS.x, TOSS.z) + 2, TOSS.z, 26, new THREE.Vector3(0.42, 0.33, 0.85));
+  });
+
+  const moveInButton = document.getElementById('move-in-button')!;
+  moveIn.onChange = () => moveInButton.setAttribute('aria-pressed', String(moveIn.on));
+  moveIn.onChange();
+  moveInButton.addEventListener('click', () => {
+    onlyThis(moveIn);
+    moveIn.toggle();
+    timeControl.stage(moveIn.on ? { time: moveInMorning(new Date()), season: 'summer', weather: 'clear' } : null);
+    // (Along Northside Hall's drive, with the welcome tent on the left.)
+    const at = inZone(ZONES[1], -3, 1);
+    if (moveIn.on) follower.flyTo(at.x, terrain.heightAt(at.x, at.z) + 1.5, at.z, 23, new THREE.Vector3(-0.9, 0.4, -0.2));
   });
 
   new WhatsOn((root) => hud.showPanel(root, () => {}), () => { if (matchMedia('(max-width: 640px)').matches) hud.close(); });
@@ -1298,7 +1317,7 @@ async function start(): Promise<void> {
   let fight: FightMode | null = null;
   /** Whether all of the town is there: on a very poor connection you're let in before the last of it is. */
   let allHere = false;
-  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, market.group, fourth.group, lentilFest.group, halloween.group, graduation.group, grass.mesh, ornaments.group, streetNames];
+  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, market.group, fourth.group, lentilFest.group, halloween.group, graduation.group, moveIn.group, grass.mesh, ornaments.group, streetNames];
   const setFightScene = (on: boolean) => {
     if (wildlife) wildlife.away = on;
     for (const layer of hiddenForFight()) if (layer) layer.visible = !on;
@@ -1570,6 +1589,7 @@ async function start(): Promise<void> {
       market.update(dayNight.time, dt, controls.target);
       lentilFest.update(dayNight.time, dt, controls.target);
       graduation.update(dayNight.time, dt, controls.target);
+      moveIn.update(dayNight.time, dt, controls.target);
       halloween.update(dayNight.time, dt, controls.target, camera.position);
       fourth.update(dayNight.time, dayNight.night, dt, controls.target);
     }
