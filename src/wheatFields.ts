@@ -13,7 +13,7 @@ import type { Terrain } from './terrain';
  * painted like wheat: each field a little riper or greener than the next, some lying fallow as
  * brown soil, with broad patches, strips where the seed drill and combine passed (following the
  * contours on the hillsides, as on the real Palouse, and straight across the flat), and brush
- * strokes of stalks close up. They take the season's colour: green in spring, gold in summer,
+ * strokes of stalks close up. A few are canola, a sheet of yellow flowers in spring (decision 0319). They take the season's colour: green in spring, gold in summer,
  * pale stubble in fall, and in winter a patchwork of stubble, bare soil and the green rows of winter
  * wheat (decision 0299). Under snow, stubble and shoots show through where the wind has thinned it.
  */
@@ -39,16 +39,22 @@ export const FALLOW: Record<Season, number> = { spring: 0.25, summer: 0.2, fall:
 /** In winter, tilled fields whose number in `fallowFrom` is above this have been sown, and the wheat is up; those below are still bare. */
 export const BARE_IN_WINTER = 0.14;
 
+/** The share of the fields that are canola, in yellow flower in spring (decision 0319), of those that aren't fallow. */
+export const CANOLA = 0.16;
+
 /** The share lying fallow now, shared by the fields and the countryside (none under snow, where every field looks the same). */
 export const WHEAT_FALLOW = { value: FALLOW.summer };
 /** 1 when the winter wheat is up (snow or not), and 1 when there's snow on the fields: shared the same way. */
 export const WHEAT_SHOOTS = { value: 0 }, WHEAT_SNOW = { value: 0 };
+/** 1 while the canola is in flower. */
+export const CANOLA_BLOOM = { value: 0 };
 
 /** Follows the season: how many fields lie fallow. */
 export function setWheatSeason(season: Season, snow: boolean): void {
   WHEAT_FALLOW.value = snow ? 0 : FALLOW[season];
   WHEAT_SHOOTS.value = season === 'winter' ? 1 : 0;
   WHEAT_SNOW.value = snow ? 1 : 0;
+  CANOLA_BLOOM.value = season === 'spring' && !snow ? 1 : 0;
 }
 
 /** Whether a mapped area is a crop field (not a farmyard or orchard). */
@@ -63,9 +69,14 @@ export function cropFields(map: Pick<MapData, 'areas'>): { area: MapArea; seed: 
 }
 
 /** When a field lies fallow: in every season whose share in `FALLOW` is at least this. The same sum as `wheatHash(vec2(seed, 3.1))` in the shader. */
-export function fallowFrom(seed: number): number {
+export function fallowFrom(seed: number): number { return fieldHash(seed, 3.1); }
+
+/** Whether a field is canola: yellow in spring. The same sum as in the shader. */
+export function isCanola(seed: number): boolean { return fallowFrom(seed) > FALLOW.spring && fieldHash(seed, 6.3) < CANOLA; }
+
+function fieldHash(seed: number, salt: number): number {
   const fract = (n: number) => n - Math.floor(n);
-  const a = fract(seed * 0.1031), b = fract(3.1 * 0.1031), d = a * (b + 33.33) + b * (a + 33.33) + a * (a + 33.33);
+  const a = fract(seed * 0.1031), b = fract(salt * 0.1031), d = a * (b + 33.33) + b * (a + 33.33) + a * (a + 33.33);
   return fract((a + d + (b + d)) * (a + d));
 }
 
@@ -121,6 +132,7 @@ export function wheatShaderCode(): string {
 uniform float uWheatFallow;
 uniform float uWheatShoots;
 uniform float uWheatSnow;
+uniform float uCanola;
 float wheatHash(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
@@ -188,6 +200,19 @@ vec3 fieldSnow(vec3 snow, vec2 p, float rows, float sown, float pixel) {
   float showing = mix(row, 0.16, max(smoothstep(0.15, 0.4, aa), smoothstep(0.3, 0.7, pixel))) * thin;
   return mix(min(snow * vec3(1.1, 1.11, 1.13), vec3(0.97, 0.98, 1.0)), mix(vec3(0.72, 0.58, 0.36), vec3(0.4, 0.46, 0.22), sown), showing * 0.75);
 }
+// Canola in flower: a bright yellow sheet, greener where it's thin and along the drill's passes, and
+// close up, heads of yellow over the green leaves.
+vec3 canolaPaint(vec3 c, vec2 p, float seed, float strip, float pixel) {
+  float thick = wheatNoise(p * 0.02 + seed) * 0.55 + wheatNoise(p * 0.08 + 6.1) * 0.45;
+  // Dabs of blossom a hand or two across, each clump its own yellow, over clumps of plants.
+  float dabs = wheatNoise(p * 7.0 + 2.0) * 0.55 + wheatNoise(p * 15.0) * 0.45;
+  float clump = wheatNoise(p * 1.3 + 31.0);
+  float heads = mix(0.5, 1.0, smoothstep(0.3, 0.5, dabs)) * mix(0.8, 1.08, smoothstep(0.2, 0.6, clump));
+  float cover = mix(heads, 0.86, smoothstep(0.05, 0.25, pixel)) * mix(0.74, 1.06, smoothstep(0.25, 0.6, thick)) * mix(0.9, 1.0, strip);
+  float lit = mix(wheatNoise(p * 0.9 + 14.0), smoothstep(0.35, 0.7, dabs), 0.5 * (1.0 - smoothstep(0.05, 0.25, pixel)));
+  vec3 yellow = mix(vec3(0.86, 0.69, 0.05), vec3(1.0, 0.87, 0.14), lit);
+  return mix(c * vec3(0.78, 0.9, 0.6), yellow, min(cover, 1.0));
+}
 vec3 wheatPaint(vec3 c, vec2 p, float h, float seed, vec2 way, float steep) {
   float pixel = length(fwidth(p));
   float lum = dot(c, vec3(0.299, 0.587, 0.114));
@@ -207,6 +232,7 @@ vec3 wheatPaint(vec3 c, vec2 p, float h, float seed, vec2 way, float steep) {
   float straight = wheatStrip(dot(p, way) / ${PASS_WIDTH.toFixed(1)});
   float strip = mix(straight, contour, smoothstep(0.015, 0.05, steep));
   c *= 1.0 + (strip - 0.5) * 0.08;
+  float canola = step(wheatHash(vec2(seed, 6.3)), ${CANOLA.toFixed(2)}) * (1.0 - fallow) * uCanola;
   // Worked out for every field (not only fallow ones) so the furrows' fwidth is never inside a branch.
   vec3 soil = fallowSoil(c, p, h, way, steep, pixel);
   // Close up, brush strokes of stalks along the passes, and finer ones closer still.
@@ -216,6 +242,7 @@ vec3 wheatPaint(vec3 c, vec2 p, float h, float seed, vec2 way, float steep) {
   c *= 1.0 + (stroke - 0.5) * 0.22 * near;
   float closeUp = 1.0 - smoothstep(0.03, 0.15, pixel);
   c *= 1.0 + (wheatNoise(q * 5.0 + 1.3) - 0.5) * 0.24 * closeUp;
+  c = mix(c, canolaPaint(c, p, seed, strip, pixel), canola);
   // Rows of shoots or stubble, along the furrows.
   float rows = mix(dot(p, way) / ${FURROW_WIDTH.toFixed(1)}, h / ${FURROW_RISE.toFixed(2)}, smoothstep(0.015, 0.05, steep)) + (wheatNoise(p * 0.04 + 4.0) - 0.5) * 1.5;
   vec3 shoots = wheatShoots(soil, p, rows, seed, pixel);
@@ -231,6 +258,7 @@ export function paintWheat(material: THREE.Material, where: 'fields' | 'countrys
     shader.uniforms.uWheatFallow = WHEAT_FALLOW;
     shader.uniforms.uWheatShoots = WHEAT_SHOOTS;
     shader.uniforms.uWheatSnow = WHEAT_SNOW;
+    shader.uniforms.uCanola = CANOLA_BLOOM;
     const fields = where === 'fields';
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vWheatWorld;\n${fields ? 'attribute vec4 wheatField;\nvarying vec4 vWheatField;' : 'varying float vWheatSteep;'}`)
