@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { ParkingSpace } from './parkedCars';
 import { FOOTBALL_CALLS } from './drive/chatter';
 import { merged, painted } from './drive/scenery';
-import { box, CREAM, CRIMSON, GRAY, lettering, NUMBER_ROWS, NUMBERS, painter, Parts, tube } from './gameDayKit';
+import { box, CHEST, CREAM, CRIMSON, GRAY, JERSEY, JERSEY_NAME, lettering, LOGO, logoPatch, NUMBER_ROWS, NUMBERS, painter, Parts, stampLogo, tube, WHITE } from './gameDayKit';
 import { GroupLife } from './groupLife';
 import { bendJoints, buildPeople, CHILD, gestureArms, peopleFinish, townspeople, walkCycle } from './peopleKit';
 import { NearAndFar } from './peopleDetail';
@@ -20,7 +20,7 @@ type P3 = [number, number, number];
 
 /** One of the townspeople as a tailgater: their shape's number, right hand at rest, shoulders, neck, front and back. */
 interface Look { shape: number; hand: P3; shoulder: P3; hips: number; front: number; back: number; bib: boolean; child: boolean; sits: boolean; free: boolean }
-interface Guest { doing: Doing; who: number; x: number; y: number; z: number; face: number; look: Look; slot: number; held: Held; prop: number; shirt: number; words: number; scarf: number; toss?: { game: number; end: 0 | 1 } }
+interface Guest { doing: Doing; who: number; x: number; y: number; z: number; face: number; look: Look; slot: number; held: Held; prop: number; shirt: number; words: number; jersey: boolean; scarf: number; toss?: { game: number; end: 0 | 1 } }
 
 export class Tailgates {
   readonly group = new THREE.Group();
@@ -54,9 +54,9 @@ export class Tailgates {
       const fit = looks.filter((l) => (doing === 'sit' ? l.sits : true) && (doing === 'cook' || doing === 'sit' ? !l.child : true) && (doing === 'cheer' || doing === 'dance' || l.free));
       const look = (fit.length ? fit : looks)[Math.floor(random() * (fit.length || looks.length))];
       const shirt = random() < 0.68 ? Math.floor(random() * 3) : random() < 0.6 ? 3 + Math.floor(random() * 2) : 5;
-      const slot = counts[look.shape] ?? 0;
+      const slot = counts[look.shape] ?? 0, jersey = shirt !== 3 && shirt !== 4 && !look.bib && this.guests.length % 5 < 2;
       counts[look.shape] = slot + 1;
-      this.guests.push({ doing, who: this.guests.length, x, y: this.groundAt(x, z) + LIFT, z, face, look, slot, held: heldBy(doing), prop: 0, shirt, words: random() < 0.55 ? 0 : 2, scarf: random() < 0.4 ? 0 : -1, toss });
+      this.guests.push({ doing, who: this.guests.length, x, y: this.groundAt(x, z) + LIFT, z, face, look, slot, held: heldBy(doing), prop: 0, shirt, words: shirtFront(random()), jersey, scarf: random() < 0.4 && !jersey ? 0 : -1, toss });
     };
 
     // The canopies, and what's under and beside them.
@@ -83,9 +83,13 @@ export class Tailgates {
       const mesh = this.many(shape, painter(), extras[kind].length);
       extras[kind].forEach((m, i) => { mesh.setMatrixAt(i, m); mesh.setColorAt(i, c.set(CRIMSON[0])); });
       mesh.computeBoundingSphere();
+      if (kind === 'chairs' && mesh.count) this.group.add(stampLogo(mesh, chairLogos(), () => WHITE));
     }
     tents.name = 'tailgates';
     tents.computeBoundingSphere(); valances.computeBoundingSphere();
+    this.group.add(stampLogo(tents, roofLogos(), (i) => (i % 4 === 1 ? CRIMSON[0] : WHITE)));
+    // And on the front of each cool box.
+    this.group.add(stampLogo(tents, logoPatch(0.28).rotateY(Math.PI).translate(0.95, 0.18, -1.045), () => WHITE));
 
     // Catch in every other open stretch, and cornhole in the rest.
     const stretches = gameStretches(spots, open, phone ? 6 : 14);
@@ -106,6 +110,7 @@ export class Tailgates {
         }
       });
       boards.computeBoundingSphere();
+      this.group.add(stampLogo(boards, logoPatch(0.34).rotateX(-Math.PI / 2).translate(0, 0.038, 0.34).rotateX(-0.22).translate(0, 0.17, 0), () => CRIMSON[0]));
       this.bags = this.many(painted(new THREE.BoxGeometry(0.17, 0.06, 0.17), '#e9e4d8'), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), this.games.length, false);
     }
 
@@ -129,18 +134,29 @@ export class Tailgates {
       holders.forEach((g, i) => { g.prop = i; });
       if (holders.length) this.props.set(held, this.many(shape, painter(), holders.length, false));
       const mesh = this.props.get(held);
-      holders.forEach((_, i) => mesh!.setColorAt(i, c.set(CRIMSON[i % 3])));
+      holders.forEach((_, i) => mesh!.setColorAt(i, c.set(held === 'cup' && i % 3 === 2 ? WHITE : CRIMSON[i % 3])));
+      if (held === 'cup' && mesh) {
+        const side = () => logoPatch(0.07).rotateX(0.1).translate(0, 0.026, 0.045);
+        this.group.add(stampLogo(mesh, merged([side(), side().rotateY(Math.PI)]).translate(0, 0, 0.03), (i) => (i % 3 === 2 ? CRIMSON[0] : WHITE)));
+      }
+      if (held === 'foam finger' && mesh) {
+        const palm = () => logoPatch(0.18).translate(0, 0.145, 0.043);
+        this.group.add(stampLogo(mesh, merged([palm(), palm().rotateY(Math.PI)]), () => WHITE));
+      }
     }
     let worn = 0;
     for (const g of this.guests) if (g.scarf >= 0) g.scarf = worn++;
     this.scarves = this.many(scarfShape(), painter(), Math.max(1, worn), false);
     for (let i = 0; i < worn; i++) this.scarves.setColorAt(i, c.set(CRIMSON[0]));
-    this.letters = this.many(chestShape(), lettering(), this.guests.length * 2, false);
-    const cell = new Float32Array(this.guests.length * 2);
+    this.letters = this.many(chestShape(), lettering(), this.guests.length * 3, false);
+    const cell = new Float32Array(this.guests.length * 3);
     this.guests.forEach((g, i) => {
-      cell[i * 2] = g.words;
-      cell[i * 2 + 1] = NUMBERS + (i % NUMBER_ROWS);
-      for (const k of [0, 1]) this.letters.setColorAt(i * 2 + k, c.set(g.shirt < 3 ? CREAM : CRIMSON[0]));
+      // A jersey has its number front and back, and the team's name over it.
+      const number = i % NUMBER_ROWS;
+      cell[i * 3] = g.jersey ? JERSEY + number : g.words;
+      cell[i * 3 + 1] = (g.jersey ? JERSEY : NUMBERS) + number;
+      cell[i * 3 + 2] = JERSEY_NAME;
+      for (const k of [0, 1, 2]) this.letters.setColorAt(i * 3 + k, c.set(g.shirt < 4 ? WHITE : CRIMSON[0]));
     });
     this.letters.geometry.setAttribute('cell', new THREE.InstancedBufferAttribute(cell, 1));
 
@@ -192,10 +208,11 @@ export class Tailgates {
       const point = g.held === 'cup' ? -b.tip : g.held === 'hot dog' ? 0 : g.held === 'foam finger' ? Math.PI - (b.right + b.rightElbow) : b.tip;
       this.put(this.props.get(g.held)!, g.prop, hx, hy, hz, point, 0, look.child ? 0.8 : 1);
     }
-    const chest = look.shoulder[1] - 0.17, wide = -look.shoulder[0] / 0.17;
+    const wide = -look.shoulder[0] / 0.17, chest = look.shoulder[1] - (g.jersey ? 0.19 : 0.17), big = g.jersey ? 1.2 : 1;
     // (No lettering over a dungarees bib.)
-    this.put(this.letters, g.who * 2, 0, chest, look.front + 0.012, 0, 0, look.bib ? 0 : wide);
-    this.put(this.letters, g.who * 2 + 1, 0, chest, look.back - 0.012, 0, Math.PI, look.bib ? 0 : wide * 1.15);
+    this.put(this.letters, g.who * 3, 0, chest, look.front + 0.012, 0, 0, look.bib ? 0 : wide * big);
+    this.put(this.letters, g.who * 3 + 1, 0, chest, look.back - 0.012, 0, Math.PI, look.bib ? 0 : wide * 1.15 * big);
+    this.put(this.letters, g.who * 3 + 2, 0, look.shoulder[1] - 0.055, look.front + 0.014, 0, 0, g.jersey ? wide * 0.6 : 0);
     if (g.scarf >= 0) this.put(this.scarves, g.scarf, 0, look.shoulder[1] + 0.05, (look.front + look.back) / 2, 0, 0, wide);
   }
 
@@ -272,6 +289,16 @@ function tentShape(): THREE.BufferGeometry {
   return p.done();
 }
 
+/** What's on the front of a shirt, for a `roll` from 0 to 1: mostly the Cougar head, or COUGS or PULLMAN. */
+const shirtFront = (roll: number) => (roll < 0.6 ? LOGO : roll < 0.8 ? 0 : 2);
+
+/** The Cougar head on each slope of a canopy's roof. */
+function roofLogos(): THREE.BufferGeometry {
+  const out = HALF * 1.04, slope = Math.atan2(0.75, out), up = 0.36;
+  return merged([0, 1, 2, 3].map((side) => logoPatch(0.8).translate(0, 0, 0.012).rotateX(slope - Math.PI / 2)
+    .translate(0, CANOPY_HIGH + 0.145 + 0.75 * up, out * (1 - up)).rotateY((side * Math.PI) / 2)));
+}
+
 /** Lettering across the front and back of a canopy. */
 function valanceShape(): THREE.BufferGeometry {
   const side = () => new THREE.PlaneGeometry(1.7, 0.3).translate(0, CANOPY_HIGH, HALF * 1.04 + 0.012);
@@ -303,10 +330,16 @@ function partyShape(): THREE.BufferGeometry {
   return p.done();
 }
 
+const CHAIRS = [[-0.65, -0.35], [0.65, 0.35]] as const;
+/** The Cougar head on the back of each camp chair. */
+function chairLogos(): THREE.BufferGeometry {
+  return merged(CHAIRS.map(([x, turn]) => logoPatch(0.34).rotateY(Math.PI).translate(0, 0.72, -0.28).rotateX(-0.12).rotateY(Math.PI + turn).translate(x, 0, -1.85)));
+}
+
 /** Two camp chairs, facing out to the lane. */
 function chairsShape(): THREE.BufferGeometry {
   const p = new Parts();
-  for (const [x, turn] of [[-0.65, -0.35], [0.65, 0.35]] as const) {
+  for (const [x, turn] of CHAIRS) {
     const parts: [THREE.BufferGeometry, string | null][] = [[box(0.56, 0.05, 0.5, 0, 0.42, 0.04), null], [box(0.56, 0.56, 0.05, 0, 0.72, -0.25).rotateX(-0.12), null], [box(0.05, 0.04, 0.46, -0.3, 0.64, 0), '#44474c'], [box(0.05, 0.04, 0.46, 0.3, 0.64, 0), '#44474c']];
     for (const a of [-1, 1]) for (const b of [-1, 1]) parts.push([box(0.035, 0.64, 0.035, a * 0.29, 0.32, b * 0.22), '#44474c']);
     for (const [shape, colour] of parts) { shape.rotateY(Math.PI + turn).translate(x, 0, -1.85); if (colour) p.own(shape, colour); else p.dyed(shape); }
@@ -358,7 +391,7 @@ export function footballShape(): THREE.BufferGeometry {
 
 /** The patch of a shirt with its lettering, curved round the chest. */
 function chestShape(): THREE.BufferGeometry {
-  const patch = new THREE.PlaneGeometry(0.28, 0.15, 6, 1), at = patch.getAttribute('position');
+  const patch = new THREE.PlaneGeometry(CHEST.wide, CHEST.high, 6, 1), at = patch.getAttribute('position');
   for (let i = 0; i < at.count; i++) at.setZ(i, -1.6 * at.getX(i) ** 2);
   return patch;
 }

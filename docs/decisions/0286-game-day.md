@@ -17,7 +17,7 @@ Home football games are the biggest days of the year in Pullman, but the town lo
 - **A Game day button** on the map turns it on or off and flies to the stadium. `?gameday=on` in the address does the same for the driving game.
 - **Fans sit on the real stands.** The seats are found by measuring the stadium model, row by row, and keeping what slopes like a stand. About 9,000 fans on a computer and 3,200 on a phone, all drawn at once.
 - **Tailgates use empty spaces in the real parking lots** within 420 metres. They're solid to drive into, and gone when game day is over.
-- Crimson and gray, but nothing we add carries a WSU logo.
+- Crimson and gray, but nothing we add carries a WSU logo. (Changed by decision 0289: the fans' gear now does.)
 
 ## Consequences
 
