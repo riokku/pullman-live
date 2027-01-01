@@ -59,7 +59,7 @@ import { loadBusModel } from './transit/busModel';
 import { paintWrap } from './transit/busWrap';
 import { paintHillsBus } from './transit/busHills';
 import { Scenery } from './drive/scenery';
-import { placeStreetProps } from './drive/smashables';
+import { placeStreetProps, type PropSpot } from './drive/smashables';
 import { FurnitureIndex, furnitureCircles } from './drive/streetFurniture';
 import { playCircles, poleCircles } from './drive/playAndPoles';
 import { Picker } from './picking';
@@ -109,6 +109,7 @@ import { Birds, DETAIL_TIME } from './details';
 import { buildWaterways } from './water';
 import { setMirroredBank } from './waterPaint';
 import { clearOfCircles, HouseFlowers } from './houseFlowers';
+import { buildFrontYards, type YardThings } from './frontYards';
 import { HouseTrimLayer } from './houseTrim';
 import { buildRailings } from './railings';
 import { blockMeshes } from './buildingBlocks';
@@ -156,8 +157,8 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 /** Phones and tablets get a lighter scene so it stays smooth. */
 const isTouchDevice = matchMedia('(pointer: coarse)').matches;
 const QUALITY = isTouchDevice
-  ? { terrainEvery: 3, texture: 2048, trees: 8000, foliage: 0.5, grass: { reach: 18, across: 20 }, houseTrim: { reach: 80, boards: 9000 }, flowers: { plants: 2500, slices: 1200 }, parkPlants: 0.5, brush: 3000, bushes: 10000, lampMap: 1024, parkedCars: { share: 0.5, close: 30, simple: 110 }, pixelRatio: 1.5, sunShadows: false }
-  : { terrainEvery: 2, texture: 4096, trees: 30000, foliage: 1, grass: { reach: 34, across: 24 }, houseTrim: { reach: 110, boards: 16000 }, flowers: { plants: 6000, slices: 3000 }, parkPlants: 1, brush: 14000, bushes: 60000, lampMap: 2048, parkedCars: { share: 1, close: 50, simple: 200 }, pixelRatio: 2, sunShadows: true };
+  ? { terrainEvery: 3, texture: 2048, trees: 8000, foliage: 0.5, grass: { reach: 18, across: 20 }, houseTrim: { reach: 80, boards: 9000 }, flowers: { plants: 2500, slices: 1200 }, parkPlants: 0.5, smallThings: 110, brush: 3000, bushes: 10000, lampMap: 1024, parkedCars: { share: 0.5, close: 30, simple: 110 }, pixelRatio: 1.5, sunShadows: false }
+  : { terrainEvery: 2, texture: 4096, trees: 30000, foliage: 1, grass: { reach: 34, across: 24 }, houseTrim: { reach: 110, boards: 16000 }, flowers: { plants: 6000, slices: 3000 }, parkPlants: 1, smallThings: 300, brush: 14000, bushes: 60000, lampMap: 2048, parkedCars: { share: 1, close: 50, simple: 200 }, pixelRatio: 2, sunShadows: true };
 
 THREE.DefaultLoadingManager.setURLModifier((url) => versioned(url));
 
@@ -468,9 +469,9 @@ async function start(): Promise<void> {
   // The wires along the older streets, from pole to pole and into the houses.
   const room = roomForPoles(map, [...trunksOf(treeData.trees), ...streetTrees], buildings.frontDoors, tracedDriveways.flatMap(drivewayStretches), bulbs);
   const power = buildPowerLines(powerLines(map, lightSpots, room, (x, z) => !inNewerNeighbourhood(streetAges, x, z) && !NO_WIRES.some((a) => x > a.west && x < a.east && z > a.north && z < a.south)), map.buildings, groundAt);
-  for (const { mesh, spots } of power.pieces) {
+  for (const { mesh, spots, far } of power.pieces) {
     mesh.castShadow = mesh.receiveShadow = QUALITY.sunShadows;
-    townTiles.add(mesh, spots);
+    townTiles.add(mesh, spots, far, QUALITY.smallThings);
   }
   scene.add(power.wires);
   // The traffic lights at the signalled junctions: a pole and mast arm over each way in, the lights taking turns.
@@ -1015,12 +1016,24 @@ async function start(): Promise<void> {
   // Trees, made-up street things (fences, mailboxes, bins, signs, cones) and downtown's litter bins to knock over,
   // placed the first time someone drives. While driving, drive mode draws the litter bins in place of the map's own.
   let scenery: Scenery | null = null;
+  let propSpots: PropSpot[] | null = null;
+  const streetProps = () => (propSpots ??= placeStreetProps(
+    map.roads,
+    // (Off the walks and driveways too, and clear of the trees, bushes and poles.)
+    (x, z) => !driveRoads.onRoad(x, z) && roomForFlowers(x, z) && !paved.covers(x, z) && !drive.furniture?.push(x, z, 0.2) && !(drive.busRoute && onBusRoute(drive.busRoute, x, z)),
+    (x, z, nx, nz) => [6, 10, 15, 20].some((d) => driveBuildings.tallestAt(x + nx * d, z + nz * d) > 0),
+  ));
+  // The map shows the same fences, mailboxes and bins, when everything they have to stand clear of is in place.
+  let frontYards: YardThings[] = [];
+  const furnishFrontYards = () => {
+    frontYards = buildFrontYards(streetProps(), groundAt);
+    for (const { mesh, spots, far } of frontYards) {
+      mesh.castShadow = mesh.receiveShadow = QUALITY.sunShadows;
+      townTiles.add(mesh, spots, far, QUALITY.smallThings);
+    }
+  };
   const sceneryForDriving = () => {
-    scenery ??= new Scenery(forest, placeStreetProps(
-      map.roads,
-      (x, z) => !driveRoads.onRoad(x, z) && driveBuildings.tallestAt(x, z) === 0 && !(drive.busRoute && onBusRoute(drive.busRoute, x, z)),
-      (x, z, nx, nz) => [6, 10, 15, 20].some((d) => driveBuildings.tallestAt(x + nx * d, z + nz * d) > 0),
-    ).concat(binSpots.map(({ x, z, heading }) => ({ kind: 'litterBin' as const, x, z, heading, shade: 0 }))), (x, z) => terrain.heightAt(x, z));
+    scenery ??= new Scenery(forest, streetProps().concat(binSpots.map(({ x, z, heading }) => ({ kind: 'litterBin' as const, x, z, heading, shade: 0 }))), (x, z) => terrain.heightAt(x, z));
     return scenery;
   };
   // The made-up traffic and the buses are things to bump into too.
@@ -1054,8 +1067,9 @@ async function start(): Promise<void> {
     places.mesh.visible = shown;
     planLayer.group.visible = shown;
     buses.showMapMarks(shown);
-    // Drive mode draws the litter bins itself, so they can be knocked over.
+    // Drive mode draws the litter bins and the yards' fences, mailboxes and bins itself, so they can be knocked over.
     litterBins.visible = shown;
+    townTiles.show(frontYards.map(({ mesh }) => mesh), shown);
   };
   const startDriving = () => goIn('Starting the car…', () => {
     showMapMarks(false);
@@ -1372,6 +1386,7 @@ async function start(): Promise<void> {
   // The flower beds are planned once everything on the ground is in place and marked, and no grass grows before then either.
   while (!paved.work(AT_ONCE)) await nextFrame();
   while (!flowers.planned) { flowers.plan(AT_ONCE, roomForFlowers, paved, garages); await nextFrame(); }
+  furnishFrontYards();
   lampLight.shineOn(scene);
 
   // From here on the town is drawn every frame, except while something is being got ready behind the

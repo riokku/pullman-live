@@ -104,18 +104,22 @@ export interface FenceSpot { x: number; z: number; heading: number }
 export const PANEL_LENGTH = 2.4;
 /** Fences stand this far out from the edge of the road (a pavement's width). */
 const FENCE_SETBACK = 2.4;
+/** ...or this much further back, where there's a sidewalk or a parking strip in the way. */
+const STEPS_BACK = [0, 0.7, 1.4, 2.1];
 /** Streets are split into stretches about a garden long... */
 const STRETCH = 26;
 /** ...this share of which have a fence... */
 const FENCED_SHARE = 0.4;
+/** ...at least this many panels long... */
+const SHORTEST_RUN = 3;
 /** ...with a gap this long at each end, for driveways and paths. */
 const GAP = 3;
 
 /**
- * OpenStreetMap doesn't list Pullman's garden fences, so drive mode puts
+ * OpenStreetMap doesn't list Pullman's garden fences, so we put
  * picket fences along some house fronts on residential streets: in front of
  * a house, off the road and out of buildings, with gaps for driveways.
- * The same seed gives the same fences on every visit.
+ * The same seed gives the same fences on every visit. The map shows them too (`frontYards.ts`).
  *
  * @param fits whether a fence can stand at a spot (not on a road or in a building)
  * @param homeBehind whether there's a house a little way back from a spot, in direction (nx, nz)
@@ -131,6 +135,7 @@ export function placeFences(
     if (road.k !== 'minor') return;
     const p = road.p;
     const offset = road.w / 2 + FENCE_SETBACK;
+    const lines = new Map<string, number>();
     for (const side of [-1, 1]) {
       let travelled = 0;
       for (let i = 2; i < p.length; i += 2) {
@@ -147,9 +152,18 @@ export function placeFences(
           if (into < GAP || into > STRETCH - GAP) continue;
           const stretch = Math.floor(along / STRETCH);
           if (seededRandom(hashString(`${seed}:${r}:${side}:${stretch}`))() > FENCED_SHARE) continue;
-          const x = ax + fx * t + nx * offset, z = az + fz * t + nz * offset;
           const half = PANEL_LENGTH / 2;
-          if (!fits(x, z) || !fits(x - fx * half, z - fz * half) || !fits(x + fx * half, z + fz * half)) continue;
+          const panelFits = (back: number) => {
+            const x = ax + fx * t + nx * (offset + back), z = az + fz * t + nz * (offset + back);
+            return fits(x, z) && fits(x - fx * half, z - fz * half) && fits(x + fx * half, z + fz * half);
+          };
+          // One garden's fence stands in one line: as far back as its first panel with room has to.
+          const garden = `${side}:${stretch}:${i}`;
+          const back = lines.get(garden) ?? STEPS_BACK.find((b) => panelFits(b));
+          if (back === undefined) continue;
+          lines.set(garden, back);
+          if (!panelFits(back)) continue;
+          const x = ax + fx * t + nx * (offset + back), z = az + fz * t + nz * (offset + back);
           if (!homeBehind(x, z, nx, nz)) continue;
           fences.push({ x, z, heading: Math.atan2(fx, fz) });
         }
@@ -157,7 +171,21 @@ export function placeFences(
       }
     }
   });
-  return fences;
+  return longRuns(fences);
+}
+
+/** Only the fences at least `SHORTEST_RUN` panels long: one or two on their own look left behind. */
+function longRuns(fences: readonly FenceSpot[]): FenceSpot[] {
+  const kept: FenceSpot[] = [];
+  let run: FenceSpot[] = [];
+  const finish = () => { if (run.length >= SHORTEST_RUN) kept.push(...run); run = []; };
+  for (const f of fences) {
+    const last = run[run.length - 1];
+    if (last && Math.hypot(f.x - last.x, f.z - last.z) > PANEL_LENGTH * 1.3) finish();
+    run.push(f);
+  }
+  finish();
+  return kept;
 }
 
 /** The small things along streets that go flying when hit: `litterBin` is one of downtown's tall black litter bins. */
@@ -214,7 +242,7 @@ const CONE_STRETCH = 40;
 const CONES_SHARE = 0.12;
 
 /**
- * Everything drive mode puts along the streets to knock over: garden fences
+ * Everything we put along the streets, which drive mode can knock over: garden fences
  * (see `placeFences`), a mailbox by some driveways and bins out on collection
  * day in front of homes on residential streets, a street sign near each
  * junction of named streets, and a few rows of traffic cones along service
@@ -233,8 +261,9 @@ export function placeStreetProps(
     const at = pointAlong(road.p, along);
     if (!at) return false;
     const nx = at.fz * side, nz = -at.fx * side;
-    const x = at.x + nx * (road.w / 2 + out), z = at.z + nz * (road.w / 2 + out);
-    if (!fits(x, z)) return false;
+    const back = STEPS_BACK.find((b) => fits(at.x + nx * (road.w / 2 + out + b), at.z + nz * (road.w / 2 + out + b)));
+    if (back === undefined) return false;
+    const x = at.x + nx * (road.w / 2 + out + back), z = at.z + nz * (road.w / 2 + out + back);
     props.push({ kind, x, z, heading: facingRoad ? Math.atan2(-nx, -nz) : Math.atan2(at.fx, at.fz), shade });
     return true;
   };
