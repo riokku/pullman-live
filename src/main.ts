@@ -109,6 +109,7 @@ import { Birds, DETAIL_TIME } from './details';
 import { buildWaterways } from './water';
 import { setMirroredBank } from './waterPaint';
 import { clearOfCircles, HouseFlowers } from './houseFlowers';
+import { Harvest, harvestFields } from './harvest';
 import { HouseTrimLayer } from './houseTrim';
 import { buildRailings } from './railings';
 import { blockMeshes } from './buildingBlocks';
@@ -1023,7 +1024,8 @@ async function start(): Promise<void> {
     ).concat(binSpots.map(({ x, z, heading }) => ({ kind: 'litterBin' as const, x, z, heading, shade: 0 }))), (x, z) => terrain.heightAt(x, z));
     return scenery;
   };
-  // The made-up traffic and the buses are things to bump into too.
+  let harvesting: Harvest | null = null;
+  // The made-up traffic, the buses and the combines are things to bump into too.
   const busFacing = new THREE.Vector3();
   drive.traffic = (x, z, within) => {
     const near: VehicleCircle[] = [];
@@ -1041,6 +1043,9 @@ async function start(): Promise<void> {
       if (Math.hypot(mx - x, mz - z) > within) continue;
       bus.getWorldDirection(busFacing);
       for (const c of vehicleCircles(mx, mz, Math.atan2(busFacing.x, busFacing.z), 11, 2.6)) near.push({ ...c, mx, mz });
+    }
+    for (const { x: mx, z: mz, heading } of harvesting?.spots ?? []) {
+      if (Math.hypot(mx - x, mz - z) < within) for (const c of vehicleCircles(mx, mz, heading, 8, 3)) near.push({ ...c, mx, mz });
     }
     return near;
   };
@@ -1070,7 +1075,7 @@ async function start(): Promise<void> {
   let fight: FightMode | null = null;
   /** Whether all of the town is there: on a very poor connection you're let in before the last of it is. */
   let allHere = false;
-  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, grass.mesh, streetNames];
+  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, grass.mesh, harvesting?.group, streetNames];
   const setFightScene = (on: boolean) => {
     for (const layer of hiddenForFight()) if (layer) layer.visible = !on;
     showMapMarks(!on);
@@ -1296,6 +1301,7 @@ async function start(): Promise<void> {
     if (!fight?.active) grass.update(camera.position);
     houseTrim.update(camera.position);
     flowers.update();
+    harvesting?.update(dt, camera.position);
     places.update(camera);
     planLayer.update(camera);
     locator.update(camera);
@@ -1372,6 +1378,13 @@ async function start(): Promise<void> {
   // The flower beds are planned once everything on the ground is in place and marked, and no grass grows before then either.
   while (!paved.work(AT_ONCE)) await nextFrame();
   while (!flowers.planned) { flowers.plan(AT_ONCE, roomForFlowers, paved, garages); await nextFrame(); }
+  // Combines in the wheat in summer, and bales in fall, clear of the trees, streets and buildings.
+  const harvest = new Harvest(harvestFields(map), terrain, (x, z) => roomForFlowers(x, z) && !paved.covers(x, z), QUALITY.sunShadows);
+  seasons.watch((season, snow) => harvest.setSeason(season, snow));
+  scene.add(harvest.group);
+  townTiles.add(harvest.bales.mesh, harvest.bales.spots);
+  harvesting = harvest;
+  if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { harvest });
   lampLight.shineOn(scene);
 
   // From here on the town is drawn every frame, except while something is being got ready behind the
