@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { dressed, peopleFinish, townspeople, type Person } from '../peopleKit';
+import { dressed, outdoors, peopleFinish, type Person } from '../peopleKit';
 import { RibbonBuilder } from '../ribbons';
 import type { Terrain } from '../terrain';
 import type { BusRoute, RunStop } from './busRun';
@@ -45,7 +45,7 @@ export class BusStopMarks {
   show(stop: PullUp | null, waiting: number): void {
     this.beam.visible = !!stop;
     // (Plain figures, until the townspeople have downloaded.)
-    const looks = townspeople();
+    const looks = outdoors();
     if (this.brought !== looks[0]) { this.brought = looks[0]; this.people.forEach((someone, i) => { someone.geometry = dressed(looks[i % looks.length]); }); }
     this.people.forEach((person, i) => { person.visible = !!stop && i < waiting; });
     if (!stop) return;
