@@ -21,7 +21,7 @@ An unofficial live 3D map of Pullman, Washington: real hills, streets and buildi
 | Devices | Phones from day one (touch: drag, pinch, rotate) and computers |
 | Stores | Card with name, type, hours, address, phone, plus a link that opens the store on Google Maps. No Google APIs or embedded Google content (cost, and Google's terms bar their data on non-Google maps) |
 | Purpose | Free now; room to earn later (e.g. featured local shops) |
-| Branding | Its own name, clearly unofficial; no City of Pullman, Pullman Transit or WSU logos. Exceptions Chris chose: WSU's Cougar head on the WSU buildings that really have it, and on game day fans' gear (decision 0289) |
+| Branding | Its own name, clearly unofficial; no City of Pullman, Pullman Transit or WSU logos. Exceptions Chris chose: WSU's Cougar head on the WSU buildings that really have it, and on game day gear: the fans', the team's and the band's (decision 0289) |
 | Landmarks | Generated from map data first; hand-modelled in Blender later, one family at a time |
 | Cars | Only buses are live. Any other traffic is decoration (simulated), added later |
 

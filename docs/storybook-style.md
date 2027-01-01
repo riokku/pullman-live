@@ -75,7 +75,7 @@ Chris's rule for version 2 was "no overlapping shapes". Every model is checked f
 | Accents | One bold accent per building (a door, an awning, a sign) |
 
 - Keep a chain's real brand colours, as before. They should look painted, not printed.
-- Real sign words stay legible. Don't copy logos. Game day fans' gear (decision 0289), Martin Stadium and Beasley Coliseum are the exceptions, for now: Martin Stadium's field and boards and Beasley's roof carry WSU's own Cougar head and colours from brand.wsu.edu (see `docs/decisions/0081-martin-stadium-remade.md` and `docs/decisions/0082-beasley-coliseum-remade.md`).
+- Real sign words stay legible. Don't copy logos. Game day gear (decision 0289), Martin Stadium and Beasley Coliseum are the exceptions, for now: Martin Stadium's field and boards and Beasley's roof carry WSU's own Cougar head and colours from brand.wsu.edu (see `docs/decisions/0081-martin-stadium-remade.md` and `docs/decisions/0082-beasley-coliseum-remade.md`).
 
 ## Movement
 
