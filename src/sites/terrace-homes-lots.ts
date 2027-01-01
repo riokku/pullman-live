@@ -3,6 +3,8 @@ import type { SiteFix } from '../siteFixes';
 /** The three long lots beside the rows of homes at x 970 to 1150, z 760 to 960: small curbed beds between the spaces. */
 export const site: SiteFix = {
   name: 'Terrace homes lots',
+  // The row of spruces along Forest Way, behind Yakama Village J to L: the university's photo of L shows them.
+  spruces: [[1038, 890], [1041, 897], [1042, 900], [1046, 904], [1048, 906], [1050, 909], [1050, 913], [1052, 917], [1060, 918], [1061, 920], [1065, 923], [1070, 923], [1074, 924], [1079, 926], [1086, 928], [1089, 927], [1096, 927]],
   islands: [
     // The north lot, east side.
     { p: [955.9, 773.5, 956.3, 772.4, 957.6, 771.7, 959, 772.1, 959.6, 774.1, 957.6, 774.8, 956.3, 774.4], top: 'bark' },
