@@ -395,7 +395,7 @@ export class DriveSound {
    * a clatter for a fence; a clang for a mailbox or street sign; a hollow
    * thunk for a wheelie bin; a light plastic pop for a cone.
    */
-  smash(kind: 'tree' | 'snowman' | PropKind): void {
+  smash(kind: 'tree' | 'snowman' | 'leaves' | PropKind): void {
     const ctx = this.ctx;
     if (!ctx) return;
     const t = ctx.currentTime;
@@ -405,6 +405,7 @@ export class DriveSound {
     else if (kind === 'bin') this.thunk(ctx, t);
     else if (kind === 'cone') this.pop(ctx, t);
     else if (kind === 'snowman') this.poof(ctx, t);
+    else if (kind === 'leaves') this.rustle(ctx, t);
     else this.crunch(ctx, t, kind === 'tree');
   }
 
@@ -500,6 +501,12 @@ export class DriveSound {
     this.envelope(body, t, 0.2, 0.3);
     this.noiseBurst(ctx, t, 'lowpass', 900, 0.3, 0.35);
     this.noiseBurst(ctx, t + 0.03, 'highpass', 3000, 0.25, 0.06);
+  }
+
+  /** Dry leaves: a soft swish and a crackle. */
+  private rustle(ctx: AudioContext, t: number): void {
+    this.noiseBurst(ctx, t, 'bandpass', 2600, 0.45, 0.28);
+    for (let i = 0; i < 4; i++) this.noiseBurst(ctx, t + 0.04 + i * 0.07, 'highpass', 4200, 0.05, 0.09);
   }
 
   /** Light plastic: a quick pop. */

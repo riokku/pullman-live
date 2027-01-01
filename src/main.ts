@@ -102,6 +102,7 @@ import { GrassTufts } from './grassTufts';
 import { wildGround } from './wildGround';
 import { NO_SHAPE, WildFlowers, wildFlowerSpots } from './wildFlowers';
 import { StrawClumps, strawClumpSpots } from './strawClumps';
+import { FallenLeaves, leafPiles } from './fallenLeaves';
 import { PavedGround } from './pavedGround';
 import { hollowness, paintHills } from './paintedHills';
 import { SunShadows } from './sunShadows';
@@ -1536,6 +1537,15 @@ async function start(): Promise<void> {
   await patience(arriving);
   // The flower beds are planned once everything on the ground is in place and marked, and no grass grows before then either.
   while (!paved.work(AT_ONCE)) await nextFrame();
+  // Fall's leaves, under the trees and raked to the street's edge, clear of the parked cars, driveways and corners.
+  const shedding = forest.kinds.filter((k) => k.leafy).flatMap((k) => k.spots);
+  const offCrossings = clearOfCircles((map.crossings ?? []).map(({ x, z }) => ({ x, z, r: 6 })), () => true);
+  const leaves = new FallenLeaves(shedding, leafPiles(map.roads, shedding, (x, z) => !corners.at(x, z) && offCrossings(x, z) && !drive.furniture?.push(x, z, 1.4) && !(drive.busRoute && onBusRoute(drive.busRoute, x, z))), groundAt, QUALITY.sunShadows ? 110 : 45, QUALITY.sunShadows);
+  seasons.watch((season, snow) => leaves.setSeason(season, snow));
+  townTiles.add(leaves.scatter, leaves.under, () => leaves.none, QUALITY.smallThings);
+  townTiles.add(leaves.heaps, leaves.piles, () => leaves.none, QUALITY.smallThings);
+  drive.leafHeaps = leaves;
+  if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { leaves });
   while (!flowers.planned) { flowers.plan(AT_ONCE, roomForFlowers, paved, garages); await nextFrame(); }
   furnishFrontYards();
   // (After everything else, so the decorations keep clear of whatever's in the yards already.)

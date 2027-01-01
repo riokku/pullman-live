@@ -140,6 +140,7 @@ as an app that opens without a connection.
   Past the map's edge the countryside rolls away in soft wheat hills, made up from a seeded pattern because the lidar survey stops at the edge; they grow out of the edge's own ground, the roads that run out there follow them, and far away they sink under the haze (see `docs/decisions/0071-rolling-countryside.md`).
   The river, creeks and ponds are painted with brush strokes along the flow and dabs of sky, and the willow brush on their banks grows in rounded clumps, lit on top and cool underneath (see `docs/decisions/0016-painted-water-and-bank-brush.md`).
   Many front yards have a picket fence, a mailbox or bins out for collection: the same ones you can knock over when driving (made up; `src/frontYards.ts`, decision 0295).
+  In fall, leaves lie under every leafy tree in the tree's own colour, and heaps of them along the quieter streets burst when you drive through (the heaps are made up; `src/fallenLeaves.ts`, decision 0324).
   In the yards: gnomes, flamingos, bikes, barbecues, trampolines and vegetable beds, with pumpkins and leaf piles in fall and snowmen when it snows (made up; `src/yardOrnaments.ts`, decision 0296).
   Overhead wires run along the older streets from pole to pole and into the houses, with transformers on some poles and starlings on a few wires (which side they run down is a guess; `src/powerLines.ts`, decision 0294).
   The streets have manhole covers, storm drains and mended patches (made up; `src/streetIronwork.ts`, decision 0298).
@@ -484,6 +485,7 @@ src/            The map (runs in the browser)
   stillThings.ts  Draws small things that never move (bike racks, hydrants, garage doors, wires) only where they can be seen (see docs/decisions/0305-small-things-in-blocks.md)
   bushes.ts       Bushes and hedges from the lidar survey, coloured by the seasons
   trees.ts        Trees (treeKinds.ts picks each one's kind, treeModels.ts loads the models, treeDetail.ts draws the full shapes near the camera, treeSway.ts sways them in the wind, bareTrees.ts and bareBranches.ts strip the leafy ones in winter)
+  fallenLeaves.ts  Fall's leaves under the trees, and the heaps along the streets
   leafyCrowns.ts  The painted leaves, needles and spruce boughs on the trees near the camera (see docs/decisions/0173-leafy-trees.md)
   streetJoins.ts Turns the ends of two stretches of street to meet round a bend
   streetTrees.ts  Main Street's young street trees and their grates, placed by hand
