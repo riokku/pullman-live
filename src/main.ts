@@ -154,6 +154,7 @@ import { fourthEvening, LAWN } from './fourth';
 import { FourthOfJuly } from './fourthPicture';
 import { BANDSTAND, festivalAfternoon, VAT } from './lentilFest';
 import { LentilFest } from './lentilFestPicture';
+import { WhatsOn } from './whatsOnCard';
 import { blocks, halloweenEvening, TREATS } from './halloween';
 import { Halloween } from './halloweenPicture';
 import { MARKET } from './market';
@@ -1051,6 +1052,8 @@ async function start(): Promise<void> {
     timeControl.stage(halloween.on.night ? { time: halloweenEvening(new Date()), season: 'fall', weather: 'clear' } : null);
     if (halloween.on.night) hud.onFlyTo?.(TREATS.x, TREATS.z, 75);
   });
+
+  new WhatsOn((root) => hud.showPanel(root, () => {}), () => { if (matchMedia('(max-width: 640px)').matches) hud.close(); });
 
   // Keyboard: move the map with keys, plus a list of every stop's arrivals for screen readers.
   const openArrivals = () => hud.openArrivalsList();

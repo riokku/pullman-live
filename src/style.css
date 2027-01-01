@@ -526,6 +526,12 @@ body:has(#card[hidden]) .top-actions { right: 12px; }
 }
 .save-stop:hover { filter: brightness(0.97); }
 .stop-list .saved-star, .route-stops .saved-star { color: #c47a08; margin-right: 5px; text-decoration: none; display: inline-block; }
+.whats-on ul { list-style: none; margin: 12px 0 0; padding: 0; }
+.whats-on li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.whats-on li p { margin: 0; font-weight: 700; }
+.whats-on li p.note { font-weight: 500; }
+.whats-on li button { grid-column: 2; grid-row: 1 / span 2; }
+.whats-on strong { font-size: 12.5px; color: #a8431f; margin-left: 4px; }
 #my-stops-button[hidden] { display: none; }
 .key-list { grid-template-columns: auto 1fr; }
 .key-list dt { font-weight: 600; color: var(--ink); }

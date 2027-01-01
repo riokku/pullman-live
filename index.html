@@ -61,16 +61,23 @@
         <button class="action-pill" id="plan-button" type="button" title="Plan a trip by bus (P)">Plan a trip</button>
         <button class="action-pill secondary" id="near-button" type="button" title="The bus stops closest to you (N)">Near me</button>
         <button class="alerts-pill" id="alerts-pill" type="button" hidden></button>
+        <button class="action-pill plain" id="whats-on-button" type="button" aria-pressed="false" title="The town's events through the year, and a look at any of them now">🎉 What’s on</button>
         <button class="action-pill plain" id="my-stops-button" type="button" title="Your saved stops and their next buses (M)" hidden>★ My stops</button>
         <button class="action-pill plain" id="list-button" type="button" title="Every stop and its next buses, as a list (L)">Arrivals list</button>
         <button class="action-pill plain" id="tour-button" type="button">Take a tour</button>
+      </div>
+    </div>
+    <section class="whats-on" id="whats-on" hidden>
+      <h2>What’s on in Pullman</h2>
+      <p>Each of these happens by itself on the day. Or press one to see it now.</p>
+      <ul>
         <button class="action-pill plain" id="game-day-button" type="button" aria-pressed="false">🏈 Game day</button>
         <button class="action-pill plain" id="market-button" type="button" aria-pressed="false" title="Set up the farmers’ market at the visitor center, whatever the day">🌾 Market</button>
         <button class="action-pill plain" id="fourth-button" type="button" aria-pressed="false" title="Fireworks and a picnic at Sunnyside Park, whatever the date">🎉 July 4th</button>
         <button class="action-pill plain" id="lentil-button" type="button" aria-pressed="false" title="The National Lentil Festival at Reaney Park, whatever the date">🟡 Lentil Fest</button>
         <button class="action-pill plain" id="halloween-button" type="button" aria-pressed="false" title="Pumpkins all over town and trick-or-treaters on Military Hill, whatever the date">☾ Halloween</button>
-      </div>
-    </div>
+      </ul>
+    </section>
     <button class="follow-pill" id="follow-pill" type="button" hidden></button>
 
     <nav class="routes" id="routes" aria-label="Bus routes"></nav>

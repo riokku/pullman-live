@@ -72,7 +72,8 @@ as an app that opens without a connection.
   Press **🚌 Drive a bus** to drive the Campus Route: follow the red line, stop in the yellow light at each real stop to let people on and off, and keep to the timetable. Each stop is worth up to 10 points, for being on time and for a smooth ride (brake early, corner gently). See `docs/decisions/0204-drive-a-bus.md`.
   When the clock runs out, press Drive again; your best round is remembered on that device.
   It has sound, made in the browser; mute it with the speaker button or M. It's the groundwork for a driving game (see `docs/decisions/0003-driving-game-groundwork.md`).
-- **Game day:** on the day of a real Cougars home football game (or when you press **🏈 Game day** on the map), about 9,000 fans in crimson and gray fill Martin Stadium and do the wave, flags fly along its rim, and tailgates set up in the parking lots around it. `?gameday=on` or `?gameday=off` on the address previews it, in the driving game too. Each season's dates are added by hand to `HOME_GAMES` in `src/gameDay.ts` (see `docs/decisions/0286-game-day.md`)
+- **What's on:** the **🎉 What's on** button lists the town's events, when each happens and how soon the next one is, with a button to see any of them now (see `docs/decisions/0318-whats-on.md`).
+- **Game day:** on the day of a real Cougars home football game (or when you press **🏈 Game day** under **🎉 What's on**), about 9,000 fans in crimson and gray fill Martin Stadium and do the wave, flags fly along its rim, and tailgates set up in the parking lots around it. `?gameday=on` or `?gameday=off` on the address previews it, in the driving game too. Each season's dates are added by hand to `HOME_GAMES` in `src/gameDay.ts` (see `docs/decisions/0286-game-day.md`)
   - **Tailgates:** each has its own scene under the canopy: someone cooking at the grill, friends in camp chairs, or a dance by the speaker. People in Cougar and COUGS shirts and striped scarves sip drinks, eat hot dogs and wave foam fingers, and pairs play catch and cornhole in the open lanes (`src/tailgateLife.ts`, `src/tailgatePicture.ts`, decision 0287)
   - **Friends together:** pairs clink cups, high-five and take selfies, and every so often one tailgate throws up its fists for GO! and the next answers for COUGS! (decision 0291)
   - **The real logo:** WSU's Cougar head is on the fans' shirts, flags, canopies, cups, camp chairs, cool boxes, foam fingers and cornhole boards, and on the team's helmets and the band's uniforms. Plenty of fans wear numbered team jerseys (`src/cougarHead.ts`, decision 0289)
@@ -549,6 +550,7 @@ src/            The map (runs in the browser)
   fourth.ts       The Fourth of July at Sunnyside Park: when it's on and who's where; drawn by fourthPicture.ts
   lentilFest.ts, lentilFestPicture.ts  The Lentil Festival and the concerts at Reaney Park
   halloween.ts, halloweenPicture.ts  Halloween's pumpkins, yard decorations and trick-or-treaters
+  whatsOn.ts, whatsOnCard.ts  The list of events and when each is next on, behind the What's on button
   fireworks.ts    Fireworks: which shells are up when, and every spark of them
   crowd.ts        Townspeople at an event: standing, sitting, dancing and strolling
   invasion/       Food fight (#invasion): rules, places, characters, moves, effects, sound
