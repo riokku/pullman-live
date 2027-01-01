@@ -1,4 +1,4 @@
-# 0310: The apartments north of campus, matched to photos
+# 0340: The apartments north of campus, matched to photos
 
 **Context.** Between Valley Road, Stadium Way and Brandi Way stand four student apartment complexes, all run by one local company. On the map they were plain blocks named "Building A", "K" and so on, and several share a name.
 

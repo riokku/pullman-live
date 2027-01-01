@@ -411,6 +411,7 @@ export const LANDMARKS: Landmark[] = [
   { note: 'Pullman Regional Hospital, with the medical offices beside it', model: 'models/landmarks/pullman_regional_hospital.glb', x: 565.58, z: 2041.84, rotationDegrees: 0 },
   { note: 'Hampton Inn by Hilton Pullman', model: 'models/landmarks/hampton_inn_pullman.glb', x: 792.37, z: 1662.4, rotationDegrees: 0 },
   { name: 'KQQQ Radio Station', model: 'models/landmarks/kqqq_radio.glb', x: -2130.5, z: 505.05, rotationDegrees: 0 },
+  { name: 'Building B', model: 'models/landmarks/emerald_downs_b.glb', x: 830.03, z: -919.32, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */
