@@ -1,5 +1,5 @@
 # Builds the eleven terrace rows of Yakama Village, WSU's family housing off Forest Way, for Pullman Live (decision
-# 0344): A to H and J to L.
+# 0344): A to H and J to L, and the low wing at E's end (X), a building of its own on the map.
 #
 # From the 2024 lidar survey's own points: each section's gabled roof (12.4 metres across, one metre down in three), the
 # small steep gables 8.5 metres apart along the front and where each one stands, the closets and decks behind, E's and
@@ -9,7 +9,7 @@
 # Estimates: the backs' doors and windows, the end walls, and the flats at the ends of G, H and K, which have no small
 # gables and no photo; L's first small gable stands where the map's walk meets the row.
 #
-# usage: python -I yakama_village.py <ground.json> <out.blend> <out.glb> <A|B|C|D|E|F|G|H|J|K|L>
+# usage: python -I yakama_village.py <ground.json> <out.blend> <out.glb> <A|B|C|D|E|F|G|H|J|K|L|X>
 #   ground.json from node tools/landmark-footprint.mjs "Yakama Village - L" --grid 2 --margin 14 --around --json
 # then: npx @gltf-transform/cli meshopt <out.glb> public/models/landmarks/yakama_village_l.glb
 import os, sys
@@ -18,15 +18,15 @@ from village_kit import *
 
 WHICH = ARGS[3]
 MATS = {
-    'boards': ('siding', rgb(236, 224, 204)),
+    'boards': ('siding', rgb(252, 248, 238)),
     'white': ('trim', rgb(252, 249, 242)),
     'foot': ('stone', rgb(196, 188, 174)),
-    'roof': ('shingle', rgb(158, 138, 122)),
+    'roof': ('shingle', rgb(128, 112, 104)),
     'fascia': ('trim', rgb(214, 206, 192)),
     'fascia2': ('trim', rgb(250, 246, 236)),
     'under': ('trim', rgb(176, 166, 150)),
-    'door': ('trim', rgb(140, 44, 46)),
-    'plate': ('trim', rgb(112, 44, 48)),
+    'door': ('trim', rgb(112, 46, 48)),
+    'plate': ('trim', rgb(92, 40, 44)),
     'rail': ('iron', rgb(128, 66, 54)),
     'deck': ('wood', rgb(176, 156, 130)),
     'pipe': ('trim', rgb(244, 240, 230)),
@@ -43,7 +43,8 @@ ROWS = {
     'B': ((1010.88, 756.1, 54.69), (1023.5, 762.1, NE), [(-0.45, 25.6, -4.5, 64.64, [4.05, 12.65, 21.15])]),
     'C': ((1020.58, 787.13, 53.20), (1033.2, 793.1, NE), [(-0.75, 25.3, -3.75, 63.27, [3.75, 12.3, 20.85])]),
     'D': ((952.01, 715.11, 51.19), (937.8, 704.4, SW), [(0.5, 35.1, -6.2, 59.41, [5.2, 13.6, 22.1, 30.6])]),
-    'E': ((964.51, 749.28, 50.00), (952.9, 740.9, 48.2), [(0.2, 26.3, -5.65, 58.2, [4.85, 13.2, 21.75]), (26.3, 34.45, -3.7, 54.43, 'low')]),
+    'E': ((964.51, 749.28, 50.00), (952.9, 740.9, 48.2), [(0.2, 26.3, -5.65, 58.2, [4.85, 13.2, 21.75])]),
+    'X': ((974.45, 760.1, 50.00), (952.9, 740.9, 48.2), [(26.3, 34.45, -3.7, 54.43, 'low')]),
     'F': ((980.59, 786.33, 49.35), (970.2, 779.2, 49), [(0, 26, -5.65, 57.58, [4.5, 13.0, 21.5])]),
     'G': ((994.37, 821.63, 48.82), (981.3, 805.4, 66), [(0.5, 26.1, -5.95, 56.93, [5.1, 13.6, 22.2]), (26.1, 35.4, -9.6, 56.59, 'flats')]),
     'H': ((1012.89, 855.93, 48.78), (1000.8, 841.4, 67.3), [(0.3, 9.8, -6.25, 56.57, 'flats'), (9.8, 26.7, -4.8, 56.87, [14.3, 22.8]), (26.7, 36.0, -6.8, 56.87, 'flats')]),
@@ -110,7 +111,7 @@ def small_gable(c, vr, hr, half, z0, out, lettered=False, k=K, eave=EAVE, drop=0
         pts = [at3(*p) for p in ring]
         poly(pts if s < 0 else pts[::-1], 'roof')
         low = [at3(s * w, vf, top - w - 0.2), at3(s * w, v1, top - w - 0.2), at3(0, v1, top - 0.2), at3(0, vf, top - 0.2)]
-        poly(low if s < 0 else low[::-1], 'under')
+        poly(low[::-1] if s < 0 else low, 'under')
         rake = [at3(s * w, v1, top - w - 0.2), at3(0, v1, top - 0.2), at3(0, v1, top), at3(s * w, v1, top - w)]
         poly(rake if s < 0 else rake[::-1], 'fascia2')
         side = [at3(s * w, vr + eave, top - w - 0.2), at3(s * w, v1, top - w - 0.2), at3(s * w, v1, top - w), at3(s * w, vr + eave, top - w)]
@@ -164,11 +165,11 @@ def row(i, u0, u1, vr, hr, gables):
         flats(front, rear, u0, u1, f1, f2, s_, b_)
         return
     for j, g in enumerate(gables):
-        small_gable(g, vr, hr, 1.45, f2 - 0.12, 0.85, lettered=i == len(SECTIONS) // 2 and j == len(gables) // 2)
+        small_gable(g, vr, hr, 1.45, f2 - 0.12, 0.85, lettered=i == len(SECTIONS) // 2 and j == (len(gables) - 1) // 2)
         c = s_(g)
-        for d in (c - 0.52, c + 0.52):
+        for d in (c - 0.6, c + 0.6):
             door(front, d - 0.45, d + 0.45, f1 + 0.03, 2.05, out=0.03)
-        for d in (c - 1.28, c + 1.28):
+        for d in (c - 1.38, c + 1.38):
             face(front, d - 0.12, d + 0.12, f1 + 1.25, f1 + 1.8, 'plate', 0.03)
         box(front, c - 0.16, c + 0.16, 0.25, 0.5, f2 - 0.24, f2 - 0.12, 'light', skip='T')
         stoop(front, c, f1, 1.35)
@@ -266,4 +267,4 @@ if WHICH == 'L':                                     # the store against the wes
     for p, q in (((-3.5, -2.5), (-1.6, -2.5)), ((-3.5, -9.7), (-3.5, -2.5)), ((-1.6, -9.7), (-3.5, -9.7))):
         house_wall(p, q, h)
 
-finish(f'yakama_village_{WHICH.lower()}', MATS, __file__, high=7.0, floor=0.0)
+finish('yakama_village_' + ('e_wing' if WHICH == 'X' else WHICH.lower()), MATS, __file__, high=7.0, floor=0.0)

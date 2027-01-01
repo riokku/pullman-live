@@ -17,9 +17,9 @@ from village_kit import *
 
 WHICH = ARGS[3]
 MATS = {
-    'tan': ('siding', rgb(214, 194, 168)),
-    'olive': ('siding', rgb(198, 192, 162)),
-    'blue': ('siding', rgb(118, 138, 164)),
+    'tan': ('siding', rgb(226, 214, 196)),
+    'olive': ('siding', rgb(206, 202, 178)),
+    'blue': ('siding', rgb(138, 148, 162)),
     'hall': ('trim', rgb(92, 98, 108)),
     'white': ('trim', rgb(250, 247, 240)),
     'foot': ('stone', rgb(192, 186, 174)),
@@ -64,13 +64,23 @@ def small_gable(sd, c, half, z0, rise, back, out, mat='blue', fall=0.22):
         ring = [at3(0, -back, z0 + rise), at3(s * half, 0, z0), at3(s * half, out, z0), at3(0, out, z0 + rise)]
         poly(ring if s < 0 else ring[::-1], 'roof')
         low = [at3(s * half, 0, z0 - fall), at3(s * half, out, z0 - fall), at3(0, out, z0 + rise - fall), at3(0, 0, z0 + rise - fall)]
-        poly(low if s < 0 else low[::-1], 'under')
+        poly(low[::-1] if s < 0 else low, 'under')
         rake = [at3(s * half, out, z0 - fall), at3(0, out, z0 + rise - fall), at3(0, out, z0 + rise), at3(s * half, out, z0)]
         poly(rake if s < 0 else rake[::-1], 'fascia2')
         edge = [at3(s * half, 0, z0 - fall), at3(s * half, out, z0 - fall), at3(s * half, out, z0), at3(s * half, 0, z0)]
         poly(edge if s < 0 else edge[::-1], 'fascia2')
     o = out - 0.3
     poly([(*sd.at(c - half + 0.1, o), z0 - fall), (*sd.at(c + half - 0.1, o), z0 - fall), (*sd.at(c, o), z0 + rise - fall)], mat)
+
+
+def railing(sd, s0, s1, z, out=0.0):
+    """Dark metal railings: a bar at the top and the bottom, and thin uprights between."""
+    for h in (0.12, 0.98):
+        box(sd, s0, s1, out - 0.03, out + 0.03, z + h, z + h + 0.06, 'rail', skip='LR')
+    n = round((s1 - s0) / 0.3)
+    for k in range(n + 1):
+        s = s0 + 0.02 + (s1 - s0 - 0.04) * k / n
+        face(sd, s - 0.02, s + 0.02, z + 0.18, z + 0.98, 'rail', out)
 
 
 def balconies(sd, a, b, floors, top, deep=1.5):
@@ -89,9 +99,7 @@ def balconies(sd, a, b, floors, top, deep=1.5):
         panes(inner, m - 0.72, z + 0.75, 1.1, 1.35)
         door(inner, m + 0.35, m + 1.2, z + 0.02, 2.05, glass=0.25)
         if i:
-            rail(sd, a + 0.08, b - 0.08, z, 1.0, cap='rail', gap=0.5, lift=0.05)
-            for s in (a + 0.1, (a + b) / 2, b - 0.1):
-                box(sd, s - 0.025, s + 0.025, -0.02, 0.03, z, z + 1.0, 'rail', skip='KTB')
+            railing(sd, a + 0.08, b - 0.08, z)
     for s in (a, b):
         corner(sd, s, top)
 
@@ -119,7 +127,7 @@ def stair_bay(sd, c, floors, top, porch, half=2.1, out=0.12):
     for z in floors[1:]:                                 # the landings and the flights between them
         if z > floors[1]:
             box(bay, m - w, m + w, -1.5, -0.3, z - 0.25, z, 'deck', skip='KLR')
-            rail(bay, m - w, m + w, z, 1.0, cap='rail', gap=0.5, lift=0.05)
+            railing(bay, m - w, m + w, z, -0.3)
         t = min(z + STOREY * 0.8, top - 0.4)
         for o, mat in ((-1.9, 'deck'), (-1.85, 'rail')):
             h = 0.3 if mat == 'deck' else 0.06
@@ -243,7 +251,6 @@ def office():
         box(front, s - 0.14, s + 0.14, 2.3, 2.58, g - 0.2, top, 'white', skip='TB')
         box(front, s - 0.24, s + 0.24, 2.2, 2.68, g - 0.2, g + 0.8, 'foot', skip='B')
     door(front, c - 0.95, c + 0.95, z, 2.15, glass=0.25)
-    text(front, c, 2.63, top + 0.75, 'RIVERVIEW', 0.34, 'white')
     for s in (c - 7.6, c - 4.6, c + 4.3):
         panes(front, s, z + 0.85, 1.6, 1.4)
     small_gable(rear, 17 - 5.1, 1.7, top + 0.2, 1.0, 1.9, 1.5)
