@@ -431,6 +431,8 @@ export const LANDMARKS: Landmark[] = [
   { note: 'Coffee House Apartments', model: 'models/landmarks/coffee_house_apartments.glb', x: 693.8, z: 599.29, rotationDegrees: 0 },
   { note: 'The Laurel Apartments', model: 'models/landmarks/laurel_apartments.glb', x: 94.08, z: -1472.5, rotationDegrees: 0 },
   { note: 'Pullman Care', model: 'models/landmarks/pullman_care.glb', x: 311.08, z: -1216.22, rotationDegrees: 0 },
+  { note: 'The Pullman Condominiums on State Street, the uphill buildings', model: 'models/landmarks/pullman_condominiums_west.glb', x: -57.5, z: -947.85, rotationDegrees: 0 },
+  { note: 'The Pullman Condominiums on State Street, by the pool', model: 'models/landmarks/pullman_condominiums_east.glb', x: -22.09, z: -937.95, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */
