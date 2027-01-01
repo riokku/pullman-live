@@ -48,6 +48,19 @@ export function isCropField(area: MapArea): boolean {
   return area.k === 'farm' && !area.f && area.p.length >= 8;
 }
 
+/** The crop fields, each with the number that says how it's painted and when it lies fallow. */
+export function cropFields(map: Pick<MapData, 'areas'>): { area: MapArea; seed: number }[] {
+  const random = seededRandom(70);
+  return map.areas.filter(isCropField).map((area) => ({ area, seed: Math.floor(random() * 1000) }));
+}
+
+/** When a field lies fallow: in every season whose share in `FALLOW` is at least this. The same sum as `wheatHash(vec2(seed, 3.1))` in the shader. */
+export function fallowFrom(seed: number): number {
+  const fract = (n: number) => n - Math.floor(n);
+  const a = fract(seed * 0.1031), b = fract(3.1 * 0.1031), d = a * (b + 33.33) + b * (a + 33.33) + a * (a + 33.33);
+  return fract((a + d + (b + d)) * (a + d));
+}
+
 /** The area inside an outline (square metres). */
 export function ringArea(ring: FlatPoints): number {
   let twice = 0;
@@ -70,9 +83,8 @@ export function steepness(terrain: Pick<Terrain, 'heightAt'>, x: number, z: numb
  */
 export function wheatFieldGeometry(map: Pick<MapData, 'areas'>, terrain: Terrain): THREE.BufferGeometry {
   const positions: number[] = [], info: number[] = [], indices: number[] = [];
-  const random = seededRandom(70);
-  const fields = map.areas.filter(isCropField);
-  const seeds = new Map(fields.map((field) => [field, Math.floor(random() * 1000)]));
+  const numbered = cropFields(map), seeds = new Map(numbered.map(({ area, seed }) => [area, seed]));
+  const fields = numbered.map(({ area }) => area);
   // Biggest first, so where two overlap the smaller one lies on top.
   fields.sort((a, b) => ringArea(b.p) - ringArea(a.p));
   for (const [rank, area] of fields.entries()) {

@@ -30,6 +30,7 @@ import { buildOutdoorStairs } from './outdoorStairs';
 import { buildRailTracks } from './railTracks';
 import { buildSportsFields } from './sportsFields';
 import { paintWheat, setWheatSeason, wheatFieldMesh } from './wheatFields';
+import { Harvest, harvestFields } from './harvest';
 import { lotCurbMeshes } from './lotCurbs';
 import { parkingLotMeshes, type SpaceLine } from './parkingLots';
 import { bridgeSpans, buildBridgeLanterns, buildBridges, withRoadBridges } from './bridges';
@@ -993,6 +994,7 @@ async function start(): Promise<void> {
     ...[...fromSurvey(treeData.trees), ...streetTrees].map(({ x, z }) => ({ x, z, r: 0.6 })),
     ...fromSurvey(bushData.bushes).map((b) => ({ x: b.x, z: b.z, r: b.radius * 0.8 })),
   ], (x, z) => driveBuildings.tallestAt(x, z) === 0 && !onPoolDeck(x, z));
+  let harvesting: Harvest | null = null;
   const drive = new DriveMode(scene, camera, controls, terrain, driveRoads, driveBuildings);
   drive.drawnRoads = roads;
   drive.lightScale = lightScale.value;
@@ -1045,6 +1047,7 @@ async function start(): Promise<void> {
   // The made-up traffic and the buses are things to bump into too.
   const busFacing = new THREE.Vector3();
   drive.traffic = (x, z, within) => {
+    // (The combines too.)
     const near: VehicleCircle[] = [];
     const cars = ambient?.carSpots;
     if (cars) {
@@ -1060,6 +1063,9 @@ async function start(): Promise<void> {
       if (Math.hypot(mx - x, mz - z) > within) continue;
       bus.getWorldDirection(busFacing);
       for (const c of vehicleCircles(mx, mz, Math.atan2(busFacing.x, busFacing.z), 11, 2.6)) near.push({ ...c, mx, mz });
+    }
+    for (const { x: mx, z: mz, heading } of harvesting?.spots ?? []) {
+      if (Math.hypot(mx - x, mz - z) < within) for (const c of vehicleCircles(mx, mz, heading, 8, 3)) near.push({ ...c, mx, mz });
     }
     return near;
   };
@@ -1095,6 +1101,7 @@ async function start(): Promise<void> {
     for (const layer of hiddenForFight()) if (layer) layer.visible = !on;
     showMapMarks(!on);
     litterBins.visible = true;
+    if (harvesting) harvesting.away = on;
     // A golden afternoon at harvest time, whatever it's like outside.
     timeControl.stage(on ? { time: new Date('2026-08-21T22:15:00Z'), season: 'summer', weather: 'clear' } : null);
     sunShadows?.closeUp(on ? 40 : null);
@@ -1311,6 +1318,7 @@ async function start(): Promise<void> {
     }
     forest.detail?.update(camera);
     townTiles.update(camera.position);
+    harvesting?.update(dt, camera.position);
     groundBlocks.update(camera);
     parkedCars?.update(camera.position);
     bushes.foliage.update(camera.position);
@@ -1396,6 +1404,15 @@ async function start(): Promise<void> {
   while (!flowers.planned) { flowers.plan(AT_ONCE, roomForFlowers, paved, garages); await nextFrame(); }
   furnishFrontYards();
   lampLight.shineOn(scene);
+
+  // Combines in the wheat in summer, and bales in fall, clear of the trees, streets and buildings.
+  const harvest = new Harvest(harvestFields(map), terrain, (x, z) => roomForFlowers(x, z) && !paved.covers(x, z), QUALITY.sunShadows);
+  seasons.watch((season, snow) => harvest.setSeason(season, snow));
+  scene.add(harvest.group);
+  townTiles.add(harvest.bales.mesh, harvest.bales.spots);
+  harvesting = harvest;
+  if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { harvest });
+  lampLight.shineOn(harvest.group);
 
   // From here on the town is drawn every frame, except while something is being got ready behind the
   // loading screen. (Nor behind the start screen, which hides it: that keeps the buttons quick.)
