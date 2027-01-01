@@ -97,6 +97,18 @@ const WIND_FULL = 27;
 /** How loud the wind is at its loudest: a soft rush under the engine, not a roar. */
 const WIND_VOLUME = 0.17;
 
+/** How far off a low-flying plane can be heard (m), and how loud it is right overhead. */
+const PLANE_HEARD = 750, PLANE_VOLUME = 0.3;
+
+/**
+ * A crop duster's drone from `away` metres off, coming closer at `closing` m/s (less than 0 going
+ * away): louder the nearer it is, and higher as it comes than as it goes.
+ */
+export function planeNote(away: number, closing: number): { pitch: number; volume: number } {
+  const near = Math.max(0, 1 - away / PLANE_HEARD);
+  return { pitch: 92 * 340 / (340 - Math.max(-60, Math.min(60, closing))), volume: near ** 2.2 };
+}
+
 export class DriveSound {
   muted = readMuted();
   private ctx: AudioContext | null = null;
@@ -118,6 +130,8 @@ export class DriveSound {
   /** Metal grinding while the car scrapes along a wall. */
   private scrapeGain: GainNode | null = null;
   private scrapeSource: AudioBufferSourceNode | null = null;
+  /** The crop duster's drone, made when one first comes within earshot. */
+  private plane: { low: OscillatorNode; high: OscillatorNode; tone: BiquadFilterNode; gain: GainNode } | null = null;
   private voice: EngineVoice = ENGINES.taxi;
   private topSpeed = 24.5;
   private noise: AudioBuffer | null = null;
@@ -230,6 +244,7 @@ export class DriveSound {
     this.scrapeGain?.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
     this.scrapeSource = this.scrapeGain = null;
     this.screechSource?.stop(ctx.currentTime + 0.5);
+    this.hearPlane(null);
     this.engineGain = this.engineLow = this.engineHigh = this.engineTone = null;
     this.engineBuzz = this.chugGain = this.chugDepth = this.chugBeat = this.windGain = this.windSource = null;
     this.screechGain = this.screechTone = this.screechSource = null;
@@ -280,6 +295,40 @@ export class DriveSound {
     this.hiss(0);
     this.screech(0);
     this.scrape(0);
+  }
+
+  /** Every frame: a plane flying near, by `planeNote`, or null for none. */
+  hearPlane(note: { pitch: number; volume: number } | null): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.master) return;
+    const t = ctx.currentTime;
+    if (!note || note.volume < 0.002 || !this.engineGain) {
+      if (!this.plane) return;
+      const { low, high, gain } = this.plane;
+      gain.gain.setTargetAtTime(0, t, 0.1);
+      low.stop(t + 0.6);
+      high.stop(t + 0.6);
+      this.plane = null;
+      return;
+    }
+    if (!this.plane) {
+      // Two rough notes a hair apart, so they beat together as a propeller does.
+      const low = ctx.createOscillator(), high = ctx.createOscillator(), tone = ctx.createBiquadFilter(), gain = ctx.createGain();
+      low.type = high.type = 'sawtooth';
+      tone.type = 'lowpass';
+      gain.gain.value = 0;
+      low.connect(tone);
+      high.connect(tone).connect(gain).connect(this.master);
+      low.start();
+      high.start();
+      this.plane = { low, high, tone, gain };
+    }
+    const { low, high, tone, gain } = this.plane;
+    low.frequency.setTargetAtTime(note.pitch, t, 0.08);
+    high.frequency.setTargetAtTime(note.pitch * 1.06, t, 0.08);
+    // Far off you hear only the low hum.
+    tone.frequency.setTargetAtTime(220 + note.volume * 900, t, 0.1);
+    gain.gain.setTargetAtTime(note.volume * PLANE_VOLUME, t, 0.1);
   }
 
   /** A car door: a soft clunk. */
@@ -395,7 +444,7 @@ export class DriveSound {
    * a clatter for a fence; a clang for a mailbox or street sign; a hollow
    * thunk for a wheelie bin; a light plastic pop for a cone.
    */
-  smash(kind: 'tree' | 'snowman' | PropKind): void {
+  smash(kind: 'tree' | 'snowman' | 'leaves' | PropKind): void {
     const ctx = this.ctx;
     if (!ctx) return;
     const t = ctx.currentTime;
@@ -405,6 +454,7 @@ export class DriveSound {
     else if (kind === 'bin') this.thunk(ctx, t);
     else if (kind === 'cone') this.pop(ctx, t);
     else if (kind === 'snowman') this.poof(ctx, t);
+    else if (kind === 'leaves') this.rustle(ctx, t);
     else this.crunch(ctx, t, kind === 'tree');
   }
 
@@ -502,6 +552,12 @@ export class DriveSound {
     this.noiseBurst(ctx, t + 0.03, 'highpass', 3000, 0.25, 0.06);
   }
 
+  /** Dry leaves: a soft swish and a crackle. */
+  private rustle(ctx: AudioContext, t: number): void {
+    this.noiseBurst(ctx, t, 'bandpass', 2600, 0.45, 0.28);
+    for (let i = 0; i < 4; i++) this.noiseBurst(ctx, t + 0.04 + i * 0.07, 'highpass', 4200, 0.05, 0.09);
+  }
+
   /** Light plastic: a quick pop. */
   private pop(ctx: AudioContext, t: number): void {
     const knock = ctx.createOscillator();
@@ -544,6 +600,12 @@ export class DriveSound {
   /** Two rising notes: someone got in. */
   pickUp(): void {
     this.notes([659, 880], 0.09);
+  }
+
+  /** A quick chirp for a daring move, higher with each in a row. */
+  daring(chain: number): void {
+    const up = 2 ** (Math.min(chain - 1, 7) * 2 / 12);
+    this.notes([784 * up, 1175 * up], 0.06, 0, 0.16, 0.5);
   }
 
   /** A happy run of notes and a "ding": paid. */

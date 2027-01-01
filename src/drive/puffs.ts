@@ -70,6 +70,7 @@ export class Puffs {
       this.mesh.setMatrixAt(i, this.hidden);
       this.mesh.setColorAt(i, this.colour.set('#ffffff'));
     }
+    this.mesh.count = 0;
   }
 
   /** How many puffs are showing. */
@@ -83,6 +84,7 @@ export class Puffs {
     this.puffs[i] = { ...start, age: 0 };
     this.mesh.setColorAt(i, this.colour.set(start.colour));
     this.mesh.instanceColor!.needsUpdate = true;
+    this.drawOnlyPuffs();
   }
 
   /** Moves every puff on by `dt` seconds. */
@@ -106,13 +108,23 @@ export class Puffs {
       this.matrix.makeRotationY(i + p.age).scale(this.stretch.set(size, size * 0.8, size)).setPosition(p.x, p.y, p.z);
       this.mesh.setMatrixAt(i, this.matrix);
     });
-    if (changed) this.mesh.instanceMatrix.needsUpdate = true;
+    if (!changed) return;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.drawOnlyPuffs();
+  }
+
+  /** The graphics card isn't sent the empty places after the last puff: most of the time, that's all of them. */
+  private drawOnlyPuffs(): void {
+    let last = MOST_PUFFS;
+    while (last > 0 && !this.puffs[last - 1]) last--;
+    this.mesh.count = last;
   }
 
   /** Clears every puff away (when driving stops). */
   clear(): void {
     this.puffs.fill(null);
     for (let i = 0; i < MOST_PUFFS; i++) this.mesh.setMatrixAt(i, this.hidden);
+    this.mesh.count = 0;
     this.mesh.instanceMatrix.needsUpdate = true;
   }
 }

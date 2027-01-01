@@ -2,9 +2,8 @@ import * as THREE from 'three';
 import { Part } from './drive/streetKit';
 import { hashString, seededRandom } from './random';
 import type { Season } from './seasons';
-import { inTileOrder } from './townTiles';
+import { NO_SHAPE, inTileOrder } from './townTiles';
 import { WILD_CELL, type WildGround } from './wildGround';
-import { NO_SHAPE } from './wildFlowers';
 
 /**
  * Last summer's bunchgrass, dried to straw and still standing on the open slopes in winter, tall

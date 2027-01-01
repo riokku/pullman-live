@@ -185,13 +185,13 @@ export const BUILDING_FIXES: readonly BuildingFix[] = [
     { at: [-1742.2, 2367, -1715.9, 2344.3, -1693.2, 2370.7, -1719.6, 2393.4], eaves: [4.41, 3.01], ridge: 5.16, ridgeAt: 0.3, roof: ['#99aaa4', '#bbc7c3'], ribbed: true },
     { at: [-1696, 2368.2, -1688.4, 2362, -1682.9, 2368, -1690.5, 2374.2], eaves: [3.71, 3.11], roof: ['#bbc7c3'], ribbed: true },
   ] } },
-  // The two long sheds.
+  // The two long rows of storage units; Chris knows them (decision 0304).
   { was: [-1947.3, 2466.6], p: [-1969.1, 2486.4, -1934.9, 2438.6, -1924.2, 2446.2, -1958.4, 2493.9], h: 3.8, look: { parts: [
-    { at: [-1969.1, 2486.4, -1934.9, 2438.6, -1924.2, 2446.2, -1958.4, 2493.9], eaves: [2.78, 2.78], ridge: 3.83, roof: ['#f1f2ef'], ribbed: true },
+    { at: [-1969.1, 2486.4, -1934.9, 2438.6, -1924.2, 2446.2, -1958.4, 2493.9], eaves: [2.78, 2.78], ridge: 3.83, roof: ['#f1f2ef'], ribbed: true, wall: '#dfdccf', units: [0, 2] },
   ] } },
   { was: [-1928.6, 2464.5], p: [-1950.6, 2487.2, -1916.4, 2439.4, -1908.6, 2444.9, -1942.8, 2492.7], h: 3.4, look: { parts: [
-    { at: [-1946.5, 2481.5, -1916.4, 2439.4, -1908.6, 2444.9, -1938.7, 2487], eaves: [2.1, 2.5], ridge: 3.4, ridgeAt: 0.55, roof: ['#839889', '#c1c2ba'], ribbed: true },
-    { at: [-1950.6, 2487.2, -1946.5, 2481.5, -1938.7, 2487, -1942.8, 2492.7], eaves: [2.1, 2.5], ridge: 3.4, ridgeAt: 0.55, roof: ['#f1f2ef'], ribbed: true },
+    { at: [-1946.5, 2481.5, -1916.4, 2439.4, -1908.6, 2444.9, -1938.7, 2487], eaves: [2.1, 2.5], ridge: 3.4, ridgeAt: 0.55, roof: ['#839889', '#c1c2ba'], ribbed: true, wall: '#dfdccf', units: [0, 2] },
+    { at: [-1950.6, 2487.2, -1946.5, 2481.5, -1938.7, 2487, -1942.8, 2492.7], eaves: [2.1, 2.5], ridge: 3.4, ridgeAt: 0.55, roof: ['#f1f2ef'], ribbed: true, wall: '#dfdccf', units: [0, 2] },
   ] } },
   // Homes in the home park that the map lacks, and one plot that is empty now.
   { p: [-827.2, 1345.5, -817.1, 1352.9, -814.9, 1349.8, -808.4, 1354.5, -813.2, 1361.1, -829.8, 1349.1], k: 'yes', h: 4, look: { roof: '#aeb5b0' } },

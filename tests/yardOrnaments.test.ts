@@ -35,7 +35,8 @@ describe("what's in the yards", () => {
 
   it('uses every kind of thing, and each has a shape that stands on the ground', () => {
     for (const kind of Object.keys(YARD_THINGS) as YardThing[]) {
-      expect(spots.some((s) => s.kind === kind), kind).toBe(true);
+      // (The driveways' things are placed by `drivewayLife.ts`, the apartments' by `apartmentLife.ts`.)
+      expect(spots.some((s) => s.kind === kind), kind).toBe(['front', 'back'].includes(YARD_THINGS[kind].yard));
       const shape = YARD_SHAPES[kind]();
       shape.computeBoundingBox();
       expect(Math.abs(shape.boundingBox!.min.y), kind).toBeLessThan(0.12);
@@ -76,5 +77,14 @@ describe('drawing them', () => {
     expect(standing()).toBe(false);
     ornaments.tidy();
     expect(standing()).toBe(true);
+  });
+
+  it('leaves chalk where it is when a car drives over it', () => {
+    const chalk = new YardOrnaments(() => 5, false), here = new THREE.Vector3(0, 10, 0);
+    chalk.furnish([{ kind: 'chalk', x: 0, z: 0, heading: 0 }, { kind: 'hoop', x: 3, z: 0, heading: 0 }]);
+    const place = (kind: YardThing) => { const m = new THREE.Matrix4(); (chalk.group.getObjectByName(`yard-${kind}`) as THREE.InstancedMesh).getMatrixAt(0, m); return m.elements[14]; };
+    for (const x of [0, 3]) for (let i = 0; i < 10; i++) chalk.update(here, 0.05, { x, z: 0, heading: 0, speed: 12 });
+    expect(place('chalk')).toBe(0);
+    expect(place('hoop')).toBeGreaterThan(0.3);
   });
 });

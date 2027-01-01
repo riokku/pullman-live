@@ -4,10 +4,15 @@ import type { Terrain } from '../terrain';
 import { bump, DRIFT_SPEED, easeSteer, glide, mph, scrubbing, stepCar, type CarInput, type CarState, MOST_SPIN, slideAt, spinFromKnock } from './car';
 import { grounded, stepAir, type Air } from './air';
 import type { Pull } from './loadStack';
+import { FAST, Plough } from './plough';
+import { BLADE_AHEAD, BLADE_WIDE, PloughPicture } from './ploughPicture';
 import { SkidMarks } from './skidMarks';
 import { Puffs } from './puffs';
 import { blinkLit, Headlights, nextSignal, NO_SIGNAL, standInLamps, type LampSpots, type TurnSignal } from './headlights';
 import { DRY, surfaceTip, type Surface } from './roadSurface';
+import { beingWashed, FILTHY, Grime, WORTH_WASHING } from './grime';
+import { GrimePaint } from './grimePaint';
+import type { CarWash } from './carWash';
 import { pushOutOfCircle, vehicleCircles, type BuildingIndex, type Circle, type Push } from './obstacles';
 import { crashInto, honkLoudness, type ReactiveTraffic, type VehicleCircle } from './traffic';
 import type { RoadIndex } from './roads';
@@ -15,7 +20,7 @@ import { seededRandom } from '../random';
 import { SLOW_ENOUGH, STOP_RADIUS, Shift, type Spot } from './passengers';
 import { distanceWords, PassengerMarkers } from './passengerMarkers';
 import { clockWords, LOW_TIME, Round } from './round';
-import { DriveSound, ENGINES, gearAt } from './sound';
+import { DriveSound, ENGINES, gearAt, planeNote } from './sound';
 import { SpeedDial } from './speedDial';
 import { BestScore, bestKeyFor } from './best';
 import { BestLap, DOWNTOWN, gapWords, lapWords, TimeTrial, type TrialEvent } from './timeTrial';
@@ -31,6 +36,10 @@ import { QueueCars } from './queueCars';
 import { BestErrand, ERRANDS, ErrandRun, stars, wayThere, type Errand, type ErrandEvent } from './errands';
 import { GLINTS_WITHIN, LENTILS, Scrapbook, type GoldenLentil } from './goldenLentils';
 import { LentilGlints } from './lentilGlints';
+import { Daring, type DaringEvent, FEAT_WORDS, worth } from './daring';
+import { DaringSign } from './daringSign';
+import { JumpBook, pushOffRamp, rampAt, type JumpRamp } from './jumpRamps';
+import { JumpRampPicture } from './jumpRampPicture';
 import { ScrapbookPages } from './scrapbookPages';
 import { besideCar, BODY, keepOut, REACHES_CAR, STOPPED, walk, type Walker } from './onFoot';
 import type { Strollers } from './strollers';
@@ -66,6 +75,8 @@ import type { FurnitureIndex } from './streetFurniture';
 
 /** The bus's brake pedal is this share of its full braking (Space): gentle enough for people standing up. */
 const BUS_BRAKE = 0.53;
+/** How fast a lawn sprinkler cleans the car, next to the car wash. */
+const RINSE = 0.4;
 /** The arrow floats this much higher over the bus than over a car (metres). */
 const ARROW_OVER_BUS = 1.6;
 /** ...and this much higher over a load of cheese or furniture. */
@@ -234,6 +245,11 @@ const KEPT_AFTER_SNOWMAN = 0.93;
 const SNOW = '#f4f7fb';
 /** What the hint line says once you drive with a controller. */
 /** The games to play: taking fares against the clock, errands, free drive, a timed run round a loop, or driving a bus on its route. */
+/** Other trees' leaves in a heap. */
+const LEAF_MIX = ['#d9712c', '#e8c547', '#b8873a'];
+/** See `fallenLeaves.ts`. */
+interface LeafHeaps { at(x: number, z: number, half: number): number[]; burst(i: number): { x: number; y: number; z: number; colour: string }; putBack(): void }
+
 type Game = 'fares' | 'errands' | 'free' | 'trial' | 'bus';
 const GAMES: Game[] = ['fares', 'errands', 'free', 'trial', 'bus'];
 /** Each game's button, shown while you're playing one of the others. */
@@ -278,13 +294,23 @@ export class DriveMode {
   active = false;
   /** The car being driven: where it is, its heading (0 = +z) and speed (m/s). */
   get driving(): CarState | undefined { return this.active ? this.car : undefined; }
+
+  /** You, as the deer see you: your car, or you on foot. Null when you're just looking at the map. */
+  get threat(): { x: number; z: number; speed: number; onFoot: boolean } | null { return this.active ? { ...this.here, onFoot: !!this.walker } : null; }
   onStop?: () => void;
   /** Real places passengers wait at and want to go to (set before driving starts). */
   places: Spot[] = [];
   /** Other cars and buses near a spot, as circles to bump into. */
   traffic?: (x: number, z: number, within: number) => VehicleCircle[];
+  /** Where the crop duster's flying, or null while it's put away. */
+  plane: () => { x: number; y: number; z: number } | null = () => null;
+  private planeAway = Infinity;
   /** The holiday decorations, while they're up: snowmen to smash and a big tree to bump off (see `holidays.ts`). */
   festive?: () => FestiveThings | null;
+  /** Fall's heaps of leaves along the streets, to drive through. */
+  leafHeaps: LeafHeaps | null = null;
+  /** The lawn sprinklers, which rinse a dirty car a little (see `sprinklers.ts`). */
+  sprinklers: { wets(x: number, z: number): boolean } | null = null;
   /** Downtown's bolted-down lamp posts, benches, bike racks and bins, to bump off (see `streetFurniture.ts`). */
   furniture?: FurnitureIndex;
   /** The made-up traffic, if there is any yet: it reacts to you, gets shoved and honks. */
@@ -362,6 +388,7 @@ export class DriveMode {
   private readonly onCar = new THREE.Vector3();
   /** Puffs owed but not yet made (they come a whole one at a time). */
   private puffsDue = 0;
+  private snowDue = 0;
   /** The camera's usual view angle, put back when driving stops. */
   private usualFov = 45;
   /** Where the back wheels were last frame, while leaving tyre marks. */
@@ -464,6 +491,11 @@ export class DriveMode {
   /** Called with the bus's material once it's made, so it can catch the lamplight. */
   onNewPaint: ((paint: THREE.MeshLambertMaterial) => void) | null = null;
   private busPaint: THREE.MeshLambertMaterial | null = null;
+  /** How dirty the car is, how that looks, the car wash, and how dirty it was when it went in. */
+  readonly grime = new Grime();
+  private readonly grimePaint = new GrimePaint();
+  carWash: CarWash | null = null;
+  private dirtyGoingIn = 0;
   private busSign: THREE.Object3D | null = null;
   /** The bus trip under way, if that's the game, with the best score so far and the marks on the road. */
   private run: BusRun | null = null;
@@ -482,6 +514,11 @@ export class DriveMode {
   /** The driver behind the tractor who's grumbling, and what they said. */
   private grumbler: { car: WaitingCar; line: string } | null = null;
   private errandMarks: BusStopMarks | null = null;
+  /** The snow day's blade and cleared street, made the first time it's played. */
+  private plough: PloughPicture | null = null;
+  private madeSnowy = false;
+  /** Called when an errand wants a snowy morning, and when it's done with it. */
+  onSnowyMorning: ((on: boolean) => void) | null = null;
   /** The errand picked in the menu, and what's been built for each one so far. */
   private errandPicked: Errand = ERRANDS[0];
   private readonly errandSets = new Map<Errand, { load: TruckLoad | null; queue: QueueCars | null; marks: BusStopMarks }>();
@@ -491,6 +528,14 @@ export class DriveMode {
   private readonly scrapbook = new Scrapbook();
   private readonly pages = new ScrapbookPages(this.scrapbook);
   private readonly glints = new LentilGlints((x, z) => this.standingAt(x, z));
+  /** Close calls, slides and jumps in a row, and the sign that counts them. */
+  private daring = new Daring();
+  private readonly daringSign = new DaringSign();
+  /** Free drive's hay-bale jumps (built on your first drive), your best off each, and the one you're flying off. */
+  private ramps: JumpRampPicture | null = null;
+  private readonly jumps = new JumpBook();
+  private flyingOff: JumpRamp | null = null;
+  private onRamp: JumpRamp | null = null;
   private readonly bookButton: HTMLButtonElement;
   /** You, when you're out of the car (free drive only), how high the ground under you is, who you're being and when you'll have finished waving. */
   private walker: Walker | null = null;
@@ -529,6 +574,7 @@ export class DriveMode {
     const paint = this.paint = new THREE.MeshLambertMaterial({ vertexColors: true });
     // Brush strokes that move with the car, like the traffic's.
     carFinish(paint);
+    this.grimePaint.on(paint);
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), [paint, this.glass]);
     this.mesh.add(this.damage.cracks);
     this.riders = new Riders(paint);
@@ -580,7 +626,7 @@ export class DriveMode {
     this.again = this.panel.querySelector('.drive-again')!;
     this.again.addEventListener('click', () => this.newRound());
     this.bookButton = this.panel.querySelector('.drive-book')!;
-    this.bookButton.addEventListener('click', () => { this.releaseAll(); this.sound.engine(0, 0); this.sound.screech(0); this.pages.show(); });
+    this.bookButton.addEventListener('click', () => { this.releaseAll(); this.sound.engine(0, 0); this.sound.screech(0); this.sound.hearPlane(null); this.pages.show(); });
     this.pages.onClose = () => this.showBook();
     this.showBook();
     this.modeButtons = [...this.panel.querySelectorAll<HTMLButtonElement>('.drive-modes .drive-mode')];
@@ -643,10 +689,11 @@ export class DriveMode {
     if (!this.roadTops && asphalt instanceof THREE.Mesh) this.roadTops = roadTopsOf(asphalt.geometry);
     this.air = grounded(0);
     this.settleSprings();
+    this.ramps ??= new JumpRampPicture((x, z) => this.standingAt(x, z));
     this.active = true;
     this.controls.enabled = false;
     this.controls.autoRotate = false;
-    this.scene.add(this.mesh, this.wheelRig, this.markers.group, this.skids.mesh, this.scuffs.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.sparks.mesh, this.lights.lamps, this.streaks.mesh, this.glints.group);
+    this.scene.add(this.mesh, this.wheelRig, this.markers.group, this.skids.mesh, this.scuffs.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.sparks.mesh, this.lights.lamps, this.streaks.mesh, this.glints.group, this.ramps.group);
     this.addBeam();
     this.usualFov = this.camera.fov;
     this.showModel(this.carInfo.kind);
@@ -671,12 +718,16 @@ export class DriveMode {
     this.active = false;
     this.releaseAll();
     this.scene.remove(this.mesh, this.wheelRig, this.markers.group, this.skids.mesh, this.scuffs.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.sparks.mesh, this.lights.lamps, this.streaks.mesh, this.glints.group);
+    if (this.ramps) this.scene.remove(this.ramps.group);
+    this.daring = new Daring();
+    this.daringSign.hide();
     this.streaks.clear();
     this.pops.reset();
     this.lights.off();
     if (this.gates) this.scene.remove(this.gates.group);
     if (this.stopMarks) this.scene.remove(this.stopMarks.group);
     this.packUpErrand();
+    this.makeSnowy(false);
     this.pages.close();
     this.pages.hush();
     this.skids.clear();
@@ -703,6 +754,7 @@ export class DriveMode {
       this.scenery.putEverythingBack();
     }
     this.festive?.()?.putBack();
+    this.leafHeaps?.putBack();
     this.sound.stop();
     this.panel.hidden = this.pad.hidden = this.dial.el.hidden = true;
     document.body.classList.remove('driving');
@@ -720,6 +772,8 @@ export class DriveMode {
     this.startRun();
     this.startErrand();
     this.tally = new FreeDriveTally();
+    this.daring = new Daring();
+    this.daringSign.hide();
     this.round = new Round();
     this.damage.repair();
     this.quiet();
@@ -799,6 +853,7 @@ export class DriveMode {
   private startErrand(): void {
     this.packUpErrand();
     const errand = this.errandPicked, way = this.game === 'errands' ? this.wayFor(errand) : null;
+    this.makeSnowy(!!way && !!errand.snowy);
     if (!way) {
       this.errand = this.bestErrand = null;
       return;
@@ -824,6 +879,11 @@ export class DriveMode {
     if (this.queueCars) this.scene.add(this.queueCars.group);
     this.errandMarks.show({ ...run.end, waitX: errand.crowd.x, waitZ: errand.crowd.z }, WAITERS);
     this.load?.reset();
+    if (run.care instanceof Plough) {
+      this.plough ??= new PloughPicture((x, z) => this.groundAt(x, z));
+      this.plough.reset();
+      this.scene.add(this.plough.group);
+    }
     this.putCarAt(run.start);
   }
 
@@ -831,6 +891,14 @@ export class DriveMode {
   private packUpErrand(): void {
     for (const part of [this.load, this.queueCars, this.errandMarks]) if (part) this.scene.remove(part.group);
     this.load = this.queueCars = this.errandMarks = null;
+    if (this.plough) this.scene.remove(this.plough.group);
+  }
+
+  /** Makes it a snowy morning for the errand that wants one, or puts the real day back. */
+  private makeSnowy(on: boolean): void {
+    if (on === this.madeSnowy) return;
+    this.madeSnowy = on;
+    this.onSnowyMorning?.(on);
   }
 
   private wayFor(errand: Errand): ShapeLine | null {
@@ -905,6 +973,8 @@ export class DriveMode {
     const z = THREE.MathUtils.clamp(next.z, t.minZ + 20, t.maxZ - 20);
     this.car = this.bumpIntoThings({ ...next, x, z, speed: x !== next.x || z !== next.z ? 0 : next.speed });
     this.hearTraffic();
+    this.hearPlane(dt);
+    this.beDaring(dt);
     this.shake = Math.max(0, this.shake - dt * 3);
     this.scenery?.update(dt, this.car.x, this.car.z);
     this.fly(dt);
@@ -930,6 +1000,7 @@ export class DriveMode {
       (input.pedal < 0 && !reversing) || !!input.handbrake, (gx, gz) => this.groundAt(gx, gz), reversing, this.signal, lit);
     this.leaveTyreMarks();
     this.kickUpPuffs(dt, onRoad);
+    this.getDirty(dt, onRoad);
     this.smokeFromBonnet(dt);
     this.puffExhaust(dt, input.pedal);
     this.popOutOfDrifts(dt);
@@ -955,7 +1026,7 @@ export class DriveMode {
     // Running wide in a fast corner, past the tyres' grip, they squeal too.
     const pushing = 0.6 * Math.min(1, (this.car.pushing ?? 0) * 2);
     this.sound.screech(this.air.flying ? 0 : Math.max(sliding, braking, pushing) * squeal);
-    this.sound.hiss(this.air.flying ? 0 : this.surface.wet * Math.min(1, Math.abs(this.car.speed) / 20));
+    this.sound.hiss(this.air.flying ? 0 : beingWashed(this.car.x, this.car.z) ? 1 : this.surface.wet * Math.min(1, Math.abs(this.car.speed) / 20));
     this.clock += dt;
     if (this.round.tick(dt)) this.timeUp();
     this.tickLastSeconds();
@@ -1076,10 +1147,12 @@ export class DriveMode {
     const walker = this.walker = keepOut(next, cars, (x, z) => this.solidAt(x, z, next.up));
     // (Not a step up on to a bridge overhead, nor off one.)
     this.footing = this.roadTops?.at(walker.x, walker.z, this.footing) ?? this.roads.bridgeDeckAt(walker.x, walker.z, this.footing) ?? this.terrain.heightAt(walker.x, walker.z);
+    this.footing += this.rampRise(walker.x, walker.z);
     if (was.up > 0 && walker.up === 0) this.sound.bump(0.12);
     strollers.update(dt, this.clock, walker, this.footing, this.clock < this.wavingUntil);
     this.clock += dt;
     this.hearTraffic();
+    this.hearPlane(dt);
     this.chat(dt);
     this.scenery?.update(dt, walker.x, walker.z);
     this.shake = Math.max(0, this.shake - dt * 3);
@@ -1098,7 +1171,8 @@ export class DriveMode {
 
   /** Walls, posts, trees and fences: how to step back out of whatever's at (x, z). High enough `up`, you're over the fences. */
   private solidAt(x: number, z: number, up = 0): Push | null {
-    const push = this.buildings.push(x, z, BODY) ?? this.furniture?.push(x, z, BODY);
+    const push = this.buildings.push(x, z, BODY) ?? this.furniture?.push(x, z, BODY)
+      ?? (this.game === 'free' ? pushOffRamp(x, z, BODY, this.walker ?? this.car) : null);
     if (push) return push;
     for (const thing of this.scenery?.near(x, z) ?? []) {
       const met = thing.big || up < HOPS_OVER ? meet(x, z, BODY, 0, thing) : null;
@@ -1169,12 +1243,15 @@ export class DriveMode {
   private freeDrive(): void {
     if (!this.walker) this.tally.speed(this.car.speed);
     const glinting = this.scrapbook.near(this.here.x, this.here.z, GLINTS_WITHIN);
-    setIconText(this.job, this.clock < this.newsUntil ? this.news : glinting ? '🟡 Something golden is glinting close by…' : this.walker ? '🚶 Out for a walk' : this.tally.words());
+    const ramp = this.jumps.near(this.here.x, this.here.z);
+    setIconText(this.job, this.clock < this.newsUntil ? this.news : glinting ? '🟡 Something golden is glinting close by…' : ramp ? `🛫 A hay-bale jump close by: ${ramp.name}. Look for the red flags` : this.walker ? '🚶 Out for a walk' : this.tally.words());
   }
 
   /** Turns the golden lentils, and picks one up when you drive up to it. */
   private lookForLentils(dt: number): void {
     this.glints.update(this.clock, this.here.x, this.here.z, this.scrapbook);
+    this.ramps!.group.visible = this.game === 'free';
+    this.ramps!.update(this.here.x, this.here.z);
     this.pages.update(dt);
     const lentil = this.scrapbook.pickUp(this.here.x, this.here.z);
     if (lentil) this.foundLentil(lentil);
@@ -1342,10 +1419,29 @@ export class DriveMode {
     if (event) this.errandEvent(run, event);
     if (run.care instanceof LoadStack) this.load?.update(dt, this.mesh, run.care, (x, z) => this.groundAt(x, z));
     if (run.care instanceof Queue) this.runQueue(dt, run.care);
+    if (run.care instanceof Plough) this.runPlough(dt, run.care, run.started && !run.finished);
     if (run.care instanceof SchoolBell && run.started && !run.finished) this.passengerSays(run.care.remark());
     const lead = run.lead;
     this.markers.point(this.mesh.position, this.camera.position, lead ? { name: 'way', ...lead } : null, this.clock);
     setIconText(this.job, this.errandWords(run));
+  }
+
+  /** The blade on the truck, the street cleared behind it, and snow rolling off its right end: much more of it when you're going too fast. */
+  private runPlough(dt: number, plough: Plough, under: boolean): void {
+    const { heading, speed } = this.car;
+    const working = under && plough.working && !this.air.flying;
+    this.plough!.update(dt, this.mesh, heading, working);
+    if (!under || speed < 1 || this.air.flying) return;
+    const flying = speed > FAST, fx = Math.sin(heading), fz = Math.cos(heading);
+    this.snowDue = Math.min(3, this.snowDue + dt * (flying ? 34 : 14) * Math.min(1, speed / 8));
+    for (; this.snowDue >= 1; this.snowDue--) {
+      const out = (Math.random() * 0.5 + 0.5) * BLADE_WIDE * 0.55, up = flying ? 3.2 : 1.1;
+      this.spray.add({
+        x: this.mesh.position.x + fx * BLADE_AHEAD - fz * out, y: this.mesh.position.y + 0.45, z: this.mesh.position.z + fz * BLADE_AHEAD + fx * out,
+        vx: fx * speed * 0.7 - fz * (flying ? 6 : 2.6), vy: up * (0.6 + 0.8 * Math.random()), vz: fz * speed * 0.7 + fx * (flying ? 6 : 2.6),
+        size: flying ? 1.9 : 0.95, life: flying ? 1.1 : 0.6, colour: '#f4f7fd',
+      });
+    }
   }
 
   /** The cars behind the tractor, and a wave from whoever you let by. */
@@ -1567,6 +1663,41 @@ export class DriveMode {
     return `🙋 Find a passenger: follow the arrow · ${distanceWords(away)}`;
   }
 
+  /** Daring driving counts with a passenger aboard, who tips for it, and in free drive, for fun. */
+  private get daringCounts(): boolean { return this.game === 'free' ? !this.walker : this.game === 'fares' && !!this.shift?.riding && !this.round.over; }
+
+  private beDaring(dt: number): void {
+    if (this.daringCounts) for (const event of this.daring.update(dt, { car: this.car, flying: this.air.flying, knock: this.knocked, traffic: this.traffic?.(this.car.x, this.car.z, 16) ?? [] })) this.showDaring(event);
+    // (Dropped off mid-run: what you've done still counts. Not once time's up.)
+    else if (this.daring.chain) { if (this.round.over) this.daringSign.hide(); else this.showDaring({ kind: 'banked', chain: this.daring.chain, points: worth(this.daring.chain) }); this.daring = new Daring(); }
+    this.daringSign.update(dt, this.daring.timeLeft);
+  }
+
+  private showDaring(event: DaringEvent): void {
+    const fares = this.game === 'fares';
+    if (event.kind === 'feat') {
+      this.daringSign.show(FEAT_WORDS[event.feat], event.chain, fares ? `$${worth(event.chain)}` : '');
+      this.sound.daring(event.chain);
+    } else if (event.kind === 'spoilt') {
+      if (event.chain > 1) this.daringSign.end('Oops!', 'You lost it');
+      else this.daringSign.hide();
+    } else {
+      this.tally.daring(event.chain);
+      if (fares) this.round.tipped(event.points);
+      if (fares) this.daringSign.end(`+$${event.points} tip`, event.chain > 1 ? `${event.chain} in a row` : '');
+      else if (event.chain > 1) this.daringSign.end(`${event.chain} in a row!`, '');
+      else this.daringSign.hide();
+    }
+  }
+
+  /** The crop duster droning over, as loud as it's near. */
+  private hearPlane(dt: number): void {
+    const plane = this.plane(), { x, z } = this.here, away = plane ? Math.hypot(plane.x - x, plane.y - this.groundAt(x, z), plane.z - z) : Infinity;
+    const closing = dt > 0 && Number.isFinite(away) && Number.isFinite(this.planeAway) ? (this.planeAway - away) / dt : 0;
+    this.planeAway = away;
+    this.sound.hearPlane(plane ? planeNote(away, closing) : null);
+  }
+
   /** Tells the traffic where you are, so it reacts, and plays its honks. */
   private hearTraffic(): void {
     const traffic = this.reactive?.();
@@ -1612,6 +1743,7 @@ export class DriveMode {
     // Flying high enough, the car sails over low things.
     const low = !this.air.flying || this.air.y - this.groundAt(car.x, car.z) < CLEARS;
     if (low) car = this.smashSnowmen(this.smashThrough(car));
+    if (low) this.scatterLeaves(car);
     const bigTree = this.festive?.()?.tree ?? null;
     let hitBigTree = false;
     const traffic = [...this.traffic?.(car.x, car.z, 30) ?? [], ...this.queueCars?.near(car.x, car.z, 30) ?? []];
@@ -1634,6 +1766,7 @@ export class DriveMode {
           push = pushOutOfCircle(cx, cz, bodyRadius, bigTree);
           if (push) hitBigTree = true;
         }
+        if (!push && !this.air.flying && this.game === 'free') push = pushOffRamp(cx, cz, bodyRadius, car);
         if (!push && low && this.furniture && !(this.run && onBusRoute(this.run.route, cx, cz, CLEAR_WAY))) push = this.furniture.push(cx, cz, bodyRadius);
         for (const thing of push || !low ? [] : this.scenery?.near(cx, cz) ?? []) {
           const met = meet(cx, cz, bodyRadius, car.speed, thing, strength);
@@ -1747,6 +1880,27 @@ export class DriveMode {
     return car;
   }
 
+  /** Heaps of leaves burst up round the car; it doesn't slow at all. */
+  private scatterLeaves(car: CarState): void {
+    if (!this.leafHeaps || Math.abs(car.speed) < 2) return;
+    const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
+    for (const along of this.bodyCircles()) {
+      for (const i of this.leafHeaps.at(car.x + fx * along, car.z + fz * along, this.carInfo.bodyRadius)) {
+        const at = this.leafHeaps.burst(i);
+        for (let n = 0; n < 38; n++) {
+          const side = (Math.random() - 0.5) * 7, on = car.speed * (0.1 + 0.7 * Math.random());
+          this.debris.add({
+            x: at.x + (Math.random() - 0.5), y: at.y + 0.2 + Math.random() * 0.5, z: at.z + (Math.random() - 0.5),
+            vx: fx * on + fz * side, vy: 4 + Math.random() * 5, vz: fz * on - fx * side,
+            size: 0.17 + Math.random() * 0.15, life: 1.6 + Math.random(), colour: n % 3 ? at.colour : LEAF_MIX[n % LEAF_MIX.length],
+          });
+        }
+        this.sound.smash('leaves');
+        this.tally.smash();
+      }
+    }
+  }
+
   /** Lumps of snow flung forward and up, and a puff of powder where the snowman stood. */
   private burstOfSnow(at: { x: number; y: number; z: number }, car: CarState): void {
     // Flung ahead of the car (faster than it's going) and out to both sides, so you see it go.
@@ -1775,9 +1929,16 @@ export class DriveMode {
     const { x, z, heading, speed } = this.car;
     // Jumps follow the shape of the land, at the height of the road surface where the car is, so
     // rolling off the edge of a road's strip (which floats a little above the land) is never a take-off.
-    const lift = this.groundAt(x, z) - this.landAt(x, z);
+    const lift = this.groundAt(x, z) - this.landAt(x, z), ramp = this.rampUnder(x, z);
+    // Too slow to jump, a car still drops off the end of a ramp rather than straight to the ground.
+    if (!ramp && this.onRamp && !this.air.flying) {
+      this.air = { y: this.height, vy: 0, flying: true, airtime: 0 };
+      this.flyingOff = this.onRamp;
+    }
     const step = stepAir(this.air, x, z, Math.sin(heading), Math.cos(heading), speed, dt, (gx, gz) => this.landAt(gx, gz) + lift);
     this.air = step.air;
+    if (step.launched) this.flyingOff = ramp;
+    this.onRamp = step.air.flying ? null : ramp;
     const landed = step.landed;
     if (!landed || landed.airtime < NOTICEABLE_AIR) return;
     const strength = Math.min(1, landed.impact / 9);
@@ -1791,16 +1952,34 @@ export class DriveMode {
     this.landingDust(strength);
     this.tally.jump(landed.airtime);
     if (landed.airtime >= JUMP_TALK) this.react('jump');
+    if (landed.airtime >= BIG_AIR && this.daringCounts) this.showDaring(this.daring.landed());
+    if (this.landedOff(landed.airtime)) return;
     if (landed.airtime >= BIG_AIR && this.clock >= this.newsUntil) {
       this.news = `🛫 Big air! ${landed.airtime.toFixed(1)} s`;
       this.newsUntil = this.clock + 2;
     }
   }
 
+  /** Down again after a hay-bale jump: says how it went. */
+  private landedOff(airtime: number): boolean {
+    const words = this.flyingOff && this.jumps.landed(this.flyingOff, airtime);
+    this.flyingOff = null;
+    if (!words) return false;
+    this.news = words;
+    this.newsUntil = this.clock + 4;
+    this.sound.dropOff();
+    return true;
+  }
+
+  /** The hay-bale jump whose planks are here: only in free drive, as other games' streets are kept clear. */
+  private rampUnder(x: number, z: number): JumpRamp | null { return this.game === 'free' ? rampAt(x, z)?.ramp ?? null : null; }
+  private rampRise(x: number, z: number): number { return this.game === 'free' ? rampAt(x, z)?.rise ?? 0 : 0; }
+
   /** The ground under the car: a bridge deck if it's driving over one, otherwise the land. */
   /** The height of whatever the car drives on here: the top of the road as drawn (which floats a little above the land), or the land itself. */
   private groundAt(x: number, z: number): number {
-    return this.roadTops?.at(x, z, this.height) ?? this.landAt(x, z);
+    const road = this.roadTops?.at(x, z, this.height);
+    return road == null ? this.landAt(x, z) : road + this.rampRise(x, z);
   }
 
   /** Where somebody waiting for you stands: on top of the road as it's drawn, if there's one. */
@@ -1811,7 +1990,7 @@ export class DriveMode {
 
   /** The land here, or the slope of a bridge deck, without the road's strip on top. */
   private landAt(x: number, z: number): number {
-    return this.roads.bridgeDeckAt(x, z, this.height) ?? this.terrain.heightAt(x, z);
+    return (this.roads.bridgeDeckAt(x, z, this.height) ?? this.terrain.heightAt(x, z)) + this.rampRise(x, z);
   }
 
   /** Sits the car on the ground, tilted to follow the slope under it (or in the air, tilted the way it's flying). */
@@ -2032,6 +2211,34 @@ export class DriveMode {
         colour: !isSmoke ? DUST : slush ? this.sprayColour(snowy) : '#ececec',
       });
     }
+  }
+
+  /** The fields and the weather make the car dirty, and the car wash cleans it. */
+  private getDirty(dt: number, onRoad: boolean): void {
+    const { x, z, speed } = this.car, washing = !this.air.flying && beingWashed(x, z);
+    if (washing) {
+      this.dirtyGoingIn = Math.max(this.dirtyGoingIn, this.grime.amount);
+      if (this.grime.wash(dt) && this.dirtyGoingIn >= WORTH_WASHING) {
+        this.tellNews(this.dirtyGoingIn >= FILTHY ? '★ Squeaky clean! There was a car under there after all' : '★ Squeaky clean!');
+        this.sound.pickUp();
+      }
+    } else if (!this.air.flying && this.grime.amount > 0 && this.sprinklers?.wets(x, z)) {
+      // A rinse, slower than the car wash.
+      this.dirtyGoingIn = Math.max(this.dirtyGoingIn, this.grime.amount);
+      if (this.grime.wash(dt * RINSE) && this.dirtyGoingIn >= WORTH_WASHING) this.tellNews('★ Rinsed clean by somebody’s sprinkler!');
+    } else {
+      this.dirtyGoingIn = 0;
+      if (!this.air.flying && this.grime.drive(dt, speed, onRoad, this.surface)) this.tellNews('🚗 Your car is filthy! There’s a car wash behind Sunset Mart on Bishop Boulevard');
+    }
+    this.grimePaint.show(this.grime);
+    this.carWash?.update(dt, this.car, washing ? (puff) => this.spray.add(puff) : null);
+  }
+
+  /** Something worth saying in free drive, at the top of the screen for a few seconds. */
+  private tellNews(words: string): void {
+    if (this.game !== 'free') return;
+    this.news = words;
+    this.newsUntil = this.clock + 5;
   }
 
   /** The body leans out of turns and dips its nose under braking (squats a little pulling away), settling smoothly. */
@@ -2543,6 +2750,7 @@ export class DriveMode {
     this.bestScore = new BestScore(undefined, bestKeyFor(kind));
     this.modelShown = false;
     this.useShape(carShape(kind));
+    this.grime.clear(); // (a different car, fresh from the garage)
     this.showModel(kind);
     this.sound.useCar(kind, handling.topSpeed);
     this.dial.useCar(mph(handling.topSpeed));

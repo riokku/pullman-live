@@ -47,10 +47,6 @@ export function wildFlowerSpots(wild: WildGround, groundAt: (x: number, z: numbe
   return spots;
 }
 
-/** Nothing to draw, for blocks too far off to see a flower in (the ground's paint shows their drifts). */
-export const NO_SHAPE = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(9, 3))
-  .setAttribute('normal', new THREE.Float32BufferAttribute(9, 3)).setAttribute('color', new THREE.Float32BufferAttribute(9, 3));
-
 /** A lupine's outline from the bottom up, out and in: whorls of little flowers, smaller towards the tip. */
 const TIERS = [[0.085, 0], [0.04, 0.12], [0.075, 0.15], [0.03, 0.27], [0.055, 0.3], [0, 0.48]].map(([r, y]) => new THREE.Vector2(r, y));
 

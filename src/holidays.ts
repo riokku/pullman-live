@@ -300,7 +300,7 @@ function bigTreeShape(): THREE.BufferGeometry {
 }
 
 /** Bulbs that twinkle a little, show as small coloured dots by day (fading out far away) and glow after dark. */
-function bulbPoints(bulbs: Bulbs, night: { value: number }, scale: { value: number }, size: number): THREE.Points {
+export function bulbPoints(bulbs: Bulbs, night: { value: number }, scale: { value: number }, size: number): THREE.Points {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(bulbs.positions, 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(bulbs.colours, 3));
