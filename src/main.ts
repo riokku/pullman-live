@@ -107,6 +107,7 @@ import { hollowness, paintHills } from './paintedHills';
 import { SunShadows } from './sunShadows';
 import { buildStreetNames } from './streetNames';
 import { AmbientLife } from './ambient';
+import { SchoolRun } from './schoolRunPicture';
 import { loadPeople, wrapUp, wrapUpFor } from './peopleKit';
 import { clearSpaces, PARKED_LENGTH, PARKED_WIDTH, parkCars, ParkedCars, parkingSpaces } from './parkedCars';
 import { carFinish, loadTrafficLooks } from './trafficCars';
@@ -152,6 +153,14 @@ import type { VehicleCircle } from './drive/traffic';
 import { passengerSpots } from './drive/places';
 import { distanceToSegment } from './lines';
 import { GameDay } from './gameDayPicture';
+import { fourthEvening, LAWN } from './fourth';
+import { FourthOfJuly } from './fourthPicture';
+import { BANDSTAND, festivalAfternoon, VAT } from './lentilFest';
+import { LentilFest } from './lentilFestPicture';
+import { blocks, halloweenEvening, TREATS } from './halloween';
+import { Halloween } from './halloweenPicture';
+import { MARKET } from './market';
+import { FarmersMarket } from './marketPicture';
 import { STADIUM, TAILGATE_WITHIN } from './gameDay';
 import { HolidayDecorations, holidayPreview } from './holidays';
 import { connectedPads, PadReader } from './drive/gamepad';
@@ -582,6 +591,8 @@ async function start(): Promise<void> {
   const pieces: (() => void | Promise<void>)[] = [];
   let streetNames: THREE.Mesh | null = null;
   let ambient: AmbientLife | null = null;
+  /** The yellow buses at the elementary schools before and after school. */
+  let schoolBuses: SchoolRun | null = null;
   /** The parking spaces' lines, once worked out: the parked cars stand between them. */
   let paintedSpaces: SpaceLine[] = [];
   let parkedCars: ParkedCars | null = null;
@@ -594,6 +605,24 @@ async function start(): Promise<void> {
     drive.furniture?.add(solid, () => gameDay.on);
     if (catchers) ambient?.welcome(catchers);
   };
+  // The farmers' market at the visitor center: on Wednesday afternoons in its season, or whenever its button's pressed.
+  const market = new FarmersMarket(groundAt, isTouchDevice);
+  scene.add(market.group);
+  // The Fourth of July at Sunnyside Park, on the day or whenever its button's pressed.
+  const noTreesAt = (place: { x: number; z: number }) => {
+    const trunks = fromSurvey(treeData.trees).filter(({ x, z }) => Math.hypot(x - place.x, z - place.z) < 120);
+    return (x: number, z: number, r: number) => trunks.every((t) => Math.hypot(t.x - x, t.z - z) > r + 0.5);
+  };
+  const fourth = new FourthOfJuly(terrain, noTreesAt({ x: LAWN.x0, z: LAWN.z0 }), isTouchDevice, lightScale);
+  scene.add(fourth.group);
+  fourth.onBuilt = () => drive.furniture?.add(fourth.solid, () => fourth.on);
+  // Reaney Park in summer: the Lentil Festival, and a band on the bandstand on Wednesday evenings.
+  const lentilFest = new LentilFest(groundAt, noTreesAt(BANDSTAND), isTouchDevice);
+  scene.add(lentilFest.group);
+  lentilFest.onBuilt = (solid, on) => drive.furniture?.add(solid, on);
+  // Halloween: pumpkins and ghosts all over town in late October, and trick-or-treaters on Military Hill on the night.
+  const halloween = new Halloween(groundAt, isTouchDevice, lightScale, QUALITY.sunShadows);
+  scene.add(halloween.group);
   /** Each landmark model's roof-edge height by building, once the models have loaded. */
   let landmarkRoofs: Map<number, number> | null = null;
   /** Where the driveways are, once placed: the front walks join them. */
@@ -715,9 +744,18 @@ async function start(): Promise<void> {
     async () => {
       // Cars and people out and about (just for life; not real data, not clickable).
       await loadPeople().catch((err: unknown) => console.error('The townspeople could not load; drawing plain figures', err));
+      market.peopleReady();
+      fourth.peopleReady();
+      lentilFest.peopleReady();
+      halloween.peopleReady();
+      drive.furniture?.add(market.solid, () => market.on);
       ambient = new AmbientLife(map, terrain, isTouchDevice);
       ambient.lightScale = lightScale.value;
       scene.add(ambient.group);
+      const school = schoolBuses = new SchoolRun(groundAt, isTouchDevice);
+      scene.add(school.group);
+      school.peopleReady();
+      drive.furniture?.add(school.solid, () => !!school.on);
       // They put on coats, hats and mittens when it's cold.
       seasons.watch((season, snow) => {
         wrapUp(wrapUpFor(season, snow)).catch((err: unknown) => console.error('The winter clothes could not load; people wear what they have', err)).finally(() => { ambient?.changeClothes(); sledding?.changeClothes(); });
@@ -976,6 +1014,56 @@ async function start(): Promise<void> {
     if (gameDay.on) hud.onFlyTo?.(STADIUM.x, STADIUM.z, 260);
   });
 
+  const marketButton = document.getElementById('market-button')!;
+  market.onChange = () => marketButton.setAttribute('aria-pressed', String(market.on));
+  market.onChange();
+  paintIcons(marketButton);
+  marketButton.addEventListener('click', () => {
+    market.toggle();
+    if (market.on) hud.onFlyTo?.(MARKET.x, MARKET.z, 70);
+  });
+
+  const fourthButton = document.getElementById('fourth-button')!;
+  fourth.onChange = () => fourthButton.setAttribute('aria-pressed', String(fourth.on));
+  fourth.onChange();
+  paintIcons(fourthButton);
+  fourthButton.addEventListener('click', () => {
+    // (One day at a time: they each set the clock.)
+    if (lentilFest.on === 'festival') lentilFest.toggle();
+    if (halloween.on.night) halloween.toggle();
+    fourth.toggle();
+    // A clear summer night to see the fireworks by, and back to what it was afterwards.
+    timeControl.stage(fourth.on ? { time: fourthEvening(new Date()), season: 'summer', weather: 'clear' } : null);
+    // (From up the hill, looking low over the picnic, so the fireworks are in the view.)
+    const x = (LAWN.x0 + LAWN.x1) / 2, z = LAWN.z0;
+    if (fourth.on) follower.flyTo(x, terrain.heightAt(x, z), z, 330, new THREE.Vector3(-0.08, 0.3, 1));
+  });
+
+  const lentilButton = document.getElementById('lentil-button')!;
+  lentilFest.onChange = () => lentilButton.setAttribute('aria-pressed', String(lentilFest.on === 'festival'));
+  lentilFest.onChange();
+  paintIcons(lentilButton);
+  lentilButton.addEventListener('click', () => {
+    if (fourth.on) fourth.toggle();
+    if (halloween.on.night) halloween.toggle();
+    lentilFest.toggle();
+    const on = lentilFest.on === 'festival';
+    timeControl.stage(on ? { time: festivalAfternoon(new Date()), season: 'summer', weather: 'clear' } : null);
+    if (on) hud.onFlyTo?.((BANDSTAND.x + VAT.x) / 2, (BANDSTAND.z + VAT.z) / 2, 75);
+  });
+
+  const halloweenButton = document.getElementById('halloween-button')!;
+  halloween.onChange = () => halloweenButton.setAttribute('aria-pressed', String(halloween.on.night));
+  halloween.onChange();
+  paintIcons(halloweenButton);
+  halloweenButton.addEventListener('click', () => {
+    if (fourth.on) fourth.toggle();
+    if (lentilFest.on === 'festival') lentilFest.toggle();
+    halloween.toggle();
+    timeControl.stage(halloween.on.night ? { time: halloweenEvening(new Date()), season: 'fall', weather: 'clear' } : null);
+    if (halloween.on.night) hud.onFlyTo?.(TREATS.x, TREATS.z, 75);
+  });
+
   // Keyboard: move the map with keys, plus a list of every stop's arrivals for screen readers.
   const openArrivals = () => hud.openArrivalsList();
   const openMyStops = () => hud.openMyStops();
@@ -1124,9 +1212,10 @@ async function start(): Promise<void> {
   let fight: FightMode | null = null;
   /** Whether all of the town is there: on a very poor connection you're let in before the last of it is. */
   let allHere = false;
-  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, grass.mesh, ornaments.group, streetNames];
+  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, market.group, fourth.group, lentilFest.group, halloween.group, grass.mesh, ornaments.group, streetNames];
   const setFightScene = (on: boolean) => {
     for (const layer of hiddenForFight()) if (layer) layer.visible = !on;
+    if (schoolBuses) schoolBuses.group.visible = !on;
     showMapMarks(!on);
     litterBins.visible = true;
     if (harvesting) harvesting.away = on;
@@ -1380,16 +1469,21 @@ async function start(): Promise<void> {
     // The street's cleared for a fight: no traffic, passers-by or birds.
     if (!fight?.active) {
       ambient?.update(dt, hour, controls.target, viewDistance, dayNight.night);
+      schoolBuses?.update(dayNight.time, dt, controls.target);
       birds?.update(dt, controls.target, viewDistance, 1 - dayNight.night);
       holidays?.update(dayNight.time, dayNight.night, dt);
       gameDay.update(dayNight.time, dt, controls.target);
+      market.update(dayNight.time, dt, controls.target);
+      lentilFest.update(dayNight.time, dt, controls.target);
+      halloween.update(dayNight.time, dt, controls.target, camera.position);
+      fourth.update(dayNight.time, dayNight.night, dt, controls.target);
     }
     renderer.render(scene, camera);
   };
 
   if (import.meta.env.DEV) {
     // Lets automated screenshots move the camera while developing.
-    Object.assign(window, { pullman: { camera, controls, terrain, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive, ornaments, water, smoke, grass, paved, townTiles, groundBlocks, forest, houseTrim, flowers, buses, get ambient() { return ambient; } } });
+    Object.assign(window, { pullman: { camera, controls, terrain, fourth, toLocal, scene, dayNight, timeControl, seasons, sun, renderer, sunShadows, weather, drive, ornaments, water, smoke, grass, paved, townTiles, groundBlocks, forest, houseTrim, flowers, buses, get ambient() { return ambient; } } });
   }
   // Buses come and go: each one that joins the map catches the lamplight too.
   buses.onNewBus = (bus) => lampLight.shineOn(bus);
@@ -1444,6 +1538,9 @@ async function start(): Promise<void> {
   while (!paved.work(AT_ONCE)) await nextFrame();
   while (!flowers.planned) { flowers.plan(AT_ONCE, roomForFlowers, paved, garages); await nextFrame(); }
   furnishFrontYards();
+  // (After everything else, so the decorations keep clear of whatever's in the yards already.)
+  const openForPeople = clearOfCircles(streetProps().map(({ x, z }) => ({ x, z, r: 1.3 })), (x, z) => roomForFlowers(x, z) && !drive.furniture?.push(x, z, 0.3));
+  halloween.settle(buildings.frontDoors, blocks(map.roads), clearOfCircles(ornaments.spots.map(({ x, z }) => ({ x, z, r: 1.3 })), (x, z) => openForPeople(x, z) && !paved.covers(x, z) && !driveRoads.onRoad(x, z)), openForPeople);
   lampLight.shineOn(scene);
 
   // Combines in the wheat in summer, and bales in fall, clear of the trees, streets and buildings.

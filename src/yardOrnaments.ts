@@ -141,6 +141,9 @@ export class YardOrnaments {
     this.from.setScalar(Infinity);
   }
 
+  /** Where everything in the yards is. */
+  get spots(): readonly { x: number; z: number }[] { return this.things; }
+
   setSeason(season: Season, snow: boolean): void {
     this.when = snow ? 'snow' : season;
     this.from.setScalar(Infinity);

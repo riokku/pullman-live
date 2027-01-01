@@ -18,10 +18,10 @@ const LIFT = 0.04;
 /** People move within this far of the view (metres); further off they hold still. */
 const LIVELY_WITHIN = 130;
 const PUFFS = 9;
-type P3 = [number, number, number];
+export type P3 = [number, number, number];
 
-/** One of the townspeople as a tailgater: their shape's number, right hand at rest, shoulders, neck, front and back. */
-interface Look { shape: number; hand: P3; shoulder: P3; hips: number; front: number; back: number; bib: boolean; child: boolean; sits: boolean; free: boolean }
+/** One of the townspeople: their shape's number, right hand at rest, shoulders, neck, front and back. */
+export interface Look { shape: number; hand: P3; shoulder: P3; hips: number; front: number; back: number; bib: boolean; child: boolean; sits: boolean; free: boolean }
 interface Guest { doing: Doing; who: number; /** Whose time they keep: their own, or one shared with a friend. */ beat: number; /** Which side of the GO! COUGS! shout they're on. */ side: number; x: number; y: number; z: number; face: number; look: Look; slot: number; held: Held; prop: number; shirt: number; words: number; jersey: boolean; scarf: number; toss?: { game: number; end: 0 | 1 } }
 
 export class Tailgates {
@@ -273,7 +273,7 @@ const SHOUTS = new Set<Doing>(['drink', 'eat', 'cheer']);
 const UP = new THREE.Vector3(0, 1, 0), ACROSS = new THREE.Vector3(1, 0, 0);
 
 /** Finds someone's right hand, shoulder, front and back from their shape, so what they hold and wear fits. */
-function measure(shape: THREE.BufferGeometry, index: number, height: number): Omit<Look, 'bib'> {
+export function measure(shape: THREE.BufferGeometry, index: number, height: number): Omit<Look, 'bib'> {
   const at = shape.getAttribute('position'), limb = shape.getAttribute('limb'), give = shape.getAttribute('give'), paint = shape.getAttribute('paint');
   const kind = (i: number) => Math.floor(limb.getW(i) + 0.001);
   let shoulder: P3 = [-0.17, 1.2, 0], low = Infinity, hips = 0.75, skirt = false;

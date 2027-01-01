@@ -424,6 +424,8 @@ body:has(.loading:not(.done)) > :not(canvas, .loading, script) { visibility: hid
   display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; pointer-events: none;
 }
 .top-actions > * { pointer-events: auto; }
+/* The whole width while no card is open on the right. */
+body:has(#card[hidden]) .top-actions { right: 12px; }
 .action-pill {
   font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap;
 }
