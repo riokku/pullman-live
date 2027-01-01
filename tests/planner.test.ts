@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { MapData, TransitData } from '../src/data';
 import { TripPlanner } from '../src/plan/planner';
 import { StreetGraph } from '../src/plan/streets';
-import { Schedule } from '../src/transit/schedule';
+import { pullmanNow, Schedule } from '../src/transit/schedule';
 
 // The real Pullman data, so these tests check whole trips across town.
 const transit = JSON.parse(readFileSync(new URL('../public/data/transit.json', import.meta.url), 'utf8')) as TransitData;
@@ -11,8 +11,22 @@ const map = JSON.parse(readFileSync(new URL('../public/data/map.json', import.me
 const streets = new StreetGraph(map.roads);
 const planner = new TripPlanner(transit, new Schedule(transit), streets);
 const stop = (name: string) => transit.stops.find((s) => s.name === name)!;
-// Tuesday 8 Dec 2026, 10:00 am in Pullman.
-const TUESDAY_10AM = new Date('2026-12-08T18:00:00Z');
+// The timetable is refreshed every week, so the days to test are found in it:
+// a Tuesday on its busiest timetable, and a day when nothing runs.
+const schedule = new Schedule(transit);
+/** 10:00 am in Pullman on each of the 200 days from the timetable's start. */
+const days = Array.from({ length: 200 }, (_, i) => {
+  const s = transit.services.map((service) => service.start).sort()[0];
+  const day = new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8) + i, 18));
+  return new Date(day.getTime() + (10 * 3600 - Math.floor(pullmanNow(day).seconds)) * 1000);
+});
+const tripsOn = (day: Date) => {
+  const { ymd, weekday } = pullmanNow(day);
+  const running = schedule.activeServices(ymd, weekday);
+  return transit.trips.filter((t) => running.has(t.service)).length;
+};
+const TUESDAY_10AM = days.filter((d) => pullmanNow(d).weekday === 2).sort((a, b) => tripsOn(b) - tripsOn(a))[0];
+const NO_BUSES_10AM = days.find((d) => tripsOn(d) === 0)!;
 const H10 = 10 * 3600;
 
 describe('StreetGraph', () => {
@@ -47,7 +61,7 @@ describe('TripPlanner', () => {
   });
 
   it('gets you there by a deadline', () => {
-    const deadline = new Date('2026-12-08T18:30:00Z');
+    const deadline = new Date(TUESDAY_10AM.getTime() + 30 * 60_000);
     const journeys = planner.plan(from, to, { arriveBy: deadline });
     expect(journeys.length).toBeGreaterThan(0);
     for (const j of journeys) expect(j.arrive).toBeLessThanOrEqual(H10 + 1800 + 1);
@@ -60,9 +74,8 @@ describe('TripPlanner', () => {
     expect(first.legs.map((l) => l.kind)).toEqual(['walk']);
   });
 
-  it('walks only when no buses run (Sunday)', () => {
-    const sunday = new Date('2026-12-13T18:00:00Z');
-    const journeys = planner.plan(from, to, { leaveAt: sunday });
+  it('walks only on a day when no buses run', () => {
+    const journeys = planner.plan(from, to, { leaveAt: NO_BUSES_10AM });
     expect(journeys.every((j) => j.legs.every((l) => l.kind === 'walk'))).toBe(true);
   });
 });

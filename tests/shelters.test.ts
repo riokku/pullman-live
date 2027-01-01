@@ -9,6 +9,7 @@ import { buildStopShapes } from '../src/transit/stopKit';
 const data = {
   stops: [{ id: 'a', name: 'Busy', x: 8, z: -500 }, { id: 'b', name: 'Quiet', x: 8, z: -800 }],
   shapes: { s: { p: [0, 0, 0, -1000], d: [0, 1000] } },
+  services: [{ id: 'x', days: [], start: '20260101', end: '20260531' }, { id: 'y', days: [], start: '20260601', end: '20260831' }],
   trips: [
     ...Array.from({ length: 3 }, (_, i) => ({ id: `t${i}`, route: 'r', service: 'x', shape: 's', headsign: '', block: '', times: [[0, 0, 500, 1]] as [number, number, number, number][] })),
     { id: 'q', route: 'r', service: 'x', shape: 's', headsign: '', block: '', times: [[1, 0, 800, 1]] as [number, number, number, number][] },
@@ -18,6 +19,11 @@ const data = {
 describe('bus shelters', () => {
   it('counts the buses calling at each stop', () => {
     expect(busesAtStops(data)).toEqual([3, 1]);
+  });
+
+  it('takes the busiest timetable when several follow each other, rather than adding them up', () => {
+    const summer = { ...data.trips[0], id: 'summer', service: 'y' };
+    expect(busesAtStops({ ...data, trips: [...data.trips, summer, { ...summer, id: 'summer2' }] })).toEqual([3, 1]);
   });
 
   it('puts shelters only at the busiest stops, on the kerb side, open towards the road', () => {
