@@ -11,7 +11,7 @@
 #   - the low brick entry buildings along Stadium Way and the brick stair tower;
 #   - the east video board (101 by 42 ft) on its black steel frame, the Gesa Field banner on its back
 #     and MARTIN STADIUM on the beam, with the concourse buildings round the east end and three flags;
-#   - the low west end bleachers either side of the players' tunnel, two-post goalposts, the north
+#   - the low west end bleachers either side of the players' tunnel, white goalposts on padded supports, the north
 #     ribbon board, and the tall light poles (five-row racks, and a wide two-row rack in the south-east);
 #   - the field itself is the stadium's own picture (martin_stadium_picture.py): Chris allowed the
 #     real field words and logos for now.
@@ -72,7 +72,8 @@ MATS = {  # key: (tile, colour); tile 'picture' is the stadium's own picture, 'l
     'iron': ('iron', (0.025, 0.025, 0.03)),           # black rails, frames and the board's steel
     'steel': ('iron', (0.42, 0.43, 0.44)),            # the light poles
     'portal': ('trim', (0.02, 0.02, 0.025)),          # dark openings
-    'yellow': ('trim', (0.85, 0.6, 0.04)),            # goalposts
+    'post': ('trim', (0.86, 0.86, 0.83)),             # the white goalposts
+    'pad': ('trim', (0.6, 0.6, 0.6)),                 # and the pads round their feet
     'lamp': ('lamp', (0.95, 0.93, 0.85)),
 }
 
@@ -342,12 +343,36 @@ for a in range(len(xs) - 1):
               field_uv(x1 - 0.001 if x1 == FXM else x1, y1), field_uv(x0 + 0.001 if x0 == FXM else x0, y1)]
         M.quad(*pts, 'picture', uv)
 
-# Two-post goalposts on the end lines: uprights 18 ft 6 in apart, the crossbar 10 ft up.
+# The goalposts, as in WSU's 2024 and 2025 photos: white, held up by two padded supports set in from
+# the uprights. Each support stands 2 m behind the end line and curves forward to the crossbar, 10 ft
+# up over the line; the uprights, 18 ft 6 in apart, rise 30 ft from the crossbar's ends.
+def pipe(points, r, mat, sides=6):
+    """A round bar through `points`, joined at its bends."""
+    pts = [Vector(p) for p in points]
+    rings = []
+    for i, p in enumerate(pts):
+        along = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+        side = Vector((0, 1, 0)) if abs(along.y) < 0.9 else Vector((1, 0, 0))
+        up = along.cross(side).normalized()
+        side = up.cross(along).normalized()
+        rings.append([p + (side * math.cos(t) + up * math.sin(t)) * r for t in (2 * math.pi * k / sides for k in range(sides))])
+    for a, b in zip(rings, rings[1:]):
+        for k in range(sides):
+            M.quad(a[k], a[(k + 1) % sides], b[(k + 1) % sides], b[k], mat)
+    M.poly(list(reversed(rings[0])), mat)
+    M.poly(rings[-1], mat)
+
+
 YD = 0.9144
-for gx in (-10.0 - 60 * YD, -10.0 + 60 * YD):
-    for gy in (27.6 - 2.82, 27.6 + 2.82):
-        M.box(gx - 0.13, gx + 0.13, gy - 0.13, gy + 0.13, F, F + 12.2, 'yellow', skip=('B',))
-    M.box(gx - 0.14, gx + 0.14, 27.6 - 2.82, 27.6 + 2.82, F + 3.0, F + 3.3, 'yellow', skip=('E', 'W'))
+BAR, WIDE, APART = F + 3.05, 2.82, 1.57
+for way in (-1, 1):
+    gx, mid = -10.0 + way * 60 * YD, 27.6
+    pipe([(gx, mid - WIDE - 0.05, BAR), (gx, mid + WIDE + 0.05, BAR)], 0.09, 'post')
+    for side in (-1, 1):
+        pipe([(gx, mid + side * WIDE, BAR), (gx, mid + side * WIDE, BAR + 9.14)], 0.065, 'post')
+        y, back = mid + side * APART, gx + way * 2.0
+        pipe([(back, y, F), (back, y, F + 2.35), (back - way * 0.22, y, F + 2.8), (back - way * 0.75, y, BAR), (gx, y, BAR)], 0.1, 'post')
+        pipe([(back, y, F), (back, y, F + 2.0)], 0.25, 'pad', 8)
 
 # ---- 3. the west end: low bleachers either side of the players' tunnel ---------------------
 def bleacher(y0, y1):
