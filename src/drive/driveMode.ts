@@ -8,6 +8,9 @@ import { SkidMarks } from './skidMarks';
 import { Puffs } from './puffs';
 import { blinkLit, Headlights, nextSignal, NO_SIGNAL, standInLamps, type LampSpots, type TurnSignal } from './headlights';
 import { DRY, surfaceTip, type Surface } from './roadSurface';
+import { beingWashed, FILTHY, Grime, WORTH_WASHING } from './grime';
+import { GrimePaint } from './grimePaint';
+import type { CarWash } from './carWash';
 import { pushOutOfCircle, vehicleCircles, type BuildingIndex, type Circle, type Push } from './obstacles';
 import { crashInto, honkLoudness, type ReactiveTraffic, type VehicleCircle } from './traffic';
 import type { RoadIndex } from './roads';
@@ -478,6 +481,11 @@ export class DriveMode {
   /** Called with the bus's material once it's made, so it can catch the lamplight. */
   onNewPaint: ((paint: THREE.MeshLambertMaterial) => void) | null = null;
   private busPaint: THREE.MeshLambertMaterial | null = null;
+  /** How dirty the car is, how that looks, the car wash, and how dirty it was when it went in. */
+  readonly grime = new Grime();
+  private readonly grimePaint = new GrimePaint();
+  carWash: CarWash | null = null;
+  private dirtyGoingIn = 0;
   private busSign: THREE.Object3D | null = null;
   /** The bus trip under way, if that's the game, with the best score so far and the marks on the road. */
   private run: BusRun | null = null;
@@ -551,6 +559,7 @@ export class DriveMode {
     const paint = this.paint = new THREE.MeshLambertMaterial({ vertexColors: true });
     // Brush strokes that move with the car, like the traffic's.
     carFinish(paint);
+    this.grimePaint.on(paint);
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), [paint, this.glass]);
     this.mesh.add(this.damage.cracks);
     this.riders = new Riders(paint);
@@ -960,6 +969,7 @@ export class DriveMode {
       (input.pedal < 0 && !reversing) || !!input.handbrake, (gx, gz) => this.groundAt(gx, gz), reversing, this.signal, lit);
     this.leaveTyreMarks();
     this.kickUpPuffs(dt, onRoad);
+    this.getDirty(dt, onRoad);
     this.smokeFromBonnet(dt);
     this.puffExhaust(dt, input.pedal);
     this.popOutOfDrifts(dt);
@@ -985,7 +995,7 @@ export class DriveMode {
     // Running wide in a fast corner, past the tyres' grip, they squeal too.
     const pushing = 0.6 * Math.min(1, (this.car.pushing ?? 0) * 2);
     this.sound.screech(this.air.flying ? 0 : Math.max(sliding, braking, pushing) * squeal);
-    this.sound.hiss(this.air.flying ? 0 : this.surface.wet * Math.min(1, Math.abs(this.car.speed) / 20));
+    this.sound.hiss(this.air.flying ? 0 : beingWashed(this.car.x, this.car.z) ? 1 : this.surface.wet * Math.min(1, Math.abs(this.car.speed) / 20));
     this.clock += dt;
     if (this.round.tick(dt)) this.timeUp();
     this.tickLastSeconds();
@@ -2144,6 +2154,30 @@ export class DriveMode {
     }
   }
 
+  /** The fields and the weather make the car dirty, and the car wash cleans it. */
+  private getDirty(dt: number, onRoad: boolean): void {
+    const { x, z, speed } = this.car, washing = !this.air.flying && beingWashed(x, z);
+    if (washing) {
+      this.dirtyGoingIn = Math.max(this.dirtyGoingIn, this.grime.amount);
+      if (this.grime.wash(dt) && this.dirtyGoingIn >= WORTH_WASHING) {
+        this.tellNews(this.dirtyGoingIn >= FILTHY ? '★ Squeaky clean! There was a car under there after all' : '★ Squeaky clean!');
+        this.sound.pickUp();
+      }
+    } else {
+      this.dirtyGoingIn = 0;
+      if (!this.air.flying && this.grime.drive(dt, speed, onRoad, this.surface)) this.tellNews('🚗 Your car is filthy! There’s a car wash behind Sunset Mart on Bishop Boulevard');
+    }
+    this.grimePaint.show(this.grime);
+    this.carWash?.update(dt, this.car, washing ? (puff) => this.spray.add(puff) : null);
+  }
+
+  /** Something worth saying in free drive, at the top of the screen for a few seconds. */
+  private tellNews(words: string): void {
+    if (this.game !== 'free') return;
+    this.news = words;
+    this.newsUntil = this.clock + 5;
+  }
+
   /** The body leans out of turns and dips its nose under braking (squats a little pulling away), settling smoothly. */
   private leanInto(next: CarState, dt: number): void {
     if (dt <= 0) return;
@@ -2653,6 +2687,7 @@ export class DriveMode {
     this.bestScore = new BestScore(undefined, bestKeyFor(kind));
     this.modelShown = false;
     this.useShape(carShape(kind));
+    this.grime.clear(); // (a different car, fresh from the garage)
     this.showModel(kind);
     this.sound.useCar(kind, handling.topSpeed);
     this.dial.useCar(mph(handling.topSpeed));

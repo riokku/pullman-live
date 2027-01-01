@@ -148,6 +148,8 @@ import { addTracedFields } from './tracedFields';
 import { buildBedGrass, plantLotBeds } from './lotBeds';
 import { buildParks, clearOfParks, fixParks, levelPonds, parkCircles, parkFloodlights, PARKS, realPieces, trunkClearOfParks } from './parks';
 import { busRouteFrom, onBusRoute } from './drive/busRun';
+import { CarWash } from './drive/carWash';
+import { bushesOffCarWash, washWalls } from './drive/grime';
 import { DriveMode } from './drive/driveMode';
 import { surfaceFor } from './drive/roadSurface';
 import { BusAlertWatcher } from './busAlertWatcher';
@@ -275,6 +277,7 @@ async function start(): Promise<void> {
   plantsOffDriveways(bushData.bushes, tracedDriveways, wallOrDoor, true);
   bushesOffPaving(bushData.bushes, REAL_YARDS);
   bushesOffSpaces(bushData.bushes, map);
+  bushesOffCarWash(bushData.bushes);
   bushesOffBridges(bushData.bushes, map.roads);
   // The trees on the campus's malls stand where the photos show them, and nothing grows on bare paving.
   const campus = campusPlaces();
@@ -1166,6 +1169,11 @@ async function start(): Promise<void> {
   drive.busPainting = cougarPainting;
   drive.onNewPaint = (paint) => lampLight.shineOnPaint(paint);
   drive.furniture = new FurnitureIndex(furnitureCircles(lampSpots, benchSpots, hoopSpots));
+  // Sunset Mart's drive-through car wash, for a car that's been out in the fields.
+  drive.carWash = new CarWash(groundAt, QUALITY.sunShadows);
+  drive.furniture.add(washWalls());
+  scene.add(drive.carWash.group);
+  paved.lay(drive.carWash.floor);
   // The street-light poles are solid too (and the playgrounds' equipment, added once it's placed).
   drive.furniture.add(poleCircles([...lightSpots, ...power.plainPoles.map((pole) => ({ x: pole.x, z: pole.z, pole }))]));
   drive.furniture.add(trafficLights.poles.map((p) => ({ x: p.x, z: p.z, r: 0.22 })));
@@ -1482,6 +1490,7 @@ async function start(): Promise<void> {
       drive.night = dayNight.night;
       drive.surface = roadNow();
       drive.update(dt);
+      drive.carWash?.look(camera.position);
     } else if (fight?.active) {
       fight.update(dt);
       // Things that finish loading during a fight stay out of it too.
