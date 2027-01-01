@@ -1,7 +1,7 @@
 import { paintIcons } from './icons';
 import { EVENTS, nextGame, soon, upcoming, type EventId } from './whatsOn';
 
-const BUTTON: Record<EventId, string> = { 'game-day': 'game-day-button', market: 'market-button', fourth: 'fourth-button', lentil: 'lentil-button', halloween: 'halloween-button', graduation: 'graduation-button' };
+const BUTTON: Record<EventId, string> = { 'game-day': 'game-day-button', market: 'market-button', fourth: 'fourth-button', lentil: 'lentil-button', halloween: 'halloween-button', graduation: 'graduation-button', 'move-in': 'move-in-button' };
 
 /** The What's on button, and the list of events it opens in the card: each with its own button, which its event listens to (see `main.ts`). */
 export class WhatsOn {

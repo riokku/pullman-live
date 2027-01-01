@@ -20,7 +20,7 @@ import { seededRandom } from '../random';
 import { SLOW_ENOUGH, STOP_RADIUS, Shift, type Spot } from './passengers';
 import { distanceWords, PassengerMarkers } from './passengerMarkers';
 import { clockWords, LOW_TIME, Round } from './round';
-import { DriveSound, ENGINES, gearAt } from './sound';
+import { DriveSound, ENGINES, gearAt, planeNote } from './sound';
 import { SpeedDial } from './speedDial';
 import { BestScore, bestKeyFor } from './best';
 import { BestLap, DOWNTOWN, gapWords, lapWords, TimeTrial, type TrialEvent } from './timeTrial';
@@ -75,6 +75,8 @@ import type { FurnitureIndex } from './streetFurniture';
 
 /** The bus's brake pedal is this share of its full braking (Space): gentle enough for people standing up. */
 const BUS_BRAKE = 0.53;
+/** How fast a lawn sprinkler cleans the car, next to the car wash. */
+const RINSE = 0.4;
 /** The arrow floats this much higher over the bus than over a car (metres). */
 const ARROW_OVER_BUS = 1.6;
 /** ...and this much higher over a load of cheese or furniture. */
@@ -300,10 +302,15 @@ export class DriveMode {
   places: Spot[] = [];
   /** Other cars and buses near a spot, as circles to bump into. */
   traffic?: (x: number, z: number, within: number) => VehicleCircle[];
+  /** Where the crop duster's flying, or null while it's put away. */
+  plane: () => { x: number; y: number; z: number } | null = () => null;
+  private planeAway = Infinity;
   /** The holiday decorations, while they're up: snowmen to smash and a big tree to bump off (see `holidays.ts`). */
   festive?: () => FestiveThings | null;
   /** Fall's heaps of leaves along the streets, to drive through. */
   leafHeaps: LeafHeaps | null = null;
+  /** The lawn sprinklers, which rinse a dirty car a little (see `sprinklers.ts`). */
+  sprinklers: { wets(x: number, z: number): boolean } | null = null;
   /** Downtown's bolted-down lamp posts, benches, bike racks and bins, to bump off (see `streetFurniture.ts`). */
   furniture?: FurnitureIndex;
   /** The made-up traffic, if there is any yet: it reacts to you, gets shoved and honks. */
@@ -619,7 +626,7 @@ export class DriveMode {
     this.again = this.panel.querySelector('.drive-again')!;
     this.again.addEventListener('click', () => this.newRound());
     this.bookButton = this.panel.querySelector('.drive-book')!;
-    this.bookButton.addEventListener('click', () => { this.releaseAll(); this.sound.engine(0, 0); this.sound.screech(0); this.pages.show(); });
+    this.bookButton.addEventListener('click', () => { this.releaseAll(); this.sound.engine(0, 0); this.sound.screech(0); this.sound.hearPlane(null); this.pages.show(); });
     this.pages.onClose = () => this.showBook();
     this.showBook();
     this.modeButtons = [...this.panel.querySelectorAll<HTMLButtonElement>('.drive-modes .drive-mode')];
@@ -966,6 +973,7 @@ export class DriveMode {
     const z = THREE.MathUtils.clamp(next.z, t.minZ + 20, t.maxZ - 20);
     this.car = this.bumpIntoThings({ ...next, x, z, speed: x !== next.x || z !== next.z ? 0 : next.speed });
     this.hearTraffic();
+    this.hearPlane(dt);
     this.beDaring(dt);
     this.shake = Math.max(0, this.shake - dt * 3);
     this.scenery?.update(dt, this.car.x, this.car.z);
@@ -1144,6 +1152,7 @@ export class DriveMode {
     strollers.update(dt, this.clock, walker, this.footing, this.clock < this.wavingUntil);
     this.clock += dt;
     this.hearTraffic();
+    this.hearPlane(dt);
     this.chat(dt);
     this.scenery?.update(dt, walker.x, walker.z);
     this.shake = Math.max(0, this.shake - dt * 3);
@@ -1681,6 +1690,14 @@ export class DriveMode {
     }
   }
 
+  /** The crop duster droning over, as loud as it's near. */
+  private hearPlane(dt: number): void {
+    const plane = this.plane(), { x, z } = this.here, away = plane ? Math.hypot(plane.x - x, plane.y - this.groundAt(x, z), plane.z - z) : Infinity;
+    const closing = dt > 0 && Number.isFinite(away) && Number.isFinite(this.planeAway) ? (this.planeAway - away) / dt : 0;
+    this.planeAway = away;
+    this.sound.hearPlane(plane ? planeNote(away, closing) : null);
+  }
+
   /** Tells the traffic where you are, so it reacts, and plays its honks. */
   private hearTraffic(): void {
     const traffic = this.reactive?.();
@@ -2205,6 +2222,10 @@ export class DriveMode {
         this.tellNews(this.dirtyGoingIn >= FILTHY ? '★ Squeaky clean! There was a car under there after all' : '★ Squeaky clean!');
         this.sound.pickUp();
       }
+    } else if (!this.air.flying && this.grime.amount > 0 && this.sprinklers?.wets(x, z)) {
+      // A rinse, slower than the car wash.
+      this.dirtyGoingIn = Math.max(this.dirtyGoingIn, this.grime.amount);
+      if (this.grime.wash(dt * RINSE) && this.dirtyGoingIn >= WORTH_WASHING) this.tellNews('★ Rinsed clean by somebody’s sprinkler!');
     } else {
       this.dirtyGoingIn = 0;
       if (!this.air.flying && this.grime.drive(dt, speed, onRoad, this.surface)) this.tellNews('🚗 Your car is filthy! There’s a car wash behind Sunset Mart on Bishop Boulevard');

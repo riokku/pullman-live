@@ -930,6 +930,8 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
 .daring-sign i { display: block; height: 4px; width: 120px; margin: 6px auto 0; border-radius: 3px; background: var(--lamp, #ffcf70); transform-origin: center; }
 .daring-sign.is-new { animation: speech-pop 0.18s ease-out; }
 @media (max-width: 640px) { .daring-sign { font-size: 21px; } .daring-sign small { font-size: 15px; } }
+/* Out of the way of the open menu's buttons. */
+body:has(.drive-panel.is-open) .daring-sign { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .daring-sign.is-new { animation: none; } }
 .speech-bubble {
   position: fixed; left: 0; top: 0; translate: -50% calc(-100% - 12px); z-index: 5; pointer-events: none;
@@ -981,6 +983,14 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
 @media (pointer: coarse) {
   .drive-pad button:active { translate: 0 2px; filter: brightness(1.15); }
 }
+/* A phone held sideways: steering under one thumb and the pedals under the other, with the car in view between them, and the daring sign beside the road. */
+@media (pointer: coarse) and (max-height: 480px) {
+  .drive-pad:not([hidden]) { left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); }
+  .drive-pad button { flex: 0 1 104px; }
+  .drive-pad [data-key='right'] { margin-right: auto; }
+  .drive-dial { right: max(12px, env(safe-area-inset-right)); }
+  .daring-sign { left: max(14px, env(safe-area-inset-left)); top: 84px; translate: 0 0; font-size: 21px; }
+}
 
 /* "Tell me when it's close": a bell on each bus coming to a stop, and the banner it raises. */
 .card .arrivals .alert-bell {
@@ -1021,3 +1031,22 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
 .card .arrivals .alert-bell::before { content: none; }
 .card .arrivals .alert-bell .icon { display: block; margin: auto; }
 .card .arrivals .alert-bell:not(.on, :hover) .icon { filter: saturate(0.45); opacity: 0.8; }
+
+/* A phone held sideways has very little height: one line for the search and the places, one for the buttons (both slide), and a card beside them from top to bottom. */
+@media (max-height: 480px) and (min-width: 641px) {
+  .search-box { flex: 0 0 210px; }
+  .place-filter { flex: 1 1 0; min-width: 0; }
+  .action-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px 2px 11px; margin: -2px; pointer-events: auto; }
+  .action-row::-webkit-scrollbar { display: none; }
+  .top-actions { left: max(12px, env(safe-area-inset-left)); }
+  .title { left: max(12px, env(safe-area-inset-left)); }
+  .card { top: 50px; right: max(28px, env(safe-area-inset-right)); max-height: calc(100% - 92px); padding-top: 4px; }
+  .card::before { --roof: 46px; left: -20px; right: -20px; bottom: calc(100% - 8px); }
+  .card::after { display: none; }
+  .card-close { top: 8px; }
+  body:has(#card:not([hidden])) :is(.top-actions, .routes) { right: 396px; }
+  body:has(.card:not([hidden])) :is(.time-control, .status) { display: none; }
+  /* The clock's panel scrolls, without its roof. */
+  .time-panel { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: 126px; max-height: calc(100vh - 138px); margin: 0; padding: 8px 12px; overflow-y: auto; overscroll-behavior: contain; }
+  .time-panel::before { display: none; }
+}

@@ -11,9 +11,9 @@ import { paintByInstance } from './trafficCars';
  * Townspeople at an event, in their ordinary clothes: some standing about, some sitting, some
  * strolling up and down. Each event says who's where and what they're holding (`market.ts`).
  */
-export type Act = 'drink' | 'sit' | 'dance' | 'cook' | 'chat' | 'browse' | 'serve' | 'strum' | 'watch' | 'stroll' | 'sparkle' | 'drum' | 'cheer' | 'snap';
+export type Act = 'drink' | 'sit' | 'dance' | 'cook' | 'chat' | 'browse' | 'serve' | 'strum' | 'watch' | 'stroll' | 'sparkle' | 'drum' | 'cheer' | 'snap' | 'carry';
 
-/** Someone at an event, facing `face` (0 is south). A stroller walks `face`'s way for `far` metres and back. */
+/** Someone at an event, facing `face` (0 is south). A stroller walks `face`'s way for `far` metres and back; someone who `carry`s does too, with what they're holding in both arms one way and nothing on the way back. */
 export interface Visitor { act: Act; x: number; z: number; face: number; /** What's in their right hand: one of the event's own things. */ held?: string; far?: number; /** Their seat's height (m). */ seat?: number; grownUp?: boolean; young?: boolean; /** What they're dressed up in: one of the event's costumes. */ worn?: string; /** The colour of their clothes, if it matters. */ colour?: string; /** Which of the townspeople they can be, by name, if it matters: one whose own hat or backpack won't show through. */ from?: readonly string[]; /** Strollers with the same beat walk together. */ beat?: number }
 
 const CLOTHES = ['#3c6e9f', '#b84a4a', '#4f8a5b', '#d1a43a', '#6b5b95', '#9fb3c8', '#c46f3c', '#e7dcc4', '#d98a9a', '#5d8f8b'];
@@ -44,6 +44,7 @@ export function posture(act: Act, t: number, who: number): Bearing {
   if (act === 'watch') { b.rightElbow = 0.3; b.lean = -0.05; }
   // Taking a picture, with the phone held up in front.
   if (act === 'snap') Object.assign(b, { right: 1.25, rightElbow: 0.55, left: 1.05, leftElbow: 0.85, lean: -0.05 + 0.05 * sway, turn: 0.04 * sway });
+  if (act === 'carry') Object.assign(b, { left: 0.3, right: 0.3, leftElbow: 1.15, rightElbow: 1.15, lean: -0.05, turn: 0 });
   // Drawing rings in the air with a sparkler.
   if (act === 'sparkle') { b.right = 1.7 + 0.45 * Math.sin(t * 4 + who); b.rightElbow = 0.35 + 0.3 * Math.cos(t * 4 + who); b.left = 0.5 + 0.3 * talk; b.turn = 0.5 * Math.sin(t * 1.1 + who); b.up = 0.06 * Math.abs(Math.sin(t * 3 + who)); }
   if (act === 'drum') { b.left = 0.6 + 0.25 * Math.sin(t * 11); b.right = 0.6 - 0.25 * Math.sin(t * 11); b.leftElbow = b.rightElbow = 0.95; b.turn = 0.15 * Math.sin(t * 2.7); }
@@ -143,14 +144,15 @@ export class Crowd {
 
   private pose(g: Guest): void {
     const { look } = g, b = posture(g.act, this.clock, g.who);
-    let { x, z, face, y } = g, phase = 0, walking = 0;
-    if (g.act === 'stroll') {
+    let { x, z, face, y } = g, phase = 0, walking = 0, empty = false;
+    if (g.act === 'stroll' || g.act === 'carry') {
       const at = strolling(this.clock, g.far ?? 10, g.beat ?? g.who);
       x += Math.sin(face) * at.along; z += Math.cos(face) * at.along; y = this.groundAt(x, z);
       if (at.way < 0) face += Math.PI;
       walking = at.walking; phase = (at.along / STRIDE) * Math.PI * 2;
       b.turn = (1 - walking) * 0.5 * Math.sin(this.clock * 1.3 + g.who);
-      if (!g.held) { b.right = 0; b.rightElbow = 0.25; b.left = 0; }
+      empty = g.act === 'carry' && at.way < 0;
+      if (!g.held || empty) { b.right = 0; b.rightElbow = 0.25; b.left = 0; if (empty) { b.leftElbow = 0.25; b.lean = 0; } }
     }
     this.q.setFromAxisAngle(UP, face + b.turn);
     if (b.lean) this.q.multiply(this.tilt.setFromAxisAngle(ACROSS, b.lean));
@@ -164,7 +166,8 @@ export class Crowd {
     if (!g.held) return;
     const [hx, hy, hz] = handAt(look.hand, look.shoulder, b.right, b.rightElbow);
     this.q.setFromAxisAngle(ACROSS, -b.tip);
-    this.own.compose(this.p.set(hx, hy, hz), this.q, this.s.setScalar(look.child ? 0.8 : 1));
+    // (In both arms: in the middle, rather than in the right hand.)
+    this.own.compose(this.p.set(g.act === 'carry' ? 0 : hx, hy, hz), this.q, this.s.setScalar(empty ? 0 : look.child ? 0.8 : 1));
     this.props.get(g.held)!.setMatrixAt(g.prop, this.own.premultiply(this.m));
   }
 

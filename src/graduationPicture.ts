@@ -121,7 +121,7 @@ function gownShape(gown: Gown): THREE.BufferGeometry {
   return capShape(p).done();
 }
 
-const phoneShape = () => new Parts().own(box(0.08, 0.15, 0.012, 0, 0.04, 0.02), '#22252b').own(box(0.068, 0.13, 0.002, 0, 0.04, 0.013), '#9cc7e0').done();
+export const phoneShape = () => new Parts().own(box(0.08, 0.15, 0.012, 0, 0.04, 0.02), '#22252b').own(box(0.068, 0.13, 0.002, 0, 0.04, 0.013), '#9cc7e0').done();
 
 /** A bunch of flowers in paper. */
 function flowersShape(): THREE.BufferGeometry {
@@ -134,7 +134,7 @@ function flowersShape(): THREE.BufferGeometry {
 const balloon = (p: Parts, x: number, y: number, z: number, r: number, colour: string) => p.own(new THREE.SphereGeometry(r, 9, 7).scale(1, 1.18, 1).translate(x, y, z), colour).own(new THREE.ConeGeometry(r * 0.16, r * 0.25, 5).translate(x, y - r * 1.25, z), colour);
 
 /** Four balloons on their strings. */
-function balloonsShape(): THREE.BufferGeometry {
+export function balloonsShape(): THREE.BufferGeometry {
   const p = new Parts();
   for (const [i, [x, y, z]] of [[-0.16, 1.5, 0.05], [0.17, 1.6, 0.02], [0.02, 1.8, -0.1], [0.02, 1.45, 0.2]].entries()) {
     balloon(p, x, y, z, 0.16, BALLOONS[i]);
