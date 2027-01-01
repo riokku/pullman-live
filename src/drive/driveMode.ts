@@ -31,6 +31,8 @@ import { QueueCars } from './queueCars';
 import { BestErrand, ERRANDS, ErrandRun, stars, wayThere, type Errand, type ErrandEvent } from './errands';
 import { GLINTS_WITHIN, LENTILS, Scrapbook, type GoldenLentil } from './goldenLentils';
 import { LentilGlints } from './lentilGlints';
+import { Daring, type DaringEvent, FEAT_WORDS, worth } from './daring';
+import { DaringSign } from './daringSign';
 import { JumpBook, pushOffRamp, rampAt, type JumpRamp } from './jumpRamps';
 import { JumpRampPicture } from './jumpRampPicture';
 import { ScrapbookPages } from './scrapbookPages';
@@ -493,6 +495,9 @@ export class DriveMode {
   private readonly scrapbook = new Scrapbook();
   private readonly pages = new ScrapbookPages(this.scrapbook);
   private readonly glints = new LentilGlints((x, z) => this.standingAt(x, z));
+  /** Close calls, slides and jumps in a row, and the sign that counts them. */
+  private daring = new Daring();
+  private readonly daringSign = new DaringSign();
   /** Free drive's hay-bale jumps (built on your first drive), your best off each, and the one you're flying off. */
   private ramps: JumpRampPicture | null = null;
   private readonly jumps = new JumpBook();
@@ -680,6 +685,8 @@ export class DriveMode {
     this.releaseAll();
     this.scene.remove(this.mesh, this.wheelRig, this.markers.group, this.skids.mesh, this.scuffs.mesh, this.puffs.mesh, this.spray.mesh, this.debris.mesh, this.sparks.mesh, this.lights.lamps, this.streaks.mesh, this.glints.group);
     if (this.ramps) this.scene.remove(this.ramps.group);
+    this.daring = new Daring();
+    this.daringSign.hide();
     this.streaks.clear();
     this.pops.reset();
     this.lights.off();
@@ -729,6 +736,8 @@ export class DriveMode {
     this.startRun();
     this.startErrand();
     this.tally = new FreeDriveTally();
+    this.daring = new Daring();
+    this.daringSign.hide();
     this.round = new Round();
     this.damage.repair();
     this.quiet();
@@ -914,6 +923,7 @@ export class DriveMode {
     const z = THREE.MathUtils.clamp(next.z, t.minZ + 20, t.maxZ - 20);
     this.car = this.bumpIntoThings({ ...next, x, z, speed: x !== next.x || z !== next.z ? 0 : next.speed });
     this.hearTraffic();
+    this.beDaring(dt);
     this.shake = Math.max(0, this.shake - dt * 3);
     this.scenery?.update(dt, this.car.x, this.car.z);
     this.fly(dt);
@@ -1581,6 +1591,33 @@ export class DriveMode {
     return `🙋 Find a passenger: follow the arrow · ${distanceWords(away)}`;
   }
 
+  /** Daring driving counts with a passenger aboard, who tips for it, and in free drive, for fun. */
+  private get daringCounts(): boolean { return this.game === 'free' ? !this.walker : this.game === 'fares' && !!this.shift?.riding && !this.round.over; }
+
+  private beDaring(dt: number): void {
+    if (this.daringCounts) for (const event of this.daring.update(dt, { car: this.car, flying: this.air.flying, knock: this.knocked, traffic: this.traffic?.(this.car.x, this.car.z, 16) ?? [] })) this.showDaring(event);
+    // (Dropped off mid-run: what you've done still counts. Not once time's up.)
+    else if (this.daring.chain) { if (this.round.over) this.daringSign.hide(); else this.showDaring({ kind: 'banked', chain: this.daring.chain, points: worth(this.daring.chain) }); this.daring = new Daring(); }
+    this.daringSign.update(dt, this.daring.timeLeft);
+  }
+
+  private showDaring(event: DaringEvent): void {
+    const fares = this.game === 'fares';
+    if (event.kind === 'feat') {
+      this.daringSign.show(FEAT_WORDS[event.feat], event.chain, fares ? `$${worth(event.chain)}` : '');
+      this.sound.daring(event.chain);
+    } else if (event.kind === 'spoilt') {
+      if (event.chain > 1) this.daringSign.end('Oops!', 'You lost it');
+      else this.daringSign.hide();
+    } else {
+      this.tally.daring(event.chain);
+      if (fares) this.round.tipped(event.points);
+      if (fares) this.daringSign.end(`+$${event.points} tip`, event.chain > 1 ? `${event.chain} in a row` : '');
+      else if (event.chain > 1) this.daringSign.end(`${event.chain} in a row!`, '');
+      else this.daringSign.hide();
+    }
+  }
+
   /** Tells the traffic where you are, so it reacts, and plays its honks. */
   private hearTraffic(): void {
     const traffic = this.reactive?.();
@@ -1813,6 +1850,7 @@ export class DriveMode {
     this.landingDust(strength);
     this.tally.jump(landed.airtime);
     if (landed.airtime >= JUMP_TALK) this.react('jump');
+    if (landed.airtime >= BIG_AIR && this.daringCounts) this.showDaring(this.daring.landed());
     if (this.landedOff(landed.airtime)) return;
     if (landed.airtime >= BIG_AIR && this.clock >= this.newsUntil) {
       this.news = `🛫 Big air! ${landed.airtime.toFixed(1)} s`;

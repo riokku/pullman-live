@@ -770,7 +770,7 @@ body:has(.card:not([hidden])) .time-control { display: none; }
 .drive-dial-needle { fill: #ff8a4c; stroke: #7d2d10; stroke-width: 0.8; stroke-linejoin: round; }
 .drive-dial-hub { fill: url(#dial-brass); stroke: #4a2509; stroke-width: 0.8; }
 /* While driving, the map's own buttons and cards step aside (the data credits stay). */
-body.driving > :not(canvas, .drive-panel, .drive-pad, .drive-dial, .speech-bubble, .scrapbook, .lentil-card, .loading, .credits, script) { display: none !important; }
+body.driving > :not(canvas, .drive-panel, .drive-pad, .drive-dial, .speech-bubble, .daring-sign, .scrapbook, .lentil-card, .loading, .credits, script) { display: none !important; }
 /* The fight (docs/combat-plan.md): a board of hearts, a banner, comic words, and a thumbstick with big buttons on touch screens. */
 body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-treats, .fight-pad, .fight-words, .fight-warnings, .fight-banner, .fight-boss, .fight-heroes, .loading, .credits, script) { display: none !important; }
 .fight-board {
@@ -911,6 +911,18 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
 }
 @media (prefers-reduced-motion: reduce) { .fight-heroes button { transition: none; } .fight-moves .is-ready, .fight-treats div, .fight-had div { animation: none; } .fight-words b { animation-name: fight-word-still; } .fight-banner.is-new strong, .fight-boss, .fight-board.is-hurt .fight-hearts { animation: none; } @keyframes fight-word-still { 90% { opacity: 1; } 100% { opacity: 0; } } }
 /* What passengers and people out walking say, in a bubble over them (see `speechBubble.ts`). */
+/* Close calls, slides and jumps in a row, counted over the road ahead. */
+.daring-sign {
+  position: fixed; left: 50%; top: max(21vh, 130px); translate: -50% 0; z-index: 6; pointer-events: none; text-align: center; white-space: nowrap;
+  padding: 7px 18px 8px; border-radius: 14px; background: rgb(58 26 10 / 0.84); border: 2px solid #c98a3c;
+  color: #ffdc8a; font: 800 25px/1.1 var(--title-font); text-shadow: 0 2px 0 #3a1a06;
+}
+.daring-sign[hidden], .daring-sign [hidden] { display: none !important; }
+.daring-sign small { display: block; margin-top: 3px; font: 700 17px/1.2 'Alegreya Sans', system-ui, sans-serif; color: #b6ec9f; }
+.daring-sign i { display: block; height: 4px; width: 120px; margin: 6px auto 0; border-radius: 3px; background: var(--lamp, #ffcf70); transform-origin: center; }
+.daring-sign.is-new { animation: speech-pop 0.18s ease-out; }
+@media (max-width: 640px) { .daring-sign { font-size: 21px; } .daring-sign small { font-size: 15px; } }
+@media (prefers-reduced-motion: reduce) { .daring-sign.is-new { animation: none; } }
 .speech-bubble {
   position: fixed; left: 0; top: 0; translate: -50% calc(-100% - 12px); z-index: 5; pointer-events: none;
   display: flex; align-items: center; gap: 7px; max-width: min(300px, 70vw); width: max-content;
