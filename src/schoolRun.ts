@@ -22,6 +22,15 @@ export const BUS = { long: 10.6, wide: 2.4, gap: 1.9 } as const;
 /** How far ahead of a bus's middle its door is. */
 export const DOOR = 3.05;
 
+/** Pullman's clock for a date: the day, and how many minutes into it. */
+export function schoolClock(date: Date): { open: boolean; monday: boolean; now: number } {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(date);
+  const part = (type: string) => parts.find((p) => p.type === type)!.value;
+  return { open: schoolDay(part('weekday'), Number(part('month')), Number(part('day'))), monday: part('weekday') === 'Mon', now: Number(part('hour')) * 60 + Number(part('minute')) };
+}
+/** The first bell and the last (minutes into the day), by Jefferson's: 8:20 to 2:50, and from 8:50 on Mondays. */
+export const bells = (monday: boolean) => ({ first: 8 * 60 + (monday ? 50 : 20), last: 14 * 60 + 50 });
+
 /** Whether there's school that day in Pullman: weekdays from September to mid-June, but for Thanksgiving and the winter break. */
 function schoolDay(weekday: string, month: number, day: number): boolean {
   if (weekday === 'Sat' || weekday === 'Sun') return false;
@@ -31,12 +40,10 @@ function schoolDay(weekday: string, month: number, day: number): boolean {
   return !(month === 11 && ((weekday === 'Thu' && day >= 22 && day <= 28) || (weekday === 'Fri' && day >= 23 && day <= 29)));
 }
 
-/** What the buses are doing, by Jefferson's bells: 8:20 to 2:50, and from 8:50 on Mondays. */
+/** What the buses are doing at the schools, by the bells. */
 export function schoolRun(date: Date): Run | null {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(date);
-  const part = (type: string) => parts.find((p) => p.type === type)!.value;
-  if (!schoolDay(part('weekday'), Number(part('month')), Number(part('day')))) return null;
-  const now = Number(part('hour')) * 60 + Number(part('minute')), first = 8 * 60 + (part('weekday') === 'Mon' ? 50 : 20), last = 14 * 60 + 50;
+  const { open, monday, now } = schoolClock(date), { first, last } = bells(monday);
+  if (!open) return null;
   if (now >= first - 25 && now < first) return 'arriving';
   return now >= last - 5 && now < last + 20 ? 'leaving' : null;
 }
@@ -44,7 +51,7 @@ export function schoolRun(date: Date): Run | null {
 /** The school run asked for in the address, on any day: `?school=on` (or `?school=home` for the afternoon's), or `?school=off` for none. Undefined leaves it to the date. */
 export function schoolPreview(search: string): Run | null | undefined {
   const asked = new URLSearchParams(search).get('school');
-  return asked === 'on' ? 'arriving' : asked === 'home' ? 'leaving' : asked === 'off' ? null : undefined;
+  return asked === 'on' ? 'arriving' : asked === 'home' ? 'leaving' : asked === 'off' || asked === 'driving' ? null : undefined;
 }
 
 /** A place beside a loop: `along` forward from the front bus's middle, `out` to its right, where the school is. */

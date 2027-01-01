@@ -309,6 +309,8 @@ export class DriveMode {
   festive?: () => FestiveThings | null;
   /** Fall's heaps of leaves along the streets, to drive through. */
   leafHeaps: LeafHeaps | null = null;
+  /** The school buses on their rounds: what one says of how you drove by it, if anything (see `schoolRoutes.ts`). */
+  schoolBuses: { says(car: { x: number; z: number; heading: number; speed: number }): string | null } | null = null;
   /** The lawn sprinklers, which rinse a dirty car a little (see `sprinklers.ts`). */
   sprinklers: { wets(x: number, z: number): boolean } | null = null;
   /** Downtown's bolted-down lamp posts, benches, bike racks and bins, to bump off (see `streetFurniture.ts`). */
@@ -2230,6 +2232,8 @@ export class DriveMode {
       this.dirtyGoingIn = 0;
       if (!this.air.flying && this.grime.drive(dt, speed, onRoad, this.surface)) this.tellNews('🚗 Your car is filthy! There’s a car wash behind Sunset Mart on Bishop Boulevard');
     }
+    const said = this.air.flying ? null : this.schoolBuses?.says(this.car);
+    if (said) this.tellNews(said);
     this.grimePaint.show(this.grime);
     this.carWash?.update(dt, this.car, washing ? (puff) => this.spray.add(puff) : null);
   }
