@@ -90,6 +90,7 @@ as an app that opens without a connection.
 - **Install:** "Install app" in Chrome or Edge, or "Add to Home Screen" on a phone. After one
   visit the map also opens offline, with buses following the timetable (`public/sw.js`).
   Files from older versions are only cleared out while online, once the newest version has loaded and is stored.
+- **Slow phones:** if the picture can't keep up, it softens a little until it can, and sharpens again once there's time to spare; words and buttons stay sharp (see `docs/decisions/0317-keeping-up-on-slow-phones.md`).
 - **Look:** a storybook version of Pullman: golden light, a painted sky with a warm haze at the horizon, and soft brush strokes on the buildings, trees, traffic and people. New models follow the [storybook style guide](docs/storybook-style.md) (see `docs/decisions/0010-storybook-look.md`).
   The menus match the town: cards are little lamplit houses, buttons are painted planks, signs are timber, and the start screen opens on game night at the stadium, in crimson and gray (see `docs/decisions/0182-storybook-menus.md` and `docs/decisions/0209-game-day-start-screen.md`).
   The marks on the map match too: arrival times ride over the buses on wooden tags painted in the route's colour, saved stops wear a carved gold star, and a building you tap lights up as if by lantern.
@@ -474,6 +475,7 @@ src/            The map (runs in the browser)
   buildingBlocks.ts  Draws the buildings a block at a time, skipping blocks out of view (see docs/decisions/0180-buildings-in-blocks.md)
   groundBlocks.ts Draws the land, streets, curbs, paths and other ground pieces only where they're in view (see docs/decisions/0227-ground-in-view.md)
   townTiles.ts    Draws the trees and bushes a block at a time, skipping blocks out of view and drawing far-off bushes as simple domes (see docs/decisions/0179-town-in-blocks.md and 0185-far-bushes.md)
+  keepUp.ts       Softens the picture a little on a device that can't keep up, and sharpens it again when it can
   bushes.ts       Bushes and hedges from the lidar survey, coloured by the seasons
   trees.ts        Trees (treeKinds.ts picks each one's kind, treeModels.ts loads the models, treeDetail.ts draws the full shapes near the camera, treeSway.ts sways them in the wind, bareTrees.ts and bareBranches.ts strip the leafy ones in winter)
   leafyCrowns.ts  The painted leaves, needles and spruce boughs on the trees near the camera (see docs/decisions/0173-leafy-trees.md)
