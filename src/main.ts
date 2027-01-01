@@ -83,6 +83,7 @@ import { DOOR_POOL, FLOOD_POOL, GLOBE_POOL, LampLight, paintLight, STREET_POOL }
 import { inNewerNeighbourhood, type StreetAges } from './streetAges';
 import { buildStreetLightPoles, roomForPoles, streetLightPlaces, trunksOf } from './streetLightPoles';
 import { ironworkSpots, StreetIronwork } from './streetIronwork';
+import { laidOver, openRoadsides, Roadsides } from './roadsides';
 import { buildPowerLines, NO_WIRES, powerLines } from './powerLines';
 import { signalPoles, TrafficLights } from './trafficLights';
 import { buildGatesAndBollards, clearOfBarriers } from './gatesAndBollards';
@@ -493,7 +494,7 @@ async function start(): Promise<void> {
   trafficLights.group.children.forEach((mesh) => { mesh.castShadow &&= QUALITY.sunShadows; mesh.receiveShadow = QUALITY.sunShadows; });
   scene.add(trafficLights.group);
   // Manhole covers, storm drains and mended patches in the streets.
-  const ironwork = new StreetIronwork(ironworkSpots(map.roads, (x, z) => roadTops.at(x, z)), QUALITY.sunShadows);
+  const ironwork = new StreetIronwork(ironworkSpots(map.roads, (x, z) => roadTops.at(x, z), sides), QUALITY.sunShadows);
   for (const { mesh, spots } of ironwork.kinds) townTiles.add(mesh, spots, () => NO_SHAPE);
   seasons.watch((_season, snow) => ironwork.setSeason(snow));
   // The fire hydrants and post boxes OpenStreetMap maps, each stepped clear of the street.
@@ -608,6 +609,15 @@ async function start(): Promise<void> {
       wheat.receiveShadow = QUALITY.sunShadows;
       scene.add(wheat);
       groundBlocks.add(wheat);
+    },
+    () => {
+      // Gravel shoulders, rough grass and reflector posts along the country roads.
+      const roadsides = new Roadsides(openRoadsides(map, sides, laidOver(map.areas)), terrain, groundAt, QUALITY.parkPlants);
+      roadsides.verges.receiveShadow = QUALITY.sunShadows;
+      scene.add(roadsides.verges);
+      groundBlocks.add(roadsides.verges);
+      for (const { mesh, spots } of roadsides.kinds) townTiles.add(mesh, spots, () => NO_SHAPE, QUALITY.smallThings);
+      seasons.watch((season, snow) => roadsides.setSeason(season, snow));
     },
     async () => {
       // The paths and trails, laid as crisp strips of asphalt, concrete, gravel or dirt.

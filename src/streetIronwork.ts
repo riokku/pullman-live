@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { StreetSides } from './curbs';
 import type { MapRoad } from './data';
 import { pointAlong } from './drive/smashables';
 import { Part } from './drive/streetKit';
@@ -21,8 +22,8 @@ const APART: Record<IronworkKind, number> = { manhole: 62, drain: 78, patch: 95 
 /** How far a drain's middle is from the curb (m). */
 const BY_CURB = 0.36;
 
-/** Where everything goes. `top` is the height of the street as drawn, or null off it. */
-export function ironworkSpots(roads: readonly MapRoad[], top: (x: number, z: number) => number | null): Ironwork[] {
+/** Where everything goes. `sides` says which streets have curbs (all of them, if not given): there are no drains or manholes on a country road. `top` is the height of the street as drawn, or null off it. */
+export function ironworkSpots(roads: readonly MapRoad[], top: (x: number, z: number) => number | null, sides?: readonly (StreetSides | null)[]): Ironwork[] {
   const spots: Ironwork[] = [];
   const lay = (kind: IronworkKind, x: number, z: number, heading: number, long: number, wide: number) => {
     const s = Math.sin(heading), c = Math.cos(heading), y = top(x, z);
@@ -36,7 +37,7 @@ export function ironworkSpots(roads: readonly MapRoad[], top: (x: number, z: num
   };
   roads.forEach((road, r) => {
     if ((road.k !== 'minor' && road.k !== 'major') || road.b) return;
-    const rand = seededRandom(hashString(`ironwork:${r}`));
+    const rand = seededRandom(hashString(`ironwork:${r}`)), curbed = { left: sides?.[r]?.left !== 'n', right: sides?.[r]?.right !== 'n' };
     let length = 0;
     for (let i = 2; i < road.p.length; i += 2) length += Math.hypot(road.p[i] - road.p[i - 2], road.p[i + 1] - road.p[i - 1]);
     for (const kind of ['manhole', 'drain', 'patch'] as const) {
@@ -44,11 +45,13 @@ export function ironworkSpots(roads: readonly MapRoad[], top: (x: number, z: num
         const at = pointAlong(road.p, d)!, way = Math.atan2(at.fx, at.fz);
         if (kind === 'drain') {
           for (const side of [-1, 1]) {
+            if (!curbed[side < 0 ? 'left' : 'right']) continue;
             const out = (road.w / 2 - BY_CURB) * side;
             lay('drain', at.x - at.fz * out, at.z + at.fx * out, way + (side > 0 ? Math.PI : 0), 0.95, 0.5);
           }
           continue;
         }
+        if (kind === 'manhole' && !curbed.left && !curbed.right) continue;
         const out = (kind === 'manhole' ? road.w * 0.23 : road.w * (0.12 + rand() * 0.2)) * (rand() < 0.5 ? -1 : 1);
         const long = kind === 'manhole' ? 1 : 1.6 + rand() * 3.2, wide = kind === 'manhole' ? 1 : 1 + rand() * 1.1;
         lay(kind, at.x - at.fz * out, at.z + at.fx * out, way + (kind === 'patch' ? (rand() - 0.5) * 0.08 : 0), long, wide);
