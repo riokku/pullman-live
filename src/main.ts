@@ -122,6 +122,7 @@ import { GroundBlocks } from './groundBlocks';
 import { TownTiles } from './townTiles';
 import { bushSpots, plantBushes, type BushData } from './bushes';
 import { curbMesh, streetSides } from './curbs';
+import { CropDuster, dusterOut, flightOver, sprayedField } from './cropDuster';
 import { buildCrossingIslands, CROSSING_ISLANDS } from './crossingIslands';
 import { neighbourhoodSidewalkMesh } from './neighbourhoodSidewalks';
 import { buildWalls } from './walls';
@@ -1016,7 +1017,7 @@ async function start(): Promise<void> {
     ...[...fromSurvey(treeData.trees), ...streetTrees].map(({ x, z }) => ({ x, z, r: 0.6 })),
     ...fromSurvey(bushData.bushes).map((b) => ({ x: b.x, z: b.z, r: b.radius * 0.8 })),
   ], (x, z) => driveBuildings.tallestAt(x, z) === 0 && !onPoolDeck(x, z));
-  let harvesting: Harvest | null = null;
+  let harvesting: Harvest | null = null, duster: CropDuster | null = null;
   const drive = new DriveMode(scene, camera, controls, terrain, driveRoads, driveBuildings);
   drive.drawnRoads = roads;
   drive.lightScale = lightScale.value;
@@ -1124,6 +1125,7 @@ async function start(): Promise<void> {
     showMapMarks(!on);
     litterBins.visible = true;
     if (harvesting) harvesting.away = on;
+    if (duster) duster.away = on;
     // A golden afternoon at harvest time, whatever it's like outside.
     timeControl.stage(on ? { time: new Date('2026-08-21T22:15:00Z'), season: 'summer', weather: 'clear' } : null);
     sunShadows?.closeUp(on ? 40 : null);
@@ -1341,6 +1343,7 @@ async function start(): Promise<void> {
     forest.detail?.update(camera);
     townTiles.update(camera.position);
     harvesting?.update(dt, camera.position);
+    duster?.update(dt, () => dusterOut(seasons.season, seasons.snow || weather.look.precipitation !== null, dayNight.time));
     groundBlocks.update(camera);
     parkedCars?.update(camera.position);
     bushes.foliage.update(camera.position);
@@ -1435,6 +1438,13 @@ async function start(): Promise<void> {
   harvesting = harvest;
   if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { harvest });
   lampLight.shineOn(harvest.group);
+  // And in spring, the crop duster over one.
+  const dusted = sprayedField(map);
+  if (dusted) {
+    duster = new CropDuster(flightOver(dusted, terrain), QUALITY.sunShadows);
+    scene.add(duster.group);
+    if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { duster });
+  }
 
   // From here on the town is drawn every frame, except while something is being got ready behind the
   // loading screen. (Nor behind the start screen, which hides it: that keeps the buttons quick.)
