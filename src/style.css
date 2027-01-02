@@ -751,7 +751,27 @@ body:has(.card:not([hidden])) .time-control { display: none; }
 .scrapbook h3 { font: 700 17px/1.2 var(--title-font); margin-bottom: 4px; }
 .scrapbook-ends { display: flex; flex-wrap: wrap; gap: 8px; }
 :is(.scrapbook, .lentil-card) .drive-mode { font-size: 15px; min-height: 38px; padding-inline: 12px; }
-@media (prefers-reduced-motion: reduce) { .lentil-card { animation: none; } }
+/* The stickers in the scrapbook (see `stickers.ts`): rounds of coloured paper with a white edge, each stuck on a little crooked. */
+.sticker {
+  flex: none; display: grid; place-items: center; width: 62px; aspect-ratio: 1; border-radius: 50%; font-size: 27px; rotate: -7deg;
+  border: 4px solid #fffaf0; box-shadow: 0 2px 5px rgb(60 30 10 / 0.45);
+  background: radial-gradient(circle at 32% 26%, rgb(255 255 255 / 0.55), transparent 46%), var(--paper);
+}
+.sticker .icon { margin: 0; vertical-align: 0; }
+.sticker.is-gold { border-color: #e7ae2c; box-shadow: 0 0 0 2px #8f5b12, 0 3px 7px rgb(60 30 10 / 0.5); }
+.sticker.is-empty { border: 3px dashed var(--edge); box-shadow: none; background: none; }
+.sticker.is-empty .icon { filter: grayscale(1); opacity: 0.45; }
+.scrapbook li.scrapbook-sticker { display: flex; align-items: center; gap: 13px; }
+.scrapbook li:nth-child(3n) .sticker { rotate: 6deg; }
+.scrapbook li:nth-child(4n) .sticker { rotate: -2deg; }
+.scrapbook .scrapbook-best { font-weight: 700; color: var(--ink); }
+.scrapbook-chapters { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 640px) { .scrapbook-chapters { gap: 6px; } .scrapbook .scrapbook-chapters .drive-mode { font-size: 14px; padding-inline: 7px; } }
+.scrapbook-chapters .drive-mode:not([aria-pressed='true']) { opacity: 0.72; }
+.lentil-card.is-sticker { grid-template-columns: auto 1fr; column-gap: 14px; width: auto; max-width: min(340px, calc(100vw - 136px)); padding-bottom: 20px; }
+.lentil-card.is-sticker .sticker { grid-row: 1 / 4; align-self: center; width: 74px; font-size: 32px; animation: sticker-on 0.45s ease-out; }
+@keyframes sticker-on { from { scale: 2; rotate: 24deg; opacity: 0; } 70% { scale: 0.92; } }
+@media (prefers-reduced-motion: reduce) { .lentil-card, .lentil-card.is-sticker .sticker { animation: none; } }
 /* On a phone the story sits over the pedals. */
 @media (pointer: coarse) { .lentil-card { left: 16px; bottom: calc(126px + env(safe-area-inset-bottom)); width: min(390px, calc(100vw - 136px)); padding: 9px 12px 10px; } .lentil-card p { font-size: 14px; line-height: 1.3; } }
 /* The speed dial in the bottom corner (see `speedDial.ts`). */
