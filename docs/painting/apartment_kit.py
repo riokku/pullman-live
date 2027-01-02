@@ -25,6 +25,7 @@ def build_mesh(keys, mats):
         slopes.setdefault(at, []).append((f, tx, ty))
     for pieces in slopes.values():
         top = max(l.vert.co.dot(ty) for f, _, ty in pieces for l in f.loops)
+        if pieces[0][0].normal.z < 0.3: top += 0.5          # shakes on a wall: no ridge caps along their top
         for f, tx, ty in pieces:
             for l in f.loops:
                 l[uvl].uv = (l.vert.co.dot(tx) / SHINGLE + 60, 1 - (top - l.vert.co.dot(ty)) / SHINGLE)
