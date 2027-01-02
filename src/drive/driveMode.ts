@@ -624,7 +624,10 @@ export class DriveMode {
     this.pad.setAttribute('aria-hidden', 'true');
     this.pad.innerHTML = `
       <button type="button" data-key="left">◀</button><button type="button" data-key="right">▶</button>
-      <button type="button" data-key="brake">Brake</button><button type="button" data-key="gas">Go</button>`;
+      <button type="button" data-key="brake">Brake</button><button type="button" data-key="gas">Go</button>
+      <button type="button" class="drive-honk">Honk</button>`;
+    const honk = this.pad.querySelector<HTMLButtonElement>('.drive-honk')!;
+    honk.addEventListener('pointerdown', (e) => { e.preventDefault(); this.sound.wake(); this.honkHorn(); });
     document.body.append(this.panel, this.pad, this.dial.el);
     this.speedo = this.panel.querySelector('.drive-speed span')!;
     this.job = this.panel.querySelector('.drive-job')!;
@@ -668,7 +671,7 @@ export class DriveMode {
     this.panel.addEventListener('pointerdown', () => this.sound.wake());
     this.markers = new PassengerMarkers(terrain, (x, z) => this.standingAt(x, z));
     this.panel.querySelector('.drive-stop')!.addEventListener('click', () => this.stop());
-    for (const pad of this.pad.querySelectorAll<HTMLButtonElement>('button')) {
+    for (const pad of this.pad.querySelectorAll<HTMLButtonElement>('[data-key]')) {
       const key = pad.dataset.key as keyof Held;
       // On foot, the brake is for jumping.
       const set = (down: boolean) => (e: PointerEvent) => { e.preventDefault(); this.held[key === 'brake' && this.walker ? 'handbrake' : key] = down; if (down) this.sound.wake(); };
@@ -1208,6 +1211,7 @@ export class DriveMode {
   private showOnFoot(): void {
     const onFoot = !!this.walker;
     this.pad.querySelector('[data-key="brake"]')!.textContent = onFoot ? 'Jump' : 'Brake';
+    this.pad.querySelector('.drive-honk')!.textContent = onFoot ? 'Wave' : 'Honk';
     this.heroButtons.hidden = !onFoot;
     for (const button of this.heroButtons.querySelectorAll<HTMLButtonElement>('button')) button.setAttribute('aria-pressed', String(button.dataset.hero === this.walkingAs));
     this.dial.el.hidden = onFoot || !this.active;

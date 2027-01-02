@@ -981,6 +981,8 @@ body:has(.drive-panel.is-open) .daring-sign { visibility: hidden; }
   .drive-ends .drive-mute { font-size: 19px; padding-inline: 0; }
 }
 @media (pointer: coarse) {
+  /* The horn, above the steering, out of the way of both thumbs until you want it. */
+  .drive-pad .drive-honk { position: absolute; left: 0; bottom: calc(100% + 12px); width: 84px; height: 52px; font-size: 18px; }
   .drive-pad button:active { translate: 0 2px; filter: brightness(1.15); }
 }
 /* A phone held sideways: steering under one thumb and the pedals under the other, with the car in view between them, and the daring sign beside the road. */

@@ -11,6 +11,7 @@ Chris asked for a job taking fans to the game. Every errand so far rewards care:
 - **Not a licence to crash:** a bump costs a cheer too, so it's fast and tidy that wins.
 - **The horn can't be leaned on:** a honk counts once every five seconds.
 - **The home game is on for it,** on an October Saturday, whatever the real day, by the same `scene` as market day (0351).
+- **Phones get a Honk button** above the steering, in every driving game: until now only keyboards and controllers had a horn. On foot it says Wave.
 - **The taxi flies a crimson and gray flag** from each back window, with no logo on it.
 - The rules are in `src/drive/spirit.ts`.
 
