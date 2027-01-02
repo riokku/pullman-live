@@ -772,6 +772,21 @@ export const LANDMARKS: Landmark[] = [
   { note: 'Terrace Apartments above NE Merman Drive, building G', model: 'models/landmarks/terrace_apartments_g.glb', x: 1353.78, z: -1199.12, rotationDegrees: 0 },
   { note: 'Terrace Apartments above NE Merman Drive, building H', model: 'models/landmarks/terrace_apartments_h.glb', x: 1382.83, z: -1147.5, rotationDegrees: 0 },
   { note: 'Terrace Apartments above NE Merman Drive, building J', model: 'models/landmarks/terrace_apartments_j.glb', x: 1435.25, z: -1214.65, rotationDegrees: 0 },
+  { note: 'Chief Joseph Village on Chief Joseph Drive, building A1', model: 'models/landmarks/chief_joseph_village_a1.glb', x: 1521.03, z: -1211.42, rotationDegrees: 0 },
+  { note: 'Chief Joseph Village on Chief Joseph Drive, building A2', model: 'models/landmarks/chief_joseph_village_a2.glb', x: 1536.98, z: -1209.52, rotationDegrees: 0 },
+  { note: 'Chief Joseph Village on Chief Joseph Drive, building A3', model: 'models/landmarks/chief_joseph_village_a3.glb', x: 1553.25, z: -1211.53, rotationDegrees: 0 },
+  { note: 'Chief Joseph Village on Chief Joseph Drive, building A4', model: 'models/landmarks/chief_joseph_village_a4.glb', x: 1570.4, z: -1207.62, rotationDegrees: 0 },
+  { note: 'Chief Joseph Village on Chief Joseph Drive, building B1', model: 'models/landmarks/chief_joseph_village_b1.glb', x: 1600.1, z: -1205.3, rotationDegrees: 0 },
+  { note: 'Chief Joseph Village on Chief Joseph Drive, building B2', model: 'models/landmarks/chief_joseph_village_b2.glb', x: 1617.65, z: -1206.47, rotationDegrees: 0 },
+  { note: 'Chief Joseph Village on Chief Joseph Drive, building B3', model: 'models/landmarks/chief_joseph_village_b3.glb', x: 1634.8, z: -1202.55, rotationDegrees: 0 },
+  { note: 'Chief Joseph Village on Chief Joseph Drive, building C', model: 'models/landmarks/chief_joseph_village_c.glb', x: 1707.64, z: -1201.7, rotationDegrees: 0 },
+  { note: 'Chief Joseph Village on Chief Joseph Drive, building D1', model: 'models/landmarks/chief_joseph_village_d1.glb', x: 1756.73, z: -1200.57, rotationDegrees: 0 },
+  { note: 'Chief Joseph Village on Chief Joseph Drive, building D2', model: 'models/landmarks/chief_joseph_village_d2.glb', x: 1775, z: -1199, rotationDegrees: 0 },
+  { note: 'Chief Joseph Village on Chief Joseph Drive, building E1', model: 'models/landmarks/chief_joseph_village_e1.glb', x: 1800.13, z: -1196.1, rotationDegrees: 0 },
+  { note: 'Chief Joseph Village on Chief Joseph Drive, building E2', model: 'models/landmarks/chief_joseph_village_e2.glb', x: 1820.78, z: -1202.22, rotationDegrees: 0 },
+  { note: 'Chief Joseph Village on Chief Joseph Drive, building E3', model: 'models/landmarks/chief_joseph_village_e3.glb', x: 1837, z: -1200.95, rotationDegrees: 0 },
+  { note: 'Chief Joseph Village on Chief Joseph Drive, building E4', model: 'models/landmarks/chief_joseph_village_e4.glb', x: 1853.13, z: -1203.07, rotationDegrees: 0 },
+  { note: 'Chief Joseph Village on Chief Joseph Drive, building F', model: 'models/landmarks/chief_joseph_village_f.glb', x: 1897.61, z: -1202.26, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */
