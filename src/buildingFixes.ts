@@ -201,6 +201,8 @@ export const BUILDING_FIXES: readonly BuildingFix[] = [
   { p: [-668.4, 1506.4, -679.7, 1524.9, -686.4, 1520.8, -675.1, 1502.3], k: 'yes', h: 5, look: { roof: '#8a6250' } },
   { p: [-689.3, 1387, -698, 1397.7, -691.8, 1402.8, -683.1, 1392.1], k: 'yes', h: 4, look: { roof: '#e6e5de' } },
   { was: [-716.5, 1450.9], gone: true },
+  // The small gabled building between the Armory and the turn to Spring Street, which the map lacks. Its roofs are in houseSurvey.ts.
+  { p: [109.9, 132.5, 116.5, 127.3, 124.8, 137.9, 118.2, 143.1, 117.6, 142.3, 115.9, 143.6, 112.5, 139.2, 114.1, 137.9], k: 'house', h: 5 },
 ];
 
 function middleOf(p: FlatPoints): [number, number] {

@@ -107,6 +107,10 @@ const FACTS: { at: [number, number][]; facts: HouseFacts }[] = [
     shape: 'gu@0.3 -10.9 -2.4 0 6.3 4 1.4,sw+ -10.9 -2.4 -2.1 0 2.2 0.9,gw -2.4 4.5 -2.1 6.3 5.5 2.8,gu@0.3 4.5 12.6 -4.2 6.3 3.3 3|gw 5.2 8.8 3.6 6.3 5 1.6,sw+ 4.5 9.2 -0.3 2.6 6.2 0.8|' } },
   // Off-white, most likely this one, just behind them in the same photo.
   { at: [[110.4, 1152.5]], facts: { wall: '#ece6d8', trim: '#fbf7ee' } },
+  // The small building where East Main meets Spring Street, which the map lacks (see buildingFixes.ts). Its roofs are
+  // measured from the lidar: a long gable, and a lower one over the part by the drive. The colours are a guess from above.
+  { at: [[116.2, 138]], facts: { wall: '#e0cda6', trim: '#fbf7ee', door: '#2f5a4c', roof: '#8c7762',
+    shape: 'gu -5.3 8.2 -1.6 6.8 2.8 3,gw -4.3 1.3 -3.7 2.6 2.7 1.9' } },
   // Roof colours the measuring got wrong, in shade or on two-coloured roofs, read from the aerial photo by eye.
   { at: [[437.3, -521.8], [375.2, -533], [486.5, -757.9]], facts: { roof: '#b07a6c' } },
   // A white roof, half in shade.
@@ -176,8 +180,8 @@ function measured(spot: Point): MeasuredHouse | null {
 export function houseSurvey(ring: readonly Point[]): HouseSurvey | null {
   const spot: Point = [ring.reduce((sum, p) => sum + p[0], 0) / ring.length, ring.reduce((sum, p) => sum + p[1], 0) / ring.length];
   const house = measured(spot);
-  if (!house) return null;
   const facts = FACTS.filter(({ at }) => at.some((p) => near(p, spot))).reduce<HouseFacts>((all, { facts: more }) => ({ ...all, ...more }), {});
+  if (!house) return facts.shape ? { ...shapedByHand(facts.shape), ...facts } : null;
   return { ...house, ...(facts.shape && shapedByHand(facts.shape)), ...facts };
 }
 
