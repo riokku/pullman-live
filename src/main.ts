@@ -151,6 +151,7 @@ import { fixBuildings } from './buildingFixes';
 import { fillSurveyedTags } from './buildingSurvey';
 import { buildCampusGrounds, campusCircles, campusGlobes, campusTrees, campusWalks, plantCampus } from './campusGrounds';
 import { buildCampusPaving, onCampusPaving, pathsOffPaving } from './campusPaving';
+import { addBrickRoad } from './brickStreets';
 import { addSiteFixes, buildSiteFixes, bushesOffSpaces, campusPlaces, dropFalseTrees, lawnPaint, markEvergreens, plantedIslands, SITE_FIXES, siteIslands, treesOffNewRoofs, treesOntoIslands } from './siteFixes';
 import { addTracedFields } from './tracedFields';
 import { buildBedGrass, plantLotBeds } from './lotBeds';
@@ -247,6 +248,7 @@ async function start(): Promise<void> {
   fixParks(map);
   // The paved forecourts and lots round the shops that the map leaves out, traced by hand.
   addSiteFixes(map);
+  addBrickRoad(map);
   // The wheat fields it leaves out, traced from aerial photos.
   addTracedFields(map);
   const sides = streetSides(map);

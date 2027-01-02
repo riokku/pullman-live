@@ -135,6 +135,8 @@ export interface MapPlace {
   a?: string;
   w?: string;
   t?: string;
+  /** a sentence or two about it, for its card */
+  about?: string;
 }
 
 /** A river or creek, along its flow (OpenStreetMap draws them downstream). */

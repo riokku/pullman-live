@@ -42,6 +42,8 @@ export const PALETTE = {
   /** Warm stone greys rather than blue asphalt, like a painted street (decision 0010). */
   roadMajor: '#76706c',
   roadMinor: '#857e78',
+  /** the brick streets: `roads.ts` lays bricks wherever a street is this red */
+  roadBrick: '#925c4c',
   roadService: '#958d85',
   roadLine: '#f2d36b',
   /** White road paint: lane lines, crosswalks and stop lines (a warm white, as if painted). */
@@ -104,7 +106,7 @@ export const PLACE_CATEGORIES = [
 export function placeCategory(kind: string): { label: string; colour: string } {
   const food = ['restaurant', 'cafe', 'fast_food', 'bar', 'pub', 'ice_cream', 'bakery', 'coffee', 'deli', 'confectionery', 'alcohol', 'beverages'];
   const groceries = ['supermarket', 'convenience', 'marketplace', 'greengrocer', 'butcher', 'variety_store'];
-  const fun = ['cinema', 'theatre', 'arts_centre', 'museum', 'attraction', 'gallery', 'books', 'games', 'toys', 'music', 'sports', 'outdoor', 'bicycle'];
+  const fun = ['cinema', 'theatre', 'arts_centre', 'museum', 'attraction', 'historic_street', 'gallery', 'books', 'games', 'toys', 'music', 'sports', 'outdoor', 'bicycle'];
   const services = ['bank', 'pharmacy', 'post_office', 'fuel', 'library', 'hairdresser', 'beauty', 'laundry', 'dry_cleaning', 'car_repair', 'hotel', 'motel', 'guest_house'];
   if (food.includes(kind)) return { label: 'Food & drink', colour: '#e8833a' };
   if (groceries.includes(kind)) return { label: 'Groceries', colour: '#4caf50' };

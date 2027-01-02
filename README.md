@@ -213,6 +213,7 @@ as an app that opens without a connection.
   Parking lots are crisp dark asphalt (or gravel or concrete, as OpenStreetMap says) with white space lines along both sides of every aisle, wherever a whole space fits (see `docs/decisions/0062-parking-lots.md`).
   In thirteen lots the spaces slant to the lane the way aerial photos show, and the parked cars with them (see `docs/decisions/0210-slanted-spaces.md`).
   Street crossings are tidy: curbs stop at the corner, bends join up, crosswalk paint lies on top of the road, and the raised concrete islands where people wait are where aerial photos show them (see `docs/decisions/0211-tidy-crossings.md`).
+  Pullman's last brick streets, a block each of Palouse and Maple Streets laid in 1913, are paved in red brick, with a sign whose card tells their story (see `docs/decisions/0393-brick-streets.md`).
   Street corners are rounded, curb and sidewalk with them: tight downtown and among houses, wider on the main roads, as aerial photos show (see `docs/decisions/0226-rounded-corners.md`).
   Paved lots have the streets' painted asphalt, worn lines, and concrete curbs where they meet the grass (the curbs are a guess; see `docs/decisions/0200-lot-curbs-and-asphalt.md`).
   Round the shops on Bishop Boulevard, South Grand Avenue, North Grand Avenue and Stadium Way, round Chase, the shops near campus and those on the east side, the forecourts, yards and back lanes OpenStreetMap leaves out are traced by hand from aerial photos and paved too, with rows of spaces, curbed islands and curbs along their edges, and no space line ever runs under a building (see `docs/decisions/0171-shop-surroundings.md`).
@@ -504,6 +505,7 @@ src/            The map (runs in the browser)
   water.ts        The river, creeks and ponds, the willow brush on their banks and the Riverwalk's boulders
   roads.ts        Streets, painted asphalt (ribbons.ts lays them on the ground, clear of its folds; roadMarkings.ts paints their lines, crosswalks and stop lines, roadPaint.ts says which lines each street really has)
   overpasses.ts   Raises footbridges that cross a street, with steps down from high ends (see docs/decisions/0128-campus-footbridge-overpasses.md)
+  brickStreets.ts Where Pullman's last brick streets are, and their sign
   bridgeWalks.ts  The sidewalks on the street bridges' own decks, and which bridge has balustrades (see docs/decisions/0236-kamiaken-bridge.md)
   bridgeKit.ts    The storybook bridge parts (railings, decks, end blocks, piers and steps), built in code (see docs/decisions/0029-storybook-bridges-built-in-code.md)
   bridgeApproaches.ts  Builds the ground back up at each end of a bridge, so streets run level onto it (see docs/decisions/0008-smooth-roads-and-bridge-ends.md)
