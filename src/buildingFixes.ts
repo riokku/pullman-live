@@ -194,6 +194,8 @@ export const BUILDING_FIXES: readonly BuildingFix[] = [
     { at: [-1950.6, 2487.2, -1946.5, 2481.5, -1938.7, 2487, -1942.8, 2492.7], eaves: [2.1, 2.5], ridge: 3.4, ridgeAt: 0.55, roof: ['#f1f2ef'], ribbed: true, wall: '#dfdccf', units: [0, 2] },
   ] } },
   // Homes in the home park that the map lacks, and one plot that is empty now.
+  // The small gabled building between the Armory and the turn to Spring Street, which the map lacks. Its roofs are in houseSurvey.ts.
+  { p: [109.9, 132.5, 116.5, 127.3, 124.8, 137.9, 118.2, 143.1, 117.6, 142.3, 115.9, 143.6, 112.5, 139.2, 114.1, 137.9], k: 'house', h: 5 },
   { p: [-827.2, 1345.5, -817.1, 1352.9, -814.9, 1349.8, -808.4, 1354.5, -813.2, 1361.1, -829.8, 1349.1], k: 'yes', h: 4, look: { roof: '#aeb5b0' } },
   { p: [-744.3, 1467.1, -740.4, 1469.5, -750.2, 1485.6, -754.2, 1483.2], k: 'yes', h: 4, look: { roof: '#c9cbc4' } },
   { p: [-736.5, 1516.2, -731.9, 1518.6, -735.7, 1526, -740.4, 1523.6], k: 'yes', h: 4, look: { roof: '#dad9d1' } },
@@ -201,8 +203,6 @@ export const BUILDING_FIXES: readonly BuildingFix[] = [
   { p: [-668.4, 1506.4, -679.7, 1524.9, -686.4, 1520.8, -675.1, 1502.3], k: 'yes', h: 5, look: { roof: '#8a6250' } },
   { p: [-689.3, 1387, -698, 1397.7, -691.8, 1402.8, -683.1, 1392.1], k: 'yes', h: 4, look: { roof: '#e6e5de' } },
   { was: [-716.5, 1450.9], gone: true },
-  // The small gabled building between the Armory and the turn to Spring Street, which the map lacks. Its roofs are in houseSurvey.ts.
-  { p: [109.9, 132.5, 116.5, 127.3, 124.8, 137.9, 118.2, 143.1, 117.6, 142.3, 115.9, 143.6, 112.5, 139.2, 114.1, 137.9], k: 'house', h: 5 },
 ];
 
 function middleOf(p: FlatPoints): [number, number] {
