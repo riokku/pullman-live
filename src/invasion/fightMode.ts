@@ -9,7 +9,7 @@ import { buildLid, SoupPicture } from './cookGear';
 import { type BitKind, FightEffects, type Ground } from './effects';
 import { Dusk } from './dusk';
 import { buildFestival, type Festival } from './festival';
-import { type BossEvent, CANNONBALL, CLOCK, DRIFT, Fight, type FightEvent, type Foe, type CrowdKind, FLOP, type FoeKind, FOES, CHARGE, type Hero, type HeroKind, HAY, HEROES, KITCHEN, MOST_ON_PHONES, PEA, POWER, RINGS, RIPPLE, RUNAWAYS, ROLL_LENGTH, ROLY, SNAP, type Thing, THUMP, topUnder, type Toss, type Walls, WHEAT, wheatHalf, WHIRL, type Wish } from './fight';
+import { type BossEvent, CANNONBALL, CLOCK, DRIFT, Fight, type FightEvent, type Foe, type CrowdKind, FLOP, type FoeKind, FOES, CHARGE, VAT, type Hero, type HeroKind, HAY, HEROES, KITCHEN, MOST_ON_PHONES, PEA, POWER, RINGS, RIPPLE, RUNAWAYS, ROLL_LENGTH, ROLY, SNAP, type Thing, THUMP, topUnder, type Toss, type Walls, WHEAT, wheatHalf, WHIRL, type Wish } from './fight';
 import { FightCamera, type Sight } from './fightCamera';
 import { countDown, FightControls } from './fightControls';
 import { FightSound } from './fightSound';
@@ -25,6 +25,7 @@ import { furnish, type Place, type PlaceKind, PLACES, spotIn } from './places';
 import { Props } from './props';
 import { RunawayPicture } from './runawayPicture';
 import { ClockPicture } from './clockPicture';
+import { VatPicture } from './vatPicture';
 import { type Figure, loadCast, Rig } from './rig';
 import { buildStandingWheat } from './standingWheat';
 import { WheatPicture } from './wheatPicture';
@@ -50,7 +51,7 @@ const NEARBY = 75, EYE = 4, DOTS = 2048, DOTS_ON_PHONES = 1024;
 export interface FightPlace { scene: THREE.Scene; camera: THREE.PerspectiveCamera; controls: MapControls; canvas: HTMLCanvasElement; ground: Ground; walls: Walls; phone: boolean; renderer: THREE.WebGLRenderer; /** How much of a line of sight is clear of buildings. */ sight: Sight; /** Gets the town ready to be drawn from somewhere else. */ readyFor: (camera: THREE.Camera) => void; /** Whether the town has finished arriving. */ settled: () => boolean; }
 
 /** Everything put up for one place, and taken down again for another. */
-interface Stage { place: Place; group: THREE.Group; festival: Festival | null; bales: Bales; props: Props; runaway: RunawayPicture | null; clock: ClockPicture | null }
+interface Stage { place: Place; group: THREE.Group; festival: Festival | null; bales: Bales; props: Props; runaway: RunawayPicture | null; clock: ClockPicture | null; vat: VatPicture | null }
 /** A character out on the street, easing from pose to pose. */
 interface Body { name: string; rig: Rig; pose: Pose; shade: THREE.Mesh; act: string }
 
@@ -203,17 +204,18 @@ export class FightMode {
 
   /** Puts up the bales, the trimmings and everything that stands about. */
   private build(kind: PlaceKind): Stage {
-    const place = PLACES[kind], { ground, phone } = this.place, group = new THREE.Group(), { blocks, wheels } = furnish(place);
-    const festival = kind === 'field' ? null : buildFestival(place.arena, ground, phone, kind === 'hill' ? 'derby' : kind === 'campus' ? 'fair' : 'lentils'), bales = buildBales(place.arena, ground, seededRandom(5)), props = new Props(blocks, wheels, ground, this.shadePaint, seededRandom(9));
+    const place = PLACES[kind], { ground, phone } = this.place, group = new THREE.Group(), { blocks, wheels, vat: vatAt } = furnish(place);
+    const festival = kind === 'field' ? null : buildFestival(place.arena, ground, phone, kind === 'hill' ? 'derby' : kind === 'campus' ? 'fair' : kind === 'park' ? 'park' : 'lentils'), bales = buildBales(place.arena, ground, seededRandom(5)), props = new Props(blocks, wheels, ground, this.shadePaint, seededRandom(9));
     const runaway = place.runaway ? new RunawayPicture(place.runaway, ground, seededRandom(17)) : null;
     group.add(bales.mesh, props.group);
-    const clock = place.tower === undefined ? null : new ClockPicture(place.arena, ground);
+    const clock = place.tower === undefined ? null : new ClockPicture(place.arena, ground), vat = vatAt ? new VatPicture(vatAt, ground) : null;
     if (runaway) group.add(runaway.group);
     if (clock) group.add(clock.group);
+    if (vat) group.add(vat.group);
     if (festival) group.add(festival.group);
     if (place.arena.open) group.add(buildStandingWheat(place.arena, ground, phone, seededRandom(31)));
     this.group.add(group);
-    return { place, group, festival, bales, props, runaway, clock };
+    return { place, group, festival, bales, props, runaway, clock, vat };
   }
 
   /** Off to fight somewhere else in town, while you're still choosing. */
@@ -224,6 +226,7 @@ export class FightMode {
     old.props.dispose();
     old.runaway?.dispose();
     old.clock?.dispose();
+    old.vat?.dispose();
     old.group.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments) { o.geometry.dispose(); for (const m of [o.material].flat() as THREE.MeshLambertMaterial[]) if (m !== (this.shadePaint as THREE.Material)) { m.map?.dispose(); m.dispose(); } } });
     this.stage = this.build(kind);
     const { x, z } = this.arena;
@@ -283,8 +286,8 @@ export class FightMode {
     this.picker.open();
   }
 
-  /** Which way they face while you choose: down the street, or with their backs to a clock tower so you can see it. */
-  private get lineUpFaces(): number { return this.stage.place.tower === undefined ? this.along : this.along + Math.PI; }
+  /** Which way they face while you choose: down the street, or with their backs to a clock tower or the bandstand so you can see it. */
+  private get lineUpFaces(): number { return this.stage.place.tower === undefined && !this.stage.vat ? this.along : this.along + Math.PI; }
 
   private lineUp(): void {
     this.fresh();
@@ -359,6 +362,7 @@ export class FightMode {
     this.stage.props.update(this.fight.blocks, this.fight.wheels);
     this.stage.runaway?.update(null, 0);
     this.stage.clock?.update(null);
+    this.stage.vat?.update(null, 0, 0);
     this.daze.visible = false;
   }
 
@@ -565,6 +569,23 @@ export class FightMode {
       case 'runaway-coming': sound.comingThrough(e.what === 'combine'); this.word(e.what === 'combine' ? 'Harvest coming through!' : 'Runaway wagon!', h.x, 3, h.z, 'big'); break;
       case 'runaway': sound.rumble(fight.runaway!.length / RUNAWAYS[e.what].speed); this.shake = Math.max(this.shake, 0.5); break;
       case 'ticking': sound.ticking(CLOCK.warns); this.word('The clock’s about to strike!', h.x, 3, h.z, 'big'); break;
+      case 'rumbling': sound.rumble(VAT.warns); this.word('It’s going to boil over!', h.x, 3, h.z, 'big'); break;
+      case 'boils': {
+        const v = this.fight.vat!, y = ground(v.x, v.z) + VAT.high;
+        sound.slosh(); effects.spray('soup', v.x, y, v.z, this.place.phone ? 24 : 44, 7); effects.spray('veg', v.x, y, v.z, 16, 6); effects.dust(v.x, v.z, 2, 14, '#fff4e2');
+        this.shake = Math.max(this.shake, 0.5);
+        break;
+      }
+      case 'dollop': sound.splat(); this.stage.vat?.splat(this.fight.vat!, e.x, e.z); effects.spray('soup', e.x, ground(e.x, e.z) + 0.15, e.z, this.place.phone ? 12 : 24, 5); effects.spray('veg', e.x, ground(e.x, e.z) + 0.15, e.z, 6, 4); effects.ring(e.x, e.z, VAT.wide); this.shake = Math.max(this.shake, 0.25); break;
+      case 'in-the-vat': {
+        const v = this.fight.vat!, y = ground(v.x, v.z) + VAT.high;
+        this.stage.vat?.plop();
+        sound.splat(); sound.slosh();
+        effects.spray('soup', v.x, y, v.z, this.place.phone ? 34 : 70, 8); effects.spray('veg', v.x, y, v.z, 20, 7); effects.ring(v.x, v.z, VAT.slop);
+        this.shake = Math.max(this.shake, 0.7);
+        this.word('In the soup!', v.x, 3.2, v.z, 'big');
+        break;
+      }
       case 'strikes': sound.bong(); this.shake = Math.max(this.shake, 0.45); this.word('Bong!', h.x, 3, h.z, 'big'); break;
       case 'street': this.streetJoinsIn(e.on, e.x, e.z, e.caught); break;
       case 'boss-lands': case 'boss-stomps': case 'boss-flops': case 'boss-sneezes': case 'boss-winds': case 'boss-riled': case 'boss-beaten': this.bossDoes(e); break;
@@ -912,6 +933,7 @@ export class FightMode {
     const { fight: { runaway: r }, effects } = this;
     this.stage.runaway?.update(r, this.time);
     this.stage.clock?.update(this.fight.clock);
+    this.stage.vat?.update(this.fight.vat, dt, this.time);
     if (!r) return;
     const s = Math.sin(r.heading), c = Math.cos(r.heading);
     effects.lane(RUNAWAY_MARK, r.state === 'waiting' ? null : { ...r.from, heading: r.heading, length: r.length, half: r.is.wide, fill: r.state === 'warning' ? r.t / r.is.warns : 1.1 });
@@ -1022,7 +1044,7 @@ export class FightMode {
 /** What's special about each place, for the first hint. */
 /** How thick a big tree is at the foot (metres from the middle). */
 const TRUNK = 0.7;
-const HINTS: Record<PlaceKind, string> = { main: 'Bounce off the striped stalls', hill: 'Watch for the runaway wagon', field: 'Keep clear of the combine', campus: 'Jump over the rings when the clock strikes' };
+const HINTS: Record<PlaceKind, string> = { main: 'Bounce off the striped stalls', hill: 'Watch for the runaway wagon', field: 'Keep clear of the combine', campus: 'Jump over the rings when the clock strikes', park: 'Knock them into the vat, and watch for it boiling over' };
 /** Whose mark on the ground is the runaway's (enemies count up from 1). */
 const RUNAWAY_MARK = -1, BOSS_MARK = -2;
 

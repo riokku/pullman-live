@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HEROES, CANNONBALL, CLOCK, Fight, type Foe, type FightEvent, inWave, JUMP, NO_WISH, placeBlock, pushOffBlock, ROLY, RUNAWAYS, type Site, SNAP, topUnder, WAVES, Wheel, WHEEL, type Wish } from '../src/invasion/fight';
+import { HEROES, CANNONBALL, CLOCK, Fight, type Foe, type FightEvent, inWave, JUMP, NO_WISH, placeBlock, pushOffBlock, ROLY, RUNAWAYS, type Site, SNAP, topUnder, VAT, WAVES, Wheel, WHEEL, type Wish } from '../src/invasion/fight';
 import { furnish, PLACES, spotIn } from '../src/invasion/places';
 import { readFileSync } from 'node:fs';
 import { trunksOf } from '../src/streetLightPoles';
@@ -324,6 +324,83 @@ describe('the clock tower', () => {
   });
 });
 
+it('has the park’s lawn clear of every real tree', () => {
+  const { trees } = JSON.parse(readFileSync('public/data/trees.json', 'utf8')) as { trees: number[] }, { arena: a } = PLACES.park;
+  expect(trunksOf(trees).filter(({ x, z }) => { const dx = x - a.x, dz = z - a.z; return Math.abs(dx * a.alongX + dz * a.alongZ) < a.halfLength && Math.abs(-dx * a.alongZ + dz * a.alongX) < a.halfWidth; })).toEqual([]);
+});
+
+describe('the vat of chili', () => {
+  const count = (events: FightEvent[], kind: string) => kinds(events).filter((k) => k === kind).length;
+  /** A fight with a vat 6 metres along, about to rumble. */
+  const beside = (hero: 'cook' | 'farmer' = 'cook') => {
+    const fight = newFight({ vat: { x: 106, z: 50 } }, hero);
+    fight.wave = 1; (fight as unknown as { rest: number }).rest = 0; fight.vat!.next = 0.05;
+    return fight;
+  };
+
+  it('can’t be walked through', () => {
+    const fight = newFight({ vat: { x: 106, z: 50 } });
+    run(fight, 2, { moveX: 1 });
+    expect(Math.hypot(fight.hero.x - 106, fight.hero.z - 50)).toBeGreaterThan(VAT.r + 0.35);
+  });
+
+  it('is the end of anyone knocked into it, however many hearts they have, and has those near slipping', () => {
+    const fight = newFight({ vat: { x: 106, z: 50 } }), foe = put(fight, 2.5, 0, { hearts: 9, act: 'flung', y: 0.6, vy: 3, vx: 13 }), near = put(fight, 6, 2.6), far = put(fight, 14, 0);
+    const events = run(fight, 0.4);
+    expect(count(events, 'in-the-vat')).toBe(1);
+    expect(count(events, 'burst')).toBe(1);
+    expect(fight.foes).not.toContain(foe);
+    expect(near.act).toBe('skid');
+    expect(far.act).toBe('dizzy');
+  });
+
+  it('takes a Roly that charges straight into it', () => {
+    const fight = newFight({ vat: { x: 106, z: 50 } });
+    put(fight, 2, 0, { act: 'roll', heading: Math.PI / 2 });
+    expect(count(run(fight, 1), 'in-the-vat')).toBe(1);
+  });
+
+  it('marks where its dollops will land, well before they do, and leaves room between them', () => {
+    const fight = beside(), first = run(fight, VAT.warns), { dollops } = fight.vat!;
+    expect(count(first, 'rumbling')).toBe(1);
+    expect(count(first, 'dollop')).toBe(0);
+    expect(dollops).toHaveLength(VAT.dollops);
+    for (const d of dollops) {
+      expect(Math.hypot(d.x - 106, d.z - 50)).toBeGreaterThan(VAT.r + VAT.wide);
+      for (const o of dollops) if (o !== d) expect(Math.hypot(d.x - o.x, d.z - o.z)).toBeGreaterThan(VAT.wide * 2 + 0.9);
+    }
+    expect(count(run(fight, 3), 'dollop')).toBe(VAT.dollops);
+    run(fight, VAT.lasts);
+    expect(fight.vat!.state).toBe('waiting');
+    expect(fight.vat!.next).toBeGreaterThan(8);
+  });
+
+  it.each(['cook', 'farmer'] as const)('can be walked clear of, and costs one heart if you stay put (%s)', (hero) => {
+    // (Away from the nearest dollop, half a second after the marks show.)
+    const away = (f: Fight) => { const [d] = [...f.vat!.dollops].sort((p, q) => Math.hypot(p.x - f.hero.x, p.z - f.hero.z) - Math.hypot(q.x - f.hero.x, q.z - f.hero.z)), dx = d ? f.hero.x - d.x : 0, dz = d ? f.hero.z - d.z : 0, off = Math.hypot(dx, dz); return f.vat!.t > 0.5 && d && off < VAT.wide + 0.25 ? { moveX: off > 0.05 ? dx / off : 0, moveZ: off > 0.05 ? dz / off : 1 } : {}; };
+    expect(count(run(beside(hero), 6, away), 'hurt')).toBe(0);
+    expect(count(run(beside(hero), 6), 'hurt')).toBe(1);
+  });
+
+  it('bowls over whoever a dollop lands on, and has anyone who treads in the puddle skidding', () => {
+    const fight = beside(), under = put(fight, -8, 3);
+    run(fight, VAT.warns + 0.1);
+    expect(fight.vat!.dollops.some((d) => Math.hypot(d.x - 92, d.z - 53) < 0.1)).toBe(true);
+    run(fight, VAT.flies + VAT.every * 2);
+    expect(under.hearts).toBeLessThan(ROLY.hearts);
+    fight.foes = [];
+    const { x, z } = fight.vat!.dollops[0], late = put(fight, x - 100, z - 50);
+    run(fight, DT * 2);
+    expect(late.act).toBe('skid');
+  });
+
+  it('never boils over in the first wave', () => {
+    const fight = newFight({ vat: { x: 106, z: 50 } });
+    (fight as unknown as { rest: number }).rest = 0;
+    expect(count(run(fight, 40), 'rumbling')).toBe(0);
+  });
+});
+
 describe.each(Object.values(PLACES))('$name', (place) => {
   it('gets harder wave by wave, and brings in one new kind at a time', () => {
     const { waves } = place;
@@ -332,7 +409,7 @@ describe.each(Object.values(PLACES))('$name', (place) => {
   });
 
   it('keeps everything inside, apart, and clear of where you start', () => {
-    const { blocks, wheels } = furnish(place), a = place.arena, start = spotIn(a, 0, 0);
+    const { blocks, wheels, vat } = furnish(place), a = place.arena, start = spotIn(a, 0, 0);
     const inside = (x: number, z: number, spare: number) => { const dx = x - a.x, dz = z - a.z; return Math.abs(dx * a.alongX + dz * a.alongZ) < a.halfLength - spare && Math.abs(-dx * a.alongZ + dz * a.alongX) < a.halfWidth - spare; };
     for (const b of blocks) {
       for (const l of [-1, 1]) for (const w of [-1, 1]) expect(inside(b.x + l * b.long * b.alongX + w * b.wide * b.alongZ, b.z + l * b.long * b.alongZ - w * b.wide * b.alongX, 0.2)).toBe(true);
@@ -340,6 +417,11 @@ describe.each(Object.values(PLACES))('$name', (place) => {
       for (const w of wheels) expect(pushOffBlock(b, w.x, w.z, WHEEL.r + 0.5)).toBeNull();
       // Room to walk between any two.
       for (const o of blocks) if (o.pile !== b.pile) for (const l of [-1, 0, 1]) for (const w of [-1, 0, 1]) expect(pushOffBlock(o, b.x + l * b.long * b.alongX + w * b.wide * b.alongZ, b.z + l * b.long * b.alongZ - w * b.wide * b.alongX, 1)).toBeNull();
+    }
+    if (vat) {
+      expect(inside(vat.x, vat.z, VAT.r + 1.5)).toBe(true);
+      for (const s of [...wheels, start]) expect(Math.hypot(s.x - vat.x, s.z - vat.z)).toBeGreaterThan(VAT.r + 2);
+      for (const b of blocks) expect(pushOffBlock(b, vat.x, vat.z, VAT.r + 1)).toBeNull();
     }
     for (const w of wheels) { expect(inside(w.x, w.z, 1)).toBe(true); expect(Math.hypot(w.x - start.x, w.z - start.z)).toBeGreaterThan(3); }
   });
