@@ -59,7 +59,7 @@ else:
 MATS = {
     'lap': ('siding', rgb(*PAINT['lap'])),
     'inside': ('siding', rgb(*(c * 0.86 for c in PAINT['lap']))),
-    'shake': ('shingle', rgb(*PAINT['shake'])),
+    'shake': ('siding', rgb(*PAINT['shake'])),
     'base': ('trim', rgb(*PAINT['base'])),
     'joint': ('trim', rgb(*(c * 0.8 for c in PAINT['base']))),
     'deck_edge': ('trim', rgb(*PAINT['trim'])),

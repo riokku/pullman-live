@@ -265,7 +265,7 @@ def long_wall(s, e):
     if SIZE == 3: poly([(*sd.at(at(10.3) + x), z) for x, z in ((-1.35, up(TOP)), (1.35, up(TOP)), (0, up(RIDGE - 2.19)))], 'lap')
     left = s * e < 0
     if left != (STEM == 'maple_valley_f'):
-        text(sd, at(END - 0.75), 0.05, up(FS[1]) + 2.35, LETTER, 0.75, 'green', res=1)
+        text(sd, at(END - 0.6), 0.05, up(FS[1]) + 2.66, LETTER, 0.72, 'green', res=3 if LETTER in 'OQ' else 1)
 
 
 for s in (-1, 1):
