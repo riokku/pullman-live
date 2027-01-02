@@ -25,6 +25,7 @@ import { HeadStart } from './ahead/headStart';
 import { unpack } from './ahead/packing';
 import { buildingsToCome, theirShape } from './ahead/buildingsToCome';
 import { roadMeshes } from './roads';
+import { addBrickRoad } from './brickStreets';
 import { roadTopsOf } from './drive/roadTops';
 import { trailMesh } from './trails';
 import { buildOutdoorStairs } from './outdoorStairs';
@@ -120,6 +121,7 @@ import { SchoolRun } from './schoolRunPicture';
 import { loadPeople, wrapUp, wrapUpFor } from './peopleKit';
 import { apartmentSpots } from './apartmentLife';
 import { drivewayLife } from './drivewayLife';
+import { curbSpots, CurbsideCars, parkAtCurbs, widenStreets } from './curbParking';
 import { clearSpaces, PARKED_LENGTH, PARKED_WIDTH, parkCars, ParkedCars, parkingSpaces } from './parkedCars';
 import { carFinish, loadTrafficLooks } from './trafficCars';
 import { Birds, DETAIL_TIME } from './details';
@@ -151,6 +153,7 @@ import { fixBuildings } from './buildingFixes';
 import { fillSurveyedTags } from './buildingSurvey';
 import { buildCampusGrounds, campusCircles, campusGlobes, campusTrees, campusWalks, plantCampus } from './campusGrounds';
 import { buildCampusPaving, onCampusPaving, pathsOffPaving } from './campusPaving';
+import { noteSidewalks } from './surveyedSidewalks';
 import { addSiteFixes, buildSiteFixes, bushesOffSpaces, campusPlaces, dropFalseTrees, lawnPaint, markEvergreens, plantedIslands, SITE_FIXES, siteIslands, treesOffNewRoofs, treesOntoIslands } from './siteFixes';
 import { addTracedFields } from './tracedFields';
 import { buildBedGrass, plantLotBeds } from './lotBeds';
@@ -243,12 +246,18 @@ async function start(): Promise<void> {
   for (const coming of [landmarksComing, treesComing, loadPeople(), ...(location.hash === '#invasion' ? [import('./invasion/rig').then((rig) => rig.loadCast())] : [])]) coming.catch(() => { /* Dealt with where it's used. */ });
   // Fill in what the unlabelled buildings really are, before anything reads their tags.
   fillSurveyedTags(map.buildings);
+  // The sign for Pullman's last brick streets.
+  addBrickRoad(map);
   // The parks' walks, ponds and playgrounds put right after current photos.
   fixParks(map);
   // The paved forecourts and lots round the shops that the map leaves out, traced by hand.
   addSiteFixes(map);
+  // College Hill's streets at their real widths.
+  widenStreets(map.roads);
   // The wheat fields it leaves out, traced from aerial photos.
   addTracedFields(map);
+  // Sidewalks the photos show near campus.
+  noteSidewalks(map.roads);
   const sides = streetSides(map);
   // The round bulbs at the ends of the dead-end streets OpenStreetMap marks with a turning circle.
   const bulbs = bulbPlaces(map, sides);
@@ -840,6 +849,12 @@ async function start(): Promise<void> {
       const atHome = drivewayLife(drivewaySpots, open, isTouchDevice ? 350 : 1000, QUALITY.parkedCars.share);
       cars.push(...atHome.cars);
       drivewayThings = atHome.things;
+      // And along College Hill's curbs, with the traffic going round them.
+      const atCurb = parkAtCurbs(curbSpots(map.roads, {
+        driveways: drivewaySpots.flatMap(drivewayStretches), stops: transit.stops, hydrants, busLines: Object.values(transit.shapes).map((s) => s.p),
+      }), open, QUALITY.parkedCars.share);
+      cars.push(...atCurb);
+      ambient?.goRound(new CurbsideCars(atCurb));
       const nearStadium = spaces.filter((s) => Math.hypot(s.x - STADIUM.x, s.z - STADIUM.z) < TAILGATE_WITHIN && open(s.x, s.z, s.inX, s.inZ));
       parkedCars = new ParkedCars(cars, groundAt, looks, QUALITY.parkedCars, carFinish);
       lampLight.shineOn(parkedCars.group);

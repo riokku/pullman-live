@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { widenStreets } from '../src/curbParking';
 import type { MapData, MapRoad } from '../src/data';
 import { DASH, hasLaneLines, laneMarkings } from '../src/roadMarkings';
 import { paintOf, STREET_PAINT, type StreetPaint } from '../src/roadPaint';
@@ -24,6 +25,8 @@ describe('the paint survey', () => {
   });
 
   const map = JSON.parse(readFileSync('public/data/map.json', 'utf8')) as MapData;
+  // (As the map is when it's painted.)
+  widenStreets(map.roads);
 
   it('only names painted streets that are on the map, and each entry covers some of one', () => {
     for (const entry of STREET_PAINT) {

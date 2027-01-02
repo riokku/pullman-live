@@ -37,6 +37,8 @@ as an app that opens without a connection.
   Traffic stops for you, pulls over when you come at it fast on a line that would hit it (oncoming cars in their own lane carry on as normal while you keep to yours), and honks.
   On hills the traffic and the buses lean with the road, and garden fences follow the slope.
   The traffic's wheels roll as it drives.
+  It drives one-way streets the right way, as on College Hill and along Stadium Way (see `docs/decisions/0390-one-way-traffic.md`).
+  Cars are parked along College Hill's curbs, slanted ones on California and Ruby Streets, where aerial photos show them; the traffic goes round them, and the streets are their real widths (see `docs/decisions/0391-curb-parking.md`).
   The cars give way to each other too, queueing behind slower cars and taking turns where streets cross, but now and then a driver isn't looking and bumps into another car.
   The traffic brakes like real drivers: each takes a moment to notice you (some quicker than others), slows steadily rather than stopping on the spot, and pulls away gently, and its brake lights glow red while it slows or waits, by day as well as after dark.
   Little puffs come out of the exhaust as you pull away (the tractor chugs dark puffs from its stack), the exhaust pops with a flash of flame through a big drift and as you straighten out of it, and faint white wind streaks rush past when you're flat out (not with reduced motion turned on).
@@ -129,7 +131,9 @@ as an app that opens without a connection.
   Sunnyside Hill's and West Pullman's houses have theirs as well, and the mobile homes there and on the other hills have low, shallow sheet roofs (see `docs/decisions/0257-west-side-roofs-measured.md`).
   Those measured roof colours are warmed very slightly, so grey roofs sit well in the golden light (see `docs/decisions/0259-warmer-measured-roofs.md`).
   On Pioneer Hill and part of Military Hill the driveways, front walks, parking pads, bare yards, beds and hedges are the real ones, traced by hand from aerial photos (see `docs/decisions/0249-real-driveways-and-yards.md`).
+  College Hill's apartment buildings have their measured outlines, heights and roofs, stepping down the hill as the real ones do (see `docs/decisions/0389-college-hill-apartments-measured.md`).
   College Hill and most of the rest of Military Hill have their real driveways, front walks, lots and bare yards too (see `docs/decisions/0252-college-hill-and-military-hill-yards.md`).
+  College Hill's apartment lots have their painted rows and students' cars, as full as the aerial photos show (see `docs/decisions/0388-college-hill-lots.md`).
   The northern half of Sunnyside Hill has its real driveways, front walks, pads and hedges too, and high front doors there have steps down onto the driveway (see `docs/decisions/0253-sunnyside-hill-yards.md`).
   The southern half of Sunnyside Hill has its real driveways, front walks, lots and hedges as well, out to the farms on South Grand Avenue (see `docs/decisions/0255-sunnyside-hill-southern-yards.md`).
   So do the rest of Military Hill, Valley Road, the Skyview Drive cottages and the houses beyond Bishop Boulevard (see `docs/decisions/0256-yard-polish.md`).
@@ -208,11 +212,13 @@ as an app that opens without a connection.
   Between them, on both sidewalks, stand downtown's black lamp posts: a fluted foot, a frosted globe that glows warm at night, a navy "Downtown Pullman" or teal "dine shop enjoy" banner, and two hanging baskets of red, white and pink flowers in summer (see `docs/decisions/0036-downtown-lamp-posts.md`).
   Beside every other lamp post stands a tall black litter bin of upright slats under a domed lid (see `docs/decisions/0044-litter-bins.md`).
   Around town, the sidewalks are concrete slabs behind the curbs and along the mapped sidewalk paths, no longer painted onto the ground (see `docs/decisions/0050-neighbourhood-sidewalks.md`).
+  Ten streets near campus, such as Linden, Oak and California, have the curb and sidewalk along both sides that aerial photos show (see `docs/decisions/0392-campus-edge-sidewalks.md`).
   The paths and trails (the Bill Chipman Palouse Trail, Koppel Farm, the Riverwalk, the campus walks and the park paths) are crisp strips laid over the ground instead of blurry pale bands: speckled grey asphalt, pale concrete slabs, gravel or brown dirt, as OpenStreetMap says, with gravel and dirt worn paler down the middle and the grass growing over their ragged edges (see `docs/decisions/0060-trails.md`).
   The sports fields show what they're for, crisp at any distance: soccer and football fields with mown stripes and their white lines, baseball diamonds with a clay infield, green tennis and blue pickleball courts with their lines, lined asphalt basketball courts, sand volleyball courts and a red running track with lanes, as OpenStreetMap says (see `docs/decisions/0061-sports-fields.md`).
   Parking lots are crisp dark asphalt (or gravel or concrete, as OpenStreetMap says) with white space lines along both sides of every aisle, wherever a whole space fits (see `docs/decisions/0062-parking-lots.md`).
   In thirteen lots the spaces slant to the lane the way aerial photos show, and the parked cars with them (see `docs/decisions/0210-slanted-spaces.md`).
   Street crossings are tidy: curbs stop at the corner, bends join up, crosswalk paint lies on top of the road, and the raised concrete islands where people wait are where aerial photos show them (see `docs/decisions/0211-tidy-crossings.md`).
+  Pullman's last brick streets, a block each of Palouse and Maple Streets laid in 1913, are paved in red brick, with a sign whose card tells their story (see `docs/decisions/0393-brick-streets.md`).
   Street corners are rounded, curb and sidewalk with them: tight downtown and among houses, wider on the main roads, as aerial photos show (see `docs/decisions/0226-rounded-corners.md`).
   Paved lots have the streets' painted asphalt, worn lines, and concrete curbs where they meet the grass (the curbs are a guess; see `docs/decisions/0200-lot-curbs-and-asphalt.md`).
   Round the shops on Bishop Boulevard, South Grand Avenue, North Grand Avenue and Stadium Way, round Chase, the shops near campus and those on the east side, the forecourts, yards and back lanes OpenStreetMap leaves out are traced by hand from aerial photos and paved too, with rows of spaces, curbed islands and curbs along their edges, and no space line ever runs under a building (see `docs/decisions/0171-shop-surroundings.md`).
@@ -355,6 +361,7 @@ as an app that opens without a connection.
   Pimlico, the student apartments above them, stands in light grey with teal or red bays, some flat and some eight-sided, bare foundations where the hill falls away, and its own lots and carports; Churchill Downs' leasing office has its two low pavilions and the timber gable between them (decision 0348).
   Providence Court, below them, has cream walls and dark green balconies under trussed gables, open stairs between its garden buildings and a white fence along the slope; the last of Pimlico stands at the top of the hill, with its leasing office and its rows of white carports (decision 0354).
   Grandview Park, the Valleyford Apartments and the West View Terrace Apartments, between NE Valley Road and N Grand Avenue, are built to their measured shapes and matched to photos: pale blue boards with red trim and walkways over the valley, a deep green metal roof band over stone-coloured blocks, and red brick round leafy courts (see `docs/decisions/0364-grandview-valleyford-west-view.md`).
+  Kenwood Square on NW Nye Street and six buildings of Willow Place on NE Valley Road are built to their measured shapes and matched to photos: pale pink walls with red panels between the windows, and white boards with open landings capped in dusty red (see `docs/decisions/0367-kenwood-square-and-willow-place.md`).
   Yakama Village, WSU's family housing off Forest Way, and the Riverview Apartments on the Bypass Drive hill are built to their measured shapes and matched to photos too: pale boarded terraces stepping down the hill, with upper rooms under steep little gables over pairs of dark red doors; and tan and olive buildings with open blue stair bays, railed balconies and their own lots and play yard (decision 0344).
   Yakama Village's four taller buildings, Chinook Village and the Wil-Ru Apartments south of campus are built to their measured shapes and matched to photos as well: pale blue flats with open stairs, pairs of white-railed decks and teal doors among stepped townhouses; and four cream buildings round their lawns, banded in green metal, over a big shared lot (decision 0346).
   Columbia Village, WSU's white apartments on Forest Way, is built to its measured shape and matched to the university's photo and floor plans: two-storey flats with open stairs under steep little roofs, and townhouses with teal doors and sheds behind (decision 0349).
@@ -505,6 +512,7 @@ src/            The map (runs in the browser)
   water.ts        The river, creeks and ponds, the willow brush on their banks and the Riverwalk's boulders
   roads.ts        Streets, painted asphalt (ribbons.ts lays them on the ground, clear of its folds; roadMarkings.ts paints their lines, crosswalks and stop lines, roadPaint.ts says which lines each street really has)
   overpasses.ts   Raises footbridges that cross a street, with steps down from high ends (see docs/decisions/0128-campus-footbridge-overpasses.md)
+  brickStreets.ts Where Pullman's last brick streets are, and their sign
   bridgeWalks.ts  The sidewalks on the street bridges' own decks, and which bridge has balustrades (see docs/decisions/0236-kamiaken-bridge.md)
   bridgeKit.ts    The storybook bridge parts (railings, decks, end blocks, piers and steps), built in code (see docs/decisions/0029-storybook-bridges-built-in-code.md)
   bridgeApproaches.ts  Builds the ground back up at each end of a bridge, so streets run level onto it (see docs/decisions/0008-smooth-roads-and-bridge-ends.md)
@@ -556,6 +564,7 @@ src/            The map (runs in the browser)
   litterBins.ts   Downtown Main's litter bins, beside the lamp posts
   downtownSidewalks.ts  Downtown Main's brick-banded concrete sidewalks, curb to shopfront
   neighbourhoodSidewalks.ts  The concrete sidewalks around town, behind the curbs and along the mapped sidewalk paths
+  surveyedSidewalks.ts  Streets near campus with sidewalks along both sides, where the map doesn't say
   wheatFields.ts  The wheat fields, and the same paint on the countryside past the edge of the map
   cropDuster.ts   The spray plane over a wheat field in spring: its way, its shape and its mist
   trails.ts       The paths and trails that aren't sidewalks: asphalt, concrete, gravel or dirt (tools/trails.mjs reads what each is made of)

@@ -100,6 +100,8 @@ export interface BuildingLook {
   wall?: string;
   /** The height of its flat roof, where it's built by the shop kit. */
   roofAt?: number;
+  /** Where an apartment building's walls stop and its roof begins; the roof rises from there to the building's height. */
+  eaves?: number;
   /** The part of its outline the shop kit builds, if not all of it (as x, z, x, z…). */
   core?: FlatPoints;
   /** A sloping skirt of roof all round its flat one: its colour, its foot and top, and how far in it reaches. */
@@ -135,6 +137,8 @@ export interface MapPlace {
   a?: string;
   w?: string;
   t?: string;
+  /** a sentence or two about it, for its card */
+  about?: string;
 }
 
 /** A river or creek, along its flow (OpenStreetMap draws them downstream). */
