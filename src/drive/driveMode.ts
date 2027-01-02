@@ -44,6 +44,7 @@ import { DaringSign } from './daringSign';
 import { JumpBook, pushOffRamp, rampAt, type JumpRamp } from './jumpRamps';
 import { JumpRampPicture } from './jumpRampPicture';
 import { ScrapbookPages } from './scrapbookPages';
+import type { SandwichBoards } from '../sandwichBoards';
 import { StickerAlbum, STICKERS } from './stickers';
 import { besideCar, BODY, keepOut, REACHES_CAR, STOPPED, walk, type Walker } from './onFoot';
 import type { Strollers } from './strollers';
@@ -246,6 +247,8 @@ const OVERHEAR_SPEED = 8;
 const SNOW_LUMPS = 14;
 /** ...and the car keeps this share of its speed. */
 const KEPT_AFTER_SNOWMAN = 0.93;
+/** ...and this share after knocking over a shop's sandwich board. */
+const KEPT_AFTER_BOARD = 0.96;
 const SNOW = '#f4f7fb';
 /** What the hint line says once you drive with a controller. */
 /** The games to play: taking fares against the clock, errands, free drive, a timed run round a loop, or driving a bus on its route. */
@@ -313,6 +316,8 @@ export class DriveMode {
   festive?: () => FestiveThings | null;
   /** Fall's heaps of leaves along the streets, to drive through. */
   leafHeaps: LeafHeaps | null = null;
+  /** The chalk boards outside downtown's shops, to knock over. */
+  sandwichBoards: Pick<SandwichBoards, 'at' | 'knock'> | null = null;
   /** The school buses on their rounds: what one says of how you drove by it, if anything (see `schoolRoutes.ts`). */
   schoolBuses: { says(car: { x: number; z: number; heading: number; speed: number }): string | null } | null = null;
   /** The lawn sprinklers, which rinse a dirty car a little (see `sprinklers.ts`). */
@@ -1771,7 +1776,7 @@ export class DriveMode {
   private bumpIntoThings(car: CarState): CarState {
     // Flying high enough, the car sails over low things.
     const low = !this.air.flying || this.air.y - this.groundAt(car.x, car.z) < CLEARS;
-    if (low) car = this.smashSnowmen(this.smashThrough(car));
+    if (low) car = this.knockBoards(this.smashSnowmen(this.smashThrough(car)));
     if (low) this.scatterLeaves(car);
     const bigTree = this.festive?.()?.tree ?? null;
     let hitBigTree = false;
@@ -1901,6 +1906,24 @@ export class DriveMode {
         car = { ...car, speed: car.speed * KEPT_AFTER_SNOWMAN };
         this.shake = Math.max(this.shake, 0.15);
         this.sound.smash('snowman');
+        this.rumble(0.25, 80);
+        this.tally.smash();
+        this.react('smash');
+      }
+    }
+    return car;
+  }
+
+  /** Sandwich boards go over with a clatter; the car hardly slows. */
+  private knockBoards(car: CarState): CarState {
+    if (!this.sandwichBoards || Math.abs(car.speed) < 1) return car;
+    const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
+    for (const along of this.bodyCircles()) {
+      for (const i of this.sandwichBoards.at(car.x + fx * along, car.z + fz * along, this.carInfo.bodyRadius)) {
+        this.sandwichBoards.knock(i, fx, fz, car.speed);
+        car = { ...car, speed: car.speed * KEPT_AFTER_BOARD };
+        this.shake = Math.max(this.shake, 0.15);
+        this.sound.smash('fence');
         this.rumble(0.25, 80);
         this.tally.smash();
         this.react('smash');

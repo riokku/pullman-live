@@ -198,6 +198,7 @@ as an app that opens without a connection.
   At its corners with Kamiaken Street, Pine Street and Grand Avenue, the curb juts out across the parking lane in bulb-outs: red brick inside a concrete curb, a planting bed of low shrubs, and white stripes painted on the street beside them (see `docs/decisions/0039-downtown-bulb-outs.md`).
   Downtown's shop windows show each shop's own things (flowers, books, a bicycle, trophies, two patient pups), lit up after dark (see `docs/decisions/0370-shop-windows.md`).
   Along both sidewalks, dark benches with black iron ends and wooden slats stand with their backs to the shopfronts, facing the street (see `docs/decisions/0040-downtown-benches.md`).
+  Chalk sandwich boards stand outside eleven of downtown's shops and restaurants while they're open, and go over with a clatter if you drive into them; four cafés have tables out from spring to fall (see `docs/decisions/0377-sandwich-boards.md`).
   Pine Street Plaza is paved in light concrete from Main to the creek, and a band of the same concrete runs right across Main where the plaza meets Pine Street (see `docs/decisions/0041-pine-street-plaza.md`).
   South of Main just east of Grand Avenue, the plaza out to the end of High Street is paved in the same light concrete, its squares laid on the diagonal (see `docs/decisions/0046-high-street-plaza.md`).
   East of Pine, a long planted strip runs out in the north parking lane with stripes at its nose, and raised beds of shrubs line the south curb (see `docs/decisions/0042-planting-strips.md`).

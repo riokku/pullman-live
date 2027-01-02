@@ -52,6 +52,7 @@ import { buildHighStreetPlaza } from './highStreetPlaza';
 import { benchPlaces, buildBenches } from './benches';
 import { buildBikeRacks, hoopPlaces, mappedHoops } from './bikeRacks';
 import { binPlaces, buildLitterBins } from './litterBins';
+import { boardSpots, SandwichBoards, cafeTableSpots } from './sandwichBoards';
 import { treeKind, treeSetting } from './treeKinds';
 import { loadTreeModels } from './treeModels';
 import { stopsBehindCurbs } from './transit/stopCurbs';
@@ -327,6 +328,11 @@ async function start(): Promise<void> {
   const litterBins = buildLitterBins(binSpots, groundAt);
   litterBins.castShadow = litterBins.receiveShadow = QUALITY.sunShadows;
   scene.add(litterBins);
+  // Chalk boards outside the shops while they're open, and café tables in the warm months.
+  const onSidewalk = [...streetTrees, ...lampSpots, ...benchSpots, ...hoopSpots, ...binSpots], downtownWalks = sidewalkStretches(map.roads, map.buildings);
+  const shopBoards = boardSpots(downtownWalks, map.places, onSidewalk);
+  const sandwichBoards = new SandwichBoards(shopBoards, cafeTableSpots(downtownWalks, map.places, [...onSidewalk, ...shopBoards]), groundAt, QUALITY.sunShadows);
+  scene.add(sandwichBoards.group);
   // Everything laid over the ground, so no grass grows through it.
   const paved = new PavedGround(terrain);
   // What covers the whole town is drawn only where it's in view.
@@ -421,6 +427,7 @@ async function start(): Promise<void> {
   // (What people wear in the cold downloads along with everything else, if it's cold now; see where it's used.)
   wrapUp(wrapUpFor(seasons.season, seasons.snow)).catch(() => {});
   seasons.watch(lamps.setSeason);
+  seasons.watch((season, snow) => sandwichBoards.setSeason(season, snow));
   // The countryside past the edge of the map painted as wheat fields, like the mapped ones (built after the first view).
   paintWheat(countryside.material as THREE.MeshLambertMaterial, 'countryside');
   seasons.watch(setWheatSeason);
@@ -790,6 +797,7 @@ async function start(): Promise<void> {
       graduation.peopleReady();
       moveIn.peopleReady();
       halloween.peopleReady();
+      sandwichBoards.peopleReady();
       drive.furniture?.add(market.solid, () => market.on);
       ambient = new AmbientLife(map, terrain, isTouchDevice);
       ambient.lightScale = lightScale.value;
@@ -1242,6 +1250,9 @@ async function start(): Promise<void> {
   drive.furniture.add(trafficLights.poles.map((p) => ({ x: p.x, z: p.z, r: 0.22 })));
   drive.furniture.add([...hydrants.map(({ x, z }) => ({ x, z, r: HYDRANT_RADIUS })), ...postBoxes.map(({ x, z }) => ({ x, z, r: POST_BOX_RADIUS }))]);
   drive.furniture.add(gates.circles);
+  // Not in a food fight, when they're out of sight.
+  drive.furniture.add(sandwichBoards.solid, () => sandwichBoards.tablesAreOut && sandwichBoards.group.visible);
+  drive.sandwichBoards = sandwichBoards;
   drive.furniture.add(fountainSpots);
   drive.furniture.add(campusCircles(campus));
   drive.furniture.add(dogParkAndBenchSpots);
@@ -1339,7 +1350,7 @@ async function start(): Promise<void> {
   let fight: FightMode | null = null;
   /** Whether all of the town is there: on a very poor connection you're let in before the last of it is. */
   let allHere = false;
-  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, market.group, fourth.group, lentilFest.group, halloween.group, graduation.group, moveIn.group, grass.mesh, ornaments.group, streetNames];
+  const hiddenForFight = () => [buses.group, sandwichBoards.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, market.group, fourth.group, lentilFest.group, halloween.group, graduation.group, moveIn.group, grass.mesh, ornaments.group, streetNames];
   const setFightScene = (on: boolean) => {
     if (wildlife) wildlife.away = on;
     for (const layer of hiddenForFight()) if (layer) layer.visible = !on;
@@ -1601,7 +1612,8 @@ async function start(): Promise<void> {
     sunShadows?.update(dt, controls.target, camera, dayNight, drive.active || !!fight?.active);
     DETAIL_TIME.value += dt;
     const viewDistance = camera.position.distanceTo(controls.target);
-    const hour = pullmanNow(dayNight.time).seconds / 3600;
+    const { weekday, seconds } = pullmanNow(dayNight.time), hour = seconds / 3600;
+    if (!fight?.active) sandwichBoards.update(dt, weekday, Math.floor(seconds / 60), controls.target);
     if (sledding) {
       sledding.carToDodge = ambient?.player ?? null;
       sledding.update(dt, hour, camera.position);
