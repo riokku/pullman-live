@@ -80,6 +80,9 @@ export const BUILDING_FIXES: readonly BuildingFix[] = [
   // Starbucks and Chipotle on Brelsford Drive, where the 2024 survey has their walls (docs/painting/fast_food.py).
   { was: [-21.55, 1854.37], p: [-33.49, 1858.78, -9.55, 1862.96, -8.02, 1854.19, -31.96, 1850.01], h: 6 },
   { was: [-61.1, 1927.07], p: [-71.22, 1933.1, -49.84, 1934.18, -49.24, 1922.29, -70.61, 1921.21], h: 5.7 },
+  // Washington Trust Bank and Jiffy Lube on Bishop Boulevard, the same way.
+  { was: [211.45, 1822.25], p: [200.58, 1831.13, 216.21, 1835.76, 222.17, 1815.62, 206.55, 1810.99], h: 6.3 },
+  { was: [282.55, 1848.3], p: [276.94, 1853.98, 296.9, 1859.07, 299.86, 1847.44, 279.9, 1842.35], h: 5.3 },
   // By the creek.
   { was: [-538.7, 1368.6], p: [-549.7, 1364.5, -528.5, 1358.2, -524, 1373.4, -545.2, 1379.7], k: 'commercial', h: 5.1, look: { roof: '#f4f4f0', roofAt: 5.13 } },
   // Two rows of shops under red skirts of roof, with a taller hall between them.

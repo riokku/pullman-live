@@ -1,13 +1,14 @@
 # Builds the three drive-through restaurants on NE Stadium Way for Pullman Live (decision 0378), McDonald's, Taco Bell
 # and Jack in the Box, the McDonald's on Bishop Boulevard (decision 0379), and Starbucks and Chipotle on
-# Brelsford Drive (decision 0381), one at a time.
+# Brelsford Drive (decision 0381), one at a time. Two more that you drive up to are built the same way:
+# Washington Trust Bank and Jiffy Lube on Bishop Boulevard (decision 0382).
 #
 # From the 2024 lidar survey: the walls, the roofs and the walls round them, the taller parts, the awnings, where the
 # tall signs stand and how high they are, and McDonald's two yellow covers where you order. From the aerial photo: the lanes.
 # No street photo was used, so the doors, the windows, the wall colours and the small things are a guess from how
 # such restaurants usually look. Names are plain letters: no brand's own sign is copied.
 #
-# usage: python -I fast_food.py <ground.json> <out.blend> <out.glb> <mcdonalds_grand|taco_bell|jack_in_the_box|mcdonalds_bishop|starbucks_bishop|chipotle>
+# usage: python -I fast_food.py <ground.json> <out.blend> <out.glb> <mcdonalds_grand|taco_bell|jack_in_the_box|mcdonalds_bishop|starbucks_bishop|chipotle|washington_trust|jiffy_lube>
 #   ground.json from node tools/landmark-footprint.mjs --outline <its outline in src/buildingFixes.ts> --grid 4 --margin 30 --json
 # then: npx @gltf-transform/cli meshopt <out.glb> public/models/landmarks/<name>.glb
 import math, os, sys
@@ -24,6 +25,8 @@ PLACE = {
     'mcdonalds_bishop': dict(o=(-356.1, 1792.3), turn=83.8, body=(-19.6, 19.5, -7.3, 5.2), bump=(-5.9, 14.6, 7.3)),   # bump: the part that stands out to the lane
     'starbucks_bishop': dict(o=(-22.0, 1855.2), turn=-9.9, body=(-10.7, 13.6, -5.5, 3.4)),
     'chipotle': dict(o=(-61.1, 1927.1), turn=-2.9, body=(-9.8, 11.6, -6.5, 5.4)),
+    'washington_trust': dict(o=(211.45, 1822.25), turn=-16.5, body=(-7.9, 8.4, -11.6, 9.4)),
+    'jiffy_lube': dict(o=(287.6, 1850.2), turn=-14.3, body=(-9.4, 11.2, -6.3, 5.7)),
 }[WHICH]
 T = math.radians(PLACE['turn'])
 W, E, S, N = PLACE['body']
@@ -45,6 +48,8 @@ COLOURS = {
 COLOURS['mcdonalds_bishop'] = {**COLOURS['mcdonalds_grand'], 'wall': rgb(198, 178, 150), 'foot': ('stone', rgb(150, 134, 116)), 'band': rgb(92, 74, 64), 'wood': rgb(150, 98, 62)}
 COLOURS['starbucks_bishop'] = dict(wall=rgb(176, 164, 148), foot=('stone', rgb(112, 106, 102)), band=rgb(74, 68, 64), main=rgb(38, 110, 80), dark=rgb(40, 62, 54), sign=rgb(38, 110, 80), word=rgb(252, 248, 238), wood=rgb(158, 104, 64))
 COLOURS['chipotle'] = dict(wall=rgb(92, 84, 80), foot=('stone', rgb(120, 112, 106)), band=rgb(58, 52, 50), main=rgb(140, 40, 30), dark=rgb(70, 30, 26), sign=rgb(140, 40, 30), word=rgb(255, 248, 236), wood=rgb(176, 118, 70))
+COLOURS['washington_trust'] = dict(wall=rgb(204, 182, 148), foot=('stone', rgb(150, 134, 114)), band=rgb(226, 212, 186), main=rgb(226, 120, 44), dark=rgb(120, 70, 40), sign=rgb(58, 74, 92), word=rgb(255, 250, 238), wood=rgb(150, 102, 66))
+COLOURS['jiffy_lube'] = dict(wall=rgb(228, 220, 204), foot=('stone', rgb(132, 126, 122)), band=rgb(196, 44, 40), main=rgb(196, 44, 40), dark=rgb(70, 66, 64), sign=rgb(196, 44, 40), word=rgb(255, 250, 240), wood=rgb(150, 108, 74))
 COLOURS = COLOURS[WHICH]
 C = COLOURS
 MATS = {
@@ -56,7 +61,7 @@ MATS = {
     'light': ('lamp', rgb(255, 244, 214)), 'open': ('lamp', rgb(255, 96, 72)), 'menu': ('lamp', rgb(255, 232, 186)),
     'yellow': ('trim', rgb(240, 190, 60)), 'stone': ('stone', rgb(194, 188, 174)), 'fence': ('wood', rgb(150, 112, 80)),
     'leaf': ('trim', rgb(72, 122, 62)), 'leaf2': ('trim', rgb(104, 142, 66)), 'bloom': ('trim', rgb(238, 120, 96)), 'bloom2': ('trim', rgb(250, 206, 92)),
-    'red': ('trim', rgb(200, 60, 52)), 'green': ('trim', rgb(70, 130, 88))}
+    'red': ('trim', rgb(200, 60, 52)), 'green': ('trim', rgb(70, 130, 88)), 'blue': ('trim', rgb(52, 76, 140)), 'sea': ('trim', rgb(60, 104, 150)), 'rubber': ('iron', rgb(40, 40, 42)), 'go': ('lamp', rgb(110, 230, 120))}
 
 BODY = ring(W, E, S, N)
 RIGHT, END, LEFT, FRONT = sides(BODY)                # the long side towards the lot or the slope, the far end, the other long side, the near end
@@ -553,6 +558,136 @@ if WHICH == 'chipotle':
     bins(ring(-32.3, -25.5, 13.7, 19.7))
     bed(ring(-12.2, -10.9, -3.0, 5.0), 7, 5)
     bed(ring(-3.4, 2.4, N + .15, N + 1.15), 5, 8)
+    HIGH = 7
+
+# ---- Washington Trust Bank ----------------------------------------------------------------------------------------
+if WHICH == 'washington_trust':
+    FL += .1
+    ROOF, TOP = FL + 5.1, FL + 6.25
+    # the front, towards Bishop Boulevard: a flat roof along the left and the taller way in on the right
+    glass = [(.8, 3.7), (4.3, 7.2)]
+    walls(RIGHT, [(p, q, FL + .5, FL + 2.9) for p, q in glass], TOP, 1.2)
+    for p, q in glass: window(RIGHT, p, q, lo=.5, hi=2.9, cols=3)
+    awning(RIGHT, .2, 8.2, FL + 3.1, 1.4, 'main', .25)
+    PORCH = ring(.7, 8.9, -13.8, -11.2)
+    f, e_, _, w_ = sides(PORCH)
+    wide = (2.0, 6.2)
+    for s in (f, e_, w_): holed(s, K.ZB, FL + 6.45, [(*wide, FL, FL + 3.3)] if s is f else [], 'foot')
+    K.parapet(PORCH, FL + 6.55, FL + 6.2, 'cap', 'foot', w=.25, over=.08, lip=.2)
+    K.glazing(f, *wide, FL + 2.45, FL + 3.3, 4, 1, depth=.3)
+    K.glazing(f, wide[0], 3.1, FL, FL + 2.45, 1, 1, depth=.3); K.glazing(f, 5.1, wide[1], FL, FL + 2.45, 1, 1, depth=.3)
+    K.glass_doors(f, 3.1, 5.1, FL, 2.45, depth=.3)
+    awning(f, 1.6, 6.6, FL + 3.4, .9, 'main', .22)
+    text(f, f.L / 2, .05, FL + 4.95, 'WASHINGTON TRUST', .6, 'letter', width=6.6)
+    for s in (.7, 7.5): box(f.part(s - .12, s + .12, .0), 0, .24, 0, .16, FL + 2.0, FL + 2.45, 'light', 'K')
+    # the two long sides
+    glass = [(2.2, 4.6), (6.6, 9.0), (11.0, 13.4), (15.4, 17.8)]
+    for side in (END, FRONT):
+        walls(side, [(p, q, FL + .8, FL + 2.9) for p, q in glass], TOP, 1.2)
+        for p, q in glass: window(side, p, q, lo=.8, hi=2.9, cols=2); awning(side, p - .15, q + .15, FL + 3.0, .6, 'main', .2, lights=False)
+    text(END, END.L / 2, .05, FL + 5.55, 'WASHINGTON TRUST', .55, 'letter', width=6.2)
+    text(FRONT, FRONT.L / 2, .05, FL + 5.55, 'WASHINGTON TRUST', .55, 'letter', width=6.2)
+    # the back: the tellers' big window, and three lanes under the cover the survey has
+    walls(LEFT, [(5.0, 10.2, FL + .95, FL + 2.7)], TOP, 1.2)
+    window(LEFT, 5.0, 10.2, cols=4)
+    K.solid_door(LEFT.part(0, LEFT.L, .03), 1.2, 2.2, FL, 2.1, 'door', 'frame', depth=-.01)
+    CU0, CU1, CV1 = -4.6, 5.0, 21.1
+    COVER = ring(CU0, CU1, N + .02, CV1)
+    Z = FL + 4.25
+    poly([(*p, Z) for p in COVER], 'flat'); poly([(*p, Z - .8) for p in COVER[::-1]], 'white')
+    for k, s in enumerate(sides(COVER)):
+        if k == 0: continue
+        face(s, 0, s.L, Z - .8, Z, 'main'); box(s, -.03, s.L + .03, 0, .05, Z - .08, Z + .03, 'cap', 'K')
+    LANES = ((N + .1, 12.7), (13.5, 16.3), (17.1, 19.9))
+    # drivers come up with the window on their left, from the west here: each lane has its number, its light and its way under
+    for s, flip in ((sides(COVER)[3], True), (sides(COVER)[1], False)):
+        for k, (a, b) in enumerate(LANES):
+            m = (a + b) / 2 - N
+            text(s, s.L - m if flip else m, .03, Z - .4, str(k + 1), .46, 'letter')
+            if flip: face(s, s.L - m + .55, s.L - m + .85, Z - .54, Z - .24, 'go', .03)
+    for k, (v, high) in enumerate(((13.1, 1), (16.7, 1), (20.5, 0))):
+        isle = ring(-4.2, 4.6, v - .36, v + .36)
+        g = max(z_at(p) for p in isle)
+        for s in sides(isle): box(s, 0, s.L, -.1, 0, g - .6, g + .15, 'stone', 'B')
+        K.spread(K.inset(isle, .08), g + .14, 'stone')
+        for u in (-3.6, 4.0): s = Side(at(u - .17, v), at(u + .17, v)); box(s, 0, .34, -.17, .17, g, Z - .75, 'foot', 'TB')
+        for u in (-4.6, 5.0): c = at(u, v); tube(c, .1, z_at(c) - .3, z_at(c) + 1.0, 'yellow', 7)
+        if high:                                                                          # the tube that carries your money in, and its screen
+            s = Side(at(-.5, v), at(.5, v))
+            box(s, 0, 1.0, -.25, .25, g + .1, g + 1.75, 'kit', 'B')
+            for d in (s, s.flip()): face(d, .2, .8, g + 1.05, g + 1.5, 'menu', .27 if d is s else .27)
+            c = at(.9, v); tube(c, .09, g + .1, Z - .75, 'kit', 7)
+    for a, b in LANES:
+        for u in (-2.6, 0.2, 3.0): poly([(*at(u + p, (a + b) / 2 + q), Z - .81) for p, q in ((-.25, -.2), (-.25, .2), (.25, .2), (.25, -.2))], 'light')
+    K.parapet(BODY, TOP + .1, ROOF, 'cap', 'back', w=.4, over=.12, lip=.22)
+    for u, v, w, d, hh in ((-4.0, -5.0, 2.2, 2.8, 1.2), (4.6, -6.0, 1.6, 2.6, 1.0), (-2.4, 4.0, 1.4, 1.2, .9), (5.0, 3.6, 1.6, 2.4, 1.0)): unit(RIGHT, u - W, -(v - S), w, d, ROOF, hh)
+    bed(ring(-7.4, -.6, S - 2.6, S - 1.55), 9, 3)
+    bed(ring(E + .2, E + 1.3, -8.6, 4.4), 11, 6)
+    bed(ring(W - 1.25, W - .15, -9.6, 5.0), 11, 9)
+    c = at(-1.2, -14.9); g = z_at(c); tube(c, .07, g - .2, g + 7.5, 'kit', 7); tube(c, .12, g + 7.5, g + 7.65, 'yellow', 7)
+    s = Side(c, at(1.2, -15.1))
+    for d in (s, s.flip()):                                                                # the flag
+        L = d.L; f0, f1 = (.08, L) if d is s else (0, L - .08)
+        for k in range(7): face(d, f0, f1, g + 6.0 + .19 * k, g + 6.19 + .19 * k, 'red' if k % 2 == 0 else 'white', .01)
+        a, b = (f0, f0 + .95) if d is s else (f1 - .95, f1)
+        face(d, a, b, g + 6.57, g + 7.33, 'blue', .02)
+    tall_sign(spot(206.4, 1854.8), -16.5, 5.0, 3.0, [('WASHINGTON', .36, -.75, 'letter', 2.5), ('TRUST BANK', .36, -1.4, 'letter', 2.5)], 'DRIVE-UP BANKING')
+    HIGH = 7
+
+# ---- Jiffy Lube ---------------------------------------------------------------------------------------------------
+if WHICH == 'jiffy_lube':
+    FL += .04
+    ROOF, TOP = FL + 4.35, FL + 5.25
+    BAYS = [(-8.6, -5.4), (-4.8, -1.6), (-1.0, 2.2)]                                       # three lanes that go right through: the map has them
+    def bay(side, a, b, n):
+        z = FL + 3.05
+        K.opening(side, a, b, FL - .3, z, .15, 'wall')
+        face(side, a, b, FL - .3, z, 'kit', -.15)
+        h = (z - FL + .06) / 5
+        for k in range(5):
+            if k in (2, 3):
+                for j in range(4): face(side, a + .1 + j * (b - a - .1) / 4, a + (j + 1) * (b - a - .1) / 4, FL - .06 + h * k + .07, FL - .06 + h * (k + 1) - .07, 'glass', -.13)
+            face(side, a, b, FL - .06 + h * k - .02, FL - .06 + h * k + .02, 'line', -.13)
+        for s in (a, b): box(side, s - .11, s + .11, 0, .05, FL - .3, z + .1, 'main', 'KB')
+        box(side, a - .11, b + .11, 0, .05, z, z + .14, 'main', 'K')
+        text(side, (a + b) / 2, .03, z + .5, n, .42, 'band')
+        for s in (a - .28, b + .28): c = side.at(s, .55); tube(c, .1, z_at(c) - .3, z_at(c) + .95, 'yellow', 7)
+    front = [(a - W, b - W) for a, b in BAYS]
+    glass = [(13.0, 15.4), (18.0, 20.0)]
+    door = (15.8, 17.6)
+    walls(RIGHT, [(a, b, K.ZB, FL + 3.05) for a, b in front] + [(p, q, FL + .7, FL + 2.6) for p, q in glass] + [(*door, FL, FL + 2.5)], TOP, 1.15)
+    for k, (a, b) in enumerate(front): bay(RIGHT, a, b, str(k + 1))
+    for p, q in glass: window(RIGHT, p, q, lo=.7, hi=2.6)
+    K.glass_doors(RIGHT, *door, FL, 2.5)
+    awning(RIGHT, 12.4, 20.4, FL + 2.8, 1.5, 'main', .3)
+    text(RIGHT, 16.4, .05, FL + 4.68, 'JIFFY LUBE', .72, 'letter')
+    text(RIGHT, 6.2, .05, FL + 4.68, 'OIL CHANGE', .55, 'letter')
+    # the back, where cars come out
+    back = [(E - b, E - a) for a, b in BAYS[::-1]]
+    walls(LEFT, [(a, b, K.ZB, FL + 3.05) for a, b in back] + [(2.0, 4.0, FL + 1.3, FL + 2.6)], TOP, 1.15)
+    for k, (a, b) in enumerate(back): bay(LEFT, a, b, str(3 - k))
+    window(LEFT, 2.0, 4.0, lo=1.3, hi=2.6)
+    K.solid_door(LEFT.part(0, LEFT.L, .03), 5.4, 6.4, FL, 2.1, 'door', 'frame', depth=-.01)
+    text(LEFT, LEFT.L / 2, .05, FL + 4.68, 'JIFFY LUBE', .72, 'letter')
+    walls(END, [(2.2, 4.6, FL + .7, FL + 2.6), (7.0, 9.4, FL + .7, FL + 2.6)], TOP, 1.15)
+    for p, q in ((2.2, 4.6), (7.0, 9.4)): window(END, p, q, lo=.7, hi=2.6)
+    text(END, END.L / 2, .05, FL + 4.68, 'JIFFY LUBE', .72, 'letter')
+    walls(FRONT, [], TOP, 1.15)
+    text(FRONT, FRONT.L / 2, .05, FL + 4.68, 'OIL CHANGE', .6, 'letter')
+    slats(FRONT, 3.2, 8.8, FL + 1.2, FL + 3.4, 'kit')
+    K.parapet(BODY, TOP + .1, ROOF, 'cap', 'back', w=.35, over=.1, lip=.2)
+    for u, v, w, d, hh in ((3.6, -1.2, 1.6, 1.4, 1.2), (6.6, -2.4, 2.4, 1.6, 1.1), (6.2, 1.2, 1.1, 1.0, 1.2), (-7.4, 2.4, 1.0, 1.0, 1.1)): unit(RIGHT, u - W, -(v - S), w, d, ROOF, hh)
+    # the small things: tires, drums of old oil, a bench, a board with the day's price
+    for k, (u, n) in enumerate(((3.05, 4), (3.05, 3))):
+        c = at(u + .0, S - .5 - .0) if k == 0 else at(u - .0, N + .5); g = z_at(c)
+        for j in range(n): tube(c, .32, g + .2 * j, g + .2 * j + .18, 'rubber', 10)
+    for k in range(3): c = at(8.2 + .68 * k, N + .6); tube(c, .29, z_at(c) - .2, z_at(c) + .88, ('sea', 'main', 'sea')[k], 10)
+    b = Side(at(9.0, S - .9), at(10.6, S - .9)); g = FL - .04
+    box(b, 0, 1.6, -.22, .2, g + .4, g + .47, 'wood', ''); box(b, 0, 1.6, -.28, -.22, g + .55, g + .92, 'wood', '')
+    for s in (.2, 1.4): box(b, s - .05, s + .05, -.2, .18, g - .2, g + .4, 'frame', 'TB')
+    c = at(3.9, S - 2.6); g = z_at(c); s = Side(c, at(4.7, S - 2.6))
+    for d in (s, s.flip()): box(d, 0, .8, 0, .05, g, g + 1.15, 'frame', 'KB'); face(d, .06, .74, g + .12, g + 1.07, 'menu', .06); text(d, .4, .07, g + .78, 'OIL', .2, 'main'); text(d, .4, .07, g + .42, 'TODAY', .14, 'frame')
+    tall_sign(spot(297.0, 1876.5), -14.3, 6.2, 3.0, [('JIFFY', .6, -.75, 'letter', 2.2), ('LUBE', .6, -1.6, 'letter', 2.2)], 'NO WAITING')
     HIGH = 7
 
 K.finish(WHICH, MATS, __file__, high=HIGH)
