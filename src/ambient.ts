@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { forSchoolBus, type SeenBus } from './schoolRoutes';
+import { BUS } from './schoolRun';
 import { BridgeDecks, type Span } from './bridges';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { MapData } from './data';
@@ -254,6 +256,8 @@ class Wanderers {
   private honks: Honk[] = [];
   /** Cars stopped or knocked near the car you drive: the cars behind them wait. */
   private readonly blockers: number[] = [];
+  /** The school buses on their rounds, which cars stay behind, and stop for. */
+  schoolBuses: readonly SeenBus[] = [];
   private clock = 0;
   private nextHonk = 0;
   /** How many times cars have bumped into each other, for checking. */
@@ -516,7 +520,7 @@ class Wanderers {
     const x = xz[w.from * 2] + (xz[w.to * 2] - xz[w.from * 2]) * t - Math.cos(w.heading) * this.keepRight;
     const z = xz[w.from * 2 + 1] + (xz[w.to * 2 + 1] - xz[w.from * 2 + 1]) * t + Math.sin(w.heading) * this.keepRight;
     for (let o = 0; o < s.length; o += 5) if (s[o + 4] > 0 && Math.hypot(s[o] - x, s[o + 2] - z) < ROOM_TO_ARRIVE) return true;
-    return false;
+    return this.schoolBuses.some((bus) => Math.hypot(bus.x - x, bus.z - z) < ROOM_TO_ARRIVE + BUS.long / 2);
   }
 
   /** At a corner, which way on: any way but back (unless it's a dead end), busier ways and main roads more likely. */
@@ -873,6 +877,7 @@ class Wanderers {
       check(s[j * 5], s[j * 5 + 2]);
     }
     if (this.player) check(this.player.x, this.player.z);
+    for (const bus of this.schoolBuses) for (const end of [-4, 0, 4]) check(bus.x + Math.sin(bus.heading) * end, bus.z + Math.cos(bus.heading) * end);
     return clear;
   }
 
@@ -937,6 +942,7 @@ class Wanderers {
     if (shown && this.giveWay) {
       if (w.dozy && !w.shove) this.bumpInto(w, i, x, z);
       else pace = Math.min(pace, this.giveWayAll(w, i, x, z));
+      for (const bus of this.schoolBuses) if (Math.abs(bus.x - x) < 60 && Math.abs(bus.z - z) < 60) pace = Math.min(pace, forSchoolBus({ x, z, heading: w.heading }, bus));
     }
     // Waits behind a car that has stopped for you, or that you knocked.
     if (shown && !this.giveWay && away < QUEUE_WITHIN + 20) {
@@ -1236,6 +1242,9 @@ export class AmbientLife implements ReactiveTraffic {
     // (Shown by day too, for the brake lights.)
     this.lights.update(this.cars.spots, this.cars.brakes, (x, z) => this.terrain.heightAt(x, z));
   }
+
+  /** The school buses out on their rounds (see `schoolRoutes.ts`). */
+  set schoolBuses(buses: readonly SeenBus[]) { this.cars.schoolBuses = buses; }
 
   /** Draws the traffic with these car shapes (see `trafficCars.ts`) in place of the simple boxes, and their simple ones far off. */
   dressCars(shapes: THREE.BufferGeometry[]): void {

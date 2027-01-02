@@ -63,13 +63,7 @@ export class SchoolRun {
   }
 
   private park(): void {
-    const up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), white = new THREE.Color('#ffffff');
-    const places = LOOPS.flatMap((loop) => busesAt(loop)).map(({ x, z, heading }) => {
-      // Level with the ground at both ends.
-      const end = (along: number) => this.groundAt(x + Math.sin(heading) * along, z + Math.cos(heading) * along), front = end(3.4), back = end(-3.4);
-      const turned = new THREE.Quaternion().setFromAxisAngle(up, heading).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.atan2(back - front, 6.8)));
-      return new THREE.Matrix4().compose(new THREE.Vector3(x, (front + back) / 2, z), turned, one);
-    });
+    const white = new THREE.Color('#ffffff'), places = LOOPS.flatMap((loop) => busesAt(loop)).map((bus) => busStands(bus, this.groundAt, new THREE.Matrix4()));
     const many = (shape: THREE.BufferGeometry, material: THREE.Material) => {
       const mesh = new THREE.InstancedMesh(shape, material, places.length);
       places.forEach((at, i) => { mesh.setMatrixAt(i, at); mesh.setColorAt(i, white); });
@@ -78,13 +72,25 @@ export class SchoolRun {
       this.things.add(mesh);
     };
     many(busShape(), painter());
-    many(signShape(), signPaint());
+    many(armShape(), painter());
+    const paint = signPaint();
+    many(nameShape(), paint);
+    many(stopShape(), paint);
     for (const side of [-1, 1]) {
       const lamp = new THREE.MeshBasicMaterial({ color: RED });
       this.lamps.push(lamp);
       many(lampShape(side), lamp);
     }
   }
+}
+
+const UP = new THREE.Vector3(0, 1, 0), ACROSS = new THREE.Vector3(1, 0, 0), ONE = new THREE.Vector3(1, 1, 1);
+
+/** Puts a bus on the road with its middle at (x, z), level with the ground at both ends. */
+export function busStands({ x, z, heading }: { x: number; z: number; heading: number }, groundAt: (x: number, z: number) => number, out: THREE.Matrix4): THREE.Matrix4 {
+  const end = (along: number) => groundAt(x + Math.sin(heading) * along, z + Math.cos(heading) * along), front = end(3.4), back = end(-3.4);
+  const turned = new THREE.Quaternion().setFromAxisAngle(UP, heading).multiply(new THREE.Quaternion().setFromAxisAngle(ACROSS, Math.atan2(back - front, 6.8)));
+  return out.compose(new THREE.Vector3(x, (front + back) / 2, z), turned, ONE);
 }
 
 /** The body's outline across, from its floor up, with its roof's rounded shoulders. */
@@ -96,7 +102,7 @@ function section(half: number, low: number, high: number): THREE.Shape {
 }
 
 /** A yellow school bus with a bonnet, 10.6 m long, facing +z. Its right side, where the door is, is -x. */
-function busShape(): THREE.BufferGeometry {
+export function busShape(): THREE.BufferGeometry {
   const p = new Parts(), long = FRONT - BACK, middle = (FRONT + BACK) / 2;
   p.own(new THREE.ExtrudeGeometry(section(SIDE, FLOOR, ROOF), { depth: long, bevelEnabled: false, curveSegments: 1 }).translate(0, 0, BACK), YELLOW);
   // The white top, which keeps it cool.
@@ -129,9 +135,7 @@ function busShape(): THREE.BufferGeometry {
   for (const side of [-1, 1]) p.own(box(0.42, 0.55, 0.06, side * 0.82, 2.0, BACK - 0.01), GLASS).own(tube(0.1, 0.1, 0.05, 9, 0, 0, 0).rotateX(Math.PI / 2).translate(side * 0.98, 1.3, BACK - 0.02), RED);
   // The black boards the red lamps are on.
   for (const side of [-1, 1]) for (const z of [FRONT + 0.03, BACK - 0.03]) p.own(box(0.36, 0.3, 0.05, side * 0.9, 2.63, z), BLACK);
-  // The stop sign, swung out from the driver's side, and the mirrors on their arms.
-  p.own(tube(0.27, 0.27, 0.03, 8, 0, 0, 0).rotateY(Math.PI / 8).rotateX(Math.PI / 2).translate(SIDE + 0.36, 1.5, 2.0), WHITE).own(tube(0.235, 0.235, 0.045, 8, 0, 0, 0).rotateY(Math.PI / 8).rotateX(Math.PI / 2).translate(SIDE + 0.36, 1.5, 2.0), RED);
-  p.own(box(0.3, 0.05, 0.05, SIDE + 0.1, 1.5, 2.0), BLACK);
+  // The mirrors on their arms.
   for (const side of [-1, 1]) p.own(box(0.34, 0.04, 0.04, side * (SIDE + 0.1), 2.15, FRONT + 0.12), BLACK).own(box(0.18, 0.4, 0.08, side * (SIDE + 0.25), 2.0, FRONT + 0.14), BLACK);
   // Wheels: one each side in front, and a wide pair behind.
   for (const side of [-1, 1]) for (const [z, wide] of [[FRONT + 0.75, 0.3], [BACK + 2.4, 0.5]]) {
@@ -141,28 +145,42 @@ function busShape(): THREE.BufferGeometry {
   return p.done();
 }
 
+/** The stop sign, swung out from the driver's side. */
+export function armShape(): THREE.BufferGeometry {
+  const p = new Parts();
+  p.own(tube(0.27, 0.27, 0.03, 8, 0, 0, 0).rotateY(Math.PI / 8).rotateX(Math.PI / 2).translate(SIDE + 0.36, 1.5, 2.0), WHITE).own(tube(0.235, 0.235, 0.045, 8, 0, 0, 0).rotateY(Math.PI / 8).rotateX(Math.PI / 2).translate(SIDE + 0.36, 1.5, 2.0), RED);
+  p.own(box(0.3, 0.05, 0.05, SIDE + 0.1, 1.5, 2.0), BLACK);
+  return p.done();
+}
+
 /** Its red lamps on one side, high at each end. */
-function lampShape(side: number): THREE.BufferGeometry {
+export function lampShape(side: number): THREE.BufferGeometry {
   const front = new THREE.CircleGeometry(0.11, 12).translate(side * 0.9, 2.63, FRONT + 0.065), back = new THREE.CircleGeometry(0.11, 12).rotateY(Math.PI).translate(side * 0.9, 2.63, BACK - 0.065);
   return new Parts().own(front, '#ffffff').own(back, '#ffffff').done();
 }
 
-/** SCHOOL BUS, over the windscreen and on the back, and STOP on both sides of its stop sign. */
-function signShape(): THREE.BufferGeometry {
-  /** A board showing the sheet's upper half (0) or its lower (1). */
-  const board = (wide: number, high: number, half: number) => {
-    const plane = new THREE.PlaneGeometry(wide, high), uv = plane.getAttribute('uv');
-    for (let i = 0; i < uv.count; i++) uv.setY(i, (uv.getY(i) + 1 - half) / 2);
-    return plane;
-  };
-  const turned = (plane: THREE.BufferGeometry) => plane.rotateY(Math.PI);
-  return mergeGeometries([
-    board(1.38, 0.3, 0).translate(0, 2.64, FRONT + 0.03), turned(board(1.38, 0.3, 0)).translate(0, 2.64, BACK - 0.03),
-    board(0.36, 0.15, 1).translate(SIDE + 0.36, 1.5, 2.028), turned(board(0.36, 0.15, 1)).translate(SIDE + 0.36, 1.5, 1.972),
-  ]);
+/** A board showing the signs' upper half (0) or their lower (1). */
+function board(wide: number, high: number, half: number): THREE.BufferGeometry {
+  const plane = new THREE.PlaneGeometry(wide, high), uv = plane.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) uv.setY(i, (uv.getY(i) + 1 - half) / 2);
+  return plane;
+}
+/** SCHOOL BUS, over the windscreen and on the back. */
+export function nameShape(): THREE.BufferGeometry {
+  return mergeGeometries([board(1.38, 0.3, 0).translate(0, 2.64, FRONT + 0.03), board(1.38, 0.3, 0).rotateY(Math.PI).translate(0, 2.64, BACK - 0.03)]);
+}
+/** The hinge its stop sign swings out on. */
+export const HINGE = { x: SIDE, z: 2.0 } as const;
+/** Its headlamps, which are always lit on the road. */
+export function headlampShape(): THREE.BufferGeometry {
+  return mergeGeometries([-1, 1].map((side) => new THREE.CircleGeometry(0.13, 12).translate(side * 0.7, 1.06, FRONT + BONNET + 0.055)));
+}
+/** STOP, on both sides of its stop sign. */
+export function stopShape(): THREE.BufferGeometry {
+  return mergeGeometries([board(0.36, 0.15, 1).translate(SIDE + 0.36, 1.5, 2.028), board(0.36, 0.15, 1).rotateY(Math.PI).translate(SIDE + 0.36, 1.5, 1.972)]);
 }
 
-function signPaint(): THREE.Material {
+export function signPaint(): THREE.Material {
   const canvas = document.createElement('canvas'), pen = canvas.getContext('2d')!;
   canvas.width = 512; canvas.height = 224;
   pen.fillStyle = YELLOW; pen.fillRect(0, 0, 512, 112);
@@ -178,7 +196,7 @@ function signPaint(): THREE.Material {
 }
 
 /** A school bag on the back of someone 1 m tall. */
-function bagShape(colour: string): THREE.BufferGeometry {
+export function bagShape(colour: string): THREE.BufferGeometry {
   const p = new Parts().own(box(0.25, 0.27, 0.12, 0, 0.5, -0.16), colour).own(box(0.18, 0.12, 0.05, 0, 0.44, -0.235), '#e7dcc4');
   for (const side of [-1, 1]) p.own(box(0.035, 0.2, 0.02, side * 0.085, 0.52, 0.095), colour);
   return p.own(new THREE.TorusGeometry(0.03, 0.009, 4, 8, Math.PI).translate(0, 0.635, -0.14), colour).done();
