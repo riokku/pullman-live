@@ -214,7 +214,7 @@ def step(a, b, low):
 
 step(T(-77.9, 13.4), T(-65.0, 13.0), 64.0)
 step(T(17.5, -37.4), T(36.0, -37.4), 66.0)                     # the gym's end above the next roof
-step(T(5.5, -7.9), T(22.9, -7.9), 64.5)                        # the east wing's end above the front rooms
+step(T(5.5, -7.94), T(24.0, -7.94), 64.5)                      # the east wing's end above the front rooms, and past the corner
 step(M(477.6, 1499.0), M(477.6, 1484.0), 64.5)                 # the library's sides
 step(M(463.4, 1484.0), M(463.4, 1499.0), 64.5)
 
