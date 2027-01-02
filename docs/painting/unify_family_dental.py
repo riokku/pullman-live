@@ -199,7 +199,7 @@ for pts in (((GE - 4.95, GD), (GE, GD), (GE, -6.5), (GE - 4.95, -10.8)), ((GE, G
 wallface = S(E, N - 0.03, W, N - 0.03)
 k = E - GE
 poly([(*wallface.at(k - 4.6), eave), (*wallface.at(k + 4.6), eave), (*wallface.at(k), u(38.45))], 'wall')
-crate(T, 0.3, 8.9, -14.9, N, -1.0, g, 'slab')
+crate(T, 0.3, 8.9, -14.9, N, -1.0, g + 0.1, 'slab')
 ends = (1.3, 7.9)
 DP = -14.0
 for e in ends:
