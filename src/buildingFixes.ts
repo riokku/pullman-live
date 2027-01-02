@@ -238,6 +238,40 @@ export const BUILDING_FIXES: readonly BuildingFix[] = [
   // Hotel McCoy on Paradise Street, in two buildings (docs/painting/hotel_mccoy.py).
   { was: [-44.75, 228.35], p: [-46.28, 246.34, -26.66, 229.28, -33.22, 221.74, -40.62, 228.16, -44.36, 223.86, -49.04, 227.93, -58.09, 217.52, -65.64, 224.08], k: 'hotel', h: 8.5, n: 'Hotel McCoy' },
   { was: [-12.64, 203.88], p: [-17.52, 221.2, 0.59, 205.46, -8.46, 195.04, -10.12, 196.49, -12.74, 193.47, -17.12, 197.27, -14.5, 200.29, -26.57, 210.79], k: 'hotel', h: 5.9 },
+  // College Hill's apartments, between downtown and campus: outlines, eaves and ridges from the 2024 survey, roofs from the photo (decision 0389).
+  // The long row above Reaney Way.
+  { was: [462.5, -70.7], p: [446.8, -85.6, 484, -58.2, 477, -48.8, 439.7, -76.1], k: 'apartments', h: 13.4, look: { roof: '#575c5e', eaves: 10.6 } },
+  // Round three sides of a court.
+  { was: [648.1, -353.1], p: [634.9, -368, 658, -367.7, 657.4, -357.5, 656.2, -357.5, 655.7, -347.5, 656.9, -347.4, 656.6, -337.2, 632.2, -337.9, 632.5, -348.9, 645.4, -348.6, 645.8, -358.2, 634.9, -358.4], k: 'apartments', h: 11.2, look: { roof: '#8a7f70', eaves: 9.2 } },
+  { was: [815.6, -391.2], p: [804.9, -374.5, 808.3, -409.6, 820.8, -408.4, 817.4, -373.3], k: 'apartments', h: 13.4, look: { roof: '#7b7b76', eaves: 11.1 } },
+  // The low flat one round a three-cornered light well, across Spring Street from the park.
+  { was: [330.9, 22], k: 'dormitory', h: 5.9, look: { roof: '#7f8880', roofAt: 5.9 } },
+  // White and flat, round a court on Maiden Lane.
+  { was: [152.6, -144.3], k: 'dormitory', h: 12.2, look: { roof: '#f1efe6', roofAt: 12.2 } },
+  // Two wings; the parking has its own roof at the street.
+  { was: [273.2, -161.8], p: [283.3, -169.4, 294.2, -169.8, 293.9, -148.1, 260.6, -147.8, 260.3, -160.2, 283, -160.6], k: 'apartments', h: 16, look: { roof: '#b9b7ae', eaves: 14.6 } },
+  // Two long ones on the slope above Kamiaken Street.
+  { was: [178.8, -417], p: [156, -407.1, 195.8, -434.9, 201.6, -426.6, 161.8, -398.9], k: 'apartments', h: 10.8, look: { roof: '#77736a', eaves: 9.2 } },
+  { was: [134.5, -379.2], p: [113.7, -364.3, 147, -399.5, 154, -392.9, 120.7, -357.7], k: 'apartments', h: 11.6, look: { roof: '#7d7a72', eaves: 9.9 } },
+  { was: [252.2, -114], k: 'apartments', h: 11.3, look: { roof: '#8b918c', eaves: 10 } },
+  // White walls and a white roof.
+  { was: [353.7, -146.5], p: [331.9, -142.7, 346.8, -162.6, 366.5, -148.2, 362.6, -142.9, 360.6, -144.3, 353.6, -135, 349, -137.6, 345.7, -132.4], k: 'dormitory', h: 11, look: { roof: '#f4f3ee', roofAt: 10.9, wall: '#ecebe4' } },
+  // Two side by side near the top of the hill.
+  { was: [745.1, -639.8], p: [730.2, -644.3, 762.7, -644.2, 762.6, -633.1, 730.1, -633.2], k: 'apartments', h: 12, look: { roof: '#5f6468', eaves: 9.3 } },
+  { was: [742.3, -619.4], p: [728.8, -625.6, 759.2, -625.4, 759.1, -612, 728.7, -612.2], k: 'apartments', h: 10.7, look: { roof: '#5f6468', eaves: 7.5 } },
+  { was: [329.9, -160.7], k: 'dormitory', h: 11, look: { roof: '#c9c8c0', roofAt: 10.9, wall: '#d8b293' } },
+  { was: [813.5, -333.5], p: [808.5, -346.2, 817, -346, 816.2, -319.7, 807.4, -320], k: 'apartments', h: 13.9, look: { roof: '#747b76', eaves: 11.8 } },
+  { was: [467.9, -800.4], p: [460, -805, 475.4, -806.7, 476.7, -794.7, 461.3, -793], k: 'apartments', h: 6.3, look: { roof: '#6e7370', eaves: 4.1 } },
+  { was: [838.1, -343.1], p: [829.2, -345.5, 846.2, -345.5, 846.1, -337.5, 829.1, -337.5], k: 'apartments', h: 7.6, look: { roof: '#7b807b', eaves: 5.8 } },
+  { was: [843.2, -357.8], p: [834.6, -361.2, 848, -361, 847.9, -353.3, 834.5, -353.5], k: 'apartments', h: 5, look: { roof: '#7a6a58', eaves: 3 } },
+  { was: [513.1, -845.1], k: 'apartments', h: 11.4, look: { roof: '#857863', eaves: 8.9 } },
+  { was: [485.8, -829.2], p: [496.5, -835.4, 496.5, -825.7, 487.5, -825.7, 487.5, -835.4], k: 'apartments', h: 11.5, look: { roof: '#80715c', eaves: 8.9 } },
+  { was: [305.1, -169.2], p: [297.2, -164.1, 299.3, -175.2, 307, -173.8, 304.9, -162.7], k: 'dormitory', h: 9.8, look: { roof: '#dcdad0', roofAt: 9.7, wall: '#ece6d6' } },
+  // The roof over the parking at the street (open, on posts), and a house the map has where the white building's lawn is.
+  { p: [257.5, -172.3, 283, -173, 283, -169.6, 260.2, -166.8], k: 'carport', h: 4.2, look: { parts: [
+    { at: [257.5, -172.3, 283, -173, 283, -169.6, 260.2, -166.8], eaves: [4.1, 4.1], roof: ['#cfcabb'], open: true },
+  ] } },
+  { was: [362.8, -140.6], gone: true },
 ];
 
 function middleOf(p: FlatPoints): [number, number] {

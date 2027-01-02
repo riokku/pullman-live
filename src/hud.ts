@@ -764,13 +764,14 @@ export class Hud {
     this.cardBody.replaceChildren(
       heading(place.n),
       kindLine(`${prettyKind(place.k)} · ${category.label}`, category.colour),
+      ...(place.about ? [aboutLine(place.about)] : []),
       ...openingNow(place.h),
       ...this.walkFromYouTo(place.x, place.z),
       details([['Hours', place.h ? friendlyHours(place.h) : undefined], ['Address', place.a], ['Phone', place.t]]),
       ...this.nearbyStopsSection(place.x, place.z),
       this.directionsButton(place.n, place.x, place.z),
       linkButton('See it on Google Maps', googleMapsLink(place.n, place.a)),
-      ...(place.w ? [linkButton('Website', place.w, true)] : []),
+      ...(place.w ? [linkButton(place.about ? 'Read more' : 'Website', place.w, true)] : []),
       this.shareButton(place.n),
     );
   }
@@ -1337,6 +1338,13 @@ function kindLine(text: string, colour: string | null): HTMLElement {
   p.className = 'kind';
   if (colour) p.append(chip(colour));
   p.append(text);
+  return p;
+}
+
+function aboutLine(text: string): HTMLElement {
+  const p = document.createElement('p');
+  p.className = 'about';
+  p.textContent = text;
   return p;
 }
 
