@@ -22,4 +22,4 @@ The lidar shows two kinds of shorter Pimlico building: those with narrow ends ha
 - The map calls two Pimlico buildings F. The eastern one may be E, but nothing found says so, so it has no letter.
 - Pimlico's lots, walks and islands are traced over the aerial view in `src/sites/pimlico.ts`. Each carport is part of the nearest model.
 
-**Consequences.** Nine Pimlico buildings at the top of the hill (A, AA, BB, DD, EE, HH, II, KK, MM) lie past the edge of this round and are still plain; the same script can build them. Also plain: Pimlico's office and maintenance building, Emerald Downs' office, mailboxes and maintenance building (no photo of Emerald's was found), and Providence Court.
+**Consequences.** Nine Pimlico buildings at the top of the hill (A, AA, BB, DD, EE, HH, II, KK, MM) lie past the edge of this round and were left plain, like Pimlico's office and maintenance building and Providence Court: decision 0354 models them. Emerald Downs' office, mailboxes and maintenance building are still plain (no photo was found).

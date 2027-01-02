@@ -28,16 +28,16 @@ PAVILIONS = {
 }
 
 
-def gabled(F, u0, u1, hw, top, k, t=0.24):
-    """A plain two-sided roof with its ridge along u and white boards on its open ends."""
+def gabled(F, u0, u1, hw, top, k, t=0.24, edge='white'):
+    """A plain two-sided roof with its ridge along u and boards on its open ends."""
     low, o = top - k * hw, F(0, 0)
     for s in (-1, 1):
         skyward([(*F(u0, 0), top), (*F(u1, 0), top), (*F(u1, s * hw), low), (*F(u0, s * hw), low)], 'roof')
         skyward([(*F(u0, 0), top - t), (*F(u1, 0), top - t), (*F(u1, s * hw), low - t), (*F(u0, s * hw), low - t)], 'under')
         FACES[-1][0].reverse()
-        towards(F(0, s) - o, [(*F(u0, s * hw), low - t), (*F(u1, s * hw), low - t), (*F(u1, s * hw), low), (*F(u0, s * hw), low)], 'white')
+        towards(F(0, s) - o, [(*F(u0, s * hw), low - t), (*F(u1, s * hw), low - t), (*F(u1, s * hw), low), (*F(u0, s * hw), low)], edge)
         for u, e in ((u0, -1), (u1, 1)):
-            towards(F(e, 0) - o, [(*F(u, 0), top - t), (*F(u, s * hw), low - t), (*F(u, s * hw), low), (*F(u, 0), top)], 'white')
+            towards(F(e, 0) - o, [(*F(u, 0), top - t), (*F(u, s * hw), low - t), (*F(u, s * hw), low), (*F(u, 0), top)], edge)
 
 
 def porch():
