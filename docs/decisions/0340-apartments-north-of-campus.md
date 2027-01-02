@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Emerald Downs, 910 NE Providence Court | A, B, C, D, F, G, H, I, J, K, Q | done |
 | Churchill Downs, 1365 NE Brandi Way | A, B, D, F, G, H, I, K, M, O (named with the letter only) | done |
-| Pimlico, 1455 NE Brandi Way | G, H, J, K, L, JJ, LL | to come |
+| Pimlico, 1455 NE Brandi Way | G, H, J, K, L, JJ, LL | done in decision 0348 |
 | Providence Court, 880 NE Providence Court | A, B, C, E | to come |
 
 **Decision.** Blocks, wings, ridges and eaves come from the lidar survey; the walls come from the complexes' listing photos (on WSU's off-campus housing site and Rentable), which were looked at and never copied. Three complexes share one design, so `docs/painting/downs_kit.py` holds its parts, and each complex has a script with a table of its buildings. Each model is 1,500 to 3,500 triangles.
@@ -20,4 +20,4 @@
 - Parking lots, walks and planted islands are traced over the aerial view (`src/sites/emerald-downs.ts`, `churchill-downs.ts`). Each carport is part of the nearest model.
 - On a hill, a face shows only the floors that stand clear of the ground.
 
-**Consequences.** Smaller neighbours in both complexes (such as Emerald's E, L, M, N, O, P and R) are still plain blocks beside the new ones. The same kit can build them, and Pimlico, from a few measurements each.
+**Consequences.** The same kit can build the smaller neighbours in both complexes, and Pimlico, from a few measurements each: decision 0348 does.
