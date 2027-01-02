@@ -1,4 +1,4 @@
-# Pimlico Apartments, 1455 NE Brandi Way (decision 0348): twenty-one of its buildings, from one set of parts.
+# Pimlico Apartments, 1455 NE Brandi Way (decisions 0348 and 0354): its thirty apartment buildings, from one set of parts.
 #   blender -b --python-exit-code 1 -P pimlico.py -- <ground.json> <out.blend> <out.glb> <letter>
 # Photos (the complex's own listing pictures on WSU's off-campus housing site and on Rentable): buildings K and L from their
 # lot, M from its corner, N across the lot, DD close up, a red row and a teal building from the grass behind them. Seen in them:
@@ -53,6 +53,15 @@ BUILDINGS = {
     'NN': one((671.15, -1298.17, 53.12), 670.28, -1297.70, -87.99, 10.04, 65.61, 'eight', 1, red=True),
     'FF': one((819.45, -1289.78, 65.9), 818.91, -1289.16, -85.96, 10.04, 78.05, 'eight', 1, red=True, carports=[(811.1, -1261.0, 0.5, 19.7), (835.2, -1294.2, -77, 11.7)]),
     'GG': one((794.06, -1294.05, 62.29), 794.20, -1293.76, 82.73, 10.04, 73.55, 'eight', 1, red=True, carports=[(798.8, -1273.5, 0.5, 27)]),
+    'A': one((911.21, -1321.14, 73.51), 909.44, -1321.47, -74.9, 10.04, 84.66, 'eight', 1, carports=[(937.0, -1307.0, -76, 22.5)]),
+    'AA': one((879.12, -1332.81, 65.8), 877.81, -1332.58, -69.92, 9.97, 76.93, 'flat', -1, red=True),
+    'BB': one((868.89, -1302.94, 66.6), 868.59, -1302.59, -74.55, 9.98, 77.71, 'flat', -1, red=True),
+    'DD': one((831.59, -1339.9, 63.58), 831.67, -1339.31, -8.86, 10.03, 76.06, 'eight', 1, red=True, carports=[(849.0, -1344.2, -77, 11.8)]),
+    'EE': one((826.15, -1314.12, 65.07), 826.27, -1313.77, -85.25, 10.02, 77.15, 'eight', 1, red=True, carports=[(842.5, -1317.3, -76, 11.5)]),
+    'HH': one((797.61, -1318.36, 61.83), 797.68, -1317.91, -7.72, 10.01, 73.19, 'flat', -1, 'right pier', red=True, carports=[(781.9, -1342.0, -7.5, 20.3), (803.6, -1344.5, -7.5, 20.3), (809.9, -1332.8, -7.5, 11.5)]),
+    'II': one((750.03, -1311.96, 59.65), 749.97, -1311.45, -7.73, 10.02, 71.86, 'eight', 1, red=True, carports=[(746.8, -1337.4, -7.5, 10.4), (762.1, -1339.4, -7.5, 15.6), (762.7, -1327.0, -5, 10.2)]),
+    'KK': one((716.4, -1314.52, 54.35), 716.24, -1313.71, -1.5, 10.02, 65.63, 'flat', 1, red=True, carports=[(703.3, -1338.4, -7, 10.2), (717.4, -1339.6, -6, 15.2)]),
+    'MM': one((670.95, -1322.6, 52.51), 670.55, -1322.56, -87.99, 10.0, 65.0, 'eight', 1, red=True),
 }
 
 
