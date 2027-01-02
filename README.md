@@ -194,6 +194,7 @@ as an app that opens without a connection.
   Downtown Main's sidewalks run from the curb to the shopfronts in pale concrete scored into squares, with a band of red brick along the curb and brick stripes across to the shops, as since the 2024 rebuild (see `docs/decisions/0037-downtown-sidewalks.md`).
   The streets crossing Main (Grand Avenue, Kamiaken Street and Pine Street) have plain concrete sidewalks of the same pale scored squares for a block each way, from the curb to the shopfronts (see `docs/decisions/0045-side-street-sidewalks.md`).
   At its corners with Kamiaken Street, Pine Street and Grand Avenue, the curb juts out across the parking lane in bulb-outs: red brick inside a concrete curb, a planting bed of low shrubs, and white stripes painted on the street beside them (see `docs/decisions/0039-downtown-bulb-outs.md`).
+  Downtown's shop windows show each shop's own things (flowers, books, a bicycle, trophies, two patient pups), lit up after dark (see `docs/decisions/0370-shop-windows.md`).
   Along both sidewalks, dark benches with black iron ends and wooden slats stand with their backs to the shopfronts, facing the street (see `docs/decisions/0040-downtown-benches.md`).
   Pine Street Plaza is paved in light concrete from Main to the creek, and a band of the same concrete runs right across Main where the plaza meets Pine Street (see `docs/decisions/0041-pine-street-plaza.md`).
   South of Main just east of Grand Avenue, the plaza out to the end of High Street is paved in the same light concrete, its squares laid on the diagonal (see `docs/decisions/0046-high-street-plaza.md`).
@@ -509,6 +510,7 @@ src/            The map (runs in the browser)
   shopKit.ts      Shops, offices, schools, the hospital and dormitories built in code from their outlines (see docs/decisions/0019-storybook-shops-and-offices.md and 0183-richer-blocks.md)
   flatRoofs.ts    The seams, patches and stains on their flat roofs (see docs/decisions/0212-big-store-walls.md)
   shopSigns.ts    The shops' name boards and their raised letters (fonts/ holds the letters, made by tools/make-sign-font.mjs; see docs/decisions/0024-shop-signs.md)
+  shopWindows.ts, shopDisplays.ts, shopPanes.json  What's in downtown's shop windows, and where the glass is (measured by tools/shop-windows.mjs)
   buildingSurvey.ts  What the buildings OpenStreetMap leaves unlabelled really are, checked by eye (see docs/decisions/0021-surveyed-unlabelled-buildings.md)
   storybook.ts    The painted finish on buildings, trees, traffic and people (see docs/decisions/0010-storybook-look.md)
   landmarks.ts    Which buildings use a hand-made model instead of a block
