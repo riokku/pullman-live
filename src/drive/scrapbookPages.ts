@@ -1,6 +1,6 @@
 import { setIconText } from '../icons';
 import { LENTILS, type GoldenLentil, type Scrapbook } from './goldenLentils';
-import { STICKERS, type Sticker, type StickerAlbum } from './stickers';
+import { type Level, STICKERS, type Sticker, type StickerAlbum } from './stickers';
 
 /** A story you've just found stays up this long (seconds) while you drive on, plus a little for each word. */
 const SHOWN_FOR = 5, PER_WORD = 0.3;
@@ -54,7 +54,7 @@ export class ScrapbookPages {
     heading.textContent = isGold ? 'A gold sticker!' : 'A new sticker!';
     count.className = 'lentil-count';
     count.textContent = `${this.album.count} of ${STICKERS.length} stickers`;
-    this.card.replaceChildren(sticky(sticker, this.album), heading, words(sticker.name), count);
+    this.card.replaceChildren(stickerPicture(sticker, this.album.level(sticker)), heading, words(sticker.name), count);
     this.card.classList.add('is-sticker');
     this.card.hidden = false;
     this.left = STICKER_FOR;
@@ -117,10 +117,10 @@ export class ScrapbookPages {
         text.append(line);
       }
       text.append(words(level === 2 ? 'Gold! There’s no better.' : level ? `For gold: ${sticker.gold.replace(/^./, (first) => first.toLowerCase())}.` : `${sticker.how}.`));
-      page.append(sticky(sticker, this.album), text);
+      page.append(stickerPicture(sticker, this.album.level(sticker)), text);
       list.append(page);
     }
-    return 'Do a job well and its sticker goes in here. Do it superbly and it gets a gold edge.';
+    return 'Do a job well, or win a food fight, and its sticker goes in here. Do it superbly and it gets a gold edge.';
   }
 
   /** A story on each page you've filled, and a hint on each you haven't. */
@@ -144,8 +144,8 @@ export class ScrapbookPages {
 }
 
 /** The sticker itself: a round of coloured paper with a white edge, a gold one, or only its outline. */
-function sticky(sticker: Sticker, album: StickerAlbum): HTMLElement {
-  const el = document.createElement('span'), level = album.level(sticker);
+export function stickerPicture(sticker: Sticker, level: Level): HTMLElement {
+  const el = document.createElement('span');
   el.className = `sticker${level === 2 ? ' is-gold' : level ? '' : ' is-empty'}`;
   el.style.setProperty('--paper', sticker.colour);
   el.setAttribute('aria-hidden', 'true');

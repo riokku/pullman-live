@@ -2,6 +2,9 @@ import { connectedPads, stick } from '../drive/gamepad';
 import type { HeroKind } from './fight';
 import { lastHero, rememberHero } from './heroes';
 import { PLACE_KINDS, type PlaceKind, PLACES } from './places';
+import { fightSticker, STICKERS } from '../drive/stickers';
+import { stickerPicture } from '../drive/scrapbookPages';
+import { bestWins, stickerFor } from './wins';
 
 /** What each hero's card says. */
 const CARDS: Record<HeroKind, { name: string; is: string; moves: string }> = {
@@ -55,6 +58,7 @@ export class HeroPicker {
       where.append(button);
       return [kind, button];
     })) as Record<PlaceKind, HTMLButtonElement>;
+    this.showStickers();
     this.showPlace();
     top.append(title, where);
     this.element.append(top, row);
@@ -101,6 +105,18 @@ export class HeroPicker {
     try { localStorage.setItem(LAST_PLACE, kind); } catch { /* private browsing: just for this visit */ }
     this.showPlace();
     this.onPlace?.(kind);
+  }
+
+  /** Each place you've won has its sticker on its card. */
+  showStickers(): void {
+    const wins = bestWins();
+    for (const kind of PLACE_KINDS) {
+      const button = this.places[kind], level = stickerFor(wins[kind]);
+      button.querySelector('.sticker')?.remove();
+      if (level) button.append(stickerPicture(STICKERS.find(({ id }) => id === fightSticker(kind))!, level));
+      const won = ['', ' Won.', ' Won without being knocked down.'][level];
+      button.setAttribute('aria-label', `${PLACES[kind].name}. ${PLACES[kind].is}.${won}`);
+    }
   }
 
   private showPlace(): void { for (const kind of PLACE_KINDS) { this.places[kind].classList.toggle('is-here', kind === this.place); this.places[kind].setAttribute('aria-pressed', String(kind === this.place)); } }

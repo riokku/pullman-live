@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { fixBuildings } from '../src/buildingFixes';
 import type { BuildingLayer } from '../src/buildings';
 import { appendTriangles, lowestGround, roofEdge, surfaceMarks } from '../src/landmarkModels';
 import { LAMP, PAINTED } from '../src/paintedAtlas';
@@ -142,6 +143,7 @@ describe('landmarks', () => {
 
   it("finds each landmark's building in the map data, no two the same, and has its model file", () => {
     const map = JSON.parse(readFileSync(new URL('../public/data/map.json', import.meta.url), 'utf8')) as { buildings: MapBuilding[] };
+    fixBuildings(map.buildings); // as the map does first: it names a building the map data leaves unnamed
     const replaced = landmarkBuildings(map.buildings);
     LANDMARKS.forEach((landmark, i) => {
       expect(replaced[i], landmark.name).toBeGreaterThanOrEqual(0);

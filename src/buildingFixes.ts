@@ -17,6 +17,8 @@ export interface BuildingFix {
   k?: string;
   h?: number;
   look?: BuildingLook;
+  /** Its name, where the map data has none: it can then be tapped and searched for. */
+  n?: string;
   /** It has been taken down or moved away. */
   gone?: true;
 }
@@ -25,6 +27,8 @@ export interface BuildingFix {
 const REACH = 2;
 
 export const BUILDING_FIXES: readonly BuildingFix[] = [
+  // Built for the Washington National Guard about 1938, and now lofts, shops and a studio.
+  { was: [86.95, 139.48], n: 'Pullman Armory' },
   // Along Grand Avenue near Blaine Street.
   // New Garden: a low wing at the street with its sign, and three flat roofs stepping up to the south.
   { was: [-548.4, 452.7], p: [-545.2, 431.7, -535.2, 438.4, -530, 432.9, -526.4, 436.9, -535.8, 445.5, -540.2, 456.2, -554.4, 482.6, -558.5, 489.4, -567.8, 484, -564.2, 477.6, -549.9, 451, -545.4, 442.5, -550.4, 439.6], h: 5.8, look: { roof: '#c9c8bd', roofAt: 1.58, wall: '#e8dfca', core: [-545.2, 431.7, -535.2, 438.4, -540.4, 446.2, -550.4, 439.6], parts: [
@@ -34,6 +38,17 @@ export const BUILDING_FIXES: readonly BuildingFix[] = [
     { at: [-564.4, 478, -554.6, 483.2, -558.5, 489.4, -567.8, 484], eaves: [5.83, 5.83], roof: ['#f4f3ee'] },
   ] } },
   { was: [-506.6, 308.4], p: [-511.1, 296.9, -492.9, 308.6, -501.2, 321.7, -519.5, 310], k: 'commercial', h: 3.7, look: { roof: '#f1f0ea', roofAt: 3.68 } },
+  // Stadium Way's three drive-through restaurants, where the 2024 survey has their walls (docs/painting/fast_food.py).
+  { was: [438.45, -952.55], p: [438.65, -936.22, 451.25, -961, 438.77, -967.35, 426.17, -942.56], h: 5.6 },
+  { was: [453.6, -855.92], p: [446.28, -845.53, 469.71, -854.81, 465.92, -864.39, 442.49, -855.11], h: 6.5 },
+  { was: [370.43, -984.35], p: [368.65, -971.73, 379.7, -991.33, 369.85, -996.87, 358.81, -977.27], h: 5.9 },
+  // Pizza Hut, Golden Teriyaki and Starbucks on Grand Avenue, the same way; the church between the first two has one floor.
+  { was: [323.02, -1045.02], p: [314.88, -1041.35, 334.59, -1031.57, 340.23, -1042.94, 320.53, -1052.72], h: 4.3 },
+  { was: [361.1, -1104.25], p: [351.37, -1101.63, 365.47, -1094.07, 372.51, -1107.2, 358.41, -1114.76], h: 4.1 },
+  { was: [502.55, -905.9], p: [491.77, -906.23, 511.48, -896.44, 515.43, -904.42, 495.73, -914.2], h: 5.7 },
+  { was: [344.1, -1079.2], k: 'commercial', h: 4.6, look: { roof: '#f1efe8', roofAt: 4.5, wall: '#d8cbb4' } },
+  // The McDonald's on Bishop Boulevard, the same way.
+  { was: [-357.82, 1793.48], p: [-350.96, 1812.57, -346.74, 1773.7, -359.16, 1772.35, -359.69, 1777.22, -361.78, 1777, -363.99, 1797.38, -361.91, 1797.6, -363.39, 1811.22], h: 5.6 },
   // A red metal roof.
   { was: [-513.7, 323.9], p: [-521.1, 324.5, -514.8, 314.8, -506.9, 320, -513.2, 329.7], h: 6.2, look: { parts: [
     { at: [-521.1, 324.5, -514.8, 314.8, -506.9, 320, -513.2, 329.7], eaves: [3.85, 3.35], ridge: 6.2, ridgeAt: 0.45, roof: ['#a65f4e', '#bd7a68'] },
@@ -55,6 +70,8 @@ export const BUILDING_FIXES: readonly BuildingFix[] = [
     { at: [-651.6, 687, -651.8, 685, -639.3, 682.2, -638.5, 688.2], eaves: [4.7, 3.4], roof: ['#f4f3ee'], open: true },
     { at: [-639.3, 682.9, -628.4, 680.6, -628, 687.6, -638.5, 688.2], eaves: [3.2, 3.2], roof: ['#d8d1bd'], open: true },
   ] } },
+  // RPM Express Wash, where the 2024 survey has its walls (docs/painting/rpm_express_wash.py).
+  { was: [-90.17, 1829.62], p: [-111.94, 1833.39, -71.18, 1840.65, -68.83, 1827.45, -80.25, 1825.42, -80.48, 1826.7, -98.1, 1823.56, -97.87, 1822.28, -109.59, 1820.19], h: 7 },
   // A metal building with skylights.
   { was: [-621.4, 748.3], p: [-633.2, 728, -626.8, 727.1, -611.3, 725.1, -607.4, 757, -606.4, 764.1, -613.9, 765, -615, 758.2, -622.6, 759.2, -625.8, 733.9, -632.2, 734.8], h: 7.4, look: { parts: [
     { at: [-622.6, 759.2, -626.8, 727.1, -611.3, 725.1, -607.4, 757.2], eaves: [4.85, 4.85], ridge: 7.4, roof: ['#b0bab3', '#cfd4cf'], ribbed: true, skylights: 4 },
@@ -68,9 +85,17 @@ export const BUILDING_FIXES: readonly BuildingFix[] = [
   // The two big buildings up the lane.
   // A tall house with a low wing.
   { was: [-675.7, 963], p: [-676.6, 956.2, -657.9, 957.1, -658.6, 970.8, -677.3, 969.9], k: 'house', h: 11.8, look: { roof: '#5a6d5f' } },
+  // The little drive-through by the Armory: longer, and nearer the street, than the map has it.
+  { was: [55.33, 145.78], p: [53.04, 136.7, 63.12, 137.34, 61.94, 156, 51.86, 155.36], h: 4.4 },
   { p: [-692.3, 957.4, -677, 957.4, -677.2, 967.7, -692.5, 967.9], k: 'house', h: 5, look: { roof: '#5a6d5f' } },
   // Built after the survey, which has only its foundations: its outline is theirs, set 1.2 m back so its doorstep clears the lane, and its height is judged from its shadow.
   { was: [-719, 953.5], p: [-724.5, 924.8, -713.7, 925.2, -715.2, 965, -726.4, 964.4], k: 'house', h: 8, look: { roof: '#54554d' } },
+  // Starbucks and Chipotle on Brelsford Drive, where the 2024 survey has their walls (docs/painting/fast_food.py).
+  { was: [-21.55, 1854.37], p: [-33.49, 1858.78, -9.55, 1862.96, -8.02, 1854.19, -31.96, 1850.01], h: 6 },
+  { was: [-61.1, 1927.07], p: [-71.22, 1933.1, -49.84, 1934.18, -49.24, 1922.29, -70.61, 1921.21], h: 5.7 },
+  // Washington Trust Bank and Jiffy Lube on Bishop Boulevard, the same way.
+  { was: [211.45, 1822.25], p: [200.58, 1831.13, 216.21, 1835.76, 222.17, 1815.62, 206.55, 1810.99], h: 6.3 },
+  { was: [282.55, 1848.3], p: [276.94, 1853.98, 296.9, 1859.07, 299.86, 1847.44, 279.9, 1842.35], h: 5.3 },
   // By the creek.
   { was: [-538.7, 1368.6], p: [-549.7, 1364.5, -528.5, 1358.2, -524, 1373.4, -545.2, 1379.7], k: 'commercial', h: 5.1, look: { roof: '#f4f4f0', roofAt: 5.13 } },
   // Two rows of shops under red skirts of roof, with a taller hall between them.
@@ -95,6 +120,8 @@ export const BUILDING_FIXES: readonly BuildingFix[] = [
   { was: [-420.3, 1519.5], p: [-428, 1508.7, -418.7, 1506, -413.3, 1524, -422.6, 1526.4], k: 'commercial', h: 8.4, look: { roof: '#f4f4f0', roofAt: 5.1, wall: '#e6d9bd', parts: [
     { at: [-428.3, 1510.9, -421.9, 1509, -420, 1515.3, -426.4, 1517.1], eaves: [6.45, 6.45], ridge: 8.45, hip: true, roof: ['#c4685a'] },
   ] } },
+  // Gypsy Java, the coffee stand, with its wing (docs/painting/gypsy_java.py).
+  { was: [872.58, 1751.7], p: [870.32, 1755.67, 877.9, 1752.3, 875.91, 1747.82, 871.8, 1749.65, 870.7, 1747.18, 867.23, 1748.73], h: 3.7 },
   // A kiosk.
   { was: [-418.1, 1554.2], p: [-418.7, 1560, -421.4, 1551.3, -416.1, 1549.7, -413.4, 1558.4], k: 'yes', h: 3.2, look: { parts: [
     { at: [-418.7, 1560, -421.4, 1551.3, -416.1, 1549.7, -413.4, 1558.4], eaves: [2.39, 2.39], ridge: 3.24, hip: true, roof: ['#79867a'] },
@@ -110,6 +137,8 @@ export const BUILDING_FIXES: readonly BuildingFix[] = [
     { at: [-318.9, 1607.9, -318.9, 1602.7, -307.4, 1602.6, -307.4, 1607.9], eaves: [5.02, 5.12], ridge: 5.52, ridgeAt: 0.47, roof: ['#f4f4f0'] },
   ] } },
   { was: [-417.9, 1944.2], k: 'commercial', h: 3, look: { roof: '#f4f4f0', roofAt: 2.97 } },
+  // The Chamber of Commerce: an office, not a home, with one floor under a flat roof (docs/painting/pullman_chamber.py).
+  { was: [-210.17, -186.75], p: [-211.09, -176.33, -198.31, -192.1, -206.32, -198.58, -219.09, -182.81], k: 'commercial', h: 3.3 },
   // A barn with a tan roof and two lean-tos.
   { was: [-1430.6, 2117.4], p: [-1441.3, 2109.2, -1427.4, 2106.2, -1424.9, 2118.3, -1428.4, 2119.1, -1426.9, 2125, -1436.3, 2127.2], k: 'farm_auxiliary', h: 4.9, look: { parts: [
     { at: [-1438, 2121.3, -1441.3, 2109.2, -1427.4, 2106.2, -1424.9, 2118.3], eaves: [3.71, 3.51], ridge: 4.91, ridgeAt: 0.39, roof: ['#b2a281'], ribbed: true },
@@ -194,6 +223,8 @@ export const BUILDING_FIXES: readonly BuildingFix[] = [
     { at: [-1950.6, 2487.2, -1946.5, 2481.5, -1938.7, 2487, -1942.8, 2492.7], eaves: [2.1, 2.5], ridge: 3.4, ridgeAt: 0.55, roof: ['#f1f2ef'], ribbed: true, wall: '#dfdccf', units: [0, 2] },
   ] } },
   // Homes in the home park that the map lacks, and one plot that is empty now.
+  // The small gabled building between the Armory and the turn to Spring Street, which the map lacks. Its roofs are in houseSurvey.ts.
+  { p: [109.9, 132.5, 116.5, 127.3, 124.8, 137.9, 118.2, 143.1, 117.6, 142.3, 115.9, 143.6, 112.5, 139.2, 114.1, 137.9], k: 'house', h: 5 },
   { p: [-827.2, 1345.5, -817.1, 1352.9, -814.9, 1349.8, -808.4, 1354.5, -813.2, 1361.1, -829.8, 1349.1], k: 'yes', h: 4, look: { roof: '#aeb5b0' } },
   { p: [-744.3, 1467.1, -740.4, 1469.5, -750.2, 1485.6, -754.2, 1483.2], k: 'yes', h: 4, look: { roof: '#c9cbc4' } },
   { p: [-736.5, 1516.2, -731.9, 1518.6, -735.7, 1526, -740.4, 1523.6], k: 'yes', h: 4, look: { roof: '#dad9d1' } },
@@ -201,6 +232,12 @@ export const BUILDING_FIXES: readonly BuildingFix[] = [
   { p: [-668.4, 1506.4, -679.7, 1524.9, -686.4, 1520.8, -675.1, 1502.3], k: 'yes', h: 5, look: { roof: '#8a6250' } },
   { p: [-689.3, 1387, -698, 1397.7, -691.8, 1402.8, -683.1, 1392.1], k: 'yes', h: 4, look: { roof: '#e6e5de' } },
   { was: [-716.5, 1450.9], gone: true },
+  // The gas station where Main and Paradise meet. Its model has the pump canopy the map draws as a building of its own.
+  { was: [-60.55, 192.63], n: 'Conoco' },
+  { was: [-49.4, 180.9], gone: true },
+  // Hotel McCoy on Paradise Street, in two buildings (docs/painting/hotel_mccoy.py).
+  { was: [-44.75, 228.35], p: [-46.28, 246.34, -26.66, 229.28, -33.22, 221.74, -40.62, 228.16, -44.36, 223.86, -49.04, 227.93, -58.09, 217.52, -65.64, 224.08], k: 'hotel', h: 8.5, n: 'Hotel McCoy' },
+  { was: [-12.64, 203.88], p: [-17.52, 221.2, 0.59, 205.46, -8.46, 195.04, -10.12, 196.49, -12.74, 193.47, -17.12, 197.27, -14.5, 200.29, -26.57, 210.79], k: 'hotel', h: 5.9 },
 ];
 
 function middleOf(p: FlatPoints): [number, number] {
@@ -213,7 +250,7 @@ export function fixBuildings(buildings: MapBuilding[], fixes: readonly BuildingF
   const middles = buildings.map(({ p }) => middleOf(p));
   const near = ([x, z]: readonly [number, number], reach: number) => middles.findIndex(([mx, mz]) => Math.abs(mx - x) <= reach && Math.abs(mz - z) <= reach);
   const gone = new Set<number>(), added: MapBuilding[] = [];
-  for (const { was, gone: takenDown, p, k, h, look } of fixes) {
+  for (const { was, gone: takenDown, p, k, h, n, look } of fixes) {
     if (!was) {
       // Someone has mapped it since: theirs will do.
       if (p && near(middleOf(p), 4) < 0) added.push({ p: closed(p), k: k ?? 'yes', h: h ?? 4, ...(look && { look }) });
@@ -222,7 +259,7 @@ export function fixBuildings(buildings: MapBuilding[], fixes: readonly BuildingF
     const index = near(was, REACH);
     if (index < 0) continue;
     if (takenDown) gone.add(index);
-    else Object.assign(buildings[index], { ...(p && { p: closed(p) }), ...(k && { k }), ...(h && { h }), ...(look && { look }) });
+    else Object.assign(buildings[index], { ...(p && { p: closed(p) }), ...(k && { k }), ...(h && { h }), ...(n && { n }), ...(look && { look }) });
   }
   const kept = buildings.filter((_, i) => !gone.has(i));
   buildings.splice(0, buildings.length, ...kept, ...added);

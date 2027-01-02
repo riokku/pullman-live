@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { bestKeyFor, BestScore } from '../src/drive/best';
 import { BestRun, type BusRoute } from '../src/drive/busRun';
 import { BestErrand, ERRANDS } from '../src/drive/errands';
-import { STICKERS, StickerAlbum } from '../src/drive/stickers';
+import { fightSticker, STICKERS, StickerAlbum } from '../src/drive/stickers';
+import { FIGHT_STICKERS, bestWins, recordWin } from '../src/invasion/wins';
+import { PLACE_KINDS, PLACES } from '../src/invasion/places';
 import { BestLap, DOWNTOWN } from '../src/drive/timeTrial';
 
 const memory = () => {
@@ -68,5 +70,31 @@ describe('the sticker album', () => {
     }
     const album = new StickerAlbum({ found: 6 }, { done: 0 }, () => null, null);
     expect(album.count).toBe(1);
+  });
+});
+
+describe('food fight stickers', () => {
+  it('has one for every place', () => {
+    for (const kind of PLACE_KINDS) { expect(sticker(fightSticker(kind))).toBeDefined(); expect(FIGHT_STICKERS[kind].where).toBe(PLACES[kind].name); }
+  });
+
+  it('gives one for a win, and a gold one for a win without being knocked down', () => {
+    const { album, storage } = start(), its = sticker(fightSticker('park'));
+    expect(recordWin('park', { falls: 2, time: 200 }, storage)).toBe('new');
+    expect([names(album.fresh()), album.level(its), album.best(its)]).toEqual([[its.id], 1, 'won in 3:20']);
+    expect(recordWin('park', { falls: 1, time: 260 }, storage)).toBeNull();
+    expect(recordWin('park', { falls: 0, time: 300 }, storage)).toBe('gold');
+    expect([names(album.fresh()), album.level(its), album.best(its)]).toEqual([[its.id], 2, 'won in 5:00, never knocked down']);
+  });
+
+  it('keeps the better win: fewer falls first, then the quicker', () => {
+    const storage = memory(), wins: [number, number][] = [[1, 200], [1, 180], [2, 90], [0, 400], [0, 410], [1, 60]];
+    const kept = wins.map(([falls, time]) => { recordWin('main', { falls, time }, storage); const { main } = bestWins(storage); return [main!.falls, main!.time]; });
+    expect(kept).toEqual([[1, 200], [1, 180], [1, 180], [0, 400], [0, 400], [0, 400]]);
+    expect(bestWins(storage).hill).toBeUndefined();
+  });
+
+  it('takes no notice of anything else that’s saved there', () => {
+    for (const odd of ['nonsense', 'null', '[1]', '{"main":null}', '{"main":{"falls":-1,"time":9}}', '{"main":{"falls":0}}']) expect(bestWins({ getItem: () => odd, setItem: () => {} })).toEqual({});
   });
 });
