@@ -1,5 +1,5 @@
-# Builds the 38 apartment buildings of Aspen Village (A to O, 1620 Northeast Northwood Drive) and Maple Valley (A to W,
-# 2290 Northeast Westwood Drive), for Pullman Live (decisions 0363 and 0366).
+# Builds the 27 apartment buildings of Aspen Village (A to O, 1620 Northeast Northwood Drive) and Maple Valley (A to F, Q
+# and S to W, 2290 Northeast Westwood Drive), for Pullman Live (decision 0363).
 #
 # The 2024 lidar survey shows one family in three sizes: a wide three-floor block under a low gabled roof, cut in two by
 # an open stairway with its own lower roof, with two small gables on each long side. Size 1 ends in low lean-to roofs,
@@ -7,8 +7,7 @@
 # complexes' listings show all three from near the ground (Maple Valley's W and F and a size 2 building carry their
 # letters): pale lap boards with a white belt over the first floor, green balconies with one post under white braced
 # gables, green stairs in the dark gap, white corner boards, blank end walls, low concrete walls by the patios.
-# Estimates: the sides no photo shows are taken to match those it does; the letters' places on the other buildings; which
-# of Maple Valley's G to P and R carries which letter (I is known to be a size 2), given in order round the drive; the
+# Estimates: the sides no photo shows are taken to match those it does; the letters' places on the other buildings; the
 # colour of Aspen Village M's paler roof (from the air).
 #
 # usage: python -I aspen_maple.py <ground.json> <out.blend> <out.glb> <aspen_village_a..o|maple_valley_a..w>
@@ -44,18 +43,7 @@ SPOTS = {
     'maple_valley_d': ((2356.47, -1829.96), 98.724, 1, 2351.69, -1831.49, 41.5, 108.98),
     'maple_valley_e': ((2334, -1856.57), 99.289, 1, 2333.27, -1856.38, 58.3, 109.57),
     'maple_valley_f': ((2305.6, -1870.93), 99.71, 1, 2305.75, -1869.81, -10.3, 109.85),
-    'maple_valley_g': ((2235.69, -1868.11), 100.642, 3, 2242.72, -1869.23, -3, 110.9),
-    'maple_valley_h': ((2208.27, -1881.7), 101.163, 1, 2211.79, -1882.12, -37.1, 111.08),
-    'maple_valley_i': ((2170.53, -1885.14), 101.983, 2, 2172.04, -1887.82, -37.1, 112.1),
-    'maple_valley_j': ((2130.57, -1897.11), 103.288, 2, 2133.83, -1898.04, -21.7, 113.25),
-    'maple_valley_k': ((2089.99, -1903.23), 105.825, 2, 2091.08, -1903.64, -28.5, 116.34),
-    'maple_valley_l': ((2190.28, -1832.58), 100.946, 1, 2189.79, -1832.42, 37.3, 111.37),
-    'maple_valley_m': ((2215.57, -1824.95), 100.797, 1, 2214.86, -1824.51, 88.6, 110.77),
-    'maple_valley_n': ((2205.88, -1798.83), 101.445, 1, 2205.85, -1798.13, 86.9, 111.44),
-    'maple_valley_o': ((2185.2, -1768.97), 101.273, 1, 2185.42, -1769.25, 18.9, 111.63),
-    'maple_valley_p': ((2169.85, -1742.15), 100.265, 1, 2169.8, -1741.84, -0.9, 110.72),
     'maple_valley_q': ((2242.57, -1739.51), 97.475, 2, 2246.14, -1740.22, -25.8, 107.80),
-    'maple_valley_r': ((2254.65, -1770.13), 99.384, 1, 2253.5, -1769.28, 45.5, 109.7),
     'maple_valley_s': ((2300.33, -1801.91), 98.262, 2, 2299.15, -1801.71, 78.9, 108.65),
     'maple_valley_t': ((2323.4, -1783.45), 97.692, 2, 2324.03, -1783.11, 79.1, 108.02),
     'maple_valley_u': ((2307.19, -1758.09), 97.299, 2, 2306.45, -1758.59, -11.6, 107.65),
@@ -285,14 +273,14 @@ for s in (-1, 1):
     for e in (-1, 1):
         bay(s, e)
         long_wall(s, e)
-if STEM in ('maple_valley_g', 'maple_valley_q', 'maple_valley_s'):            # the small shed against one end, with its own hipped roof
-    m, a, b, c = {'G': (2.0, -13.2, -18.2, -16.1), 'Q': (1.2, -12.6, -17.5, -15.4), 'S': (-2.1, -12.6, -17.5, -15.4)}[LETTER]
+if STEM in ('maple_valley_q', 'maple_valley_s'):            # the small shed against one end, with its own hipped roof
+    m, a, b = (1.2 if LETTER == 'Q' else -2.1), -12.6, -17.5
     r = RIDGE - 6.95
     for s in (-1, 1):
-        H.slab([(a, m), (c, m), (b - 0.45, m + s * 3.5), (a, m + s * 3.5)], lambda u, v: r - 0.3 * abs(v - m), 0.16, inner=(0, 1, 3))
+        H.slab([(a, m), (-15.4, m), (b - 0.45, m + s * 3.5), (a, m + s * 3.5)], lambda u, v: r - 0.3 * abs(v - m), 0.16, inner=(0, 1, 3))
         sd = H.side((b, m + s * 3.05), (a, m + s * 3.05)) if s > 0 else H.side((a, m + s * 3.05), (b, m + s * 3.05))
         panel(sd, 0, sd.L, [(r - 1.1, 'lap')])
-    H.slab([(c, m), (b - 0.45, m - 3.5), (b - 0.45, m + 3.5)], lambda u, v: r - 0.412 * (c - u), 0.16, inner=(0, 2))
+    H.slab([(-15.4, m), (b - 0.45, m - 3.5), (b - 0.45, m + 3.5)], lambda u, v: r - 0.412 * (-15.4 - u), 0.16, inner=(0, 2))
     sd = H.side((b, m - 3.05), (b, m + 3.05))
     panel(sd, 0, sd.L, [(r - 1.1, 'lap')])
     door(sd, sd.L / 2 - 0.9, sd.L / 2 + 0.9, ground(*sd.at(sd.L / 2, 0.3)), 2.0)
