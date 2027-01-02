@@ -52,6 +52,8 @@ export interface SiteFix {
   campus?: CampusGrounds;
   /** Mapped paths moved to where people really walk, so nobody walks through a bed: `points` move (from x, z to x, z) and `via` adds points between two that follow each other (their x, z, x, z). */
   ways?: { points?: [number, number, number, number][]; via?: { between: [number, number, number, number]; p: FlatPoints }[] };
+  /** A mapped gate moved to the lane it's really in (from x, z to x, z). */
+  gates?: [number, number, number, number][];
   /** Where a bridge really ends, if the map has it end further along its street or path (from x, z to x, z): what leads onto it is drawn up to there. */
   bridgeEnds?: [number, number, number, number][];
   /** Where a footbridge goes into a building's upper floor: its end on the map (x, z) and how high the deck is above the ground there. The building's model holds it up. */
@@ -148,9 +150,10 @@ const backwards = (p: FlatPoints): number[] => {
 };
 
 /** Adds the fixes' paved ground to the map's parking lots, so everything that reads them sees it. */
-export function addSiteFixes(map: Pick<MapData, 'areas'> & Partial<Pick<MapData, 'roads' | 'turns'>>, fixes: readonly SiteFix[] = SITE_FIXES): void {
+export function addSiteFixes(map: Pick<MapData, 'areas'> & Partial<Pick<MapData, 'roads' | 'turns' | 'roadBarriers'>>, fixes: readonly SiteFix[] = SITE_FIXES): void {
   for (const fix of fixes) {
     if (fix.ways) moveWays(map.roads ?? [], fix.ways);
+    for (const [x, z, toX, toZ] of fix.gates ?? []) for (const gate of map.roadBarriers ?? []) if (gate.x === x && gate.z === z) [gate.x, gate.z] = [toX, toZ];
     if (fix.bridgeEnds) moveBridgeEnds(map.roads ?? [], fix.bridgeEnds);
     if (fix.bridgeRises) liftBridgeEnds(map.roads ?? [], fix.bridgeRises);
     if (fix.turns) map.turns = [...(map.turns ?? []), ...fix.turns.flat()];

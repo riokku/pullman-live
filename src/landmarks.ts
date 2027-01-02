@@ -355,7 +355,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Palouse Pediatric Dentistry', model: 'models/landmarks/palouse_pediatric_dentistry.glb', x: -230.07, z: 1780.57, rotationDegrees: 0 },
   { name: 'Planned Parenthood', model: 'models/landmarks/planned_parenthood.glb', x: -186.3, z: 1658.57, rotationDegrees: 0 },
   { name: 'Tokyo Seoul', model: 'models/landmarks/tokyo_seoul.glb', x: 552.28, z: 416.55, rotationDegrees: 0 },
-  { name: 'RPM Express Wash', model: 'models/landmarks/rpm_express_wash.glb', x: -90.17, z: 1829.62, rotationDegrees: 0 },
+  { name: 'RPM Express Wash', model: 'models/landmarks/rpm_express_wash.glb', x: -89.78, z: 1827.45, rotationDegrees: 0 },
   { name: 'Chipotle', model: 'models/landmarks/chipotle.glb', x: -61.1, z: 1927.07, rotationDegrees: 0 },
   { name: 'Safeway Fuel Station', model: 'models/landmarks/safeway_fuel.glb', x: -20.99, z: 1766.53, rotationDegrees: 0 },
   { name: 'Starbucks', model: 'models/landmarks/starbucks_bishop.glb', x: -21.55, z: 1854.37, rotationDegrees: 0 },
