@@ -5,9 +5,11 @@ import { BestErrand, browserStorage, ERRANDS, LOAD_POINTS, MOST_QUICK, stars } f
 import { LENTILS, type Scrapbook } from './goldenLentils';
 import { RAMPS, type JumpBook } from './jumpRamps';
 import { BestLap, DOWNTOWN, lapWords } from './timeTrial';
+import { bestWins, clockTime, FIGHT_STICKERS, stickerFor } from '../invasion/wins';
+import type { PlaceKind } from '../invasion/places';
 
 /**
- * The stickers in the scrapbook: one for each job, earned by doing it well, with your best beside it.
+ * The stickers in the scrapbook: one for each job, earned by doing it well, and one for each place you can win a food fight, with your best beside it.
  * They're worked out from the bests each game already keeps, so what you did before counts too.
  */
 
@@ -37,6 +39,9 @@ const TRIP = [0.6, 0.85] as const;
 /** Share of the ramps jumped, and of the lentils found. */
 const SOME = [0.5, 1] as const;
 
+/** The sticker for winning a food fight at a place. */
+export function fightSticker(kind: PlaceKind): string { return `fight-${kind}`; }
+
 const COLOURS = ['#f3c64b', '#8cc27a', '#e98a5b', '#7fb6d6', '#d98aa6', '#b9a2dc'] as const;
 
 const LIST: readonly Omit<Sticker, 'colour'>[] = [
@@ -46,6 +51,7 @@ const LIST: readonly Omit<Sticker, 'colour'>[] = [
   { id: 'bus', emoji: '🚌', name: 'Bus driver', how: 'Win six points in every ten on a bus trip', gold: 'Win nearly nine in every ten' },
   { id: 'ramps', emoji: '🛫', name: 'Hay there!', how: `Jump half of the ${RAMPS.length} hay-bale ramps`, gold: `Jump all ${RAMPS.length}` },
   { id: 'lentils', emoji: '🟡', name: 'Lentil hunter', how: `Find half of the ${LENTILS.length} golden lentils`, gold: `Find all ${LENTILS.length}` },
+  ...(Object.keys(FIGHT_STICKERS) as PlaceKind[]).map((kind) => ({ id: fightSticker(kind), emoji: FIGHT_STICKERS[kind].emoji, name: FIGHT_STICKERS[kind].name, how: `Win the food fight at ${FIGHT_STICKERS[kind].where}`, gold: 'Win without being knocked down once' })),
 ];
 
 export const STICKERS: readonly Sticker[] = LIST.map((sticker, i) => ({ ...sticker, colour: COLOURS[i % COLOURS.length] }));
@@ -108,6 +114,11 @@ export class StickerAlbum {
   }
 
   private done(id: string): Done {
+    const place = (Object.keys(FIGHT_STICKERS) as PlaceKind[]).find((kind) => fightSticker(kind) === id);
+    if (place) {
+      const win = bestWins(this.storage)[place];
+      return win ? { level: stickerFor(win), best: `won in ${clockTime(win.time)}${win.falls ? '' : ', never knocked down'}` } : NOT_YET;
+    }
     const errand = ERRANDS.find((e) => e.id === id);
     if (errand) {
       const { best } = new BestErrand(errand, this.storage), most = LOAD_POINTS + MOST_QUICK;

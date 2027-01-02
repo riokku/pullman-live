@@ -55,6 +55,7 @@ describe('the Farmer’s sturdiness', () => {
     fight.hero.hearts = 1;
     put(fight, -0.9, 0, { act: 'roll', heading: Math.PI / 2 });
     expect(kinds(run(fight, 3.2))).toEqual(expect.arrayContaining(['down', 'up']));
+    expect(fight.falls).toBe(1);
     expect(fight.hero.hearts).toBe(HEROES.farmer.hearts);
   });
 });

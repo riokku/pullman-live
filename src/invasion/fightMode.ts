@@ -26,6 +26,9 @@ import { Props } from './props';
 import { RunawayPicture } from './runawayPicture';
 import { ClockPicture } from './clockPicture';
 import { VatPicture } from './vatPicture';
+import { clockTime, recordWin } from './wins';
+import { fightSticker, STICKERS } from '../drive/stickers';
+import { stickerPicture } from '../drive/scrapbookPages';
 import { type Figure, loadCast, Rig } from './rig';
 import { buildStandingWheat } from './standingWheat';
 import { WheatPicture } from './wheatPicture';
@@ -753,8 +756,8 @@ export class FightMode {
   }
 
   private sayWon(): void {
-    const { time, burst, bestChain } = this.fight, seconds = Math.round(time);
-    this.say(this.stage.place.safe, `${burst} bonked in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} · longest chain ${bestChain}`, Infinity);
+    const { time, burst, bestChain, falls } = this.fight, { kind, safe } = this.stage.place;
+    this.say(safe, `${burst} bonked in ${clockTime(time)} · longest chain ${bestChain}`, Infinity);
     const again = document.createElement('button');
     again.type = 'button';
     again.className = 'drive-again';
@@ -767,7 +770,20 @@ export class FightMode {
     other.addEventListener('click', () => this.choose());
     const row = document.createElement('div');
     row.append(again, other);
+    const earned = recordWin(kind, { falls, time });
+    if (earned) this.banner.append(this.earnedSticker(kind, earned));
     this.banner.append(row);
+    this.picker.showStickers();
+  }
+
+  /** The sticker you've just won, and what would turn it gold. */
+  private earnedSticker(kind: PlaceKind, earned: 'new' | 'gold'): HTMLElement {
+    const card = document.createElement('p'), words = document.createElement('span'), name = document.createElement('b'), sticker = STICKERS.find(({ id }) => id === fightSticker(kind))!;
+    card.className = 'fight-sticker';
+    name.textContent = `${earned === 'gold' ? 'A gold sticker' : 'A new sticker'}: ${sticker.name}`;
+    words.append(name, earned === 'gold' ? 'Never knocked down! It’s in your scrapbook.' : 'For gold, win without being knocked down.');
+    card.append(stickerPicture(sticker, earned === 'gold' ? 2 : 1), words);
+    return card;
   }
 
   /* the figures */
