@@ -47,38 +47,62 @@ export class Grime {
   clear(): void { this.amount = 0; }
 }
 
-/**
- * The drive-through car wash behind Sunset Mart's pumps on Bishop Boulevard, as it stands in the
- * store's own model (`docs/painting/sunset_mart_canopy.py`): its middle, which way it runs (towards the pumps), and its half sizes.
- */
-export const CAR_WASH = { x: 895.1, z: 973.5, heading: Math.atan2(0.523, 0.854), halfLong: 4, halfWide: 2.2, tall: 3.4 } as const;
+/** A drive-through car wash: its middle, which way it runs (towards the way in), and its half sizes. */
+export interface Wash { readonly x: number; readonly z: number; readonly heading: number; readonly halfLong: number; readonly halfWide: number; readonly tall: number }
+/** The one behind Sunset Mart's pumps on Bishop Boulevard, as it stands in the store's own model (`docs/painting/sunset_mart_canopy.py`). */
+export const CAR_WASH: Wash = { x: 895.1, z: 973.5, heading: Math.atan2(0.523, 0.854), halfLong: 4, halfWide: 2.2, tall: 3.4 };
+/** RPM Express Wash, by Starbucks: a tunnel the length of the building, as it stands in its model (`docs/painting/rpm_express_wash.py`). */
+export const RPM_WASH: Wash = { x: -90.26, z: 1829.73, heading: Math.atan2(0.9845, 0.1754), halfLong: 20.7, halfWide: 2.5, tall: 4.35 };
+const WASHES = [CAR_WASH, RPM_WASH];
 
 /** How far along the wash and to its side a place is. */
-export function inWash(x: number, z: number): { along: number; side: number } {
-  const dx = x - CAR_WASH.x, dz = z - CAR_WASH.z, sin = Math.sin(CAR_WASH.heading), cos = Math.cos(CAR_WASH.heading);
+export function inWash(x: number, z: number, wash = CAR_WASH): { along: number; side: number } {
+  const dx = x - wash.x, dz = z - wash.z, sin = Math.sin(wash.heading), cos = Math.cos(wash.heading);
   return { along: dx * sin + dz * cos, side: dx * cos - dz * sin };
 }
 /** Where a place in the wash is on the map. */
-export function washSpot(along: number, side: number): { x: number; z: number } {
-  const sin = Math.sin(CAR_WASH.heading), cos = Math.cos(CAR_WASH.heading);
-  return { x: CAR_WASH.x + sin * along + cos * side, z: CAR_WASH.z + cos * along - sin * side };
+export function washSpot(along: number, side: number, wash = CAR_WASH): { x: number; z: number } {
+  const sin = Math.sin(wash.heading), cos = Math.cos(wash.heading);
+  return { x: wash.x + sin * along + cos * side, z: wash.z + cos * along - sin * side };
 }
 
 /** Whether a car whose middle is here is being washed (the brushes reach a little way out of each end). */
 export function beingWashed(x: number, z: number): boolean {
-  const { along, side } = inWash(x, z);
-  return Math.abs(along) < CAR_WASH.halfLong + 1.5 && Math.abs(side) < CAR_WASH.halfWide;
+  return WASHES.some((wash) => {
+    const { along, side } = inWash(x, z, wash);
+    return Math.abs(along) < wash.halfLong + 1.5 && Math.abs(side) < wash.halfWide;
+  });
 }
 
-/** Its two long walls, as rows of posts for cars to bump off. */
+/** The long walls of Sunset Mart's, as rows of posts for cars to bump off. */
 export function washWalls(): { x: number; z: number; r: number }[] {
   return [-1, 1].flatMap((side) => Array.from({ length: 17 }, (_, i) => ({ ...washSpot(-CAR_WASH.halfLong + i * 0.5, side * (CAR_WASH.halfWide - 0.05)), r: 0.25 })));
 }
 
-/** Takes out the bushes (x, z and three more numbers each) growing in the car wash and across its two ends. */
+/** The way through RPM's building, which is solid all round it: for `BuildingIndex`. */
+export function washTunnel(): { ax: number; az: number; bx: number; bz: number; half: number } {
+  const a = washSpot(-RPM_WASH.halfLong - 3, 0, RPM_WASH), b = washSpot(RPM_WASH.halfLong + 3, 0, RPM_WASH);
+  return { ax: a.x, az: a.z, bx: b.x, bz: b.z, half: RPM_WASH.halfWide - 0.15 };
+}
+
+/** What's solid in RPM's lot: the posts of its vacuums, and the posts and screens where you pay (as in its model). */
+export function washLotPosts(): { x: number; z: number; r: number }[] {
+  const at = (u: number, v: number, r: number) => ({ ...washSpot(u - 0.1, v - 0.8, RPM_WASH), r });
+  return [
+    ...Array.from({ length: 11 }, (_, k) => at(-22.4 + 3.64 * k, -8, 0.15)),
+    ...[-23.6, -28.6].flatMap((v) => [at(15.4, v + 1.35, 0.15), at(17.6, v + 1.35, 0.15), at(16.5, v + 1.35, 0.4)]),
+    at(23.6, -1.9, 0.15), at(23.6, 3.8, 0.15),
+    ...[10.4, 11.6, 12.8].map((u) => at(u, -32.9, 0.6)),
+  ];
+}
+
+/** Takes out the bushes (x, z and three more numbers each) growing in the car washes and across their two ends. */
 export function bushesOffCarWash(bushes: number[]): void {
   for (let i = bushes.length - 5; i >= 0; i -= 5) {
-    const { along, side } = inWash(bushes[i], bushes[i + 1]);
-    if (Math.abs(along) < CAR_WASH.halfLong + 9 && Math.abs(side) < CAR_WASH.halfWide + 1.5) bushes.splice(i, 5);
+    const inTheWay = WASHES.some((wash) => {
+      const { along, side } = inWash(bushes[i], bushes[i + 1], wash);
+      return Math.abs(along) < wash.halfLong + 9 && Math.abs(side) < wash.halfWide + 1.5;
+    });
+    if (inTheWay) bushes.splice(i, 5);
   }
 }
