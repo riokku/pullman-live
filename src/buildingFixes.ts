@@ -201,6 +201,8 @@ export const BUILDING_FIXES: readonly BuildingFix[] = [
   { p: [-668.4, 1506.4, -679.7, 1524.9, -686.4, 1520.8, -675.1, 1502.3], k: 'yes', h: 5, look: { roof: '#8a6250' } },
   { p: [-689.3, 1387, -698, 1397.7, -691.8, 1402.8, -683.1, 1392.1], k: 'yes', h: 4, look: { roof: '#e6e5de' } },
   { was: [-716.5, 1450.9], gone: true },
+  // The little drive-through by the Armory: longer, and nearer the street, than the map has it.
+  { was: [55.33, 145.78], p: [53.04, 136.7, 63.12, 137.34, 61.94, 156, 51.86, 155.36], h: 4.4 },
 ];
 
 function middleOf(p: FlatPoints): [number, number] {
