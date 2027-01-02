@@ -580,6 +580,7 @@ export const LANDMARKS: Landmark[] = [
   { note: 'Wil-Ru Apartments on Bleasner Drive', model: 'models/landmarks/wil_ru_d.glb', x: 1215.37, z: 1195.94, rotationDegrees: 0 },
   { name: 'Building A', model: 'models/landmarks/pimlico_a.glb', x: 911.21, z: -1321.14, rotationDegrees: 0 },
   { name: 'Building AA', model: 'models/landmarks/pimlico_aa.glb', x: 879.12, z: -1332.81, rotationDegrees: 0 },
+  { name: 'Building BB', model: 'models/landmarks/pimlico_bb.glb', x: 868.89, z: -1302.94, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */
