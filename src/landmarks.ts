@@ -658,6 +658,10 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Columbia Village - G', model: 'models/landmarks/columbia_village_g1.glb', x: 1355.28, z: 603.4, rotationDegrees: 0 },
   { name: 'Columbia Village - B', model: 'models/landmarks/columbia_village_b2.glb', x: 1343.64, z: 584.04, rotationDegrees: 0 },
   { name: 'Columbia Village - B', model: 'models/landmarks/columbia_village_b1.glb', x: 1349, z: 580.22, rotationDegrees: 0 },
+  { note: 'the Edison Center\'s row of shops', model: 'models/landmarks/edison_center_strip.glb', x: 54.1, z: 1759.3, rotationDegrees: 0 },
+  { note: 'the Edison Center\'s corner building', model: 'models/landmarks/edison_center_corner.glb', x: 70.58, z: 1804.6, rotationDegrees: 0 },
+  { note: 'the city\'s equipment shop on Guy Street', model: 'models/landmarks/city_shop.glb', x: -941.04, z: -493.1, rotationDegrees: 0 },
+  { note: 'the rounded storage building beside the city\'s equipment shop', model: 'models/landmarks/city_shop_arch.glb', x: -939.35, z: -427.87, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */
