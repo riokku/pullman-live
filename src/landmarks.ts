@@ -703,6 +703,10 @@ export const LANDMARKS: Landmark[] = [
   { note: 'Steptoe Village on NE Valley Road, building V', model: 'models/landmarks/steptoe_village_v.glb', x: 1060.34, z: -1098.83, rotationDegrees: 0 },
   { note: 'Steptoe Village on NE Valley Road, building W', model: 'models/landmarks/steptoe_village_w.glb', x: 1022.64, z: -1097.81, rotationDegrees: 0 },
   { note: 'Steptoe Village on NE Valley Road, building X', model: 'models/landmarks/steptoe_village_x.glb', x: 998.47, z: -1109.74, rotationDegrees: 0 },
+  { note: 'the Edison Center\'s row of shops', model: 'models/landmarks/edison_center_strip.glb', x: 54.1, z: 1759.3, rotationDegrees: 0 },
+  { note: 'the Edison Center\'s corner building', model: 'models/landmarks/edison_center_corner.glb', x: 70.58, z: 1804.6, rotationDegrees: 0 },
+  { note: 'the city\'s equipment shop on Guy Street', model: 'models/landmarks/city_shop.glb', x: -941.04, z: -493.1, rotationDegrees: 0 },
+  { note: 'the rounded storage building beside the city\'s equipment shop', model: 'models/landmarks/city_shop_arch.glb', x: -939.35, z: -427.87, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */
