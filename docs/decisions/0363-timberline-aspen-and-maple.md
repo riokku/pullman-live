@@ -16,6 +16,7 @@
 
 **Consequences.**
 
+- Decision 0366 adds the leasing offices and Timberline's buildings across Terre View Drive, and builds these 17 again after a check against their photos (now 672 to 2,084 triangles).
 - Timberline's clubhouse stays as it was: no photo shows its outside. So do the two leasing offices of Aspen Village and Maple Valley, and the carports.
 - Timberline's buildings across Terre View Drive, which the clear photos show, come later.
 - Each building is its own landmark. Together they add about 2.9 MB to the download.
