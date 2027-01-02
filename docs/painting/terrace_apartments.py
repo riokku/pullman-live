@@ -28,8 +28,8 @@ MATS = {
     'fascia': ('trim', rgb(248, 247, 244)),
     'fascia2': ('trim', rgb(248, 247, 244)),
     'under': ('trim', rgb(206, 204, 204)),
-    'red': ('trim', rgb(112, 26, 50)),
-    'red2': ('trim', rgb(126, 34, 60)),
+    'red': ('trim', rgb(122, 30, 56)),
+    'red2': ('trim', rgb(128, 34, 60)),
     'dark': ('trim', rgb(64, 30, 42)),
     'step': ('stone', rgb(178, 174, 168)),
     'rail': ('trim', rgb(70, 72, 76)),
@@ -211,7 +211,7 @@ def two():
     east = clad((U1, HALF), (U1, -HALF), z2, peak=HALF)
     west = clad((U0, -HALF), (U0, HALF), z2, peak=HALF)
     z = f1 + 2.35
-    face(west, HALF + 0.05, HALF + 1.0, f0 - 0.2, main(*west.at(HALF + 1.0)) - SLAB, 'boards', 0.34)
+    face(west, HALF + 0.05, HALF + 1.0, z2, main(*west.at(HALF + 1.0)) - SLAB, 'boards', 0.34)
     box(west, HALF + 0.05, HALF + 1.0, 0, 0.34, z2, main(*west.at(HALF + 1.0)) - SLAB, 'boards', skip='KT')
     for s in (HALF + 0.05, HALF + 1.0):
         box(west, s - 0.05, s + 0.05, 0.3, 0.38, z2, main(*west.at(HALF + 1.0)) - SLAB, 'line', skip='KT')
@@ -271,7 +271,7 @@ def three():
             if b - s > 1.0:
                 panes(front, b - s, f1 + 0.85, wide, 1.3)
                 panes(front, b - s, f2 + 0.85, wide, 1.3)
-    for s in (0.25, L - 16.2):
+    for s in (0.25, L - 15.0):
         pipe(front, s, seen(front, s), TOP - K * HALF - SLAB - 0.1)
     # behind: three stair towers under the same slope of roof, and windows between
     rear = clad((U1, -HALF), (U0, -HALF), z2, corners=(True, True))

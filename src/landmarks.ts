@@ -763,6 +763,15 @@ export const LANDMARKS: Landmark[] = [
   { note: 'the Edison Center\'s corner building', model: 'models/landmarks/edison_center_corner.glb', x: 70.58, z: 1804.6, rotationDegrees: 0 },
   { note: 'the city\'s equipment shop on Guy Street', model: 'models/landmarks/city_shop.glb', x: -941.04, z: -493.1, rotationDegrees: 0 },
   { note: 'the rounded storage building beside the city\'s equipment shop', model: 'models/landmarks/city_shop_arch.glb', x: -939.35, z: -427.87, rotationDegrees: 0 },
+  { note: 'Terrace Apartments above NE Merman Drive, building A', model: 'models/landmarks/terrace_apartments_a.glb', x: 1323.22, z: -1078.66, rotationDegrees: 0 },
+  { note: 'Terrace Apartments above NE Merman Drive, building B', model: 'models/landmarks/terrace_apartments_b.glb', x: 1305.32, z: -1115.46, rotationDegrees: 0 },
+  { note: 'Terrace Apartments above NE Merman Drive, building C', model: 'models/landmarks/terrace_apartments_c.glb', x: 1288.16, z: -1151.04, rotationDegrees: 0 },
+  { note: 'Terrace Apartments above NE Merman Drive, building D', model: 'models/landmarks/terrace_apartments_d.glb', x: 1352.95, z: -1145.6, rotationDegrees: 0 },
+  { note: 'Terrace Apartments above NE Merman Drive, building E', model: 'models/landmarks/terrace_apartments_e.glb', x: 1401.2, z: -1192.57, rotationDegrees: 0 },
+  { note: 'Terrace Apartments above NE Merman Drive, building F', model: 'models/landmarks/terrace_apartments_f.glb', x: 1389.65, z: -1223.2, rotationDegrees: 0 },
+  { note: 'Terrace Apartments above NE Merman Drive, building G', model: 'models/landmarks/terrace_apartments_g.glb', x: 1353.78, z: -1199.12, rotationDegrees: 0 },
+  { note: 'Terrace Apartments above NE Merman Drive, building H', model: 'models/landmarks/terrace_apartments_h.glb', x: 1382.83, z: -1147.5, rotationDegrees: 0 },
+  { note: 'Terrace Apartments above NE Merman Drive, building J', model: 'models/landmarks/terrace_apartments_j.glb', x: 1435.25, z: -1214.65, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */
