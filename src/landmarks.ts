@@ -330,6 +330,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Texaco', model: 'models/landmarks/texaco.glb', x: -603.97, z: 535.97, rotationDegrees: 0 },
   { name: 'Starbucks', model: 'models/landmarks/starbucks_grand.glb', x: 502.55, z: -905.9, rotationDegrees: 0 },
   { name: 'Pullman Family Medicine', model: 'models/landmarks/pullman_family_medicine.glb', x: 734.62, z: -795.8, rotationDegrees: 0 },
+  { note: 'The little drive-through restaurant by the Armory, with its glass room', model: 'models/landmarks/east_main_drive_through.glb', x: 57.49, z: 146.35, rotationDegrees: 0 },
   { note: 'JJ\'s Garage', model: 'models/landmarks/jjs_garage.glb', x: -454.45, z: 239.1, rotationDegrees: 0 },
   { note: 'Three-storey buff brick on Main', model: 'models/landmarks/main_buff_brick_three_storey.glb', x: -261, z: 180.93, rotationDegrees: 0 },
   { note: 'Corner shop at Main and Grand', model: 'models/landmarks/main_grand_corner_shop.glb', x: -313.27, z: 126.32, rotationDegrees: 0 },

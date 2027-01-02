@@ -72,6 +72,8 @@ export const BUILDING_FIXES: readonly BuildingFix[] = [
   // The two big buildings up the lane.
   // A tall house with a low wing.
   { was: [-675.7, 963], p: [-676.6, 956.2, -657.9, 957.1, -658.6, 970.8, -677.3, 969.9], k: 'house', h: 11.8, look: { roof: '#5a6d5f' } },
+  // The little drive-through by the Armory: longer, and nearer the street, than the map has it.
+  { was: [55.33, 145.78], p: [53.04, 136.7, 63.12, 137.34, 61.94, 156, 51.86, 155.36], h: 4.4 },
   { p: [-692.3, 957.4, -677, 957.4, -677.2, 967.7, -692.5, 967.9], k: 'house', h: 5, look: { roof: '#5a6d5f' } },
   // Built after the survey, which has only its foundations: its outline is theirs, set 1.2 m back so its doorstep clears the lane, and its height is judged from its shadow.
   { was: [-719, 953.5], p: [-724.5, 924.8, -713.7, 925.2, -715.2, 965, -726.4, 964.4], k: 'house', h: 8, look: { roof: '#54554d' } },
