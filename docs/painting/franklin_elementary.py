@@ -133,6 +133,8 @@ def tops(sd, dip=0.35, back=0.3, every=0.8):
         s = min(max(sd.L * k / n, 0.05), sd.L - 0.05)
         h = next((h for h in (over(sd.at(s, o)) for o in (-back, 0.2, -1.0, -1.8)) if h), u(64.9))
         pts.append((sd.L * k / n, h - dip))
+    for a, b in ((0, 1), (-1, -2)):              # an end that reads the next, taller roof would leave a spike
+        if pts[a][1] > pts[b][1] + 1.2: pts[a] = (pts[a][0], pts[b][1])
 
     def thin(p):
         if len(p) < 3: return p
@@ -214,7 +216,7 @@ def step(a, b, low):
 
 step(T(-77.9, 13.4), T(-65.0, 13.0), 64.0)
 step(T(17.5, -37.4), T(36.0, -37.4), 66.0)                     # the gym's end above the next roof
-step(T(5.5, -7.94), T(24.0, -7.94), 64.5)                      # the east wing's end above the front rooms, and past the corner
+step(T(5.5, -7.9), T(22.9, -7.9), 64.5)                        # the east wing's end above the front rooms
 step(M(477.6, 1499.0), M(477.6, 1484.0), 64.5)                 # the library's sides
 step(M(463.4, 1484.0), M(463.4, 1499.0), 64.5)
 
