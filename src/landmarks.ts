@@ -582,6 +582,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Building AA', model: 'models/landmarks/pimlico_aa.glb', x: 879.12, z: -1332.81, rotationDegrees: 0 },
   { name: 'Building BB', model: 'models/landmarks/pimlico_bb.glb', x: 868.89, z: -1302.94, rotationDegrees: 0 },
   { name: 'Building DD', model: 'models/landmarks/pimlico_dd.glb', x: 831.59, z: -1339.9, rotationDegrees: 0 },
+  { name: 'Building EE', model: 'models/landmarks/pimlico_ee.glb', x: 826.15, z: -1314.12, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */
