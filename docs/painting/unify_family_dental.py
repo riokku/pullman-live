@@ -230,7 +230,7 @@ tube(p, 0.2, u(36.85), u(36.93), 'rail', n=6)
 
 # the steps down to the lot, with their black rails
 n, tread, e0, e1 = 8, 0.34, 1.95, 7.25
-foot_z = min(ground(*T(4.6, -14.9 - n * tread)), g - 0.9)
+foot_z = max(ground(*T(e, -14.9 - n * tread)) for e in (e0, GE, e1)) + 0.03
 rise = (g - foot_z) / n
 for k in range(1, n): crate(T, e0, e1, -14.9 - k * tread, -14.9 - (k - 1) * tread, foot_z - 0.6, g - k * rise, 'slab')
 for e in (e0 + 0.1, GE, e1 - 0.1):
