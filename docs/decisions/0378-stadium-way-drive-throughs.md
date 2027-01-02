@@ -15,4 +15,4 @@ McDonald's, Taco Bell and Jack in the Box on NE Stadium Way were among the plain
 ## Consequences
 
 - A street photo would let us correct the guesses, all in the script.
-- The McDonald's on Bishop Boulevard is still the older, plainer model.
+- The McDonald's on Bishop Boulevard follows in decision 0379.
