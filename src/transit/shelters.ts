@@ -12,11 +12,21 @@ export const SHELTER_MIN_BUSES = 85;
 /** A shelter: where it stands, and which way its open side faces (radians about the up axis; 0 faces south, +z). */
 export interface ShelterSpot { stop: number; x: number; z: number; facing: number }
 
-/** How many buses call at each stop in the timetable. */
-export function busesAtStops(data: Pick<TransitData, 'stops' | 'trips'>): number[] {
-  const counts = new Array<number>(data.stops.length).fill(0);
-  for (const trip of data.trips) for (const [stop] of trip.times) counts[stop]++;
-  return counts;
+/**
+ * How many buses call at each stop in the timetable. The file can hold several
+ * timetables that follow each other (winter break, then spring): a stop counts
+ * the buses of its busiest one, not all of them added up.
+ */
+export function busesAtStops(data: Pick<TransitData, 'stops' | 'trips' | 'services'>): number[] {
+  const startOf = new Map(data.services.map((s) => [s.id, s.start]));
+  const timetables = new Map<string, number[]>();
+  for (const trip of data.trips) {
+    const start = startOf.get(trip.service) ?? '';
+    let counts = timetables.get(start);
+    if (!counts) timetables.set(start, (counts = new Array<number>(data.stops.length).fill(0)));
+    for (const [stop] of trip.times) counts[stop]++;
+  }
+  return data.stops.map((_, stop) => Math.max(0, ...[...timetables.values()].map((counts) => counts[stop])));
 }
 
 /**
@@ -24,7 +34,7 @@ export function busesAtStops(data: Pick<TransitData, 'stops' | 'trips'>): number
  * the buses' direction of travel), back from the road and a few metres behind
  * the stop sign, open towards the road.
  */
-export function shelterSpots(data: Pick<TransitData, 'stops' | 'trips' | 'shapes'>, minBuses = SHELTER_MIN_BUSES): ShelterSpot[] {
+export function shelterSpots(data: Pick<TransitData, 'stops' | 'trips' | 'shapes' | 'services'>, minBuses = SHELTER_MIN_BUSES): ShelterSpot[] {
   const counts = busesAtStops(data);
   const spots: ShelterSpot[] = [];
   counts.forEach((count, stop) => {
