@@ -17,7 +17,7 @@ import { paintByInstance } from './trafficCars';
 export interface ParkingSpace { x: number; z: number; inX: number; inZ: number; length: number }
 
 /** A car in a space: where, which way it faces (0 is +z), its look (saloon, hatchback or pickup, as `TRAFFIC_CARS`) and colour. */
-export interface ParkedCar { x: number; z: number; heading: number; look: number; colour: string; /** Not drawn further off than this (m), if given. */ within?: number }
+export interface ParkedCar { x: number; z: number; heading: number; look: number; colour: string; /** Not drawn further off than this (m), if given. */ within?: number; /** How far the paving it stands on is over the ground (m), if not a lot's. */ lift?: number }
 
 /** The size every car is drawn (metres), as the traffic's. */
 export const PARKED_LENGTH = 4.4;
@@ -181,7 +181,7 @@ export function parkCars(spaces: readonly ParkingSpace[], clear: (x: number, z: 
 }
 
 /** A car standing on the slope of its lot: its place and turn as a matrix. */
-export function standingOn(car: Pick<ParkedCar, 'x' | 'z' | 'heading'>, groundAt: (x: number, z: number) => number, into = new THREE.Matrix4()): THREE.Matrix4 {
+export function standingOn(car: Pick<ParkedCar, 'x' | 'z' | 'heading' | 'lift'>, groundAt: (x: number, z: number) => number, into = new THREE.Matrix4()): THREE.Matrix4 {
   const fx = Math.sin(car.heading), fz = Math.cos(car.heading), l = 1.4, w = 0.75;
   const front = groundAt(car.x + fx * l, car.z + fz * l), back = groundAt(car.x - fx * l, car.z - fz * l);
   const left = groundAt(car.x + fz * w, car.z - fx * w), right = groundAt(car.x - fz * w, car.z + fx * w);
@@ -189,7 +189,7 @@ export function standingOn(car: Pick<ParkedCar, 'x' | 'z' | 'heading'>, groundAt
   const across = new THREE.Vector3(fz, (left - right) / (2 * w), -fx).normalize();
   const up = new THREE.Vector3().crossVectors(forward, across).normalize();
   across.crossVectors(up, forward);
-  return into.makeBasis(across, up, forward).setPosition(car.x, (front + back + left + right) / 4 + LOT_LIFT, car.z);
+  return into.makeBasis(across, up, forward).setPosition(car.x, (front + back + left + right) / 4 + (car.lift ?? LOT_LIFT), car.z);
 }
 
 /** A car from far off: a painted body and roof with dark glass between, a few flat faces in all. */

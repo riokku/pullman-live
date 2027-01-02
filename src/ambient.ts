@@ -20,6 +20,7 @@ import { ALONGSIDE, BACK_IN_AHEAD, GIVE_UP_WITHIN, HURRIED_SHARE, HURRIED_SPEED,
 import type { Terrain } from './terrain';
 import { driverFrom, freshShove, giveWay, knockOn, press, reactTo, settle, settled, shaken, type Crash, type Driver, type Honk, type PlayerCar, type ReactiveTraffic, type Shove } from './drive/traffic';
 import { paintedFinish } from './storybook';
+import type { CurbsideCars } from './curbParking';
 import { waysDriven, type Ways } from './oneWayTraffic';
 import { canBeBumped, dodged, dodgePose, sizeUp, type Dodge, type Pose, type Startle } from './drive/dodge';
 import { gatheringsAbout, GroupLife, type Overheard } from './groupLife';
@@ -130,6 +131,9 @@ interface Walker {
   /** how far across the road passing had taken it last frame (metres towards the kerb), and how much it's turned to follow (radians) */
   across: number;
   acrossTurn: number;
+  /** how far over it has moved to get past cars parked at the curb (metres, negative: away from them), and how much it's turned to do it (radians) */
+  round: number;
+  roundTurn: number;
   /** how fast passing lets it go (m/s): slower while dropping back behind a car to pull in */
   passLimit: number;
   /** wandering in its lane, now and then, near the car you drive (see `wander.ts`) */
@@ -184,6 +188,8 @@ const WALKERS_LIGHT = 54;
 const LEAVE_BEYOND = 0.5;
 /** Cars keep this far to the right of their street's middle (metres). */
 const CAR_RIGHT = 2.2;
+/** Half a car's width (metres), and how far it moves over for a parked one for each metre it goes. */
+const CAR_HALF = 0.9, MOVE_OVER_RATE = 0.28;
 /** On each stretch of street, a car has this chance of not looking (and may bump into another car). */
 const DOZY_CHANCE = 0.1;
 /** A car only arrives with this much room round it (metres), so it doesn't appear inside another. */
@@ -236,6 +242,8 @@ class Wanderers {
   giveWay = false;
   /** The bridges they cross, so they go over on the deck (set once the bridges are built). */
   decks: BridgeDecks | null = null;
+  /** The cars parked along the curbs, for the traffic to go round (once they're parked). */
+  curbside: CurbsideCars | null = null;
   /** Whether they lean with the slope of the land (the cars do; people stand up straight). */
   tilt = false;
   /** Whether they slow down for sharp corners (the cars do; people just walk round them). */
@@ -306,7 +314,7 @@ class Wanderers {
       const w: Walker = {
         from, to, along: 0, length: 0, speed: speed[0] + this.rand() * (speed[1] - speed[0]), heading: 0, age: 1,
         prev: -1, then: from, turnAhead: 0, turnBehind: 0, reachAhead: 0, reachBehind: 0, cornerPace: 1,
-        pace: 1, aside: 0, drifted: 0, driftTurn: 0, across: 0, acrossTurn: 0, passLimit: Infinity, honkAfter: 0, pitch: 0.85 + this.rand() * 0.3, dozy: false, away: true,
+        pace: 1, aside: 0, drifted: 0, driftTurn: 0, across: 0, acrossTurn: 0, round: 0, roundTurn: 0, passLimit: Infinity, honkAfter: 0, pitch: 0.85 + this.rand() * 0.3, dozy: false, away: true,
         driver: driverFrom(this.rand()), noticing: 0, braking: false, facing: 0, dox: 0, doz: 0,
       };
       this.startEdge(w, from, to);
@@ -512,6 +520,8 @@ class Wanderers {
     w.pass = undefined;
     w.across = 0;
     w.acrossTurn = 0;
+    w.round = 0;
+    w.roundTurn = 0;
     w.drift = undefined;
     w.drifted = 0;
     w.driftTurn = 0;
@@ -577,7 +587,8 @@ class Wanderers {
       const ax = xz[w.from * 2], az = xz[w.from * 2 + 1], bx = xz[w.to * 2], bz = xz[w.to * 2 + 1];
       const dx = (bx - ax) / w.length, dz = (bz - az) / w.length;
       // Right-hand side of the direction of travel (x east, z south), pulled over to the kerb if it's making way.
-      const right = this.keepRight + w.aside + this.wander(w, i, i < shown, dt) + this.overtake(w, i, i < shown, dt);
+      const wanted = this.keepRight + w.aside + this.wander(w, i, i < shown, dt) + this.overtake(w, i, i < shown, dt);
+      const right = this.curbside ? Math.min(wanted, this.keepRight + this.goRound(w, this.curbside.roomRight(ax + (bx - ax) * t, az + (bz - az) * t, dx, dz, CAR_HALF), dt)) : wanted;
       const laneX = ax + (bx - ax) * t - dz * this.keepRight, laneZ = az + (bz - az) * t + dx * this.keepRight;
       // Wandered out of the area around the view: gone, until it's needed again.
       if (Math.abs(laneX - cx) > radius || Math.abs(laneZ - cz) > radius) {
@@ -599,7 +610,7 @@ class Wanderers {
       if (this.signals) this.showSignal(i, this.signalFor(w, i));
       let x = atX + (w.shove?.ox ?? 0);
       let z = atZ + (w.shove?.oz ?? 0);
-      let heading = w.heading + (w.shove?.turn ?? 0) + w.driftTurn + w.acrossTurn;
+      let heading = w.heading + (w.shove?.turn ?? 0) + w.driftTurn + w.acrossTurn + w.roundTurn;
       let up = 0, tip = 0;
       if (w.dodge) {
         const pose = dodgePose(w.dodge, this.pose);
@@ -797,7 +808,9 @@ class Wanderers {
       const slower = this.slowerAhead(w, i);
       if (slower && wantsToPass(w.speed, slower.speed, slower.gap, this.straightAhead(w, 200), this.oncomingWithin(w, i, 400))
         // ...with room in front of it to pull back in.
-        && this.inLane(w, i, slower.gap + 1, slower.gap + BACK_IN_AHEAD + ROOM_AHEAD + 4).free) {
+        && this.inLane(w, i, slower.gap + 1, slower.gap + BACK_IN_AHEAD + ROOM_AHEAD + 4).free
+        // ...and nobody parked along the other side.
+        && !this.curbside?.onLeft(this.spots[i * 5], this.spots[i * 5 + 2], Math.sin(w.heading), Math.cos(w.heading))) {
         w.pass = startPass(slower.other);
       }
     }
@@ -805,6 +818,15 @@ class Wanderers {
     w.acrossTurn = dt > 0 ? sidewaysTurn((across - w.across) / dt, w.speed * w.pace) : 0;
     w.across = across;
     return across;
+  }
+
+  /** Moves car `w` over, in good time, for the cars parked at the curb: `room` is how far right of the line it can be. Returns how far over it is now (nought or less). */
+  private goRound(w: Walker, room: number, dt: number): number {
+    const over = Math.min(0, room - this.keepRight), step = w.speed * w.pace * MOVE_OVER_RATE * dt;
+    // (Only just arrived, it's over already.)
+    const now = w.age < 0.1 ? over : w.round + Math.max(-step, Math.min(step, over - w.round));
+    w.roundTurn = dt > 0 && w.age >= 0.1 ? sidewaysTurn((now - w.round) / dt, w.speed * w.pace) : 0;
+    return (w.round = now);
   }
 
   /**
@@ -1305,6 +1327,11 @@ export class AmbientLife implements ReactiveTraffic {
 
   shove(car: number, crash: Crash): void {
     this.cars.shove(car, crash);
+  }
+
+  /** Has the traffic go round the cars parked along the curbs. */
+  goRound(parked: CurbsideCars): void {
+    this.cars.curbside = parked;
   }
 
   takeHonks(): Honk[] {

@@ -120,6 +120,7 @@ import { SchoolRun } from './schoolRunPicture';
 import { loadPeople, wrapUp, wrapUpFor } from './peopleKit';
 import { apartmentSpots } from './apartmentLife';
 import { drivewayLife } from './drivewayLife';
+import { curbSpots, CurbsideCars, parkAtCurbs, widenStreets } from './curbParking';
 import { clearSpaces, PARKED_LENGTH, PARKED_WIDTH, parkCars, ParkedCars, parkingSpaces } from './parkedCars';
 import { carFinish, loadTrafficLooks } from './trafficCars';
 import { Birds, DETAIL_TIME } from './details';
@@ -247,6 +248,8 @@ async function start(): Promise<void> {
   fixParks(map);
   // The paved forecourts and lots round the shops that the map leaves out, traced by hand.
   addSiteFixes(map);
+  // College Hill's streets at their real widths.
+  widenStreets(map.roads);
   // The wheat fields it leaves out, traced from aerial photos.
   addTracedFields(map);
   const sides = streetSides(map);
@@ -840,6 +843,12 @@ async function start(): Promise<void> {
       const atHome = drivewayLife(drivewaySpots, open, isTouchDevice ? 350 : 1000, QUALITY.parkedCars.share);
       cars.push(...atHome.cars);
       drivewayThings = atHome.things;
+      // And along College Hill's curbs, with the traffic going round them.
+      const atCurb = parkAtCurbs(curbSpots(map.roads, {
+        driveways: drivewaySpots.flatMap(drivewayStretches), stops: transit.stops, hydrants, busLines: Object.values(transit.shapes).map((s) => s.p),
+      }), open, QUALITY.parkedCars.share);
+      cars.push(...atCurb);
+      ambient?.goRound(new CurbsideCars(atCurb));
       const nearStadium = spaces.filter((s) => Math.hypot(s.x - STADIUM.x, s.z - STADIUM.z) < TAILGATE_WITHIN && open(s.x, s.z, s.inX, s.inZ));
       parkedCars = new ParkedCars(cars, groundAt, looks, QUALITY.parkedCars, carFinish);
       lampLight.shineOn(parkedCars.group);
