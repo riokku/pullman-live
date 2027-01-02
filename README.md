@@ -130,6 +130,7 @@ as an app that opens without a connection.
   Those measured roof colours are warmed very slightly, so grey roofs sit well in the golden light (see `docs/decisions/0259-warmer-measured-roofs.md`).
   On Pioneer Hill and part of Military Hill the driveways, front walks, parking pads, bare yards, beds and hedges are the real ones, traced by hand from aerial photos (see `docs/decisions/0249-real-driveways-and-yards.md`).
   College Hill and most of the rest of Military Hill have their real driveways, front walks, lots and bare yards too (see `docs/decisions/0252-college-hill-and-military-hill-yards.md`).
+  College Hill's apartment lots have their painted rows and students' cars, as full as the aerial photos show (see `docs/decisions/0388-college-hill-lots.md`).
   The northern half of Sunnyside Hill has its real driveways, front walks, pads and hedges too, and high front doors there have steps down onto the driveway (see `docs/decisions/0253-sunnyside-hill-yards.md`).
   The southern half of Sunnyside Hill has its real driveways, front walks, lots and hedges as well, out to the farms on South Grand Avenue (see `docs/decisions/0255-sunnyside-hill-southern-yards.md`).
   So do the rest of Military Hill, Valley Road, the Skyview Drive cottages and the houses beyond Bishop Boulevard (see `docs/decisions/0256-yard-polish.md`).

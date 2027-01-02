@@ -16,6 +16,9 @@ export interface SlantedRow {
 
 type Row = readonly [x0: number, z0: number, x1: number, z1: number, lineX: number, lineZ: number, within?: number];
 const LOTS: Record<string, readonly Row[]> = {
+  "College Hill's lots": [
+    [-15, -99.8, 11, -84.8, 0, 1], [-20, -92.5, 3, -79, 1, -0.55], [473, -267, 505, -242, 0.2, -1, 3],
+  ],
   'the big store on the south side': [
     [46, 1932, 42.5, 2033, 1, -0.55, 8], [66.5, 1916, 63, 2033, 1, -0.55, 8], [87, 1908, 83, 2033, 1, -0.55, 8],
     [106, 1900, 102, 2033, 1, -0.55, 8], [125, 1903, 121.5, 2033, 1, 0.55, 8], [142.5, 1908, 139, 2033, 1, -0.55, 8],

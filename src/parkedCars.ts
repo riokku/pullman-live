@@ -95,6 +95,10 @@ export const LOT_FULLNESS: readonly { name: string; x: number; z: number; r: num
   { name: 'the high school curved lot', x: -779, z: -1879, r: 98, full: 0.03 },
   { name: 'the lot by the railway', x: 359, z: 116, r: 65, full: 0.05 },
   { name: 'the lot east of the roundabout', x: 742, z: -1894, r: 50, full: 0.03 },
+  { name: "College Hill's freshly painted lot", x: -6, z: -90, r: 25, full: 0.1 },
+  { name: "College Hill's concrete lot", x: 354, z: -74, r: 30, full: 0.2 },
+  { name: "College Hill's walled lot", x: 835, z: -307, r: 25, full: 0.05 },
+  { name: "College Hill's student lots", x: 330, z: -330, r: 310, full: 0.7 },
 ];
 export const USUALLY = 0.33;
 
