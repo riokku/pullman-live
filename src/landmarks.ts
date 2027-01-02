@@ -592,6 +592,7 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Building A', model: 'models/landmarks/providence_a.glb', x: 645.21, z: -868.91, rotationDegrees: 0 },
   { name: 'Building B', model: 'models/landmarks/providence_b.glb', x: 610.32, z: -875.56, rotationDegrees: 0 },
   { name: 'Building C', model: 'models/landmarks/providence_c.glb', x: 579.01, z: -891.72, rotationDegrees: 0 },
+  { name: 'Building D', model: 'models/landmarks/providence_d.glb', x: 559.82, z: -931.69, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */
