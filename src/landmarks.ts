@@ -663,6 +663,7 @@ export const LANDMARKS: Landmark[] = [
   { note: 'The West View Terrace Apartments, 1130 NE Markley Drive', model: 'models/landmarks/west_view_1130.glb', x: 425.49, z: -810.29, rotationDegrees: 0 },
   { note: 'The West View Terrace Apartments, 1134 NE Markley Drive', model: 'models/landmarks/west_view_1134.glb', x: 396, z: -748.07, rotationDegrees: 0 },
   { note: 'The West View Terrace Apartments, 1138 NE Markley Drive', model: 'models/landmarks/west_view_1138.glb', x: 364.23, z: -751.11, rotationDegrees: 0 },
+  { note: 'The West View Terrace Apartments, 1142 NE Markley Drive', model: 'models/landmarks/west_view_1142.glb', x: 388.83, z: -809.86, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */
