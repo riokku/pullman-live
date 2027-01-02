@@ -8,7 +8,7 @@ export const site: SiteFix = {
     { p: [671, 588, 673.5, 585.5, 709, 631, 705.5, 634, 690, 614, 678, 598] },
   ],
   aisles: [{ p: [704, 577, 728, 608.5], w: 6.4 }],
-  // The roof's own edges, not trees.
-  notTrees: [[695, 589], [701, 597], [711, 610], [715, 625]],
+  // The roof's own edges, and two thin trees against the back wall that would stick out of it.
+  notTrees: [[695, 589], [702, 592], [711, 604], [701, 597], [711, 610], [715, 625]],
   islands: [{ p: [659, 582, 664, 578.6, 670.5, 579, 671, 585, 668, 589, 664.5, 588], top: 'bark' }],
 };
