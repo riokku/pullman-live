@@ -15,6 +15,8 @@ import { Queue, SMILES, type OnTheWay } from './queue';
  * rules; drive mode draws them. The places are real; the jobs and the people are made up.
  */
 
+export type Scene = 'snow' | 'market';
+
 export interface Errand {
   id: string;
   emoji: string;
@@ -32,8 +34,8 @@ export interface Errand {
   /** What you look after on the way, and how many you set off with. All of them are worth `LOAD_POINTS`, shared out equally. */
   care: () => Care;
   full: number;
-  /** It's a snowy morning for this one, whatever the real weather. */
-  snowy?: boolean;
+  /** What the town's like for this one, whatever the real day: a snowy morning, or the farmers' market on. */
+  scene?: Scene;
   /** Steep streets tip the load too. */
   hilly?: boolean;
   /** A higher camera, from further back, to see what's behind you. */
@@ -71,6 +73,10 @@ const tins = (n: number) => `${n} ${n === 1 ? 'tin' : 'tins'}`;
 export const CHEESE_STANDS: Standing = { full: 10, holds: 7, holdsMore: 0.25, alongCounts: 0.5 };
 export const FURNITURE = ['sofa', 'big box', 'little box', 'beanbag', 'houseplant'];
 export const FURNITURE_STANDS: Standing = { full: FURNITURE.length, holds: 9, holdsMore: 0.8, alongCounts: 1.05 };
+
+/** The farm's load for the market, bottom first. Braking tips it even more than corners do, and losing some hardly steadies the rest. The eggs go first. */
+export const PRODUCE = ['potatoes', 'zucchini', 'tomatoes', 'strawberries', 'honey', 'flowers', 'eggs'];
+export const PRODUCE_STANDS: Standing = { full: PRODUCE.length, holds: 9, holdsMore: 0.1, alongCounts: 1.1 };
 
 /** The bell goes this long after you set off for class (seconds). */
 export const BELL_RINGS = 125;
@@ -144,6 +150,31 @@ export const ERRANDS: readonly Errand[] = [
     },
   },
   {
+    id: 'market', emoji: '🧑‍🌾', name: 'Market day', car: 'pickup', scene: 'market',
+    from: { name: 'the old barn', x: -1488.2, z: 215 },
+    to: { name: 'the farmers\' market', x: 220.8, z: 83.4 },
+    crowd: { x: 221, z: 92.5 },
+    par: 245,
+    brief: 'Take the farm\'s best from the old barn through downtown to the farmers\' market. The eggs are on top: brake early and gently!',
+    full: PRODUCE.length,
+    care: () => new LoadStack(PRODUCE_STANDS),
+    counts: '📦',
+    face: '🧑‍🍳',
+    careful: 'Gently! It\'s all sliding!',
+    things: (n) => `${n} ${n === 1 ? 'crate' : 'crates'}`,
+    lost: (left) => `There ${/s$/.test(PRODUCE[left]) ? 'go' : 'goes'} the ${PRODUCE[left]}!${left === 1 ? ' Just the potatoes now' : left ? '' : ' That was everything'}`,
+    thanks: (left) => [
+      'An empty truck? I\'ll put up a sign: "Back next week."',
+      'Potatoes! Well, everybody likes potatoes.',
+      'Two crates. We\'ll spread them out a bit.',
+      'I can make a salad out of that!',
+      'Strawberries! Hide them from me, quick.',
+      'And honey too! No eggs or flowers, though?',
+      'Nearly perfect! But who\'s making an omelet on the road?',
+      'Not one egg cracked! Pick any stall, it\'s on us.',
+    ][left],
+  },
+  {
     id: 'class', emoji: '📚', name: 'Late for class', car: 'taxi',
     from: { name: 'the apartments on Merman Drive', x: 1331.6, z: -1037.2 },
     to: { name: 'Bryan Hall', x: 805.9, z: -82.2 },
@@ -165,7 +196,7 @@ export const ERRANDS: readonly Errand[] = [
     },
   },
   {
-    id: 'snow-day', emoji: '❄', name: 'Snow day', car: 'pickup', snowy: true,
+    id: 'snow-day', emoji: '❄', name: 'Snow day', car: 'pickup', scene: 'snow',
     from: { name: 'downtown', x: -156.7, z: 5.2 },
     to: { name: 'Sunnyside Elementary', x: -831, z: 352 },
     crowd: { x: -831, z: 360.5 },

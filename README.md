@@ -65,6 +65,7 @@ as an app that opens without a connection.
   At each gate you see your time and how far ahead or behind your best you are, and each car keeps its own best lap.
   Press **📦 Errands** for short jobs with something to look after on the way. The **🧀 Cheese run** takes ten tins of cheese from Ferdinand's down to a picnic at Pine Street Plaza in the pickup: the tower sways, and a hard corner tips tins off into the road (see `docs/decisions/0279-errands-the-cheese-run.md`).
   **🛋️ Move-in day** hauls a sofa, two boxes, a beanbag and a houseplant from downtown up College Hill to C Street: steep streets and hard starts tip them off the back (see `docs/decisions/0280-move-in-day.md`).
+  **🧑‍🌾 Market day** brings seven crates from the old barn on Old Wawawai Road through downtown to the farmers' market, which is set up for you whatever the day: the eggs ride on top, and braking tips them even more than corners do (see `docs/decisions/0351-market-day.md`).
   **🌾 Harvest** brings the tractor in from the fields on Old Wawawai Road to an old red barn, with a line of cars building up behind: pull right off the road to let them by before they honk (see `docs/decisions/0281-harvest.md`).
   **📚 Late for class** takes a student who's slept in from Merman Drive to Bryan Hall by taxi before the bell rings, by any streets you like (see `docs/decisions/0282-late-for-class.md`).
   **❄ Snow day** makes it a snowy January morning and hangs a plough on the pickup: clear the way from downtown up Sunnyside Hill to the school before the first bell, keeping to the line and under 30 (see `docs/decisions/0309-snow-day-plough.md`).
@@ -98,6 +99,8 @@ as an app that opens without a connection.
   Outside **Bryan Hall** it's the clock: when it strikes three, jump each ring of sound that rolls out across the lawn. It bowls over enemies too (decision 0285).
   After the last wave comes Old Palouse, a walking wheat hill: jump the rings he stomps out, step out from under his belly flop, and bonk him while he's stuck (decision 0277).
 - **School buses:** on school days, yellow buses wait in the drop-off loops at Jefferson, Kamiak and Sunnyside elementary schools before the first bell and after the last, with their red lamps flashing, their stop signs out, children with school bags and a crossing guard. Add `?school=on` to the address to see them at any time.
+- **School buses on their rounds:** for an hour before the morning bell and an hour after the last, six yellow buses drive round the streets near those schools, stopping for children on the sidewalk with red lamps flashing and the stop sign out.
+  Traffic stops both ways, and so should you: drive past and you're told off, wait and the driver waves. Add `?school=driving` to the address to see them at any time. The routes and stops are made up (see `docs/decisions/0350-school-buses-on-the-road.md`).
 - **Route lines:** the **Route lines** button at the start of the route buttons hides the coloured bus route lines (or press B). Buses and stops stay, and tapping a route's button still shows that one route's line. The map remembers the choice on that device.
 - **Screen readers:** the first control on the page skips to a list of every stop and its next buses.
 - **Install:** "Install app" in Chrome or Edge, or "Add to Home Screen" on a phone. After one
@@ -325,6 +328,7 @@ as an app that opens without a connection.
   Franklin Elementary, Pullman Care, the Pullman Condominiums, the Laurel Apartments and the Coffee House Apartments are built to their measured shapes and matched to photos too: the school on its one true storey under big shingle roofs, and the condominiums' stacked balconies, brown-striped cream walls and long white carports (see `docs/decisions/0345-more-plain-buildings.md`).
   University Crossing, the student apartments along North Fairway Road, and Valley Crest Village, WSU's family housing, are built to their measured shapes and matched to photos: white upright boards over grey under red caps, charcoal bays and red stair towers, with the shops, carports and square beside them; and taupe boards, slatted balconies and open stairwells round Valley Crest's lot and playground (decision 0341).
   Emerald Downs and Churchill Downs, the student apartments north of campus, are built to their measured shapes and matched to photos: gabled bays, railed balconies and open stair passages, with eight-sided corner towers on the wings; cream and taupe with blue letters along Valley Road, sage green and white with dark red balconies up the hill, and their own parking lots and carports (decision 0340).
+  Pimlico, the student apartments above them, stands in light grey with teal or red bays, some flat and some eight-sided, bare foundations where the hill falls away, and its own lots and carports; Churchill Downs' leasing office has its two low pavilions and the timber gable between them (decision 0348).
   Yakama Village, WSU's family housing off Forest Way, and the Riverview Apartments on the Bypass Drive hill are built to their measured shapes and matched to photos too: pale boarded terraces stepping down the hill, with upper rooms under steep little gables over pairs of dark red doors; and tan and olive buildings with open blue stair bays, railed balconies and their own lots and play yard (decision 0344).
   Yakama Village's four taller buildings, Chinook Village and the Wil-Ru Apartments south of campus are built to their measured shapes and matched to photos as well: pale blue flats with open stairs, pairs of white-railed decks and teal doors among stepped townhouses; and four cream buildings round their lawns, banded in green metal, over a big shared lot (decision 0346).
   Vogel Plant Sciences is built to its true shape and height from the lidar survey and photos: a long five-storey lab running north and south, with an orange-red brick ground floor, brick piers up three floors with silver panels and tall strips of glass between them, white ledges at each floor, a silver top floor with tall windows all the way round, a louvred screen and a silver plant room on its roof with four big white cone-topped exhaust stacks, a glass stair tower on its south end and a low entrance on its north-east corner (decision 0114).
@@ -454,7 +458,8 @@ those services being up. To refresh them:
 The area the map covers is set in `tools/area.mjs` and `src/area.ts`.
 
 Every Monday a GitHub Action (`.github/workflows/refresh-data.yml`) re-runs
-`fetch-map` and `fetch-transit`. If anything changed, it opens a pull request
+`fetch-map` and `fetch-transit`, each on its own, so trouble with one doesn't hold
+back the other. If either changed, it opens a pull request for it
 with a plain summary (new places, changed opening hours, a new timetable and so
 on) for someone to check and merge. It can also be started by hand from the
 Actions tab. For this to work, the repository setting "Allow GitHub Actions to
@@ -589,6 +594,7 @@ src/            The map (runs in the browser)
   fireworks.ts    Fireworks: which shells are up when, and every spark of them
   crowd.ts        Townspeople at an event: standing, sitting, dancing and strolling
   schoolRun.ts, schoolRunPicture.ts  The yellow buses and children at the elementary schools
+  schoolRoutes.ts, schoolRoutesPicture.ts  The school buses driving round, and the children at their stops
   invasion/       Food fight (#invasion): rules, places, characters, moves, effects, sound
   style.css       How the menus, cards and popups look (ui/ holds their pictures, drawn by tools/menu-art/; see docs/decisions/0182-storybook-menus.md)
   icons.ts        The small painted icons: which symbol in the words each one stands in for

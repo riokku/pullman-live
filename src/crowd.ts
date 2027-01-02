@@ -53,6 +53,9 @@ export function posture(act: Act, t: number, who: number): Bearing {
 
 interface Guest extends Visitor { who: number; look: Look; slot: number; prop: number; y: number; costume: number }
 
+/** Where someone is who's being moved about: how far they've walked, and whether they're walking (0 to 1). */
+export interface Placed { x: number; z: number; face: number; walked: number; walking: number; seen: boolean }
+
 export class Crowd {
   readonly group = new THREE.Group();
   private readonly guests: Guest[] = [];
@@ -63,6 +66,8 @@ export class Crowd {
   /** How tall each shape of person is (m). */
   private readonly tall: number[] = [];
   private clock = 0;
+  /** Moves the `n`th visitor about, in place of where they were put. */
+  placing: ((n: number) => Placed) | null = null;
   private readonly m = new THREE.Matrix4();
   private readonly own = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
@@ -138,13 +143,19 @@ export class Crowd {
   /** Call each frame while they're out, with where the view is. */
   update(dt: number, x: number, z: number): void {
     this.clock += dt;
-    for (const g of this.guests) if (Math.abs(g.x - x) < LIVELY_WITHIN && Math.abs(g.z - z) < LIVELY_WITHIN) this.pose(g);
+    for (const g of this.guests) if (this.placing || Math.abs(g.x - x) < LIVELY_WITHIN && Math.abs(g.z - z) < LIVELY_WITHIN) this.pose(g);
     this.flush();
   }
 
   private pose(g: Guest): void {
     const { look } = g, b = posture(g.act, this.clock, g.who);
     let { x, z, face, y } = g, phase = 0, walking = 0, empty = false;
+    const placed = this.placing?.(g.who);
+    if (placed) {
+      ({ x, z, face, walking } = placed);
+      y = this.groundAt(x, z); phase = (placed.walked / STRIDE) * Math.PI * 2;
+      b.turn *= 1 - walking;
+    }
     if (g.act === 'stroll' || g.act === 'carry') {
       const at = strolling(this.clock, g.far ?? 10, g.beat ?? g.who);
       x += Math.sin(face) * at.along; z += Math.cos(face) * at.along; y = this.groundAt(x, z);
@@ -156,7 +167,7 @@ export class Crowd {
     }
     this.q.setFromAxisAngle(UP, face + b.turn);
     if (b.lean) this.q.multiply(this.tilt.setFromAxisAngle(ACROSS, b.lean));
-    this.m.compose(this.p.set(x, y + LIFT + b.up - b.sit * (look.hips - (g.seat ?? 0.5)), z), this.q, this.s.setScalar(1));
+    this.m.compose(this.p.set(x, y + LIFT + b.up - b.sit * (look.hips - (g.seat ?? 0.5)), z), this.q, this.s.setScalar(placed && !placed.seen ? 0 : 1));
     const mesh = this.folk[look.shape], shape = mesh.geometry;
     mesh.setMatrixAt(g.slot, this.m);
     (shape.getAttribute('stride') as THREE.InstancedBufferAttribute).setXY(g.slot, phase, walking);

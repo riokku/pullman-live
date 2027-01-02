@@ -1,4 +1,4 @@
-# Churchill Downs Apartments, 1365 NE Brandi Way (decision 0340): the ten biggest buildings, from one set of parts.
+# Churchill Downs Apartments, 1365 NE Brandi Way (decisions 0340 and 0348): its fifteen lettered buildings, from one set of parts.
 #   blender -b --python-exit-code 1 -P churchill_downs.py -- <ground.json> <out.blend> <out.glb> <letter>
 # Photos (the complex's own listing pictures on WSU's off-campus housing site and on Rentable): building O from its walk,
 # a building square on with a two-storey wing each side, three corner views of those wings with their eight-sided towers,
@@ -37,7 +37,8 @@ def narrow(ridge):
 
 # letter: at=(middle of the outline, seat), blocks [(x, z, turn, half length, ridge, south face, north face)],
 # A carport standing near a building goes with its model: (x, z, turn, length).
-# wings [(block, end, kind, length, ridge, how far past the block it starts)]
+# wings [(block, end, kind, length, ridge, how far past the block it starts)],
+# laundry (end, where it starts and stops past the block, ridge, its middle line, half width, side its door is on)
 BUILDINGS = {
     'O': dict(at=(676.92, -1146.96, 59.12), blocks=[(676.75, -1145.48, -18.59, 10.05, 70.18, face_of('eight', 'O'), EIGHT)], wings=homes(66.99, 67.62)),
     'M': dict(carports=[(684.1, -1069.6, -88, 22), (693.5, -1077.8, -88, 16.7)],
@@ -57,6 +58,14 @@ BUILDINGS = {
     'F': dict(at=(815.84, -1055.34, 66.06), blocks=[(815.46, -1054.92, 25.81, 10.05, 77.85, face_of('flat', 'F'), FLAT)], wings=narrow(77.85)),
     'K': dict(at=(725.06, -1119.95, 61.35), blocks=[(724.26, -1118.69, -87.68, 13.01, 72.26, FLAT, face_of('flat', 'K'))], wings=narrow(72.26),
               wide=(10.5, 2.3), chimneys=[(u, v) for u in (-1.9, 1.9) for v in (-7.2, 7.2)]),
+    'L': dict(at=(731.5, -1090.23, 61.93), blocks=[(730.14, -1089.59, 2.56, 13.09, 72.96, face_of('flat', 'L'), FLAT)], wings=narrow(72.96),
+              wide=(10.5, 2.3), chimneys=[(u, v) for u in (-1.9, 1.9) for v in (-7.2, 7.2)]),
+    'N': dict(at=(661.48, -1108.67, 58.29), blocks=[(659.96, -1108.04, -87.99, 13.0, 69.32, face_of('flat', 'N'), FLAT)], wings=narrow(69.32),
+              wide=(10.5, 2.3), chimneys=[(u, v) for u in (-1.9, 1.9) for v in (-7.2, 7.2)], laundry=(-1, 2.9, 8.6, 63.15, 0.0, 5.7, 1)),
+    'C': dict(at=(867.92, -1123.05, 70.42), blocks=[(869.08, -1123.76, -41.83, 10.09, 81.81, face_of('flat', 'C'), FLAT)], wings=narrow(81.81)),
+    'E': dict(at=(866.26, -1072.41, 68.6), blocks=[(866.81, -1070.73, 46.78, 10.04, 79.51, face_of('flat', 'E'), FLAT)], wings=narrow(79.51)),
+    'J': dict(at=(753.09, -1120.24, 63.61), blocks=[(752.55, -1119.94, -63.94, 10.04, 74.59, face_of('flat', 'J'), FLAT)], wings=narrow(74.59),
+              laundry=(-1, 2.9, 8.9, 68.45, 0.0, 5.7, 1)),
 }
 
 
@@ -77,6 +86,9 @@ def build(key):
             small_wing(F, half, e, length, top, f0)
         if gap and kind != 'narrow':             # a narrower link joins it to the block, so its inner end shows too
             end_wall(F, -e, e * (half + gap - 0.3), top, *((-7.35, 7.35) if kind == 'house' else (-5.15, 4.75)))
+    if 'laundry' in b:
+        e, start, length, top, *more = b['laundry']
+        laundry(F, half, e, start, length, up(top), *more, k=0.4)
     for u, v in b.get('chimneys', ()):
         chimney(F, u, v, zr - K * abs(v))
 

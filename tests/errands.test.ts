@@ -5,15 +5,16 @@ import { pointOn } from '../src/drive/busRun';
 import { easeSteer, stepCar, type CarState } from '../src/drive/car';
 import { carOf } from '../src/drive/cars';
 import { furniturePile } from '../src/drive/furniture';
+import { producePile } from '../src/drive/produce';
 import { LoadStack } from '../src/drive/loadStack';
-import { BestErrand, CHEESE_STANDS, ERRANDS, ErrandRun, FURNITURE, FURNITURE_STANDS, LOAD_POINTS, MOST_QUICK, stars, wayThere, type Errand } from '../src/drive/errands';
+import { BestErrand, CHEESE_STANDS, ERRANDS, ErrandRun, FURNITURE, FURNITURE_STANDS, LOAD_POINTS, MOST_QUICK, PRODUCE, PRODUCE_STANDS, stars, wayThere, type Errand } from '../src/drive/errands';
 import { RoadIndex } from '../src/drive/roads';
 
 const DT = 1 / 60;
 const map = JSON.parse(readFileSync('public/data/map.json', 'utf8')) as MapData;
 const STILL = { side: 0, along: 0, knock: 0 };
 
-const [CHEESE, MOVE_IN] = ERRANDS, TINS = CHEESE_STANDS.full;
+const [CHEESE, MOVE_IN] = ERRANDS, MARKET_DAY = ERRANDS.find((e) => e.id === 'market')!, TINS = CHEESE_STANDS.full;
 const cheese = (left?: number) => new LoadStack(CHEESE_STANDS, left);
 
 describe('the stack of cheese', () => {
@@ -95,6 +96,27 @@ describe('the furniture', () => {
   });
 });
 
+describe('the load for the market', () => {
+  /** Brakes from 13 m/s to a stop, this hard (a share of the pickup's full braking); says how much is left. */
+  const braked = (share: number) => {
+    const slowing = carOf(MARKET_DAY.car).handling.braking * share, stack = new LoadStack(PRODUCE_STANDS);
+    for (let t = 0; t < 6; t += DT) stack.update(DT, { side: 0, along: t < 13 / slowing ? -slowing : 0, knock: 0 });
+    return stack.left;
+  };
+
+  it('rides through gentle braking, but stamping on the brake costs the eggs', () => {
+    expect(braked(0.3)).toBe(PRODUCE.length);
+    expect(braked(1)).toBeLessThan(PRODUCE.length);
+    expect(braked(1)).toBeGreaterThan(0);
+  });
+
+  it('comes off from the top: the eggs first and the potatoes last', () => {
+    expect(MARKET_DAY.lost(PRODUCE.length - 1)).toContain('the eggs');
+    expect(MARKET_DAY.lost(0)).toContain('the potatoes');
+    expect(producePile().pieces).toHaveLength(PRODUCE.length);
+  });
+});
+
 describe('the errands', () => {
   const roads = new RoadIndex(map.roads);
 
@@ -160,8 +182,16 @@ describe('the errands', () => {
     expect(reckless.care.left).toBeLessThanOrEqual(2);
     expect(careful.score).toBeGreaterThan(reckless.score);
     expect(driven(8, 5, MOVE_IN).care.left).toBe(FURNITURE.length);
+    expect(driven(8, 5, MARKET_DAY).care.left).toBeGreaterThanOrEqual(PRODUCE.length - 1);
+    expect(driven(22, 12, MARKET_DAY).care.left).toBeLessThanOrEqual(3);
     // Without the hills (this drive is on the level), only the houseplant goes.
     expect(driven(22, 12, MOVE_IN).care.left).toBeLessThan(FURNITURE.length);
+  });
+
+  it('let a careful driver be quick too', () => {
+    const careful = driven(11, 4, MARKET_DAY);
+    expect(careful.time).toBeLessThan(MARKET_DAY.par);
+    expect(careful.score).toBeGreaterThan(driven(16, 8, MARKET_DAY).score);
   });
 
   it('pay for tins and for being quick, and wait for you to stop', () => {

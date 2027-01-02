@@ -13,7 +13,10 @@ WALL = 8.05            # from the ridge to the long walls
 EAVE = 8.6
 FLOOR = 2.68
 T = 0.3                # a roof slab's thickness
-STAND = {'panel', 'panel2'}     # boards that run up the wall
+STAND = {'panel', 'panel2', 'panel3'}     # boards that run up the wall
+LOOK = dict(concrete=None, lower=None, band=False, ground=None, tops='wall', plain_bays=False)
+# What a complex does its own way, set with `look`. concrete: what bare foundations are made of; lower: the boards of the
+# ends' ground floor, with a white band over them if `band`; tops: the boards above; plain_bays: no white band on bays.
 _build = shop_kit.build_mesh
 
 
@@ -37,6 +40,14 @@ def build_mesh(keys, mats):
 
 
 shop_kit.build_mesh = build_mesh
+
+
+def look(wall=None, **ways):
+    """Sets how deep the blocks are, from the ridge to the long walls, and what a complex does its own way."""
+    global WALL, EAVE
+    if wall:
+        WALL, EAVE = wall, wall + 0.55
+    LOOK.update(ways)
 
 
 def facing(F, sg):
@@ -97,6 +108,8 @@ def outside(sd, s=None, o=0.7):
 def plain(sd, tops, foot=None):
     """A level-topped wall in bands [(top, material), ...] from under the ground up."""
     z = min(outside(sd, 0.1), outside(sd), outside(sd, sd.L - 0.1)) - 0.5 if foot is None else foot
+    if LOOK['concrete'] and LOOK['ground'] is not None:
+        tops = [(LOOK['ground'] - 0.2, LOOK['concrete'])] + list(tops)
     for top, mat in tops:
         if top > z + 0.01:
             face(sd, 0, sd.L, z, top, mat)
@@ -145,7 +158,7 @@ def bay_windows(L, a, b, zs, floors, low, eave, zr, drop):
     top = zs - 0.02
     for k, (p, q) in enumerate(zip(ring, ring[1:])):
         sd = Side(L(*p), L(*q))
-        plain(sd, [(floors[1] - 0.25, low), (floors[1], 'white'), (top, 'panel')])
+        plain(sd, [(floors[1] - 0.25, low), (floors[1], low if LOOK['plain_bays'] else 'white'), (top, 'panel')])
         corner(sd, 0.08, top)
         corner(sd, sd.L - 0.08, top)
         for z in floors:
@@ -172,7 +185,7 @@ def long_face(L, half, zr, f0, bays='flat', low='wall', wide=None, letter=None, 
         a, b = sorted((sg * 5.75, sg * end))
         if bays == 'flat':
             sd = Side(L(a, WALL), L(b, WALL))
-            plain(sd, [(fl[1] - 0.25, low), (fl[1], 'white'), (zs, 'panel')])
+            plain(sd, [(fl[1] - 0.25, low), (fl[1], low if LOOK['plain_bays'] else 'white'), (zs, 'panel')])
             corner(sd, 0.08, zs)
             corner(sd, sd.L - 0.08, zs)
             for z in fl:
@@ -187,8 +200,8 @@ def long_face(L, half, zr, f0, bays='flat', low='wall', wide=None, letter=None, 
         p0, p1 = sorted((sg * 1.45, sg * 2.75))
         sd = Side(L(p0, WALL), L(p1, WALL))
         plain(sd, [(fl[1] - 0.1, 'wall'), (fl[1] + 0.3, 'white'), (zs, 'wall')] if band else [(zs, 'wall')])
-        if letter and letter_on == 'pier' and sg < 0:
-            text(sd, 0.65, 0.05, fl[2] + 1.35, letter, 0.75, 'letter')
+        if letter and letter_on == ('pier' if sg < 0 else 'right pier'):
+            text(sd, 0.65, 0.05, fl[2] + 1.35, letter, 0.75 if len(letter) == 1 else 0.5, 'letter')
         corner(sd, 0.07, zs)
         corner(sd, sd.L - 0.07, zs)
         # the balconies, one over another
@@ -201,6 +214,9 @@ def long_face(L, half, zr, f0, bays='flat', low='wall', wide=None, letter=None, 
     shut = outside(sd) > fl[0] + 1.0
     if shut:
         plain(sd, [(fl[1], 'wall')])
+    elif LOOK['concrete'] and fl[0] - outside(sd) > 0.6:       # no way out on the downhill side: a railing over the foundation
+        face(sd, 0, sd.L, outside(sd) - 0.5, fl[0] + 0.05, LOOK['concrete'])
+        bars(sd, 0, sd.L, fl[0] + 0.05, 0.0)
     for z in fl[1:]:
         if z - outside(sd) < 0.5:
             continue
@@ -230,7 +246,9 @@ def balcony_stack(L, s0, s1, fl, zs, sg, deep=1.65):
     for z in fl:
         if z < z0:
             continue
-        if z - g > 0.5 and z > fl[0]:
+        if z - g > 0.5 and (z > fl[0] or LOOK['concrete']):
+            if z == fl[0]:
+                face(sd, 0, w, g - 0.5, z - 0.3, LOOK['concrete'], -0.1)
             box(sd, 0, w, -deep, 0.3, z - 0.36, z + 0.02, 'beam', skip='KTB')
             quad((*sd.at(0, 0.3), z + 0.02), (*sd.at(w, 0.3), z + 0.02), (*sd.at(w, -deep), z + 0.02), (*sd.at(0, -deep), z + 0.02), 'deck')
             quad((*sd.at(0, -deep), z - 0.3), (*sd.at(w, -deep), z - 0.3), (*sd.at(w, 0.3), z - 0.3), (*sd.at(0, 0.3), z - 0.3), 'under')
@@ -313,15 +331,19 @@ def ridge_roof(F, u0, u1, zr, vn, vs, v0=0.0, cut=()):
 
 def end_wall(F, e, u, zr, wn, ws, v0=0.0, mat='wall', vents=()):
     """The gabled end of a block or wing, facing out along u (e = 1 or -1)."""
-    top = lambda v: zr - K * abs(v - v0) - T
+    top, boards = (lambda v: zr - K * abs(v - v0) - T), mat
     a, b = (ws, wn) if e > 0 else (wn, ws)
     sd = Side(F(u, a), F(u, b))
     lo = min(outside(sd, sd.L * k / 4) for k in range(5)) - 0.5
     for p, q in ((a, v0), (v0, b)):
         s = Side(F(u, p), F(u, q))
-        m = min(top(p), top(q))
-        face(s, 0, s.L, lo, m - 2.6, mat)
-        face(s, 0, s.L, m - 2.6, m, mat)
+        m, mat = min(top(p), top(q)), boards
+        low, rest = LOOK['ground'], lo
+        if mat == 'wall' and low is not None:
+            plain(s, [(low + FLOOR - 0.25, LOOK['lower'] or mat)] + [(low + FLOOR, 'white')] * LOOK['band'], foot=lo)
+            rest, mat = low + FLOOR - 0.25 * (not LOOK['band']), LOOK['tops']
+        face(s, 0, s.L, rest, max(rest, m - 2.6), mat)
+        face(s, 0, s.L, max(rest, m - 2.6), m, mat)
         x = (*s.b, top(q)) if top(q) > top(p) else (*s.a, top(p))
         poly([(*s.a, m), (*s.b, m), x], mat)
     corner(sd, 0.08, top(a), lo)
@@ -335,6 +357,7 @@ def end_wall(F, e, u, zr, wn, ws, v0=0.0, mat='wall', vents=()):
 def block(F, half, zr, f0, south={}, north={}, wide=None):
     """Twelve flats: both long faces, the passage, the roof and the ends."""
     zs = zr - K * WALL - 0.33
+    LOOK['ground'] = f0 if LOOK['concrete'] or LOOK['lower'] else None
     for sg, kw in ((1, south), (-1, north)):
         long_face(facing(F, sg), half, zr, f0, wide=wide, **kw)
     passage(F, f0, zs)
@@ -367,6 +390,13 @@ def turret(F, u, v, r, eave, rise, floors, low, e, side):
                 window(sd, sd.L / 2, z, min(1.1, sd.L - 0.45), 1.4, 1)
 
 
+def banded_end(sd, top, f0):
+    """A wing's long wall, in the same bands as the block's ends."""
+    if LOOK['ground'] is None:
+        return plain(sd, [(top, 'wall')])
+    plain(sd, [(f0 + FLOOR - 0.25, LOOK['lower'] or 'wall')] + [(f0 + FLOOR, 'white')] * LOOK['band'] + [(top, LOOK['tops'])])
+
+
 def small_wing(F, half, e, length, zr, f0, wn=-4.5, ws=4.5, v0=0.0):
     """The narrow end of a block: its bedrooms, with a window on every floor of both long sides."""
     u0, u1 = e * (half - 0.3), e * (half + length - 0.3)
@@ -375,12 +405,63 @@ def small_wing(F, half, e, length, zr, f0, wn=-4.5, ws=4.5, v0=0.0):
         L = facing(F, sg)
         a, b = sorted((sg * u0, sg * u1))
         sd = Side(L(a, w), L(b, w))
-        plain(sd, [(zr - K * abs(w * sg - v0) - T, 'wall')])
+        banded_end(sd, zr - K * abs(w * sg - v0) - T, f0)
         for i in range(3):
             z = f0 + FLOOR * i
             if z + 0.75 > outside(sd):
                 window(sd, sd.L / 2, z, 1.05, 1.35)
     end_wall(F, e, u1, zr, wn, ws, v0)
+
+
+def hipped(F, u0, u1, v0, v1, eave, k, against=0, t=0.28):
+    """A low roof sloping down on every side, over a box of the frame (its eaves included), its ridge along u. `against`
+    names the end (1 or -1) that stands against a taller wall, where the ridge runs on. Gives the ridge's height."""
+    h, m = (v1 - v0) / 2, (v0 + v1) / 2
+    a, b, z = u0 + (0 if against < 0 else h), u1 - (0 if against > 0 else h), eave + k * h
+    skyward([(*F(u0, v1), eave), (*F(u1, v1), eave), (*F(b, m), z), (*F(a, m), z)], 'roof')
+    skyward([(*F(u0, v0), eave), (*F(u1, v0), eave), (*F(b, m), z), (*F(a, m), z)], 'roof')
+    for u, r, e in ((u0, a, -1), (u1, b, 1)):
+        if e != against:
+            skyward([(*F(u, v0), eave), (*F(u, v1), eave), (*F(r, m), z)], 'roof')
+    o = F(0, 0)
+    for p, q, way in ((F(u0, v1), F(u1, v1), F(0, 1) - o), (F(u0, v0), F(u1, v0), F(0, -1) - o), (F(u0, v0), F(u0, v1), F(-1, 0) - o), (F(u1, v0), F(u1, v1), F(1, 0) - o)):
+        towards(way, [(*p, eave - t), (*q, eave - t), (*q, eave), (*p, eave)], 'white')
+    under = [(*F(u0, v0), eave - t), (*F(u1, v0), eave - t), (*F(u1, v1), eave - t), (*F(u0, v1), eave - t)]
+    skyward(under, 'under')
+    FACES[-1][0].reverse()
+    return z
+
+
+def laundry(F, half, e, start, length, top, v0, hw, side, k=0.47):
+    """The one-storey laundry against the end e of a block: its roof's middle line at v0, its ridge at `top`, half width hw
+    with its eaves. Its door stands back under the roof at the outer corner on the `side` the view is (1 = S)."""
+    a, b = e * (half - 0.3 + start), e * (half + length)
+    eave = top - k * hw
+    hipped(F, *sorted((a, b)), v0 - hw, v0 + hw, eave, k, against=-e)
+    L = facing(F, side)
+    w, far, c = hw - 0.5, b - e * 0.5, side * v0            # v seen from this side
+    zt = eave - 0.25
+    S = lambda p, q: Side(L(*p), L(*q)) if side * e > 0 else Side(L(*q), L(*p))
+    u = lambda x: side * x
+    nook = far - e * 2.0
+    front = S((u(a), c + w), (u(nook), c + w))
+    cheek = S((u(nook), c + w), (u(nook), c + w - 1.3))
+    shop = S((u(nook), c + w - 1.3), (u(far), c + w - 1.3))
+    end = S((u(far), c + w - 1.3), (u(far), c - w))
+    back = S((u(far), c - w), (u(a), c - w))
+    for sd in (front, cheek, shop, end, back):
+        plain(sd, [(zt, 'wall')])
+    for sd in (front, end, back):
+        corner(sd, 0.08, zt)
+        corner(sd, sd.L - 0.08, zt)
+    z = outside(shop, None, 0.4) + 0.06
+    door(shop, shop.L / 2, z, 0.95)
+    skyward([(*shop.at(0), z), (*shop.at(shop.L), z), (*shop.at(shop.L, 1.5), z), (*shop.at(0, 1.5), z)], 'stone')
+    box(Side(*(shop.at(s, 1.3) for s in ((shop.L - 0.12, shop.L) if side * e > 0 else (0, 0.12)))), 0, 0.12, -0.12, 0, z - 0.4, zt, 'white', skip='TB')
+    window(end, end.L * 0.25 if side * e > 0 else end.L * 0.75, z, 0.9, 1.0, sill=1.0)
+    for i in range(5):
+        s = front.L * 0.45 + 0.42 * i - 0.9
+        box(front, s - 0.1, s + 0.1, 0, 0.12, z + 0.55, z + 0.78, 'white', skip='KB')
 
 
 def turret_wing(F, half, e, length, zr, f0, side, low='stonework', v0=0.0):
