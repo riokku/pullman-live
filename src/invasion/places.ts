@@ -3,7 +3,7 @@ import { type Arena, type Block, type BlockKind, placeBlock, type Wave, WAVES, W
 
 export type { Arena };
 /** Where you can fight. Each is a real spot in town, with its own slopes, things about it and mix of enemies. */
-export type PlaceKind = 'main' | 'hill' | 'field' | 'campus';
+export type PlaceKind = 'main' | 'hill' | 'field' | 'campus' | 'park';
 export interface Place {
   kind: PlaceKind;
   /** On its card, in the first hint, and once it's won. */
@@ -19,6 +19,8 @@ export interface Place {
   runaway?: RunawayKind;
   /** How far beyond the far end of it a clock tower stands (metres): when it strikes, jump. */
   tower?: number;
+  /** Where a great vat of chili stands, to send people into. It boils over now and then. */
+  vat?: readonly [along: number, across: number];
 }
 
 const { PI } = Math;
@@ -76,6 +78,21 @@ export const PLACES: Record<PlaceKind, Place> = {
       { roly: 13, snap: 9, drift: 5, most: 13, attackers: 5 },
     ],
   },
+  // The lawn below the 1915 bandstand at Reaney Park, climbing gently towards it, on the day of the Lentil Festival.
+  park: {
+    kind: 'park', name: 'Reaney Park', is: 'Knock them into the chili', safe: 'The Lentil Festival’s safe!',
+    arena: { x: 289.4, z: -26.7, alongX: 0.828, alongZ: -0.561, halfLength: 19, halfWidth: 9.5, baled: true },
+    vat: [6.5, 0],
+    blocks: [['stall', -11, -6.3, 0.05], ['stall', -3.4, -6.5, -0.06], ['stall', 13, -5.6, 0.25], ['crates', -6.4, 5.7, 0.2], ['hay', 2.4, 6.3, 0.1], ['crates', 13.4, 5.4, PI - 0.3]],
+    wheels: [[-14.6, 1.8], [15.4, 0.4]],
+    // Lots about at once, to give the vat plenty to do.
+    waves: [
+      { roly: 7, snap: 0, drift: 0, most: 6, attackers: 2 },
+      { roly: 11, snap: 0, drift: 3, most: 10, attackers: 3 },
+      { roly: 13, snap: 4, drift: 4, most: 12, attackers: 4 },
+      { roly: 17, snap: 6, drift: 6, most: 14, attackers: 5 },
+    ],
+  },
 };
 export const PLACE_KINDS = Object.keys(PLACES) as PlaceKind[];
 
@@ -83,11 +100,12 @@ export const PLACE_KINDS = Object.keys(PLACES) as PlaceKind[];
 export const spotIn = (a: Arena, along: number, across: number) => ({ x: a.x + along * a.alongX - across * a.alongZ, z: a.z + along * a.alongZ + across * a.alongX });
 
 /** Everything that stands about there, fresh. */
-export function furnish({ arena, blocks, wheels }: Place): { blocks: Block[]; wheels: Wheel[] } {
+export function furnish({ arena, blocks, wheels, vat }: Place): { blocks: Block[]; wheels: Wheel[]; vat?: { x: number; z: number } } {
   const along = Math.atan2(arena.alongX, arena.alongZ);
   return {
     blocks: blocks.flatMap(([kind, l, w, turn], pile) => { const { x, z } = spotIn(arena, l, w); return placeBlock(kind, pile, x, z, along + turn); }),
     // (Side on to the way along, so it's plain they'd roll.)
     wheels: wheels.map(([l, w]) => new Wheel(spotIn(arena, l, w), along)),
+    ...(vat && { vat: spotIn(arena, ...vat) }),
   };
 }
