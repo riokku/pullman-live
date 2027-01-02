@@ -1,4 +1,4 @@
-# Pimlico's leasing office and the maintenance building beside it (decision 0350).
+# Pimlico's leasing office and the maintenance building beside it (decision 0354).
 #   blender -b --python-exit-code 1 -P pimlico_office.py -- <ground.json> <out.blend> <out.glb> <LEASING or MAINTENANCE>
 # Photos (the complex's own listing pictures on Rentable and on WSU's off-campus housing site): one view of the office, from
 #   the drive north of it. Two low pavilions turned to each other: pale grey lap boards over a knee-high brown stone base,

@@ -1,4 +1,4 @@
-# Pimlico Apartments, 1455 NE Brandi Way (decisions 0348 and 0350): its thirty apartment buildings, from one set of parts.
+# Pimlico Apartments, 1455 NE Brandi Way (decisions 0348 and 0354): its thirty apartment buildings, from one set of parts.
 #   blender -b --python-exit-code 1 -P pimlico.py -- <ground.json> <out.blend> <out.glb> <letter>
 # Photos (the complex's own listing pictures on WSU's off-campus housing site and on Rentable): buildings K and L from their
 # lot, M from its corner, N across the lot, DD close up, a red row and a teal building from the grass behind them. Seen in them:

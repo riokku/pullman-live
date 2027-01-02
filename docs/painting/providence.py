@@ -1,4 +1,4 @@
-# Providence Court, 880 NE Providence Court (decision 0350): its eighteen apartment buildings and three small ones.
+# Providence Court, 880 NE Providence Court (decision 0354): its eighteen apartment buildings and three small ones.
 #   blender -b --python-exit-code 1 -P providence.py -- <ground.json> <out.blend> <out.glb> <letter, OFFICE, COMMONS or LAUNDRY>
 # Photos (the complex's own listing pictures on Rentable and on WSU's off-campus housing site): the back of the row along the
 #   white fence, from its south end and straight on; building M from its corner; two views over the garden between F, G and H.
@@ -18,7 +18,7 @@ from downs_kit import *
 import downs_kit
 
 MATS = {
-    'wall': ('siding', rgb(255, 253, 246)), 'white': ('trim', rgb(255, 254, 250)), 'beam': ('trim', rgb(44, 122, 102)),
+    'wall': ('siding', rgb(255, 248, 226)), 'white': ('trim', rgb(255, 254, 250)), 'beam': ('trim', rgb(44, 122, 102)),
     'door': ('trim', rgb(36, 100, 84)), 'letter': ('trim', rgb(30, 112, 88)), 'roof': ('shingle', rgb(142, 142, 136)),
     'under': ('trim', rgb(232, 226, 208)), 'deck': ('wood', rgb(168, 146, 122)), 'stone': ('trim', rgb(206, 202, 194)),
     'concrete': ('trim', rgb(198, 194, 184)), 'louvre': ('iron', rgb(150, 150, 148)),
