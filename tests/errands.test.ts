@@ -194,6 +194,13 @@ describe('the errands', () => {
     expect(careful.score).toBeGreaterThan(driven(16, 8, MARKET_DAY).score);
   });
 
+  it('pay for a lively ride to the game, not a dull one', () => {
+    const game = ERRANDS.find((e) => e.id === 'game')!, lively = driven(18, 8, game);
+    expect(lively.time).toBeLessThan(game.par);
+    expect(lively.care.left).toBeGreaterThanOrEqual(8);
+    expect(driven(9, 5, game).care.left).toBeLessThanOrEqual(3);
+  });
+
   it('pay for tins and for being quick, and wait for you to stop', () => {
     const run = new ErrandRun(ERRANDS[0], { p: [0, 0, 0, 300], d: [0, 300] });
     expect(run.update(1, { x: 0, z: 0, speed: 0 }, STILL)).toBeNull();

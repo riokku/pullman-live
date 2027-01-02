@@ -25,6 +25,7 @@ def build_mesh(keys, mats):
         slopes.setdefault(at, []).append((f, tx, ty))
     for pieces in slopes.values():
         top = max(l.vert.co.dot(ty) for f, _, ty in pieces for l in f.loops)
+        if pieces[0][0].normal.z < 0.3: top += 0.5          # shakes on a wall: no ridge caps along their top
         for f, tx, ty in pieces:
             for l in f.loops:
                 l[uvl].uv = (l.vert.co.dot(tx) / SHINGLE + 60, 1 - (top - l.vert.co.dot(ty)) / SHINGLE)
@@ -104,6 +105,13 @@ def panel(sd, s0, s1, bands, holes=(), z0=None, out=0.0, step=9.0):
 def peak(sd, s0, s1, z, h, mat, out=0.0):
     """The three-cornered top of a gable wall, `h` high over the level z."""
     poly([(*sd.at(s0, out), up(z)), (*sd.at(s1, out), up(z)), (*sd.at((s0 + s1) / 2, out), up(z + h))], mat)
+
+
+def facing(pts, toward, mat):
+    """A flat piece that is seen from the side the direction `toward` points to, whichever way its corners run."""
+    pts = [Vector(p) for p in pts]
+    n = sum(((p - pts[0]).cross(q - pts[0]) for p, q in zip(pts[1:], pts[2:])), Vector((0, 0, 0)))
+    poly([tuple(p) for p in (pts if n.dot(Vector(toward)) > 0 else pts[::-1])], mat)
 
 
 def lit():
