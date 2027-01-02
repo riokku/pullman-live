@@ -768,6 +768,7 @@ export const LANDMARKS: Landmark[] = [
   { note: 'Cougar Baseball clubhouse and the Bailey-Brayton Field gateway', model: 'models/landmarks/baseball_clubhouse.glb', x: 1579.51, z: -420.68, rotationDegrees: 0 },
   { note: 'WSU Cattle Feeding Laboratory, Grimes Way', model: 'models/landmarks/cattle_feeding_laboratory.glb', x: 2522.57, z: 131.7, rotationDegrees: 0 },
   { note: 'WSU University Stores, 410 SE Dairy Road', model: 'models/landmarks/university_stores.glb', x: 2358.4, z: 506.55, rotationDegrees: 0 },
+  { note: 'Unify Family Dental, 1095 SE Bishop Boulevard', model: 'models/landmarks/unify_family_dental.glb', x: 944, z: 1898.64, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */
