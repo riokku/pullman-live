@@ -110,6 +110,8 @@ export const BUILDING_FIXES: readonly BuildingFix[] = [
     { at: [-318.9, 1607.9, -318.9, 1602.7, -307.4, 1602.6, -307.4, 1607.9], eaves: [5.02, 5.12], ridge: 5.52, ridgeAt: 0.47, roof: ['#f4f4f0'] },
   ] } },
   { was: [-417.9, 1944.2], k: 'commercial', h: 3, look: { roof: '#f4f4f0', roofAt: 2.97 } },
+  // The Chamber of Commerce: an office, not a home, with one floor under a flat roof (docs/painting/pullman_chamber.py).
+  { was: [-210.17, -186.75], p: [-211.09, -176.33, -198.31, -192.1, -206.32, -198.58, -219.09, -182.81], k: 'commercial', h: 3.3 },
   // A barn with a tan roof and two lean-tos.
   { was: [-1430.6, 2117.4], p: [-1441.3, 2109.2, -1427.4, 2106.2, -1424.9, 2118.3, -1428.4, 2119.1, -1426.9, 2125, -1436.3, 2127.2], k: 'farm_auxiliary', h: 4.9, look: { parts: [
     { at: [-1438, 2121.3, -1441.3, 2109.2, -1427.4, 2106.2, -1424.9, 2118.3], eaves: [3.71, 3.51], ridge: 4.91, ridgeAt: 0.39, roof: ['#b2a281'], ribbed: true },
