@@ -108,3 +108,29 @@ def steps(sd, s0, s1, z, mat='stone', tread=0.32, rise=0.17, out=0.0, least=0):
         o += tread
         k += 1
     return o
+
+
+def lap(p, q, rule, slab, peak=None, foot_up=0.12, mat='boards', corners=(True, True)):
+    """A boarded wall on a concrete foot under a roof slab, with white corner boards."""
+    sd = Side(p, q)
+    g = max(seen(sd, s) for s in (0.2, sd.L / 2, sd.L - 0.2)) + foot_up
+    wall(p, q, rule, [(g, 'foot'), (99, mat)], over=slab, peak=peak)
+    for s, on in ((0.07, corners[0]), (sd.L - 0.07, corners[1])):
+        if on:
+            box(sd, s - 0.07, s + 0.07, 0, 0.05, seen(sd, s) + 0.1, rule(*sd.at(s)) - slab, 'white', skip='KTB')
+    return sd
+
+
+def panes(sd, s, z, wide=1.4, high=1.3):
+    """A two-pane sliding window in white trim, its middle at s."""
+    window(sd, s - wide / 2, s + wide / 2, z, z + high, trim='white', edge=0.08)
+
+
+def bars(sd, s0, s1, z, mat, out=0.0, every=0.3, high=0.98):
+    """Metal railings: a bar at the top and the bottom, and thin uprights between."""
+    for h in (0.1, high):
+        box(sd, s0, s1, out - 0.03, out + 0.03, z + h, z + h + 0.06, mat, skip='LR')
+    n = max(1, round((s1 - s0) / every))
+    for k in range(n + 1):
+        s = s0 + 0.02 + (s1 - s0 - 0.04) * k / n
+        face(sd, s - 0.02, s + 0.02, z + 0.16, z + high, mat, out)
