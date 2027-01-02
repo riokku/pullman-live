@@ -48,6 +48,15 @@ describe('buildings the map data has wrong', () => {
     expect(list).toEqual([{ p: [0, 0, 10, 0, 10, 10, 0, 10], h: 4, k: 'yes' }]);
   });
 
+  it("stops an apartment building's walls below its ridge, and builds it with the apartment kit", () => {
+    for (const { was, k, h = 0, look } of BUILDING_FIXES) {
+      if (look?.eaves === undefined) continue;
+      expect(k, was?.join()).toBe('apartments');
+      expect(h - look.eaves, was?.join()).toBeGreaterThan(0.6);
+      expect(h - look.eaves, was?.join()).toBeLessThan(4);
+    }
+  });
+
   it('keeps the measured parts on their building, under its height, and builds them', () => {
     const site = { floor: 20, seed: 1, groundAt: () => 20 };
     for (const { look, h = Infinity } of BUILDING_FIXES) {
