@@ -129,6 +129,7 @@ as an app that opens without a connection.
   Most of West Pullman, south of Davis Way, has its real driveways, lots and bare yards (see `docs/decisions/0254-west-pullman-yards.md`).
   The apartment buildings all over town are built the same way, with a row of framed windows on each floor, a painted band between floors and entry doors along the street side, walkways along the upper floors there with outside stairs up to them, and little balconies on the other walls (see `docs/decisions/0013-storybook-apartments-built-in-code.md`).
   The Flats at Terre View and Birch Hills are modelled from their own photos, with their real balconies, colours, letters, lots and walks (see `docs/decisions/0342-terre-view-apartments.md`).
+  Northwood Manor and The Grove are modelled from photos too, with their blue-edged gables, brick and stone towers, pool terrace, courts, lots and walks (see `docs/decisions/0347-northwood-and-the-grove.md`).
   Trees have full, clumpy crowns of rounded leaf masses, lighter on top and cooler underneath, on trunks that flare into roots; drooping skirts for the spruces and tufted tops for the ponderosa pines (see `docs/decisions/0014-storybook-trees.md`).
   Near the camera the trees are covered in painted leaves, bursts of needles on the ponderosa pines, and tiers of drooping boughs on the spruces (see `docs/decisions/0173-leafy-trees.md`).
   The bushes and hedges near the camera have painted leaves too, with small, close ones on the evergreens (see `docs/decisions/0177-leafy-bushes.md`).

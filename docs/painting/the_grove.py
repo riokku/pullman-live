@@ -6,9 +6,10 @@
 # stone, but the one photo that shows the north side of the south-east building has them in brick. The ends are brick for
 # two floors, cream above, with small windows. The clubhouse has three floors: brick ends, a porch on stone posts under a
 # long grey awning in front, a stone bump-out by the pool behind, and open porches stacked at both ends;
-# beside the pool is an open shelter on brick posts.
+# beside the pool are an open shelter on brick posts, a brick fireplace, red loungers and lamp posts.
 # The 2024 lidar survey gives every roof, its hips, towers, angle and height (the fits are within about 0.1 m).
-# Estimates: the towers' stone on the sides no photo shows, the insides of the stairs, and the clubhouse's west porch,
+# Estimates: the exact spots of the loungers and lamps, the towers' stone on the sides no photo shows, the
+# insides of the stairs, and the clubhouse's west porch,
 # which is seen only from the air and copies the east one.
 #
 # usage: python -I the_grove.py <ground.json> <out.blend> <out.glb> <1..9|clubhouse>
@@ -50,8 +51,10 @@ MATS = {
     'stringer': ('trim', rgb(92, 90, 90)),
     'door': ('trim', rgb(96, 66, 54)),
     'dark': ('trim', rgb(52, 44, 42)),
+    'lamp': ('lamp', rgb(255, 232, 190)),
     'sign': ('trim', rgb(92, 104, 108)),
     'vent': ('trim', rgb(212, 198, 168)),
+    'cushion': ('trim', rgb(206, 58, 52)),
     'glass': ('glass', rgb(112, 142, 150)),
     'glass_dark': ('glass', rgb(64, 82, 92)),
 }
@@ -75,8 +78,8 @@ def hip(u0, u1, v0, v1, e, skip=(), t=0.24, soffit=True, notch=None):
         sides = [(c[0], c[1], a), (c[1], c[2], b, a), (c[2], c[3], b), (c[3], c[0], a, b)]
     if notch:
         n0, n1, n2 = notch
-        r = (v0 + v1) / 2
-        sides[2:3] = [((n0, v1), c[3], a, (n0, r)), (c[2], (n1, v1), (n1, r), b), ((n1, n2), (n0, n2), (n0, r), (n1, r))]
+        l, r = (n0, v1 - (n0 - u0)), (n1, v1 - (u1 - n1))    # the notch is wider than the ridge: its sides end on the hips
+        sides[2:3] = [((n0, v1), c[3], l), (c[2], (n1, v1), r), ((n1, n2), (n0, n2), l, a, b, r)]
     low = lambda p: 0 if p in c else K * min(p[0] - u0, u1 - p[0], p[1] - v0, v1 - p[1])
     for ring in sides:
         poly([(*H(*M(*p)), up(e) + low(p)) for p in ring][::-1], 'roof')
@@ -372,6 +375,48 @@ def poolside():
     for p, q in zip(ring, ring[1:]):
         sd = Side(P(*p), P(*q))
         for w in (sd, sd.flip()): bars(w, 0, w.L, up(g), 1.5, every=0.9, w=0.06)
+
+    for k in range(11): lounger(P, 1194.6 + 2.0 * k + (0.6 if k > 6 else 0), -1347.9 + 0.12 * math.sin(k * 2.1))
+    for x, z in ((1189.2, -1338.0), (1189.2, -1341.0)): lounger(P, x, z, -90)
+    fireplace(P, 1190.3, -1349.9)
+    for x, z in ((1198.4, -1350.6), (1216.8, -1350.6), (1219.0, -1333.6)): lantern(P(x, z))
+
+
+def lounger(P, x, z, turn=0):
+    """A red lounger on a dark base, its raised back away from the pool."""
+    at = turned(x, z, turn)
+    g = ground(*P(x, z))
+    sd = Side(at(-0.36, 0.95), at(0.36, 0.95))            # its foot, towards the pool
+    box(sd, 0, sd.L, -1.9, 0, g - 0.1, g + 0.3, 'dark', skip='TB')
+    a, b, c, d = sd.at(0), sd.at(sd.L), sd.at(sd.L, -1.2), sd.at(0, -1.2)
+    e, f = sd.at(sd.L, -1.95), sd.at(0, -1.95)
+    quad((*a, g + 0.32), (*b, g + 0.32), (*c, g + 0.36), (*d, g + 0.36), 'cushion')
+    quad((*d, g + 0.36), (*c, g + 0.36), (*e, g + 0.85), (*f, g + 0.85), 'cushion')
+    quad((*f, g + 0.3), (*f, g + 0.85), (*e, g + 0.85), (*e, g + 0.3), 'dark')
+
+
+def fireplace(P, x, z):
+    """The brick fireplace at the terrace's north-west corner, its chimney drawn in, with low brick counters either side."""
+    g = ground(*P(x, z))
+    at = turned(x, z, -45)
+    sd = Side(at(-3.0, 0.5), at(3.0, 0.5))
+    for s0, s1 in ((0, 2.1), (3.9, 6.0)): box(sd, s0, s1, -0.8, 0, g - 0.2, g + 1.0, 'brick', skip='B')
+    box(sd, 2.1, 3.9, -1.0, 0.1, g - 0.2, g + 1.5, 'brick', skip='BT')
+    face(sd, 2.6, 3.4, g + 0.3, g + 1.05, 'dark', 0.12)
+    lo = [sd.at(2.1, 0.1), sd.at(3.9, 0.1), sd.at(3.9, -1.0), sd.at(2.1, -1.0)]
+    hi = [sd.at(2.6, -0.15), sd.at(3.4, -0.15), sd.at(3.4, -0.75), sd.at(2.6, -0.75)]
+    for i in range(4):
+        j = (i + 1) % 4
+        quad((*lo[i], g + 1.5), (*lo[j], g + 1.5), (*hi[j], g + 2.9), (*hi[i], g + 2.9), 'brick')
+    poly([(*q, g + 2.9) for q in hi], 'dark')
+
+
+def lantern(c):
+    """A black lamp post with its lantern."""
+    g = ground(*c)
+    tube(c, 0.09, g - 0.2, g + 3.3, 'dark', n=5, top=False)
+    tube(c, 0.13, g + 3.3, g + 3.75, 'lamp', n=5, r1=0.2, top=False)
+    tube(c, 0.26, g + 3.75, g + 4.1, 'dark', n=5, r1=0.0)
 
 
 if WHICH == 'clubhouse':
