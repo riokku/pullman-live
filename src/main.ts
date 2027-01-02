@@ -1648,6 +1648,8 @@ async function start(): Promise<void> {
         landmarkRoofs = landmarks.roofs;
         holidays?.lightLandmarks(landmarks.roofs, buildings.mesh);
         gameDay.stadiumReady(buildings.mesh);
+        const { shopWindows } = await import('./shopWindows');
+        scene.add(shopWindows(map.buildings, terrain, isTouchDevice ? 1536 : 3072));
       }
       scene.add(blockMeshes(buildings.mesh, blocks));
     }),
