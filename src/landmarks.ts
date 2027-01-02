@@ -403,6 +403,8 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Whitman County Humane Society', model: 'models/landmarks/humane_society.glb', x: 1151.92, z: 1663.68, rotationDegrees: 0 },
   { name: 'Whitman County Humane Society dog building', model: 'models/landmarks/humane_society_dogs.glb', x: 1143.26, z: 1690.77, rotationDegrees: 0 },
   { name: 'Conoco', model: 'models/landmarks/conoco.glb', x: -60.55, z: 192.63, rotationDegrees: 0 },
+  { name: 'Hotel McCoy', model: 'models/landmarks/hotel_mccoy.glb', x: -45.49, z: 227.36, rotationDegrees: 0 },
+  { note: 'Hotel McCoy, the second building', model: 'models/landmarks/hotel_mccoy_annex.glb', x: -13.3, z: 202.5, rotationDegrees: 0 },
   { note: 'Mang\'s Sushi and Lilly Bee\'s', model: 'models/landmarks/mangs_lilly_bees.glb', x: -118, z: 133.93, rotationDegrees: 0 },
   { note: 'The former Mimosa restaurant, beside the parking lot on East Main', model: 'models/landmarks/east_main_460.glb', x: -91.7, z: 134.24, rotationDegrees: 0 },
   { name: "Mary's Park picnic shielter", model: 'models/landmarks/marys_park_shelter.glb', x: 1131.08, z: 1880.44, rotationDegrees: 0 },
