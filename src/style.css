@@ -883,6 +883,9 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
 .fight-heroes .fight-places button { width: clamp(150px, calc((100vw - 80px) / 5), 210px); min-width: 0; padding: 7px 6px 8px; border-width: 3px; border-radius: 13px; box-shadow: 0 3px 0 #35150a, 0 6px 11px rgb(4 10 18 / 0.4); }
 .fight-heroes .fight-places b { font-size: clamp(15px, 2.4vw, 19px); }
 .fight-heroes .fight-places span { font-size: 13px; line-height: 1.15; }
+.fight-heroes .fight-places button { position: relative; }
+.fight-heroes .fight-places .sticker { position: absolute; right: -9px; top: -13px; width: 38px; font-size: 17px; border-width: 3px; }
+@media (max-width: 640px) { .fight-heroes .fight-places .sticker { right: -12px; top: -14px; width: 32px; font-size: 14px; } }
 .fight-heroes .fight-places .is-here { border-color: #ffb02e; outline: 3px solid #6b2c10; background: linear-gradient(#fff8dd, #ffd98a); }
 .fight-heroes div { display: flex; justify-content: center; gap: 18px; width: 100%; }
 .fight-heroes button {
@@ -894,6 +897,10 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
 .fight-heroes span { font-size: 16px; font-weight: 700; }
 .fight-heroes small { font-size: 14px; font-weight: 600; }
 .fight-banner div { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.fight-sticker { display: flex; align-items: center; justify-self: center; gap: 12px; margin: 4px 0 0; padding: 8px 18px 8px 10px; border: 4px solid #5a250c; border-radius: 16px; color: #4a1f0b; text-align: left; background: linear-gradient(#ffeec6, #f6d596); box-shadow: 0 5px 0 #35150a; animation: sticker-on 0.45s 0.35s ease-out backwards; }
+.fight-banner .fight-sticker span:not(.sticker) { display: grid; font-size: 15px; line-height: 1.25; -webkit-text-stroke: 0; color: #4a1f0b; text-shadow: none; }
+.fight-banner .fight-sticker b { font: 800 18px/1.2 var(--title-font); }
+.fight-banner .fight-sticker .sticker { -webkit-text-stroke: 0; font-size: 27px; }
 .fight-pad, .fight-pad[hidden] { display: none; }
 @media (pointer: coarse) {
   .fight-moves { display: none; }
@@ -937,7 +944,7 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
   .fight-words b { font-size: 24px; }
   .fight-words .big { font-size: 34px; }
 }
-@media (prefers-reduced-motion: reduce) { .fight-heroes button { transition: none; } .fight-moves .is-ready, .fight-treats div, .fight-had div { animation: none; } .fight-words b { animation-name: fight-word-still; } .fight-banner.is-new strong, .fight-boss, .fight-board.is-hurt .fight-hearts { animation: none; } @keyframes fight-word-still { 90% { opacity: 1; } 100% { opacity: 0; } } }
+@media (prefers-reduced-motion: reduce) { .fight-heroes button { transition: none; } .fight-sticker { animation: none; } .fight-moves .is-ready, .fight-treats div, .fight-had div { animation: none; } .fight-words b { animation-name: fight-word-still; } .fight-banner.is-new strong, .fight-boss, .fight-board.is-hurt .fight-hearts { animation: none; } @keyframes fight-word-still { 90% { opacity: 1; } 100% { opacity: 0; } } }
 /* What passengers and people out walking say, in a bubble over them (see `speechBubble.ts`). */
 /* Close calls, slides and jumps in a row, counted over the road ahead. */
 .daring-sign {

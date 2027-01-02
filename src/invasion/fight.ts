@@ -222,6 +222,8 @@ export class Fight {
   time = 0;
   burst = 0;
   bestChain = 0;
+  /** How many times you've been knocked down. */
+  falls = 0;
   chain = 0;
   private chainLeft = 0;
   private toCome: CrowdKind[] = [];
@@ -860,6 +862,7 @@ export class Fight {
     h.t = 0;
     if (h.hearts > 0) { h.act = 'hurt'; return; }
     h.act = 'down';
+    this.falls++;
     this.events.push({ kind: 'down' });
   }
 

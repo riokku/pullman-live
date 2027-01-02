@@ -101,6 +101,7 @@ as an app that opens without a connection.
   Each place has something of its own: striped market stalls to bounce off on Main Street, a runaway hay wagon on Monroe Street, and a combine harvester crossing Harvest Hill. The last two sound a warning first, and bowl over enemies as well as you (decision 0276).
   Outside **Bryan Hall** it's the clock: when it strikes three, jump each ring of sound that rolls out across the lawn. It bowls over enemies too (decision 0285).
   At **Reaney Park** it's the Lentil Festival and a giant vat of chili: knock enemies into it and they're done for, and step out of the circles when it boils over (decision 0375).
+  Win at a place for its sticker, which goes on its card and in the Scrapbook; win without being knocked down for the gold one (decision 0376).
   After the last wave comes Old Palouse, a walking wheat hill: jump the rings he stomps out, step out from under his belly flop, and bonk him while he's stuck (decision 0277).
 - **School buses:** on school days, yellow buses wait in the drop-off loops at Jefferson, Kamiak and Sunnyside elementary schools before the first bell and after the last, with their red lamps flashing, their stop signs out, children with school bags and a crossing guard. Add `?school=on` to the address to see them at any time.
 - **School buses on their rounds:** for an hour before the morning bell and an hour after the last, six yellow buses drive round the streets near those schools, stopping for children on the sidewalk with red lamps flashing and the stop sign out.
