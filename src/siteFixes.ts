@@ -50,8 +50,8 @@ export interface SiteFix {
   turns?: [number, number][];
   /** On campus: the paving of a mall, plaza or walk and what stands on it (see `campusGrounds.ts`). Its planted beds are `islands`. */
   campus?: CampusGrounds;
-  /** Mapped paths moved to where people really walk, so nobody walks through a bed: `points` move (from x, z to x, z) and `via` adds points between two that follow each other (their x, z, x, z). */
-  ways?: { points?: [number, number, number, number][]; via?: { between: [number, number, number, number]; p: FlatPoints }[] };
+  /** Mapped paths moved to where people really walk, so nobody walks through a bed: `points` move (from x, z to x, z) `via` adds points between two that follow each other (their x, z, x, z), and `cuts` takes out the stretch between two such points, where no walk is really laid. */
+  ways?: { points?: [number, number, number, number][]; via?: { between: [number, number, number, number]; p: FlatPoints }[]; cuts?: [number, number, number, number][] };
   /** Where a bridge really ends, if the map has it end further along its street or path (from x, z to x, z): what leads onto it is drawn up to there. */
   bridgeEnds?: [number, number, number, number][];
   /** Where a footbridge goes into a building's upper floor: its end on the map (x, z) and how high the deck is above the ground there. The building's model holds it up. */
@@ -79,6 +79,22 @@ export function campusPlaces(fixes: readonly SiteFix[] = SITE_FIXES): CampusGrou
 function closed(p: FlatPoints): FlatPoints {
   const n = p.length;
   return p[0] === p[n - 2] && p[1] === p[n - 1] ? p.slice() : [...p, p[0], p[1]];
+}
+
+/** Takes the stretches a place's fixes name out of the mapped paths (drawn either way round). What's left on each side stays, as a path of its own. */
+function cutWays(roads: MapRoad[], cuts: [number, number, number, number][]): void {
+  const isCut = (x0: number, z0: number, x1: number, z1: number) => cuts.some(([ax, az, bx, bz]) =>
+    (x0 === ax && z0 === az && x1 === bx && z1 === bz) || (x0 === bx && z0 === bz && x1 === ax && z1 === az));
+  for (let r = roads.length - 1; r >= 0; r--) {
+    const road = roads[r];
+    if (road.k !== 'path') continue;
+    const parts: number[][] = [[road.p[0], road.p[1]]];
+    for (let i = 2; i + 1 < road.p.length; i += 2) {
+      if (isCut(road.p[i - 2], road.p[i - 1], road.p[i], road.p[i + 1])) parts.push([]);
+      parts[parts.length - 1].push(road.p[i], road.p[i + 1]);
+    }
+    if (parts.length > 1) roads.splice(r, 1, ...parts.filter((p) => p.length >= 4).map((p) => ({ ...road, p })));
+  }
 }
 
 /** Moves the paths a place's fixes name: first the points added (between points as mapped), then the points moved. */
@@ -150,6 +166,7 @@ const backwards = (p: FlatPoints): number[] => {
 /** Adds the fixes' paved ground to the map's parking lots, so everything that reads them sees it. */
 export function addSiteFixes(map: Pick<MapData, 'areas'> & Partial<Pick<MapData, 'roads' | 'turns'>>, fixes: readonly SiteFix[] = SITE_FIXES): void {
   for (const fix of fixes) {
+    if (fix.ways?.cuts) cutWays(map.roads ?? [], fix.ways.cuts);
     if (fix.ways) moveWays(map.roads ?? [], fix.ways);
     if (fix.bridgeEnds) moveBridgeEnds(map.roads ?? [], fix.bridgeEnds);
     if (fix.bridgeRises) liftBridgeEnds(map.roads ?? [], fix.bridgeRises);
