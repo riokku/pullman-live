@@ -212,6 +212,7 @@ as an app that opens without a connection.
   Between them, on both sidewalks, stand downtown's black lamp posts: a fluted foot, a frosted globe that glows warm at night, a navy "Downtown Pullman" or teal "dine shop enjoy" banner, and two hanging baskets of red, white and pink flowers in summer (see `docs/decisions/0036-downtown-lamp-posts.md`).
   Beside every other lamp post stands a tall black litter bin of upright slats under a domed lid (see `docs/decisions/0044-litter-bins.md`).
   Around town, the sidewalks are concrete slabs behind the curbs and along the mapped sidewalk paths, no longer painted onto the ground (see `docs/decisions/0050-neighbourhood-sidewalks.md`).
+  Ten streets near campus, such as Linden, Oak and California, have the curb and sidewalk along both sides that aerial photos show (see `docs/decisions/0392-campus-edge-sidewalks.md`).
   The paths and trails (the Bill Chipman Palouse Trail, Koppel Farm, the Riverwalk, the campus walks and the park paths) are crisp strips laid over the ground instead of blurry pale bands: speckled grey asphalt, pale concrete slabs, gravel or brown dirt, as OpenStreetMap says, with gravel and dirt worn paler down the middle and the grass growing over their ragged edges (see `docs/decisions/0060-trails.md`).
   The sports fields show what they're for, crisp at any distance: soccer and football fields with mown stripes and their white lines, baseball diamonds with a clay infield, green tennis and blue pickleball courts with their lines, lined asphalt basketball courts, sand volleyball courts and a red running track with lanes, as OpenStreetMap says (see `docs/decisions/0061-sports-fields.md`).
   Parking lots are crisp dark asphalt (or gravel or concrete, as OpenStreetMap says) with white space lines along both sides of every aisle, wherever a whole space fits (see `docs/decisions/0062-parking-lots.md`).
@@ -560,6 +561,7 @@ src/            The map (runs in the browser)
   litterBins.ts   Downtown Main's litter bins, beside the lamp posts
   downtownSidewalks.ts  Downtown Main's brick-banded concrete sidewalks, curb to shopfront
   neighbourhoodSidewalks.ts  The concrete sidewalks around town, behind the curbs and along the mapped sidewalk paths
+  surveyedSidewalks.ts  Streets near campus with sidewalks along both sides, where the map doesn't say
   wheatFields.ts  The wheat fields, and the same paint on the countryside past the edge of the map
   cropDuster.ts   The spray plane over a wheat field in spring: its way, its shape and its mist
   trails.ts       The paths and trails that aren't sidewalks: asphalt, concrete, gravel or dirt (tools/trails.mjs reads what each is made of)
