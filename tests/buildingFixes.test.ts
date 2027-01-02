@@ -31,6 +31,16 @@ describe('buildings the map data has wrong', () => {
     }
   });
 
+  it('names only buildings the map data leaves unnamed', () => {
+    const before = mapped(), after = mapped();
+    fixBuildings(after);
+    for (const { was, n } of BUILDING_FIXES) {
+      if (!was || !n) continue;
+      expect(before.find((b) => apart(middle(b.p), was) < 2)?.n, n).toBeUndefined();
+      expect(after.filter((b) => b.n === n), n).toHaveLength(1);
+    }
+  });
+
   it('leaves a building alone once someone has redrawn it on the map', () => {
     const redrawn: MapBuilding = { p: [0, 0, 10, 0, 10, 10, 0, 10], h: 4, k: 'yes' };
     const list = [redrawn];

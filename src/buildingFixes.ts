@@ -17,6 +17,8 @@ export interface BuildingFix {
   k?: string;
   h?: number;
   look?: BuildingLook;
+  /** Its name, where the map data has none: it can then be tapped and searched for. */
+  n?: string;
   /** It has been taken down or moved away. */
   gone?: true;
 }
@@ -25,6 +27,8 @@ export interface BuildingFix {
 const REACH = 2;
 
 export const BUILDING_FIXES: readonly BuildingFix[] = [
+  // Built for the Washington National Guard about 1938, and now lofts, shops and a studio.
+  { was: [86.95, 139.48], n: 'Pullman Armory' },
   // Along Grand Avenue near Blaine Street.
   // New Garden: a low wing at the street with its sign, and three flat roofs stepping up to the south.
   { was: [-548.4, 452.7], p: [-545.2, 431.7, -535.2, 438.4, -530, 432.9, -526.4, 436.9, -535.8, 445.5, -540.2, 456.2, -554.4, 482.6, -558.5, 489.4, -567.8, 484, -564.2, 477.6, -549.9, 451, -545.4, 442.5, -550.4, 439.6], h: 5.8, look: { roof: '#c9c8bd', roofAt: 1.58, wall: '#e8dfca', core: [-545.2, 431.7, -535.2, 438.4, -540.4, 446.2, -550.4, 439.6], parts: [
@@ -213,7 +217,7 @@ export function fixBuildings(buildings: MapBuilding[], fixes: readonly BuildingF
   const middles = buildings.map(({ p }) => middleOf(p));
   const near = ([x, z]: readonly [number, number], reach: number) => middles.findIndex(([mx, mz]) => Math.abs(mx - x) <= reach && Math.abs(mz - z) <= reach);
   const gone = new Set<number>(), added: MapBuilding[] = [];
-  for (const { was, gone: takenDown, p, k, h, look } of fixes) {
+  for (const { was, gone: takenDown, p, k, h, n, look } of fixes) {
     if (!was) {
       // Someone has mapped it since: theirs will do.
       if (p && near(middleOf(p), 4) < 0) added.push({ p: closed(p), k: k ?? 'yes', h: h ?? 4, ...(look && { look }) });
@@ -222,7 +226,7 @@ export function fixBuildings(buildings: MapBuilding[], fixes: readonly BuildingF
     const index = near(was, REACH);
     if (index < 0) continue;
     if (takenDown) gone.add(index);
-    else Object.assign(buildings[index], { ...(p && { p: closed(p) }), ...(k && { k }), ...(h && { h }), ...(look && { look }) });
+    else Object.assign(buildings[index], { ...(p && { p: closed(p) }), ...(k && { k }), ...(h && { h }), ...(n && { n }), ...(look && { look }) });
   }
   const kept = buildings.filter((_, i) => !gone.has(i));
   buildings.splice(0, buildings.length, ...kept, ...added);
