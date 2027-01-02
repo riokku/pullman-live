@@ -5,6 +5,7 @@ import type { MapData, TransitRoute } from './data';
 import { iconNodes, setIconText } from './icons';
 import { placeCategory, prettyKind } from './palette';
 import type { Picked } from './picking';
+import type { TappedBuilding } from './tappedBuilding';
 import { googleMapsLink, type PlacePins } from './places';
 import type { Terrain } from './terrain';
 import type { BusLayer, FeedStatus } from './transit/buses';
@@ -84,7 +85,7 @@ export class Hud {
   private readonly places: PlacePins;
   private readonly buildings: BuildingLayer;
 
-  constructor(map: MapData, buses: BusLayer, places: PlacePins, buildings: BuildingLayer, terrain: Terrain, scene: THREE.Scene) {
+  constructor(map: MapData, buses: BusLayer, places: PlacePins, buildings: BuildingLayer, private readonly tapped: TappedBuilding, terrain: Terrain, scene: THREE.Scene) {
     void terrain;
     this.map = map;
     this.buses = buses;
@@ -629,7 +630,9 @@ export class Hud {
     );
   }
 
-  open(picked: Picked): void {
+  open(what: Picked): void {
+    // A shared link to a shop's building opens the shop, as tapping it does.
+    const picked: Picked = what.kind === 'building' ? this.tapped.opens(what.index, ...centreOf(this.map.buildings[what.index].p)) ?? what : what;
     this.leavePanel();
     this.buses.tagArrivals([]);
     clearInterval(this.refreshTimer);
@@ -782,11 +785,36 @@ export class Hud {
       heading(building.n ?? 'Building'),
       kindLine(BUILDING_KINDS[building.k] ?? 'Building', null),
       ...this.walkFromYouTo(...centreOf(building.p)),
+      ...this.shopsInside(index),
       ...(building.n ? this.nearbyStopsSection(...centreOf(building.p)) : []),
       ...(building.n ? [this.directionsButton(building.n, ...centreOf(building.p))] : []),
       linkButton('See it on Google Maps', googleMapsLink(building.n ?? '')),
       ...(building.n ? [this.shareButton(building.n)] : []),
     );
+  }
+
+  /** The shops inside a building, each a button that opens its card, with whether it's open now. */
+  private shopsInside(index: number): HTMLElement[] {
+    const shops = this.tapped.inside(index);
+    if (!shops.length) return [];
+    const title = document.createElement('h3'), list = document.createElement('ul');
+    title.className = 'close-stops-title';
+    title.textContent = 'Inside';
+    list.className = 'close-stops';
+    for (const shop of shops) {
+      const li = document.createElement('li'), b = document.createElement('button');
+      const name = document.createElement('strong'), kind = document.createElement('small'), now = document.createElement('span');
+      b.type = 'button';
+      name.textContent = this.map.places[shop].n;
+      kind.textContent = prettyKind(this.map.places[shop].k);
+      now.className = 'close-next';
+      now.textContent = this.statusOf('place', shop)?.text ?? '';
+      b.append(name, kind, now);
+      b.addEventListener('click', () => this.open({ kind: 'place', index: shop }));
+      li.append(b);
+      list.append(li);
+    }
+    return [title, list];
   }
 
   private showStop(index: number): void {

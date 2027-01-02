@@ -9,6 +9,7 @@ import { GroundPainter } from './ground';
 import { type Driveway, drivewayMesh, drivewayStretches, fromSurvey } from './driveways';
 import { bushesOffPaving, plantsOffDriveways, REAL_YARDS, realDriveways, wallOrDoorAt, withRealPools, yardGroundMesh, yardPlantMeshes } from './realYards';
 import { buildPlaygrounds, playgroundPieces, playgroundTest } from './playgrounds';
+import { TappedBuilding } from './tappedBuilding';
 import { buildSwimmingPools, poolTest, poolsOf, setPoolSeason } from './swimmingPools';
 import { buildFountains, fountainCircles, fountainsOf, setFountainSeason } from './fountains';
 import { frontWalkMeshes, walkStretches } from './frontWalks';
@@ -915,12 +916,13 @@ async function start(): Promise<void> {
   controls.zoomToCursor = true;
   controls.update();
 
-  const hud = new Hud(map, buses, places, buildings, terrain, scene);
+  const tapped = new TappedBuilding(map.buildings, map.places);
+  const hud = new Hud(map, buses, places, buildings, tapped, terrain, scene);
   buses.onStatus = (status) => hud.showStatus(status);
   hud.showRoutes();
   // Routes start and stop through the day: keep the dimmed chips right.
   window.setInterval(() => hud.markRunningRoutes(), 60_000);
-  new Picker(renderer.domElement, camera, { places, buses, buildings, map }, hud);
+  new Picker(renderer.domElement, camera, { places, buses, buildings, tapped }, hud);
   buses.start();
   // The storybook bus stop signs, and shelters at the busiest stops.
   buses.useStopModels(buildStopShapes());
