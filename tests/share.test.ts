@@ -32,14 +32,13 @@ describe('ShareLinks', () => {
     expect(links.titleFor({ kind: 'route', id: '3135' })).toBe('Blue route');
     // A route already called "… Route" isn't doubled up.
     expect(links.titleFor({ kind: 'route', id: '5328' })).toBe('Campus Route');
-    const trip = transit.trips.findIndex((t) => t.id === 'APTA-T1');
+    const trip = 0;
     expect(links.titleFor({ kind: 'bus', trip })).toBe(`${transit.routes.find((r) => r.id === transit.trips[trip].route)!.name} bus`);
     expect(links.titleFor({ kind: 'tour' })).toBe('Tour');
   });
 
   it('links to a bus by the trip it is running', () => {
-    const trip = transit.trips.findIndex((t) => t.id === 'APTA-T1');
-    expect(links.hashFor({ kind: 'bus', trip })).toBe('#bus=APTA-T1');
+    expect(links.hashFor({ kind: 'bus', trip: 0 })).toBe(`#bus=${encodeURIComponent(transit.trips[0].id)}`);
     transit.trips.forEach((_, trip) => expect(links.parse(links.hashFor({ kind: 'bus', trip }))).toEqual({ kind: 'bus', trip }));
     expect(links.parse('#bus=no-such-trip')).toBeNull();
   });
