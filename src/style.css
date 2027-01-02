@@ -751,7 +751,27 @@ body:has(.card:not([hidden])) .time-control { display: none; }
 .scrapbook h3 { font: 700 17px/1.2 var(--title-font); margin-bottom: 4px; }
 .scrapbook-ends { display: flex; flex-wrap: wrap; gap: 8px; }
 :is(.scrapbook, .lentil-card) .drive-mode { font-size: 15px; min-height: 38px; padding-inline: 12px; }
-@media (prefers-reduced-motion: reduce) { .lentil-card { animation: none; } }
+/* The stickers in the scrapbook (see `stickers.ts`): rounds of coloured paper with a white edge, each stuck on a little crooked. */
+.sticker {
+  flex: none; display: grid; place-items: center; width: 62px; aspect-ratio: 1; border-radius: 50%; font-size: 27px; rotate: -7deg;
+  border: 4px solid #fffaf0; box-shadow: 0 2px 5px rgb(60 30 10 / 0.45);
+  background: radial-gradient(circle at 32% 26%, rgb(255 255 255 / 0.55), transparent 46%), var(--paper);
+}
+.sticker .icon { margin: 0; vertical-align: 0; }
+.sticker.is-gold { border-color: #e7ae2c; box-shadow: 0 0 0 2px #8f5b12, 0 3px 7px rgb(60 30 10 / 0.5); }
+.sticker.is-empty { border: 3px dashed var(--edge); box-shadow: none; background: none; }
+.sticker.is-empty .icon { filter: grayscale(1); opacity: 0.45; }
+.scrapbook li.scrapbook-sticker { display: flex; align-items: center; gap: 13px; }
+.scrapbook li:nth-child(3n) .sticker { rotate: 6deg; }
+.scrapbook li:nth-child(4n) .sticker { rotate: -2deg; }
+.scrapbook .scrapbook-best { font-weight: 700; color: var(--ink); }
+.scrapbook-chapters { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 640px) { .scrapbook-chapters { gap: 6px; } .scrapbook .scrapbook-chapters .drive-mode { font-size: 14px; padding-inline: 7px; } }
+.scrapbook-chapters .drive-mode:not([aria-pressed='true']) { opacity: 0.72; }
+.lentil-card.is-sticker { grid-template-columns: auto 1fr; column-gap: 14px; width: auto; max-width: min(340px, calc(100vw - 136px)); padding-bottom: 20px; }
+.lentil-card.is-sticker .sticker { grid-row: 1 / 4; align-self: center; width: 74px; font-size: 32px; animation: sticker-on 0.45s ease-out; }
+@keyframes sticker-on { from { scale: 2; rotate: 24deg; opacity: 0; } 70% { scale: 0.92; } }
+@media (prefers-reduced-motion: reduce) { .lentil-card, .lentil-card.is-sticker .sticker { animation: none; } }
 /* On a phone the story sits over the pedals. */
 @media (pointer: coarse) { .lentil-card { left: 16px; bottom: calc(126px + env(safe-area-inset-bottom)); width: min(390px, calc(100vw - 136px)); padding: 9px 12px 10px; } .lentil-card p { font-size: 14px; line-height: 1.3; } }
 /* The speed dial in the bottom corner (see `speedDial.ts`). */
@@ -859,10 +879,13 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
 .fight-heroes[hidden] { display: none; }
 .fight-heroes strong { font: 800 clamp(34px, 6vw, 58px)/1 var(--title-font); -webkit-text-stroke: 9px #6b2c10; paint-order: stroke fill; color: #ffd35e; text-shadow: 0 3px 14px rgb(30 10 2 / 0.75); }
 .fight-heroes header { display: grid; gap: 14px; justify-items: center; width: 100%; text-align: center; }
-.fight-heroes .fight-places { gap: 10px; flex-wrap: wrap; max-width: 880px; }
-.fight-heroes .fight-places button { width: clamp(150px, calc((100vw - 60px) / 4), 210px); min-width: 0; padding: 7px 6px 8px; border-width: 3px; border-radius: 13px; box-shadow: 0 3px 0 #35150a, 0 6px 11px rgb(4 10 18 / 0.4); }
+.fight-heroes .fight-places { gap: 10px; flex-wrap: wrap; max-width: 1100px; }
+.fight-heroes .fight-places button { width: clamp(150px, calc((100vw - 80px) / 5), 210px); min-width: 0; padding: 7px 6px 8px; border-width: 3px; border-radius: 13px; box-shadow: 0 3px 0 #35150a, 0 6px 11px rgb(4 10 18 / 0.4); }
 .fight-heroes .fight-places b { font-size: clamp(15px, 2.4vw, 19px); }
 .fight-heroes .fight-places span { font-size: 13px; line-height: 1.15; }
+.fight-heroes .fight-places button { position: relative; }
+.fight-heroes .fight-places .sticker { position: absolute; right: -9px; top: -13px; width: 38px; font-size: 17px; border-width: 3px; }
+@media (max-width: 640px) { .fight-heroes .fight-places .sticker { right: -12px; top: -14px; width: 32px; font-size: 14px; } }
 .fight-heroes .fight-places .is-here { border-color: #ffb02e; outline: 3px solid #6b2c10; background: linear-gradient(#fff8dd, #ffd98a); }
 .fight-heroes div { display: flex; justify-content: center; gap: 18px; width: 100%; }
 .fight-heroes button {
@@ -874,6 +897,10 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
 .fight-heroes span { font-size: 16px; font-weight: 700; }
 .fight-heroes small { font-size: 14px; font-weight: 600; }
 .fight-banner div { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.fight-sticker { display: flex; align-items: center; justify-self: center; gap: 12px; margin: 4px 0 0; padding: 8px 18px 8px 10px; border: 4px solid #5a250c; border-radius: 16px; color: #4a1f0b; text-align: left; background: linear-gradient(#ffeec6, #f6d596); box-shadow: 0 5px 0 #35150a; animation: sticker-on 0.45s 0.35s ease-out backwards; }
+.fight-banner .fight-sticker span:not(.sticker) { display: grid; font-size: 15px; line-height: 1.25; -webkit-text-stroke: 0; color: #4a1f0b; text-shadow: none; }
+.fight-banner .fight-sticker b { font: 800 18px/1.2 var(--title-font); }
+.fight-banner .fight-sticker .sticker { -webkit-text-stroke: 0; font-size: 27px; }
 .fight-pad, .fight-pad[hidden] { display: none; }
 @media (pointer: coarse) {
   .fight-moves { display: none; }
@@ -917,7 +944,7 @@ body.fighting > :not(canvas, .fight-board, .fight-moves, .fight-had, .fight-trea
   .fight-words b { font-size: 24px; }
   .fight-words .big { font-size: 34px; }
 }
-@media (prefers-reduced-motion: reduce) { .fight-heroes button { transition: none; } .fight-moves .is-ready, .fight-treats div, .fight-had div { animation: none; } .fight-words b { animation-name: fight-word-still; } .fight-banner.is-new strong, .fight-boss, .fight-board.is-hurt .fight-hearts { animation: none; } @keyframes fight-word-still { 90% { opacity: 1; } 100% { opacity: 0; } } }
+@media (prefers-reduced-motion: reduce) { .fight-heroes button { transition: none; } .fight-sticker { animation: none; } .fight-moves .is-ready, .fight-treats div, .fight-had div { animation: none; } .fight-words b { animation-name: fight-word-still; } .fight-banner.is-new strong, .fight-boss, .fight-board.is-hurt .fight-hearts { animation: none; } @keyframes fight-word-still { 90% { opacity: 1; } 100% { opacity: 0; } } }
 /* What passengers and people out walking say, in a bubble over them (see `speechBubble.ts`). */
 /* Close calls, slides and jumps in a row, counted over the road ahead. */
 .daring-sign {
@@ -981,6 +1008,8 @@ body:has(.drive-panel.is-open) .daring-sign { visibility: hidden; }
   .drive-ends .drive-mute { font-size: 19px; padding-inline: 0; }
 }
 @media (pointer: coarse) {
+  /* The horn, above the steering, out of the way of both thumbs until you want it. */
+  .drive-pad .drive-honk { position: absolute; left: 0; bottom: calc(100% + 12px); width: 84px; height: 52px; font-size: 18px; }
   .drive-pad button:active { translate: 0 2px; filter: brightness(1.15); }
 }
 /* A phone held sideways: steering under one thumb and the pedals under the other, with the car in view between them, and the daring sign beside the road. */

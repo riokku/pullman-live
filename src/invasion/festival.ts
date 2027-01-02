@@ -10,10 +10,11 @@ import type { Arena } from './fight';
  * pictures and straw on the road, and bunting and little lights along both kerbs.
  * On Monroe Street it's derby day instead: a chalked track from START to FINISH, down the hill.
  * On the lawn at Bryan Hall it's the student clubs' fair: bunting in crimson and gray, and the grass left be.
+ * At Reaney Park the lentils' colours go round the lawn, and the grass is left be there too.
  */
-export type Occasion = 'lentils' | 'derby' | 'fair';
+export type Occasion = 'lentils' | 'derby' | 'fair' | 'park';
 /** How much of the road is chalked, and how far out the poles stand (metres each side). */
-const ROAD: Record<Occasion, number> = { lentils: 5.7, derby: 3.4, fair: 0 }, POLES: Record<Occasion, number> = { lentils: 6.75, derby: 5.9, fair: 8.9 };
+const ROAD: Record<Occasion, number> = { lentils: 5.7, derby: 3.4, fair: 0, park: 0 }, POLES: Record<Occasion, number> = { lentils: 6.75, derby: 5.9, fair: 8.9, park: 8.9 };
 const ROAD_HALF = ROAD.lentils;
 const POLE_HEIGHT = 3.5, POLE_EVERY = 13;
 const FLAGS = ['#e2433a', '#ffc23a', '#2f9aa0', '#fff3dc', '#7fb23f'];

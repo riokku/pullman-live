@@ -53,13 +53,13 @@ NEW = LETTER >= 'L'
 ANNEX = {'A': (-1, 13.0, 20.3, 4.0, 3.65), 'H': (-1, 13.0, 20.5, 4.1, 3.65), 'I': (1, 13.0, 20.5, 4.4, 3.65),
          'M': (-1, 9.6, 13.0, 4.2, 3.0), 'Q': (1, 13.0, 16.0, 4.2, 3.0)}.get(LETTER)
 if NEW:
-    PAINT = dict(lap=(178, 178, 176), shake=(182, 160, 134), base=(178, 66, 54), trim=(160, 62, 48), door=(184, 58, 46), roof=(94, 98, 106))
+    PAINT = dict(lap=(178, 178, 176), shake=(182, 160, 134), base=(178, 66, 54), trim=(160, 62, 48), door=(184, 58, 46), roof=(92, 100, 112))
 else:
-    PAINT = dict(lap=(146, 156, 122), shake=(242, 229, 198), base=(240, 234, 218), trim=(116, 54, 50), door=(104, 48, 46), roof=(112, 110, 108))
+    PAINT = dict(lap=(146, 156, 122), shake=(242, 229, 198), base=(240, 234, 218), trim=(116, 54, 50), door=(104, 48, 46), roof=(110, 117, 126))
 MATS = {
     'lap': ('siding', rgb(*PAINT['lap'])),
     'inside': ('siding', rgb(*(c * 0.86 for c in PAINT['lap']))),
-    'shake': ('shingle', rgb(*PAINT['shake'])),
+    'shake': ('siding', rgb(*PAINT['shake'])),
     'base': ('trim', rgb(*PAINT['base'])),
     'joint': ('trim', rgb(*(c * 0.8 for c in PAINT['base']))),
     'deck_edge': ('trim', rgb(*PAINT['trim'])),

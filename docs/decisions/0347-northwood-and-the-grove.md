@@ -20,5 +20,5 @@
 
 **Consequences.**
 
-- The map draws shingles itself, measured down from each roof's ridge (`src/roofTiles.ts`). `apartment_kit.py` now gives it that. The models of decision 0342 were built before this, so their roofs are still a plain colour until they are rebuilt.
+- The map draws shingles itself, measured down from each roof's ridge (`src/roofTiles.ts`). `apartment_kit.py` now gives it that. The models of decision 0342 were built before this, and were built again for it with decision 0363.
 - Timberline on the Green, next door to The Grove, is a complex of its own and comes later.

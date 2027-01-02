@@ -6,6 +6,7 @@ import type { CarKind } from './cars';
 import { seededRandom } from '../random';
 import { LoadStack, type Pull, type Standing } from './loadStack';
 import { MARKS, SchoolBell } from './schoolBell';
+import { CHEERS, Spirit } from './spirit';
 import { Plough, STRETCHES } from './plough';
 import { Queue, SMILES, type OnTheWay } from './queue';
 
@@ -15,7 +16,7 @@ import { Queue, SMILES, type OnTheWay } from './queue';
  * rules; drive mode draws them. The places are real; the jobs and the people are made up.
  */
 
-export type Scene = 'snow' | 'market';
+export type Scene = 'snow' | 'market' | 'game';
 
 export interface Errand {
   id: string;
@@ -34,7 +35,7 @@ export interface Errand {
   /** What you look after on the way, and how many you set off with. All of them are worth `LOAD_POINTS`, shared out equally. */
   care: () => Care;
   full: number;
-  /** What the town's like for this one, whatever the real day: a snowy morning, or the farmers' market on. */
+  /** What the town's like for this one, whatever the real day: a snowy morning, the farmers' market on, or a home game. */
   scene?: Scene;
   /** Steep streets tip the load too. */
   hilly?: boolean;
@@ -54,7 +55,7 @@ export interface Errand {
   thanks: (left: number) => string;
 }
 
-/** Something to look after on the way: a load that sways, or the tempers of the drivers behind you. */
+/** Something to look after on the way: a load that sways, the tempers of the drivers behind you, or your passengers' spirits. */
 export interface Care {
   /** How many are left. */
   left: number;
@@ -173,6 +174,28 @@ export const ERRANDS: readonly Errand[] = [
       'Nearly perfect! But who\'s making an omelet on the road?',
       'Not one egg cracked! Pick any stall, it\'s on us.',
     ][left],
+  },
+  {
+    id: 'game', emoji: '🏈', name: 'Game day', car: 'taxi', scene: 'game',
+    from: { name: 'downtown', x: -156.7, z: 5.2 },
+    to: { name: 'Martin Stadium', x: 1375.5, z: -29.9 },
+    crowd: { x: 1365.5, z: -31.5 },
+    par: 170,
+    brief: 'Get a taxi full of fans up to the stadium, and keep them cheering! They love speed, corners and the horn. They don\'t love bumping into things.',
+    full: CHEERS,
+    care: () => new Spirit(),
+    counts: '🎉',
+    face: '🎉',
+    careful: 'They\'ve gone quiet! Honk, or take a corner with some style!',
+    things: (n) => `${n} ${n === 1 ? 'cheer' : 'cheers'}`,
+    result: (n) => `${n} ${n === 1 ? 'cheer' : 'cheers'} left`,
+    lost: (left) => (left ? `That cost a cheer! ${left} left` : 'Silence in the back. That was the last cheer'),
+    thanks: (left) => {
+      if (left === CHEERS) return 'GO COUGS! Can you drive us to every game?';
+      if (left >= 7) return 'What a ride! Save some voice for the second half!';
+      if (left >= 4) return 'We made it! Somebody wake up my uncle.';
+      return left ? 'Well, that was a quiet one. Are we at the library?' : 'Is it over already? It felt like four quarters.';
+    },
   },
   {
     id: 'class', emoji: '📚', name: 'Late for class', car: 'taxi',

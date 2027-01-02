@@ -33,6 +33,8 @@ import { producePile } from './produce';
 import { LoadStack } from './loadStack';
 import { Queue, type WaitingCar } from './queue';
 import { SchoolBell } from './schoolBell';
+import { Spirit } from './spirit';
+import { CarFlags } from './carFlags';
 import { QueueCars } from './queueCars';
 import { BestErrand, ERRANDS, ErrandRun, stars, wayThere, type Errand, type ErrandEvent, type Scene } from './errands';
 import { GLINTS_WITHIN, LENTILS, Scrapbook, type GoldenLentil } from './goldenLentils';
@@ -42,6 +44,8 @@ import { DaringSign } from './daringSign';
 import { JumpBook, pushOffRamp, rampAt, type JumpRamp } from './jumpRamps';
 import { JumpRampPicture } from './jumpRampPicture';
 import { ScrapbookPages } from './scrapbookPages';
+import type { SandwichBoards } from '../sandwichBoards';
+import { StickerAlbum, STICKERS } from './stickers';
 import { besideCar, BODY, keepOut, REACHES_CAR, STOPPED, walk, type Walker } from './onFoot';
 import type { Strollers } from './strollers';
 import { lastHero, rememberHero, type HeroKind } from '../invasion/heroes';
@@ -243,6 +247,8 @@ const OVERHEAR_SPEED = 8;
 const SNOW_LUMPS = 14;
 /** ...and the car keeps this share of its speed. */
 const KEPT_AFTER_SNOWMAN = 0.93;
+/** ...and this share after knocking over a shop's sandwich board. */
+const KEPT_AFTER_BOARD = 0.96;
 const SNOW = '#f4f7fb';
 /** What the hint line says once you drive with a controller. */
 /** The games to play: taking fares against the clock, errands, free drive, a timed run round a loop, or driving a bus on its route. */
@@ -310,6 +316,8 @@ export class DriveMode {
   festive?: () => FestiveThings | null;
   /** Fall's heaps of leaves along the streets, to drive through. */
   leafHeaps: LeafHeaps | null = null;
+  /** The chalk boards outside downtown's shops, to knock over. */
+  sandwichBoards: Pick<SandwichBoards, 'at' | 'knock'> | null = null;
   /** The school buses on their rounds: what one says of how you drove by it, if anything (see `schoolRoutes.ts`). */
   schoolBuses: { says(car: { x: number; z: number; heading: number; speed: number }): string | null } | null = null;
   /** The lawn sprinklers, which rinse a dirty car a little (see `sprinklers.ts`). */
@@ -497,7 +505,7 @@ export class DriveMode {
   /** How dirty the car is, how that looks, the car wash, and how dirty it was when it went in. */
   readonly grime = new Grime();
   private readonly grimePaint = new GrimePaint();
-  carWash: CarWash | null = null;
+  carWashes: readonly CarWash[] = [];
   private dirtyGoingIn = 0;
   private busSign: THREE.Object3D | null = null;
   /** The bus trip under way, if that's the game, with the best score so far and the marks on the road. */
@@ -517,6 +525,8 @@ export class DriveMode {
   /** The driver behind the tractor who's grumbling, and what they said. */
   private grumbler: { car: WaitingCar; line: string } | null = null;
   private errandMarks: BusStopMarks | null = null;
+  /** The flags on a taxi full of fans. */
+  private flags: CarFlags | null = null;
   /** The snow day's blade and cleared street, made the first time it's played. */
   private plough: PloughPicture | null = null;
   private scened: Scene | null = null;
@@ -529,7 +539,6 @@ export class DriveMode {
   private errandResult = '';
   /** The golden lentils hidden around town, which ones you've found, and the book their stories go in. */
   private readonly scrapbook = new Scrapbook();
-  private readonly pages = new ScrapbookPages(this.scrapbook);
   private readonly glints = new LentilGlints((x, z) => this.standingAt(x, z));
   /** Close calls, slides and jumps in a row, and the sign that counts them. */
   private daring = new Daring();
@@ -537,6 +546,8 @@ export class DriveMode {
   /** Free drive's hay-bale jumps (built on your first drive), your best off each, and the one you're flying off. */
   private ramps: JumpRampPicture | null = null;
   private readonly jumps = new JumpBook();
+  private readonly album = new StickerAlbum(this.scrapbook, this.jumps, () => this.busRoute);
+  private readonly pages = new ScrapbookPages(this.scrapbook, this.album);
   private flyingOff: JumpRamp | null = null;
   private onRamp: JumpRamp | null = null;
   private readonly bookButton: HTMLButtonElement;
@@ -609,7 +620,7 @@ export class DriveMode {
         <button type="button" data-hero="cook" title="Quick on their feet"><span aria-hidden="true">🧑‍🍳</span>The Cook</button>
         <button type="button" data-hero="farmer" title="Slow, strong and sturdy"><span aria-hidden="true">🧑‍🌾</span>The Farmer</button></div>
       <div class="drive-modes">${'<button type="button" class="drive-mode"></button>'.repeat(GAMES.length - 1)}</div>
-      <div class="drive-ends"><button type="button" class="drive-stop">Stop driving</button><button type="button" class="drive-mode drive-book" title="The golden lentils you've found, and hints for the rest"></button><button type="button" class="drive-mute"></button></div>
+      <div class="drive-ends"><button type="button" class="drive-stop">Stop driving</button><button type="button" class="drive-mode drive-book" title="Your stickers and best scores, and the golden lentils you've found"></button><button type="button" class="drive-mute"></button></div>
       <div class="drive-hint">W A S D or arrow keys · <span></span> · <span>H to honk</span> · M for sound · Q for this menu · Esc to stop</div>
       </div>`;
     paintIcons(this.panel);
@@ -620,7 +631,10 @@ export class DriveMode {
     this.pad.setAttribute('aria-hidden', 'true');
     this.pad.innerHTML = `
       <button type="button" data-key="left">◀</button><button type="button" data-key="right">▶</button>
-      <button type="button" data-key="brake">Brake</button><button type="button" data-key="gas">Go</button>`;
+      <button type="button" data-key="brake">Brake</button><button type="button" data-key="gas">Go</button>
+      <button type="button" class="drive-honk">Honk</button>`;
+    const honk = this.pad.querySelector<HTMLButtonElement>('.drive-honk')!;
+    honk.addEventListener('pointerdown', (e) => { e.preventDefault(); this.sound.wake(); this.honkHorn(); });
     document.body.append(this.panel, this.pad, this.dial.el);
     this.speedo = this.panel.querySelector('.drive-speed span')!;
     this.job = this.panel.querySelector('.drive-job')!;
@@ -664,7 +678,7 @@ export class DriveMode {
     this.panel.addEventListener('pointerdown', () => this.sound.wake());
     this.markers = new PassengerMarkers(terrain, (x, z) => this.standingAt(x, z));
     this.panel.querySelector('.drive-stop')!.addEventListener('click', () => this.stop());
-    for (const pad of this.pad.querySelectorAll<HTMLButtonElement>('button')) {
+    for (const pad of this.pad.querySelectorAll<HTMLButtonElement>('[data-key]')) {
       const key = pad.dataset.key as keyof Held;
       // On foot, the brake is for jumping.
       const set = (down: boolean) => (e: PointerEvent) => { e.preventDefault(); this.held[key === 'brake' && this.walker ? 'handbrake' : key] = down; if (down) this.sound.wake(); };
@@ -708,6 +722,9 @@ export class DriveMode {
     this.showMenu(true);
     this.foldsAway = true;
     this.panel.hidden = this.pad.hidden = this.dial.el.hidden = false;
+    // (The bus route has come by now, so a trip driven another day counts too.)
+    this.album.fresh();
+    this.showBook();
     document.body.classList.add('driving');
     this.placeCar();
     // Start the camera right behind the car rather than swooping in from the map view.
@@ -887,6 +904,7 @@ export class DriveMode {
       this.plough.reset();
       this.scene.add(this.plough.group);
     }
+    if (run.care instanceof Spirit) this.scene.add((this.flags ??= new CarFlags()).group);
     this.putCarAt(run.start);
   }
 
@@ -895,6 +913,7 @@ export class DriveMode {
     for (const part of [this.load, this.queueCars, this.errandMarks]) if (part) this.scene.remove(part.group);
     this.load = this.queueCars = this.errandMarks = null;
     if (this.plough) this.scene.remove(this.plough.group);
+    if (this.flags) this.scene.remove(this.flags.group);
   }
 
   /** Makes the town the way an errand wants it, or puts the real day back. */
@@ -1202,6 +1221,7 @@ export class DriveMode {
   private showOnFoot(): void {
     const onFoot = !!this.walker;
     this.pad.querySelector('[data-key="brake"]')!.textContent = onFoot ? 'Jump' : 'Brake';
+    this.pad.querySelector('.drive-honk')!.textContent = onFoot ? 'Wave' : 'Honk';
     this.heroButtons.hidden = !onFoot;
     for (const button of this.heroButtons.querySelectorAll<HTMLButtonElement>('button')) button.setAttribute('aria-pressed', String(button.dataset.hero === this.walkingAs));
     this.dial.el.hidden = onFoot || !this.active;
@@ -1269,17 +1289,23 @@ export class DriveMode {
     }
     if (this.scrapbook.full) this.sound.newBest(); else this.sound.dropOff();
     this.rumble(0.4);
-    this.showBook();
     if (this.game === 'free') this.pages.tell(lentil);
     else {
       this.news = `🟡 A golden lentil! Its story is in your scrapbook (${this.scrapbook.found} of ${LENTILS.length})`;
       this.newsUntil = this.clock + 4;
     }
+    this.giveStickers();
+  }
+
+  /** Call when you've done something: a sticker for it, if it's earned one. */
+  private giveStickers(): void {
+    this.pages.award(this.album.fresh());
+    this.showBook();
   }
 
   /** How full the scrapbook is, on its button. */
   private showBook(): void {
-    setIconText(this.bookButton, `📚 Scrapbook ${this.scrapbook.found}/${LENTILS.length}`);
+    setIconText(this.bookButton, `📚 Scrapbook ${this.scrapbook.found + this.album.count}/${LENTILS.length + STICKERS.length}`);
   }
 
   /** A timed run: the countdown, each gate and the finish, the arrow to the next gate and what the panel says. */
@@ -1315,6 +1341,7 @@ export class DriveMode {
     if (event.kind === 'finish') {
       const before = this.bestLap?.time ?? null;
       const newBest = !!this.bestLap?.record(trial.splits);
+      this.giveStickers();
       const gap = before === null ? '' : ` (${gapWords(event.time - before)})`;
       const best = newBest ? ` · 🏆 New best!${gap}` : before === null ? '' : ` · Best: ${lapWords(before)}${gap}`;
       this.trialResult = `🏁 ${DOWNTOWN.name}: ${lapWords(event.time)}${best}`;
@@ -1390,6 +1417,7 @@ export class DriveMode {
       this.car = { ...this.car, speed: 0 };
       const before = this.bestRun?.best ?? null;
       const newBest = !!this.bestRun?.record(event.score);
+      this.giveStickers();
       const best = newBest ? ' · 🏆 New best!' : before === null ? '' : ` · Best: ${before}`;
       this.runResult = `🎉 End of the line! ${event.score} out of ${run.most} · ${lateWords(event.late)}${best}`;
       this.stopMarks?.show(null, 0);
@@ -1422,8 +1450,9 @@ export class DriveMode {
     if (event) this.errandEvent(run, event);
     if (run.care instanceof LoadStack) this.load?.update(dt, this.mesh, run.care, (x, z) => this.groundAt(x, z));
     if (run.care instanceof Queue) this.runQueue(dt, run.care);
+    if (run.care instanceof Spirit) this.flags?.update(dt, this.mesh, this.car.speed);
     if (run.care instanceof Plough) this.runPlough(dt, run.care, run.started && !run.finished);
-    if (run.care instanceof SchoolBell && run.started && !run.finished) this.passengerSays(run.care.remark());
+    if ((run.care instanceof SchoolBell || run.care instanceof Spirit) && run.started && !run.finished) this.passengerSays(run.care.remark());
     const lead = run.lead;
     this.markers.point(this.mesh.position, this.camera.position, lead ? { name: 'way', ...lead } : null, this.clock);
     setIconText(this.job, this.errandWords(run));
@@ -1506,6 +1535,7 @@ export class DriveMode {
     }
     const before = this.bestErrand?.best ?? null;
     const newBest = !!this.bestErrand?.record(event.score);
+    this.giveStickers();
     const best = newBest ? ' · 🏆 New best!' : before === null ? '' : ` · Best: ${before}`;
     this.errandResult = `${stars(event.score, run.most)} ${run.errand.result?.(event.left) ?? `${run.errand.things(event.left)} delivered`}${event.quick ? ` · +${event.quick} for being quick` : ''} · ${event.score} points${best}`;
     const { x, z } = run.errand.crowd;
@@ -1576,6 +1606,7 @@ export class DriveMode {
     const { delivered, earned } = this.round;
     const before = this.bestScore.best;
     const newBest = this.bestScore.record({ earned, delivered });
+    this.giveStickers();
     this.shift = null;
     this.chatter.leave();
     this.markers.show([], null);
@@ -1745,7 +1776,7 @@ export class DriveMode {
   private bumpIntoThings(car: CarState): CarState {
     // Flying high enough, the car sails over low things.
     const low = !this.air.flying || this.air.y - this.groundAt(car.x, car.z) < CLEARS;
-    if (low) car = this.smashSnowmen(this.smashThrough(car));
+    if (low) car = this.knockBoards(this.smashSnowmen(this.smashThrough(car)));
     if (low) this.scatterLeaves(car);
     const bigTree = this.festive?.()?.tree ?? null;
     let hitBigTree = false;
@@ -1883,6 +1914,24 @@ export class DriveMode {
     return car;
   }
 
+  /** Sandwich boards go over with a clatter; the car hardly slows. */
+  private knockBoards(car: CarState): CarState {
+    if (!this.sandwichBoards || Math.abs(car.speed) < 1) return car;
+    const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
+    for (const along of this.bodyCircles()) {
+      for (const i of this.sandwichBoards.at(car.x + fx * along, car.z + fz * along, this.carInfo.bodyRadius)) {
+        this.sandwichBoards.knock(i, fx, fz, car.speed);
+        car = { ...car, speed: car.speed * KEPT_AFTER_BOARD };
+        this.shake = Math.max(this.shake, 0.15);
+        this.sound.smash('fence');
+        this.rumble(0.25, 80);
+        this.tally.smash();
+        this.react('smash');
+      }
+    }
+    return car;
+  }
+
   /** Heaps of leaves burst up round the car; it doesn't slow at all. */
   private scatterLeaves(car: CarState): void {
     if (!this.leafHeaps || Math.abs(car.speed) < 2) return;
@@ -1968,6 +2017,7 @@ export class DriveMode {
     const words = this.flyingOff && this.jumps.landed(this.flyingOff, airtime);
     this.flyingOff = null;
     if (!words) return false;
+    this.giveStickers();
     this.news = words;
     this.newsUntil = this.clock + 4;
     this.sound.dropOff();
@@ -2231,12 +2281,12 @@ export class DriveMode {
       if (this.grime.wash(dt * RINSE) && this.dirtyGoingIn >= WORTH_WASHING) this.tellNews('★ Rinsed clean by somebody’s sprinkler!');
     } else {
       this.dirtyGoingIn = 0;
-      if (!this.air.flying && this.grime.drive(dt, speed, onRoad, this.surface)) this.tellNews('🚗 Your car is filthy! There’s a car wash behind Sunset Mart on Bishop Boulevard');
+      if (!this.air.flying && this.grime.drive(dt, speed, onRoad, this.surface)) this.tellNews('🚗 Your car is filthy! RPM Express Wash and Sunset Mart, both off Bishop Boulevard, have a car wash');
     }
     const said = this.air.flying ? null : this.schoolBuses?.says(this.car);
     if (said) this.tellNews(said);
     this.grimePaint.show(this.grime);
-    this.carWash?.update(dt, this.car, washing ? (puff) => this.spray.add(puff) : null);
+    for (const wash of this.carWashes) wash.update(dt, this.car, washing ? (puff) => this.spray.add(puff) : null);
   }
 
   /** Something worth saying in free drive, at the top of the screen for a few seconds. */
@@ -2441,7 +2491,7 @@ export class DriveMode {
 
   /** Shows whoever's riding in the car (each new passenger a different walker), or nobody. */
   private carryPassenger(): void {
-    const errand = this.errand, late = errand?.care instanceof SchoolBell && !errand.finished;
+    const errand = this.errand, late = (errand?.care instanceof SchoolBell || errand?.care instanceof Spirit) && !errand.finished;
     const riding = this.shift?.riding ?? (late ? errand : null);
     if (riding && riding !== this.ridingNow) this.passengersCarried++;
     this.ridingNow = riding;
@@ -2455,6 +2505,7 @@ export class DriveMode {
   private honkHorn(): void {
     if (this.clock < this.hornAfter) return;
     this.hornAfter = this.clock + HORN_EVERY;
+    if (this.errand?.started && !this.errand.finished && this.errand.care instanceof Spirit) this.errand.care.honk();
     // On foot it's a wave, and they wave back.
     if (this.walker) { this.wavingUntil = this.clock + WAVES_FOR; this.shoutedAt = -Infinity; } else this.sound.honk(HORN_PITCH[this.carInfo.kind], 1, false);
     const people = this.reactive?.()?.peopleSpots;

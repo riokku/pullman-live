@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import type { BuildingLayer } from './buildings';
-import type { MapData } from './data';
 import type { Hud } from './hud';
 import type { PlacePins } from './places';
+import type { TappedBuilding } from './tappedBuilding';
 import type { BusLayer } from './transit/buses';
 
 export type Picked =
@@ -11,7 +11,7 @@ export type Picked =
   | { kind: 'bus'; object: THREE.Object3D }
   | { kind: 'building'; index: number };
 
-interface Layers { places: PlacePins; buses: BusLayer; buildings: BuildingLayer; map: MapData }
+interface Layers { places: PlacePins; buses: BusLayer; buildings: BuildingLayer; tapped: TappedBuilding }
 
 /** Turns mouse hovers and taps into "what's under the pointer". */
 export class Picker {
@@ -64,15 +64,14 @@ export class Picker {
     const rect = this.canvas.getBoundingClientRect();
     this.pointer.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(this.pointer, this.camera);
-    const { places, buses, buildings, map } = this.layers;
+    const { places, buses, buildings, tapped } = this.layers;
     const hits = this.raycaster.intersectObjects([places.mesh, buses.stopMesh, buses.stopDetails, ...buses.busObjects, buildings.mesh], true);
     for (const hit of hits) {
       if (hit.object === places.mesh && hit.instanceId !== undefined) return { kind: 'place', index: hit.instanceId };
       if ((hit.object === buses.stopMesh || hit.object === buses.stopDetails) && hit.instanceId !== undefined) return { kind: 'stop', index: hit.instanceId };
       if (hit.object === buildings.mesh && hit.face) {
         const index = buildings.triangleOwner[Math.floor(hit.face.a / 3)];
-        // Only buildings with a name have something to show.
-        return map.buildings[index]?.n ? { kind: 'building', index } : null;
+        return tapped.opens(index, hit.point.x, hit.point.z);
       }
       // The whole bus, not the part that was hit, so its card can keep its times current.
       const bus = buses.busObjectOf(hit.object);

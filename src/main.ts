@@ -9,6 +9,7 @@ import { GroundPainter } from './ground';
 import { type Driveway, drivewayMesh, drivewayStretches, fromSurvey } from './driveways';
 import { bushesOffPaving, plantsOffDriveways, REAL_YARDS, realDriveways, wallOrDoorAt, withRealPools, yardGroundMesh, yardPlantMeshes } from './realYards';
 import { buildPlaygrounds, playgroundPieces, playgroundTest } from './playgrounds';
+import { TappedBuilding } from './tappedBuilding';
 import { buildSwimmingPools, poolTest, poolsOf, setPoolSeason } from './swimmingPools';
 import { buildFountains, fountainCircles, fountainsOf, setFountainSeason } from './fountains';
 import { frontWalkMeshes, walkStretches } from './frontWalks';
@@ -52,6 +53,7 @@ import { buildHighStreetPlaza } from './highStreetPlaza';
 import { benchPlaces, buildBenches } from './benches';
 import { buildBikeRacks, hoopPlaces, mappedHoops } from './bikeRacks';
 import { binPlaces, buildLitterBins } from './litterBins';
+import { boardSpots, SandwichBoards, cafeTableSpots } from './sandwichBoards';
 import { treeKind, treeSetting } from './treeKinds';
 import { loadTreeModels } from './treeModels';
 import { stopsBehindCurbs } from './transit/stopCurbs';
@@ -155,7 +157,7 @@ import { buildBedGrass, plantLotBeds } from './lotBeds';
 import { buildParks, clearOfParks, fixParks, levelPonds, parkCircles, parkFloodlights, PARKS, realPieces, trunkClearOfParks } from './parks';
 import { busRouteFrom, onBusRoute } from './drive/busRun';
 import { CarWash } from './drive/carWash';
-import { bushesOffCarWash, washWalls } from './drive/grime';
+import { bushesOffCarWash, RPM_WASH, washLotPosts, washTunnel, washWalls } from './drive/grime';
 import { DriveMode } from './drive/driveMode';
 import { surfaceFor } from './drive/roadSurface';
 import { BusAlertWatcher } from './busAlertWatcher';
@@ -327,6 +329,11 @@ async function start(): Promise<void> {
   const litterBins = buildLitterBins(binSpots, groundAt);
   litterBins.castShadow = litterBins.receiveShadow = QUALITY.sunShadows;
   scene.add(litterBins);
+  // Chalk boards outside the shops while they're open, and café tables in the warm months.
+  const onSidewalk = [...streetTrees, ...lampSpots, ...benchSpots, ...hoopSpots, ...binSpots], downtownWalks = sidewalkStretches(map.roads, map.buildings);
+  const shopBoards = boardSpots(downtownWalks, map.places, onSidewalk);
+  const sandwichBoards = new SandwichBoards(shopBoards, cafeTableSpots(downtownWalks, map.places, [...onSidewalk, ...shopBoards]), groundAt, QUALITY.sunShadows);
+  scene.add(sandwichBoards.group);
   // Everything laid over the ground, so no grass grows through it.
   const paved = new PavedGround(terrain);
   // What covers the whole town is drawn only where it's in view.
@@ -421,6 +428,7 @@ async function start(): Promise<void> {
   // (What people wear in the cold downloads along with everything else, if it's cold now; see where it's used.)
   wrapUp(wrapUpFor(seasons.season, seasons.snow)).catch(() => {});
   seasons.watch(lamps.setSeason);
+  seasons.watch((season, snow) => sandwichBoards.setSeason(season, snow));
   // The countryside past the edge of the map painted as wheat fields, like the mapped ones (built after the first view).
   paintWheat(countryside.material as THREE.MeshLambertMaterial, 'countryside');
   seasons.watch(setWheatSeason);
@@ -790,6 +798,7 @@ async function start(): Promise<void> {
       graduation.peopleReady();
       moveIn.peopleReady();
       halloween.peopleReady();
+      sandwichBoards.peopleReady();
       drive.furniture?.add(market.solid, () => market.on);
       ambient = new AmbientLife(map, terrain, isTouchDevice);
       ambient.lightScale = lightScale.value;
@@ -907,12 +916,13 @@ async function start(): Promise<void> {
   controls.zoomToCursor = true;
   controls.update();
 
-  const hud = new Hud(map, buses, places, buildings, terrain, scene);
+  const tapped = new TappedBuilding(map.buildings, map.places);
+  const hud = new Hud(map, buses, places, buildings, tapped, terrain, scene);
   buses.onStatus = (status) => hud.showStatus(status);
   hud.showRoutes();
   // Routes start and stop through the day: keep the dimmed chips right.
   window.setInterval(() => hud.markRunningRoutes(), 60_000);
-  new Picker(renderer.domElement, camera, { places, buses, buildings, map }, hud);
+  new Picker(renderer.domElement, camera, { places, buses, buildings, tapped }, hud);
   buses.start();
   // The storybook bus stop signs, and shelters at the busiest stops.
   buses.useStopModels(buildStopShapes());
@@ -1203,7 +1213,7 @@ async function start(): Promise<void> {
     const { left, right } = walksOn(road, map.roads);
     return Math.max(left, right);
   }, 0.29 + WALK_KERB);
-  const driveBuildings = new BuildingIndex(map.buildings, map.roads);
+  const driveBuildings = new BuildingIndex(map.buildings, map.roads, [washTunnel()]);
   // Where a flower bed can go: clear of the trees, bushes, buildings and swimming pools' decks.
   const roomForFlowers = clearOfCircles([
     ...[...fromSurvey(treeData.trees), ...streetTrees].map(({ x, z }) => ({ x, z, r: 0.6 })),
@@ -1219,27 +1229,31 @@ async function start(): Promise<void> {
   drive.streets = map.roads;
   // The bus you drive wears the same painting as the town's.
   drive.busPainting = cougarPainting;
-  // A snowy morning for the plough, just after sunrise, or the market on for a delivery there; and the real day back afterwards.
-  let marketForErrand = false;
+  // A snowy morning for the plough, just after sunrise, or the market or a home game on for a job going there; and the real day back afterwards.
+  let onForErrand: { on: boolean; toggle(): void } | null = null;
   drive.onScene = (scene) => {
-    if (marketForErrand && market.on) market.toggle();
-    marketForErrand = scene === 'market' && !market.on;
-    if (marketForErrand) { onlyThis(market); market.toggle(); }
+    if (onForErrand?.on) onForErrand.toggle();
+    const event = scene === 'market' ? market : scene === 'game' ? gameDay : null;
+    onForErrand = event && !event.on ? event : null;
+    if (onForErrand) { onlyThis(onForErrand); onForErrand.toggle(); }
     if (scene === 'snow') timeControl.stage({ time: snowyMorning(new Date()), season: 'winter', weather: 'clear', snow: true });
-    else timeControl.stage(scene === 'market' && !marketOn(new Date()) ? { time: marketAfternoon(new Date()), season: 'summer', weather: 'clear' } : null);
+    else timeControl.stage(scene === 'market' && !marketOn(new Date()) ? { time: marketAfternoon(new Date()), season: 'summer', weather: 'clear' }
+      : scene === 'game' && !homeGameOn(new Date()) ? { time: gameAfternoon(new Date()), season: 'fall', weather: 'clear' } : null);
   };
   drive.onNewPaint = (paint) => lampLight.shineOnPaint(paint);
   drive.furniture = new FurnitureIndex(furnitureCircles(lampSpots, benchSpots, hoopSpots));
-  // Sunset Mart's drive-through car wash, for a car that's been out in the fields.
-  drive.carWash = new CarWash(groundAt, QUALITY.sunShadows);
-  drive.furniture.add(washWalls());
-  scene.add(drive.carWash.group);
-  paved.lay(drive.carWash.floor);
+  // The drive-through car washes, Sunset Mart's and RPM's, for a car that's been out in the fields.
+  drive.carWashes = [new CarWash(groundAt, QUALITY.sunShadows), new CarWash(groundAt, QUALITY.sunShadows, RPM_WASH)];
+  drive.furniture.add([...washWalls(), ...washLotPosts()]);
+  for (const wash of drive.carWashes) { scene.add(wash.group); paved.lay(wash.floor); }
   // The street-light poles are solid too (and the playgrounds' equipment, added once it's placed).
   drive.furniture.add(poleCircles([...lightSpots, ...power.plainPoles.map((pole) => ({ x: pole.x, z: pole.z, pole }))]));
   drive.furniture.add(trafficLights.poles.map((p) => ({ x: p.x, z: p.z, r: 0.22 })));
   drive.furniture.add([...hydrants.map(({ x, z }) => ({ x, z, r: HYDRANT_RADIUS })), ...postBoxes.map(({ x, z }) => ({ x, z, r: POST_BOX_RADIUS }))]);
   drive.furniture.add(gates.circles);
+  // Not in a food fight, when they're out of sight.
+  drive.furniture.add(sandwichBoards.solid, () => sandwichBoards.tablesAreOut && sandwichBoards.group.visible);
+  drive.sandwichBoards = sandwichBoards;
   drive.furniture.add(fountainSpots);
   drive.furniture.add(campusCircles(campus));
   drive.furniture.add(dogParkAndBenchSpots);
@@ -1337,7 +1351,7 @@ async function start(): Promise<void> {
   let fight: FightMode | null = null;
   /** Whether all of the town is there: on a very poor connection you're let in before the last of it is. */
   let allHere = false;
-  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, market.group, fourth.group, lentilFest.group, halloween.group, graduation.group, moveIn.group, grass.mesh, ornaments.group, streetNames];
+  const hiddenForFight = () => [buses.group, sandwichBoards.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, market.group, fourth.group, lentilFest.group, halloween.group, graduation.group, moveIn.group, grass.mesh, ornaments.group, streetNames];
   const setFightScene = (on: boolean) => {
     if (wildlife) wildlife.away = on;
     for (const layer of hiddenForFight()) if (layer) layer.visible = !on;
@@ -1562,7 +1576,7 @@ async function start(): Promise<void> {
       drive.night = dayNight.night;
       drive.surface = roadNow();
       drive.update(dt);
-      drive.carWash?.look(camera.position);
+      for (const wash of drive.carWashes) wash.look(camera.position);
     } else if (fight?.active) {
       fight.update(dt);
       // Things that finish loading during a fight stay out of it too.
@@ -1599,7 +1613,8 @@ async function start(): Promise<void> {
     sunShadows?.update(dt, controls.target, camera, dayNight, drive.active || !!fight?.active);
     DETAIL_TIME.value += dt;
     const viewDistance = camera.position.distanceTo(controls.target);
-    const hour = pullmanNow(dayNight.time).seconds / 3600;
+    const { weekday, seconds } = pullmanNow(dayNight.time), hour = seconds / 3600;
+    if (!fight?.active) sandwichBoards.update(dt, weekday, Math.floor(seconds / 60), controls.target);
     if (sledding) {
       sledding.carToDodge = ambient?.player ?? null;
       sledding.update(dt, hour, camera.position);
@@ -1646,6 +1661,8 @@ async function start(): Promise<void> {
         landmarkRoofs = landmarks.roofs;
         holidays?.lightLandmarks(landmarks.roofs, buildings.mesh);
         gameDay.stadiumReady(buildings.mesh);
+        const { shopWindows } = await import('./shopWindows');
+        scene.add(shopWindows(map.buildings, terrain, isTouchDevice ? 1536 : 3072));
       }
       scene.add(blockMeshes(buildings.mesh, blocks));
     }),
