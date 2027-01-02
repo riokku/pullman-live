@@ -16,4 +16,4 @@ Chris wanted a reason to come back: best scores and things to collect. Every dri
 
 - The marks for a shift ($50 and $120), a lap (1:30 and 1:10) and a bus trip are first guesses, to be changed once people have played.
 - Clearing the browser's data, or playing on another device, starts an empty book.
-- The food fight has no stickers yet.
+- The food fight had no stickers at first. It does now: see decision 0376.

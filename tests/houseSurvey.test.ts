@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildBuildings, footprint } from '../src/buildings';
+import { fixBuildings } from '../src/buildingFixes';
 import type { MapBuilding, MapRoad } from '../src/data';
 import { garageCovers, garageDoorPlaces } from '../src/garageDoors';
 import { planRoof, type HouseSite, type Point } from '../src/houseKit';
@@ -40,8 +41,12 @@ describe('the house survey', () => {
   });
 
   it('finds one house for every fact written down', () => {
+    // (With the buildings the map lacks added, as the map does first.)
+    const corrected = structuredClone(map.buildings);
+    fixBuildings(corrected);
+    const known = corrected.map((b) => footprint(b.p)).filter((ring) => ring.length > 2 && houseSurvey(ring)).map(middle);
     for (const [x, z] of factSpots()) {
-      expect(measured.filter(({ ring }) => { const m = middle(ring); return Math.hypot(m[0] - x, m[1] - z) < 1; }), `${x}, ${z}`).toHaveLength(1);
+      expect(known.filter((m) => Math.hypot(m[0] - x, m[1] - z) < 1), `${x}, ${z}`).toHaveLength(1);
     }
   });
 

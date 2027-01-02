@@ -7,6 +7,7 @@
 //   --around makes it reach that far on every side, for sheds behind.
 //   --at x,z picks, when several buildings share the name ("Building B"), the one nearest that
 //   map point. Without it, a shared name lists each building's centre to choose from.
+//   --outline x,z,x,z,… uses these corners (map x and z) in place of the map's, for a building src/buildingFixes.ts moves.
 //
 // The centre is the average of the outline's corners (leaving out the repeated closing point),
 // the same rule used for Bryan Hall. Put it in src/landmarks.ts as x and z.
@@ -16,10 +17,11 @@ import { readFileSync } from 'node:fs';
 
 const args = process.argv.slice(2);
 const json = args.includes('--json');
-const name = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--grid' && args[i - 1] !== '--at' && args[i - 1] !== '--margin');
+const name = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--grid' && args[i - 1] !== '--at' && args[i - 1] !== '--margin' && args[i - 1] !== '--outline');
 const atIndex = args.indexOf('--at');
 const at = atIndex >= 0 ? args[atIndex + 1].split(',').map(Number) : null;
-if (!name && !at) {
+const outlineIndex = args.indexOf('--outline');
+if (!name && !at && outlineIndex < 0) {
   console.error('Usage: node tools/landmark-footprint.mjs "<building name>" [--json]');
   console.error('   or: node tools/landmark-footprint.mjs --at <x>,<z> [--json]   (a building with no name)');
   process.exit(1);
@@ -32,13 +34,15 @@ if (matches.length === 0) {
   console.error(`"${name}" isn't in the map data.`);
   process.exit(1);
 }
-if (matches.length > 1 && !at) {
+if (matches.length > 1 && !at && outlineIndex < 0) {
   // src/landmarks.ts tells these apart by x and z, so any one of them can be modelled.
   console.error(`"${name}" is the name of ${matches.length} buildings. Pick one with --at <x>,<z>:`);
   for (const m of matches) console.error(`  --at ${m.x},${m.z}`);
   process.exit(1);
 }
-const { corners, x, z, building } = at
+const { corners, x, z, building } = outlineIndex >= 0
+  ? withCentre({ p: args[outlineIndex + 1].split(',').map(Number) })
+  : at
   ? matches.reduce((best, m) => (Math.hypot(m.x - at[0], m.z - at[1]) < Math.hypot(best.x - at[0], best.z - at[1]) ? m : best))
   : matches[0];
 
