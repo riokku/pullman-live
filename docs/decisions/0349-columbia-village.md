@@ -6,8 +6,8 @@
 
 | Buildings | Triangles each | Compared with | Estimated |
 | --- | --- | --- | --- |
-| Flats: A, G, J, M, N, P, Q (13 pieces) | 1,080 to 1,197 | the housing page's one outside photo (taken to be P, with Q's end beside it) and the plan of the flat | the deck railings; the backs' colours |
-| Townhouses: B, C, D, E, H, K, L (13 pieces; C is one piece of two halves) | 789 to 1,040, and 2,071 for C | the survey, the aerial view, the plan of the townhouse | the walls and colours follow the photo of the flats; the ends; the door colour |
+| Flats: A, G, J, M, N, P, Q (13 pieces) | 1,121 to 1,197 | the housing page's one outside photo (taken to be P, with Q's end beside it) and the plan of the flat | the deck railings; the backs' colours |
+| Townhouses: B, C, D, E, H, K, L (13 pieces; C is one piece of two halves) | 789 to 1,099, and 2,071 for C | the survey, the aerial view, the plan of the townhouse | the walls and colours follow the photo of the flats; the ends; the door colour |
 | The small hall, F | 380 | the survey, the aerial view | everything but its shape |
 
 - Where the hill falls away behind a townhouse, its patio is a deck on posts.
