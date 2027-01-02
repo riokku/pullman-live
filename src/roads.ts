@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { paving } from './brickStreets';
 import { PAVED_GAPS } from './crossingIslands';
 import { layCorners } from './cornerPaving';
 import type { FlatPoints, MapData, MapRoad } from './data';
@@ -47,6 +48,7 @@ export function roadShapes(map: Pick<MapData, 'roads' | 'crossings' | 'stops'>, 
     minor: new THREE.Color(PALETTE.roadMinor),
     service: new THREE.Color(PALETTE.roadService),
   };
+  const bricks = new THREE.Color(PALETTE.roadBrick);
   // Draw smaller roads first so big roads sit on top where they meet.
   const roads = map.roads.filter((r) => r.k !== 'path').sort((a, b) => ROAD_ORDER[a.k] - ROAD_ORDER[b.k]);
   // A dead-end street stops a little inside its bulb, so the two don't overlap and flicker.
@@ -61,7 +63,7 @@ export function roadShapes(map: Pick<MapData, 'roads' | 'crossings' | 'stops'>, 
     const colour = colours[road.k as keyof typeof colours], lift = roadLift(road.k);
     const circles = ends.get(road);
     if (road.k === 'service') for (const piece of (onLots?.left.get(road) ?? [road.p]).flatMap((p) => offConcrete(p, concrete))) asphalt.add(piece, road.w, colour, lift, road.b === 1);
-    else if (!circles) asphalt.add(road.p, road.w, colour, lift, road.b === 1);
+    else if (!circles) for (const { p, brick } of paving(road)) asphalt.add(p, road.w, brick ? bricks : colour, lift, road.b === 1);
     else for (const piece of outsideCircles(road.p, circles)) asphalt.add(piece, road.w, colour, lift, road.b === 1);
   }
   // The round bulbs at the dead ends (`turningCircles.ts`), a hair over their street.
@@ -236,12 +238,34 @@ export const PLACE_GRAIN = `
       c *= 1.0 - 0.3 * seen * smoothstep(0.5, 0.4, old) * smoothstep(0.45, 0.6, roadNoise(p * 0.21 + 5.0)) * (1.0 - smoothstep(0.012, 0.03 + px, crack));
     }`;
 
+/**
+ * Bricks laid across the street in running bond, a little bigger than life: each its own shade,
+ * some nearly black from the kiln, with sandy joints close up and worn, patchy courses further off.
+ */
+const BRICKS = `
+      vec2 b = vec2(across * 3.5 / 0.42, along / 0.17);
+      b.x += 0.5 * mod(floor(b.y), 2.0);
+      vec2 which = floor(b), in1 = fract(b);
+      float shade = roadHash(which + 17.0);
+      float eachOne = 1.0 - smoothstep(0.1, 0.45, px);
+      c *= 1.0 + eachOne * ((shade - 0.5) * 0.42 - 0.3 * step(0.93, shade));
+      c = mix(c, c * vec3(1.12, 0.94, 0.82), eachOne * step(roadHash(which + 71.0), 0.25));
+      float joint = max(smoothstep(0.43, 0.49, abs(in1.x - 0.5)), smoothstep(0.34, 0.47, abs(in1.y - 0.5)));
+      c = mix(c, vec3(0.34, 0.25, 0.19), joint * 0.6 * (1.0 - smoothstep(0.03, 0.16, px)));
+      // Worn and sunken stretches, a few metres long.
+      c *= 1.0 + (roadNoise(vec2(along * 0.35, across * 1.6 + 5.0)) - 0.5) * 0.3;
+      c *= 1.0 + (roadNoise(vec2(along * 2.4, across * 0.8)) - 0.5) * 0.16 * (1.0 - smoothstep(0.3, 1.2, px));`;
+
 /** A street's grain, with dust in its gutters. */
 const ROAD_GRAIN = `
   {
     vec2 p = vRoadWorld.xz;
     float px = length(fwidth(p));
+    if (brick) {
+${BRICKS}
+    } else {
 ${PLACE_GRAIN}
+    }
     // Dust and grit blown into the gutters, in ragged drifts.
     float drift = smoothstep(0.84, 0.99, abs(across) + (roadNoise(p * 0.9 + 11.0) - 0.5) * 0.18);
     c = mix(c, vec3(0.56, 0.5, 0.41), drift * 0.3 * (1.0 - smoothstep(0.3, 1.0, px)));
@@ -269,6 +293,8 @@ export function paintedAsphalt(material: THREE.Material): void {
 {
   vec3 c = diffuseColor.rgb;
   float along = vRoad.x, across = vRoad.y;
+  // (Only the brick streets are red.)
+  bool brick = c.r > c.b * 2.0;
   float near = 1.0 - smoothstep(0.25, 1.4, length(fwidth(vRoadWorld)));
   // Broad patches of warmer and cooler grey across town.
   float broad = roadNoise(vRoadWorld.xz * 0.025 + vRoad.z * 17.0);
@@ -283,7 +309,7 @@ export function paintedAsphalt(material: THREE.Material): void {
   c *= mix(vec3(1.0), vec3(0.84, 0.86, 0.94), smoothstep(0.8, 1.0, abs(across)));
   // Now and then a darker patch where the street was mended.
   vec2 cell = vec2(floor(along / 11.0), floor((across + 1.0) * 1.5));
-  if (roadHash(cell + vRoad.z * 97.0) < 0.07) {
+  if (!brick && roadHash(cell + vRoad.z * 97.0) < 0.07) {
     vec2 f = vec2(fract(along / 11.0), fract((across + 1.0) * 1.5));
     float inside = step(0.18, f.x) * step(f.x, 0.72) * step(0.15, f.y) * step(f.y, 0.85);
     c *= mix(1.0, 0.86, inside * (0.4 + 0.6 * near));
