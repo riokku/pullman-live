@@ -252,4 +252,8 @@ for k, (x, z) in enumerate(rocks):
 for k, (x, z, r, h, m_) in enumerate(((949.3, 1885.4, 0.8, 1.0, 'green'), (949.0, 1887.3, 0.9, 1.3, 'green'), (957.9, 1889.9, 0.9, 1.1, 'plum'), (959.3, 1892.0, 0.9, 1.2, 'green'), (959.8, 1894.6, 1.1, 2.0, 'green'), (957.2, 1891.8, 0.7, 0.9, 'plum'), (958.4, 1897.4, 1.0, 1.9, 'green'))):
     p = at(x, z)
     bush(p, r, ground(*p) - 0.1, h, m_, seed=k)
-finish('unify_family_dental', MATS, __file__, high=3.6, floor=0.9)
+# The game levels the ground for the street and the lot, which lowers the outline's lowest corner, where it seats the
+# model, by this much. Without the lift the floors would sink into the grass.
+LIFT = Vector((0, 0, 0.227))
+FACES[:] = [([Vector(q) + LIFT for q in pts], m) for pts, m in FACES]
+finish('unify_family_dental', MATS, __file__, high=3.83, floor=1.13)

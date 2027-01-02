@@ -203,4 +203,8 @@ bed = Side(at(1617.0, -391.2), at(1599.0, -384.4))
 for k in range(11):
     p = bed.at(bed.L * (k + 0.5) / 11, 0.35 * (-1) ** k)
     bush(p, 0.75, ground(*p) - 0.1, 0.8 + 0.15 * (k % 3), 'plum' if k % 3 == 1 else 'green', seed=k)
-finish('baseball_clubhouse', MATS, __file__, high=5.3, floor=0.0)
+# The game levels the ground for the street and the lot, which lowers the outline's lowest corner, where it seats the
+# model, by this much. Without the lift the floors would sink into the grass.
+LIFT = Vector((0, 0, 0.4))
+FACES[:] = [([Vector(q) + LIFT for q in pts], m) for pts, m in FACES]
+finish('baseball_clubhouse', MATS, __file__, high=5.7, floor=0.4)
