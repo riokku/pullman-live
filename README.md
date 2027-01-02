@@ -38,6 +38,7 @@ as an app that opens without a connection.
   On hills the traffic and the buses lean with the road, and garden fences follow the slope.
   The traffic's wheels roll as it drives.
   It drives one-way streets the right way, as on College Hill and along Stadium Way (see `docs/decisions/0390-one-way-traffic.md`).
+  Cars are parked along College Hill's curbs, slanted ones on California and Ruby Streets, where aerial photos show them; the traffic goes round them, and the streets are their real widths (see `docs/decisions/0391-curb-parking.md`).
   The cars give way to each other too, queueing behind slower cars and taking turns where streets cross, but now and then a driver isn't looking and bumps into another car.
   The traffic brakes like real drivers: each takes a moment to notice you (some quicker than others), slows steadily rather than stopping on the spot, and pulls away gently, and its brake lights glow red while it slows or waits, by day as well as after dark.
   Little puffs come out of the exhaust as you pull away (the tractor chugs dark puffs from its stack), the exhaust pops with a flash of flame through a big drift and as you straighten out of it, and faint white wind streaks rush past when you're flat out (not with reduced motion turned on).
