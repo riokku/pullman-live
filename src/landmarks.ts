@@ -607,6 +607,9 @@ export const LANDMARKS: Landmark[] = [
   { name: 'Building L', model: 'models/landmarks/providence_l.glb', x: 594.58, z: -1078.5, rotationDegrees: 0 },
   { name: 'Building M', model: 'models/landmarks/providence_m.glb', x: 619.71, z: -1058.43, rotationDegrees: 0 },
   { name: 'Building N', model: 'models/landmarks/providence_n.glb', x: 617.48, z: -1101.8, rotationDegrees: 0 },
+  { name: 'Providence Court Office', model: 'models/landmarks/providence_office.glb', x: 647.22, z: -911.45, rotationDegrees: 0 },
+  { note: 'the hipped house beside the office of Providence Court', model: 'models/landmarks/providence_commons.glb', x: 638.45, z: -902.4, rotationDegrees: 0 },
+  { note: 'the little gabled house by the lot of Providence Court', model: 'models/landmarks/providence_laundry.glb', x: 553.7, z: -1069.75, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */
