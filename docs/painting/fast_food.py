@@ -2,13 +2,14 @@
 # and Jack in the Box, the McDonald's on Bishop Boulevard (decision 0379), and Starbucks and Chipotle on
 # Brelsford Drive (decision 0381), one at a time. Two more that you drive up to are built the same way:
 # Washington Trust Bank and Jiffy Lube on Bishop Boulevard (decision 0382).
+# Pizza Hut, Golden Teriyaki and Starbucks on Grand Avenue came last (decision 0383).
 #
 # From the 2024 lidar survey: the walls, the roofs and the walls round them, the taller parts, the awnings, where the
 # tall signs stand and how high they are, and McDonald's two yellow covers where you order. From the aerial photo: the lanes.
 # No street photo was used, so the doors, the windows, the wall colours and the small things are a guess from how
 # such restaurants usually look. Names are plain letters: no brand's own sign is copied.
 #
-# usage: python -I fast_food.py <ground.json> <out.blend> <out.glb> <mcdonalds_grand|taco_bell|jack_in_the_box|mcdonalds_bishop|starbucks_bishop|chipotle|washington_trust|jiffy_lube>
+# usage: python -I fast_food.py <ground.json> <out.blend> <out.glb> <mcdonalds_grand|taco_bell|jack_in_the_box|mcdonalds_bishop|starbucks_bishop|chipotle|washington_trust|jiffy_lube|pizza_hut|golden_teriyaki|starbucks_grand>
 #   ground.json from node tools/landmark-footprint.mjs --outline <its outline in src/buildingFixes.ts> --grid 4 --margin 30 --json
 # then: npx @gltf-transform/cli meshopt <out.glb> public/models/landmarks/<name>.glb
 import math, os, sys
@@ -16,6 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shop_kit as K
 from shop_kit import rgb, Side, face, box, holed, unit, tube, quad, poly, ground, text
 WHICH = K.ARGS[3]
+K.TILE['shingle'] = (2.4, 2.4)
 
 # Each one's own frame: a point on the map, which way its long side runs (degrees from east towards north), and its walls there.
 PLACE = {
@@ -27,6 +29,9 @@ PLACE = {
     'chipotle': dict(o=(-61.1, 1927.1), turn=-2.9, body=(-9.8, 11.6, -6.5, 5.4)),
     'washington_trust': dict(o=(211.45, 1822.25), turn=-16.5, body=(-7.9, 8.4, -11.6, 9.4)),
     'jiffy_lube': dict(o=(287.6, 1850.2), turn=-14.3, body=(-9.4, 11.2, -6.3, 5.7)),
+    'pizza_hut': dict(o=(325.3, -1041.2), turn=-26.4, body=(-9.4, 12.6, -4.5, 8.2)),
+    'golden_teriyaki': dict(o=(361.2, -1104.3), turn=-28.2, body=(-7.4, 8.6, -7.0, 7.9)),
+    'starbucks_grand': dict(o=(502.55, -905.9), turn=-26.4, body=(-9.8, 12.2, -4.5, 4.4)),
 }[WHICH]
 T = math.radians(PLACE['turn'])
 W, E, S, N = PLACE['body']
@@ -50,6 +55,9 @@ COLOURS['starbucks_bishop'] = dict(wall=rgb(176, 164, 148), foot=('stone', rgb(1
 COLOURS['chipotle'] = dict(wall=rgb(92, 84, 80), foot=('stone', rgb(120, 112, 106)), band=rgb(58, 52, 50), main=rgb(140, 40, 30), dark=rgb(70, 30, 26), sign=rgb(140, 40, 30), word=rgb(255, 248, 236), wood=rgb(176, 118, 70))
 COLOURS['washington_trust'] = dict(wall=rgb(204, 182, 148), foot=('stone', rgb(150, 134, 114)), band=rgb(226, 212, 186), main=rgb(226, 120, 44), dark=rgb(120, 70, 40), sign=rgb(58, 74, 92), word=rgb(255, 250, 238), wood=rgb(150, 102, 66))
 COLOURS['jiffy_lube'] = dict(wall=rgb(228, 220, 204), foot=('stone', rgb(132, 126, 122)), band=rgb(196, 44, 40), main=rgb(196, 44, 40), dark=rgb(70, 66, 64), sign=rgb(196, 44, 40), word=rgb(255, 250, 240), wood=rgb(150, 108, 74))
+COLOURS['starbucks_grand'] = COLOURS['starbucks_bishop']
+COLOURS['pizza_hut'] = dict(wall=rgb(168, 92, 66), foot=('brick', rgb(150, 82, 62)), band=rgb(96, 74, 60), main=rgb(196, 40, 36), dark=rgb(92, 66, 52), sign=rgb(196, 40, 36), word=rgb(255, 250, 240), wood=rgb(140, 92, 60))
+COLOURS['golden_teriyaki'] = dict(wall=rgb(172, 88, 64), foot=('brick', rgb(150, 78, 60)), band=rgb(124, 122, 120), main=rgb(44, 128, 128), dark=rgb(80, 60, 50), sign=rgb(150, 40, 34), word=rgb(255, 214, 110), wood=rgb(120, 78, 52))
 COLOURS = COLOURS[WHICH]
 C = COLOURS
 MATS = {
@@ -61,7 +69,9 @@ MATS = {
     'light': ('lamp', rgb(255, 244, 214)), 'open': ('lamp', rgb(255, 96, 72)), 'menu': ('lamp', rgb(255, 232, 186)),
     'yellow': ('trim', rgb(240, 190, 60)), 'stone': ('stone', rgb(194, 188, 174)), 'fence': ('wood', rgb(150, 112, 80)),
     'leaf': ('trim', rgb(72, 122, 62)), 'leaf2': ('trim', rgb(104, 142, 66)), 'bloom': ('trim', rgb(238, 120, 96)), 'bloom2': ('trim', rgb(250, 206, 92)),
-    'red': ('trim', rgb(200, 60, 52)), 'green': ('trim', rgb(70, 130, 88)), 'blue': ('trim', rgb(52, 76, 140)), 'sea': ('trim', rgb(60, 104, 150)), 'rubber': ('iron', rgb(40, 40, 42)), 'go': ('lamp', rgb(110, 230, 120))}
+    'red': ('trim', rgb(200, 60, 52)), 'green': ('trim', rgb(70, 130, 88)), 'blue': ('trim', rgb(52, 76, 140)), 'sea': ('trim', rgb(60, 104, 150)), 'rubber': ('iron', rgb(40, 40, 42)), 'go': ('lamp', rgb(110, 230, 120)),
+    'shingle': ('shingle', rgb(140, 126, 116)), 'lantern': ('lamp', rgb(255, 150, 90)), 'orange': ('trim', rgb(226, 112, 48))}
+if WHICH in ('pizza_hut', 'golden_teriyaki'): MATS['wall'] = ('brick', C['wall'])
 
 BODY = ring(W, E, S, N)
 RIGHT, END, LEFT, FRONT = sides(BODY)                # the long side towards the lot or the slope, the far end, the other long side, the near end
@@ -688,6 +698,157 @@ if WHICH == 'jiffy_lube':
     c = at(3.9, S - 2.6); g = z_at(c); s = Side(c, at(4.7, S - 2.6))
     for d in (s, s.flip()): box(d, 0, .8, 0, .05, g, g + 1.15, 'frame', 'KB'); face(d, .06, .74, g + .12, g + 1.07, 'menu', .06); text(d, .4, .07, g + .78, 'OIL', .2, 'main'); text(d, .4, .07, g + .42, 'TODAY', .14, 'frame')
     tall_sign(spot(297.0, 1876.5), -14.3, 6.2, 3.0, [('JIFFY', .6, -.75, 'letter', 2.2), ('LUBE', .6, -1.6, 'letter', 2.2)], 'NO WAITING')
+    HIGH = 7
+
+def slope(r0, z0, r1, z1, mat):
+    """A roof sloping in on every side, from the ring r0 up to r1."""
+    for i in range(4):
+        j = (i + 1) % 4
+        quad((*r0[i], z0), (*r0[j], z0), (*r1[j], z1), (*r1[i], z1), mat)
+
+def eaves(r0, z0, r_wall, z_wall, mat='cap', deep=.22):
+    """The board round the foot of a roof, and the boards under it back to the wall."""
+    for s in sides(r0): face(s, 0, s.L, z0 - deep, z0, mat)
+    for i in range(4):
+        j = (i + 1) % 4
+        quad((*r_wall[i], z_wall), (*r_wall[j], z_wall), (*r0[j], z0 - deep), (*r0[i], z0 - deep), 'band')
+
+# ---- Pizza Hut ----------------------------------------------------------------------------------------------------
+if WHICH == 'pizza_hut':
+    EDGE, HAT = ring(W - .9, E + .9, S - .9, N + .9), ring(-6.3, 9.5, -1.4, 4.9)
+    LO, MI, UP = FL + 2.85, FL + 4.35, FL + 6.55
+    TOP = FL + 3.0
+    eaves(EDGE, LO, BODY, TOP)
+    slope(EDGE, LO, HAT, MI, 'shingle')
+    # the hat: the survey has it, 2.2 m high and sunk in the middle where the machines stand
+    CROWN = ring(-5.5, 8.7, -.6, 4.1)
+    slope(HAT, MI - .02, CROWN, UP, 'main')
+    for s in sides(HAT): box(s, 0, s.L, -.05, .07, MI - .1, MI + .1, 'cap', 'K')
+    K.parapet(CROWN, UP + .1, MI + .5, 'cap', 'back', w=.3, over=.08, lip=.16)
+    for u, v, w, d in ((-3.9, .6, 2.0, 1.8), (-.4, .6, 2.2, 1.6), (4.4, .6, 2.4, 1.9)): unit(RIGHT, u - W, -(v - S), w, d, MI + .5, .9)
+    for v, flip in ((-1.0, False), (4.5, True)):                                            # its name on both long slopes, standing off it
+        s = Side(at(-5.6, v - .12), at(8.8, v - .12)) if not flip else Side(at(8.8, v + .12), at(-5.6, v + .12))
+        box(s, 3.2, 11.2, -.2, .02, MI + .55, MI + 1.75, 'sign', '')
+        text(s, 7.2, .05, MI + 1.15, 'PIZZA HUT', .8, 'letter')
+    # walls of brick, with the windows that lean in at the top
+    def lean(side, a, b):
+        z0, z1 = FL + .9, FL + 2.7
+        face(side, a - .1, b + .1, z0 - .1, z1 + .1, 'dark', .012)
+        K.shape(side, (a + b) / 2, .03, [(-(b - a) / 2, z0), ((b - a) / 2, z0), ((b - a) / 2 - .28, z1), (-(b - a) / 2 + .28, z1)], 'glass')
+        for x in (-.28, .28): K.shape(side, (a + b) / 2, .05, [(x - .03, z0), (x + .03, z0), (x + .03, z1), (x - .03, z1)], 'frame')
+        box(side, a - .15, b + .15, 0, .14, z0 - .16, z0 - .06, 'cap', 'K')
+    for side, wins in ((RIGHT, (1.2, 4.2, 7.2, 10.2, 13.2, 16.2, 19.2)), (END, (1.4, 4.9, 8.4)), (LEFT, (1.2, 4.2, 15.6, 18.6)), (FRONT, ())):
+        holed(side, K.ZB, TOP, [], 'wall')
+        for s in wins: lean(side, s, s + 1.9)
+    # the way in from the lot, under its own flat-topped gable
+    PORCH = ring(.2, 5.2, N - .6, N + 1.1)
+    for k, s in enumerate(sides(PORCH)): holed(s, K.ZB, FL + 4.5, [(1.1, 3.9, FL, FL + 2.5)] if k == 2 else [], 'wall')
+    f = sides(PORCH)[2]
+    K.glass_doors(f, 1.5, 3.5, FL, 2.5); K.glazing(f, 1.1, 1.5, FL, FL + 2.5, 1, 1); K.glazing(f, 3.5, 3.9, FL, FL + 2.5, 1, 1)
+    awning(f, .5, 4.5, FL + 2.65, .9, 'main', .22)
+    face(f, .3, 4.7, FL + 3.1, FL + 4.3, 'sign', .03); text(f, 2.5, .06, FL + 3.7, 'PIZZA HUT', .58, 'letter')
+    K.parapet(PORCH, FL + 4.6, FL + 4.4, 'cap', 'wall', w=.2, over=.1, lip=.2)
+    # the low kitchen on the end, with its door
+    LOW = ring(-12.2, W + .02, -4.0, 6.4)
+    for k, s in enumerate(sides(LOW)):
+        if k != 1: holed(s, K.ZB, FL + 2.75, [], 'wall')
+    K.parapet(LOW, FL + 2.9, FL + 2.65, 'cap', 'back', w=.2, over=.08, lip=.18)
+    K.solid_door(sides(LOW)[3].part(0, 10.4, .03), 2.0, 3.0, FL, 2.1, 'door', 'frame', depth=-.01)
+    face(sides(LOW)[3], 5.6, 8.6, FL + 1.0, FL + 2.3, 'sign', .03); text(sides(LOW)[3], 7.1, .06, FL + 1.65, 'DELIVERY', .42, 'letter')
+    bed(ring(-8.6, -.6, N + 1.0, N + 1.9), 9, 4); bed(ring(6.0, 12.0, N + 1.0, N + 1.9), 7, 8)
+    for c in ((-2.0, S - 1.5), (4.5, S - 1.5), (11.0, S - 1.5)): K.bush(at(*c), .55, z_at(at(*c)) - .1, 1.0, 'leaf', c[0])
+    tall_sign(spot(341.4, -1034.6), 62, 6.4, 3.0, [('PIZZA', .6, -.75, 'letter', 2.3), ('HUT', .6, -1.65, 'letter', 1.7)], 'OPEN LATE')
+    HIGH = 7
+
+# ---- Golden Teriyaki ------------------------------------------------------------------------------------------------
+if WHICH == 'golden_teriyaki':
+    FL += .04
+    EDGE, RIM = ring(W - 1.1, E + 1.1, S - 1.1, N + 1.1), ring(W + .15, E - .15, S + .15, N - .15)
+    LO, UP = FL + 2.85, FL + 4.1
+    eaves(EDGE, LO, BODY, FL + 2.95, 'main')
+    slope(EDGE, LO, RIM, UP, 'shingle')
+    for s in sides(RIM): box(s, -.06, s.L + .06, -.1, .1, UP - .06, UP + .12, 'orange', '')
+    K.spread(K.inset(RIM, .1), UP - .45, 'flat')
+    for s in sides(K.inset(RIM, .1)): quad((*s.at(s.L, 0), UP - .45), (*s.at(0, 0), UP - .45), (*s.at(0, 0), UP + .1), (*s.at(s.L, 0), UP + .1), 'back')
+    for u, v, w, d in ((-.9, -.4, 1.6, 2.0), (2.4, -.6, 1.6, 2.4), (-4.0, -2.2, .9, 2.2)): unit(RIGHT, u - W, -(v - S), w, d, UP - .45, 1.2)
+    unit(RIGHT, -3.6 - W, -(-5.6 - S), 2.6, 1.2, UP - .45, .95)
+    def posts(side, n):
+        for k in range(n + 1): box(side, side.L * k / n - (.3 if k == n else 0), side.L * k / n + (0 if k == n else .3), 0, .12, K.ZB, FL + 2.95, 'main', 'KTB')
+    # the end and the long side by the lot have the windows and the way in; a string of paper lanterns under the eaves
+    def eating(side, n, doors=()):
+        w = side.L / n
+        holes = [(k * w + .55, (k + 1) * w - .25, FL if k in doors else FL + .75, FL + 2.5) for k in range(n)]
+        walls(side, holes, FL + 2.95)
+        posts(side, n)
+        for k, (a, b, z0, z1) in enumerate(holes):
+            if k in doors: K.glass_doors(side, a, b, FL, 2.5)
+            else: K.glazing(side, a, b, z0, z1, 2, [.74], sill='cap')
+        for k in range(n):
+            for f in (.25, .75):
+                c = side.at((k + f) * w, .62); z = FL + 2.34
+                tube(c, .1, z, z + .1, 'lantern', 8, r1=.17); tube(c, .17, z + .1, z + .24, 'lantern', 8); tube(c, .17, z + .24, z + .34, 'lantern', 8, r1=.08)
+                tube(c, .015, z + .34, z + .62, 'frame', 4)
+    eating(RIGHT, 5, (2,)); eating(FRONT, 5); eating(LEFT, 5)
+    walls(END, [], FL + 2.95); posts(END, 4)
+    K.solid_door(END.part(0, END.L, .03), 5.2, 6.2, FL, 2.1, 'door', 'frame', depth=-.01)
+    for side, n in ((RIGHT, 'GOLDEN TERIYAKI'), (END, 'GOLDEN TERIYAKI'), (FRONT, 'TERIYAKI')):       # boards standing on the roof's slope
+        L = side.L / 2; w = 7.4 if len(n) > 9 else 4.6
+        box(side, L - w / 2, L + w / 2, .3, .5, FL + 3.5, FL + 4.7, 'sign', '')
+        box(side, L - w / 2 - .06, L + w / 2 + .06, .28, .54, FL + 4.7, FL + 4.78, 'orange', '')
+        text(side, L, .53, FL + 4.1, n, .62, 'letter', width=w - .6)
+        for s in (L - w / 2 + .4, L + w / 2 - .4): box(side, s - .05, s + .05, -.6, .3, FL + 4.2, FL + 4.3, 'frame', '')
+    bed(ring(E + .15, E + 1.0, S + .6, S + 4.6), 5, 2)
+    for c in ((W - .7, S - .7), (W - .7, N + .7)): c = at(*c); tube(c, .3, z_at(c) - .2, z_at(c) + .5, 'band', 8, r1=.38); K.bush(c, .36, z_at(c) + .4, .9, 'leaf', c[0])
+    b = Side(at(3.0, S - .75), at(4.8, S - .75)); g = z_at(at(3.9, S - .75))
+    box(b, 0, 1.8, -.22, .2, g + .42, g + .48, 'wood', ''); [box(b, s - .05, s + .05, -.2, .18, g - .2, g + .42, 'frame', 'TB') for s in (.2, 1.6)]
+    tall_sign(spot(375.3, -1111.2), 62, 5.4, 2.8, [('GOLDEN', .42, -.75, 'letter', 2.3), ('TERIYAKI', .42, -1.5, 'letter', 2.4)], 'EAT IN - TAKE OUT')
+    HIGH = 7
+
+# ---- Starbucks on Grand Avenue --------------------------------------------------------------------------------------
+if WHICH == 'starbucks_grand':
+    FL += .06
+    ROOF, TOP = FL + 4.35, FL + 5.65
+    # the side by the lot, with its taller way in
+    wins = [(1.2, 3.6), (4.2, 6.6), (17.2, 20.8)]                                          # measured from the patio end
+    walls(LEFT, [(p, q, FL + .6, FL + 2.8) for p, q in wins], TOP, 1.9)
+    for p, q in wins: window(LEFT, p, q, lo=.6, hi=2.8, cols=2)
+    IN = ring(-4.1, 2.2, N - 1.2, N + 1.1)
+    f = sides(IN)[2]
+    for k, s in enumerate(sides(IN)):
+        if k: holed(s, K.ZB, FL + 6.15, [(1.6, 4.7, FL, FL + 2.8)] if k == 2 else [], 'band')
+    K.glass_doors(f, 2.15, 4.15, FL, 2.8); K.glazing(f, 1.6, 2.15, FL, FL + 2.8, 1, 1); K.glazing(f, 4.15, 4.7, FL, FL + 2.8, 1, 1)
+    K.parapet(IN, FL + 6.25, FL + 5.95, 'cap', 'band', w=.25, over=.08, lip=.2)
+    awning(f, .9, 5.4, FL + 2.95, 1.1, 'wood', .22)
+    text(f, 3.15, .05, FL + 4.75, 'STARBUCKS', .72, 'letter', width=5.2)
+    cup(LEFT, 19.0, FL + 3.75, 1.5)
+    # the patio end: the taller wall, glass, and the slatted roof over the tables
+    TALL = ring(9.4, E + .3, S - .1, 3.6)
+    tower(TALL, FL + 6.15, 'band')
+    g_ = sides(TALL)[1]
+    for a in (.7, 4.5): K.glazing(g_, a, a + 2.9, FL + .5, FL + 2.8, 3, [.74], sill='cap', reveal=False, depth=-.03)
+    slats(g_, .3, g_.L - .3, FL + 3.5, FL + 5.9)
+    cup(g_, g_.L / 2, FL + 3.9, 1.6, .12)
+    patio_cover(E + .32, E + 3.1, -4.2, 3.3, FL + 3.1, [(E + 2.95, v) for v in (-4.05, -.45, 3.15)])
+    for c in ((13.9, -2.6), (13.9, 1.4)): table(at(*c), 20, 'main')
+    # the lane's side: the tower with the pick-up window
+    walls(RIGHT, [(3.0, 5.6, FL + .95, FL + 2.6)], TOP, 1.9); window(RIGHT, 3.0, 5.6, hi=2.6)
+    HATCH = ring(1.6, 5.3, S - .9, S + 1.2)
+    tower(HATCH, FL + 6.15, 'main')
+    h = sides(HATCH)[0]
+    K.glazing(h, .9, 2.8, FL + .95, FL + 2.5, 2, [.74], sill='cap', reveal=False, depth=-.03)
+    awning(h, .2, 3.5, FL + 2.85, .9, 'band', .36)
+    text(h, 1.85, .93, FL + 3.02, 'PICK UP', .24, 'letter')
+    cup(h, 1.85, FL + 3.8, 1.6)
+    pick_up(h, .9, 2.8, 'main')
+    text(RIGHT, 6.2, .05, FL + 4.7, 'STARBUCKS', .8, 'letter')
+    text(RIGHT, 17.4, .05, FL + 4.7, 'DRIVE THRU', .42, 'letter')
+    walls(FRONT, [], TOP, 1.9); slats(FRONT, 1.5, 7.4, FL + 1.1, FL + 3.4)
+    text(FRONT, FRONT.L / 2, .05, FL + 4.7, 'STARBUCKS', .8, 'letter')
+    K.parapet(BODY, TOP + .1, ROOF, 'cap', 'back', w=.35, over=.1, lip=.2)
+    for u, v, w, d, hh in ((-6.0, -1.2, 2.9, 3.0, 1.3), (3.0, .6, 2.9, 2.6, 1.3)): unit(RIGHT, u - W, -(v - S), w, d, ROOF, hh)
+    menu(at(-15.9, 6.2), PLACE['turn'] + 180)
+    c = at(-16.8, 3.2); g = z_at(c); tube(c, .1, g - .3, g + 2.9, 'band', 7); box(Side(c, at(-20.8, 3.2)), 0, 4.0, -.07, .07, g + 2.7, g + 2.9, 'yellow', '')
+    bins(ring(8.6, 13.4, 16.6, 20.8))
     HIGH = 7
 
 K.finish(WHICH, MATS, __file__, high=HIGH)
