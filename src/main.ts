@@ -797,6 +797,7 @@ async function start(): Promise<void> {
       graduation.peopleReady();
       moveIn.peopleReady();
       halloween.peopleReady();
+      sandwichBoards.peopleReady();
       drive.furniture?.add(market.solid, () => market.on);
       ambient = new AmbientLife(map, terrain, isTouchDevice);
       ambient.lightScale = lightScale.value;
@@ -1249,7 +1250,8 @@ async function start(): Promise<void> {
   drive.furniture.add(trafficLights.poles.map((p) => ({ x: p.x, z: p.z, r: 0.22 })));
   drive.furniture.add([...hydrants.map(({ x, z }) => ({ x, z, r: HYDRANT_RADIUS })), ...postBoxes.map(({ x, z }) => ({ x, z, r: POST_BOX_RADIUS }))]);
   drive.furniture.add(gates.circles);
-  drive.furniture.add(sandwichBoards.solid, () => sandwichBoards.tablesAreOut);
+  // Not in a food fight, when they're out of sight.
+  drive.furniture.add(sandwichBoards.solid, () => sandwichBoards.tablesAreOut && sandwichBoards.group.visible);
   drive.sandwichBoards = sandwichBoards;
   drive.furniture.add(fountainSpots);
   drive.furniture.add(campusCircles(campus));
@@ -1348,7 +1350,7 @@ async function start(): Promise<void> {
   let fight: FightMode | null = null;
   /** Whether all of the town is there: on a very poor connection you're let in before the last of it is. */
   let allHere = false;
-  const hiddenForFight = () => [buses.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, market.group, fourth.group, lentilFest.group, halloween.group, graduation.group, moveIn.group, grass.mesh, ornaments.group, streetNames];
+  const hiddenForFight = () => [buses.group, sandwichBoards.group, ambient?.group, holidays?.group, birds?.mesh, gameDay.group, market.group, fourth.group, lentilFest.group, halloween.group, graduation.group, moveIn.group, grass.mesh, ornaments.group, streetNames];
   const setFightScene = (on: boolean) => {
     if (wildlife) wildlife.away = on;
     for (const layer of hiddenForFight()) if (layer) layer.visible = !on;
@@ -1611,7 +1613,7 @@ async function start(): Promise<void> {
     DETAIL_TIME.value += dt;
     const viewDistance = camera.position.distanceTo(controls.target);
     const { weekday, seconds } = pullmanNow(dayNight.time), hour = seconds / 3600;
-    sandwichBoards.update(dt, weekday, Math.floor(seconds / 60));
+    if (!fight?.active) sandwichBoards.update(dt, weekday, Math.floor(seconds / 60), controls.target);
     if (sledding) {
       sledding.carToDodge = ambient?.player ?? null;
       sledding.update(dt, hour, camera.position);

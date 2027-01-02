@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Crowd, type Visitor } from './crowd';
 import type { MapPlace } from './data';
 import type { Circle } from './drive/obstacles';
 import { UNDER_WALL, type SidewalkPoint } from './downtownSidewalks';
@@ -12,7 +13,7 @@ import { Part } from './drive/streetKit';
 
 /**
  * Chalk sandwich boards outside downtown's shops and restaurants, out while the shop's open, and
- * café tables against a few of their walls in the warm half of the year. Both are made up: nobody's
+ * café tables against a few of their walls in the warm half of the year, with customers at them. Both are made up: nobody's
  * own board or menu is copied. See docs/decisions/0377-sandwich-boards.md.
  */
 
@@ -82,8 +83,8 @@ export function boardSpots(stretches: readonly SidewalkPoint[][], places: readon
 }
 
 /** Two tables outside each café, against its wall, with a chair at each end. */
-export function cafeTableSpots(stretches: readonly SidewalkPoint[][], places: readonly MapPlace[], things: Things): (Spot & { colour: string })[] {
-  const spots: (Spot & { colour: string })[] = [];
+export function cafeTableSpots(stretches: readonly SidewalkPoint[][], places: readonly MapPlace[], things: Things): (Spot & { colour: string; hours: string })[] {
+  const spots: (Spot & { colour: string; hours: string })[] = [];
   for (const { shop: name, colour, door } of TABLES) {
     const shop = places.find((p) => p.n === name);
     if (!shop) continue;
@@ -92,11 +93,19 @@ export function cafeTableSpots(stretches: readonly SidewalkPoint[][], places: re
       const nx = (p.outer[0] - p.curb[0]) / p.width, nz = (p.outer[1] - p.curb[1]) / p.width, out = p.width - UNDER_WALL - TABLE_FROM_WALL, at = { x: p.curb[0] + nx * out, z: p.curb[1] + nz * out };
       if (door !== undefined && Math.abs(at.x - door) < DOOR_CLEAR) continue;
       if (!clear(at, things, TABLE_CLEAR) || !clear(at, spots, 2.5)) continue;
-      spots.push({ ...at, heading: Math.atan2(-nx, -nz), colour });
+      spots.push({ ...at, heading: Math.atan2(-nx, -nz), colour, hours: shop.h ?? 'Mo-Su 10:00-18:00' });
       if (++here === 2) break;
     }
   }
   return spots;
+}
+
+/** Who's sitting at a café's tables: two at the first, and one on their own at the second. */
+export function customers(tables: readonly Spot[]): Visitor[] {
+  return tables.flatMap(({ x, z, heading }, i) => (i ? [1] : [-1, 1]).map((side): Visitor => ({
+    act: 'sit', x: x + Math.cos(heading) * CHAIR_FROM_TABLE * side, z: z - Math.sin(heading) * CHAIR_FROM_TABLE * side,
+    face: Math.atan2(-side * Math.cos(heading), side * Math.sin(heading)), seat: 0.47, held: side > 0 ? 'cup' : undefined, grownUp: true,
+  })));
 }
 
 /** Whether a board's out: its shop's open. */
@@ -119,6 +128,8 @@ export class SandwichBoards {
   readonly solid: Circle[];
   private readonly boards: Standing[];
   private readonly tables = new THREE.Group();
+  private readonly cafes: { tables: Spot[]; hours: string; people: Crowd | null }[] = [];
+  private peopleIn = false;
   private readonly tip = new THREE.Quaternion();
   private readonly axis = new THREE.Vector3();
 
@@ -139,6 +150,7 @@ export class SandwichBoards {
     });
     this.tables.add(set, pots);
     this.group.add(this.tables);
+    for (const colour of new Set(tables.map((t) => t.colour))) { const own = tables.filter((t) => t.colour === colour); this.cafes.push({ tables: own, hours: own[0].hours, people: null }); }
     this.group.traverse((o) => { o.castShadow = o.receiveShadow = shadows; });
     this.solid = tables.flatMap(({ x, z, heading }) => [-CHAIR_FROM_TABLE, 0, CHAIR_FROM_TABLE].map((t) => ({ x: x + Math.cos(heading) * t, z: z - Math.sin(heading) * t, r: 0.32 })));
     for (const b of this.boards) this.stand(b);
@@ -147,14 +159,24 @@ export class SandwichBoards {
   setSeason(season: Season, snow: boolean): void { this.tables.visible = tablesOut(season, snow); }
   get tablesAreOut(): boolean { return this.tables.visible; }
 
+  /** The townspeople have loaded. */
+  peopleReady(): void { this.peopleIn = true; }
+
   /** The boards a circle touches, standing and out. */
   at(x: number, z: number, r: number): number[] { return this.boards.flatMap((b, i) => (b.out && b.down === null && Math.hypot(b.spot.x - x, b.spot.z - z) < r + 0.3 ? [i] : [])); }
 
   /** Sends one over, the way the car's going. */
   knock(i: number, fx: number, fz: number, speed: number): void { const way = Math.sign(speed) || 1; Object.assign(this.boards[i], { down: 0, fx: fx * way, fz: fz * way, far: Math.min(6, Math.abs(speed) * SENT) }); }
 
-  /** Boards go out and in with their shops' hours (`weekday` from 0 for Sunday, `minutes` after midnight), and those knocked over are stood up again after a while. */
-  update(dt: number, weekday: number, minutes: number): void {
+  /** Boards go out and in with their shops' hours (`weekday` from 0 for Sunday, `minutes` after midnight), and those knocked over are stood up again after a while. Cafés have customers while they're open and their tables are out. `view` is where people are looking. */
+  update(dt: number, weekday: number, minutes: number, view: { x: number; z: number }): void {
+    for (const [i, cafe] of this.cafes.entries()) {
+      const busy = this.peopleIn && this.tablesAreOut && boardOut(cafe.hours, weekday, minutes);
+      if (busy && !cafe.people) this.group.add((cafe.people = new Crowd(customers(cafe.tables), this.groundAt, { cup: cupShape() }, SEEDS[i % SEEDS.length])).group);
+      if (!cafe.people) continue;
+      cafe.people.group.visible = busy;
+      if (busy) cafe.people.update(dt, view.x, view.z);
+    }
     for (const b of this.boards) {
       b.mesh.visible = b.out = boardOut(b.hours, weekday, minutes);
       if (b.down === null) continue;
@@ -171,6 +193,9 @@ export class SandwichBoards {
     mesh.position.set(x, this.groundAt(x, z) + 0.02 + hop + 0.1 * flat, z);
   }
 }
+
+/** Picked so the same people aren't at every café. */
+const SEEDS = [12, 90907, 4021, 777713];
 
 /** An A-frame: two leaning slates in a painted wooden frame, one picture on both, hinged at the top. */
 function boardShape(cell: number, frame: string): THREE.BufferGeometry {
@@ -226,6 +251,14 @@ function potShape(): THREE.BufferGeometry {
   part.add(new THREE.IcosahedronGeometry(0.075, 0).translate(0, 0.89, 0), '#5f9a48');
   for (let i = 0; i < 7; i++) { const a = i * 2.4; part.add(new THREE.IcosahedronGeometry(0.026, 0).translate(Math.cos(a) * 0.055, 0.92 + random() * 0.04, Math.sin(a) * 0.055), ['#f4c542', '#f7f1e6', '#e35f7a'][i % 3]); }
   for (const side of [-1, 1]) { part.add(new THREE.CylinderGeometry(0.035, 0.028, 0.06, 9).translate(side * 0.2, 0.795, 0.07), '#fbf6ec'); part.add(new THREE.CylinderGeometry(0.055, 0.045, 0.012, 10).translate(side * 0.2, 0.768, 0.07), '#fbf6ec'); }
+  return part.finish(1);
+}
+
+/** A cup to hold, its handle to the side. */
+function cupShape(): THREE.BufferGeometry {
+  const part = new Part();
+  part.add(new THREE.CylinderGeometry(0.045, 0.036, 0.09, 10), '#fbf6ec');
+  part.add(new THREE.TorusGeometry(0.026, 0.008, 5, 8).translate(0.05, 0, 0), '#fbf6ec');
   return part.finish(1);
 }
 

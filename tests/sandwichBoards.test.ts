@@ -6,7 +6,7 @@ import type { MapData } from '../src/data';
 import { sidewalkStretches } from '../src/downtownSidewalks';
 import { lampPlaces } from '../src/lampPosts';
 import { binPlaces } from '../src/litterBins';
-import { BOARD_CLEAR, BOARDS, boardOut, boardSpots, cafeTableSpots, DOOR_CLEAR, TABLE_CLEAR, TABLES, tablesOut } from '../src/sandwichBoards';
+import { BOARD_CLEAR, BOARDS, boardOut, boardSpots, cafeTableSpots, customers, DOOR_CLEAR, TABLE_CLEAR, TABLES, tablesOut } from '../src/sandwichBoards';
 import { MAIN, mainAt, streetTreePlaces } from '../src/streetTrees';
 
 const map = JSON.parse(readFileSync('public/data/map.json', 'utf8')) as MapData;
@@ -53,6 +53,12 @@ describe('café tables', () => {
       // A wall just behind.
       expect(map.buildings.some(({ p }) => inside(p, t.x - Math.sin(t.heading) * 1.4, t.z - Math.cos(t.heading) * 1.4))).toBe(true);
     }
+  });
+
+  it('have three customers to a café, each facing their table', () => {
+    const own = tables.slice(0, 2), people = customers(own);
+    expect(people).toHaveLength(3);
+    for (const p of people) expect(own.some((t) => Math.hypot(p.x + Math.sin(p.face) * 0.68 - t.x, p.z + Math.cos(p.face) * 0.68 - t.z) < 0.01)).toBe(true);
   });
 
   it('are put away for the winter and when it snows', () => {
