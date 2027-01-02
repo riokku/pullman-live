@@ -140,6 +140,8 @@ def bars(sd, s0, s1, z, mat, out=0.0, every=0.3, high=0.98):
 # the height every line of a building is counted from.
 LINES = {}
 LEVEL = [0.0]
+# On big buildings the lines lie on a wall of one piece, which takes half the triangles.
+LIGHT = [False]
 
 
 def courses(low, mat):
@@ -162,16 +164,26 @@ def under_gable(sd, rule, slab, ends, mat='boards'):
                 face(sd, on[0], on[-1], z, z + 0.035, LINES[mat], 0.015)
 
 
-def boarded(p, q, top, slab=0.0, peak=None, low=None, mat='boards', corner='white', corners=(False, False)):
+def boarded(p, q, top, slab=0.0, peak=None, low=None, mat='boards', corner='white', corners=(False, False), foot=None):
     """A wall of vinyl boards from p to q up to `top` (a height, or a rule less a roof slab): on a concrete foot in the
-    ground, or from the height `low`. `corners` are its two corner boards."""
+    ground (as high as `foot`, if given), or from the height `low`. `corners` are its two corner boards."""
     sd = Side(p, q)
     rule = top if callable(top) else lambda x, y: top
+    bands = (lambda z: [(99, mat)]) if LIGHT[0] else (lambda z: courses(z, mat))
+    start = low
     if low is None:
         g = max(seen(sd, s) for s in (0.1, sd.L / 2, sd.L - 0.1)) + 0.1
-        wall(p, q, rule, [(g, 'foot')] + courses(g + 0.05, mat), over=slab, peak=peak)
+        if foot is not None:
+            g = max(g, min(foot, g + 1.6))
+        wall(p, q, rule, [(g, 'foot')] + bands(g + 0.05), over=slab, peak=peak)
+        start = g
     else:
-        wall(p, q, rule, courses(low + 0.05, mat), foot=low, over=slab, peak=peak)
+        wall(p, q, rule, bands(low + 0.05), foot=low, over=slab, peak=peak)
+    if LIGHT[0]:
+        head = min(rule(*p), rule(*q)) - slab
+        for z, _ in courses(start + 0.05, mat)[:-1:2]:
+            if z + 0.04 < head:
+                face(sd, 0, sd.L, z, z + 0.035, LINES[mat], 0.015)
     if callable(top):
         under_gable(sd, rule, slab, ((0, peak), (peak, sd.L)) if peak else ((0, sd.L),), mat)
     for s, on in ((0.06, corners[0]), (sd.L - 0.06, corners[1])):
