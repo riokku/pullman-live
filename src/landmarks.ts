@@ -665,6 +665,10 @@ export const LANDMARKS: Landmark[] = [
   { note: 'The West View Terrace Apartments, 1138 NE Markley Drive', model: 'models/landmarks/west_view_1138.glb', x: 364.23, z: -751.11, rotationDegrees: 0 },
   { note: 'The West View Terrace Apartments, 1142 NE Markley Drive', model: 'models/landmarks/west_view_1142.glb', x: 388.83, z: -809.86, rotationDegrees: 0 },
   { note: 'The West View Terrace Apartments, 1146 NE Markley Drive', model: 'models/landmarks/west_view_1146.glb', x: 362.91, z: -826.91, rotationDegrees: 0 },
+  { note: 'the Edison Center\'s row of shops', model: 'models/landmarks/edison_center_strip.glb', x: 54.1, z: 1759.3, rotationDegrees: 0 },
+  { note: 'the Edison Center\'s corner building', model: 'models/landmarks/edison_center_corner.glb', x: 70.58, z: 1804.6, rotationDegrees: 0 },
+  { note: 'the city\'s equipment shop on Guy Street', model: 'models/landmarks/city_shop.glb', x: -941.04, z: -493.1, rotationDegrees: 0 },
+  { note: 'the rounded storage building beside the city\'s equipment shop', model: 'models/landmarks/city_shop_arch.glb', x: -939.35, z: -427.87, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */
