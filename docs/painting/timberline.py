@@ -1,5 +1,5 @@
 # Builds the 17 buildings (18 blocks) of Timberline on the Green between Northeast Terre View Drive and Northeast Merman
-# Drive, for Pullman Live (decision 0353).
+# Drive, for Pullman Live (decision 0363).
 #
 # The 2024 lidar survey shows one plan throughout: a plain gabled block of three floors, 21 m by 13 m, with a stair hall
 # under the roof carried down over it on one long side, and two stacks of balconies on the other. The hillside hides the
@@ -41,8 +41,8 @@ SPOTS = {
     'a': ((1478.2, -1275.99), 88.084, ((1480.45, -1272.34, -26, 96.74, -1),)),
 }
 MATS = {
-    'lap': ('siding', rgb(250, 246, 234)),
-    'blue': ('siding', rgb(98, 108, 124)),
+    'lap': ('siding', rgb(255, 254, 248)),
+    'blue': ('siding', rgb(122, 130, 142)),
     'dark': ('trim', rgb(74, 84, 102)),
     'white': ('trim', rgb(255, 253, 246)),
     'red': ('trim', rgb(188, 62, 56)),
@@ -116,11 +116,10 @@ def block(x, z, degrees, ridge, sg):
     fr = sd.part(h0, h1, OUT - WALL)
     panel(fr, 0, fr.L, [(low, 'blue')])
     for s, (a, b) in ((h0, (OUT - WALL, 0)), (h1, (0, OUT - WALL))):      # its cheeks, climbing with the roof
-        p, q = sd.at(s, b), sd.at(s, a)
-        p, q = (q, p)
+        p, q = sd.at(s, a), sd.at(s, b)
         za, zb = (low, top) if a > b else (top, low)
         ft = min(ground(*p), ground(*q)) - 0.7
-        quad((*p, ft), (*q, ft), (*q, up(zb)), (*p, up(za)), 'blue')
+        facing([(*p, ft), (*q, ft), (*q, up(zb)), (*p, up(za))], (*(sd.t * (-1 if s == h0 else 1)), 0), 'blue')
     g = ground(*fr.at(fr.L / 2, 0.6)) + 0.08
     patio = g + SPOT[2]
     face(fr, fr.L / 2 - 1.0, fr.L / 2 + 1.0, g, g + 2.25, 'white', 0.02)

@@ -107,6 +107,13 @@ def peak(sd, s0, s1, z, h, mat, out=0.0):
     poly([(*sd.at(s0, out), up(z)), (*sd.at(s1, out), up(z)), (*sd.at((s0 + s1) / 2, out), up(z + h))], mat)
 
 
+def facing(pts, toward, mat):
+    """A flat piece that is seen from the side the direction `toward` points to, whichever way its corners run."""
+    pts = [Vector(p) for p in pts]
+    n = sum(((p - pts[0]).cross(q - pts[0]) for p, q in zip(pts[1:], pts[2:])), Vector((0, 0, 0)))
+    poly([tuple(p) for p in (pts if n.dot(Vector(toward)) > 0 else pts[::-1])], mat)
+
+
 def lit():
     """Which glass the next window gets: some rooms stay dark at night."""
     COUNT[0] += 1

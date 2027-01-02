@@ -1,5 +1,5 @@
 # Builds the 27 apartment buildings of Aspen Village (A to O, 1620 Northeast Northwood Drive) and Maple Valley (A to F, Q
-# and S to W, 2290 Northeast Westwood Drive), for Pullman Live (decision 0353).
+# and S to W, 2290 Northeast Westwood Drive), for Pullman Live (decision 0363).
 #
 # The 2024 lidar survey shows one family in three sizes: a wide three-floor block under a low gabled roof, cut in two by
 # an open stairway with its own lower roof, with two small gables on each long side. Size 1 ends in low lean-to roofs,
@@ -51,8 +51,8 @@ SPOTS = {
     'maple_valley_w': ((2359.82, -1711.1), 98.036, 3, 2360.95, -1711.38, -15.5, 108.43),
 }
 MATS = {
-    'lap': ('siding', rgb(250, 241, 220) if ASPEN else rgb(238, 226, 204)),
-    'low': ('siding', rgb(238, 226, 202) if ASPEN else rgb(226, 213, 190)),
+    'lap': ('siding', rgb(255, 250, 234) if ASPEN else rgb(252, 242, 222)),
+    'low': ('siding', rgb(246, 235, 212) if ASPEN else rgb(240, 228, 206)),
     'inside': ('siding', rgb(190, 180, 160)),
     'shade': ('trim', rgb(92, 92, 88)),
     'white': ('trim', rgb(255, 252, 242)),
@@ -175,7 +175,7 @@ def bay(s, e):
     ft = foot(st)
     p = lambda v, z: (*H(e * GAP, s * v), up(z))
     ring = [p(0, RIDGE - 0.1), p(7.3, RIDGE - K * 7.3 - 0.1), p(FRONT, t0), (*H(e * GAP, s * FRONT), ft), (*H(e * GAP, 0), ft)]
-    poly(ring if s * e < 0 else ring[::-1], 'lap')
+    facing(ring, (*(H.along * -e), 0), 'lap')
     # the hollow behind the balconies: back wall, cheeks, ceiling
     deep = 1.75
     back = fr.part(0, fr.L, -deep)
@@ -185,10 +185,11 @@ def bay(s, e):
     q = lambda u, v, z: (*H(e * u, s * v), z)
     inner = [q(BAY[0], FRONT, ft), q(BAY[0], FRONT - deep, ft), q(BAY[0], FRONT - deep, up(roof)), q(BAY[0], FRONT, up(roof))]
     outer = [q(BAY[1], WALL, ft), q(BAY[1], FRONT - deep, ft), q(BAY[1], FRONT - deep, up(roof)), q(BAY[1], WALL, up(roof))]
-    poly(inner if s * e < 0 else inner[::-1], 'lap')
-    poly(outer if s * e > 0 else outer[::-1], 'lap')
+    along = (*(H.along * e), 0)
+    facing(inner, along, 'lap')
+    facing(outer, [-x for x in along], 'lap')
     ceil = [q(BAY[0], FRONT, up(roof)), q(BAY[1], FRONT, up(roof)), q(BAY[1], FRONT - deep, up(roof)), q(BAY[0], FRONT - deep, up(roof))]
-    poly(ceil if s * e < 0 else ceil[::-1], 'under')
+    facing(ceil, (0, 0, -1), 'under')
     # over the top balcony: the gable's face, a green beam and the white braces
     tip = up(gable(MID))
     at = lambda u: abs(u - BAY[0]) if s * e > 0 else fr.L - abs(u - BAY[0])
@@ -205,7 +206,9 @@ def bay(s, e):
     box(fr, 0, fr.L, -0.08, 0.12, up(roof) - 0.22, up(roof), 'green', skip='KT')
     # its side over the main roof
     w = [q(BAY[1], 7.35, up(RIDGE - K * 7.35 - 0.1)), q(BAY[1], FRONT, up(RIDGE - K * 7.35 - 0.1)), q(BAY[1], WALL, up(RIDGE - K * WALL - T)), ]
-    poly(w if s * e < 0 else w[::-1], 'lap')
+    facing(w, along, 'lap')
+    nose = [(WALL - 0.9, up(roof)), (FRONT, up(roof)), (FRONT, up(gable(BAY[1]))), (WALL - 0.9, up(gable(BAY[1])))]
+    facing([q(BAY[1], v, z) for v, z in nose], along, 'lap')
     # balconies
     for i in (1, 2): deck(fr, -0.02, fr.L + 0.1, 0.35, up(FS[i]), 0.34, rail='green', mat='green', under='joist', o0=-deep, h=1.08, ends='', every=0.27)
     for i in (1, 2):
@@ -226,11 +229,11 @@ def bay(s, e):
     # the low concrete wall that holds the bank back from the patio
     for x, turn in ((BAY[1] + 0.03, 1), (BAY[1] + 0.25, -1)):
         r_ = [q(x, WALL, g - 1), q(x, 10.6, g - 1), q(x, 10.6, g + 0.15), q(x, WALL, g + 0.95)]
-        poly(r_ if (s * e > 0) == (turn < 0) else r_[::-1], 'stone')
+        facing(r_, [-turn * x for x in along], 'stone')
     r_ = [q(BAY[1] + 0.03, WALL, g + 0.95), q(BAY[1] + 0.25, WALL, g + 0.95), q(BAY[1] + 0.25, 10.6, g + 0.15), q(BAY[1] + 0.03, 10.6, g + 0.15)]
-    poly(r_ if s * e > 0 else r_[::-1], 'stone')
+    facing(r_, (0, 0, 1), 'stone')
     r_ = [q(BAY[1] + 0.03, 10.6, g - 1), q(BAY[1] + 0.25, 10.6, g - 1), q(BAY[1] + 0.25, 10.6, g + 0.15), q(BAY[1] + 0.03, 10.6, g + 0.15)]
-    poly(r_ if s * e > 0 else r_[::-1], 'stone')
+    facing(r_, (*(H.across * s), 0), 'stone')
 
 
 def stairs(s):

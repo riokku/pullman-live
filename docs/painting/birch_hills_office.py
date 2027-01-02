@@ -18,7 +18,7 @@ MATS = {
     'base': ('stone', rgb(178, 172, 160)),
     'white': ('trim', rgb(252, 250, 244)),
     'rail': ('trim', rgb(250, 249, 245)),
-    'roof': ('shingle', rgb(150, 146, 138)),
+    'roof': ('shingle', rgb(148, 150, 150)),
     'fascia': ('trim', rgb(250, 248, 242)),
     'under': ('trim', rgb(214, 206, 188)),
     'door': ('trim', rgb(74, 52, 46)),

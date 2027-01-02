@@ -23,4 +23,5 @@
 
 - Each building is its own landmark, because each is fitted to its own hill. Together they add about 2.5 MB to the download.
 - The carports and garages stay as the map's own simple ones.
+- All 29 were built again after decision 0347, so their roofs show real courses of shingles, as the photos do. The Flats' roof colours match their photos and are kept; Birch Hills' came out too brown, and are a cooler grey now.
 - The complexes further along Terre View Drive and Merman Drive can use the same kit.
