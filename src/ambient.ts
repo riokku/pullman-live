@@ -20,6 +20,7 @@ import { ALONGSIDE, BACK_IN_AHEAD, GIVE_UP_WITHIN, HURRIED_SHARE, HURRIED_SPEED,
 import type { Terrain } from './terrain';
 import { driverFrom, freshShove, giveWay, knockOn, press, reactTo, settle, settled, shaken, type Crash, type Driver, type Honk, type PlayerCar, type ReactiveTraffic, type Shove } from './drive/traffic';
 import { paintedFinish } from './storybook';
+import { waysDriven, type Ways } from './oneWayTraffic';
 import { canBeBumped, dodged, dodgePose, sizeUp, type Dodge, type Pose, type Startle } from './drive/dodge';
 import { gatheringsAbout, GroupLife, type Overheard } from './groupLife';
 
@@ -29,13 +30,15 @@ class Network {
   readonly next: number[][] = [];
   /** how much each way on from a point is preferred (parallel to `next`): more for main roads */
   readonly preferred: number[][] = [];
+  /** how many stretches meet at each point, whichever way they're driven: three or more make a junction */
+  readonly meet: number[] = [];
   /** how busy the town is at each point, 0 to 1 (see `busyness.ts`) */
   busy = new Float32Array(0);
   /** points from here on are on the loops round the islands: driven through, but nobody appears on one */
   readonly loopsFrom: number;
 
-  /** `lines`, each preferred `preference[i]` times as much as a line with 1 (all 1 if not given). `loops` are driven one way only, each from a point of a line round and back to it. */
-  constructor(lines: readonly number[][], preference?: number[], loops: readonly number[][] = []) {
+  /** `lines`, each preferred `preference[i]` times as much as a line with 1 (all 1 if not given) and driven `ways[i]` (both ways if not given). `loops` are driven one way only, each from a point of a line round and back to it. */
+  constructor(lines: readonly number[][], preference?: number[], loops: readonly number[][] = [], ways?: readonly Ways[]) {
     const index = new Map<string, number>();
     const node = (x: number, z: number) => {
       const key = `${x},${z}`;
@@ -46,6 +49,7 @@ class Network {
         this.xz.push(x, z);
         this.next.push([]);
         this.preferred.push([]);
+        this.meet.push(0);
       }
       return i;
     };
@@ -55,10 +59,11 @@ class Network {
       for (let i = 0; i < p.length; i += 2) {
         const n = node(p[i], p[i + 1]);
         if (prev >= 0 && prev !== n) {
-          this.next[prev].push(n);
-          this.preferred[prev].push(liked);
-          this.next[n].push(prev);
-          this.preferred[n].push(liked);
+          const way = ways?.[line] ?? 0;
+          if (way !== -1) { this.next[prev].push(n); this.preferred[prev].push(liked); }
+          if (way !== 1) { this.next[n].push(prev); this.preferred[n].push(liked); }
+          this.meet[prev]++;
+          this.meet[n]++;
         }
         prev = n;
       }
@@ -74,8 +79,10 @@ class Network {
           this.xz.push(p[i], p[i + 1]);
           this.next.push([]);
           this.preferred.push([]);
+          this.meet.push(0);
         }
         this.next[prev].push(n);
+        this.meet[prev]++;
         this.preferred[prev].push(1);
         prev = n;
       }
@@ -453,11 +460,11 @@ class Wanderers {
   /** Which of car `i`'s turn signals is lit now (1 left, -1 right, 0 neither): blinking from a little before a turn at a junction until it's round it. */
   private signalFor(w: Walker, i: number): number {
     if (w.shove) return 0;
-    const net = this.net.next;
+    const meet = this.net.meet;
     // (Each car's signal blinks in its own time.)
     const clock = this.clock + i * 0.37;
-    if (net[w.to].length >= 3 && w.length - w.along < SIGNAL_FROM) return blinker(w.turnAhead, clock);
-    if (w.prev >= 0 && net[w.from].length >= 3 && w.along < w.reachBehind) return blinker(w.turnBehind, clock);
+    if (meet[w.to] >= 3 && w.length - w.along < SIGNAL_FROM) return blinker(w.turnAhead, clock);
+    if (w.prev >= 0 && meet[w.from] >= 3 && w.along < w.reachBehind) return blinker(w.turnBehind, clock);
     return 0;
   }
 
@@ -886,9 +893,8 @@ class Wanderers {
     const xz = this.net.xz;
     let run = w.length - w.along, from = w.from, at = w.to;
     while (run < max) {
-      const ways = this.net.next[at];
-      if (ways.length !== 2) break;
-      const on = ways[0] === from ? ways[1] : ways[0];
+      const on = this.net.meet[at] === 2 ? this.net.next[at].find((n) => n !== from) : undefined;
+      if (on === undefined) break;
       const ix = xz[at * 2] - xz[from * 2], iz = xz[at * 2 + 1] - xz[from * 2 + 1];
       const ox = xz[on * 2] - xz[at * 2], oz = xz[on * 2 + 1] - xz[at * 2 + 1];
       const length = Math.hypot(ox, oz);
@@ -1198,7 +1204,7 @@ export class AmbientLife implements ReactiveTraffic {
     // Cars and people gather where the town is busy (see `busyness.ts`), and cars keep to the main roads more.
     const busyness = new Busyness(drawsOf(map));
     const driven = roundIslands(streets.map((r) => r.p), CAR_RIGHT, BULB_RADIUS);
-    const streetNet = new Network(driven.streets, streets.map((r) => (r.k === 'major' ? MAIN_ROAD_PREFERRED : 1)), driven.loops);
+    const streetNet = new Network(driven.streets, streets.map((r) => (r.k === 'major' ? MAIN_ROAD_PREFERRED : 1)), driven.loops, waysDriven(driven.streets, streets.map((r) => r.o)));
     const pathNet = new Network(paths);
     streetNet.measure(busyness);
     pathNet.measure(busyness);
