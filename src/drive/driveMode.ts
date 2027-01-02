@@ -500,7 +500,7 @@ export class DriveMode {
   /** How dirty the car is, how that looks, the car wash, and how dirty it was when it went in. */
   readonly grime = new Grime();
   private readonly grimePaint = new GrimePaint();
-  carWash: CarWash | null = null;
+  carWashes: readonly CarWash[] = [];
   private dirtyGoingIn = 0;
   private busSign: THREE.Object3D | null = null;
   /** The bus trip under way, if that's the game, with the best score so far and the marks on the road. */
@@ -2258,12 +2258,12 @@ export class DriveMode {
       if (this.grime.wash(dt * RINSE) && this.dirtyGoingIn >= WORTH_WASHING) this.tellNews('★ Rinsed clean by somebody’s sprinkler!');
     } else {
       this.dirtyGoingIn = 0;
-      if (!this.air.flying && this.grime.drive(dt, speed, onRoad, this.surface)) this.tellNews('🚗 Your car is filthy! There’s a car wash behind Sunset Mart on Bishop Boulevard');
+      if (!this.air.flying && this.grime.drive(dt, speed, onRoad, this.surface)) this.tellNews('🚗 Your car is filthy! RPM Express Wash and Sunset Mart, both off Bishop Boulevard, have a car wash');
     }
     const said = this.air.flying ? null : this.schoolBuses?.says(this.car);
     if (said) this.tellNews(said);
     this.grimePaint.show(this.grime);
-    this.carWash?.update(dt, this.car, washing ? (puff) => this.spray.add(puff) : null);
+    for (const wash of this.carWashes) wash.update(dt, this.car, washing ? (puff) => this.spray.add(puff) : null);
   }
 
   /** Something worth saying in free drive, at the top of the screen for a few seconds. */
