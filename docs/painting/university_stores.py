@@ -38,6 +38,7 @@ MATS = {
     'yellow': ('trim', rgb(238, 200, 76)),
     'red': ('trim', rgb(204, 62, 58)),
     'blue': ('trim', rgb(70, 136, 196)),
+    'ink': ('trim', rgb(48, 112, 78)),
     'dark': ('glass', rgb(44, 42, 40)),
     'glass': ('glass', rgb(104, 136, 150)),
     'glass_dark': ('glass', rgb(50, 64, 74)),
@@ -104,10 +105,11 @@ for s in (12.3, 24.35, 33.6, 43.6): spout(sd, at_(s), big)
 for s in (18.0, 30.0): box(sd, at_(s) - 0.35, at_(s) + 0.35, 0.05, 0.15, g + 3.05, g + 3.15, 'rail', skip='K')
 # the dock itself
 dock = S(-15.7, N + 1.0, -15.7, AN)
-ring = [(*T(-15.7, N + 1), g), (*T(-15.7, AN), g), (*T(W, AN), g), (*T(W, N + 1), g)]
+TOP = g + 0.1
+ring = [(*T(-15.7, N + 1), TOP), (*T(-15.7, AN), TOP), (*T(W, AN), TOP), (*T(W, N + 1), TOP)]
 poly(ring, 'slab')
-face(dock, 0, dock.L, low - 0.6, g, 'slab')
-face(S(W, N + 1, -15.7, N + 1), 0, 3.0, low - 0.6, g, 'slab')
+face(dock, 0, dock.L, low - 0.6, TOP, 'slab')
+face(S(W, N + 1, -15.7, N + 1), 0, 3.0, low - 0.6, TOP, 'slab')
 face(dock, 0, dock.L, g - 0.16, g - 0.12, 'line', 0.012)
 for s in (13.2, 14.6, 26.9, 28.3):
     k = dock.L - (s - (F - AN))
@@ -169,7 +171,7 @@ face_ = Side(p + (T(-1, 0.35) - T(0, 0)).normalized() * 1.68 + (T(-0.35, -1) - T
 m, h = face_.L / 2, z + 4.0
 r = 0.24
 for dx, dz, mat in ((0, r, 'red'), (-r, 0, 'blue'), (r, 0, 'yellow'), (0, -r, 'tank2')): shape(face_, m + dx, 0.0, [(0, h + dz + r), (-r, h + dz), (0, h + dz - r), (r, h + dz)], mat)
-text(face_, m, 0.0, z + 2.55, 'LIQUID NITROGEN', 0.16, 'line', width=1.1)
+text(face_, m, 0.0, z + 2.55, 'LIQUID NITROGEN', 0.2, 'ink', width=1.15)
 for e, d in ((-21.9, 26.2), (-21.9, 28.0), (-21.9, 29.9), (-21.9, 31.7), (-20.1, 32.2), (-18.3, 32.2), (-19.3, 25.3)):
     q = T(e, d)
     tube(q, 0.13, ground(*q) - 0.2, ground(*q) + 1.25, 'yellow', n=7)
