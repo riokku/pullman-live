@@ -357,6 +357,12 @@ function wallTop(building: MapBuilding, ring: [number, number][], family: Return
   if (inComplex || isStorybookApartments(building, shop)) {
     // About one in three has a hipped roof all round. Its floors stand on the highest ground under it.
     const plan = planRoof(ring, hashString(`hip:${building.p.slice(0, 4).join(',')}`) % 3 === 0);
+    const measured = building.look?.eaves;
+    if (measured !== undefined) {
+      const floor = ring.reduce((sum, [x, z]) => sum + terrain.heightAt(x, z), 0) / ring.length;
+      const eaves = Math.max(floor + measured, maxGround + HOUSE_MIN_EAVES);
+      return { minGround, maxGround, gable: null, eaves, plan: withRise(plan, Math.max(floor + building.h - eaves, 0.6)), storeys: Math.max(1, Math.round((eaves - maxGround - HOUSE_FLOOR) / STOREY)) };
+    }
     // Small outbuildings tagged as apartments (mailbox shelters, sheds) get one floor, and so do
     // the low unlabelled buildings of a complex (its office or laundry).
     const storeys = footprintArea(ring) < SMALL_OUTBUILDING || (inComplex && complexOutbuilding(building, ring)) ? 1 : apartmentStoreys(building.h);
@@ -366,6 +372,12 @@ function wallTop(building: MapBuilding, ring: [number, number][], family: Return
   const gable = family === 'house' && ring.length === 4 && building.h < 12 ? gableShape(ring) : null;
   const eaves = Math.max(minGround + building.h - (gable ? gable.rise : 0), maxGround + 2.4);
   return { minGround, maxGround, gable, eaves, plan: null, storeys: 1 };
+}
+
+/** The same roofs, made steeper or flatter so the highest rises `rise` over the eaves. */
+function withRise(plan: RoofPlan, rise: number): RoofPlan {
+  const by = plan.rise > 0 ? rise / plan.rise : 1;
+  return { ...plan, rise: plan.rise * by, blocks: plan.blocks.map((b) => ({ ...b, rise: b.rise * by })) };
 }
 
 /**
