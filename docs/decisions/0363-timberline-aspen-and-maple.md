@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | Timberline on the Green, the 17 between Terre View Drive and Merman Drive | 646 (two floors) to 1,996 (two blocks) | its look: photos of the same complex's buildings across Terre View Drive. These buildings: only glimpses through the windows of their flats and clubhouse (white gable ends, slate blue walls, white rails, red balcony edges) | which parts of each are blue, the windows' places, the stair halls' doors and windows |
 | Aspen Village A to O | 1,570 to 1,860 | two photos of its buildings from near the ground, one from a balcony | sides no photo shows, which follow the plan; M's paler roof, seen only from the air |
-| Maple Valley A to F, Q, S to W | 1,586 to 1,906 | photos of W, F and a building marked I from the front, and of the complex from above | the same; the door of the sheds by Q and S |
+| Maple Valley A to F, Q, S to W | 1,586 to 1,998 | photos of W, F and a building marked I from the front, and of the complex from above | the same; the door of the sheds by Q and S |
 
 - Aspen Village and Maple Valley are one family in three sizes, so one script, `aspen_maple.py`, builds both.
 - The photos show a green letter on three of the buildings. The others have theirs in the same kind of place.
