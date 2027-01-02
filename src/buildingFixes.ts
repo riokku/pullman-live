@@ -235,6 +235,9 @@ export const BUILDING_FIXES: readonly BuildingFix[] = [
   // The gas station where Main and Paradise meet. Its model has the pump canopy the map draws as a building of its own.
   { was: [-60.55, 192.63], n: 'Conoco' },
   { was: [-49.4, 180.9], gone: true },
+  // Hotel McCoy on Paradise Street, in two buildings (docs/painting/hotel_mccoy.py).
+  { was: [-44.75, 228.35], p: [-46.28, 246.34, -26.66, 229.28, -33.22, 221.74, -40.62, 228.16, -44.36, 223.86, -49.04, 227.93, -58.09, 217.52, -65.64, 224.08], k: 'hotel', h: 8.5, n: 'Hotel McCoy' },
+  { was: [-12.64, 203.88], p: [-17.52, 221.2, 0.59, 205.46, -8.46, 195.04, -10.12, 196.49, -12.74, 193.47, -17.12, 197.27, -14.5, 200.29, -26.57, 210.79], k: 'hotel', h: 5.9 },
 ];
 
 function middleOf(p: FlatPoints): [number, number] {
