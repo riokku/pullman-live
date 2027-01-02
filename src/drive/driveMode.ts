@@ -44,6 +44,7 @@ import { DaringSign } from './daringSign';
 import { JumpBook, pushOffRamp, rampAt, type JumpRamp } from './jumpRamps';
 import { JumpRampPicture } from './jumpRampPicture';
 import { ScrapbookPages } from './scrapbookPages';
+import { StickerAlbum, STICKERS } from './stickers';
 import { besideCar, BODY, keepOut, REACHES_CAR, STOPPED, walk, type Walker } from './onFoot';
 import type { Strollers } from './strollers';
 import { lastHero, rememberHero, type HeroKind } from '../invasion/heroes';
@@ -533,7 +534,6 @@ export class DriveMode {
   private errandResult = '';
   /** The golden lentils hidden around town, which ones you've found, and the book their stories go in. */
   private readonly scrapbook = new Scrapbook();
-  private readonly pages = new ScrapbookPages(this.scrapbook);
   private readonly glints = new LentilGlints((x, z) => this.standingAt(x, z));
   /** Close calls, slides and jumps in a row, and the sign that counts them. */
   private daring = new Daring();
@@ -541,6 +541,8 @@ export class DriveMode {
   /** Free drive's hay-bale jumps (built on your first drive), your best off each, and the one you're flying off. */
   private ramps: JumpRampPicture | null = null;
   private readonly jumps = new JumpBook();
+  private readonly album = new StickerAlbum(this.scrapbook, this.jumps, () => this.busRoute);
+  private readonly pages = new ScrapbookPages(this.scrapbook, this.album);
   private flyingOff: JumpRamp | null = null;
   private onRamp: JumpRamp | null = null;
   private readonly bookButton: HTMLButtonElement;
@@ -613,7 +615,7 @@ export class DriveMode {
         <button type="button" data-hero="cook" title="Quick on their feet"><span aria-hidden="true">🧑‍🍳</span>The Cook</button>
         <button type="button" data-hero="farmer" title="Slow, strong and sturdy"><span aria-hidden="true">🧑‍🌾</span>The Farmer</button></div>
       <div class="drive-modes">${'<button type="button" class="drive-mode"></button>'.repeat(GAMES.length - 1)}</div>
-      <div class="drive-ends"><button type="button" class="drive-stop">Stop driving</button><button type="button" class="drive-mode drive-book" title="The golden lentils you've found, and hints for the rest"></button><button type="button" class="drive-mute"></button></div>
+      <div class="drive-ends"><button type="button" class="drive-stop">Stop driving</button><button type="button" class="drive-mode drive-book" title="Your stickers and best scores, and the golden lentils you've found"></button><button type="button" class="drive-mute"></button></div>
       <div class="drive-hint">W A S D or arrow keys · <span></span> · <span>H to honk</span> · M for sound · Q for this menu · Esc to stop</div>
       </div>`;
     paintIcons(this.panel);
@@ -715,6 +717,9 @@ export class DriveMode {
     this.showMenu(true);
     this.foldsAway = true;
     this.panel.hidden = this.pad.hidden = this.dial.el.hidden = false;
+    // (The bus route has come by now, so a trip driven another day counts too.)
+    this.album.fresh();
+    this.showBook();
     document.body.classList.add('driving');
     this.placeCar();
     // Start the camera right behind the car rather than swooping in from the map view.
@@ -1279,17 +1284,23 @@ export class DriveMode {
     }
     if (this.scrapbook.full) this.sound.newBest(); else this.sound.dropOff();
     this.rumble(0.4);
-    this.showBook();
     if (this.game === 'free') this.pages.tell(lentil);
     else {
       this.news = `🟡 A golden lentil! Its story is in your scrapbook (${this.scrapbook.found} of ${LENTILS.length})`;
       this.newsUntil = this.clock + 4;
     }
+    this.giveStickers();
+  }
+
+  /** Call when you've done something: a sticker for it, if it's earned one. */
+  private giveStickers(): void {
+    this.pages.award(this.album.fresh());
+    this.showBook();
   }
 
   /** How full the scrapbook is, on its button. */
   private showBook(): void {
-    setIconText(this.bookButton, `📚 Scrapbook ${this.scrapbook.found}/${LENTILS.length}`);
+    setIconText(this.bookButton, `📚 Scrapbook ${this.scrapbook.found + this.album.count}/${LENTILS.length + STICKERS.length}`);
   }
 
   /** A timed run: the countdown, each gate and the finish, the arrow to the next gate and what the panel says. */
@@ -1325,6 +1336,7 @@ export class DriveMode {
     if (event.kind === 'finish') {
       const before = this.bestLap?.time ?? null;
       const newBest = !!this.bestLap?.record(trial.splits);
+      this.giveStickers();
       const gap = before === null ? '' : ` (${gapWords(event.time - before)})`;
       const best = newBest ? ` · 🏆 New best!${gap}` : before === null ? '' : ` · Best: ${lapWords(before)}${gap}`;
       this.trialResult = `🏁 ${DOWNTOWN.name}: ${lapWords(event.time)}${best}`;
@@ -1400,6 +1412,7 @@ export class DriveMode {
       this.car = { ...this.car, speed: 0 };
       const before = this.bestRun?.best ?? null;
       const newBest = !!this.bestRun?.record(event.score);
+      this.giveStickers();
       const best = newBest ? ' · 🏆 New best!' : before === null ? '' : ` · Best: ${before}`;
       this.runResult = `🎉 End of the line! ${event.score} out of ${run.most} · ${lateWords(event.late)}${best}`;
       this.stopMarks?.show(null, 0);
@@ -1517,6 +1530,7 @@ export class DriveMode {
     }
     const before = this.bestErrand?.best ?? null;
     const newBest = !!this.bestErrand?.record(event.score);
+    this.giveStickers();
     const best = newBest ? ' · 🏆 New best!' : before === null ? '' : ` · Best: ${before}`;
     this.errandResult = `${stars(event.score, run.most)} ${run.errand.result?.(event.left) ?? `${run.errand.things(event.left)} delivered`}${event.quick ? ` · +${event.quick} for being quick` : ''} · ${event.score} points${best}`;
     const { x, z } = run.errand.crowd;
@@ -1587,6 +1601,7 @@ export class DriveMode {
     const { delivered, earned } = this.round;
     const before = this.bestScore.best;
     const newBest = this.bestScore.record({ earned, delivered });
+    this.giveStickers();
     this.shift = null;
     this.chatter.leave();
     this.markers.show([], null);
@@ -1979,6 +1994,7 @@ export class DriveMode {
     const words = this.flyingOff && this.jumps.landed(this.flyingOff, airtime);
     this.flyingOff = null;
     if (!words) return false;
+    this.giveStickers();
     this.news = words;
     this.newsUntil = this.clock + 4;
     this.sound.dropOff();
