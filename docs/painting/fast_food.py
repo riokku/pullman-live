@@ -1,12 +1,13 @@
 # Builds the three drive-through restaurants on NE Stadium Way for Pullman Live (decision 0378), McDonald's, Taco Bell
-# and Jack in the Box, and the McDonald's on Bishop Boulevard (decision 0379), one at a time.
+# and Jack in the Box, the McDonald's on Bishop Boulevard (decision 0379), and Starbucks and Chipotle on
+# Brelsford Drive (decision 0381), one at a time.
 #
 # From the 2024 lidar survey: the walls, the roofs and the walls round them, the taller parts, the awnings, where the
 # tall signs stand and how high they are, and McDonald's two yellow covers where you order. From the aerial photo: the lanes.
 # No street photo was used, so the doors, the windows, the wall colours and the small things are a guess from how
 # such restaurants usually look. Names are plain letters: no brand's own sign is copied.
 #
-# usage: python -I fast_food.py <ground.json> <out.blend> <out.glb> <mcdonalds_grand|taco_bell|jack_in_the_box|mcdonalds_bishop>
+# usage: python -I fast_food.py <ground.json> <out.blend> <out.glb> <mcdonalds_grand|taco_bell|jack_in_the_box|mcdonalds_bishop|starbucks_bishop|chipotle>
 #   ground.json from node tools/landmark-footprint.mjs --outline <its outline in src/buildingFixes.ts> --grid 4 --margin 30 --json
 # then: npx @gltf-transform/cli meshopt <out.glb> public/models/landmarks/<name>.glb
 import math, os, sys
@@ -21,6 +22,8 @@ PLACE = {
     'taco_bell': dict(o=(456.1, -854.96), turn=21.6, body=(-12.6, 12.6, -5.15, 5.15)),
     'jack_in_the_box': dict(o=(370.4, -984.4), turn=60.6, body=(-11.9, 10.6, -4.7, 6.6)),
     'mcdonalds_bishop': dict(o=(-356.1, 1792.3), turn=83.8, body=(-19.6, 19.5, -7.3, 5.2), bump=(-5.9, 14.6, 7.3)),   # bump: the part that stands out to the lane
+    'starbucks_bishop': dict(o=(-22.0, 1855.2), turn=-9.9, body=(-10.7, 13.6, -5.5, 3.4)),
+    'chipotle': dict(o=(-61.1, 1927.1), turn=-2.9, body=(-9.8, 11.6, -6.5, 5.4)),
 }[WHICH]
 T = math.radians(PLACE['turn'])
 W, E, S, N = PLACE['body']
@@ -40,6 +43,8 @@ COLOURS = {
     'jack_in_the_box': dict(wall=rgb(232, 224, 208), foot=('stone', rgb(128, 122, 118)), band=rgb(112, 108, 108), main=rgb(206, 48, 42), dark=rgb(140, 28, 32), sign=rgb(206, 48, 42), word=rgb(255, 250, 242), wood=rgb(150, 108, 74)),
 }
 COLOURS['mcdonalds_bishop'] = {**COLOURS['mcdonalds_grand'], 'wall': rgb(198, 178, 150), 'foot': ('stone', rgb(150, 134, 116)), 'band': rgb(92, 74, 64), 'wood': rgb(150, 98, 62)}
+COLOURS['starbucks_bishop'] = dict(wall=rgb(176, 164, 148), foot=('stone', rgb(112, 106, 102)), band=rgb(74, 68, 64), main=rgb(38, 110, 80), dark=rgb(40, 62, 54), sign=rgb(38, 110, 80), word=rgb(252, 248, 238), wood=rgb(158, 104, 64))
+COLOURS['chipotle'] = dict(wall=rgb(92, 84, 80), foot=('stone', rgb(120, 112, 106)), band=rgb(58, 52, 50), main=rgb(140, 40, 30), dark=rgb(70, 30, 26), sign=rgb(140, 40, 30), word=rgb(255, 248, 236), wood=rgb(176, 118, 70))
 COLOURS = COLOURS[WHICH]
 C = COLOURS
 MATS = {
@@ -425,6 +430,129 @@ if WHICH == 'mcdonalds_bishop':
         for k in range(6): text(side, 3, -.14 + .06 * k, g + 8.55, 'M', 4.1, 'gold', weight=.01)
     bed([at(u, v) for u, v in ((3.1, S - 1.35), (11.0, S - 1.35), (11.0, S - .15), (3.1, S - .15))], 8, 6)
     bed([spot(*p) for p in ((-359.2, 1765.2), (-352.4, 1765.8), (-352.2, 1762.0), (-357.6, 1762.4))], 7, 7)
+    HIGH = 7
+
+def patio_cover(u0, u1, v0, v1, z, posts):
+    """A slatted roof over the tables, on thin posts at `posts`."""
+    for s in sides(ring(u0, u1, v0, v1)): box(s, 0, s.L, -.14, 0, z - .22, z, 'band', 'K')
+    n = round((u1 - u0) / .5)
+    for k in range(n):
+        u = u0 + (k + .5) * (u1 - u0) / n
+        s = Side(at(u, v0), at(u, v1))
+        box(s, 0, s.L, -.05, .05, z - .14, z - .02, 'wood', '')
+    for c in posts: tube(at(*c), .08, z_at(at(*c)) - .3, z - .1, 'band', 6)
+
+def cup(side, s, z, h, out=0):
+    """A picture of a hot drink on a wall: the cup, its lid and sleeve, and steam."""
+    K.shape(side, s, out + .04, [(.66 * h * math.cos(a * math.pi / 10), z + .5 * h + .66 * h * math.sin(a * math.pi / 10)) for a in range(20)], 'main')
+    K.shape(side, s, out + .05, [(-.27 * h, z + .62 * h), (-.2 * h, z), (.2 * h, z), (.27 * h, z + .62 * h)], 'letter')
+    K.shape(side, s, out + .06, [(-.25 * h, z + .46 * h), (-.222 * h, z + .18 * h), (.222 * h, z + .18 * h), (.25 * h, z + .46 * h)], 'wood')
+    K.shape(side, s, out + .06, [(-.31 * h, z + .62 * h), (.31 * h, z + .62 * h), (.26 * h, z + .74 * h), (-.26 * h, z + .74 * h)], 'cap')
+    for d in (-.1, .1): K.shape(side, s + d * h, out + .05, [(-.03 * h, z + .8 * h), (.03 * h, z + .8 * h), (.07 * h, z + .9 * h), (.02 * h, z + h), (-.03 * h, z + h), (.01 * h, z + .9 * h)], 'letter')
+
+# ---- Starbucks on Brelsford Drive ---------------------------------------------------------------------------------
+if WHICH == 'starbucks_bishop':
+    FL += .1
+    SPLIT, ROOF = 5.3, FL + 4.4
+    TALL, LOW = ring(W, SPLIT, S, N), ring(SPLIT, E, S, N)
+    HI, LO = FL + 6.1, FL + 4.95
+    s_, _, n_, w_ = sides(TALL)
+    # the cafe, towards the lot: glass under the long patio cover, and the name above it
+    glass = [(.5, 3.5), (4.0, 7.0), (7.5, 9.1), (11.6, 15.5)]
+    walls(s_, [(p, q, FL + .5, FL + 2.8) for p, q in glass] + [(9.35, 11.3, FL, FL + 2.8)], HI, 2.6)
+    for p, q in glass: window(s_, p, q, lo=.5, hi=2.8, cols=max(2, round((q - p) / 1.1)))
+    K.glass_doors(s_, 9.35, 11.3, FL, 2.8)
+    slats(s_, .2, 4.6, FL + 3.7, FL + 5.9)
+    text(s_, 9.9, .05, FL + 4.7, 'STARBUCKS', .85, 'letter')
+    cup(s_, 2.4, FL + 4.0, 1.55, .12)
+    patio_cover(W, SPLIT + 1.1, S - 2.15, S - .02, FL + 3.3, [(u, S - 2.0) for u in (-10.5, -6.4, -2.3, 1.8, 6.2)])
+    # the side towards Chipotle's street corner, with a second cover over its tables
+    glass = [(.9, 4.1), (4.7, 7.9)]
+    walls(w_, [(p, q, FL + .5, FL + 2.8) for p, q in glass], HI, 2.6)
+    for p, q in glass: window(w_, p, q, lo=.5, hi=2.8, cols=3)
+    cup(w_, w_.L / 2, FL + 4.0, 1.55)
+    patio_cover(W - 3.4, W - .02, -4.3, 2.3, FL + 3.3, [(W - 3.25, v) for v in (-4.15, -1.0, 2.15)])
+    # the kitchen end, lower
+    k_s, k_e, k_n, _ = sides(LOW)
+    walls(k_s, [(2.6, 4.4, FL + .95, FL + 2.7)], LO, 1.4); window(k_s, 2.6, 4.4)
+    K.solid_door(k_s.part(0, k_s.L, .03), 6.2, 7.2, FL, 2.1, 'door', 'frame', depth=-.01)
+    walls(k_e, [], LO, 1.4); walls(k_n, [], LO, 1.4)
+    slats(k_e, 1.2, k_e.L - 1.2, FL + 1.1, FL + 3.3)
+    text(k_e, k_e.L / 2, .05, FL + 4.25, 'DRIVE THRU', .55, 'letter')
+    # the lane's side, and the little tower where you pick up
+    walls(n_, [(1.0, 3.4, FL + .95, FL + 2.6), (11.6, 14.6, FL + .95, FL + 2.6)], HI, 2.6)
+    window(n_, 1.0, 3.4, hi=2.6); window(n_, 11.6, 14.6, hi=2.6, cols=3)
+    HATCH = ring(-3.6, -.6, N - .4, N + 1.2)
+    tower(HATCH, HI, 'main')
+    h = sides(HATCH)[2]
+    K.glazing(h, .55, 2.45, FL + .95, FL + 2.5, 2, [.74], sill='cap', reveal=False, depth=-.03)
+    awning(h, .05, 2.95, FL + 2.85, 1.0, 'band', .4)
+    text(h, 1.5, 1.03, FL + 3.04, 'PICK UP', .24, 'letter')
+    cup(h, 1.5, FL + 3.8, 1.7)
+    pick_up(h, .55, 2.45, 'main')
+    K.parapet(TALL, HI + .1, ROOF, 'cap', 'back', w=.4, over=.1, lip=.2)
+    K.parapet(LOW, LO + .1, ROOF, 'cap', 'back', w=.35, over=.1, lip=.2)
+    step = sides(TALL)[1]
+    holed(step, ROOF, HI, [], 'band', lifts=False)
+    for u, v, w, d, hh in ((-5.3, -2.0, 3.0, 2.8, 1.1), (9.9, -.4, 3.0, 1.8, 1.1), (-.4, .6, 1.0, 1.0, .6)): unit(RIGHT, u - W, -(v - S), w, d, ROOF, hh)
+    menu(at(16.1, -1.6), PLACE['turn'])
+    c = at(16.1, 1.9); g = z_at(c)
+    tube(c, .09, g - .3, g + 2.9, 'band', 7); box(Side(c, at(19.2, 1.9)), 0, 3.1, -.07, .07, g + 2.7, g + 2.9, 'yellow', '')
+    for c in ((-12.4, -2.9), (-12.4, .7), (-9.3, S - 1.2), (-5.0, S - 1.2)): table(at(*c), 20, 'main')
+    for c in ((3.2, S - 1.1), (7.0, S - .7)): c = at(*c); tube(c, .3, z_at(c) - .2, z_at(c) + .55, 'band', 8, r1=.36); K.bush(c, .34, z_at(c) + .45, .6, 'leaf', c[0])
+    bins(ring(10.9, 16.0, -11.5, -8.0))
+    bed(ring(-15.9, -14.6, -5.2, 2.2), 7, 2)
+    tall_sign(spot(-45.0, 1877.4), -12, 5.6, 2.9, [('STARBUCKS', .42, -.6, 'letter', 2.5)], 'DRIVE-THRU')
+    HIGH = 7
+
+# ---- Chipotle -----------------------------------------------------------------------------------------------------
+if WHICH == 'chipotle':
+    FL += .1
+    ROOF, TOP = FL + 4.6, FL + 5.65
+    # the north side, towards the street and most of the lot
+    glass = [(.8, 3.6), (4.2, 7.0), (7.6, 10.4)]
+    walls(LEFT, [(p, q, FL + .6, FL + 2.8) for p, q in glass], TOP, 1.9)
+    for p, q in glass: window(LEFT, p, q, lo=.6, hi=2.8, cols=3)
+    awning(LEFT, .5, 10.7, FL + 2.95, .9, 'main', .18)
+    slats(LEFT, 13.2, 20.2, FL + 1.1, FL + 3.4)
+    text(LEFT, 5.7, .05, FL + 4.65, 'CHIPOTLE', .95, 'letter')
+    # a red pepper beside the name
+    def pepper(side, s, z, h):
+        pts = [(h * (.5 * math.cos(a) - .1), z + h * .42 * math.sin(a)) for a in (x * math.pi / 8 for x in range(-1, 9))] + [(h * (.34 * math.cos(a) - .12), z + h * (.2 * math.sin(a) - .1)) for a in (x * math.pi / 8 for x in range(8, -2, -1))]
+        K.shape(side, s, .05, pts, 'red'); K.shape(side, s + .4 * h, .06, [(-.1 * h, z - .22 * h), (.12 * h, z - .22 * h), (.06 * h, z - .06 * h), (-.06 * h, z - .06 * h)], 'green')
+    pepper(LEFT, 10.6, FL + 4.6, 1.5)
+    # the east end: the way in, under the flat awning, and the tables outside
+    d = (4.6, 6.6)
+    glass = [(.7, 3.9), (7.3, 11.1)]
+    walls(END, [(p, q, FL + .6, FL + 2.8) for p, q in glass] + [(*d, FL, FL + 2.6)], TOP, 1.9)
+    for p, q in glass: window(END, p, q, lo=.6, hi=2.8, cols=3)
+    K.glass_doors(END, *d, FL, 2.6)
+    awning(END, 3.9, 11.4, FL + 2.85, 1.3, 'main', .2)
+    text(END, END.L / 2, .05, FL + 4.65, 'CHIPOTLE', .95, 'letter')
+    # the lane's side: the tower with the window, as the survey has it
+    walls(RIGHT, [(1.2, 3.4, FL + .95, FL + 2.6)], TOP, 1.9); window(RIGHT, 1.2, 3.4, hi=2.6)
+    K.solid_door(RIGHT.part(0, RIGHT.L, .03), 6.0, 7.0, FL, 2.1, 'door', 'frame', depth=-.01)
+    HATCH = ring(4.2, 8.7, S - 1.1, S + .5)
+    tower(HATCH, FL + 6.15, 'wall')
+    h = sides(HATCH)[0]
+    slats(h, .2, 4.3, FL + 3.5, FL + 5.9)
+    K.glazing(h, 1.3, 3.2, FL + .95, FL + 2.5, 2, [.74], sill='cap', reveal=False, depth=-.03)
+    awning(h, .5, 4.0, FL + 2.9, 1.8, 'main', .35)
+    text(h, 2.25, 1.83, FL + 3.07, 'PICK UP', .24, 'letter')
+    pick_up(h, 1.3, 3.2, 'main')
+    # the west end, towards the bins
+    walls(FRONT, [], TOP, 1.9)
+    text(FRONT, FRONT.L / 2, .05, FL + 4.65, 'CHIPOTLE', .95, 'letter')
+    K.parapet(BODY, TOP + .1, ROOF, 'cap', 'back', w=.35, over=.1, lip=.2)
+    for u, v, w, d_, hh in ((-4.8, 1.3, 3.4, 2.2, 1.3), (-1.8, 1.8, 2.2, 1.6, 1.3), (5.2, -3.6, 1.8, 1.4, 1.1), (.9, -4.6, 1.2, 1.2, 1.1)): unit(RIGHT, u - W, -(v - S), w, d_, ROOF, hh)
+    for c in ((14.6, 2.6), (16.9, .2), (14.7, -3.4)): table(at(*c), 15, 'main')
+    for a, b in (((13.2, 4.6), (18.2, 4.6)), ((18.2, 4.6), (18.2, -5.2)), ((18.2, -5.2), (13.6, -5.2))):  # a low rail round them
+        f = Side(at(*a), at(*b)); g = min(z_at(at(*a)), z_at(at(*b)))
+        box(f, 0, f.L, -.03, .03, g + .88, g + .95, 'band', '')
+        for k in range(round(f.L / 1.2) + 1): c = f.at(f.L * k / round(f.L / 1.2), 0); tube(c, .04, z_at(c) - .2, g + .9, 'band', 5)
+    bins(ring(-32.3, -25.5, 13.7, 19.7))
+    bed(ring(-12.2, -10.9, -3.0, 5.0), 7, 5)
+    bed(ring(-3.4, 2.4, N + .15, N + 1.15), 5, 8)
     HIGH = 7
 
 K.finish(WHICH, MATS, __file__, high=HIGH)
