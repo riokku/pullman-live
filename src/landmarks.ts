@@ -767,6 +767,7 @@ export const LANDMARKS: Landmark[] = [
   { note: 'WSU Plant Sciences greenhouses, the east group on Grimes Way', model: 'models/landmarks/plant_greenhouses_east.glb', x: 1832.79, z: 111.79, rotationDegrees: 0 },
   { note: 'Cougar Baseball clubhouse and the Bailey-Brayton Field gateway', model: 'models/landmarks/baseball_clubhouse.glb', x: 1579.51, z: -420.68, rotationDegrees: 0 },
   { note: 'WSU Cattle Feeding Laboratory, Grimes Way', model: 'models/landmarks/cattle_feeding_laboratory.glb', x: 2522.57, z: 131.7, rotationDegrees: 0 },
+  { note: 'WSU University Stores, 410 SE Dairy Road', model: 'models/landmarks/university_stores.glb', x: 2358.4, z: 506.55, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */
