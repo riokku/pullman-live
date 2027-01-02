@@ -25,6 +25,7 @@ import { HeadStart } from './ahead/headStart';
 import { unpack } from './ahead/packing';
 import { buildingsToCome, theirShape } from './ahead/buildingsToCome';
 import { roadMeshes } from './roads';
+import { addBrickRoad } from './brickStreets';
 import { roadTopsOf } from './drive/roadTops';
 import { trailMesh } from './trails';
 import { buildOutdoorStairs } from './outdoorStairs';
@@ -151,7 +152,6 @@ import { fixBuildings } from './buildingFixes';
 import { fillSurveyedTags } from './buildingSurvey';
 import { buildCampusGrounds, campusCircles, campusGlobes, campusTrees, campusWalks, plantCampus } from './campusGrounds';
 import { buildCampusPaving, onCampusPaving, pathsOffPaving } from './campusPaving';
-import { addBrickRoad } from './brickStreets';
 import { addSiteFixes, buildSiteFixes, bushesOffSpaces, campusPlaces, dropFalseTrees, lawnPaint, markEvergreens, plantedIslands, SITE_FIXES, siteIslands, treesOffNewRoofs, treesOntoIslands } from './siteFixes';
 import { addTracedFields } from './tracedFields';
 import { buildBedGrass, plantLotBeds } from './lotBeds';
@@ -244,11 +244,12 @@ async function start(): Promise<void> {
   for (const coming of [landmarksComing, treesComing, loadPeople(), ...(location.hash === '#invasion' ? [import('./invasion/rig').then((rig) => rig.loadCast())] : [])]) coming.catch(() => { /* Dealt with where it's used. */ });
   // Fill in what the unlabelled buildings really are, before anything reads their tags.
   fillSurveyedTags(map.buildings);
+  // The sign for Pullman's last brick streets.
+  addBrickRoad(map);
   // The parks' walks, ponds and playgrounds put right after current photos.
   fixParks(map);
   // The paved forecourts and lots round the shops that the map leaves out, traced by hand.
   addSiteFixes(map);
-  addBrickRoad(map);
   // The wheat fields it leaves out, traced from aerial photos.
   addTracedFields(map);
   const sides = streetSides(map);
