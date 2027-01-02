@@ -7,7 +7,7 @@
 | Models | Triangles | Compared with | Estimated |
 | --- | --- | --- | --- |
 | Timberline A to N north of Terre View Drive, 35 | 933 to 2,206 (most 1,273) | three listing photos of A to D from near the ground, a view from a flat's window toward I to N, the complex's site plan and an aerial photo | the colours of E to H, which follow A to D by their roofs; the stair halls' doors and windows; the white walls beside them, seen only from the air |
-| Timberline's office and pool | 1,383 | two listing photos, of its front and its pool | windows on the north and east sides; where the chairs stand |
+| Timberline's office and pool | 1,655 | two listing photos, of its front and its pool | windows on the north and east sides; where the chairs stand |
 | Aspen Village's office, in two models | 700 and 358 | a listing photo of the front | the backs' windows and doors |
 | Maple Valley's office | 1,066 | a listing photo of the front | the backs' windows and doors |
 

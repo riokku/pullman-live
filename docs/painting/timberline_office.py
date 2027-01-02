@@ -167,7 +167,7 @@ for p, q in zip(ring, ring[1:]):
     for k in range(n):                                      # in lengths, each on its own ground
         part = sd.part(sd.L * k / n, sd.L * (k + 1) / n)
         g = ground(*part.at(part.L / 2))
-        for w in (part, part.flip()): bars(w, 0, w.L, g, 1.45, every=0.5, w=0.04)
+        for w in (part, part.flip()): bars(w, 0, w.L, g, 1.45, every=0.5, w=0.05, out=0.015)
 for x, zz in ((1625.6, -1473.6), (1637.2, -1470.6)):
     p = P(x, zz)
     g = ground(*p) + 0.08
