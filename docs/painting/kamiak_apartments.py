@@ -19,8 +19,8 @@ import village_kit
 
 WHICH, SEAT, X0, Z0 = int(ARGS[3]), *map(float, ARGS[4:7])
 MATS = {
-    'boards': ('trim', rgb(238, 238, 236)),
-    'line': ('trim', rgb(204, 206, 208)),
+    'boards': ('trim', rgb(255, 255, 253)),
+    'line': ('trim', rgb(218, 220, 222)),
     'foot': ('trim', rgb(168, 162, 154)),
     'grey': ('trim', rgb(128, 132, 138)),
     'dark': ('trim', rgb(84, 88, 96)),
