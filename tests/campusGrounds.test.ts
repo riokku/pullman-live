@@ -84,9 +84,18 @@ describe('a path a place moves', () => {
     expect(street.p).toEqual([0, 0, 10, 0]);
   });
 
+  it('loses a stretch no walk is laid on, and keeps what is on both sides of it', () => {
+    const lines = () => [road([0, 0, 10, 0, 20, 0, 30, 0]), road([20, 0, 10, 0]), road([10, 0, 20, 0], { k: 'minor' }), road([20, 0, 20, 9])];
+    const cut = lines(), same = lines();
+    addSiteFixes({ areas: [], roads: cut }, [{ name: '', ways: { cuts: [[10, 0, 20, 0]] } }]);
+    expect(cut.map((r) => r.p)).toEqual([[0, 0, 10, 0], [20, 0, 30, 0], [10, 0, 20, 0], [20, 0, 20, 9]]);
+    addSiteFixes({ areas: [], roads: same }, [{ name: '' }, { name: '', ways: {} }]);
+    expect(same).toEqual(lines());
+  });
+
   it('is found on the map by every place that moves one', () => {
     const joined = (a: number[]) => map.roads.some((r) => r.k === 'path' && corners(r.p).some(([x, z], i, all) => i > 0 && [[...all[i - 1], x, z], [x, z, ...all[i - 1]]].some((s) => s.every((v, k) => v === a[k]))));
-    for (const f of SITE_FIXES) for (const v of f.ways?.via ?? []) expect(joined(v.between), v.between.join()).toBe(true);
+    for (const f of SITE_FIXES) for (const s of [...(f.ways?.via ?? []).map((v) => v.between), ...(f.ways?.cuts ?? [])]) expect(joined(s), s.join()).toBe(true);
   });
 });
 
