@@ -201,6 +201,10 @@ export const BUILDING_FIXES: readonly BuildingFix[] = [
   { p: [-668.4, 1506.4, -679.7, 1524.9, -686.4, 1520.8, -675.1, 1502.3], k: 'yes', h: 5, look: { roof: '#8a6250' } },
   { p: [-689.3, 1387, -698, 1397.7, -691.8, 1402.8, -683.1, 1392.1], k: 'yes', h: 4, look: { roof: '#e6e5de' } },
   { was: [-716.5, 1450.9], gone: true },
+  // Stadium Way's three drive-through restaurants, where the 2024 survey has their walls (docs/painting/fast_food.py).
+  { was: [438.45, -952.55], p: [438.65, -936.22, 451.25, -961, 438.77, -967.35, 426.17, -942.56], h: 5.6 },
+  { was: [453.6, -855.92], p: [446.28, -845.53, 469.71, -854.81, 465.92, -864.39, 442.49, -855.11], h: 6.5 },
+  { was: [370.43, -984.35], p: [368.65, -971.73, 379.7, -991.33, 369.85, -996.87, 358.81, -977.27], h: 5.9 },
 ];
 
 function middleOf(p: FlatPoints): [number, number] {
