@@ -802,7 +802,7 @@ async function start(): Promise<void> {
       scene.add(rounds.group);
       ambient.schoolBuses = rounds.seen;
       drive.schoolBuses = rounds;
-      if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { rounds, ambient });
+      if (import.meta.env.DEV) Object.assign((window as unknown as { pullman: object }).pullman, { rounds });
       // They put on coats, hats and mittens when it's cold.
       seasons.watch((season, snow) => {
         wrapUp(wrapUpFor(season, snow)).catch((err: unknown) => console.error('The winter clothes could not load; people wear what they have', err)).finally(() => { ambient?.changeClothes(); sledding?.changeClothes(); });
