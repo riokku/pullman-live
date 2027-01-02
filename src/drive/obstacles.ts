@@ -14,7 +14,7 @@ export interface Circle { x: number; z: number; r: number }
 
 const CELL = 40;
 
-/** A stretch of street that runs under a building, from a to b. */
+/** A stretch of street that runs under a building, or another way through one, from a to b. */
 interface Passage { ax: number; az: number; bx: number; bz: number; half: number }
 
 /** A street under a building has this much headroom (metres): the camera ducks below it. */
@@ -37,10 +37,14 @@ const SIGHT_STEP = 0.5;
  */
 export class BuildingIndex {
   private readonly grid = new Map<string, Outline[]>();
-  private readonly passages: Passage[] = [];
+  private readonly passages: Passage[];
 
-  /** @param roads the streets, to find any that run under a building (College Mall goes under the Owen library) */
-  constructor(buildings: readonly { p: FlatPoints; h?: number }[], roads: readonly MapRoad[] = []) {
+  /**
+   * @param roads the streets, to find any that run under a building (College Mall goes under the Owen library)
+   * @param waysThrough other ways through a building, such as a car wash's tunnel, each reaching a little out of both ends
+   */
+  constructor(buildings: readonly { p: FlatPoints; h?: number }[], roads: readonly MapRoad[] = [], waysThrough: readonly Passage[] = []) {
+    this.passages = [...waysThrough];
     for (const { p, h } of buildings) {
       if (p.length < 8) continue;
       const outline: Outline = { p, h: h ?? USUAL_HEIGHT, minX: Infinity, minZ: Infinity, maxX: -Infinity, maxZ: -Infinity };

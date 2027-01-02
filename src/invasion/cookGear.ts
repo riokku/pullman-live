@@ -32,7 +32,8 @@ export class SoupPicture {
   private readonly to = new THREE.Vector3();
   private flown = 1;
 
-  constructor(private readonly ground: Ground) {
+  /** `wide` is how far the puddle reaches from its middle (metres). */
+  constructor(private readonly ground: Ground, private readonly wide: number = SOUP.r) {
     const shape = new THREE.BufferGeometry(), index: number[] = [], spot = new Float32Array((RINGS + 1) * (SIDES + 1) * 2);
     for (let r = 0; r <= RINGS; r++) for (let s = 0; s <= SIDES; s++) {
       const a = (s / SIDES) * Math.PI * 2, k = r * (SIDES + 1) + s;
@@ -54,7 +55,7 @@ export class SoupPicture {
   throw(from: THREE.Vector3, x: number, z: number): void { this.from.copy(from); this.to.set(x, this.ground(x, z), z); this.flown = 0; }
 
   splat(x: number, z: number): void {
-    const p = this.puddle.geometry.getAttribute('position'), spot = this.puddle.geometry.getAttribute('spot'), r = SOUP.r * 1.12;
+    const p = this.puddle.geometry.getAttribute('position'), spot = this.puddle.geometry.getAttribute('spot'), r = this.wide * 1.12;
     for (let i = 0; i < p.count; i++) { const px = x + spot.getX(i) * r, pz = z + spot.getY(i) * r; p.setXYZ(i, px, this.ground(px, pz) + 0.055, pz); }
     p.needsUpdate = true;
     this.flown = 1;
