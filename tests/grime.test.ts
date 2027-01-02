@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { beingWashed, bushesOffCarWash, CAR_WASH, FILTHY, Grime, inWash, washSpot, washWalls } from '../src/drive/grime';
+import { beingWashed, bushesOffCarWash, CAR_WASH, FILTHY, Grime, inWash, RPM_WASH, washLotPosts, washSpot, washTunnel, washWalls } from '../src/drive/grime';
+import { BUILDING_FIXES } from '../src/buildingFixes';
+import { BuildingIndex } from '../src/drive/obstacles';
 import { DRY, surfaceFor } from '../src/drive/roadSurface';
 
 const RAIN = surfaceFor('rain', 1, false), SNOW = surfaceFor(null, 0, true);
@@ -58,5 +60,25 @@ describe('the car wash', () => {
     const bushes = [inTheWay.x, inTheWay.z, 1, 1, 1, beside.x, beside.z, 1, 1, 1];
     bushesOffCarWash(bushes);
     expect(bushes).toEqual([beside.x, beside.z, 1, 1, 1]);
+  });
+});
+
+describe("RPM Express Wash's tunnel", () => {
+  const building = BUILDING_FIXES.find((fix) => fix.was && Math.hypot(fix.was[0] - RPM_WASH.x, fix.was[1] - RPM_WASH.z) < 2)!;
+  const p = [...building.p!, ...building.p!.slice(0, 2)];
+  const solid = new BuildingIndex([{ p, h: building.h! }], [], [washTunnel()]);
+  const at = (along: number, side: number) => washSpot(along, side, RPM_WASH);
+
+  it('lets a car drive right through the building, washing it all the way, and nowhere else', () => {
+    for (let along = -RPM_WASH.halfLong - 8; along <= RPM_WASH.halfLong + 8; along += 0.5) {
+      const { x, z } = at(along, 0);
+      expect(solid.push(x, z, 0.95), `${along} along`).toBeNull();
+      expect(beingWashed(x, z)).toBe(Math.abs(along) < RPM_WASH.halfLong + 1.5);
+    }
+    for (const side of [-5, 2, 4]) { const { x, z } = at(0, side); expect(solid.push(x, z, 0.95), `${side} to the side`).not.toBeNull(); }
+  });
+
+  it('keeps its posts out of the way in and the way out', () => {
+    for (const post of washLotPosts()) expect(Math.abs(inWash(post.x, post.z, RPM_WASH).side) - post.r).toBeGreaterThan(1.9);
   });
 });

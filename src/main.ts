@@ -155,7 +155,7 @@ import { buildBedGrass, plantLotBeds } from './lotBeds';
 import { buildParks, clearOfParks, fixParks, levelPonds, parkCircles, parkFloodlights, PARKS, realPieces, trunkClearOfParks } from './parks';
 import { busRouteFrom, onBusRoute } from './drive/busRun';
 import { CarWash } from './drive/carWash';
-import { bushesOffCarWash, washWalls } from './drive/grime';
+import { bushesOffCarWash, RPM_WASH, washLotPosts, washTunnel, washWalls } from './drive/grime';
 import { DriveMode } from './drive/driveMode';
 import { surfaceFor } from './drive/roadSurface';
 import { BusAlertWatcher } from './busAlertWatcher';
@@ -1203,7 +1203,7 @@ async function start(): Promise<void> {
     const { left, right } = walksOn(road, map.roads);
     return Math.max(left, right);
   }, 0.29 + WALK_KERB);
-  const driveBuildings = new BuildingIndex(map.buildings, map.roads);
+  const driveBuildings = new BuildingIndex(map.buildings, map.roads, [washTunnel()]);
   // Where a flower bed can go: clear of the trees, bushes, buildings and swimming pools' decks.
   const roomForFlowers = clearOfCircles([
     ...[...fromSurvey(treeData.trees), ...streetTrees].map(({ x, z }) => ({ x, z, r: 0.6 })),
@@ -1232,11 +1232,10 @@ async function start(): Promise<void> {
   };
   drive.onNewPaint = (paint) => lampLight.shineOnPaint(paint);
   drive.furniture = new FurnitureIndex(furnitureCircles(lampSpots, benchSpots, hoopSpots));
-  // Sunset Mart's drive-through car wash, for a car that's been out in the fields.
-  drive.carWash = new CarWash(groundAt, QUALITY.sunShadows);
-  drive.furniture.add(washWalls());
-  scene.add(drive.carWash.group);
-  paved.lay(drive.carWash.floor);
+  // The drive-through car washes, Sunset Mart's and RPM's, for a car that's been out in the fields.
+  drive.carWashes = [new CarWash(groundAt, QUALITY.sunShadows), new CarWash(groundAt, QUALITY.sunShadows, RPM_WASH)];
+  drive.furniture.add([...washWalls(), ...washLotPosts()]);
+  for (const wash of drive.carWashes) { scene.add(wash.group); paved.lay(wash.floor); }
   // The street-light poles are solid too (and the playgrounds' equipment, added once it's placed).
   drive.furniture.add(poleCircles([...lightSpots, ...power.plainPoles.map((pole) => ({ x: pole.x, z: pole.z, pole }))]));
   drive.furniture.add(trafficLights.poles.map((p) => ({ x: p.x, z: p.z, r: 0.22 })));
@@ -1564,7 +1563,7 @@ async function start(): Promise<void> {
       drive.night = dayNight.night;
       drive.surface = roadNow();
       drive.update(dt);
-      drive.carWash?.look(camera.position);
+      for (const wash of drive.carWashes) wash.look(camera.position);
     } else if (fight?.active) {
       fight.update(dt);
       // Things that finish loading during a fight stay out of it too.
