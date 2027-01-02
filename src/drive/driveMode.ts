@@ -33,6 +33,8 @@ import { producePile } from './produce';
 import { LoadStack } from './loadStack';
 import { Queue, type WaitingCar } from './queue';
 import { SchoolBell } from './schoolBell';
+import { Spirit } from './spirit';
+import { CarFlags } from './carFlags';
 import { QueueCars } from './queueCars';
 import { BestErrand, ERRANDS, ErrandRun, stars, wayThere, type Errand, type ErrandEvent, type Scene } from './errands';
 import { GLINTS_WITHIN, LENTILS, Scrapbook, type GoldenLentil } from './goldenLentils';
@@ -517,6 +519,8 @@ export class DriveMode {
   /** The driver behind the tractor who's grumbling, and what they said. */
   private grumbler: { car: WaitingCar; line: string } | null = null;
   private errandMarks: BusStopMarks | null = null;
+  /** The flags on a taxi full of fans. */
+  private flags: CarFlags | null = null;
   /** The snow day's blade and cleared street, made the first time it's played. */
   private plough: PloughPicture | null = null;
   private scened: Scene | null = null;
@@ -620,7 +624,10 @@ export class DriveMode {
     this.pad.setAttribute('aria-hidden', 'true');
     this.pad.innerHTML = `
       <button type="button" data-key="left">◀</button><button type="button" data-key="right">▶</button>
-      <button type="button" data-key="brake">Brake</button><button type="button" data-key="gas">Go</button>`;
+      <button type="button" data-key="brake">Brake</button><button type="button" data-key="gas">Go</button>
+      <button type="button" class="drive-honk">Honk</button>`;
+    const honk = this.pad.querySelector<HTMLButtonElement>('.drive-honk')!;
+    honk.addEventListener('pointerdown', (e) => { e.preventDefault(); this.sound.wake(); this.honkHorn(); });
     document.body.append(this.panel, this.pad, this.dial.el);
     this.speedo = this.panel.querySelector('.drive-speed span')!;
     this.job = this.panel.querySelector('.drive-job')!;
@@ -664,7 +671,7 @@ export class DriveMode {
     this.panel.addEventListener('pointerdown', () => this.sound.wake());
     this.markers = new PassengerMarkers(terrain, (x, z) => this.standingAt(x, z));
     this.panel.querySelector('.drive-stop')!.addEventListener('click', () => this.stop());
-    for (const pad of this.pad.querySelectorAll<HTMLButtonElement>('button')) {
+    for (const pad of this.pad.querySelectorAll<HTMLButtonElement>('[data-key]')) {
       const key = pad.dataset.key as keyof Held;
       // On foot, the brake is for jumping.
       const set = (down: boolean) => (e: PointerEvent) => { e.preventDefault(); this.held[key === 'brake' && this.walker ? 'handbrake' : key] = down; if (down) this.sound.wake(); };
@@ -887,6 +894,7 @@ export class DriveMode {
       this.plough.reset();
       this.scene.add(this.plough.group);
     }
+    if (run.care instanceof Spirit) this.scene.add((this.flags ??= new CarFlags()).group);
     this.putCarAt(run.start);
   }
 
@@ -895,6 +903,7 @@ export class DriveMode {
     for (const part of [this.load, this.queueCars, this.errandMarks]) if (part) this.scene.remove(part.group);
     this.load = this.queueCars = this.errandMarks = null;
     if (this.plough) this.scene.remove(this.plough.group);
+    if (this.flags) this.scene.remove(this.flags.group);
   }
 
   /** Makes the town the way an errand wants it, or puts the real day back. */
@@ -1202,6 +1211,7 @@ export class DriveMode {
   private showOnFoot(): void {
     const onFoot = !!this.walker;
     this.pad.querySelector('[data-key="brake"]')!.textContent = onFoot ? 'Jump' : 'Brake';
+    this.pad.querySelector('.drive-honk')!.textContent = onFoot ? 'Wave' : 'Honk';
     this.heroButtons.hidden = !onFoot;
     for (const button of this.heroButtons.querySelectorAll<HTMLButtonElement>('button')) button.setAttribute('aria-pressed', String(button.dataset.hero === this.walkingAs));
     this.dial.el.hidden = onFoot || !this.active;
@@ -1422,8 +1432,9 @@ export class DriveMode {
     if (event) this.errandEvent(run, event);
     if (run.care instanceof LoadStack) this.load?.update(dt, this.mesh, run.care, (x, z) => this.groundAt(x, z));
     if (run.care instanceof Queue) this.runQueue(dt, run.care);
+    if (run.care instanceof Spirit) this.flags?.update(dt, this.mesh, this.car.speed);
     if (run.care instanceof Plough) this.runPlough(dt, run.care, run.started && !run.finished);
-    if (run.care instanceof SchoolBell && run.started && !run.finished) this.passengerSays(run.care.remark());
+    if ((run.care instanceof SchoolBell || run.care instanceof Spirit) && run.started && !run.finished) this.passengerSays(run.care.remark());
     const lead = run.lead;
     this.markers.point(this.mesh.position, this.camera.position, lead ? { name: 'way', ...lead } : null, this.clock);
     setIconText(this.job, this.errandWords(run));
@@ -2441,7 +2452,7 @@ export class DriveMode {
 
   /** Shows whoever's riding in the car (each new passenger a different walker), or nobody. */
   private carryPassenger(): void {
-    const errand = this.errand, late = errand?.care instanceof SchoolBell && !errand.finished;
+    const errand = this.errand, late = (errand?.care instanceof SchoolBell || errand?.care instanceof Spirit) && !errand.finished;
     const riding = this.shift?.riding ?? (late ? errand : null);
     if (riding && riding !== this.ridingNow) this.passengersCarried++;
     this.ridingNow = riding;
@@ -2455,6 +2466,7 @@ export class DriveMode {
   private honkHorn(): void {
     if (this.clock < this.hornAfter) return;
     this.hornAfter = this.clock + HORN_EVERY;
+    if (this.errand?.started && !this.errand.finished && this.errand.care instanceof Spirit) this.errand.care.honk();
     // On foot it's a wave, and they wave back.
     if (this.walker) { this.wavingUntil = this.clock + WAVES_FOR; this.shoutedAt = -Infinity; } else this.sound.honk(HORN_PITCH[this.carInfo.kind], 1, false);
     const people = this.reactive?.()?.peopleSpots;

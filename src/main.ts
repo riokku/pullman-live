@@ -1219,14 +1219,16 @@ async function start(): Promise<void> {
   drive.streets = map.roads;
   // The bus you drive wears the same painting as the town's.
   drive.busPainting = cougarPainting;
-  // A snowy morning for the plough, just after sunrise, or the market on for a delivery there; and the real day back afterwards.
-  let marketForErrand = false;
+  // A snowy morning for the plough, just after sunrise, or the market or a home game on for a job going there; and the real day back afterwards.
+  let onForErrand: { on: boolean; toggle(): void } | null = null;
   drive.onScene = (scene) => {
-    if (marketForErrand && market.on) market.toggle();
-    marketForErrand = scene === 'market' && !market.on;
-    if (marketForErrand) { onlyThis(market); market.toggle(); }
+    if (onForErrand?.on) onForErrand.toggle();
+    const event = scene === 'market' ? market : scene === 'game' ? gameDay : null;
+    onForErrand = event && !event.on ? event : null;
+    if (onForErrand) { onlyThis(onForErrand); onForErrand.toggle(); }
     if (scene === 'snow') timeControl.stage({ time: snowyMorning(new Date()), season: 'winter', weather: 'clear', snow: true });
-    else timeControl.stage(scene === 'market' && !marketOn(new Date()) ? { time: marketAfternoon(new Date()), season: 'summer', weather: 'clear' } : null);
+    else timeControl.stage(scene === 'market' && !marketOn(new Date()) ? { time: marketAfternoon(new Date()), season: 'summer', weather: 'clear' }
+      : scene === 'game' && !homeGameOn(new Date()) ? { time: gameAfternoon(new Date()), season: 'fall', weather: 'clear' } : null);
   };
   drive.onNewPaint = (paint) => lampLight.shineOnPaint(paint);
   drive.furniture = new FurnitureIndex(furnitureCircles(lampSpots, benchSpots, hoopSpots));
