@@ -42,6 +42,11 @@ export const BUILDING_FIXES: readonly BuildingFix[] = [
   { was: [438.45, -952.55], p: [438.65, -936.22, 451.25, -961, 438.77, -967.35, 426.17, -942.56], h: 5.6 },
   { was: [453.6, -855.92], p: [446.28, -845.53, 469.71, -854.81, 465.92, -864.39, 442.49, -855.11], h: 6.5 },
   { was: [370.43, -984.35], p: [368.65, -971.73, 379.7, -991.33, 369.85, -996.87, 358.81, -977.27], h: 5.9 },
+  // Pizza Hut, Golden Teriyaki and Starbucks on Grand Avenue, the same way; the church between the first two has one floor.
+  { was: [323.02, -1045.02], p: [314.88, -1041.35, 334.59, -1031.57, 340.23, -1042.94, 320.53, -1052.72], h: 4.3 },
+  { was: [361.1, -1104.25], p: [351.37, -1101.63, 365.47, -1094.07, 372.51, -1107.2, 358.41, -1114.76], h: 4.1 },
+  { was: [502.55, -905.9], p: [491.77, -906.23, 511.48, -896.44, 515.43, -904.42, 495.73, -914.2], h: 5.7 },
+  { was: [344.1, -1079.2], k: 'commercial', h: 4.6, look: { roof: '#f1efe8', roofAt: 4.5, wall: '#d8cbb4' } },
   // The McDonald's on Bishop Boulevard, the same way.
   { was: [-357.82, 1793.48], p: [-350.96, 1812.57, -346.74, 1773.7, -359.16, 1772.35, -359.69, 1777.22, -361.78, 1777, -363.99, 1797.38, -361.91, 1797.6, -363.39, 1811.22], h: 5.6 },
   // A red metal roof.
@@ -85,6 +90,12 @@ export const BUILDING_FIXES: readonly BuildingFix[] = [
   { p: [-692.3, 957.4, -677, 957.4, -677.2, 967.7, -692.5, 967.9], k: 'house', h: 5, look: { roof: '#5a6d5f' } },
   // Built after the survey, which has only its foundations: its outline is theirs, set 1.2 m back so its doorstep clears the lane, and its height is judged from its shadow.
   { was: [-719, 953.5], p: [-724.5, 924.8, -713.7, 925.2, -715.2, 965, -726.4, 964.4], k: 'house', h: 8, look: { roof: '#54554d' } },
+  // Starbucks and Chipotle on Brelsford Drive, where the 2024 survey has their walls (docs/painting/fast_food.py).
+  { was: [-21.55, 1854.37], p: [-33.49, 1858.78, -9.55, 1862.96, -8.02, 1854.19, -31.96, 1850.01], h: 6 },
+  { was: [-61.1, 1927.07], p: [-71.22, 1933.1, -49.84, 1934.18, -49.24, 1922.29, -70.61, 1921.21], h: 5.7 },
+  // Washington Trust Bank and Jiffy Lube on Bishop Boulevard, the same way.
+  { was: [211.45, 1822.25], p: [200.58, 1831.13, 216.21, 1835.76, 222.17, 1815.62, 206.55, 1810.99], h: 6.3 },
+  { was: [282.55, 1848.3], p: [276.94, 1853.98, 296.9, 1859.07, 299.86, 1847.44, 279.9, 1842.35], h: 5.3 },
   // By the creek.
   { was: [-538.7, 1368.6], p: [-549.7, 1364.5, -528.5, 1358.2, -524, 1373.4, -545.2, 1379.7], k: 'commercial', h: 5.1, look: { roof: '#f4f4f0', roofAt: 5.13 } },
   // Two rows of shops under red skirts of roof, with a taller hall between them.
