@@ -764,12 +764,12 @@ export const LANDMARKS: Landmark[] = [
   { note: 'the city\'s equipment shop on Guy Street', model: 'models/landmarks/city_shop.glb', x: -941.04, z: -493.1, rotationDegrees: 0 },
   { note: 'the rounded storage building beside the city\'s equipment shop', model: 'models/landmarks/city_shop_arch.glb', x: -939.35, z: -427.87, rotationDegrees: 0 },
   { note: 'Kenwood Square', model: 'models/landmarks/kenwood_square.glb', x: 150.5, z: -947.97, rotationDegrees: 0 },
-  { note: 'Willow Place LOWER', model: 'models/landmarks/willow_place_lower.glb', x: 863.49, z: -807.45, rotationDegrees: 0 },
-  { note: 'Willow Place FRONT', model: 'models/landmarks/willow_place_front.glb', x: 804.53, z: -800.25, rotationDegrees: 0 },
-  { note: 'Willow Place PORCH', model: 'models/landmarks/willow_place_porch.glb', x: 863.8, z: -833, rotationDegrees: 0 },
-  { note: 'Willow Place UPPER', model: 'models/landmarks/willow_place_upper.glb', x: 895.9, z: -839.18, rotationDegrees: 0 },
-  { note: 'Willow Place END', model: 'models/landmarks/willow_place_end.glb', x: 836.92, z: -801.66, rotationDegrees: 0 },
-  { note: 'Willow Place GATE', model: 'models/landmarks/willow_place_gate.glb', x: 815.87, z: -836.03, rotationDegrees: 0 },
+  { note: 'Willow Place, map building 5288', model: 'models/landmarks/willow_place_lower.glb', x: 863.49, z: -807.45, rotationDegrees: 0 },
+  { note: 'Willow Place, map building 5122', model: 'models/landmarks/willow_place_front.glb', x: 804.53, z: -800.25, rotationDegrees: 0 },
+  { note: 'Willow Place, map building 5057', model: 'models/landmarks/willow_place_porch.glb', x: 863.8, z: -833, rotationDegrees: 0 },
+  { note: 'Willow Place, map building 5285', model: 'models/landmarks/willow_place_upper.glb', x: 895.9, z: -839.18, rotationDegrees: 0 },
+  { note: 'Willow Place, map building 5056', model: 'models/landmarks/willow_place_end.glb', x: 836.92, z: -801.66, rotationDegrees: 0 },
+  { note: 'Willow Place, map building 5126', model: 'models/landmarks/willow_place_gate.glb', x: 815.87, z: -836.03, rotationDegrees: 0 },
 ];
 
 /** How far a landmark's x and z may be from its building's outline centre, in meters. */

@@ -4,7 +4,7 @@
 #   stucco; windows one over another in upright strips with dark red panels between; balconies set back into the wall, with
 #   black railings and dark brown edges (two with white lattice); dark brown gutters and downpipes; a tan shingled skirt of
 #   roof; a ground floor of red-brown brick piers and wide glass; at the left end, set back, the glass front doors under a
-#   low shingled canopy; a concrete patio with tables and umbrellas; spreading junipers on the bank to the west.
+#   low grey canopy; a concrete patio with tables and umbrellas; spreading junipers on the bank to the west.
 # The listings: 39 flats, four floors, a lift.
 # Aerial view and lidar: the L and its steps, the flat white middle of the roof 1.4 m above the eaves, the canopy, and the
 #   bank that buries the lower floors at the north-west.
@@ -14,14 +14,30 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from downs_kit import *
 
 MATS = {
-    'wall': ('trim', rgb(244, 212, 196)), 'panel_red': ('trim', rgb(166, 44, 46)), 'white': ('trim', rgb(96, 70, 58)),
+    'wall': ('trim', rgb(250, 222, 208)), 'panel_red': ('trim', rgb(150, 52, 52)), 'white': ('trim', rgb(96, 70, 58)),
     'pale': ('trim', rgb(250, 246, 238)), 'dark': ('trim', rgb(92, 62, 52)), 'roof': ('shingle', rgb(196, 158, 122)),
     'flat': ('flat_roof', rgb(232, 230, 224)), 'under': ('trim', rgb(214, 190, 172)), 'rail': ('iron', rgb(56, 52, 52)),
     'brick': ('brick', rgb(204, 140, 118)), 'deck': ('trim', rgb(190, 172, 156)), 'stone': ('trim', rgb(212, 206, 196)),
     'green': ('trim', rgb(104, 132, 72)), 'canvas': ('trim', rgb(176, 72, 62)), 'kit': ('trim', rgb(198, 198, 194)),
-    'glass': ('glass', rgb(150, 172, 190)), 'glass_dark': ('glass', rgb(112, 130, 150)),
+    'canopy': ('shingle', rgb(168, 166, 162)), 'glass': ('glass', rgb(150, 172, 190)), 'glass_dark': ('glass', rgb(112, 130, 150)),
 }
 place(150.5, -947.97, 33.17)
+
+_light = shop_kit.paint_light
+
+
+def paint_light(bm, keys, mats, high, floor):
+    """shop_kit's painted light, gentler and brighter on the pale walls, which are light in the photos."""
+    _light(bm, keys, mats, high, floor)
+    col = bm.loops.layers.float_color['Col']
+    for f in bm.faces:
+        if keys[f.material_index] in ('wall',):
+            for l in f.loops:
+                r, g, b, a = l[col]
+                l[col] = (r ** 0.55, g ** 0.5, b ** 0.4, a)
+
+
+shop_kit.paint_light = paint_light
 F = turned(150, -945, -0.87)              # u to the east, v to the south
 O = F(0, 0)
 S = 2.6
@@ -79,6 +95,8 @@ def balconies(sd, a, b):
     for p, q in ((sd.at(a), sd.at(a, -DEEP)), (sd.at(b, -DEEP), sd.at(b))):
         ck = Side(p, q)
         face(ck, 0, ck.L, min(low, FL[0]) - 0.5, top, 'wall')
+    skyward([(*sd.at(a), top), (*sd.at(b), top), (*sd.at(b, -DEEP), top), (*sd.at(a, -DEEP), top)], 'under')
+    FACES[-1][0].reverse()
     for i, z in enumerate(FL):
         if z + 1.2 < low:
             continue
@@ -167,7 +185,7 @@ def entrance():
     u0, u1, v0, v1 = 9.0, 13.2, -17.0, -9.4
     z0, z1 = up(36.15), up(36.55)
     ring = [(u0 - 0.5, v0 - 0.6), (u1 + 0.5, v0 - 0.6), (u1 + 0.5, v1), (u0 - 0.5, v1)]
-    skyward([(*F(*ring[0]), z0), (*F(*ring[1]), z0), (*F(*ring[2]), z1), (*F(*ring[3]), z1)], 'roof')
+    skyward([(*F(*ring[0]), z0), (*F(*ring[1]), z0), (*F(*ring[2]), z1), (*F(*ring[3]), z1)], 'canopy')
     for a, b, za, zb, way in ((0, 1, z0, z0, (0, -1)), (1, 2, z0, z1, (1, 0))):
         towards(F(*way) - O, [(*F(*ring[a]), za - 0.3), (*F(*ring[b]), zb - 0.3), (*F(*ring[b]), zb), (*F(*ring[a]), za)], 'dark')
     skyward([(*F(*p), z0 - 0.3) for p in ring], 'under')

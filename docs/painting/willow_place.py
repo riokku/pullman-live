@@ -14,7 +14,7 @@ from downs_kit import *
 
 KEY = sys.argv[-1]
 MATS = {
-    'wall': ('siding', rgb(252, 250, 246)), 'panel': ('siding', rgb(252, 250, 246)), 'white': ('trim', rgb(255, 253, 248)),
+    'wall': ('siding', rgb(250, 252, 255)), 'panel': ('siding', rgb(250, 252, 255)), 'white': ('trim', rgb(255, 253, 248)),
     'roof': ('shingle', rgb(158, 162, 160)), 'under': ('trim', rgb(206, 208, 216)), 'louvre': ('trim', rgb(206, 206, 204)),
     'red': ('trim', rgb(166, 72, 78)), 'rail': ('iron', rgb(58, 56, 60)), 'deck': ('wood', rgb(198, 184, 164)),
     'shade': ('siding', rgb(206, 208, 212)), 'concrete': ('trim', rgb(188, 184, 176)), 'door': ('trim', rgb(238, 232, 220)),
@@ -24,6 +24,22 @@ MATS = {
 S, T_ = 2.7, dk.T
 dk.K, dk.GK = 0.4, 0.5
 LOOK.update(concrete='concrete')
+
+_light = shop_kit.paint_light
+
+
+def paint_light(bm, keys, mats, high, floor):
+    """shop_kit's painted light, gentler and less golden on the pale walls, which are white in the photos."""
+    _light(bm, keys, mats, high, floor)
+    col = bm.loops.layers.float_color['Col']
+    for f in bm.faces:
+        if keys[f.material_index] in ('wall', 'panel', 'white'):
+            for l in f.loops:
+                r, g, b, a = l[col]
+                l[col] = (r ** 0.55, g ** 0.5, b ** 0.4, a)
+
+
+shop_kit.paint_light = paint_light
 
 
 def top_at(F, v, zr, vr, k):
@@ -124,10 +140,10 @@ def cut(sd, s0, s1, z0, z1, slant):
         towards(sd.n, [(*sd.at(p[0], 0.025), p[1]), (*sd.at(q[0], 0.025), q[1]), (*sd.at(b[0], 0.025), b[1]), (*sd.at(a[0], 0.025), a[1])], 'red')
 
 
-def landing(F, sg, c, hw, face_v, back_v, zs, floors, holes, post_mat='red', bars=(), steps=()):
+def landing(F, sg, c, hw, face_v, back_v, zs, floors, holes, post_mat='red', bars=(), steps=(), roofed=True):
     """An open landing in front of the flats: a boarded wall out at face_v with openings, floors behind it back to the
     doors at back_v, and posts up to zs. holes: (floor number, from, to, slants) in shares of its width; the top floor is
-    open above its wall. bars: the floors whose wall is a railing of bars instead."""
+    open above its wall, to the sky unless it's roofed. bars: the floors whose wall is a railing of bars instead."""
     L = facing(F, sg)
     s0, s1 = c * sg - hw, c * sg + hw
     sd = Side(L(s0, face_v), L(s1, face_v))
@@ -139,7 +155,7 @@ def landing(F, sg, c, hw, face_v, back_v, zs, floors, holes, post_mat='red', bar
     face(back, 0, w, g - 0.5, zs, 'wall')
     rim = top if 0 in bars else top + 1.05
     cuts, shapes = [], []
-    for i, a, b, sl in holes:
+    for i, a, b, sl in (h for h in holes if h[0] < len(floors)):
         z = floors[i]
         z0 = max(z + (1.0 if i < len(floors) - 1 or 'b' in ''.join(sl) else 0.05), outside(sd, w * a) + 0.05)
         z1 = z + 2.3
@@ -172,9 +188,9 @@ def landing(F, sg, c, hw, face_v, back_v, zs, floors, holes, post_mat='red', bar
         door(back, w * 0.3, h)
         window(back, w * 0.7, h, 1.4, 1.2, sill=0.9)
         face(back, w * 0.3 + 0.75, w * 0.3 + 0.9, h + 1.75, h + 2.0, 'glass', 0.1)
-    for s in (0.1, w - 0.1) + ((w / 2,) if w > 5.2 else ()):
+    for s in ((0.1, w - 0.1) + ((w / 2,) if w > 5.2 else ())) if roofed else ():
         box(sd, s - 0.08, s + 0.08, -0.12, 0.04, top if 0 in bars else rim, zs, post_mat, skip='TB')
-    for i in steps:                                                       # the flight seen through the openings
+    for i in (i for i in steps if i + 1 < len(floors)):            # the flight seen through the openings
         flight(sd, 0.3, w - 0.3, -deep * 0.55, floors[i + 1], floors[i])
     return sd
 
@@ -241,7 +257,7 @@ def lower():
         fl = [base - 2.3 - S * k for k in range(3)]
         low = [(1, 0.08, 0.42, ('tl', 'tr')), (1, 0.55, 0.92, ('tr', 'bl')), (2, 0.06, 0.36, ('tl',)), (2, 0.5, 0.94, ('tr',))] if i != 1 else \
               [(1, 0.06, 0.46, ('tl',)), (1, 0.54, 0.94, ('tl', 'br')), (2, 0.08, 0.32, ()), (2, 0.5, 0.86, ('tr',))]
-        landing(F, -1, c, hw, 5.6, 2.6, base, fl, low, bars=(0,) if i == 1 else (), steps=(0, 1) if i != 1 else ())
+        landing(F, -1, c, hw, 5.6, 2.65, base, fl, low, bars=(0,) if i == 1 else (), steps=(0, 1) if i != 1 else ())
     # a flight of steps and a ramp along the concrete, by the middle gable
     L = facing(F, -1)
     for c, hw in ((3.2, 1.2),):
@@ -260,30 +276,24 @@ def front():
     F = turned(804, -799, -9.5)
     place(804.53, -800.25, 54.64)
     for u0, u1, vn, vr, zr, en, es, nw, sw, ends in (
-            (-17, -8.5, -4.9, 2, 65.6, 63.0, 62.8, (), (0.2, 0.5, 0.8), ((-1, (0.3, 0.7)),)),
+            (-17, -8.5, -4.9, 2, 65.6, 63.0, 62.8, (), (0.2, 0.5, 0.8), ((-1, (0.3, 0.7)), (1, ()))),
             (-8.5, -1.5, -1.7, 4, 65.7, 63.3, 63.7, (0.2, 0.5, 0.8), (0.3, 0.7), ()),
             (-1.5, 6, -1.7, 4, 66.6, 64.2, 64.6, (0.25, 0.75), (0.25, 0.7), ((-1, ()),)),
             (6, 15, -4.9, 2, 68.4, 65.7, 65.6, (), (0.2, 0.5, 0.8), ((-1, ()), (1, (0.3, 0.7))))):
-        part(F, u0, u1, vn, 8.4, vr, up(zr), up(en), up(es), nw, sw, ends, (1, u1 == 15))
+        part(F, u0, u1, vn, 8.4, vr, up(zr), up(en), up(es), (), sw, ends, (1, u1 == 15))
     for c, top, zr, w in ((-13, 64.8, 65.6, (0.3, 0.7)), (10.3, 67.5, 68.4, (0.28, 0.72))):
         base = gable(F, -1, c, 3.3, up(top), up(zr), 6.9, 6.3, 2)
         bay(F, -1, c, 3.05, 6.3, 4.9, base, w)
         L = facing(F, -1)
-        for a, b in ((c * -1 - 4.3, c * -1 - 3.05), (c * -1 + 3.05, c * -1 + 4.3)):
+        for a, b in ((c * -1 - 4.6, c * -1 - 3.05), (c * -1 + 3.05, c * -1 + 4.6)):
             wall_to(Side(L(a, 4.9), L(b, 4.9)), base, ())
-    gable(F, -1, -1.2, 2.2, up(65.9), up(66.6), 5.6, 5.0, 4, True)
+    gable(F, -1, -1.2, 2.2, up(65.9), up(66.6), 2.3, 1.72, 4)
     for c, hw, z, bars in ((-5.2, 3.2, 60.75, ()), (2.2, 3.6, 61.65, (0,))):
         fl = [up(z) - S * k for k in range(3)]
         g = outside(Side(facing(F, -1)(-c - hw, 4.9), facing(F, -1)(-c + hw, 4.9)))
         fl = [f for f in fl if f + 1.5 > g]
-        landing(F, -1, c, hw, 4.9, 1.7, up(63.0 if c < 0 else 63.9), fl,
-                [(1, 0.06, 0.42, ('tl', 'tr')), (1, 0.55, 0.94, ('tr', 'bl')), (2, 0.1, 0.4, ('tl',)), (2, 0.55, 0.92, ('tr',))], bars=bars, steps=(0,))
-        L = facing(F, -1)                                                 # the roof over the landing
-        z = up(63.3 if c < 0 else 64.2)
-        skyward([(*L(-c - hw, 5.3), z - 0.7), (*L(-c + hw, 5.3), z - 0.7), (*L(-c + hw, 2.1), z + 0.05), (*L(-c - hw, 2.1), z + 0.05)], 'roof')
-        towards(L(0, 1) - L(0, 0), [(*L(-c - hw, 5.3), z - 0.92), (*L(-c + hw, 5.3), z - 0.92), (*L(-c + hw, 5.3), z - 0.7), (*L(-c - hw, 5.3), z - 0.7)], 'white')
-        skyward([(*L(-c - hw, 5.3), z - 0.9), (*L(-c + hw, 5.3), z - 0.9), (*L(-c + hw, 1.7), z - 0.2), (*L(-c - hw, 1.7), z - 0.2)], 'under')
-        FACES[-1][0].reverse()
+        landing(F, -1, c, hw, 4.9, 1.75, up(63.0 if c < 0 else 63.9), fl,
+                [(1, 0.06, 0.42, ('tl', 'tr')), (1, 0.55, 0.94, ('tr', 'bl')), (2, 0.1, 0.4, ('tl',)), (2, 0.55, 0.92, ('tr',))], bars=bars, steps=(0,), roofed=False)
 
 
 def porch():
@@ -316,7 +326,7 @@ def upper():
     F = turned(895, -842, -9.5)
     place(895.9, -839.18, 61.79)
     for u0, u1, vs, vr, zr, en, es, nw, sw, ends in (
-            (-15, -7.5, 4.8, -1, 73.7, 70.9, 71.0, (0.25, 0.7), (), ((-1, (0.3, 0.7)),)),
+            (-15, -7.5, 4.8, -1, 73.7, 70.9, 71.0, (0.25, 0.7), (), ((-1, (0.3, 0.7)), (1, ()))),
             (-7.5, 1, 2.2, -2.5, 73.9, 71.9, 71.8, (0.25, 0.7), (0.15, 0.5, 0.82), ((-1, ()),)),
             (1, 8, 2.2, -2.5, 74.8, 72.8, 72.7, (0.25, 0.7), (0.3, 0.75), ((-1, ()),)),
             (8, 17, 4.8, -1, 76.4, 73.7, 73.8, (0.2, 0.5, 0.8), (), ((-1, (0.75,)), (1, (0.3, 0.7))))):
@@ -326,17 +336,11 @@ def upper():
         bay(F, 1, c, hw, v, vb, base, w, 1.15)
     wall_to(Side(F(-15, 4.8), F(-12.9, 4.8)), up(70.9), ())
     wall_to(Side(F(15.8, 4.8), F(17, 4.8)), up(73.7), ())
-    for c, hw, z, e in ((-3.7, 3.0, 69.35, 71.9), (5.4, 2.3, 70.2, 72.8)):
+    for c, hw, z, e in ((-3.7, 3.0, 67.35, 69.95), (5.4, 2.3, 67.9, 70.5)):
         fl = [up(z) - S * k for k in range(3)]
         g = outside(Side(F(c - hw, 5), F(c + hw, 5)))
         fl = [f for f in fl if f + 1.5 > g]
-        landing(F, 1, c, hw, 5.0, 2.2, up(e) - 1.0, fl, [(1, 0.08, 0.44, ('tl', 'tr')), (1, 0.56, 0.94, ('tr', 'bl')), (2, 0.1, 0.45, ('tl',)), (2, 0.55, 0.92, ('tr',))], 'white', steps=(0, 1))
-        z = up(e)
-        ring = [(c - hw, 5.5), (c + hw, 5.5), (c + hw, 2.4), (c - hw, 2.4)]
-        skyward([(*F(*ring[0]), z - 1.0), (*F(*ring[1]), z - 1.0), (*F(*ring[2]), z), (*F(*ring[3]), z)], 'roof')
-        face(Side(F(*ring[0]), F(*ring[1])), 0, 2 * hw, z - 1.24, z - 1.0, 'white')
-        skyward([(*F(*ring[0]), z - 1.2), (*F(*ring[1]), z - 1.2), (*F(*ring[2]), z - 0.2), (*F(*ring[3]), z - 0.2)], 'under')
-        FACES[-1][0].reverse()
+        landing(F, 1, c, hw, 5.0, 2.25, up(e), fl, [(1, 0.08, 0.44, ('tl', 'tr')), (1, 0.56, 0.94, ('tr', 'bl')), (2, 0.1, 0.45, ('tl',)), (2, 0.55, 0.92, ('tr',))], 'white', steps=(0, 1), roofed=False)
 
 
 def balconies(F, sg, c, hw, v, top, deep=1.6):
@@ -384,12 +388,11 @@ def gate():
     part(c, -6.6, 0.5, -7.4, -2.0, -4.5, up(63.2), up(61.85), up(62.0), (0.3, 0.7), (0.3, 0.7), ((-1, (0.5,)),), (1, 0))
     base = gable(F, -1, 9, 2.0, up(64.0), up(64.4), 7.5, 6.9, -2.5)
     bay(F, -1, 9, 1.75, 6.9, 6.3, base, (0.5,))
-    L = facing(F, 1)
     Q = lambda u, v: F(v, -u)
     balconies(Q, 1, 2.6, 2.3, 11.6, up(62.1))
     # the sign in its bed by the entrance: a grey board between white posts, its name in plain letters
-    sd = Side(at(803.9, -850.4), at(809.1, -852.7))
-    sd = sd if sd.n.dot(at(800, -868) - at(806, -851)) > 0 else sd.flip()
+    sd = Side(at(809.3, -852.2), at(814.5, -854.5))
+    sd = sd if sd.n.dot(at(806, -868) - at(812, -853)) > 0 else sd.flip()
     g = max(outside(sd, s, 0.3) for s in (0.1, sd.L / 2, sd.L - 0.1))
     box(sd, 0.3, sd.L - 0.3, -0.12, 0.06, g + 0.25, g + 1.35, 'sign')
     for s in (0.15, sd.L - 0.15):
