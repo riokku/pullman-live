@@ -8,7 +8,9 @@
 # buildings themselves show only through the windows of their own flats and clubhouse: white gable ends, balconies with
 # white rails, and slate blue walls beside them; the outside photos are of the same complex's buildings across Terre View
 # Drive.
-# Estimates: just which parts are blue, where the windows are, and the door and window of the stair hall.
+# Checked again against the clear photos of its sister buildings (decision 0366): two rooms between each pair of balconies,
+# a narrow window beside each balcony's door, and the balconies' side slate blue from end to end.
+# Estimates: the blue on the sides the glimpses miss, the windows' places, and the door and window of the stair hall.
 #
 # usage: python -I timberline.py <ground.json> <out.blend> <out.glb> <a|b1..b4|c1|c3|c4|d1|d2|e|f1|f2|g1..g4>
 #   ground.json from node tools/landmark-footprint.mjs --at 1478.2,-1275.99 --grid 2 --margin 14 --around
@@ -84,25 +86,24 @@ def block(x, z, degrees, ridge, sg):
 
     # the balconies' side
     sd, at = faced(-sg * WALL, -sg, -HALF, HALF)
-    cuts = [0.0] + sorted(at(u) for u in (-7.45, -2.45, 2.45, 7.45)) + [sd.L]
-    for i, (a, b) in enumerate(zip(cuts, cuts[1:])): panel(sd, a, b, [(top, 'lap' if i % 2 else 'blue')], step=14)
-    for c in (-5.05, 5.05):
+    panel(sd, 0, sd.L, [(top, 'blue')], step=14)
+    for c in (-5.3, 5.3):
         inner = 1 if c < 0 else -1
-        s0, s1 = at(c) - 2.1, at(c) + 2.1
+        s0, s1 = at(c) - 2.3, at(c) + 2.3
         lo = ground(*sd.at(at(c), 1.2))
         for i, f in enumerate(fs):
             zf = up(f)
             if zf < lo - 0.9: continue
             zf = max(zf, lo + 0.05) if i == 0 else zf
-            patio_door(sd, at(c) - 1.0, at(c) + 1.0, zf + 0.03, 1.95, 'dark')
-            light(sd, at(c + inner * 1.75), f + 0.75, 0.6, 1.2, 'dark', 1)
+            patio_door(sd, at(c) - 1.0, at(c) + 1.0, zf + 0.03, 1.95, 'white')
+            light(sd, at(c - inner * 1.75), f + 0.75, 0.6, 1.2, 'white', 1)
             if i == 0 or zf - lo < 0.5:
                 crops(sd, s0, s1, lo + 0.05, 1.9, 'floor')
                 continue
             deck(sd, s0, s1, 1.75, zf, 0.3, rail='white', mat='red', under='joist', h=1.08, every=0.3)
         for s in (s0 + 0.12, s1 - 0.12): post(sd.at(s, 1.62), ground(*sd.at(s, 1.62)) - 0.4, up(fs[2]) - 0.3, sd.t, 0.15, 'dark')
-    for u in (-8.9, 0.0, 8.9):
-        for f in fs: light(sd, at(u), f + 0.75, 1.5, 1.2, 'white')
+    for u in (-9.0, -1.4, 1.4, 9.0):
+        for f in fs: light(sd, at(u), f + 0.75, 1.4, 1.2, 'white')
 
     # the stairs' side, and the hall under the roof carried down
     sd, at = faced(sg * WALL, sg, -HALF, HALF)

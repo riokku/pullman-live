@@ -140,6 +140,7 @@ as an app that opens without a connection.
   The Flats at Terre View and Birch Hills are modelled from their own photos, with their real balconies, colours, letters, lots and walks (see `docs/decisions/0342-terre-view-apartments.md`).
   Northwood Manor and The Grove are modelled from photos too, with their blue-edged gables, brick and stone towers, pool terrace, courts, lots and walks (see `docs/decisions/0347-northwood-and-the-grove.md`).
   Timberline on the Green, Aspen Village and Maple Valley are modelled from photos too, with their red-edged and green balconies, braced gables, open stairs, letters and lots (see `docs/decisions/0363-timberline-aspen-and-maple.md`).
+  The rest of Timberline, north of Terre View Drive, and the leasing offices of all three are modelled from photos, with Timberline's pool, lots and walks (see `docs/decisions/0366-timberline-north-and-leasing-offices.md`).
   Trees have full, clumpy crowns of rounded leaf masses, lighter on top and cooler underneath, on trunks that flare into roots; drooping skirts for the spruces and tufted tops for the ponderosa pines (see `docs/decisions/0014-storybook-trees.md`).
   Near the camera the trees are covered in painted leaves, bursts of needles on the ponderosa pines, and tiers of drooping boughs on the spruces (see `docs/decisions/0173-leafy-trees.md`).
   The bushes and hedges near the camera have painted leaves too, with small, close ones on the evergreens (see `docs/decisions/0177-leafy-bushes.md`).
